@@ -22,10 +22,15 @@ __all__: list[str] = ["ExceptionLoweringStateMixin"]
 class ExceptionLoweringStateMixin:
     """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
 
+    _zero_cost_eh_region_stack: list[MirEHRegion]
+
     def __init__(self) -> None:
-        self._current_block: MirBasicBlock | None = None
-        self._cleanup_vars: list[CleanupEntry] = []
         self._emitting_zero_cost_cleanup_landing: bool = False
+        self._reset_exception_lowering_state()
+
+    def _init_exception_lowering_state(self) -> None:
+        """初始化一次 lowerer 生命周期内的异常状态。"""
+
         self._reset_exception_lowering_state()
 
     def activate_mir_block(self, block: MirBasicBlock) -> None:
@@ -93,4 +98,6 @@ class ExceptionLoweringStateMixin:
     ) -> HirType | None:
         """返回 catch 绑定的 MIR-owned 类型事实，不写回 HIR。"""
 
-        return self._except_binding_resolved_types.get(id(declaration), declaration.resolved_type)
+        return self._except_binding_resolved_types.get(
+            id(declaration), declaration.resolved_type
+        )

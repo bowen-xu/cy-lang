@@ -14,6 +14,8 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
+from typing import cast
+
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
@@ -38,6 +40,7 @@ from cyc.mir.contains_calls import ContainsCallLoweringMixin
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringMixin
 from cyc.mir.dict_views import DictViewLoweringMixin
+from cyc.mir.eh import MirEHRegion
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
@@ -123,12 +126,22 @@ class MirLowerer(
     cleanup stacks, exception context, and match narrowing maps.
     """
 
+    _zero_cost_eh_region_stack: list[MirEHRegion]
+
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
+        super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
-        self._externalize_imported_dependencies = externalize_imported_dependencies
-        self._current_func: MirFunction | None = None
-        self._current_block: MirBasicBlock | None = None
+        self._externalize_imported_dependencies: bool = (
+            externalize_imported_dependencies
+        )
+        # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
+        # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
+        self._current_func: MirFunction = cast(MirFunction, cast(object, None))
+        self._current_block: MirBasicBlock = cast(
+            MirBasicBlock,
+            cast(object, None),
+        )
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
         self._class_fields: dict[str, dict[str, int]] = {}  # class → {field: idx}
         self._class_methods: dict[str, set[str]] = {}  # class → mangled method names
@@ -138,15 +151,15 @@ class MirLowerer(
         self._lowered_class_ids: set[int] = set()
         self._lowered_class_keys: set[tuple[str | None, str]] = set()
         self._loop_stack: list[CleanupLoopInfo] = []
-        self._for_depth = 0
+        self._for_depth: int = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
         self._nested_function_names: dict[int, str] = {}
-        self._nested_function_counter = 0
+        self._nested_function_counter: int = 0
         self._by_ref_capture_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
         self._module_global_decls: list[HirVarDecl] = []
         self._lowered_protocol_default_names: set[str] = set()
-        self._module_lifecycle_zero_cost_enabled = False
+        self._module_lifecycle_zero_cost_enabled: bool = False
         self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
         self._current_hir_func: HirFunction | None = None
@@ -156,7 +169,9 @@ class MirLowerer(
         self.function_class_callable_storage: dict[
             str, ClassCallableFieldStorageMetadata
         ] = {}
-        self._capture_parameter_modes = FunctionCaptureParameterModes()
+        self._capture_parameter_modes: FunctionCaptureParameterModes = (
+            FunctionCaptureParameterModes()
+        )
         self._saved_internal_module_state: FunctionExecutionState | None = None
         self._vref_clean_callable_param_indices: dict[int, frozenset[int]] = {}
         self._cleanup_vars: list[CleanupEntry] = []
@@ -170,14 +185,11 @@ class MirLowerer(
         self._type_object_static_witness_tables: list[
             MirTypeObjectStaticWitnessTable
         ] = []
-        self._type_object_constructor_tables: list[
-            MirTypeObjectConstructorTable
-        ] = []
-        self._type_object_static_witness_table_counter = 0
-        self._type_object_constructor_table_counter = 0
-        self._init_exception_lowering_state()
+        self._type_object_constructor_tables: list[MirTypeObjectConstructorTable] = []
+        self._type_object_static_witness_table_counter: int = 0
+        self._type_object_constructor_table_counter: int = 0
         self._grounding: GroundingSpace = grounding_for_module(None)
-        self._match_narrowing_stack: list[dict[str, MirVar]] = []
+        self._match_narrowing_stack: list[dict[str, MirVar | None]] = []
         self._expected_clean_callable_type_stack: list[HirType | None] = []
         self._expected_clean_container_type_stack: list[HirType] = []
         self._expected_tuple_elem_callable_abis_stack: list[tuple[str | None, ...]] = []
@@ -194,8 +206,8 @@ class MirLowerer(
         """返回完整函数执行状态快照。"""
 
         return FunctionExecutionState(
-            current_function=self._current_func,
-            current_block=self._current_block,
+            current_function=cast(MirFunction | None, self._current_func),
+            current_block=cast(MirBasicBlock | None, self._current_block),
             variables=self._var_map,
             cleanup_entries=self._cleanup_vars,
             by_ref_capture_names=self._by_ref_capture_names,
@@ -210,8 +222,8 @@ class MirLowerer(
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
         """原子安装一份函数执行状态。"""
 
-        self._current_func = state.current_function
-        self._current_block = state.current_block
+        self._current_func = cast(MirFunction, state.current_function)
+        self._current_block = cast(MirBasicBlock, state.current_block)
         self._var_map = state.variables
         self._cleanup_vars = state.cleanup_entries
         self._by_ref_capture_names = state.by_ref_capture_names
@@ -221,15 +233,6 @@ class MirLowerer(
         self._match_narrowing_stack = state.match_narrowing_stack
         self._zero_cost_eh_region_stack = state.zero_cost_regions
         self._grounding = state.grounding
-
-    def activate_mir_block(self, block: MirBasicBlock) -> None:
-        """把后续 lowering 输出切换到指定 MIR block。
-
-        Args:
-            block: 已加入当前 MIR 函数的目标 basic block。
-        """
-
-        self._current_block = block
 
     def capture_function_module_state(self) -> FunctionModuleState:
         """返回模块函数 lowering 状态快照。"""
@@ -258,9 +261,7 @@ class MirLowerer(
             external_function_declaration_names=(
                 self._external_function_declaration_names
             ),
-            vref_clean_callable_param_indices=(
-                self._vref_clean_callable_param_indices
-            ),
+            vref_clean_callable_param_indices=(self._vref_clean_callable_param_indices),
             zero_cost_support_stack=self._zero_cost_support_stack,
             runtime_vref_method_names=self.function_runtime_vref_method_names,
             runtime_vref_reachable_method_names=(

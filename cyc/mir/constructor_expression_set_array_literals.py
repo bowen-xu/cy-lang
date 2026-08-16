@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import HirArrayConsExpr, HirSetLiteral, HirSetType, HirType
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
@@ -12,12 +10,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ConstructorSetArrayLiteralMixin"]
 
 
-class ConstructorSetArrayLiteralMixin(ConstructorExpressionHost):
+class ConstructorSetArrayLiteralMixin:
     """降低 set literal 与固定长度 array constructor。"""
 
-    @override
     def _lower_set_literal(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirSetLiteral,
     ) -> tuple[MirVar, HirType | None]:
         """降低 set literal，并把元素 callable ABI 固化到容器 metadata。"""
@@ -98,9 +95,8 @@ class ConstructorSetArrayLiteralMixin(ConstructorExpressionHost):
         set_var.mark_cleanup_resource_owned("set")
         return set_var, expr.resolved_type
 
-    @override
     def _lower_array_constructor(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirArrayConsExpr,
     ) -> tuple[MirVar, HirType | None]:
         """构造固定长度数组并为每个元素传播 callable storage metadata。"""
@@ -149,9 +145,8 @@ class ConstructorSetArrayLiteralMixin(ConstructorExpressionHost):
                 )
         return array_var, expr.resolved_type
 
-    @override
     def _emit_array_element_store(
-        self,
+        self: ConstructorExpressionHost,
         array_var: MirVar,
         element_type: HirType,
         index: int,

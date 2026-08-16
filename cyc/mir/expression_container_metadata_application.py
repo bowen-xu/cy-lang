@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["ExpressionContainerMetadataApplicationMixin"]
 
 from cyc.hir.nodes import (
@@ -20,12 +18,11 @@ from cyc.mir.expression_helper_host import ExpressionHelperHost
 from cyc.mir.ir import MirVar
 
 
-class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
+class ExpressionContainerMetadataApplicationMixin:
     """封装 container_metadata 相关的 MIR helper。"""
 
-    @override
     def _apply_list_element_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         target: MirVar,
         elem_type: HirType | None,
         *,
@@ -168,9 +165,8 @@ class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
                 elem_tuple_elem_dict_value_callable_abis
             )
 
-    @override
     def _apply_dict_value_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         target: MirVar,
         value_type: HirType | None,
         *,
@@ -269,7 +265,7 @@ class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
             )
 
     def _apply_dict_container_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         target: MirVar,
         dict_type: HirType | None,
     ) -> None:
@@ -306,7 +302,7 @@ class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
             )
 
     def _list_value_matches_elem_list_callable_abi(
-        self,
+        self: ExpressionHelperHost,
         value: MirVar,
         value_type: HirType | None,
     ) -> bool:
@@ -333,7 +329,7 @@ class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
         return False
 
     def _value_matches_dict_value_list_callable_abi(
-        self,
+        self: ExpressionHelperHost,
         value: MirVar,
         value_type: HirType | None,
     ) -> bool:
@@ -344,9 +340,8 @@ class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
             return value.dict_value_list_elem_callable_abi == "clean"
         return False
 
-    @override
     def _dict_value_tuple_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         dict_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         dict_type = self._canonical_type(dict_type)
@@ -362,9 +357,8 @@ class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
             return self._list_elem_tuple_callable_abis_for_clean_signature(value_list)
         return None
 
-    @override
     def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         dict_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         dict_type = self._canonical_type(dict_type)

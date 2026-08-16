@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import (
     HirCall,
@@ -29,12 +27,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AttributeCallCollectionAndClassLoweringMixin"]
 
 
-class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext):
+class AttributeCallCollectionAndClassLoweringMixin:
     """降低 list/set/dict 操作与已解析的 class 方法调用。"""
 
-    @override
     def _lower_collection_method_call(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         method_name: str,
@@ -51,7 +48,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         return None
 
     def _lower_list_append(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         list_type: HirListType,
@@ -88,7 +85,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         return result, expr.resolved_type
 
     def _lower_set_add(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         set_type: HirSetType,
@@ -125,7 +122,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         return result, expr.resolved_type
 
     def _lower_dict_remove(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         dict_type: HirDictType,
@@ -146,7 +143,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         )
 
     def _lower_set_remove(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         set_type: HirSetType,
@@ -174,7 +171,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         )
 
     def _emit_collection_remove(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj_var: MirVar,
         opcode: Opcode,
@@ -192,9 +189,8 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         )
         return result, expr.resolved_type
 
-    @override
     def _lower_class_method_call(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         method_name: str,
@@ -277,7 +273,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         return result, expr.resolved_type
 
     def _owner_class_name_for_resolved_method(
-        self,
+        self: AttributeCallLoweringContext,
         receiver_cls_name: str,
         method: HirFunction | None,
     ) -> str | None:
@@ -319,7 +315,7 @@ class AttributeCallCollectionAndClassLoweringMixin(AttributeCallLoweringContext)
         ]
 
     def _parameter_types_match(
-        self,
+        self: AttributeCallLoweringContext,
         left: list[HirType | None],
         right: list[HirType | None],
     ) -> bool:

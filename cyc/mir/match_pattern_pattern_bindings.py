@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 __all__: list[str] = ["MatchPatternPatternBindingsMixin"]
 
@@ -28,12 +28,11 @@ from cyc.mir.match_pattern_contract import (
 )
 
 
-class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
+class MatchPatternPatternBindingsMixin:
     """封装 match pattern 的 pattern_bindings 阶段。"""
 
-    @override
     def _bind_tuple_pattern_values(
-        self,
+        self: MatchPatternLoweringContext,
         tuple_addr: MirVar,
         tuple_type: HirTupleType,
         case: HirMatchCase,
@@ -86,7 +85,7 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
             )
 
     def _bind_tuple_rest_pattern_value(
-        self,
+        self: MatchPatternLoweringContext,
         tuple_addr: MirVar,
         tuple_type: HirTupleType,
         case: HirMatchCase,
@@ -126,7 +125,7 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
         self._var_map[rest_case.bind_name] = alloc
 
     def _bind_tuple_pattern_value(
-        self,
+        self: MatchPatternLoweringContext,
         tuple_addr: MirVar,
         tuple_type: HirTupleType,
         case: HirMatchCase,
@@ -156,9 +155,8 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
         )
         self._var_map[case.bind_name] = alloc
 
-    @override
     def _bind_class_pattern_values(
-        self,
+        self: MatchPatternLoweringContext,
         class_addr: MirVar,
         class_type: HirUnresolvedType,
         case: HirMatchCase,
@@ -176,9 +174,8 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
             )
             self._bind_match_subpattern_value(field_addr, field_type, field_case)
 
-    @override
     def _bind_match_subpattern_value(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirType,
         subcase: HirMatchCase,
@@ -200,9 +197,8 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
                 value_addr, bind_type, subcase.bind_name
             )
 
-    @override
     def _bind_tuple_subpattern_values(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirType,
         subcase: HirMatchCase,
@@ -217,9 +213,8 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
         self._bind_tuple_pattern_value(tuple_addr, tuple_type, subcase)
         self._bind_tuple_pattern_values(tuple_addr, tuple_type, subcase)
 
-    @override
     def _bind_class_subpattern_values(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirType,
         subcase: HirMatchCase,
@@ -230,9 +225,8 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
         class_addr = self._class_match_subject_addr(value_addr, value_type, class_type)
         self._bind_class_pattern_values(class_addr, class_type, subcase)
 
-    @override
     def _bind_scalar_match_pattern_value(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         bind_type: HirType,
         bind_name: str,
@@ -280,7 +274,7 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
         self._var_map[bind_name] = alloc
 
     def _bind_variant_scalar_match_pattern_value(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirVariantType,
         bind_type: HirType,

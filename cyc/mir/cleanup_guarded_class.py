@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.mir.cleanup_contract import (
     ClassCleanupMetadata,
     CleanupEntry,
@@ -13,21 +11,16 @@ from cyc.mir.cleanup_contract import (
     required_current_block,
     required_current_function,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
 
 
-class CleanupGuardedClassLoweringMixin(
-    CleanupLoweringContext,
-):
+class CleanupGuardedClassLoweringMixin:
     """维护 class 初始化 guard，并在 storage 覆盖前执行 cleanup。"""
 
-    _current_block: MirBasicBlock | None
-
-    @override
     def _guard_class_cleanup_for_name(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
     ) -> MirVar | None:
         for index in range(len(self._cleanup_vars) - 1, -1, -1):
@@ -51,9 +44,8 @@ class CleanupGuardedClassLoweringMixin(
             return flag
         return None
 
-    @override
     def _emit_registered_cleanup_before_store(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
     ) -> MirVar | None:
         for entry in reversed(self._cleanup_vars):
@@ -82,15 +74,13 @@ class CleanupGuardedClassLoweringMixin(
             return metadata.initialized_flag
         return None
 
-    @override
-    def _mark_cleanup_owner_reinitialized(self, variable_name: str) -> None:
+    def _mark_cleanup_owner_reinitialized(self: CleanupLoweringContext, variable_name: str) -> None:
         allocation = self._alloc_for_name(variable_name)
         if allocation is not None:
             allocation.reset_cleanup_ownership_transfers()
 
-    @override
     def _store_class_cleanup_initialized_flag(
-        self,
+        self: CleanupLoweringContext,
         flag: MirVar | None,
         value: bool,
     ) -> None:
@@ -109,9 +99,8 @@ class CleanupGuardedClassLoweringMixin(
             )
         )
 
-    @override
     def _emit_guarded_class_destructor(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         class_name: str | None,
         initialized_flag: MirVar,

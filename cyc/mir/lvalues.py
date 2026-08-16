@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-from typing import override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -37,11 +36,10 @@ from cyc.mir.lvalue_host import LvalueLoweringHost
 __all__: list[str] = ["LvalueLoweringMixin"]
 
 
-class LvalueLoweringMixin(LvalueLoweringHost):
+class LvalueLoweringMixin:
     """Lower addressable HIR expressions into MIR address variables."""
 
-    @override
-    def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
+    def _is_lowerable_lvalue_expr(self: LvalueLoweringHost, expr: HirExpression) -> bool:
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript, HirCrefLoadExpr)):
             return True
         if isinstance(expr, HirCall) and not expr.args:
@@ -49,7 +47,7 @@ class LvalueLoweringMixin(LvalueLoweringHost):
         return False
 
     def _materialize_owned_subscript_source(
-        self,
+        self: LvalueLoweringHost,
         value: MirVar,
         typ: HirType | None,
         *,
@@ -115,8 +113,9 @@ class LvalueLoweringMixin(LvalueLoweringHost):
             self._cleanup_vars.append(CleanupEntry("callable", slot.name, typ))
         return value
 
-    @override
-    def _lower_slice_subscript(self, expr: HirSubscript) -> ExpressionLoweringResult:
+    def _lower_slice_subscript(
+        self: LvalueLoweringHost, expr: HirSubscript
+    ) -> ExpressionLoweringResult:
         obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if not isinstance(obj_type, HirListType):
             raise TypeError(f"Slice subscript is not supported for {obj_type}")
@@ -148,7 +147,9 @@ class LvalueLoweringMixin(LvalueLoweringHost):
         v.mark_cleanup_resource_owned("list")
         return v, expr.resolved_type
 
-    def _lower_slice_index_parts(self, expr: HirExpression) -> dict[str, MirVar | bool]:
+    def _lower_slice_index_parts(
+        self: LvalueLoweringHost, expr: HirExpression
+    ) -> dict[str, MirVar | bool]:
         if isinstance(expr, HirSlice):
             return {
                 "start": self._lower_slice_part(expr.start, 0),
@@ -170,21 +171,24 @@ class LvalueLoweringMixin(LvalueLoweringHost):
             "has_step": self._lower_slice_bool_field(expr, "has_step"),
         }
 
-    def _lower_slice_field(self, expr: HirExpression, field_name: str) -> MirVar:
+    def _lower_slice_field(
+        self: LvalueLoweringHost, expr: HirExpression, field_name: str
+    ) -> MirVar:
         attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
         attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         value, _ = self._lower_expr(attr)
         return value
 
-    def _lower_slice_bool_field(self, expr: HirExpression, field_name: str) -> MirVar:
+    def _lower_slice_bool_field(
+        self: LvalueLoweringHost, expr: HirExpression, field_name: str
+    ) -> MirVar:
         attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
         attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         value, _ = self._lower_expr(attr)
         return value
 
-    @override
     def _lower_slice_part(
-        self, expr: HirExpression | None, default_value: int
+        self: LvalueLoweringHost, expr: HirExpression | None, default_value: int
     ) -> MirVar:
         if expr is not None:
             value, _ = self._lower_expr(expr)
@@ -202,7 +206,7 @@ class LvalueLoweringMixin(LvalueLoweringHost):
         )
         return v
 
-    def _lower_slice_assign(self, target: HirSubscript, value: MirVar) -> bool:
+    def _lower_slice_assign(self: LvalueLoweringHost, target: HirSubscript, value: MirVar) -> bool:
         obj_type = self._canonical_type(self._expr_storage_type_hint(target.obj))
         if not isinstance(obj_type, HirListType):
             return False
@@ -233,9 +237,8 @@ class LvalueLoweringMixin(LvalueLoweringHost):
         )
         return True
 
-    @override
     def _lower_lvalue_addr(
-        self, expr: HirExpression, *, use_narrowing: bool = True
+        self: LvalueLoweringHost, expr: HirExpression, *, use_narrowing: bool = True
     ) -> MirVar:
         narrowed = self._match_narrowed_expr_var(expr) if use_narrowing else None
         if narrowed is not None:
@@ -307,9 +310,8 @@ class LvalueLoweringMixin(LvalueLoweringHost):
 
         raise TypeError(f"unsupported lvalue target: {type(expr).__name__}")
 
-    @override
     def _lower_class_value_temp_addr(
-        self,
+        self: LvalueLoweringHost,
         expr: HirExpression,
         typ: HirType | None = None,
     ) -> MirVar:
@@ -334,8 +336,7 @@ class LvalueLoweringMixin(LvalueLoweringHost):
         )
         return slot
 
-    @override
-    def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None:
+    def _lower_subscript_addr(self: LvalueLoweringHost, expr: HirSubscript) -> MirVar | None:
         if isinstance(expr.index, HirSlice):
             raise TypeError("slice subscript result is not an addressable lvalue")
         if expr.resolved_setitem is not None:

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import HirListType
 from cyc.mir.constructor_expression_contract import (
     ListLiteralMetadata,
@@ -15,12 +13,11 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["ConstructorContainerMetadataConsensusMixin"]
 
 
-class ConstructorContainerMetadataConsensusMixin(ConstructorExpressionHost):
+class ConstructorContainerMetadataConsensusMixin:
     """用实际 MIR values 收敛 list literal callable metadata。"""
 
-    @override
     def _reconcile_list_literal_metadata(
-        self,
+        self: ConstructorExpressionHost,
         metadata: ListLiteralMetadata,
         values: list[MirVar],
         list_type: HirListType,

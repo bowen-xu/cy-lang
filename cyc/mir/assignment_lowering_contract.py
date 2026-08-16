@@ -150,83 +150,83 @@ if TYPE_CHECKING:
         )
 
         @overload
-        def _canonical_type(self, _typ: None) -> None: ...
+        def _canonical_type(self, typ: None) -> None: ...
 
         @overload
-        def _canonical_type(self, _typ: HirType) -> HirType: ...
+        def _canonical_type(self, typ: HirType) -> HirType: ...
 
-        def _canonical_type(self, _typ: HirType | None) -> HirType | None: ...
+        def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
 
         def _lower_expr(
             self,
-            _expr: HirExpression,
+            expr: HirExpression,
         ) -> tuple[MirVar, HirType | None]: ...
 
         def _lower_expr_with_callable_abi_context(
             self,
-            _expr: HirExpression,
+            expr: HirExpression,
             *,
-            expected_type: HirType | None,
-            allow_clean_callable: bool,
+            expected_type: HirType | None = None,
+            allow_clean_callable: bool = True,
         ) -> tuple[MirVar, HirType | None]:
             _ = expected_type, allow_clean_callable
             raise NotImplementedError
 
-        def _expr_storage_type_hint(self, _expr: HirExpression) -> HirType | None: ...
+        def _expr_storage_type_hint(self, expr: HirExpression) -> HirType | None: ...
 
         def _type_can_use_clean_callable_storage_context(
             self,
-            _typ: HirType | None,
+            typ: HirType | None,
         ) -> bool: ...
 
         def _emit_class_assign(
             self,
-            _owner: HirAssign,
-            _target: MirVar,
+            owner: HirAssign,
+            target: MirVar,
         ) -> bool: ...
 
         def _reject_clean_callable_to_legacy_slot_if_needed(
             self,
-            _target: MirVar,
-            _value: MirVar,
-            _value_expr: HirExpression,
+            alloc: MirVar,
+            value: MirVar,
+            source_expr: HirExpression | None = None,
             *,
-            force_legacy_slot: bool,
+            force_legacy_slot: bool = False,
         ) -> MirVar:
             _ = force_legacy_slot
             raise NotImplementedError
 
-        def _has_registered_cleanup_owner(self, _name: str) -> bool: ...
+        def _has_registered_cleanup_owner(self, variable_name: str) -> bool: ...
 
         def _emit_registered_cleanup_before_store(
             self,
-            _name: str,
+            variable_name: str,
         ) -> MirVar | None: ...
 
-        def _mark_cleanup_owner_reinitialized(self, _name: str) -> None: ...
+        def _mark_cleanup_owner_reinitialized(self, variable_name: str) -> None: ...
 
         def _store_class_cleanup_initialized_flag(
             self,
-            _flag: MirVar | None,
-            _value: bool,
+            flag: MirVar | None,
+            value: bool,
         ) -> None: ...
 
         def _emit_class_fields_cleanup_for_addr(
             self,
-            _address: MirVar,
-            _class_name: str,
-            _field_names: list[str],
+            address: MirVar,
+            class_name: str,
+            field_names: list[str],
         ) -> None: ...
 
         def _project_dict_value_callable_metadata(
             self,
-            _dict_var: MirVar | None,
-            _dict_callable_storage_abi: CallableStorageAbi | None = None,
+            dict_var: MirVar | None,
+            dict_callable_storage_abi: CallableStorageAbi | None = None,
         ) -> dict[str, object]: ...
 
-        def _lower_subscript_addr(self, _target: HirSubscript) -> MirVar | None: ...
+        def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None: ...
 
-        def _lower_slice_assign(self, _target: HirSubscript, _value: MirVar) -> bool: ...
+        def _lower_slice_assign(self, target: HirSubscript, value: MirVar) -> bool: ...
 
         def _assignment_target_addr(
             self,
@@ -324,24 +324,24 @@ if TYPE_CHECKING:
             _target_type: HirType,
         ) -> None: ...
 
-        def _class_name_from_type(self, _typ: HirType | None) -> str | None: ...
+        def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
 
-        def _class_field_type_for_attr(self, _target: HirAttr) -> HirType | None: ...
+        def _class_field_type_for_attr(self, attr: HirAttr) -> HirType | None: ...
 
-        def _constructor_class_for_call(self, _call: HirCall) -> HirClass | None: ...
+        def _constructor_class_for_call(self, call: HirCall) -> HirClass | None: ...
 
         def _resolved_constructor_for_call(
             self,
-            _call: HirCall,
+            call: HirCall,
         ) -> HirFunction | None: ...
 
         def _lower_constructor_arg_exprs(
             self,
-            _constructor: HirFunction | None,
-            _call: HirCall,
+            ctor: HirFunction | None,
+            call: HirCall,
         ) -> list[MirVar]: ...
 
-        def _guard_class_cleanup_for_name(self, _name: str) -> MirVar | None: ...
+        def _guard_class_cleanup_for_name(self, variable_name: str) -> MirVar | None: ...
 
         def _emit_constructor_call(
             self,
@@ -356,7 +356,7 @@ if TYPE_CHECKING:
 
         def _lower_lvalue_addr(
             self,
-            _target: HirExpression,
+            expr: HirExpression,
             *,
             use_narrowing: bool = True,
         ) -> MirVar:
@@ -365,47 +365,47 @@ if TYPE_CHECKING:
 
         def _copy_callable_storage_abi(
             self,
-            _target: MirVar,
-            _source: MirVar | None,
+            target: MirVar,
+            source: MirVar | None,
         ) -> None: ...
 
-        def _module_global_for_decl(self, _declaration: HirVarDecl) -> MirVar | None: ...
+        def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None: ...
 
         def _emit_sequence_protocol_method_call(
             self,
-            _object_var: MirVar,
-            _method: HirFunction,
-            _arguments: list[MirVar],
-            _result: MirVar,
+            obj_var: MirVar,
+            method: HirFunction,
+            args: list[MirVar],
+            result: MirVar,
         ) -> None: ...
 
-        def _variant_needs_cleanup(self, _typ: HirType) -> bool: ...
+        def _variant_needs_cleanup(self, value_type: HirType | None) -> bool: ...
 
-        def _tuple_needs_cleanup(self, _typ: HirType) -> bool: ...
+        def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool: ...
 
         def _emit_variant_destructor_for_addr(
             self,
-            _address: MirVar,
-            _variant_type: HirVariantType | HirUnionType,
+            address: MirVar,
+            variant_type: HirVariantType | HirUnionType,
         ) -> None: ...
 
         def _callable_storage_abi_for_clean_signature(
             self,
-            _typ: HirType | None,
+            typ: HirType | None,
         ) -> CallableStorageAbi | None: ...
 
-        def _array_static_size_value(self, _array_type: HirArrayType) -> int: ...
+        def _array_static_size_value(self, array_type: HirArrayType) -> int: ...
 
         def _container_free_callable_metadata(
             self,
-            _container: MirVar,
-            _kind: str,
+            container_var: MirVar,
+            kind: str,
         ) -> dict[str, object]: ...
 
         def _emit_class_destructor_for_addr(
             self,
-            _address: MirVar,
-            _class_name: str,
+            address: MirVar,
+            class_name: str,
         ) -> None: ...
 
 else:

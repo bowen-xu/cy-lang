@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirArrayType,
     HirFuncType,
@@ -30,14 +28,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["CleanupOwnedValueDestructorLoweringMixin"]
 
 
-class CleanupOwnedValueDestructorLoweringMixin(
-    CleanupLoweringContext,
-):
+class CleanupOwnedValueDestructorLoweringMixin:
     """降低容器、callable、iterator、variant、array 与 tuple cleanup。"""
 
-    @override
     def _emit_container_free(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         kind: CleanupContainerKind,
         container_type: HirType,
@@ -72,9 +67,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
             )
         )
 
-    @override
     def _emit_callable_free(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         callable_type: HirFuncType,
     ) -> None:
@@ -104,9 +98,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
             )
         )
 
-    @override
     def _emit_iterator_free(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         iterator_type: HirType,
     ) -> None:
@@ -128,9 +121,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
             )
         )
 
-    @override
     def _emit_dict_view_free(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         view_type: HirType,
     ) -> None:
@@ -153,7 +145,7 @@ class CleanupOwnedValueDestructorLoweringMixin(
         )
 
     def _iterator_container_free_callable_metadata(
-        self,
+        self: CleanupLoweringContext,
         iterator_variable: MirVar,
         iterator_type: HirType,
     ) -> dict[str, object]:
@@ -163,7 +155,7 @@ class CleanupOwnedValueDestructorLoweringMixin(
         return self._container_free_callable_metadata(iterator_variable, kind)
 
     def _iterator_container_cleanup_kind(
-        self,
+        self: CleanupLoweringContext,
         iterator_type: HirType,
     ) -> CleanupContainerKind | None:
         if self._is_list_iterator_type(iterator_type):
@@ -176,9 +168,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
             return "set"
         return None
 
-    @override
     def _emit_variant_destructor(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         variant_type: HirVariantType | HirUnionType,
     ) -> None:
@@ -186,9 +177,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
         if allocation is not None:
             self._emit_variant_destructor_for_addr(allocation, variant_type)
 
-    @override
     def _emit_variant_destructor_for_addr(
-        self,
+        self: CleanupLoweringContext,
         address: MirVar,
         variant_type: HirVariantType | HirUnionType,
     ) -> None:
@@ -207,9 +197,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
             )
         )
 
-    @override
     def _emit_array_destructor(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         array_type: HirArrayType,
     ) -> None:
@@ -233,8 +222,9 @@ class CleanupOwnedValueDestructorLoweringMixin(
             )
         )
 
-    @override
-    def _emit_type_object_owned_result_free(self, variable_name: str) -> None:
+    def _emit_type_object_owned_result_free(
+        self: CleanupLoweringContext, variable_name: str
+    ) -> None:
         allocation = self._alloc_for_name(variable_name)
         if allocation is not None:
             required_current_block(self._current_block).instructions.append(
@@ -244,9 +234,8 @@ class CleanupOwnedValueDestructorLoweringMixin(
                 )
             )
 
-    @override
     def _emit_tuple_destructor(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         tuple_type: HirTupleType,
     ) -> None:

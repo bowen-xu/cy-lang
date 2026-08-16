@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
@@ -31,12 +29,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AssignmentTargetStorageMixin"]
 
 
-class AssignmentTargetStorageMixin(AssignmentLoweringHost):
+class AssignmentTargetStorageMixin:
     """降低 assignment 目标定址、覆盖清理与写入。"""
 
-    @override
     def _emit_constructor_assignment_to_target(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
         *,
         is_constructor_field_initializer: bool,
@@ -94,8 +91,9 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
         self._mark_constructor_self_field_runtime_initialized(stmt)
         return True
 
-    @override
-    def _assignment_target_addr(self, target: HirExpression) -> MirVar | None:
+    def _assignment_target_addr(
+        self, target: HirExpression
+    ) -> MirVar | None:
         if isinstance(target, HirNameRef):
             return self._assign_target_alloc(target)
         if isinstance(target, HirAttr):
@@ -110,9 +108,8 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
             return self._lower_subscript_addr(target)
         return None
 
-    @override
     def _store_to_existing_target(
-        self,
+        self: AssignmentLoweringHost,
         target: HirExpression,
         val: MirVar,
         *,
@@ -166,7 +163,7 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
         raise TypeError(f"unsupported assignment target: {type(target).__name__}")
 
     def _store_to_subscript_target(
-        self,
+        self: AssignmentLoweringHost,
         target: HirSubscript,
         val: MirVar,
         *,
@@ -199,7 +196,7 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
         self._invalidate_match_narrowing_for_assignment_target(target, addr)
 
     def _emit_dict_set(
-        self,
+        self: AssignmentLoweringHost,
         target: HirSubscript,
         val: MirVar,
         dict_type: HirDictType,
@@ -227,24 +224,21 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
             )
         )
 
-    @override
     def _sync_assignment_callable_storage_metadata(
-        self,
+        self: AssignmentLoweringHost,
         alloc: MirVar,
         val: MirVar,
     ) -> None:
         self._copy_callable_storage_abi(alloc, val)
 
-    @override
-    def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
+    def _is_slice_assignment_target(self: AssignmentLoweringHost, target: HirSubscript) -> bool:
         if isinstance(target.index, HirSlice):
             return True
         index_type = self._canonical_type(target.index.resolved_type)
         return isinstance(index_type, HirUnresolvedType) and index_type.name == "slice"
 
-    @override
     def _emit_sequence_protocol_setitem(
-        self,
+        self: AssignmentLoweringHost,
         target: HirSubscript,
         value: MirVar,
     ) -> None:
@@ -264,9 +258,8 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
             result,
         )
 
-    @override
     def _store_to_addr(
-        self,
+        self: AssignmentLoweringHost,
         addr: MirVar,
         val: MirVar,
         target_type: HirType,
@@ -283,8 +276,7 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
             )
         )
 
-    @override
-    def _assign_target_alloc(self, target: HirNameRef) -> MirVar | None:
+    def _assign_target_alloc(self: AssignmentLoweringHost, target: HirNameRef) -> MirVar | None:
         alloc = self._var_map.get(target.name)
         if alloc is not None:
             return alloc
@@ -293,7 +285,7 @@ class AssignmentTargetStorageMixin(AssignmentLoweringHost):
             return self._module_global_for_decl(resolved)
         return None
 
-    def _required_target_type(self, target: HirExpression) -> HirType:
+    def _required_target_type(self: AssignmentLoweringHost, target: HirExpression) -> HirType:
         target_type = self._canonical_type(
             target.resolved_type or self._expr_storage_type_hint(target)
         )

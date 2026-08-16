@@ -10,11 +10,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ArrayMembershipLoweringMixin"]
 
 
-class ArrayMembershipLoweringMixin(ArrayMembershipLoweringHost):
+class ArrayMembershipLoweringMixin:
     """Lower ``value in array`` by statically scanning fixed array slots."""
 
     def _lower_array_membership(
-        self,
+        self: ArrayMembershipLoweringHost,
         array_expr: HirExpression,
         needle_expr: HirExpression,
         array_type: HirArrayType,
@@ -45,7 +45,7 @@ class ArrayMembershipLoweringMixin(ArrayMembershipLoweringHost):
         return result
 
     def _lower_array_membership_elem(
-        self,
+        self: ArrayMembershipLoweringHost,
         array_ptr: MirVar,
         array_type: HirArrayType,
         index: int,
@@ -84,7 +84,9 @@ class ArrayMembershipLoweringMixin(ArrayMembershipLoweringHost):
         )
         return elem_var
 
-    def _or_array_membership_bool(self, left: MirVar, right: MirVar) -> MirVar:
+    def _or_array_membership_bool(
+        self: ArrayMembershipLoweringHost, left: MirVar, right: MirVar
+    ) -> MirVar:
         result = self._current_func.new_var("array_contains")
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         self._current_block.instructions.append(
@@ -97,7 +99,7 @@ class ArrayMembershipLoweringMixin(ArrayMembershipLoweringHost):
         )
         return result
 
-    def _const_array_membership_bool(self, value: bool) -> MirVar:
+    def _const_array_membership_bool(self: ArrayMembershipLoweringHost, value: bool) -> MirVar:
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         result = self._current_func.new_var("array_contains")
         result.type = bool_type

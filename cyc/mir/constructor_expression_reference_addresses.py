@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import (
     HirCrefType,
@@ -20,12 +18,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ConstructorReferenceAddressMixin"]
 
 
-class ConstructorReferenceAddressMixin(ConstructorExpressionHost):
+class ConstructorReferenceAddressMixin:
     """调整 ref/cref 基类地址并构造引用地址 value。"""
 
-    @override
     def _adjust_reference_base_addr(
-        self,
+        self: ConstructorExpressionHost,
         addr: MirVar,
         actual_type: HirType | None,
         expected_ref_type: HirType | None,
@@ -70,8 +67,9 @@ class ConstructorReferenceAddressMixin(ConstructorExpressionHost):
         )
         return base_addr
 
-    @override
-    def _ref_like_address_value(self, addr: MirVar, ref_type: HirType | None) -> MirVar:
+    def _ref_like_address_value(
+        self, addr: MirVar, ref_type: HirType | None
+    ) -> MirVar:
         result = self._current_func.new_var("ref_addr")
         result.type = ref_type
         if (
@@ -102,9 +100,8 @@ class ConstructorReferenceAddressMixin(ConstructorExpressionHost):
         )
         return result
 
-    @override
     def _vref_unsafe_cast_type_ids(
-        self, target_inner_type: HirType | None
+        self: ConstructorExpressionHost, target_inner_type: HirType | None
     ) -> list[int]:
         target_inner_type = self._canonical_type(target_inner_type)
         if not isinstance(target_inner_type, HirUnresolvedType):

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["ExpressionBinaryAndOperatorCallLoweringMixin"]
 
 from cyc.hir.nodes import (
@@ -35,11 +33,12 @@ from cyc.mir.ir import (
 )
 
 
-class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
+class ExpressionBinaryAndOperatorCallLoweringMixin:
     """降低二元表达式、内联运算与已解析的运算符调用。"""
 
-    @override
-    def _lower_binop_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
+    def _lower_binop_expr(
+        self, expr: HirBinOp
+    ) -> ExpressionLoweringResult:
         if expr.op in ("in", "notin", "not in"):
             return self._lower_membership_expr(expr)
         if self._is_tuple_comparison_expr(expr):
@@ -179,7 +178,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
         )
         return v, expr.resolved_type
 
-    def _is_type_object_equality_expr(self, expr: HirBinOp) -> bool:
+    def _is_type_object_equality_expr(self: ExpressionLoweringContext, expr: HirBinOp) -> bool:
         if expr.op not in {"==", "!="}:
             return False
         left_type = self._canonical_type(expr.left.resolved_type)
@@ -192,7 +191,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
             left_is_type_object and (right_is_type_object or right_is_type_id_expr)
         ) or (right_is_type_object and (left_is_type_object or left_is_type_id_expr))
 
-    def _requires_inline_primitive_binop(self, expr: HirBinOp) -> bool:
+    def _requires_inline_primitive_binop(self: ExpressionLoweringContext, expr: HirBinOp) -> bool:
         comparison_ops = {"==", "!=", "<", "<=", ">", ">="}
         arithmetic_ops = {"+", "-", "*", "/", "//", "%", "&", "|", "^", "<<", ">>"}
         if expr.op not in arithmetic_ops | comparison_ops:
@@ -206,7 +205,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
         return any(self._type_requires_inline_primitive_operator(typ) for typ in types)
 
     def _list_concat_callable_storage_abi(
-        self,
+        self: ExpressionLoweringContext,
         left: MirVar,
         right: MirVar,
     ) -> CallableStorageAbi | None:
@@ -217,7 +216,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
         return None
 
     def _list_concat_callable_storage_metadata(
-        self,
+        self: ExpressionLoweringContext,
         left: MirVar,
         right: MirVar,
         callable_storage_abi: CallableStorageAbi | None,
@@ -233,7 +232,9 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
                 metadata[key] = left_value
         return metadata
 
-    def _lower_operator_call_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
+    def _lower_operator_call_expr(
+        self, expr: HirBinOp
+    ) -> ExpressionLoweringResult:
         receiver = (
             self._lower_lvalue_addr(expr.left)
             if self._is_lowerable_lvalue_expr(expr.left)
@@ -318,7 +319,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(ExpressionLoweringContext):
         return v, expr.resolved_type
 
     def _operator_call_may_unwind_in_zero_cost_context(
-        self,
+        self: ExpressionLoweringContext,
         resolved_func: HirFunction | None,
     ) -> bool:
         if resolved_func is None:

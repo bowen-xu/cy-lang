@@ -10,7 +10,6 @@ from contextlib import AbstractContextManager
 from typing import (
     Protocol,
     TypeGuard,
-    overload,
 )
 
 from cyc.grounding.grounding_space import GroundingSpace
@@ -57,6 +56,8 @@ from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import MirEHRegion
 from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
+from cyc.mir.exception_contract import CleanCallableAnalysisContext
+from cyc.mir.exception_lowering_contract import ExceptionLoweringStateSlots
 from cyc.mir.expression_helper_contract import (
     NestedCallableAbis,
     OptionalCallableAbis,
@@ -94,21 +95,21 @@ class FunctionLoweringHost(Protocol):
     _cleanup_vars: list[CleanupEntry]
     _constructor_cleanup_context_stack: list[ConstructorCleanupContext]
     _constructor_initialized_fields_stack: list[set[str]]
-    _current_block: MirBasicBlock | None
-    _current_func: MirFunction | None
+    _current_block: MirBasicBlock
+    _current_func: MirFunction
     _current_function_origin_module: str | None
     _current_hir_func: HirFunction | None
     _external_dependency_value_type_names: set[str]
     _external_dependency_value_type_origins: dict[str, str]
     _external_function_declaration_names: set[str]
     _externalize_imported_dependencies: bool
-    _exc_state: None
+    _exc_state: ExceptionLoweringStateSlots | None
     _force_legacy_callable_value_stack: list[bool]
     _grounding: GroundingSpace
     _lowered_class_ids: set[int]
     _lowered_class_keys: set[tuple[str | None, str]]
     _lowered_protocol_default_names: set[str]
-    _match_narrowing_stack: list[dict[str, MirVar]]
+    _match_narrowing_stack: list[dict[str, MirVar | None]]
     _module_global_decls: list[HirVarDecl]
     _module_lifecycle_zero_cost_enabled: bool
     _module_name: str | None
@@ -208,7 +209,7 @@ class FunctionLoweringHost(Protocol):
         self, expr: HirCall, expected: CallableStorageAbi | None
     ) -> bool: ...
     def _call_site_uses_clean_value_param_abi(
-        self, _func: HirFunction | None
+        self, func: HirFunction | None
     ) -> bool: ...
     def _call_target_functions(self, expr: HirCall) -> list[HirFunction]: ...
     def _call_target_uses_unbridgeable_explicit_exception_abi(
@@ -229,10 +230,7 @@ class FunctionLoweringHost(Protocol):
     def _callable_target_can_use_clean_abi(
         self, target: HirFunction | None
     ) -> bool: ...
-    @overload
-    def _canonical_type(self, _typ: None) -> None: ...
-    @overload
-    def _canonical_type(self, _typ: HirType) -> HirType: ...
+    def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
     def _captured_values_support_zero_cost_fast_path(
         self, func: HirFunction, *, allow_by_ref: bool = False
     ) -> bool: ...
@@ -271,7 +269,7 @@ class FunctionLoweringHost(Protocol):
     def _class_field_supports_zero_cost_fast_path(
         self, typ: HirType | None
     ) -> bool: ...
-    def _class_field_type_for_attr(self, _attribute: HirAttr) -> HirType | None: ...
+    def _class_field_type_for_attr(self, attr: HirAttr) -> HirType | None: ...
     def _class_field_uses_clean_callable_storage(
         self, class_name: str | None, field_name: str, field_type: HirType | None
     ) -> bool: ...
@@ -279,7 +277,7 @@ class FunctionLoweringHost(Protocol):
         self, class_name: str | None, field_name: str, field_type: HirType | None
     ) -> bool: ...
     def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool: ...
-    def _class_hint_for_expr(self, _expr: HirExpression) -> str | None: ...
+    def _class_hint_for_expr(self, expr: HirExpression) -> str | None: ...
     def _class_inheritance_chain(self, cls: HirClass) -> list[HirClass]: ...
     def _class_methods_support_zero_cost_fast_path(self, class_name: str) -> bool: ...
     def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
@@ -302,8 +300,10 @@ class FunctionLoweringHost(Protocol):
         self, stmt: HirAssign, func: HirFunction, clean_context: dict[str, set[str]]
     ) -> bool: ...
     def _clean_callable_context_before_try(
-        self, target: HirTry, current_func: HirFunction | None
-    ) -> dict[str, set[str]]: ...
+        self,
+        target: HirTry,
+        current_func: HirFunction | MirFunction | None,
+    ) -> CleanCallableAnalysisContext: ...
     def _clean_callable_dict_param_names(
         self, func: HirFunction | None
     ) -> set[str]: ...

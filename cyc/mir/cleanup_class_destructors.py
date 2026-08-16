@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
@@ -50,14 +50,11 @@ def _resolved_class_field_types(
     return tuple(field_types)
 
 
-class CleanupClassDestructorLoweringMixin(
-    CleanupLoweringContext,
-):
+class CleanupClassDestructorLoweringMixin:
     """降低 class destructor，并递归判定字段 cleanup 效果。"""
 
-    @override
     def _emit_class_destructor(
-        self,
+        self: CleanupLoweringContext,
         variable_name: str,
         class_name: str | None,
     ) -> None:
@@ -67,9 +64,8 @@ class CleanupClassDestructorLoweringMixin(
         if allocation is not None:
             self._emit_class_destructor_for_addr(allocation, class_name)
 
-    @override
     def _emit_class_destructor_for_addr(
-        self,
+        self: CleanupLoweringContext,
         address: MirVar,
         class_name: str | None,
     ) -> None:
@@ -82,7 +78,7 @@ class CleanupClassDestructorLoweringMixin(
             self._emit_class_fields_cleanup_for_addr(address, class_name)
 
     def _emit_class_destructor_call(
-        self,
+        self: CleanupLoweringContext,
         destructor: HirFunction,
         address: MirVar,
         class_name: str,
@@ -114,14 +110,18 @@ class CleanupClassDestructorLoweringMixin(
             )
         )
 
-    def _class_destructor_may_unwind(self, destructor: HirFunction) -> bool:
+    def _class_destructor_may_unwind(
+        self: CleanupLoweringContext, destructor: HirFunction
+    ) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
         if self._emitting_zero_cost_cleanup_landing:
             return False
         return self._function_exception_effect_summary(destructor, set()).may_unwind
 
-    def _class_destructor_cleanup_range_unwind_label(self) -> str | None:
+    def _class_destructor_cleanup_range_unwind_label(
+        self: CleanupLoweringContext,
+    ) -> str | None:
         context = self._active_cleanup_range_context
         if context is None or self._emitting_zero_cost_cleanup_landing:
             return None
@@ -131,9 +131,8 @@ class CleanupClassDestructorLoweringMixin(
             current_index,
         )
 
-    @override
     def _class_has_cleanup_effect(
-        self,
+        self: CleanupLoweringContext,
         class_name: str,
         visiting: set[str] | None = None,
     ) -> bool:
@@ -141,13 +140,17 @@ class CleanupClassDestructorLoweringMixin(
             return True
         return self._class_fields_have_cleanup_effect(class_name, visiting)
 
-    def _class_destructor_function_name(self, class_name: str) -> str | None:
+    def _class_destructor_function_name(
+        self: CleanupLoweringContext, class_name: str
+    ) -> str | None:
         destructor = self._class_destructor_function(class_name)
         if destructor is None:
             return None
         return self._class_destructor_callee_name(destructor, class_name)
 
-    def _class_destructor_function(self, class_name: str) -> HirFunction | None:
+    def _class_destructor_function(
+        self: CleanupLoweringContext, class_name: str
+    ) -> HirFunction | None:
         class_declaration = self._classes.get(class_name)
         if class_declaration is None:
             return None
@@ -162,7 +165,7 @@ class CleanupClassDestructorLoweringMixin(
         )
 
     def _class_destructor_callee_name(
-        self,
+        self: CleanupLoweringContext,
         destructor: HirFunction,
         class_name: str,
     ) -> str:
@@ -170,7 +173,7 @@ class CleanupClassDestructorLoweringMixin(
         return self._lowered_function_name(destructor)
 
     def _class_fields_have_cleanup_effect(
-        self,
+        self: CleanupLoweringContext,
         class_name: str,
         visiting: set[str] | None = None,
     ) -> bool:
@@ -190,7 +193,7 @@ class CleanupClassDestructorLoweringMixin(
         )
 
     def _type_cleanup_has_effect(
-        self,
+        self: CleanupLoweringContext,
         value_type: HirType,
         visiting: set[str],
     ) -> bool:

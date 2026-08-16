@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["ExpressionTernaryAndSubscriptLoweringMixin"]
 
 from cyc.hir.nodes import (
@@ -14,7 +12,6 @@ from cyc.hir.nodes import (
     HirTupleType,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.ir import (
     MirBasicBlock,
     MirInstr,
@@ -23,13 +20,14 @@ from cyc.mir.ir import (
 )
 
 
-class ExpressionTernaryAndSubscriptLoweringMixin(ExpressionLoweringContext):
+class ExpressionTernaryAndSubscriptLoweringMixin:
     """降低控制流三元表达式与 sequence/subscript 读取。"""
 
     _current_block: MirBasicBlock
 
-    @override
-    def _lower_ternary_expr(self, expr: HirTernary) -> ExpressionLoweringResult:
+    def _lower_ternary_expr(
+        self, expr: HirTernary
+    ) -> ExpressionLoweringResult:
         mf = self._current_func
         cond_val, _ = self._lower_expr(expr.cond)
         cond_i1 = self._ensure_i1(cond_val)
@@ -88,8 +86,9 @@ class ExpressionTernaryAndSubscriptLoweringMixin(ExpressionLoweringContext):
         )
         return v, expr.resolved_type
 
-    @override
-    def _lower_subscript_expr(self, expr: HirSubscript) -> ExpressionLoweringResult:
+    def _lower_subscript_expr(
+        self, expr: HirSubscript
+    ) -> ExpressionLoweringResult:
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:
             return self._lower_match_narrowed_expr_value(expr, narrowed)

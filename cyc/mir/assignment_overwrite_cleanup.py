@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, override
+from typing import Literal
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -28,11 +28,12 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AssignmentOverwriteCleanupMixin"]
 
 
-class AssignmentOverwriteCleanupMixin(AssignmentLoweringHost):
+class AssignmentOverwriteCleanupMixin:
     """按目标 HIR 类型生成覆盖写入前的递归析构。"""
 
-    @override
-    def _emit_destructor_for_address(self, addr: MirVar, typ: HirType) -> None:
+    def _emit_destructor_for_address(
+        self, addr: MirVar, typ: HirType
+    ) -> None:
         canonical_type = self._canonical_type(typ)
         if self._variant_needs_cleanup(canonical_type):
             if not isinstance(canonical_type, (HirVariantType, HirUnionType)):
@@ -80,7 +81,7 @@ class AssignmentOverwriteCleanupMixin(AssignmentLoweringHost):
             self._emit_class_destructor_for_addr(addr, class_name)
 
     def _emit_assignment_tuple_destructor(
-        self,
+        self: AssignmentLoweringHost,
         addr: MirVar,
         tuple_type: HirTupleType,
     ) -> None:
@@ -105,7 +106,7 @@ class AssignmentOverwriteCleanupMixin(AssignmentLoweringHost):
         )
 
     def _emit_assignment_array_destructor(
-        self,
+        self: AssignmentLoweringHost,
         addr: MirVar,
         array_type: HirArrayType,
     ) -> None:
@@ -127,7 +128,7 @@ class AssignmentOverwriteCleanupMixin(AssignmentLoweringHost):
         )
 
     def _emit_assignment_container_destructor(
-        self,
+        self: AssignmentLoweringHost,
         addr: MirVar,
         storage_type: HirType,
         container_type: HirListType | HirDictType | HirSetType,
@@ -156,7 +157,7 @@ class AssignmentOverwriteCleanupMixin(AssignmentLoweringHost):
         )
 
     def _emit_assignment_callable_destructor(
-        self,
+        self: AssignmentLoweringHost,
         addr: MirVar,
         storage_type: HirType,
         callable_type: HirFuncType,

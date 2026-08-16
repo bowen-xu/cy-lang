@@ -43,7 +43,7 @@ class ExpressionLoweringContext:
     _class_fields: dict[str, dict[str, int]]
     _classes: dict[str, HirClass]
     _by_ref_capture_names: set[str]
-    _match_narrowing_stack: list[dict[str, MirVar]]
+    _match_narrowing_stack: list[dict[str, MirVar | None]]
     _cleanup_vars: list[CleanupEntry]
 
     @overload

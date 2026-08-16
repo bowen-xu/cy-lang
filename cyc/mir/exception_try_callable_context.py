@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext, TryCallableContext
 from cyc.mir.exception_flow_host import ExceptionFlowHost
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirFunction
 
 __all__: list[str] = ["ExceptionTryCallableContextMixin"]
@@ -556,7 +557,7 @@ class ExceptionTryCallableContextMixin:
         return None
 
     def _clean_callable_context_before_try(
-        self: ExceptionFlowHost,
+        self: FunctionLoweringHost,
         target: HirTry,
         current_function: HirFunction | MirFunction | None,
     ) -> CleanCallableAnalysisContext:

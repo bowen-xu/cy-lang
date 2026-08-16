@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -37,26 +37,21 @@ def _required_cleanup_type(entry: CleanupEntry) -> HirType:
     raise TypeError(f"{entry.kind} cleanup requires HIR type metadata")
 
 
-class CleanupScopeStackLoweringMixin(
-    CleanupLoweringContext,
-):
+class CleanupScopeStackLoweringMixin:
     """维护作用域 cleanup 栈并按所有权状态逆序发出清理。"""
 
     _active_cleanup_range_context: CleanupRangeContext | None
 
-    @override
-    def _emit_pending_destructors(self) -> None:
+    def _emit_pending_destructors(self: CleanupLoweringContext) -> None:
         if self._current_func is None or self._current_block is None:
             return
         self._emit_cleanup_range(0, len(self._cleanup_vars))
         self._cleanup_vars.clear()
 
-    @override
-    def _enter_scope(self) -> None:
+    def _enter_scope(self: CleanupLoweringContext) -> None:
         self._scope_stack.append(len(self._cleanup_vars))
 
-    @override
-    def _leave_scope(self) -> None:
+    def _leave_scope(self: CleanupLoweringContext) -> None:
         current_block = self._current_block
         if not self._scope_stack or current_block is None:
             return
@@ -75,9 +70,8 @@ class CleanupScopeStackLoweringMixin(
         self._emit_cleanup_range(saved_length, current_length)
         del self._cleanup_vars[saved_length:current_length]
 
-    @override
     def _loop_info(
-        self,
+        self: CleanupLoweringContext,
         merge_label: str,
         continue_label: str,
     ) -> CleanupLoopInfo:
@@ -87,8 +81,9 @@ class CleanupScopeStackLoweringMixin(
             "cleanup_start": len(self._cleanup_vars),
         }
 
-    @override
-    def _emit_control_flow_cleanup(self, loop_info: CleanupLoopInfo) -> None:
+    def _emit_control_flow_cleanup(
+        self: CleanupLoweringContext, loop_info: CleanupLoopInfo
+    ) -> None:
         current_block = self._current_block
         if current_block is None:
             return
@@ -102,8 +97,7 @@ class CleanupScopeStackLoweringMixin(
             start if previous is None else min(previous, start)
         )
 
-    @override
-    def _emit_cleanup_range(self, start: int, end: int) -> None:
+    def _emit_cleanup_range(self: CleanupLoweringContext, start: int, end: int) -> None:
         for index in range(end - 1, start - 1, -1):
             entry = self._cleanup_vars[index]
             allocation = self._alloc_for_name(entry.variable_name)
@@ -116,8 +110,7 @@ class CleanupScopeStackLoweringMixin(
             finally:
                 self._active_cleanup_range_context = previous_context
 
-    @override
-    def _emit_cleanup_entry(self, entry: CleanupEntry) -> None:
+    def _emit_cleanup_entry(self: CleanupLoweringContext, entry: CleanupEntry) -> None:
         if entry.kind == "class":
             metadata = required_class_cleanup_metadata(entry)
             if metadata.initialized_flag is None:
@@ -172,8 +165,9 @@ class CleanupScopeStackLoweringMixin(
         elif entry.kind == "dict_view":
             self._emit_dict_view_free(entry.variable_name, value_type)
 
-    @override
-    def _cleanup_range_has_effect(self, start: int, end: int) -> bool:
+    def _cleanup_range_has_effect(
+        self: CleanupLoweringContext, start: int, end: int
+    ) -> bool:
         bounded_end = min(end, len(self._cleanup_vars))
         if bounded_end <= start:
             return False
@@ -182,8 +176,9 @@ class CleanupScopeStackLoweringMixin(
             for entry in self._cleanup_vars[start:bounded_end]
         )
 
-    @override
-    def _cleanup_entry_has_effect(self, entry: CleanupEntry) -> bool:
+    def _cleanup_entry_has_effect(
+        self: CleanupLoweringContext, entry: CleanupEntry
+    ) -> bool:
         allocation = self._alloc_for_name(entry.variable_name)
         if self._cleanup_owner_moved(entry.kind, allocation):
             return False
@@ -192,9 +187,8 @@ class CleanupScopeStackLoweringMixin(
             return class_name is not None and self._class_has_cleanup_effect(class_name)
         return True
 
-    @override
     def _cleanup_owner_moved(
-        self,
+        self: CleanupLoweringContext,
         kind: CleanupKind,
         allocation: MirVar | None,
     ) -> bool:

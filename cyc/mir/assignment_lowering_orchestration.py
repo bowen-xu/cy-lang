@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.match_narrowing import match_expr_key
@@ -32,10 +32,10 @@ from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AssignmentOrchestrationMixin"]
 
 
-class AssignmentOrchestrationMixin(AssignmentLoweringHost):
+class AssignmentOrchestrationMixin:
     """编排 assignment 降低，并维护构造函数字段清理状态。"""
 
-    def _lower_assign(self, stmt: HirAssign) -> None:
+    def _lower_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> None:
         is_constructor_field_initializer = (
             self._mark_constructor_self_field_initializer(stmt)
         )
@@ -75,7 +75,7 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
             self._store_name_target(stmt, val)
 
     def _lower_assignment_value(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> tuple[MirVar, HirType | None]:
         value_expected_type: HirType | None = None
@@ -123,7 +123,7 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         return self._lower_expr(stmt.value)
 
     def _assignment_storage_type(
-        self,
+        self: AssignmentLoweringHost,
         target: HirExpression,
         target_alloc: MirVar | None,
     ) -> HirType | None:
@@ -135,7 +135,7 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         return self._canonical_type(target_type)
 
     def _store_constructor_member_target(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
         val: MirVar,
         *,
@@ -153,7 +153,7 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         )
         self._mark_constructor_self_field_runtime_initialized(stmt)
 
-    def _store_name_target(self, stmt: HirAssign, val: MirVar) -> None:
+    def _store_name_target(self: AssignmentLoweringHost, stmt: HirAssign, val: MirVar) -> None:
         target = cast(HirNameRef, stmt.target)
         alloc = self._assign_target_alloc(target)
         if alloc is None:
@@ -186,9 +186,8 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         self._store_class_cleanup_initialized_flag(initialized_flag, True)
         self._invalidate_match_narrowing_for_name_assignment(target, alloc)
 
-    @override
     def _invalidate_match_narrowing_for_name_assignment(
-        self,
+        self: AssignmentLoweringHost,
         target: HirNameRef,
         alloc: MirVar,
     ) -> None:
@@ -196,9 +195,8 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         if key is not None:
             self._match_narrowing_stack.append({key: alloc})
 
-    @override
     def _invalidate_match_narrowing_for_assignment_target(
-        self,
+        self: AssignmentLoweringHost,
         target: HirExpression,
         addr: MirVar,
     ) -> None:
@@ -206,7 +204,9 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         if key is not None:
             self._match_narrowing_stack.append({key: None})
 
-    def _mark_constructor_self_field_initializer(self, stmt: HirAssign) -> bool:
+    def _mark_constructor_self_field_initializer(
+        self, stmt: HirAssign
+    ) -> bool:
         initialized_stack = self._constructor_initialized_fields_stack
         if not initialized_stack or not self._is_constructor_self_field_assign(stmt):
             return False
@@ -214,9 +214,8 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         initialized_stack[-1].add(target.name)
         return True
 
-    @override
     def _mark_constructor_self_field_runtime_initialized(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> None:
         context_stack = self._constructor_cleanup_context_stack
@@ -238,9 +237,8 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         )
         context["initialized_fields"].add(target.name)
 
-    @override
     def _emit_constructor_self_field_overwrite_cleanup_if_needed(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> None:
         context_stack = self._constructor_cleanup_context_stack
@@ -299,8 +297,7 @@ class AssignmentOrchestrationMixin(AssignmentLoweringHost):
         )
         self._current_block = next_block
 
-    @override
-    def _is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
+    def _is_constructor_self_field_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> bool:
         target = stmt.target
         return (
             isinstance(target, HirAttr)

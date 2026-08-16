@@ -56,7 +56,7 @@ class FunctionExecutionState:
     capture_parameter_modes: FunctionCaptureParameterModes
     current_origin_module: str | None
     current_hir_function: HirFunction | None
-    match_narrowing_stack: list[dict[str, MirVar]]
+    match_narrowing_stack: list[dict[str, MirVar | None]]
     zero_cost_regions: list[MirEHRegion]
     grounding: GroundingSpace
 

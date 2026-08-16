@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
@@ -18,7 +16,6 @@ from cyc.mir.attribute_call_contract import (
     AttributeCallResult,
     resolved_call_function,
 )
-from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.ir import MirOperand
 
 __all__: list[str] = ["AttributeCallDispatchAndStaticLoweringMixin"]
@@ -46,10 +43,12 @@ def _static_call_owner_from_callee(expr: HirCall) -> str | None:
     return None
 
 
-class AttributeCallDispatchAndStaticLoweringMixin(AttributeCallLoweringContext):
+class AttributeCallDispatchAndStaticLoweringMixin:
     """按 HIR 已解析 metadata 编排 attribute call 的具体 lowering。"""
 
-    def _lower_attr_call_expr(self, expr: HirCall) -> AttributeCallResult:
+    def _lower_attr_call_expr(
+        self, expr: HirCall
+    ) -> AttributeCallResult:
         if expr.runtime_dispatch.class_static_method_call:
             return self._lower_class_staticmethod_call(expr)
         if expr.runtime_dispatch.type_object_static_method_cases:
@@ -89,7 +88,9 @@ class AttributeCallDispatchAndStaticLoweringMixin(AttributeCallLoweringContext):
             return contains_call
         return self._lower_class_method_call(expr, obj, method_name)
 
-    def _lower_module_attr_call(self, expr: HirCall) -> AttributeCallResult:
+    def _lower_module_attr_call(
+        self, expr: HirCall
+    ) -> AttributeCallResult:
         resolved_func = resolved_call_function(expr)
         if resolved_func is None:
             raise TypeError("module attribute call requires resolved function metadata")
@@ -125,8 +126,9 @@ class AttributeCallDispatchAndStaticLoweringMixin(AttributeCallLoweringContext):
         )
         return result, expr.resolved_type
 
-    @override
-    def _lower_class_staticmethod_call(self, expr: HirCall) -> AttributeCallResult:
+    def _lower_class_staticmethod_call(
+        self, expr: HirCall
+    ) -> AttributeCallResult:
         resolved_method = resolved_call_function(expr)
         if resolved_method is None:
             raise NotImplementedError(

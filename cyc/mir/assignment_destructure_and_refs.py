@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirAssign,
     HirExpression,
@@ -19,12 +17,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AssignmentDestructureAndReferenceMixin"]
 
 
-class AssignmentDestructureAndReferenceMixin(AssignmentLoweringHost):
+class AssignmentDestructureAndReferenceMixin:
     """降低 tuple 解构赋值和 ref 指针运算。"""
 
-    @override
     def _lower_tuple_destructure(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
         val: MirVar,
         val_type: HirType | None,
@@ -76,7 +73,7 @@ class AssignmentDestructureAndReferenceMixin(AssignmentLoweringHost):
             self._store_destructured_value(target, elem_var)
 
     def _ensure_destructure_target_storage(
-        self,
+        self: AssignmentLoweringHost,
         target: HirExpression,
         elem_type: HirType,
     ) -> None:
@@ -96,15 +93,14 @@ class AssignmentDestructureAndReferenceMixin(AssignmentLoweringHost):
         self._var_map[target.name] = alloc_var
 
     def _store_destructured_value(
-        self,
+        self: AssignmentLoweringHost,
         target: HirExpression,
         val: MirVar,
     ) -> None:
         self._store_to_existing_target(target, val)
 
-    @override
     def _lower_ref_ptr_arith(
-        self,
+        self: AssignmentLoweringHost,
         stmt: HirAssign,
         alloc: MirVar,
         val: MirVar,

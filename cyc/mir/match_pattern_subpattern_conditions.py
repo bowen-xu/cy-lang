@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["MatchPatternSubpatternConditionsMixin"]
 
 from cyc.hir.nodes import (
@@ -28,12 +26,11 @@ from cyc.mir.match_pattern_contract import (
 )
 
 
-class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
+class MatchPatternSubpatternConditionsMixin:
     """封装 match pattern 的 subpattern_conditions 阶段。"""
 
-    @override
     def _lower_match_subpattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirType,
         subcase: HirMatchCase,
@@ -62,9 +59,8 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
             )
         raise TypeError(f"unsupported match subpattern kind {subcase.kind}")
 
-    @override
     def _lower_type_subpattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirType,
         pattern_type: HirType,
@@ -102,9 +98,8 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
             HirPrimitiveType(kind=PrimitiveKind.BOOL),
         )
 
-    @override
     def _class_match_field_type(
-        self,
+        self: MatchPatternLoweringContext,
         class_type: HirUnresolvedType,
         field_case: HirMatchCase,
     ) -> HirType:
@@ -117,9 +112,8 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
             raise AttributeError(f"Class {class_type.name} has no field {field_name}")
         return fields[field_name]
 
-    @override
     def _class_match_field_cases(
-        self,
+        self: MatchPatternLoweringContext,
         case: HirMatchCase,
     ) -> list[HirMatchCase]:
         cases = [*match_pattern_elements(case), *match_pattern_fields(case)]
@@ -133,9 +127,8 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
             seen.add(field_name)
         return cases
 
-    @override
     def _class_field_addr(
-        self,
+        self: MatchPatternLoweringContext,
         class_addr: MirVar,
         class_type: HirUnresolvedType,
         field_name: str,
@@ -158,9 +151,8 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
         )
         return field_addr
 
-    @override
     def _load_tuple_match_element(
-        self,
+        self: MatchPatternLoweringContext,
         tuple_addr: MirVar,
         elem_type: HirType,
         index: int,
@@ -180,7 +172,7 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
         return elem_value
 
     def _bind_tuple_match_case_values(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,
@@ -199,7 +191,7 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
         self._bind_tuple_pattern_values(tuple_addr, tuple_type, case)
 
     def _bind_class_match_case_values(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,

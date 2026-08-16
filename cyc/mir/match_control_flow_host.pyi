@@ -18,7 +18,7 @@ class MatchControlFlowHost:
     _current_func: MirFunction
     _current_block: MirBasicBlock
     _var_map: dict[str, MirVar]
-    _match_narrowing_stack: list[dict[str, MirVar]]
+    _match_narrowing_stack: list[dict[str, MirVar | None]]
 
     def _preallocate_type_object_union_locals(
         self, _statement: HirStatement

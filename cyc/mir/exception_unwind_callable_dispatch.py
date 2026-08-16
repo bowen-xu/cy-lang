@@ -244,7 +244,7 @@ class ExceptionUnwindCallableDispatchMixin:
 
     def _update_clean_callable_names_from_stmt(
         self: ExceptionUnwindHost,
-        statement: HirStatement,
+        stmt: HirStatement,
         clean_callable_names: set[str],
         *,
         clean_callable_list_names: set[str] | None = None,
@@ -266,25 +266,25 @@ class ExceptionUnwindCallableDispatchMixin:
         del clean_callable_tuple_iterator_names
         del clean_callable_array_iterator_names
         del clean_callable_dict_view_iterator_names
-        if isinstance(statement, HirVarDecl):
-            target_name = statement.name
-            value = statement.initializer
-            target_type = statement.type_annotation or statement.resolved_type
-        elif isinstance(statement, HirAssign) and isinstance(
-            statement.target,
+        if isinstance(stmt, HirVarDecl):
+            target_name = stmt.name
+            value = stmt.initializer
+            target_type = stmt.type_annotation or stmt.resolved_type
+        elif isinstance(stmt, HirAssign) and isinstance(
+            stmt.target,
             HirNameRef,
         ):
-            target_name = statement.target.name
-            value = statement.value
-            target_type = statement.target.resolved_type
+            target_name = stmt.target.name
+            value = stmt.value
+            target_type = stmt.target.resolved_type
         else:
             return
         if not isinstance(self._canonical_type(target_type), HirFuncType):
             clean_callable_names.discard(target_name)
             return
         if isinstance(
-            statement, HirVarDecl
-        ) and self._callable_decl_has_later_legacy_redefinition(statement):
+            stmt, HirVarDecl
+        ) and self._callable_decl_has_later_legacy_redefinition(stmt):
             clean_callable_names.discard(target_name)
             return
         if self._expr_is_clean_callable_value_or_storage_element(

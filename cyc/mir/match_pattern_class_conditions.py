@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["MatchPatternClassConditionsMixin"]
 
 from cyc.hir.class_layout import class_base_field_offset
@@ -32,12 +30,11 @@ from cyc.mir.match_pattern_contract import (
 )
 
 
-class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
+class MatchPatternClassConditionsMixin:
     """封装 match pattern 的 class_conditions 阶段。"""
 
-    @override
     def _lower_class_match_case_condition(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,
@@ -67,9 +64,8 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
             )
         return condition
 
-    @override
     def _class_match_case_type(
-        self,
+        self: MatchPatternLoweringContext,
         subject_type: HirType,
         case: HirMatchCase,
     ) -> HirUnresolvedType | None:
@@ -104,7 +100,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return None
 
     def _class_pattern_type_matches(
-        self,
+        self: MatchPatternLoweringContext,
         subject_type: HirType,
         pattern_type: HirType,
     ) -> bool:
@@ -115,7 +111,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         )
 
     def _class_variant_member_indexes(
-        self,
+        self: MatchPatternLoweringContext,
         subject_type: HirVariantType,
         class_type: HirUnresolvedType,
     ) -> list[int]:
@@ -125,9 +121,8 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
                 indexes.append(index)
         return indexes
 
-    @override
     def _class_match_subject_addr(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         class_type: HirUnresolvedType,
@@ -232,7 +227,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return subject_slot
 
     def _adjust_class_pattern_addr(
-        self,
+        self: MatchPatternLoweringContext,
         class_addr: MirVar,
         actual_type: HirType,
         pattern_type: HirUnresolvedType,
@@ -271,7 +266,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return base_addr
 
     def _vref_extract_type_check_meta(
-        self,
+        self: MatchPatternLoweringContext,
         inner_type: HirType,
         class_type: HirUnresolvedType,
     ) -> VrefExtractTypeCheckMetadata:
@@ -280,7 +275,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return {}
 
     def _class_match_needs_vref_runtime_type_check(
-        self,
+        self: MatchPatternLoweringContext,
         subject_type: HirType,
         class_type: HirUnresolvedType,
     ) -> bool:
@@ -291,7 +286,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return self._class_pattern_type_matches(class_type, inner_type)
 
     def _lower_class_match_vref_runtime_type_condition(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         class_type: HirUnresolvedType,
@@ -322,7 +317,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return type_match
 
     def _lower_vref_runtime_class_pattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         class_type: HirUnresolvedType,
@@ -388,7 +383,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         return result
 
     def _lower_class_match_variant_tag_condition(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         class_type: HirUnresolvedType,
@@ -426,7 +421,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         )
 
     def _lower_class_pattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         class_addr: MirVar,
         class_type: HirUnresolvedType,
         case: HirMatchCase,

@@ -29,7 +29,7 @@ __all__: list[str] = ["LoweringHost"]
 class LoweringHost(Protocol):
     """声明 composition fragments 从完整 MIR lowerer 消费的能力。"""
 
-    _current_func: MirFunction | None
+    _current_func: MirFunction
     _current_block: MirBasicBlock
     _for_depth: int
     _finally_stack: list[FinallyFrame]

@@ -38,12 +38,13 @@ from cyc.mir.exception_lowering_contract import (
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.function_contract import FunctionExecutionState
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirVar
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 
 __all__: list[str] = ["ExceptionLoweringHost"]
 
-class ExceptionLoweringHost(Protocol):
+class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     """汇总异常 lowering 对完整 MIR lowerer 的静态能力需求。"""
 
     _class_fields: dict[str, dict[str, int]]
@@ -97,16 +98,26 @@ class ExceptionLoweringHost(Protocol):
         caught_name: str,
         landing_sequence: MirCatchLandingSequence,
     ) -> None: ...
-    def _call_target_functions(self, expression: HirCall) -> list[HirFunction]: ...
+    def _call_target_functions(
+        self: FunctionLoweringHost,
+        expr: HirCall,
+    ) -> list[HirFunction]: ...
     def _call_target_uses_unbridgeable_explicit_exception_abi(
         self,
         call: HirCall,
         resolved: HirFunction | None,
     ) -> bool: ...
-    def _class_name_from_type(self, value_type: HirType | None) -> str | None: ...
-    def _clean_callable_param_names(self, function: HirFunction | None) -> set[str]: ...
+    def _class_name_from_type(
+        self: FunctionLoweringHost,
+        typ: HirType | None,
+    ) -> str | None: ...
+    def _clean_callable_param_names(
+        self: FunctionLoweringHost,
+        func: HirFunction | None,
+    ) -> set[str]: ...
     def _clean_callable_list_param_names(
-        self, function: HirFunction | None
+        self: FunctionLoweringHost,
+        func: HirFunction | None,
     ) -> set[str]: ...
     def _clean_callable_dict_param_names(
         self, function: HirFunction | None

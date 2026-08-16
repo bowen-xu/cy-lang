@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirCall,
     HirCrefExpr,
@@ -24,12 +22,11 @@ from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 __all__: list[str] = ["ConstructorVariantReferenceMixin"]
 
 
-class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
+class ConstructorVariantReferenceMixin:
     """降低 variant/ref/cref/vref 构造与 unsafe cast。"""
 
-    @override
     def _lower_variant_constructor(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirVariantConsExpr,
     ) -> tuple[MirVar, HirType | None]:
         """把已选择的 variant case 封装为 MIR value。"""
@@ -63,9 +60,8 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
         self._mark_clean_callable_storage_abi(variant_var, expr.resolved_type)
         return variant_var, expr.resolved_type
 
-    @override
     def _lower_ref_constructor(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirRefExpr,
     ) -> tuple[MirVar, HirType | None]:
         """构造可写引用，并按期望 base class 调整地址。"""
@@ -80,9 +76,8 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
             address, expr.resolved_type
         ), expr.resolved_type
 
-    @override
     def _lower_cref_constructor(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirCrefExpr,
     ) -> tuple[MirVar, HirType | None]:
         """构造只读引用，并按期望 base class 调整地址。"""
@@ -97,9 +92,8 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
             address, expr.resolved_type
         ), expr.resolved_type
 
-    @override
     def _lower_cref_load(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirCrefLoadExpr,
     ) -> tuple[MirVar, HirType | None]:
         """从只读引用加载值并传播其内部 callable ABI。"""
@@ -121,9 +115,8 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
         )
         return value_var, expr.resolved_type
 
-    @override
     def _lower_vref_constructor(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirVrefExpr,
     ) -> tuple[MirVar, HirType | None]:
         """按 owned result、现有 slot、普通表达式的优先级构造 vref。"""
@@ -155,7 +148,7 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
         )
 
     def _lower_owned_type_object_vref(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirVrefExpr,
         target_call: HirCall,
     ) -> tuple[MirVar, HirType | None]:
@@ -213,7 +206,7 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
         return vref_var, expr.resolved_type
 
     def _emit_vref_construct(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirVrefExpr,
         object_var: MirVar,
         actual_type: HirType | None,
@@ -239,9 +232,8 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
         )
         return vref_var, expr.resolved_type
 
-    @override
     def _lower_unsafe_cast(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirUnsafeCastExpr,
     ) -> tuple[MirVar, HirType | None]:
         """降低已由 HIR 验证的 unsafe cast；vref 需要显式提取对象地址。"""

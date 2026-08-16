@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -24,18 +24,16 @@ from cyc.mir.cleanup_contract import (
     mir_hir_type,
     required_current_function,
 )
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
 
 
-class CleanupOwnershipRegistrationLoweringMixin(
-    CleanupLoweringContext,
-):
+class CleanupOwnershipRegistrationLoweringMixin:
     """登记需要按作用域逆序释放的 owned MIR storage。"""
 
-    @override
-    def _alloc_for_name(self, name: str) -> MirVar | None:
+    def _alloc_for_name(self: CleanupLoweringContext, name: str) -> MirVar | None:
         allocation = self._var_map.get(name)
         if allocation is not None:
             return allocation
@@ -47,9 +45,8 @@ class CleanupOwnershipRegistrationLoweringMixin(
             None,
         )
 
-    @override
     def _alloc_for_cleanup_name(
-        self,
+        self: CleanupLoweringContext,
         name: str,
         expected_type: HirType | None,
     ) -> MirVar | None:
@@ -71,9 +68,8 @@ class CleanupOwnershipRegistrationLoweringMixin(
             allocation,
         )
 
-    @override
     def _cleanup_alloc_matches_type(
-        self,
+        self: CleanupLoweringContext,
         allocation: MirVar | None,
         expected_type: HirType | None,
     ) -> bool:
@@ -87,8 +83,11 @@ class CleanupOwnershipRegistrationLoweringMixin(
             self._canonical_type(expected_type),
         )
 
-    @override
-    def _register_owned_container(self, name: str, value_type: HirType) -> None:
+    def _register_owned_container(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType,
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirListType):
             self._cleanup_vars.append(CleanupEntry("list", name, canonical_type))
@@ -97,36 +96,49 @@ class CleanupOwnershipRegistrationLoweringMixin(
         elif isinstance(canonical_type, HirSetType):
             self._cleanup_vars.append(CleanupEntry("set", name, canonical_type))
 
-    @override
-    def _register_owned_array(self, name: str, value_type: HirType) -> None:
+    def _register_owned_array(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType,
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirArrayType) and self._type_needs_cleanup(
             canonical_type
         ):
             self._cleanup_vars.append(CleanupEntry("array", name, canonical_type))
 
-    @override
-    def _register_owned_variant(self, name: str, value_type: HirType) -> None:
+    def _register_owned_variant(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType,
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if self._variant_needs_cleanup(canonical_type):
             self._cleanup_vars.append(CleanupEntry("variant", name, canonical_type))
 
-    @override
-    def _register_owned_tuple(self, name: str, value_type: HirType) -> None:
+    def _register_owned_tuple(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType,
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirTupleType) and self._tuple_needs_cleanup(
             canonical_type
         ):
             self._cleanup_vars.append(CleanupEntry("tuple", name, canonical_type))
 
-    @override
-    def _register_owned_callable(self, name: str, value_type: HirType) -> None:
+    def _register_owned_callable(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType,
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirFuncType):
             self._cleanup_vars.append(CleanupEntry("callable", name, canonical_type))
 
-    @override
-    def _register_owned_iterator(self, name: str, value_type: HirType) -> None:
+    def _register_owned_iterator(
+        self: CleanupLoweringContext, name: str, value_type: HirType
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if (
             self._is_list_iterator_type(canonical_type)
@@ -135,15 +147,15 @@ class CleanupOwnershipRegistrationLoweringMixin(
         ):
             self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))
 
-    @override
-    def _register_owned_dict_view(self, name: str, value_type: HirType) -> None:
+    def _register_owned_dict_view(
+        self: CleanupLoweringContext, name: str, value_type: HirType
+    ) -> None:
         canonical_type = self._canonical_type(value_type)
         if self._is_dict_view_type(canonical_type):
             self._cleanup_vars.append(CleanupEntry("dict_view", name, canonical_type))
 
-    @override
     def _register_owned_type_object_result(
-        self,
+        self: CleanupLoweringContext,
         name: str,
         value_type: HirType,
     ) -> None:
@@ -152,16 +164,18 @@ class CleanupOwnershipRegistrationLoweringMixin(
                 CleanupEntry("type_object_owned_result", name, None)
             )
 
-    @override
-    def _is_type_object_owned_result_type(self, value_type: HirType | None) -> bool:
+    def _is_type_object_owned_result_type(
+        self: CleanupLoweringContext, value_type: HirType | None
+    ) -> bool:
         canonical_type = self._canonical_type(value_type)
         return (
             isinstance(canonical_type, HirUnresolvedType)
             and canonical_type.name == "__cy_type_object_owned_result"
         )
 
-    @override
-    def _variant_has_class_value_member(self, value_type: HirType) -> bool:
+    def _variant_has_class_value_member(
+        self: CleanupLoweringContext, value_type: HirType
+    ) -> bool:
         canonical_type = self._canonical_type(value_type)
         if not is_variant_family_type(canonical_type):
             return False
@@ -175,16 +189,18 @@ class CleanupOwnershipRegistrationLoweringMixin(
             )
         )
 
-    @override
-    def _variant_needs_cleanup(self, value_type: HirType | None) -> bool:
+    def _variant_needs_cleanup(
+        self: CleanupLoweringContext, value_type: HirType | None
+    ) -> bool:
         canonical_type = self._canonical_type(value_type)
         if not is_variant_family_type(canonical_type):
             return False
         variant_type = cast(HirVariantType | HirUnionType, canonical_type)
         return any(self._type_needs_cleanup(member) for member in variant_type.members)
 
-    @override
-    def _type_needs_cleanup(self, value_type: HirType | None) -> bool:
+    def _type_needs_cleanup(
+        self: CleanupLoweringContext, value_type: HirType | None
+    ) -> bool:
         canonical_type = self._canonical_type(value_type)
         if canonical_type is None:
             return False
@@ -209,23 +225,27 @@ class CleanupOwnershipRegistrationLoweringMixin(
             return self._variant_needs_cleanup(canonical_type)
         return False
 
-    @override
-    def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool:
+    def _tuple_needs_cleanup(
+        self: CleanupLoweringContext, value_type: HirType | None
+    ) -> bool:
         canonical_type = self._canonical_type(value_type)
         return isinstance(canonical_type, HirTupleType) and any(
             self._type_needs_cleanup(element) for element in canonical_type.elements
         )
 
-    @override
-    def _tuple_member_needs_cleanup(self, value_type: HirType | None) -> bool:
+    def _tuple_member_needs_cleanup(
+        self: CleanupLoweringContext, value_type: HirType | None
+    ) -> bool:
         return self._type_needs_cleanup(value_type)
 
-    @override
-    def _discard_class_cleanup_for_var(self, variable: MirVar) -> None:
+    def _discard_class_cleanup_for_var(
+        self: CleanupLoweringContext, variable: MirVar
+    ) -> None:
         self._discard_class_cleanup_for_name(variable.name)
 
-    @override
-    def _discard_class_cleanup_for_name(self, variable_name: str) -> None:
+    def _discard_class_cleanup_for_name(
+        self: CleanupLoweringContext, variable_name: str
+    ) -> None:
         for index in range(len(self._cleanup_vars) - 1, -1, -1):
             entry = self._cleanup_vars[index]
             if entry.kind == "class" and entry.variable_name == variable_name:

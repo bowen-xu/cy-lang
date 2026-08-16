@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
@@ -22,12 +20,11 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["ConstructorContainerMetadataCandidateMixin"]
 
 
-class ConstructorContainerMetadataCandidateMixin(ConstructorExpressionHost):
+class ConstructorContainerMetadataCandidateMixin:
     """建立 list/dict literal callable metadata 候选。"""
 
-    @override
     def _reconcile_dict_literal_metadata(
-        self,
+        self: ConstructorExpressionHost,
         metadata: DictLiteralMetadata,
         entries: list[tuple[MirVar, MirVar]],
         dict_type: HirDictType,
@@ -78,9 +75,8 @@ class ConstructorContainerMetadataCandidateMixin(ConstructorExpressionHost):
         ):
             metadata.value_list_element_callable_abi = None
 
-    @override
     def _build_list_literal_metadata(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirListLiteral,
         list_type: HirListType,
         *,

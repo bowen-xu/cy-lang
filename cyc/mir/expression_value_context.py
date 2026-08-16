@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
     HirAttr,
@@ -26,15 +24,17 @@ from cyc.hir.nodes import (
 from cyc.mir.exception_abi import exception_record_field_index, is_exception_record_type
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_helper_host import ExpressionHelperHost
+from cyc.mir.function_host import FunctionLoweringHost
 
 __all__: list[str] = ["ExpressionValueContextMixin"]
 
 
-class ExpressionValueContextMixin(ExpressionHelperHost):
+class ExpressionValueContextMixin:
     """封装 lowering_context 相关的 MIR helper。"""
 
-    @override
-    def _expr_lowers_to_clean_callable(self, expr: HirExpression | None) -> bool:
+    def _expr_lowers_to_clean_callable(
+        self: ExpressionHelperHost, expr: HirExpression | None
+    ) -> bool:
         if expr is None:
             return False
         if isinstance(expr, HirNameRef):
@@ -53,7 +53,7 @@ class ExpressionValueContextMixin(ExpressionHelperHost):
         return self._expr_is_clean_callable_value(expr)
 
     def _lower_expr_with_callable_abi_context(
-        self,
+        self: ExpressionHelperHost,
         expr: HirExpression,
         *,
         expected_type: HirType | None = None,
@@ -98,17 +98,19 @@ class ExpressionValueContextMixin(ExpressionHelperHost):
             del self._force_legacy_callable_value_stack[legacy_depth:]
             del self._expected_tuple_elem_callable_abis_stack[tuple_depth:]
 
-    def _force_legacy_callable_value_active(self) -> bool:
+    def _force_legacy_callable_value_active(self: ExpressionHelperHost) -> bool:
         return bool(self._force_legacy_callable_value_stack)
 
-    def _expected_clean_callable_value_type(self) -> HirFuncType | None:
+    def _expected_clean_callable_value_type(
+        self: ExpressionHelperHost,
+    ) -> HirFuncType | None:
         stack = self._expected_clean_callable_type_stack
         if not stack:
             return None
         expected = self._canonical_type(stack[-1])
         return expected if isinstance(expected, HirFuncType) else None
 
-    def _get_field_idx(self, attr: HirAttr) -> int:
+    def _get_field_idx(self: ExpressionHelperHost, attr: HirAttr) -> int:
         """Resolve field name to index from class definition."""
         field_name = attr.name
         slice_idx = self._slice_field_idx(attr.obj, field_name)
@@ -136,7 +138,10 @@ class ExpressionValueContextMixin(ExpressionHelperHost):
             raise AttributeError(f"Ambiguous field {field_name}; found in {classes}")
         raise AttributeError(f"Unknown field {field_name}")
 
-    def _class_field_type_for_attr(self, attr: HirAttr) -> HirType | None:
+    def _class_field_type_for_attr(
+        self: FunctionLoweringHost,
+        attr: HirAttr,
+    ) -> HirType | None:
         field_name = attr.name
         if self._slice_field_idx(attr.obj, field_name) is not None:
             return None
@@ -159,7 +164,9 @@ class ExpressionValueContextMixin(ExpressionHelperHost):
             return matches[0][1]
         return None
 
-    def _slice_field_idx(self, obj: HirExpression, field_name: str) -> int | None:
+    def _slice_field_idx(
+        self: ExpressionHelperHost, obj: HirExpression, field_name: str
+    ) -> int | None:
         obj_type = self._canonical_type(obj.resolved_type)
         if not isinstance(obj_type, HirUnresolvedType) or obj_type.name != "slice":
             return None
@@ -176,14 +183,17 @@ class ExpressionValueContextMixin(ExpressionHelperHost):
         return indexes[field_name]
 
     def _exception_record_field_idx(
-        self, obj: HirExpression, field_name: str
+        self: ExpressionHelperHost, obj: HirExpression, field_name: str
     ) -> int | None:
         obj_type = self._canonical_type(obj.resolved_type)
         if not is_exception_record_type(obj_type):
             return None
         return exception_record_field_index(field_name)
 
-    def _class_hint_for_expr(self, expr: HirExpression) -> str | None:
+    def _class_hint_for_expr(
+        self: FunctionLoweringHost,
+        expr: HirExpression,
+    ) -> str | None:
         """Best-effort class name for a HIR expression in the current lowering scope."""
         if isinstance(expr.resolved_type, HirVrefType):
             inner = expr.resolved_type.inner
@@ -229,7 +239,7 @@ class ExpressionValueContextMixin(ExpressionHelperHost):
         return None
 
     def _complete_call_args(
-        self,
+        self: ExpressionHelperHost,
         func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,

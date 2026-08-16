@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirCrefExpr,
@@ -31,11 +29,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ConstructorContainerLiteralMixin"]
 
 
-class ConstructorContainerLiteralMixin(ConstructorExpressionHost):
+class ConstructorContainerLiteralMixin:
     """分派 constructor-like 表达式并降低 list/dict literal。"""
 
     def _lower_constructor_expr(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirExpression,
     ) -> tuple[MirVar, HirType | None] | None:
         """把 constructor-like HIR 节点分派到对应 lowering 路径。"""
@@ -66,9 +64,8 @@ class ConstructorContainerLiteralMixin(ConstructorExpressionHost):
             return self._lower_new_expr(expr)
         return None
 
-    @override
     def _lower_list_literal(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirListLiteral,
     ) -> tuple[MirVar, HirType | None]:
         """降低 list literal，并在发出 LIST_NEW 前固定递归 callable metadata。"""
@@ -151,9 +148,8 @@ class ConstructorContainerLiteralMixin(ConstructorExpressionHost):
         list_var.mark_cleanup_resource_owned("list")
         return list_var, expr.resolved_type
 
-    @override
     def _lower_dict_literal(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirDictLiteral,
     ) -> tuple[MirVar, HirType | None]:
         """降低 dict literal，并在发出 DICT_NEW 前固定 value callable metadata。"""
@@ -247,9 +243,8 @@ class ConstructorContainerLiteralMixin(ConstructorExpressionHost):
         dict_var.mark_cleanup_resource_owned("dict")
         return dict_var, expr.resolved_type
 
-    @override
     def _build_dict_literal_metadata(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirDictLiteral,
         dict_type: HirDictType,
         *,

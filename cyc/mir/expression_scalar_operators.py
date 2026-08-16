@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 from cyc.mir.expression_helper_host import ExpressionHelperHost
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import (
     MirFunction,
     MirInstr,
@@ -23,10 +24,10 @@ from cyc.mir.ir import (
 )
 
 
-class ExpressionScalarOperatorMixin(ExpressionHelperHost):
+class ExpressionScalarOperatorMixin:
     """封装 scalar_and_operator 相关的 MIR helper。"""
 
-    def _make_const_0(self, function: MirFunction) -> MirVar:
+    def _make_const_0(self: ExpressionHelperHost, function: MirFunction) -> MirVar:
         value = function.new_var("zero")
         self._current_block.instructions.append(
             MirInstr(
@@ -38,7 +39,7 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
         )
         return value
 
-    def _make_const_1(self, function: MirFunction) -> MirVar:
+    def _make_const_1(self: ExpressionHelperHost, function: MirFunction) -> MirVar:
         value = function.new_var("one")
         self._current_block.instructions.append(
             MirInstr(
@@ -50,7 +51,9 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
         )
         return value
 
-    def _zero_value(self, function: MirFunction, value_type: HirType | None) -> MirVar:
+    def _zero_value(
+        self: ExpressionHelperHost, function: MirFunction, value_type: HirType | None
+    ) -> MirVar:
         value = function.new_var("zero")
         value.type = value_type
         self._current_block.instructions.append(
@@ -62,7 +65,7 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
         )
         return value
 
-    def _array_size(self, value_type: HirType | None) -> int:
+    def _array_size(self: ExpressionHelperHost, value_type: HirType | None) -> int:
         value_type = self._canonical_type(value_type)
         if not isinstance(value_type, HirArrayType):
             raise TypeError(f"Expected array type, got {value_type}")
@@ -74,7 +77,7 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
         return size
 
     def _emit_range_condition(
-        self,
+        self: ExpressionHelperHost,
         current: MirVar,
         end: MirVar,
         step: MirVar,
@@ -170,7 +173,7 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
         )
         return cond_v
 
-    def _is_struct_type(self, type_ann: HirType | None) -> bool:
+    def _is_struct_type(self: ExpressionHelperHost, type_ann: HirType | None) -> bool:
         """Check if a type annotation is a class (struct) type."""
         if type_ann is None:
             return False
@@ -179,13 +182,16 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
             return type_ann.name in self._class_fields
         return False
 
-    def _class_name_from_type(self, typ: HirType | None) -> str | None:
+    def _class_name_from_type(
+        self: FunctionLoweringHost,
+        typ: HirType | None,
+    ) -> str | None:
         typ = self._canonical_type(typ)
         if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
             return typ.name
         return None
 
-    def _map_binop(self, op: str) -> Opcode:
+    def _map_binop(self: ExpressionHelperHost, op: str) -> Opcode:
         mapping = {
             "+": Opcode.ADD,
             "-": Opcode.SUB,
@@ -214,7 +220,7 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
                 f"Unsupported direct numeric opcode fallback for operator {op!r}"
             ) from exc
 
-    def _get_operator_method(self, op: str) -> str | None:
+    def _get_operator_method(self: ExpressionHelperHost, op: str) -> str | None:
         """Map an operator to the primitive method name used by grounding."""
         op_methods = {
             "+": "__add__",
@@ -238,7 +244,9 @@ class ExpressionScalarOperatorMixin(ExpressionHelperHost):
         }
         return op_methods.get(op)
 
-    def _emit_grounded_call(self, name: str, args: list[HirExpression]) -> MirVar:
+    def _emit_grounded_call(
+        self: ExpressionHelperHost, name: str, args: list[HirExpression]
+    ) -> MirVar:
         """Emit a MIR CALL to a grounded extern function."""
         lowered_args = [self._lower_expr(a)[0] for a in args]
         v = self._current_func.new_var("gcall")

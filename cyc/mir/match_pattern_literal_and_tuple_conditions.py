@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["MatchPatternLiteralAndTupleConditionsMixin"]
 
 from cyc.hir.nodes import (
@@ -29,12 +27,11 @@ from cyc.mir.match_pattern_contract import (
 )
 
 
-class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
+class MatchPatternLiteralAndTupleConditionsMixin:
     """封装 match pattern 的 literal_and_tuple_conditions 阶段。"""
 
-    @override
     def _lower_literal_pattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         value_type: HirType,
         literal_expr: HirExpression,
@@ -82,7 +79,7 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         return result
 
     def _lower_variant_literal_pattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         value_addr: MirVar,
         variant_type: HirVariantType,
         literal_expr: HirExpression,
@@ -190,7 +187,7 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         return result
 
     def _literal_match_variant_member_indexes(
-        self,
+        self: MatchPatternLoweringContext,
         subject_type: HirVariantType,
         literal_type: HirType,
     ) -> list[int]:
@@ -202,9 +199,8 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
                 indexes.append(index)
         return indexes
 
-    @override
     def _lower_tuple_match_case_condition(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,
@@ -231,7 +227,7 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         return condition
 
     def _lower_tuple_pattern_condition(
-        self,
+        self: MatchPatternLoweringContext,
         tuple_addr: MirVar,
         tuple_type: HirTupleType,
         case: HirMatchCase,
@@ -254,9 +250,8 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
             )
         return condition
 
-    @override
     def _tuple_match_case_type(
-        self,
+        self: MatchPatternLoweringContext,
         subject_type: HirType,
         case: HirMatchCase,
     ) -> HirTupleType | None:
@@ -282,7 +277,7 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         return None
 
     def _lower_tuple_match_variant_tag_condition(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         tuple_type: HirTupleType,
@@ -319,9 +314,8 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
             HirPrimitiveType(kind=PrimitiveKind.BOOL),
         )
 
-    @override
     def _tuple_match_subject_addr(
-        self,
+        self: MatchPatternLoweringContext,
         subject_slot: MirVar,
         subject_type: HirType,
         tuple_type: HirTupleType,
@@ -360,7 +354,7 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         return subject_slot
 
     def _lower_tuple_match_element_condition(
-        self,
+        self: MatchPatternLoweringContext,
         tuple_addr: MirVar,
         elem_type: HirType,
         index: int,

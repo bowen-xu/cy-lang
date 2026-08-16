@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import tuple_pattern_matches_arity
@@ -29,12 +29,12 @@ from cyc.mir.match_pattern_lowering import MatchPatternLoweringMixin
 __all__: list[str] = ["MatchLoweringMixin"]
 
 
-class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
+class MatchLoweringMixin(MatchPatternLoweringMixin):
     """Lower match/case statements, pattern conditions, and case bindings."""
 
     _current_block: MirBasicBlock
 
-    def _lower_match(self, stmt: HirMatch) -> None:
+    def _lower_match(self: MatchControlFlowHost, stmt: HirMatch) -> None:
         mf = self._current_func
         self._preallocate_type_object_union_locals(stmt)
         subject_slot, subject_type = self._lower_match_subject_slot(stmt)
@@ -165,7 +165,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         self._current_block = merge_block
 
     def _match_case_is_statically_unreachable(
-        self,
+        self: MatchControlFlowHost,
         subject_type: HirType,
         case: HirMatchCase,
     ) -> bool:
@@ -176,7 +176,9 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
             subject_type, HirTupleType
         ) and not tuple_pattern_matches_arity(case, len(subject_type.elements))
 
-    def _lower_match_subject_slot(self, stmt: HirMatch) -> tuple[MirVar, HirType]:
+    def _lower_match_subject_slot(
+        self: MatchControlFlowHost, stmt: HirMatch
+    ) -> tuple[MirVar, HirType]:
         subject_type = stmt.subject_type or stmt.subject.resolved_type
         if subject_type is None:
             raise TypeError("match subject requires a resolved type")
@@ -201,11 +203,13 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         )
         return subject_slot, subject_type
 
-    def _match_case_narrowed_subject_name(self, case: HirMatchCase) -> str | None:
+    def _match_case_narrowed_subject_name(
+        self: MatchControlFlowHost, case: HirMatchCase
+    ) -> str | None:
         narrowed_decl = case.narrowed_subject_decl
         return narrowed_decl.name if narrowed_decl is not None else None
 
-    def _match_pattern_bind_names(self, case: HirMatchCase) -> list[str]:
+    def _match_pattern_bind_names(self: MatchControlFlowHost, case: HirMatchCase) -> list[str]:
         names: list[str] = []
         for element in case.pattern_elements:
             if element.bind_name:
@@ -218,7 +222,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         return names
 
     def _push_match_case_narrowing(
-        self,
+        self: MatchControlFlowHost,
         stmt: HirMatch,
         case: HirMatchCase,
         narrowed_var: MirVar | None,
@@ -230,7 +234,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
             self._match_narrowing_stack.append({})
 
     def _lower_match_case_condition(
-        self,
+        self: MatchControlFlowHost,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,
@@ -268,7 +272,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         raise TypeError(f"unsupported match case kind {case.kind}")
 
     def _lower_literal_match_case_condition(
-        self,
+        self: MatchControlFlowHost,
         subject_slot: MirVar,
         subject_type: HirType,
         subject_expr: HirNameRef,
@@ -285,7 +289,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         )
 
     def _bind_match_case_value(
-        self,
+        self: MatchControlFlowHost,
         stmt: HirMatch,
         subject_slot: MirVar,
         subject_type: HirType,
@@ -350,7 +354,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         self._var_map[bind_name] = alloc
 
     def _bind_match_tuple_case_value(
-        self,
+        self: MatchControlFlowHost,
         stmt: HirMatch,
         subject_slot: MirVar,
         subject_type: HirType,
@@ -387,7 +391,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         self._var_map[bind_name] = alloc
 
     def _bind_match_class_case_value(
-        self,
+        self: MatchControlFlowHost,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,
@@ -404,7 +408,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         self._var_map[bind_name] = class_addr
 
     def _bind_match_case_narrowed_subject(
-        self,
+        self: MatchControlFlowHost,
         stmt: HirMatch,
         subject_slot: MirVar,
         subject_type: HirType,
@@ -464,7 +468,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         return narrowed_var
 
     def _lower_match_binding_subject_addr(
-        self,
+        self: MatchControlFlowHost,
         subject_slot: MirVar,
         bind_type: HirType,
         case: HirMatchCase,
@@ -485,7 +489,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         return subject_slot
 
     def _lower_match_binding_addr(
-        self,
+        self: MatchControlFlowHost,
         stmt: HirMatch,
         subject_slot: MirVar,
         bind_type: HirType,
@@ -524,7 +528,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         return member_addr
 
     def _lower_match_binding_value(
-        self,
+        self: MatchControlFlowHost,
         stmt: HirMatch,
         subject_value: MirVar,
         bind_type: HirType,
@@ -538,9 +542,8 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
             subject_type, subject_value, bind_type
         )
 
-    @override
     def _lower_match_binding_value_for_subject_type(
-        self,
+        self: MatchControlFlowHost,
         subject_type: HirType,
         subject_value: MirVar,
         bind_type: HirType,
@@ -583,7 +586,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         return subject_value
 
     def _match_binding_callable_storage_metadata(
-        self,
+        self: MatchControlFlowHost,
         bind_type: HirType,
     ) -> dict[str, object]:
         callable_storage_abi = self._callable_storage_abi_for_clean_signature(bind_type)
@@ -594,7 +597,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         return metadata
 
     def _mark_match_binding_clean_callable_value(
-        self,
+        self: MatchControlFlowHost,
         var: MirVar,
         bind_type: HirType,
     ) -> None:
@@ -602,7 +605,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
             var.callable_abi = "clean"
 
     def _lower_variant_subset_binding_value(
-        self,
+        self: MatchControlFlowHost,
         subject_type: HirVariantType,
         subject_value: MirVar,
         bind_type: HirVariantType,

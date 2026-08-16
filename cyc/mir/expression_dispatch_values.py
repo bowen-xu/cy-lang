@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["ExpressionDispatchAndValueLoweringMixin"]
 
 from cyc.hir.nodes import (
@@ -43,7 +41,6 @@ from cyc.mir.expression_contract import (
     SliceConstructionPayload,
     mir_hir_type,
 )
-from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.ir import (
     MirInstr,
     MirOperand,
@@ -52,11 +49,12 @@ from cyc.mir.ir import (
 )
 
 
-class ExpressionDispatchAndValueLoweringMixin(ExpressionLoweringContext):
+class ExpressionDispatchAndValueLoweringMixin:
     """分派 HIR 表达式并降低 literal、名称与类型对象值。"""
 
-    @override
-    def _lower_expr(self, expr: HirExpression) -> ExpressionLoweringResult:
+    def _lower_expr(
+        self, expr: HirExpression
+    ) -> ExpressionLoweringResult:
         """Lower expression, return ``(result_var, result_type)``."""
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:
@@ -109,8 +107,9 @@ class ExpressionDispatchAndValueLoweringMixin(ExpressionLoweringContext):
             f"Unsupported expression during MIR lowering: {type(expr).__name__}"
         )
 
-    @override
-    def _lower_slice_expr(self, expr: HirSlice) -> ExpressionLoweringResult:
+    def _lower_slice_expr(
+        self, expr: HirSlice
+    ) -> ExpressionLoweringResult:
         start_var = self._lower_slice_part(expr.start, 0)
         stop_var = self._lower_slice_part(expr.stop, 0)
         step_var = self._lower_slice_part(expr.step, 1)
@@ -136,8 +135,9 @@ class ExpressionDispatchAndValueLoweringMixin(ExpressionLoweringContext):
         )
         return v, result_type
 
-    @override
-    def _lower_literal_expr(self, expr: HirLiteral) -> ExpressionLoweringResult:
+    def _lower_literal_expr(
+        self, expr: HirLiteral
+    ) -> ExpressionLoweringResult:
         mf = self._current_func
         if expr.kind == "str":
             if not isinstance(expr.value, str):
@@ -167,8 +167,9 @@ class ExpressionDispatchAndValueLoweringMixin(ExpressionLoweringContext):
         )
         return v, expr.resolved_type
 
-    @override
-    def _lower_name_ref_expr(self, expr: HirNameRef) -> ExpressionLoweringResult:
+    def _lower_name_ref_expr(
+        self, expr: HirNameRef
+    ) -> ExpressionLoweringResult:
         resolved = expr.resolved_def
         if isinstance(resolved, HirFunction):
             v = self._current_func.new_var("function_ptr")
@@ -325,8 +326,9 @@ class ExpressionDispatchAndValueLoweringMixin(ExpressionLoweringContext):
         )
         return v, None
 
-    @override
-    def _lower_type_object_value(self, typ: HirType | None) -> ExpressionLoweringResult:
+    def _lower_type_object_value(
+        self, typ: HirType | None
+    ) -> ExpressionLoweringResult:
         type_obj = self._canonical_type(typ)
         if not isinstance(type_obj, HirTypeObjectType):
             raise TypeError(f"Expected type object type, got {typ}")

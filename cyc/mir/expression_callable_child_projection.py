@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import cast, override
+from typing import cast
 
 from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -12,6 +12,7 @@ from cyc.mir.expression_helper_contract import (
     callable_storage_metadata_for_abi,
 )
 from cyc.mir.expression_helper_host import ExpressionHelperHost
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["ExpressionCallableChildProjectionMixin"]
@@ -25,28 +26,30 @@ def _preferred[ValueT](
     return projected if projected is not None else fallback
 
 
-class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
+class ExpressionCallableChildProjectionMixin:
     """投影 list、dict、set、array、tuple 与 variant 的 child ABI。"""
 
-    def _has_registered_cleanup_owner(self, variable_name: str) -> bool:
+    def _has_registered_cleanup_owner(
+        self: ExpressionHelperHost, variable_name: str
+    ) -> bool:
         return any(entry.variable_name == variable_name for entry in self._cleanup_vars)
 
     def _callable_storage_child_abi(
-        self,
+        self: ExpressionHelperHost,
         abi: CallableStorageAbi | None,
         expected_kind: str,
     ) -> CallableStorageAbi | None:
         return None if abi is None else abi.child(expected_kind)
 
     def _callable_storage_children_for(
-        self,
+        self: ExpressionHelperHost,
         abi: CallableStorageAbi | None,
         expected_kind: str,
     ) -> tuple[CallableStorageAbi | None, ...]:
         return () if abi is None else abi.children_for(expected_kind)
 
     def _callable_storage_has_child_coverage(
-        self,
+        self: FunctionLoweringHost,
         abi: CallableStorageAbi | None,
         expected_kind: str,
         count: int,
@@ -54,7 +57,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return len(self._callable_storage_children_for(abi, expected_kind)) >= count
 
     def _list_element_callable_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         list_var: MirVar | None,
         list_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None:
@@ -63,7 +66,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return self._callable_storage_child_abi(list_callable_storage_abi, "list")
 
     def _dict_value_callable_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         dict_var: MirVar | None,
         dict_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None:
@@ -72,7 +75,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
 
     def _set_element_callable_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         set_var: MirVar | None,
         set_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None:
@@ -80,9 +83,8 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
             set_callable_storage_abi = set_var.callable_storage_abi
         return self._callable_storage_child_abi(set_callable_storage_abi, "set")
 
-    @override
     def _ref_inner_callable_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         ref_var: MirVar | None,
         ref_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None:
@@ -91,7 +93,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return self._callable_storage_child_abi(ref_callable_storage_abi, "ref")
 
     def _merge_callable_storage_metadata(
-        self,
+        self: ExpressionHelperHost,
         projected_fields: Mapping[str, object],
         fallback_fields: Mapping[str, object],
     ) -> CallableStorageMetadata:
@@ -104,7 +106,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return cast(CallableStorageMetadata, cast(object, merged))
 
     def _project_list_element_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         list_var: MirVar | None,
         list_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageMetadata:
@@ -191,7 +193,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return metadata
 
     def _project_dict_value_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         dict_var: MirVar | None,
         dict_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageMetadata:
@@ -243,14 +245,14 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         )
 
     def _ref_inner_callable_abi_for_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         abi: CallableStorageAbi | None,
     ) -> str | None:
         child = self._ref_inner_callable_storage_abi(None, abi)
         return "clean" if child is not None and child.kind == "callable" else None
 
     def _project_set_element_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         set_var: MirVar | None,
         set_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageMetadata:
@@ -332,7 +334,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         )
 
     def _array_element_callable_storage_abi(
-        self,
+        self: FunctionLoweringHost,
         array_var: MirVar | None,
         array_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None:
@@ -349,7 +351,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return self._callable_storage_child_abi(array_callable_storage_abi, "array")
 
     def _apply_array_element_callable_storage_metadata(
-        self,
+        self: ExpressionHelperHost,
         target: MirVar,
         target_type: HirType | None,
         array_var: MirVar | None,
@@ -367,7 +369,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return element_abi
 
     def _container_free_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         container_var: MirVar,
         kind: str,
     ) -> CallableStorageMetadata:
@@ -389,9 +391,8 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         metadata["callable_storage_abi"] = storage_abi
         return metadata
 
-    @override
     def _tuple_child_callable_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         tuple_callable_storage_abi: CallableStorageAbi | None,
         index: int,
     ) -> CallableStorageAbi | None:
@@ -400,13 +401,13 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return tuple_callable_storage_abi.child_at("tuple", index)
 
     def _tuple_child_callable_storage_abis(
-        self,
+        self: ExpressionHelperHost,
         tuple_callable_storage_abi: CallableStorageAbi | None,
     ) -> tuple[CallableStorageAbi | None, ...]:
         return self._callable_storage_children_for(tuple_callable_storage_abi, "tuple")
 
     def _variant_member_callable_storage_abi(
-        self,
+        self: ExpressionHelperHost,
         variant_callable_storage_abi: CallableStorageAbi | None,
         index: int,
     ) -> CallableStorageAbi | None:
@@ -415,7 +416,7 @@ class ExpressionCallableChildProjectionMixin(ExpressionHelperHost):
         return variant_callable_storage_abi.child_at("variant", index)
 
     def _variant_member_callable_storage_abis(
-        self,
+        self: ExpressionHelperHost,
         variant_callable_storage_abi: CallableStorageAbi | None,
     ) -> tuple[CallableStorageAbi | None, ...]:
         return self._callable_storage_children_for(

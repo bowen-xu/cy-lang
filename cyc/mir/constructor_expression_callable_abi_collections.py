@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
@@ -18,12 +16,11 @@ from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 __all__: list[str] = ["ConstructorCallableAbiCollectionMixin"]
 
 
-class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
+class ConstructorCallableAbiCollectionMixin:
     """判定 list/dict literal 的递归 tuple callable ABI。"""
 
-    @override
     def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirListLiteral,
         list_type: HirType | None,
     ) -> bool:
@@ -54,9 +51,8 @@ class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
             )
         return False
 
-    @override
     def _list_literal_elements_support_clean_tuple_dict_value_callable_abis(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirListLiteral,
         list_type: HirType | None,
     ) -> bool:
@@ -87,9 +83,8 @@ class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
             )
         return False
 
-    @override
     def _dict_literal_values_support_clean_tuple_callable_abis(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirDictLiteral,
         dict_type: HirType | None,
     ) -> bool:
@@ -118,9 +113,8 @@ class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
             )
         return False
 
-    @override
     def _dict_literal_values_support_clean_tuple_list_elem_callable_abis(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirDictLiteral,
         dict_type: HirType | None,
     ) -> bool:
@@ -151,9 +145,8 @@ class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
             )
         return False
 
-    @override
     def _dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirDictLiteral,
         dict_type: HirType | None,
     ) -> bool:
@@ -184,9 +177,8 @@ class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
             )
         return False
 
-    @override
     def _dict_literal_values_support_clean_tuple_dict_value_callable_abis(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirDictLiteral,
         dict_type: HirType | None,
     ) -> bool:

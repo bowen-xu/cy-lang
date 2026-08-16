@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirCrefType,
     HirFuncType,
@@ -32,11 +30,11 @@ def _indexed[ValueT](values: tuple[ValueT, ...] | None, index: int) -> ValueT | 
     return values[index]
 
 
-class ExpressionProjectedMetadataMixin(ExpressionHelperHost):
+class ExpressionProjectedMetadataMixin:
     """封装 projected_metadata 相关的 MIR helper。"""
 
     def _project_tuple_element_callable_metadata(
-        self,
+        self: ExpressionHelperHost,
         tuple_var: MirVar | None,
         index: int,
         tuple_callable_storage_abi: CallableStorageAbi | None = None,
@@ -100,9 +98,8 @@ class ExpressionProjectedMetadataMixin(ExpressionHelperHost):
             metadata["elem_callable_abi"] = None
         return metadata
 
-    @override
     def _apply_projected_callable_storage_metadata(
-        self,
+        self: ExpressionHelperHost,
         target: MirVar,
         target_type: HirType | None,
         metadata: CallableStorageMetadata,
@@ -288,7 +285,7 @@ class ExpressionProjectedMetadataMixin(ExpressionHelperHost):
                 )
 
     def _apply_class_field_callable_storage_metadata(
-        self,
+        self: ExpressionHelperHost,
         target: MirVar,
         class_name: str | None,
         field_name: str,

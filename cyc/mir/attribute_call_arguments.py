@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.decorators import DECORATOR_HANDLERS
 from cyc.hir.nodes import (
@@ -21,12 +19,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AttributeCallArgumentsAndReceiverLoweringMixin"]
 
 
-class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContext):
+class AttributeCallArgumentsAndReceiverLoweringMixin:
     """降低 attribute call 实参并调整继承方法的 receiver。"""
 
-    @override
     def _lower_attr_call_args_with_callable_abi(
-        self,
+        self: AttributeCallLoweringContext,
         args: list[HirExpression],
         resolved_func: HirFunction | None,
         *,
@@ -67,9 +64,8 @@ class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContex
             lowered.append(argument_var)
         return lowered
 
-    @override
     def _materialize_owned_attr_call_args(
-        self,
+        self: AttributeCallLoweringContext,
         lowered_args: list[MirVar],
         arg_exprs: list[HirExpression],
         resolved_func: HirFunction | None,
@@ -91,11 +87,11 @@ class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContex
             clean_callable_param_indices=clean_callable_param_indices,
         )
 
-    def _attr_call_needs_owned_arg_cleanup(self) -> bool:
+    def _attr_call_needs_owned_arg_cleanup(self: AttributeCallLoweringContext) -> bool:
         return self._current_function_uses_zero_cost_call_cleanup()
 
     def _load_closed_class_value_arg(
-        self,
+        self: AttributeCallLoweringContext,
         argument_var: MirVar,
         expected_type: HirType | None,
     ) -> MirVar:
@@ -116,9 +112,8 @@ class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContex
         )
         return loaded
 
-    @override
     def _mark_attr_call_callable_return_abi(
-        self,
+        self: AttributeCallLoweringContext,
         result: MirVar,
         resolved_func: HirFunction | None,
     ) -> None:
@@ -129,8 +124,9 @@ class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContex
             resolved_func,
         )
 
-    @override
-    def _method_binds_receiver(self, method: HirFunction | None) -> bool:
+    def _method_binds_receiver(
+        self, method: HirFunction | None
+    ) -> bool:
         if method is None:
             return True
         decorators = method.decorator_calls
@@ -140,9 +136,8 @@ class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContex
             for decorator in decorators
         )
 
-    @override
     def _adjust_method_receiver_to_owner(
-        self,
+        self: AttributeCallLoweringContext,
         obj_var: MirVar,
         cls_name: str,
         owner_cls_name: str,

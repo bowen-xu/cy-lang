@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["ExpressionSignatureMetadataMixin"]
 
 from cyc.hir.nodes import (
@@ -23,10 +21,10 @@ from cyc.hir.nodes import (
 from cyc.mir.expression_helper_host import ExpressionHelperHost
 
 
-class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
+class ExpressionSignatureMetadataMixin:
     """封装 signature_metadata 相关的 MIR helper。"""
 
-    def _expr_storage_type_hint(self, expr: HirExpression) -> HirType | None:
+    def _expr_storage_type_hint(self: ExpressionHelperHost, expr: HirExpression) -> HirType | None:
         typ = expr.resolved_type
         if typ is not None:
             return typ
@@ -45,7 +43,7 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         return None
 
     def _tuple_literal_callable_abis(
-        self,
+        self: ExpressionHelperHost,
         expr: HirTupleLiteral,
         tuple_type: HirTupleType,
     ) -> tuple[str | None, ...] | None:
@@ -61,9 +59,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
                 abis.append(None)
         return tuple(abis) if any(abi == "clean" for abi in abis) else None
 
-    @override
     def _tuple_type_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         tuple_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         tuple_type = self._canonical_type(tuple_type)
@@ -75,9 +72,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             abis.append("clean" if isinstance(elem_type, HirFuncType) else None)
         return tuple(abis) if any(abi == "clean" for abi in abis) else None
 
-    @override
     def _tuple_type_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         tuple_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         tuple_type = self._canonical_type(tuple_type)
@@ -94,9 +90,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
                 abis.append(None)
         return tuple(abis) if any(abi == "clean" for abi in abis) else None
 
-    @override
     def _tuple_type_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         tuple_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         tuple_type = self._canonical_type(tuple_type)
@@ -131,9 +126,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
                 abis.append(None)
         return tuple(abis) if any(abi == "clean" for abi in abis) else None
 
-    @override
     def _tuple_type_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         tuple_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         tuple_type = self._canonical_type(tuple_type)
@@ -150,9 +144,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
                 abis.append(None)
         return tuple(abis) if any(abi is not None for abi in abis) else None
 
-    @override
     def _dict_value_callable_abi_for_clean_signature(
-        self, dict_type: HirType | None
+        self: ExpressionHelperHost, dict_type: HirType | None
     ) -> str | None:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
@@ -160,9 +153,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         value_type = self._canonical_type(dict_type.value)
         return "clean" if isinstance(value_type, HirFuncType) else None
 
-    @override
     def _dict_value_list_elem_callable_abi_for_clean_signature(
-        self, dict_type: HirType | None
+        self: ExpressionHelperHost, dict_type: HirType | None
     ) -> str | None:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
@@ -189,9 +181,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             )
         return None
 
-    @override
     def _list_elem_tuple_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -207,9 +198,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             return self._list_elem_tuple_callable_abis_for_clean_signature(inner_list)
         return None
 
-    @override
     def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -229,9 +219,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             )
         return None
 
-    @override
     def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -251,9 +240,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             )
         return None
 
-    @override
     def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -273,9 +261,8 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             )
         return None
 
-    @override
     def _list_elem_list_elem_callable_abi_for_clean_signature(
-        self, list_type: HirType | None
+        self: ExpressionHelperHost, list_type: HirType | None
     ) -> str | None:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
@@ -293,7 +280,7 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         return None
 
     def _list_elem_dict_value_callable_abi_for_clean_signature(
-        self, list_type: HirType | None
+        self: ExpressionHelperHost, list_type: HirType | None
     ) -> str | None:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
@@ -306,7 +293,7 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         return self._dict_value_list_elem_callable_abi_for_clean_signature(inner_dict)
 
     def _list_elem_dict_tuple_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -318,7 +305,7 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         return self._dict_value_tuple_callable_abis_for_clean_signature(inner_dict)
 
     def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -332,7 +319,7 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         )
 
     def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         list_type = self._canonical_type(list_type)
@@ -346,7 +333,7 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
         )
 
     def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         list_type = self._canonical_type(list_type)

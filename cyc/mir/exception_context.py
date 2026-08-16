@@ -13,6 +13,8 @@ __all__: list[str] = ["CleanVrefInvokeMixin", "ExceptionAbiContextMixin"]
 class ExceptionAbiContextMixin:
     """封装异常 ABI 策略查询，避免调用方直接读取 MIR metadata。"""
 
+    _current_func: MirFunction
+
     def _mir_function_uses_zero_cost_exception_abi(self, func: MirFunction) -> bool:
         mode = func.exception_lowering_mode
         if mode is None:
@@ -20,7 +22,11 @@ class ExceptionAbiContextMixin:
         return mode == ExceptionLoweringMode.ZERO_COST
 
     def _current_function_uses_zero_cost_exception_abi(self) -> bool:
-        current_func = self._current_func
+        # 允许独立使用策略 mixin；composition root 尚未绑定函数时视为无上下文。
+        try:
+            current_func = self._current_func
+        except AttributeError:
+            current_func = None
         return (
             current_func is not None
             and self._mir_function_uses_zero_cost_exception_abi(current_func)

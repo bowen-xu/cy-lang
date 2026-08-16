@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 __all__: list[str] = ["ExpressionContainerSignatureMetadataMixin"]
 
 from cyc.hir.nodes import (
@@ -14,12 +12,11 @@ from cyc.hir.nodes import (
 from cyc.mir.expression_helper_host import ExpressionHelperHost
 
 
-class ExpressionContainerSignatureMetadataMixin(ExpressionHelperHost):
+class ExpressionContainerSignatureMetadataMixin:
     """封装 container_metadata 相关的 MIR helper。"""
 
-    @override
     def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         dict_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         dict_type = self._canonical_type(dict_type)
@@ -39,9 +36,8 @@ class ExpressionContainerSignatureMetadataMixin(ExpressionHelperHost):
             )
         return None
 
-    @override
     def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: ExpressionHelperHost,
         dict_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         dict_type = self._canonical_type(dict_type)

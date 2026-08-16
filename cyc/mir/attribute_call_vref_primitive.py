@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import (
     HirCall,
     HirDictType,
@@ -33,12 +31,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AttributeCallVrefAndPrimitiveLoweringMixin"]
 
 
-class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
+class AttributeCallVrefAndPrimitiveLoweringMixin:
     """降低 clean-vref 间接调用与 primitive 内建方法。"""
 
-    @override
     def _lower_vref_method_call(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         method_name: str,
@@ -136,7 +133,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
         )
         return result, expr.resolved_type
 
-    def _clean_vref_call_unwind_label(self) -> str | None:
+    def _clean_vref_call_unwind_label(self: AttributeCallLoweringContext) -> str | None:
         active_label = self._active_zero_cost_call_unwind_label()
         if active_label is not None:
             return active_label
@@ -145,7 +142,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
         return self._zero_cost_function_cleanup_unwind_label(force=True)
 
     def _emit_clean_vref_invoke(
-        self,
+        self: AttributeCallLoweringContext,
         *,
         obj_var: MirVar,
         method: HirFunction,
@@ -190,7 +187,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
         )
 
     def _clean_vref_call_may_unwind_for_function_cleanup(
-        self,
+        self: AttributeCallLoweringContext,
         clean_vref_call: bool,
     ) -> bool:
         if not clean_vref_call:
@@ -201,9 +198,8 @@ class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
             return False
         return self._zero_cost_function_needs_cleanup()
 
-    @override
     def _lower_primitive_method_call(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj: HirExpression,
         method_name: str,
@@ -241,7 +237,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
         return result, expr.resolved_type
 
     def _lower_string_method_call(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj_var: MirVar,
         method_name: str,
@@ -299,7 +295,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin(AttributeCallLoweringContext):
         return result, expr.resolved_type
 
     def _emit_string_unary_method(
-        self,
+        self: AttributeCallLoweringContext,
         expr: HirCall,
         obj_var: MirVar,
         argument_var: MirVar,

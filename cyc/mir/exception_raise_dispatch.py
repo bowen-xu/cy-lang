@@ -35,9 +35,6 @@ from cyc.mir.ir import (
 class ExceptionRaiseDispatchMixin:
     """按权威异常 metadata 选择 raise lowering 路径。"""
 
-    def _init_exception_lowering_state(self: ExceptionLoweringHost) -> None:
-        self._reset_exception_lowering_state()
-
     def _lower_raise(self: ExceptionLoweringHost, stmt: HirRaise) -> None:
         self._emit_finally_override_exception_cleanup()
         self._emit_zero_cost_finally_override_exception_cleanup()

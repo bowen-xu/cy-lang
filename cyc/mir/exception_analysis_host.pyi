@@ -28,8 +28,8 @@ class ExceptionAnalysisHost(Protocol):
 
     _class_fields: dict[str, dict[str, int]]
     _control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
-    _current_block: MirBasicBlock | None
-    _current_func: MirFunction | None
+    _current_block: MirBasicBlock
+    _current_func: MirFunction
     _exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
 
     def activate_mir_block(self, block: MirBasicBlock) -> None: ...

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.hir.nodes import HirTupleLiteral, HirTupleType, HirType
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
@@ -13,12 +11,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ConstructorTupleLiteralMixin"]
 
 
-class ConstructorTupleLiteralMixin(ConstructorExpressionHost):
+class ConstructorTupleLiteralMixin:
     """降低 tuple literal 并按元素位置传播递归 callable metadata。"""
 
-    @override
     def _lower_tuple_literal(
-        self,
+        self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
     ) -> tuple[MirVar, HirType | None]:
         """降低 tuple literal，并按元素位置传播递归 callable metadata。"""
