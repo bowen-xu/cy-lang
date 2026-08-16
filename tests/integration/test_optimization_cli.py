@@ -140,6 +140,25 @@ class OptimizationCliTests(unittest.TestCase):
                 targets.add(terminator_callee.value)
         return targets
 
+    def test_post_inference_does_not_repeat_const_evaluation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "const_case.cy")
+            with open(path, "w") as source_file:
+                source_file.write(
+                    "value: const[int64] = 4\n\n"
+                    "def main() -> int64:\n"
+                    "    return value\n"
+                )
+            hir_module = load_semantic_hir(
+                path,
+                search_paths=[tmpdir, ROOT],
+                compiled={},
+                include_entry_declarations=True,
+            )
+            with mock.patch("cyc.hir.modules.ConstEvaluator") as const_evaluator:
+                _run_post_inference_hir_passes(hir_module)
+            const_evaluator.assert_not_called()
+
     def test_parse_optimization_levels(self):
         self.assertEqual(parse_optimization_level(None), 0)
         self.assertEqual(parse_optimization_level("-O0"), 0)

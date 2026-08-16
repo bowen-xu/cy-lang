@@ -19,7 +19,6 @@ from cyc.codegen.ir_backend_provider import (
     IRBackendProvider,
 )
 from cyc.codegen.llvm_gen import LLVMCodeGen
-from cyc.hir.const_eval import ConstEvaluator
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirClass, HirModule, HirProtocol
@@ -226,16 +225,8 @@ def _run_post_inference_hir_passes(
     """
     profiler = profiler or NULL_COMPILER_PROFILER
 
-    # 兼容性步骤：再次求值现有 const。load_semantic_hir() 已经完成同一遍历，
-    # 且两次调用之间只附加了 TypeFlow report metadata；当前未发现这次重复求值
-    # 会为随后单态化提供新的语义信息，保留调用只是避免在注释整理中改变行为。
-    try:
-        with profiler.stage("hir.post_inference.const_eval"):
-            hir_module = ConstEvaluator().evaluate(hir_module)
-    except Exception as e:
-        raise CompileError(f"Const eval error: {e}") from e
-
-    # 核心步骤：单态化根据已解析的调用点生成具体函数实例。尤其是变参实例
+    # 核心步骤：单态化根据已解析的调用点生成具体函数实例。常量求值已在
+    # load_semantic_hir() 完成；这里不重复遍历未变化的 HIR。尤其是变参实例
     # 会改写函数体并清除旧的 resolved_def/resolved_type；新 HIR 因而必须
     # 再次完成名称绑定和类型推导，才能恢复 MIR lowering 依赖的语义信息。
     with profiler.stage("hir.post_inference.monomorphize"):
