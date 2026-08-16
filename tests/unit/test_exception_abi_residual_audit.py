@@ -1158,6 +1158,15 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                     and node.name in policy_names
                     and rel != "cyc/mir/exception_context.py"
                 ):
+                    # Protocol 中的 `...` 只是能力声明，不是重复的策略实现。
+                    is_contract_stub = (
+                        len(node.body) == 1
+                        and isinstance(node.body[0], ast.Expr)
+                        and isinstance(node.body[0].value, ast.Constant)
+                        and node.body[0].value.value is Ellipsis
+                    )
+                    if is_contract_stub:
+                        continue
                     leaked.append((rel, node.name))
 
         self.assertEqual(leaked, [])
