@@ -416,6 +416,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-011 LLJIT loader protocol 文档批次 | 为 native loader 与 IRBuilder probe protocol 补齐中文方法契约 | 保留 workspace/site-package 选择、native C ABI 所有权解码与模块清理行为；包版本/文件路径检测仍是兼容边界 | compileall；目标 Ruff；`test_lljit_loader.py` 6 passed；全仓 findings 1,252 → 1,248 | 待提交 |
 | 2026-09-28 | PRE-002 syntax/highlight contract 批次 | 为高亮模型、ANTLR declaration/use listener 回调和 CLI 入口补齐中文文档，拆分 15 条超长行，显式序列化 JSON 字段 | 保留 parser walker、模块符号索引、错误响应 schema；ANTLR 动态 visitor 边界暂登记 | compileall；目标 Ruff；`test_highlight.py` 1 passed；全仓 findings 1,248 → 1,200 | 待提交 |
 | 2026-09-28 | PRE-002 lexer facade contract 批次 | 为 lexer/parser 异常与 ANTLR ErrorListener 回调补齐中文文档和精确标注，明确 `parse()` 返回 module context | 保留非致命 diagnostics 忽略行为与 lexer/parser 异常语义 | compileall；目标 Ruff；lexer/parse smoke；全仓 findings 1,200 → 1,183 | 待提交 |
+| 2026-09-28 | PRE-002 compiler/runtime-policy contract 批次 | 为 `CompileError`、compiler profiler protocol、TypeFlow gate 与 native runtime policy 模型/验证 seam 补齐文档和类型，拆分 10 条超长行 | 保留 TypeFlow bridge 错误转换、runtime tier policy、LLJIT/native symbol validation 行为 | compileall；目标 Ruff；support runtime/TypeFlow gate 精准回归 40 passed / 8 subtests；全仓 findings 1,183 → 1,163 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

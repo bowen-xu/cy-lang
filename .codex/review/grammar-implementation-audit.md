@@ -392,6 +392,10 @@ coding-standard 快照为 865 个模块、1,248 findings，包版本/文件路�
 标注，`parse()` 返回类型明确为 parser module context；保留非致命 diagnostics 忽略行为。compileall、目标 Ruff 与
 lexer/parse smoke 通过；全仓手写 coding-standard 快照为 865 个模块、1,183 findings。
 
+2026-09-28 compiler/runtime-policy contract 收口补充：`CompileError`、compiler profiler protocol、TypeFlow return
+gate、native runtime policy report 与 profiler seam 已补齐显式文档和类型；support runtime/TypeFlow gate 精准回归
+40 passed / 8 subtests。全仓手写 coding-standard 快照为 865 个模块、1,163 findings。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from enum import Enum
 from functools import cache
 from pathlib import PurePosixPath
+from typing import Protocol
 
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
 from cyc.grounding.grounding_space import all_grounded_functions
@@ -99,6 +100,8 @@ class BitcodeFragmentSpec:
 
 @dataclass(frozen=True)
 class NativeRuntimeSymbolCheck:
+    """汇总 LLVM IR 声明的 runtime 符号及缺失/错误 tier。"""
+
     declared: frozenset[str]
     missing: tuple[str, ...]
     unsupported_bitcode_fragments: tuple[str, ...]
@@ -106,6 +109,8 @@ class NativeRuntimeSymbolCheck:
 
 @dataclass(frozen=True)
 class NativeRuntimeSymbolTableCheck:
+    """汇总 native runtime 导出表中的错误 tier 符号。"""
+
     exported_count: int
     forbidden_inline_primitives: tuple[str, ...]
     forbidden_bitcode_fragments: tuple[str, ...]
@@ -129,7 +134,23 @@ class SupportRuntimePolicyReport:
 # cached bitcode/IR artifact exists and the linker path has a materializer for it.
 BITCODE_FRAGMENT_REGISTRY: tuple[BitcodeFragmentSpec, ...] = ()
 BITCODE_FRAGMENT_ALLOWED_SUFFIXES = frozenset({".bc", ".ll"})
-BITCODE_FRAGMENT_FORBIDDEN_SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"})
+BITCODE_FRAGMENT_FORBIDDEN_SOURCE_SUFFIXES = frozenset({
+    ".c",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hh",
+    ".hpp",
+    ".hxx",
+})
+
+
+class _PolicyProfiler(Protocol):
+    """描述 support runtime policy 校验所需的 profiler 边界。"""
+
+    def event(self, name: str, **meta: object) -> None:
+        """记录 runtime policy 校验事件。"""
 
 
 @cache
@@ -238,7 +259,9 @@ def declared_bitcode_fragment_specs(ir: str) -> tuple[BitcodeFragmentSpec, ...]:
     )
 
 
-def check_native_runtime_symbols(ir: str, runtime_symbols: dict[str, int]) -> NativeRuntimeSymbolCheck:
+def check_native_runtime_symbols(
+    ir: str, runtime_symbols: dict[str, int]
+) -> NativeRuntimeSymbolCheck:
     """Return native runtime declarations and any missing runtime exports."""
 
     declared = declared_native_runtime_symbols(ir)
@@ -251,7 +274,9 @@ def check_native_runtime_symbols(ir: str, runtime_symbols: dict[str, int]) -> Na
     )
 
 
-def check_native_runtime_symbol_table(runtime_symbols: dict[str, int]) -> NativeRuntimeSymbolTableCheck:
+def check_native_runtime_symbol_table(
+    runtime_symbols: dict[str, int],
+) -> NativeRuntimeSymbolTableCheck:
     """Return policy violations in the native Cy support runtime export table."""
 
     exported = frozenset(runtime_symbols)
@@ -262,7 +287,9 @@ def check_native_runtime_symbol_table(runtime_symbols: dict[str, int]) -> Native
     )
 
 
-def support_runtime_policy_report(ir: str, runtime_symbols: dict[str, int]) -> SupportRuntimePolicyReport:
+def support_runtime_policy_report(
+    ir: str, runtime_symbols: dict[str, int]
+) -> SupportRuntimePolicyReport:
     """Return a structured report for the support-runtime tier policy."""
 
     declared = declared_symbols(ir)
@@ -296,7 +323,9 @@ def support_runtime_policy_report(ir: str, runtime_symbols: dict[str, int]) -> S
     )
 
 
-def support_runtime_policy_report_dict(ir: str, runtime_symbols: dict[str, int]) -> dict[str, object]:
+def support_runtime_policy_report_dict(
+    ir: str, runtime_symbols: dict[str, int]
+) -> dict[str, object]:
     """Return a JSON-friendly support-runtime tier policy report."""
 
     report = support_runtime_policy_report(ir, runtime_symbols)
@@ -315,7 +344,9 @@ def support_runtime_policy_report_dict(ir: str, runtime_symbols: dict[str, int])
     }
 
 
-def validate_native_runtime_symbol_table(runtime_symbols: dict[str, int], *, profiler) -> None:
+def validate_native_runtime_symbol_table(
+    runtime_symbols: dict[str, int], *, profiler: _PolicyProfiler
+) -> None:
     """Fail if ``lljit_native`` exports symbols owned by non-native tiers."""
 
     check = check_native_runtime_symbol_table(runtime_symbols)
@@ -327,21 +358,34 @@ def validate_native_runtime_symbol_table(runtime_symbols: dict[str, int], *, pro
     )
     if check.forbidden_inline_primitives:
         preview = ", ".join(check.forbidden_inline_primitives[:8])
-        suffix = "" if len(check.forbidden_inline_primitives) <= 8 else f", ... ({len(check.forbidden_inline_primitives)} total)"
+        suffix = (
+            ""
+            if len(check.forbidden_inline_primitives) <= 8
+            else f", ... ({len(check.forbidden_inline_primitives)} total)"
+        )
         raise RuntimeError(
             "lljit_native exports Tier A inline primitive symbol(s); these must "
             f"be emitted as internal alwaysinline IR by codegen: {preview}{suffix}"
         )
     if check.forbidden_bitcode_fragments:
         preview = ", ".join(check.forbidden_bitcode_fragments[:8])
-        suffix = "" if len(check.forbidden_bitcode_fragments) <= 8 else f", ... ({len(check.forbidden_bitcode_fragments)} total)"
+        suffix = (
+            ""
+            if len(check.forbidden_bitcode_fragments) <= 8
+            else f", ... ({len(check.forbidden_bitcode_fragments)} total)"
+        )
         raise RuntimeError(
             "lljit_native exports Tier B bitcode fragment symbol(s); these must "
             f"be materialized from cached bitcode fragments: {preview}{suffix}"
         )
 
 
-def validate_native_runtime_symbols(ir: str, runtime_symbols: dict[str, int], *, profiler) -> None:
+def validate_native_runtime_symbols(
+    ir: str,
+    runtime_symbols: dict[str, int],
+    *,
+    profiler: _PolicyProfiler,
+) -> None:
     """Fail if linked IR declares Cy runtime symbols not exported by ``lljit``."""
 
     check = check_native_runtime_symbols(ir, runtime_symbols)
@@ -390,7 +434,8 @@ def _validate_bitcode_fragment_artifact(spec: BitcodeFragmentSpec) -> None:
     path = PurePosixPath(artifact)
     if path.is_absolute() or ".." in path.parts:
         raise RuntimeError(
-            f"Tier B bitcode fragment {spec.symbol} must use a package-relative artifact path: {artifact}"
+            f"Tier B bitcode fragment {spec.symbol} must use a package-relative "
+            f"artifact path: {artifact}"
         )
     if artifact == "support/support.ll" or artifact.endswith("/support/support.ll"):
         raise RuntimeError(
@@ -399,12 +444,14 @@ def _validate_bitcode_fragment_artifact(spec: BitcodeFragmentSpec) -> None:
     suffix = path.suffix
     if suffix in BITCODE_FRAGMENT_FORBIDDEN_SOURCE_SUFFIXES:
         raise RuntimeError(
-            f"Tier B bitcode fragment {spec.symbol} must reference a built bitcode/IR artifact, not source file: {artifact}"
+            f"Tier B bitcode fragment {spec.symbol} must reference a built "
+            f"bitcode/IR artifact, not source file: {artifact}"
         )
     if suffix not in BITCODE_FRAGMENT_ALLOWED_SUFFIXES:
         allowed = ", ".join(sorted(BITCODE_FRAGMENT_ALLOWED_SUFFIXES))
         raise RuntimeError(
-            f"Tier B bitcode fragment {spec.symbol} artifact must end with one of {allowed}: {artifact}"
+            f"Tier B bitcode fragment {spec.symbol} artifact must end with one "
+            f"of {allowed}: {artifact}"
         )
 
 

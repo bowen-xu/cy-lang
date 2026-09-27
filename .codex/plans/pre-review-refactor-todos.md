@@ -580,6 +580,11 @@ passed；全仓手写 coding-standard 快照由 865 个模块、1,252 findings �
 compileall、目标 Ruff、lexer/parse smoke 通过；全仓手写 coding-standard 快照由 865 个模块、1,200 findings 降至
 865 个模块、1,183 findings。
 
+随后完成 compiler/runtime-policy contract 批次：为 `CompileError`、compiler profiler protocol、TypeFlow return gate
+参数与 bridge 错误边界补齐显式契约；为 native runtime symbol 检查模型与 policy profiler 补齐文档和类型，拆分该模块
+10 条超长行。compileall、目标 Ruff、support runtime/TypeFlow gate 精准回归 40 passed / 8 subtests；全仓手写
+coding-standard 快照由 865 个模块、1,183 findings 降至 865 个模块、1,163 findings。
+
 随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
 artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
 runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归

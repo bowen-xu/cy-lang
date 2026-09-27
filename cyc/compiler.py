@@ -45,15 +45,17 @@ __all__: list[str] = [
 
 
 class CompileError(Exception):
-    pass
+    """表示编译流水线任一阶段产生的用户可见错误。"""
 
 
 class _CompilerProfiler(Protocol):
     """编译流水线使用的最小 profiler 协议。"""
 
-    def stage(self, name: str, **meta: object) -> AbstractContextManager[None]: ...
+    def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
+        """返回编译阶段上下文。"""
 
-    def event(self, name: str, **meta: object) -> None: ...
+    def event(self, name: str, **meta: object) -> None:
+        """记录编译事件。"""
 
     def snapshot(
         self,
@@ -62,7 +64,8 @@ class _CompilerProfiler(Protocol):
         *,
         kind: str,
         meta: dict[str, object] | None = None,
-    ) -> None: ...
+    ) -> None:
+        """记录编译中间产物 snapshot。"""
 
 
 def compile_file(
@@ -317,15 +320,23 @@ def _normalize_typeflow_return_gate(mode: str | None) -> str:
     """规范化 TypeFlow gate 模式，并把 bridge 错误转换为编译错误。"""
 
     # 延迟导入避免普通编译仅为解析一个关闭状态而提前加载 TypeFlow bridge。
-    from typeflow.cy_bridge import normalize_cy_typeflow_return_gate_mode
+    from typeflow.cy_bridge import (
+        CyTypeFlowBridgeError,
+        normalize_cy_typeflow_return_gate_mode,
+    )
 
     try:
         return normalize_cy_typeflow_return_gate_mode(mode)
-    except Exception as e:
-        raise CompileError(str(e)) from e
+    except CyTypeFlowBridgeError as error:
+        raise CompileError(str(error)) from error
 
 
-def _run_typeflow_return_gate(hir_module, *, mode: str, profiler=None) -> None:
+def _run_typeflow_return_gate(
+    hir_module: HirModule,
+    *,
+    mode: str,
+    profiler: _CompilerProfiler | None = None,
+) -> None:
     """按指定模式审计或应用 TypeFlow 返回类型决策。
 
     ``off`` 不加载 TypeFlow；``audit`` 只记录结果；``enforce`` 在发现违规时失败；
