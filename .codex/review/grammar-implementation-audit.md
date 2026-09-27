@@ -12,7 +12,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 本轮重构进一步确认：TypeFlow fixture 与 Cy bridge 的职责分片已移除对 facade 的反向实现依赖，保留窄小公开 contract；这是结构收敛，不改变语法支持范围或生成代码边界。
 
-本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 516 个手写模块、1,945 条边；最新全仓规范 strict 扫描发现 862 个手写模块中的 5,595 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。按用户当前节奏，`typeflow/` 与 `tools/` 规范和 facade 收口暂缓，不影响核心编译器批次继续推进。
+本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 516 个手写模块、1,945 条边；历史全仓规范 strict 扫描曾发现 862 个手写模块中的 5,595 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。此前暂缓的 `typeflow/` 与 `tools/` 已恢复处理，当前快照为 864 模块、2,212 findings。
 
 本轮结束前补充了 feature ownership 静态门禁：manifest、审计脚本和测试均已建立并通过窄验证。初始粗分类曾
 报告 120 条具体 feature 交叉依赖与 1 条 host 继承具体 mixin；随后已按中性 model、contract 和
@@ -252,7 +252,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；516 个手写 modules / 1,945 edges / SCC 0 / forbidden stage edges 0；生成源由统一 manifest 排除。 |
 | `conda run -n cylang python tools/audit_feature_dependencies.py --json` | 通过；MIR/codegen 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0。 |
 | `conda run -n cylang python tools/audit_python_coding_standard.py --scope compiler --strict` | 通过；516 个手写 HIR/MIR/codegen 模块、0 findings。该专项结果不代表全仓 scope 合规。 |
-| `conda run -n cylang python tools/audit_python_coding_standard.py --scope all --strict --json` | 按预期失败并暴露真实库存；862 个手写模块、5,595 条 findings。当前未建立全仓 debt baseline；`typeflow/` 与 `tools/` 本轮按用户要求暂缓。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --scope all --strict --json` | 按预期失败并暴露真实库存；当前 864 个手写模块、2,212 条 findings。当前未建立全仓 debt baseline；剩余债务集中于 Docstring、动态边界、私有导入、类型标注与 composition-root 解耦。 |
 | PRE-003 审计基础设施相关单元测试 | 通过；`test_python_source_inventory`、coding/dependency/feature/adhoc audit 共 30 tests。 |
 | `type_alias_inference` 职责闭包 | 通过；类型别名绑定收集、`ilist` 结构检查和解析已从 `TypeInferrer` 根类迁入独立模块；新模块 BasedPyright 0/0，`test_ref_types` 9/9，scope integration 239/239。 |
 | TypeFlow report scope | 通过；入口 report universe 仅包含入口及递归可达 resolved imports，不包含共享 cache 中的不可达 HIR 或 LLVM 产物。 |
