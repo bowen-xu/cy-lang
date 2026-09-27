@@ -32,17 +32,21 @@ class NativeCall(Protocol):
 class _LLJITLoaderModule(Protocol):
     """声明 Cy public adapter 消费的 LLJIT loader 最小接口。"""
 
-    def native(self) -> ctypes.CDLL: ...
+    def native(self) -> ctypes.CDLL:
+        """返回 native LLJIT 动态库句柄。"""
 
-    def take_error_message(self, error: object) -> str: ...
+    def take_error_message(self, error: object) -> str:
+        """读取并释放 native error message。"""
 
-    def take_string_result(self, result: object) -> str: ...
+    def take_string_result(self, result: object) -> str:
+        """读取并释放 native owned string result。"""
 
 
 class _LLJITProbeModule(Protocol):
     """声明 native IRBuilder 探针使用的 LLJIT 顶层接口。"""
 
-    def cy_ir_builder_probe(self) -> str: ...
+    def cy_ir_builder_probe(self) -> str:
+        """运行 native IRBuilder probe。"""
 
 
 @dataclass(frozen=True, slots=True)

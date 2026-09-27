@@ -413,6 +413,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-002 profiler contract 规范批次 | 为真实/空 profiler 与配置、阶段、事件、snapshot、artifact、finish 入口补齐中文文档和类型标注，拆分超长行 | 保留 profiling JSON schema、阶段错误状态与 snapshot/artifact 文件布局；私有 snapshot helper 边界暂不扩大 | compileall；目标 Ruff；profile JSON snapshot 精准测试 1 passed；全仓 findings 1,326 → 1,301 | 待提交 |
 | 2026-09-28 | PRE-002 support facade contract 批次 | 新增最小 `_SupportProfiler` protocol，为 linking/JIT/build artifact 入口补齐中文文档和参数标注，拆分 7 条超长行 | 保留 LLJIT/native IR、zero-cost EH、runtime symbol policy 与 artifact 行为；私有 artifact facade 导入暂登记 | compileall；目标 Ruff；support runtime policy/LLJIT 精准回归 39 passed / 43 subtests；全仓 findings 1,301 → 1,276 | 待提交 |
 | 2026-09-28 | PRE-011 LLJIT adapter capability contract 批次 | 为 Cy-facing options/result/report、profiler seam 与 native module capability 建立 Protocol；runtime metadata/EH probe 改用显式字段 | 保留 fail-closed capability 探测、LLJIT/native ABI、zero-cost EH 结果；loader `hasattr` 兼容边界暂登记 | compileall；目标 Ruff；LLJIT capability/EH 精准回归 75 passed / 37 subtests；全仓 findings 1,276 → 1,252 | 待提交 |
+| 2026-09-28 | PRE-011 LLJIT loader protocol 文档批次 | 为 native loader 与 IRBuilder probe protocol 补齐中文方法契约 | 保留 workspace/site-package 选择、native C ABI 所有权解码与模块清理行为；包版本/文件路径检测仍是兼容边界 | compileall；目标 Ruff；`test_lljit_loader.py` 6 passed；全仓 findings 1,252 → 1,248 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

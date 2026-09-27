@@ -564,6 +564,11 @@ coding-standard 快照由 865 个模块、1,326 findings 降至 865 个模块、
 全仓手写 coding-standard 快照由 865 个模块、1,276 findings 降至 865 个模块、1,252 findings。loader capability
 hasattr 边界、宽异常和工具 ignore 仍登记为后续项。
 
+随后完成 `cyc.lljit_loader` protocol 文档批次：为 native loader 与 IRBuilder probe protocol 补齐中文方法契约，
+保留 workspace/site-package 选择、native C ABI 所有权解码和模块清理行为。compileall、目标 Ruff、loader unit 6
+passed；全仓手写 coding-standard 快照由 865 个模块、1,252 findings 降至 865 个模块、1,248 findings。loader
+包版本/文件路径 capability 检测仍作为显式兼容边界登记。
+
 随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
 artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
 runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归
