@@ -195,7 +195,10 @@ def semantic_hir_return_enforcement_plan(
     return SemanticHIREnforcementPlan(
         tuple(
             semantic_hir_enforcement_decision_from_suggestion(suggestion)
-            for suggestion in semantic_hir_return_annotation_suggestions(report, target_attribute=target_attribute)
+            for suggestion in semantic_hir_return_annotation_suggestions(
+                report,
+                target_attribute=target_attribute,
+            )
         )
     )
 

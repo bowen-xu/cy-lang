@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from typing import cast
 
 __all__: list[str] = []
 
@@ -20,6 +21,13 @@ from typeflow.model import Return as TypeFlowReturn
 from typeflow.reporting import (
     SemanticHIRFunctionReport,
     _SemanticHIRTypeRelation,
+)
+from typeflow.reporting_hir_contract import (
+    HIRAdapterContract,
+    HIRFunctionContract,
+    HIRModuleContract,
+    HIRReturnContract,
+    has_resolved_type,
 )
 from typeflow.types import TypeKey, TypeKind, parse_type
 
@@ -39,16 +47,19 @@ def semantic_hir_typeflow_incremental_session(
 ) -> TypeFlowIncrementalSession:
     """为语义 HIR 报告创建增量 TypeFlow 会话。"""
     modules = semantic_hir_report_modules(module)
+    typed_adapter = cast(HIRAdapterContract, adapter)
     builtin_classes = tuple(builtin_classes)
     builtin_functions = tuple(builtin_functions)
     return TypeFlowIncrementalSession(
-        modules=tuple(adapter.adapt_module(item) for item in modules),
+        modules=tuple(typed_adapter.adapt_module(item) for item in modules),
         classes=(
             *builtin_classes,
-            *(class_def for item in modules for class_def in adapter.adapt_classes(item)),
+            *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
         ),
         functions=builtin_functions,
-        interfaces=tuple(interface for item in modules for interface in adapter.adapt_protocols(item)),
+        interfaces=tuple(
+            interface for item in modules for interface in typed_adapter.adapt_protocols(item)
+        ),
     )
 
 def _semantic_hir_type_relation(
@@ -58,16 +69,19 @@ def _semantic_hir_type_relation(
     builtin_classes: Iterable[ClassDef] = (),
 ) -> TypeRelation:
     modules = semantic_hir_report_modules(module)
+    typed_adapter = cast(HIRAdapterContract, adapter)
     return _SemanticHIRTypeRelation(
         (
             *tuple(builtin_classes),
-            *(class_def for item in modules for class_def in adapter.adapt_classes(item)),
+            *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
         ),
-        tuple(interface for item in modules for interface in adapter.adapt_protocols(item)),
+        tuple(
+            interface for item in modules for interface in typed_adapter.adapt_protocols(item)
+        ),
     )
 
 def _unique_by_short_name(
-    items: Iterable[object], *, key: callable
+    items: Iterable[object], *, key: Callable[[object], str]
 ) -> dict[str, object]:
     buckets: dict[str, list[object]] = {}
     for item in items:
@@ -93,8 +107,11 @@ def semantic_hir_function_return_report(
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> SemanticHIRFunctionReport:
     """生成函数最后一个返回点的类型差异报告。"""
-    return_stmt = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)[-1]
-    adapted_statements = adapter.adapt_stmts(function.body)
+    typed_function = cast(HIRFunctionContract, function)
+    return_stmt = _selected_semantic_hir_returns(
+        function, require_resolved=require_resolved_return
+    )[-1]
+    adapted_statements = cast(HIRAdapterContract, adapter).adapt_stmts(typed_function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
         module,
         function,
@@ -104,7 +121,7 @@ def semantic_hir_function_return_report(
         incremental_session=incremental_session,
         adapted_statements=adapted_statements,
     )
-    report_label = label or f"{getattr(function, 'name', '<function>')}.return"
+    report_label = label or f"{typed_function.name}.return"
     type_relation = _semantic_hir_type_relation(
         module,
         adapter=adapter,
@@ -132,8 +149,11 @@ def semantic_hir_function_return_reports(
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> tuple[SemanticHIRFunctionReport, ...]:
     """生成函数所有返回点的类型差异报告。"""
-    return_stmts = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)
-    adapted_statements = adapter.adapt_stmts(function.body)
+    typed_function = cast(HIRFunctionContract, function)
+    return_stmts = _selected_semantic_hir_returns(
+        function, require_resolved=require_resolved_return
+    )
+    adapted_statements = cast(HIRAdapterContract, adapter).adapt_stmts(typed_function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
         module,
         function,
@@ -143,7 +163,7 @@ def semantic_hir_function_return_reports(
         incremental_session=incremental_session,
         adapted_statements=adapted_statements,
     )
-    report_label = label or f"{getattr(function, 'name', '<function>')}.return"
+    report_label = label or f"{typed_function.name}.return"
     type_relation = _semantic_hir_type_relation(
         module,
         adapter=adapter,
@@ -171,16 +191,17 @@ def _selected_semantic_hir_returns(
     *,
     require_resolved: bool,
 ) -> tuple[object, ...]:
-    returns = semantic_hir_return_statements(function.body)
+    typed_function = cast(HIRFunctionContract, function)
+    returns = semantic_hir_return_statements(typed_function.body)
     if require_resolved:
         returns = tuple(
             stmt
             for stmt in returns
-            if getattr(stmt, "value", None) is not None
-            and getattr(stmt.value, "resolved_type", None) is not None
+            if (return_stmt := cast(HIRReturnContract, stmt)).value is not None
+            and has_resolved_type(return_stmt.value)
         )
     if not returns:
-        name = getattr(function, "name", "<unknown>")
+        name = typed_function.name
         suffix = " resolved return expressions" if require_resolved else " return statements"
         raise ValueError(f"function {name} has no{suffix}")
     return returns
@@ -195,8 +216,10 @@ def _semantic_hir_return_report_for_stmt(
     type_relation: TypeRelation | None = None,
     label: str,
 ) -> SemanticHIRFunctionReport:
-    current_node = return_stmt.value
-    module_name = getattr(module, "name", None)
+    typed_module = cast(HIRModuleContract, module)
+    typed_return = cast(HIRReturnContract, return_stmt)
+    current_node = typed_return.value
+    module_name = typed_module.name
     current_types = {
         key: _local_module_type_view(value, module_name)
         for key, value in resolved_hir_type_map({label: current_node}).items()

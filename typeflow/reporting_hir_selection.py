@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import Protocol, cast
+from typing import cast
 
 __all__: list[str] = []
 
@@ -13,108 +13,25 @@ from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine, TypeFlowResult
 from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.incremental import TypeFlowIncrementalSession
+from typeflow.reporting_hir_contract import (
+    HIRAdapterContract,
+    HIRClassContract,
+    HIRFunctionContract,
+    HIRIfContract,
+    HIRLoopContract,
+    HIRMatchCaseContract,
+    HIRMatchContract,
+    HIRModuleContract,
+    HIRReturnContract,
+    HIRTryContract,
+    has_resolved_type,
+)
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
-
-
-class _HirProvenanceLike(Protocol):
-    module_order: int | None
-    class_member_order: int | None
-
-
-class _HirMetadataLike(Protocol):
-    typeflow_report_modules: tuple[object, ...]
-
-
-class _HirModuleLike(Protocol):
-    name: str
-    declarations: Iterable[object]
-    body: Iterable[object]
-    module_metadata: _HirMetadataLike
-
-
-class _HirFunctionLike(Protocol):
-    name: str
-    source_name: str
-    body: Iterable[object]
-    params: Iterable[object]
-    captured_vars: Iterable[object]
-    is_interface_abi: bool
-    provenance: _HirProvenanceLike
-
-
-class _HirClassLike(Protocol):
-    name: str
-    members: Iterable[object]
-    provenance: _HirProvenanceLike
-    is_generic_class_instance: bool
-
-
-class _HirReturnLike(Protocol):
-    value: object | None
-
-
-class _HirResolvedValueLike(Protocol):
-    resolved_type: object | None
-
-
-class _HirIfLike(Protocol):
-    then_body: Iterable[object]
-    elif_clauses: Iterable[tuple[object, Iterable[object]]]
-    else_body: Iterable[object] | None
-
-
-class _HirLoopLike(Protocol):
-    body: Iterable[object]
-
-
-class _HirMatchLike(Protocol):
-    cases: Iterable[object]
-
-
-class _HirMatchCaseLike(Protocol):
-    body: Iterable[object]
-
-
-class _HirTryLike(Protocol):
-    body: Iterable[object]
-    except_clauses: Iterable[tuple[str, str | None, Iterable[object]]]
-    finally_body: Iterable[object]
-
-
-class _HirAdapterLike(Protocol):
-    def adapt_param(self, node: object) -> FunctionParam:
-        """将 HIR 参数转换为 TypeFlow 参数。"""
-        ...
-
-    def adapt_stmts(self, nodes: Iterable[object]) -> list[object]:
-        """将 HIR 语句转换为 TypeFlow 语句。"""
-        ...
-
-    def adapt_module(self, node: object) -> object:
-        """将 HIR 模块转换为 TypeFlow 模块。"""
-        ...
-
-    def adapt_classes(self, node: object) -> Iterable[object]:
-        """返回模块中的 TypeFlow 类定义。"""
-        ...
-
-    def adapt_protocols(self, node: object) -> Iterable[object]:
-        """返回模块中的 TypeFlow 协议定义。"""
-        ...
-
-
-def _has_resolved_hir_type(value: object | None) -> bool:
-    if value is None:
-        return False
-    try:
-        return cast(_HirResolvedValueLike, value).resolved_type is not None
-    except AttributeError:
-        return False
 
 
 def semantic_hir_report_modules(module: object) -> tuple[object, ...]:
     """返回用于报告的语义 HIR 模块集合。"""
-    typed_module = cast(_HirModuleLike, module)
+    typed_module = cast(HIRModuleContract, module)
     report_modules = typed_module.module_metadata.typeflow_report_modules
     return report_modules or (module,)
 
@@ -127,12 +44,12 @@ def semantic_hir_module_functions(
     wanted = set(names) if names is not None else None
     found: dict[str, tuple[object, object]] = {}
     matched: set[str] = set()
-    typed_module = cast(_HirModuleLike, module)
+    typed_module = cast(HIRModuleContract, module)
     module_name = typed_module.name
     for decl in typed_module.declarations:
         if type(decl).__name__ != "HirFunction":
             continue
-        typed_decl = cast(_HirFunctionLike, decl)
+        typed_decl = cast(HIRFunctionContract, decl)
         function_name = typed_decl.source_name or typed_decl.name
         actual_name = typed_decl.name or function_name
         if wanted is not None and function_name not in wanted and actual_name not in wanted:
@@ -160,12 +77,12 @@ def semantic_hir_report_functions(
     found: dict[str, tuple[object, object]] = {}
     matched: set[str] = set()
     for item in modules:
-        typed_item = cast(_HirModuleLike, item)
+        typed_item = cast(HIRModuleContract, item)
         module_name = typed_item.name
         for decl in typed_item.declarations:
             if type(decl).__name__ != "HirFunction":
                 continue
-            typed_decl = cast(_HirFunctionLike, decl)
+            typed_decl = cast(HIRFunctionContract, decl)
             function_name = typed_decl.source_name or typed_decl.name
             actual_name = typed_decl.name or function_name
             label = f"{module_name}.{function_name}"
@@ -189,7 +106,7 @@ def semantic_hir_report_functions(
 def _is_default_semantic_hir_report_function(
     function_name: str, actual_name: str, function: object
 ) -> bool:
-    typed_function = cast(_HirFunctionLike, function)
+    typed_function = cast(HIRFunctionContract, function)
     if actual_name != function_name:
         return False
     if typed_function.captured_vars:
@@ -200,8 +117,8 @@ def _is_default_semantic_hir_report_function(
         return False
     body = typed_function.body
     return any(
-        (return_stmt := cast(_HirReturnLike, stmt)).value is not None
-        and _has_resolved_hir_type(return_stmt.value)
+        (return_stmt := cast(HIRReturnContract, stmt)).value is not None
+        and has_resolved_type(return_stmt.value)
         for stmt in semantic_hir_return_statements(body)
     )
 
@@ -213,18 +130,20 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
         if kind == "HirReturn":
             returns.append(stmt)
         elif kind == "HirIf":
-            typed_stmt = cast(_HirIfLike, stmt)
+            typed_stmt = cast(HIRIfContract, stmt)
             returns.extend(semantic_hir_return_statements(typed_stmt.then_body))
             for _, body in typed_stmt.elif_clauses:
                 returns.extend(semantic_hir_return_statements(body))
             returns.extend(semantic_hir_return_statements(typed_stmt.else_body or ()))
         elif kind in {"HirWhile", "HirFor"}:
-            returns.extend(semantic_hir_return_statements(cast(_HirLoopLike, stmt).body))
+            returns.extend(semantic_hir_return_statements(cast(HIRLoopContract, stmt).body))
         elif kind == "HirMatch":
-            for case in cast(_HirMatchLike, stmt).cases:
-                returns.extend(semantic_hir_return_statements(cast(_HirMatchCaseLike, case).body))
+            for case in cast(HIRMatchContract, stmt).cases:
+                returns.extend(
+                    semantic_hir_return_statements(cast(HIRMatchCaseContract, case).body)
+                )
         elif kind == "HirTry":
-            typed_stmt = cast(_HirTryLike, stmt)
+            typed_stmt = cast(HIRTryContract, stmt)
             returns.extend(semantic_hir_return_statements(typed_stmt.body))
             for _, _, body in typed_stmt.except_clauses:
                 returns.extend(semantic_hir_return_statements(body))
@@ -233,14 +152,14 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
 
 def last_semantic_hir_return(function: object, *, require_resolved: bool = False) -> object:
     """返回函数最后一个可用的语义 HIR 返回语句。"""
-    typed_function = cast(_HirFunctionLike, function)
+    typed_function = cast(HIRFunctionContract, function)
     returns = semantic_hir_return_statements(typed_function.body)
     if require_resolved:
         returns = tuple(
             stmt
             for stmt in returns
-            if (return_stmt := cast(_HirReturnLike, stmt)).value is not None
-            and _has_resolved_hir_type(return_stmt.value)
+            if (return_stmt := cast(HIRReturnContract, stmt)).value is not None
+            and has_resolved_type(return_stmt.value)
         )
     if not returns:
         name = typed_function.name
@@ -249,8 +168,8 @@ def last_semantic_hir_return(function: object, *, require_resolved: bool = False
     return returns[-1]
 
 def _semantic_hir_method_owner(module: object, function: object) -> str | None:
-    typed_module = cast(_HirModuleLike, module)
-    typed_function = cast(_HirFunctionLike, function)
+    typed_module = cast(HIRModuleContract, module)
+    typed_function = cast(HIRFunctionContract, function)
     function_name = typed_function.source_name or typed_function.name
     actual_name = typed_function.name or function_name
     module_order = typed_function.provenance.module_order
@@ -259,7 +178,7 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
     for class_node in module_nodes:
         if type(class_node).__name__ != "HirClass":
             continue
-        typed_class = cast(_HirClassLike, class_node)
+        typed_class = cast(HIRClassContract, class_node)
         for member in typed_class.members:
             if type(member).__name__ != "HirFunction":
                 continue
@@ -269,11 +188,11 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
     for class_node in module_nodes:
         if type(class_node).__name__ != "HirClass":
             continue
-        typed_class = cast(_HirClassLike, class_node)
+        typed_class = cast(HIRClassContract, class_node)
         for member in typed_class.members:
             if type(member).__name__ != "HirFunction":
                 continue
-            typed_member = cast(_HirFunctionLike, member)
+            typed_member = cast(HIRFunctionContract, member)
             if (
                 module_order is not None
                 and class_member_order is not None
@@ -284,18 +203,18 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
                 break
     if order_matches:
         for class_node in order_matches:
-            typed_class = cast(_HirClassLike, class_node)
+            typed_class = cast(HIRClassContract, class_node)
             if typed_class.is_generic_class_instance:
                 return typed_class.name
-        return cast(_HirClassLike, order_matches[0]).name
+        return cast(HIRClassContract, order_matches[0]).name
     for class_node in module_nodes:
         if type(class_node).__name__ != "HirClass":
             continue
-        typed_class = cast(_HirClassLike, class_node)
+        typed_class = cast(HIRClassContract, class_node)
         for member in typed_class.members:
             if type(member).__name__ != "HirFunction":
                 continue
-            typed_member = cast(_HirFunctionLike, member)
+            typed_member = cast(HIRFunctionContract, member)
             member_name = typed_member.source_name or typed_member.name
             member_actual_name = typed_member.name or member_name
             if function_name is not None and {function_name, actual_name} & {
@@ -308,8 +227,8 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
 def _semantic_hir_function_initial_env(
     function: object, *, adapter: object, owner_class: str | None = None
 ) -> TypeEnv:
-    typed_function = cast(_HirFunctionLike, function)
-    typed_adapter = cast(_HirAdapterLike, adapter)
+    typed_function = cast(HIRFunctionContract, function)
+    typed_adapter = cast(HIRAdapterContract, adapter)
     env = TypeEnv()
     for param in typed_function.params:
         function_param = typed_adapter.adapt_param(param)
@@ -391,9 +310,9 @@ def analyze_semantic_hir_function_with_typeflow(
     adapted_statements: list[object] | None = None,
 ) -> TypeFlowResult:
     """使用 TypeFlow 分析一个语义 HIR 函数并返回结果。"""
-    typed_module = cast(_HirModuleLike, module)
-    typed_function = cast(_HirFunctionLike, function)
-    typed_adapter = cast(_HirAdapterLike, adapter)
+    typed_module = cast(HIRModuleContract, module)
+    typed_function = cast(HIRFunctionContract, function)
+    typed_adapter = cast(HIRAdapterContract, adapter)
     initial_env = _semantic_hir_function_initial_env(
         function,
         adapter=adapter,
