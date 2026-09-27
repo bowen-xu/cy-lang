@@ -10,7 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TypeGuard
 
 __all__: list[str] = []
 
@@ -33,7 +33,7 @@ _COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {
 
 def _run_compiler_gate_schema_validator(
     name: str,
-    summary: dict[str, Any],
+    summary: dict[str, object],
 ) -> str | None:
     """Validate one independently reviewable summary-schema section."""
 
@@ -43,36 +43,36 @@ def _run_compiler_gate_schema_validator(
 
 @dataclass
 class GateCommandResult:
+    """Store one compiler gate command result and its validated summary."""
+
     name: str
     command: list[str]
     returncode: int
     stdout: str
     stderr: str
-    summary: dict[str, Any] | None
+    summary: dict[str, object] | None
     error: str | None = None
 
     @property
     def passed(self) -> bool:
+        """Return whether the command and its summary schema both passed."""
+
         return (
-            self.returncode == 0
-            and self.error is None
-            and _summary_passed(self.name, self.summary)
+            self.returncode == 0 and self.error is None and _summary_passed(self.name, self.summary)
         )
 
 
-def _failing_bool_checks(checks: dict[str, Any]) -> list[str]:
+def _failing_bool_checks(checks: dict[str, object]) -> list[str]:
     return sorted(
-        name
-        for name, value in checks.items()
-        if isinstance(value, bool) and value is not True
+        name for name, value in checks.items() if isinstance(value, bool) and value is not True
     )
 
 
-def _failing_strict_true_checks(checks: dict[str, Any]) -> list[str]:
+def _failing_strict_true_checks(checks: dict[str, object]) -> list[str]:
     return sorted(name for name, value in checks.items() if value is not True)
 
 
-def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | None:
+def _summary_schema_error(name: str, summary: dict[str, object] | None) -> str | None:
     if summary is None:
         return f"{name} summary JSON was not loaded"
     validators = _COMPILER_GATE_SCHEMA_VALIDATORS.get(name)
@@ -87,7 +87,7 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
     return None
 
 
-def _is_positive_finite_number(value: Any) -> bool:
+def _is_positive_finite_number(value: object) -> TypeGuard[int | float]:
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
@@ -96,7 +96,7 @@ def _is_positive_finite_number(value: Any) -> bool:
     )
 
 
-def _validate_fibonacci_timing_section(value: Any, path: str) -> str | None:
+def _validate_fibonacci_timing_section(value: object, path: str) -> str | None:
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     opt = value.get("opt")
@@ -106,10 +106,14 @@ def _validate_fibonacci_timing_section(value: Any, path: str) -> str | None:
     if not isinstance(samples, list) or not samples:
         return f"fibonacci summary JSON must report non-empty timing samples: {path}.samples"
     if not all(_is_positive_finite_number(sample) for sample in samples):
-        return f"fibonacci summary JSON timing samples must be positive finite numbers: {path}.samples"
+        return (
+            f"fibonacci summary JSON timing samples must be positive finite numbers: {path}.samples"
+        )
     best_seconds = value.get("best_seconds")
     if not _is_positive_finite_number(best_seconds):
-        return f"fibonacci summary JSON must report positive finite best_seconds: {path}.best_seconds"
+        return (
+            f"fibonacci summary JSON must report positive finite best_seconds: {path}.best_seconds"
+        )
     median_seconds = value.get("median_seconds")
     if not _is_positive_finite_number(median_seconds):
         return f"fibonacci summary JSON must report positive finite median_seconds: {path}.median_seconds"
@@ -121,16 +125,16 @@ def _validate_fibonacci_timing_section(value: Any, path: str) -> str | None:
     ):
         return f"fibonacci summary JSON best_seconds does not match samples: {path}.best_seconds"
     expected_median = statistics.median(float(sample) for sample in samples)
-    if not math.isclose(
-        float(median_seconds), expected_median, rel_tol=1e-9, abs_tol=1e-12
-    ):
-        return f"fibonacci summary JSON median_seconds does not match samples: {path}.median_seconds"
+    if not math.isclose(float(median_seconds), expected_median, rel_tol=1e-9, abs_tol=1e-12):
+        return (
+            f"fibonacci summary JSON median_seconds does not match samples: {path}.median_seconds"
+        )
     if float(median_seconds) < float(best_seconds):
         return f"fibonacci summary JSON median_seconds is less than best_seconds: {path}.median_seconds"
     return None
 
 
-def _validate_fibonacci_ir_guard(value: Any, path: str) -> str | None:
+def _validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     opt = value.get("opt")
@@ -164,9 +168,7 @@ def _validate_fibonacci_ir_guard(value: Any, path: str) -> str | None:
     if not isinstance(residual_symbols, list) or not all(
         isinstance(symbol, str) for symbol in residual_symbols
     ):
-        return (
-            f"fibonacci hot-path IR detailed check must report residual symbols: {path}"
-        )
+        return f"fibonacci hot-path IR detailed check must report residual symbols: {path}"
     if residual_symbols:
         return f"fibonacci hot-path IR detailed check reports inline primitive residual symbols: {path}"
     violations = hot_path_checks.get("violations")
@@ -194,13 +196,11 @@ def _validate_fibonacci_ir_guard(value: Any, path: str) -> str | None:
     return None
 
 
-def _validate_fibonacci_o0_inline_body_guard(value: Any, path: str) -> str | None:
+def _validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | None:
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     if value.get("skipped") is not False:
-        return (
-            f"fibonacci O0 inline body guard must run and must not be skipped: {path}"
-        )
+        return f"fibonacci O0 inline body guard must run and must not be skipped: {path}"
     if value.get("passed") is not True:
         return f"fibonacci O0 inline body guard did not pass: {path}"
     checks = value.get("checks")
@@ -209,14 +209,14 @@ def _validate_fibonacci_o0_inline_body_guard(value: Any, path: str) -> str | Non
     if checks.get("inline_body_module") is not True:
         return f"fibonacci O0 inline body module check did not pass: {path}"
     if checks.get("used_inline_primitive_no_invoke") is not True:
-        return (
-            f"fibonacci O0 inline primitive calls must report no invoke edges: {path}"
-        )
+        return f"fibonacci O0 inline primitive calls must report no invoke edges: {path}"
     if checks.get("used_inline_primitive_required_attrs") is not True:
         return f"fibonacci O0 inline primitive definitions must report required attrs: {path}"
     registry_count = checks.get("inline_primitive_symbol_count")
     if not isinstance(registry_count, int) or registry_count <= 0:
-        return f"fibonacci O0 inline body guard must report a positive registry symbol count: {path}"
+        return (
+            f"fibonacci O0 inline body guard must report a positive registry symbol count: {path}"
+        )
     used_count = checks.get("used_inline_primitive_symbol_count")
     if not isinstance(used_count, int) or used_count <= 0:
         return f"fibonacci O0 inline body guard must report a positive used symbol count: {path}"
@@ -233,22 +233,22 @@ def _validate_fibonacci_o0_inline_body_guard(value: Any, path: str) -> str | Non
         return f"fibonacci O0 inline body guard used symbol names must be sorted and unique: {path}"
     dynamic_check_failures = _failing_bool_checks(checks)
     if dynamic_check_failures:
-        return (
-            f"fibonacci O0 inline body dynamic check did not pass: {path}."
-            + ", ".join(dynamic_check_failures)
+        return f"fibonacci O0 inline body dynamic check did not pass: {path}." + ", ".join(
+            dynamic_check_failures
         )
     return None
 
 
-def _summary_passed(name: str, summary: dict[str, Any] | None) -> bool:
+def _summary_passed(name: str, summary: dict[str, object] | None) -> bool:
     if _summary_schema_error(name, summary) is not None or summary is None:
         return False
     if name == "fibonacci":
-        return bool(summary["ratio"]["passed"])
+        ratio = summary.get("ratio")
+        return isinstance(ratio, dict) and bool(ratio.get("passed"))
     return bool(summary["passed"])
 
 
-def _read_summary(path: Path) -> tuple[dict[str, Any] | None, str | None]:
+def _read_summary(path: Path) -> tuple[dict[str, object] | None, str | None]:
     try:
         return json.loads(path.read_text(encoding="utf-8")), None
     except FileNotFoundError:
@@ -284,6 +284,8 @@ def _run_command(
 def build_exception_audit_command(
     *, root: Path, summary_path: Path, cy_globs: list[str]
 ) -> list[str]:
+    """Build the exception ABI residual audit command line."""
+
     command = [
         sys.executable,
         str(root / "tools" / "audit_exception_abi_residuals.py"),
@@ -313,6 +315,8 @@ def build_fibonacci_command(
     max_ratio: float | None,
     cpp_exe: Path | None = None,
 ) -> list[str]:
+    """Build the Fibonacci performance and IR guard command line."""
+
     command = [
         sys.executable,
         str(root / "tools" / "compare_fibonacci_perf.py"),
