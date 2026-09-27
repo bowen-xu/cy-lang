@@ -369,6 +369,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 tools callable storage gate 签名批次 | 为 callable storage gate probe、RecordingCodeGen 和嵌套 ABI 描述 helper 补齐参数/返回类型与中文文档；保留动态 gate state 作为外部探针边界 | 只改善 gate fragment 的签名和可读性，不改变 callable storage ABI 采样、生命周期证据或 gate schema | compileall；目标 Ruff；显式依赖/ABI gate 精准 2 passed / 46 subtests；全仓 coding-standard findings 4,985 → 4,952；完整旧 callable summary 测试仍有既有 4 项结构证据未满足 | 已提交 `8ed8668c` |
 | 2026-09-27 | PRE-002 tools callable storage lifecycle probe 规范批次 | 为 union/cleanup/lifecycle gate probe 及嵌套 RecordingCodeGen 补齐中文模块、类、函数和签名文档 | 只改善 gate fragment 的公共 contract 可读性，不改变 union extraction、cleanup metadata、exception scanner 或 callable ABI 判定 | compileall；目标 Ruff；显式依赖 gate 2 passed / 46 subtests；完整旧 callable summary 测试仍保留既有结构证据失败；全仓 coding-standard findings 4,952 → 4,945 | 已提交 `e9bbab43` |
 | 2026-09-27 | PRE-002 tools LLVM IR helper 边界规范批次 | 为 tooling-only LLVM IR 构造 helper 补齐 llvmlite 类型签名、可迭代参数类型和中文 API 文档 | 只改善 native/LLJIT fixture helper 的静态边界，不改变 LLVM IR 构造结果或生产 shim 使用规则 | compileall；目标 Ruff；tool helper 运行探针通过；全仓 coding-standard findings 4,945 → 4,926 | 已提交 `65b166bf` |
+| 2026-09-27 | PRE-002 tools primitive lowering gate 规范批次 | 为 primitive operator/conversion gate 的公开 fixture、目标映射和 IR summary 补齐中文文档，并拆分两处超长诊断 | 只改善 primitive gate 工具 contract 的可读性，不改变 grounding、O0 inline body 或优化 residual 判定 | compileall；目标 Ruff；primitive MIR/O0/optimized/conversion 精准 4 passed；全仓 coding-standard findings 4,926 → 4,917 | 已提交 `fbcf2703` |
 
 ## 8. 例子程序规划与索引
 
