@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 from cyc.build_backend_models import CyBuildLinkCapabilityReport
 
@@ -41,6 +41,20 @@ class _BuildProfiler(Protocol):
         """记录一次 capability 或 linker plan 事件。"""
 
 
+class _RuntimeArtifactProvider(Protocol):
+    """声明 LLJIT support runtime artifact 的兼容接口。"""
+
+    def cy_support_runtime_link_artifacts(self) -> Sequence[str]:
+        """返回全部 support runtime artifact 路径。"""
+
+        ...
+
+    def cy_support_runtime_archive_path(self) -> str | None:
+        """返回单个 support runtime archive 路径。"""
+
+        ...
+
+
 def _reject_source_like_link_inputs(
     *, artifact_kind: str, paths: Sequence[str], profiler: _BuildProfiler
 ) -> None:
@@ -63,7 +77,9 @@ def _reject_source_like_link_inputs(
     )
 
 
-def _reject_source_like_archive_inputs(paths: Sequence[str], *, profiler: _BuildProfiler) -> None:
+def _reject_source_like_archive_inputs(
+    paths: Sequence[str], *, profiler: _BuildProfiler
+) -> None:
     bad_path = _first_source_like_path(paths)
     if bad_path is None:
         return
@@ -89,7 +105,9 @@ def _first_source_like_path(paths: Sequence[str]) -> str | None:
     return None
 
 
-def _emit_capability_event(profiler: _BuildProfiler, report: CyBuildLinkCapabilityReport) -> None:
+def _emit_capability_event(
+    profiler: _BuildProfiler, report: CyBuildLinkCapabilityReport
+) -> None:
     profiler.event(
         "build.linker.capabilities",
         available=report.available,
@@ -149,14 +167,15 @@ def _support_runtime_archive_status(
 
 
 def _cy_support_runtime_link_artifacts(lljit: object) -> tuple[str, ...]:
-    artifacts_fn = getattr(lljit, "cy_support_runtime_link_artifacts", None)
-    if artifacts_fn is not None:
-        return tuple(str(path) for path in artifacts_fn())
-    archive_fn = getattr(lljit, "cy_support_runtime_archive_path", None)
-    if archive_fn is not None:
-        archive = archive_fn()
+    provider = cast(_RuntimeArtifactProvider, cast(object, lljit))
+    try:
+        return tuple(str(path) for path in provider.cy_support_runtime_link_artifacts())
+    except AttributeError:
+        try:
+            archive = provider.cy_support_runtime_archive_path()
+        except AttributeError:
+            return ()
         return () if not archive else (str(archive),)
-    return ()
 
 
 def _with_cy_support_runtime_link_artifacts(
@@ -260,7 +279,9 @@ def _format_detail_value(value: object) -> str:
     return str(value)
 
 
-def _linker_diagnostic_hint(missing: tuple[str, ...], details: dict[str, object]) -> str:
+def _linker_diagnostic_hint(
+    missing: tuple[str, ...], details: dict[str, object]
+) -> str:
     """Return an actionable hint for unavailable final-artifact linking."""
 
     if "lljit" in missing:
@@ -293,4 +314,6 @@ reject_source_like_archive_inputs = _reject_source_like_archive_inputs
 reject_source_like_link_inputs = _reject_source_like_link_inputs
 support_runtime_archive_status = _support_runtime_archive_status
 with_cy_support_runtime_link_artifacts = _with_cy_support_runtime_link_artifacts
-with_existing_cy_support_runtime_link_artifacts = _with_existing_cy_support_runtime_link_artifacts
+with_existing_cy_support_runtime_link_artifacts = (
+    _with_existing_cy_support_runtime_link_artifacts
+)

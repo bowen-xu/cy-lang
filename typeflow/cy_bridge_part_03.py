@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Protocol, cast
 
 __all__: list[str] = [
     "apply_cy_typeflow_return_gate_writes",
@@ -26,6 +27,14 @@ from .cy_bridge_part_02 import (
 )
 
 
+class _HIRTypeWriteTarget(Protocol):
+    """声明 return gate 允许写入的 HIR annotation 字段。"""
+
+    resolved_type: object
+    return_type: object
+    type_annotation: object
+
+
 def run_cy_typeflow_return_gate(
     module: object,
     *,
@@ -44,7 +53,9 @@ def run_cy_typeflow_return_gate(
         include_imported=include_imported,
         continue_on_error=continue_on_error,
     )
-    result = CyTypeFlowReturnGateResult(normalized, result.report, result.enforcement_plan)
+    result = CyTypeFlowReturnGateResult(
+        normalized, result.report, result.enforcement_plan
+    )
     if normalized == "enforce" and result.has_blocking_issue:
         raise CyTypeFlowEnforcementError(result)
     if normalized == "apply":
@@ -97,10 +108,21 @@ def apply_cy_typeflow_return_gate_writes(
     )
     pending = tuple(decision for decision in plan.decisions if decision.can_apply)
     converted = tuple(
-        (decision, cy_hir_type_from_typeflow_type(decision.typeflow_type)) for decision in pending
+        (decision, cy_hir_type_from_typeflow_type(decision.typeflow_type))
+        for decision in pending
     )
     for decision, hir_type in converted:
-        setattr(decision.target_node, decision.target_attribute, hir_type)
+        target = cast(_HIRTypeWriteTarget, decision.target_node)
+        if decision.target_attribute == "return_type":
+            target.return_type = hir_type
+        elif decision.target_attribute == "type_annotation":
+            target.type_annotation = hir_type
+        elif decision.target_attribute == "resolved_type":
+            target.resolved_type = hir_type
+        else:
+            raise ValueError(
+                f"unsupported TypeFlow HIR write target: {decision.target_attribute}"
+            )
     return len(converted)
 
 

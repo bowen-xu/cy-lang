@@ -75,10 +75,16 @@ def _compile_to_exe(
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
     if linker_capability is None:
-        linker_capability = support.require_in_process_linker(profiler=profiler, context="cy build executable generation")
-    elif not getattr(linker_capability, "available", False):
-        raise RuntimeError(f"cy build executable generation requires in-process executable linking: {linker_capability.message}")
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
+        linker_capability = support.require_in_process_linker(
+            profiler=profiler, context="cy build executable generation"
+        )
+    elif not linker_capability.available:
+        raise RuntimeError(
+            f"cy build executable generation requires in-process executable linking: {linker_capability.message}"
+        )
+    dependency_objects = tuple(
+        os.path.abspath(path) for path in (dependency_object_paths or ())
+    )
     for path in dependency_objects:
         if not os.path.exists(path):
             raise RuntimeError(f"dependency object file not found: {path}")
@@ -107,11 +113,19 @@ def _compile_to_exe(
     os.makedirs(exe_parent, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".build-exe-", dir=exe_parent) as tmpdir:
         obj_file = os.path.join(tmpdir, os.path.basename(exe_file) + ".o")
-        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
+        with profiler.stage(
+            "build.emit_object", output=obj_file, opt_level=normalized_opt_level
+        ):
             support.emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
         with profiler.stage("build.link_exe", output=exe_file):
-            support.link_exe(obj_file, exe_file, extra_objects=list(dependency_objects), profiler=profiler)
+            support.link_exe(
+                obj_file,
+                exe_file,
+                extra_objects=list(dependency_objects),
+                profiler=profiler,
+            )
     return exe_file
+
 
 def _compile_to_shared_library(
     filepath: str,
@@ -138,12 +152,14 @@ def _compile_to_shared_library(
             profiler=profiler,
             context="cy build shared-library generation",
         )
-    elif not getattr(linker_capability, "available", False):
+    elif not linker_capability.available:
         raise RuntimeError(
             "cy build shared-library generation requires in-process shared-library linking: "
             f"{linker_capability.message}"
         )
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
+    dependency_objects = tuple(
+        os.path.abspath(path) for path in (dependency_object_paths or ())
+    )
     for path in dependency_objects:
         if not os.path.exists(path):
             raise RuntimeError(f"dependency object file not found: {path}")
@@ -170,9 +186,13 @@ def _compile_to_shared_library(
     shared_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".so")
     shared_parent = os.path.dirname(shared_file) or "."
     os.makedirs(shared_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-shared-", dir=shared_parent) as tmpdir:
+    with tempfile.TemporaryDirectory(
+        prefix=".build-shared-", dir=shared_parent
+    ) as tmpdir:
         obj_file = os.path.join(tmpdir, os.path.basename(shared_file) + ".o")
-        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
+        with profiler.stage(
+            "build.emit_object", output=obj_file, opt_level=normalized_opt_level
+        ):
             support.emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
         with profiler.stage("build.link_shared_library", output=shared_file):
             support.link_shared_library(
@@ -182,6 +202,7 @@ def _compile_to_shared_library(
                 profiler=profiler,
             )
     return shared_file
+
 
 def _compile_to_object(
     filepath: str,
@@ -221,9 +242,12 @@ def _compile_to_object(
         profiler=profiler,
     )
     object_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".o")
-    with profiler.stage("build.emit_object", output=object_file, opt_level=normalized_opt_level):
+    with profiler.stage(
+        "build.emit_object", output=object_file, opt_level=normalized_opt_level
+    ):
         support.emit_object(linked_ir, object_file, opt_level=normalized_opt_level)
     return object_file
+
 
 def _compile_to_static_archive(
     filepath: str,
@@ -244,7 +268,9 @@ def _compile_to_static_archive(
 
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
+    dependency_objects = tuple(
+        os.path.abspath(path) for path in (dependency_object_paths or ())
+    )
     for path in dependency_objects:
         if not os.path.exists(path):
             raise RuntimeError(f"dependency object file not found: {path}")
@@ -252,8 +278,12 @@ def _compile_to_static_archive(
     archive_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".a")
     archive_parent = os.path.dirname(archive_file) or "."
     os.makedirs(archive_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-archive-", dir=archive_parent) as tmpdir:
-        object_file = os.path.join(tmpdir, os.path.splitext(os.path.basename(filepath))[0] + ".o")
+    with tempfile.TemporaryDirectory(
+        prefix=".build-archive-", dir=archive_parent
+    ) as tmpdir:
+        object_file = os.path.join(
+            tmpdir, os.path.splitext(os.path.basename(filepath))[0] + ".o"
+        )
         support.compile_to_object(
             filepath,
             object_file,
@@ -276,7 +306,10 @@ def _compile_to_static_archive(
             )
     return archive_file
 
-def _emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
+
+def _emit_object(
+    ir_str: str, output_path: str, *, opt_level: str | int | None = 0
+) -> None:
     support = _support_facade()
     normalized_opt_level = parse_optimization_level(opt_level)
     lljit = support.load_lljit()

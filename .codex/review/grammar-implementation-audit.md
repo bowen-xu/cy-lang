@@ -447,3 +447,8 @@ coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 A
 兼容入口。TypeFlow/compiler-gate/exception-ABI/LLJIT 窄回归共 `2467 passed`；当前规范审计为 873 个模块、1,035
 条 finding。剩余主要是工具 gate 私有状态写入、动态 AST/兼容访问、宽异常和难以机械拆分的长行，已列为人工 review
 前专项清理项。
+
+随后完成 capability/dynamic-boundary 专项：build/support/LLJIT capability、TypeFlow return-gate 写回和 AST 审计位置
+读取改用显式 Protocol/字段分支，同时保留旧 LLJIT report 缺省字段和 loader fallback。相关窄回归 `142 passed`；
+规范审计降至 873 个模块、1,004 条 finding，动态 setattr 已清零。profile snapshot、ANTLR/highlight、callable-storage
+gate 的动态兼容访问以及外部私有状态写入仍作为专项库存保留。

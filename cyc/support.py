@@ -232,11 +232,10 @@ def link_support_into_module(
             f"{capabilities.message}"
         )
     lljit = load_lljit()
-    runtime_symbols = (
-        lljit.cy_support_runtime_symbols()
-        if hasattr(lljit, "cy_support_runtime_symbols")
-        else {}
-    )
+    try:
+        runtime_symbols = lljit.cy_support_runtime_symbols()
+    except AttributeError:
+        runtime_symbols = {}
     if not runtime_symbols:
         profiler.event(
             "support.native_runtime_symbols_missing",

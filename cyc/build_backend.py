@@ -8,7 +8,7 @@ the native backend can produce final file artifacts without invoking
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Protocol, cast
 
 from cyc.build_backend_helpers import (
     emit_capability_event,
@@ -47,6 +47,103 @@ class _BuildProfiler(Protocol):
 
     def event(self, name: str, **meta: object) -> None:
         """记录一次 build capability 事件。"""
+
+
+class _NativeLinkCapabilityReport(Protocol):
+    """声明 LLJIT linker capability report 的公开字段。"""
+
+    available: bool
+    backend: str
+    missing: tuple[str, ...]
+    message: str
+    strict_no_external_linker: bool
+    details: dict[str, object]
+
+
+class _LLJITBackend(Protocol):
+    """声明 build backend 使用的 LLJIT 顶层能力。"""
+
+    def executable_linker_capabilities(self) -> _NativeLinkCapabilityReport:
+        """探测 executable linker 能力。"""
+
+        ...
+
+    def shared_library_linker_capabilities(self) -> _NativeLinkCapabilityReport:
+        """探测 shared-library linker 能力。"""
+
+        ...
+
+    def planned_executable_linker_args(
+        self,
+        obj_path: str,
+        exe_path: str,
+        *,
+        extra_objects: Sequence[str],
+    ) -> Sequence[str]:
+        """规划 executable linker 参数。"""
+
+        ...
+
+    def planned_shared_library_linker_args(
+        self,
+        obj_path: str,
+        shared_library_path: str,
+        *,
+        extra_objects: Sequence[str],
+    ) -> Sequence[str]:
+        """规划 shared-library linker 参数。"""
+
+        ...
+
+    def create_static_archive(self, archive_path: str, object_paths: list[str]) -> int:
+        """创建静态 archive。"""
+
+        ...
+
+
+def _native_report_strict_no_external_linker(
+    report: _NativeLinkCapabilityReport,
+) -> bool:
+    """读取 capability report 的可选 strict 字段，兼容旧 LLJIT report。"""
+    try:
+        return bool(report.strict_no_external_linker)
+    except AttributeError:
+        return True
+
+
+def _native_report_backend(report: _NativeLinkCapabilityReport) -> str:
+    """读取旧版 report 可缺省的 backend 字段。"""
+    try:
+        return report.backend
+    except AttributeError:
+        return "lljit"
+
+
+def _native_report_missing(
+    report: _NativeLinkCapabilityReport,
+    default: tuple[str, ...],
+) -> tuple[str, ...]:
+    """读取旧版 report 可缺省的 missing 字段。"""
+    try:
+        return tuple(report.missing or default)
+    except AttributeError:
+        return default
+
+
+def _native_report_message(report: _NativeLinkCapabilityReport, default: str) -> str:
+    """读取旧版 report 可缺省的 message 字段。"""
+    try:
+        return str(report.message or default)
+    except AttributeError:
+        return default
+
+
+def _native_report_details(report: _NativeLinkCapabilityReport) -> dict[str, object]:
+    """读取旧版 report 可缺省的 details 字段。"""
+    try:
+        return dict(report.details)
+    except AttributeError:
+        return {}
 
 
 def check_in_process_linker_capabilities(
@@ -102,8 +199,14 @@ def _check_final_artifact_linker_capabilities(
         emit_capability_event(profiler, report)
         return report
 
-    capability_fn = getattr(lljit, capability_api, None)
-    if capability_fn is None:
+    lljit = cast(_LLJITBackend, cast(object, lljit))
+    try:
+        capability_fn = (
+            lljit.executable_linker_capabilities
+            if artifact_kind == "executable"
+            else lljit.shared_library_linker_capabilities
+        )
+    except AttributeError:
         report = CyBuildLinkCapabilityReport(
             available=False,
             backend="lljit",
@@ -117,24 +220,23 @@ def _check_final_artifact_linker_capabilities(
         )
         emit_capability_event(profiler, report)
         return report
-
     native_report = capability_fn()
     support_missing, support_details = support_runtime_archive_status(lljit)
     if not native_report.available:
-        details = dict(getattr(native_report, "details", {}))
+        details = _native_report_details(native_report)
         details.update(support_details)
         report = CyBuildLinkCapabilityReport(
             available=False,
-            backend=getattr(native_report, "backend", "lljit"),
-            missing=tuple(getattr(native_report, "missing", default_missing)),
-            message=str(getattr(native_report, "message", unavailable_message)),
+            backend=_native_report_backend(native_report),
+            missing=_native_report_missing(native_report, default_missing),
+            message=_native_report_message(native_report, unavailable_message),
             artifact_kind=artifact_kind,
-            strict_no_external_linker=bool(
-                getattr(native_report, "strict_no_external_linker", True)
+            strict_no_external_linker=_native_report_strict_no_external_linker(
+                native_report
             ),
             details=details,
             diagnostic_hint=linker_diagnostic_hint(
-                tuple(getattr(native_report, "missing", default_missing)),
+                _native_report_missing(native_report, default_missing),
                 details,
             ),
         )
@@ -142,19 +244,19 @@ def _check_final_artifact_linker_capabilities(
         return report
 
     if support_missing:
-        details = dict(getattr(native_report, "details", {}))
+        details = _native_report_details(native_report)
         details.update(support_details)
         report = CyBuildLinkCapabilityReport(
             available=False,
-            backend=getattr(native_report, "backend", "lljit"),
+            backend=_native_report_backend(native_report),
             missing=support_missing,
             message=(
                 f"in-process {artifact_kind} linking requires a package-built "
                 "Cy support runtime archive"
             ),
             artifact_kind=artifact_kind,
-            strict_no_external_linker=bool(
-                getattr(native_report, "strict_no_external_linker", True)
+            strict_no_external_linker=_native_report_strict_no_external_linker(
+                native_report
             ),
             details=details,
             diagnostic_hint=linker_diagnostic_hint(support_missing, details),
@@ -164,12 +266,14 @@ def _check_final_artifact_linker_capabilities(
 
     report = CyBuildLinkCapabilityReport(
         available=True,
-        backend=getattr(native_report, "backend", "lljit"),
+        backend=_native_report_backend(native_report),
         missing=(),
-        message=str(getattr(native_report, "message", "ok")),
+        message=_native_report_message(native_report, "ok"),
         artifact_kind=artifact_kind,
-        strict_no_external_linker=bool(getattr(native_report, "strict_no_external_linker", True)),
-        details={**dict(getattr(native_report, "details", {})), **support_details},
+        strict_no_external_linker=_native_report_strict_no_external_linker(
+            native_report
+        ),
+        details={**_native_report_details(native_report), **support_details},
         diagnostic_hint="",
     )
     emit_capability_event(profiler, report)
@@ -269,9 +373,11 @@ def planned_executable_linker_args_in_process(
         paths=[obj_path, *(extra_objects or ())],
         profiler=profiler,
     )
-    lljit = load_lljit()
-    planned_fn = getattr(lljit, "planned_executable_linker_args", None)
-    if planned_fn is None:
+    lljit_module = load_lljit()
+    lljit = cast(_LLJITBackend, cast(object, lljit_module))
+    try:
+        planned_fn = lljit.planned_executable_linker_args
+    except AttributeError:
         emit_link_plan_event(
             profiler,
             artifact_kind="executable",
@@ -281,14 +387,16 @@ def planned_executable_linker_args_in_process(
         )
         raise RuntimeError(
             "the Cy LLJIT backend does not expose executable linker argument planning"
-        )
+        ) from None
     link_objects = with_existing_cy_support_runtime_link_artifacts(
         lljit,
         extra_objects or (),
         artifact_kind="executable",
         profiler=profiler,
     )
-    args = tuple(str(arg) for arg in planned_fn(obj_path, exe_path, extra_objects=link_objects))
+    args = tuple(
+        str(arg) for arg in planned_fn(obj_path, exe_path, extra_objects=link_objects)
+    )
     emit_link_plan_event(
         profiler,
         artifact_kind="executable",
@@ -360,9 +468,11 @@ def planned_shared_library_linker_args_in_process(
         paths=[obj_path, *(extra_objects or ())],
         profiler=profiler,
     )
-    lljit = load_lljit()
-    planned_fn = getattr(lljit, "planned_shared_library_linker_args", None)
-    if planned_fn is None:
+    lljit_module = load_lljit()
+    lljit = cast(_LLJITBackend, cast(object, lljit_module))
+    try:
+        planned_fn = lljit.planned_shared_library_linker_args
+    except AttributeError:
         emit_link_plan_event(
             profiler,
             artifact_kind="shared-library",
@@ -372,7 +482,7 @@ def planned_shared_library_linker_args_in_process(
         )
         raise RuntimeError(
             "the Cy LLJIT backend does not expose shared-library linker argument planning"
-        )
+        ) from None
     link_objects = with_existing_cy_support_runtime_link_artifacts(
         lljit,
         extra_objects or (),
@@ -380,7 +490,8 @@ def planned_shared_library_linker_args_in_process(
         profiler=profiler,
     )
     args = tuple(
-        str(arg) for arg in planned_fn(obj_path, shared_library_path, extra_objects=link_objects)
+        str(arg)
+        for arg in planned_fn(obj_path, shared_library_path, extra_objects=link_objects)
     )
     emit_link_plan_event(
         profiler,
@@ -414,9 +525,10 @@ def create_static_archive_in_process(
         raise RuntimeError("static archive creation requires at least one object file")
     reject_source_like_archive_inputs(object_paths, profiler=profiler)
 
-    lljit = load_lljit()
-    archive_fn = getattr(lljit, "create_static_archive", None)
-    if archive_fn is None:
+    lljit = cast(_LLJITBackend, cast(object, load_lljit()))
+    try:
+        archive_fn = lljit.create_static_archive
+    except AttributeError:
         profiler.event(
             "build.archive.capabilities",
             available=False,
@@ -425,7 +537,9 @@ def create_static_archive_in_process(
             message="the Cy LLJIT backend does not expose static archive creation",
             external_tool_subprocess=False,
         )
-        raise RuntimeError("the Cy LLJIT backend does not expose static archive creation")
+        raise RuntimeError(
+            "the Cy LLJIT backend does not expose static archive creation"
+        ) from None
 
     profiler.event(
         "build.archive.capabilities",

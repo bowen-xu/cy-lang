@@ -35,11 +35,17 @@ class _LLJITLoaderModule(Protocol):
     def native(self) -> ctypes.CDLL:
         """返回 native LLJIT 动态库句柄。"""
 
+        ...
+
     def take_error_message(self, error: object) -> str:
         """读取并释放 native error message。"""
 
+        ...
+
     def take_string_result(self, result: object) -> str:
         """读取并释放 native owned string result。"""
+
+        ...
 
 
 class _LLJITProbeModule(Protocol):
@@ -47,6 +53,8 @@ class _LLJITProbeModule(Protocol):
 
     def cy_ir_builder_probe(self) -> str:
         """运行 native IRBuilder probe。"""
+
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +92,11 @@ class LLJITNativeBindings:
 
 
 def _is_usable_lljit_package(module: ModuleType) -> bool:
-    return hasattr(module, "__version__")
+    try:
+        _ = module.__version__
+    except AttributeError:
+        return False
+    return True
 
 
 def _workspace_submodule_src() -> Path:
@@ -92,7 +104,10 @@ def _workspace_submodule_src() -> Path:
 
 
 def _is_workspace_package(module: ModuleType, submodule_src: Path) -> bool:
-    module_file = getattr(module, "__file__", None)
+    try:
+        module_file = module.__file__
+    except AttributeError:
+        return False
     if not isinstance(module_file, str):
         return False
     return Path(module_file).resolve().is_relative_to(submodule_src.resolve())

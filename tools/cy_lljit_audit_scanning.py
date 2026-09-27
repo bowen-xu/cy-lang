@@ -6,6 +6,7 @@ import ast
 import shlex
 from collections.abc import Iterable
 from pathlib import Path
+from typing import cast
 
 from tools.cy_lljit_audit_models import (
     COMPILER_TOOL_WRAPPERS,
@@ -65,7 +66,7 @@ def iter_python_files(root: Path) -> Iterable[Path]:
 
 def source_line(source_lines: list[str], node: ast.AST) -> str:
     """返回 AST 节点对应的清理后源码行。"""
-    line = getattr(node, "lineno", 0)
+    line = _node_line(node)
     if line <= 0 or line > len(source_lines):
         return ""
     return source_lines[line - 1].strip()
@@ -98,6 +99,20 @@ def ast_call_name(node: ast.AST) -> str:
         prefix = ast_call_name(node.value)
         return f"{prefix}.{node.attr}" if prefix else node.attr
     return ""
+
+
+def _node_line(node: ast.AST) -> int:
+    """读取带源码位置的 AST 节点行号。"""
+    if isinstance(node, ast.Module):
+        return 0
+    return cast(ast.expr | ast.stmt, node).lineno
+
+
+def _node_column(node: ast.AST) -> int:
+    """读取带源码位置的 AST 节点列号。"""
+    if isinstance(node, ast.Module):
+        return 0
+    return cast(ast.expr | ast.stmt, node).col_offset
 
 
 def is_ir_factory_provider_value(node: ast.AST) -> bool:
@@ -203,8 +218,8 @@ def _hit(
 ) -> BackendMigrationHit:
     return BackendMigrationHit(
         path=path,
-        line=getattr(node, "lineno", 0),
-        column=getattr(node, "col_offset", 0),
+        line=_node_line(node),
+        column=_node_column(node),
         kind=kind,
         symbol=symbol,
         scope=scope_for_path(path),
@@ -276,9 +291,9 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                                 source_lines=source_lines,
                             )
                         )
-                    elif (module == "llvmlite" and alias.name == "ir") or _is_llvmlite_ir_module(
-                        imported
-                    ):
+                    elif (
+                        module == "llvmlite" and alias.name == "ir"
+                    ) or _is_llvmlite_ir_module(imported):
                         hits.append(
                             _hit(
                                 path=rel,
@@ -316,5 +331,7 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                         )
                     )
     return tuple(
-        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.kind, hit.symbol))
+        sorted(
+            hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.kind, hit.symbol)
+        )
     )

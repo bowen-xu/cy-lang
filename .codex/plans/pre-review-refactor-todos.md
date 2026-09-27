@@ -632,3 +632,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：`compileall typeflow tools`、Ruff 全目录通过；筛选的 TypeFlow/compiler-gate/exception-ABI/LLJIT 单测 `2467 passed, 2086 deselected, 616 subtests passed`。
 - 当前全量规范快照为 873 个模块、1,035 条 finding；其中 `typeflow/` 仍有 122 条（119 长行、2 宽异常、1 动态 setattr），`tools/` 仍有 743 条（673 长行、34 外部私有状态写入、30 动态 getattr、4 宽异常、2 宽泛工具忽略）。这些属于后续特殊清理，不在本批次伪装为已完成。
 - 仍不修改生成代码、`lljit/` 子模块；复杂 gate 私有状态、动态 AST 兼容访问和宽异常边界保留为人工 review 前的专项项。
+
+### 2026-09-28 capability/dynamic-boundary 专项批次
+
+- 将 build backend 的 linker capability、规划/静态 archive API 改为显式 LLJIT Protocol 与 `AttributeError` 兼容分支；support artifact 直接消费 `available` 字段。
+- 将 support runtime、LLJIT loader 的 capability 探测、AST 审计位置读取和 TypeFlow return-gate 写回改为显式字段/Protocol 分支，保留旧 report 缺省字段和旧 loader seam。
+- 验证：目标 Ruff、BasedPyright（相关模块 0 errors）、`build_backend`/`jit_backend`/`support_runtime_policy`/`lljit_loader`/TypeFlow bridge/adhoc audit 单测 `142 passed, 13 subtests passed`。
+- 全量规范快照由 1,035 降至 1,004 条 finding（873 模块）；动态 setattr 已清零，动态 getattr/hasattr 继续集中在 profile snapshot、ANTLR/highlight、LLJIT capability 兼容和 callable-storage gate，外部私有 gate 状态与宽异常仍未完成。
