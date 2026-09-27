@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
-from typeflow._domain_helpers import _join_top_bounds
+from typeflow.domain_operations import join_top_bounds
 
 if TYPE_CHECKING:
     from typeflow.domain import TypeSet
@@ -71,7 +71,7 @@ class _TypeSetPart01:
         """执行 TypeSet 的 `join` 操作。"""
 
         if self.is_top and other.is_top:
-            return _domain.TypeSet.top(_join_top_bounds(self.top_bound, other.top_bound))
+            return _domain.TypeSet.top(join_top_bounds(self.top_bound, other.top_bound))
         if self.is_top:
             return self
         if other.is_top:

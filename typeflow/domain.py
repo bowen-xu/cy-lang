@@ -199,7 +199,7 @@ class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):
 
     reachable: bool = True
 
-from ._domain_helpers import (
+from .domain_operations import (
     literal_type,
     type_members_from_storage,
 )

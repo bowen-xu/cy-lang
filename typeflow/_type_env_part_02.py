@@ -10,8 +10,8 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-from typeflow._domain_helpers import _static_child_values
 from typeflow.domain import AbstractValue, BindingFact
+from typeflow.domain_operations import static_child_values
 
 
 class _TypeEnvPart02:
@@ -227,7 +227,7 @@ class _TypeEnvPart02:
 
     def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
         """返回值中由常量结构编码的静态子值。"""
-        return tuple(_static_child_values(value))
+        return tuple(static_child_values(value))
 
     def mark_value_escaped(self, name: str) -> TypeEnv:
         """按绑定名称标记值逃逸并传播 local-ref 事实。"""

@@ -11,13 +11,14 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-from typeflow._domain_helpers import _join_allocation_generations
+from typeflow.domain_operations import join_allocation_generations
 
 
 class _TypeEnvPart04:
     """保留原值对象方法契约的内部实现。"""
 
     def overlay(self, other: TypeEnv) -> TypeEnv:
+        """覆盖合并两个环境并保留可能字段与生命周期事实。"""
         if not self.reachable:
             return other
         if not other.reachable:
@@ -42,8 +43,12 @@ class _TypeEnvPart04:
         maybe_param_index_field_write_facts.update(other.possible_param_index_field_write_facts())
         param_field_index_field_write_facts = dict(self.param_field_index_field_write_facts)
         param_field_index_field_write_facts.update(other.param_field_index_field_write_facts)
-        maybe_param_field_index_field_write_facts = dict(self.possible_param_field_index_field_write_facts())
-        maybe_param_field_index_field_write_facts.update(other.possible_param_field_index_field_write_facts())
+        maybe_param_field_index_field_write_facts = dict(
+            self.possible_param_field_index_field_write_facts()
+        )
+        maybe_param_field_index_field_write_facts.update(
+            other.possible_param_field_index_field_write_facts()
+        )
         return _domain.TypeEnv(
             bindings=bindings,
             field_facts=field_facts,
@@ -60,10 +65,15 @@ class _TypeEnvPart04:
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids | other.deleted_object_ids,
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
-            deleted_param_child_paths=self.deleted_param_child_paths | other.deleted_param_child_paths,
+            deleted_param_child_paths=(
+                self.deleted_param_child_paths | other.deleted_param_child_paths
+            ),
             maybe_deleted_param_child_paths=(
                 self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
             ),
-            allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
+            allocation_generations=join_allocation_generations(
+                self.allocation_generations,
+                other.allocation_generations,
+            ),
             reachable=True,
         )
