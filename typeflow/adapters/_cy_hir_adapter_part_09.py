@@ -22,6 +22,16 @@ from typeflow.model import (
 )
 
 
+def _optional_attribute(node: object, name: str) -> object | None:
+    """读取外部 Cy HIR 动态元数据；缺失字段统一映射为 ``None``。"""
+
+    # Cy HIR 元数据由语义阶段按兼容版本动态附加；仅在此 adapter 边界读取。
+    try:
+        return getattr(node, name)
+    except AttributeError:
+        return None
+
+
 class _CyHIRAdapterPart09:
     """保留原协作类方法契约的内部实现分片。"""
 
@@ -54,15 +64,21 @@ class _CyHIRAdapterPart09:
             module_call_name = self._module_attr_call_name(node.callee)
             if module_call_name is not None:
                 return Call(module_call_name, args, kwargs, kwarg_unpacks)
-            if isinstance(getattr(node.callee, "resolved_type", None), cy.HirFuncType):
+            if isinstance(_optional_attribute(node.callee, "resolved_type"), cy.HirFuncType):
                 return Invoke(
                     FieldAccess(self.adapt_expr(node.callee.obj), node.callee.name),
                     args,
                     kwargs,
                     kwarg_unpacks,
                 )
-            return MethodCall(self.adapt_expr(node.callee.obj), node.callee.name, args, kwargs, kwarg_unpacks)
-        if isinstance(getattr(node.callee, "resolved_type", None), cy.HirFuncType):
+            return MethodCall(
+                self.adapt_expr(node.callee.obj),
+                node.callee.name,
+                args,
+                kwargs,
+                kwarg_unpacks,
+            )
+        if isinstance(_optional_attribute(node.callee, "resolved_type"), cy.HirFuncType):
             return Invoke(self.adapt_expr(node.callee), args, kwargs, kwarg_unpacks)
         if args or kwargs or kwarg_unpacks:
             return Invoke(self.adapt_expr(node.callee), args, kwargs, kwarg_unpacks)
@@ -73,14 +89,14 @@ class _CyHIRAdapterPart09:
     def _module_attr_call_name(self, node: object) -> str | None:
         if not isinstance(node, cy.HirAttr):
             return None
-        obj = getattr(node, "obj", None)
-        resolved = getattr(obj, "resolved_def", None)
+        obj = _optional_attribute(node, "obj")
+        resolved = _optional_attribute(obj, "resolved_def")
         if isinstance(resolved, cy.HirModule):
             return f"{resolved.name}.{node.name}"
         return None
 
     def _call_function_name(self, node: object) -> str:
-        resolved = getattr(node, "resolved_def", None)
+        resolved = _optional_attribute(node, "resolved_def")
         if isinstance(resolved, cy.HirFunction):
             imported_name = self._imported_dependency_function_name(resolved)
             if imported_name is not None:
@@ -91,9 +107,9 @@ class _CyHIRAdapterPart09:
     def _resolved_call_function_name(self, node: object) -> str | None:
         if not isinstance(node, cy.HirCall) or not isinstance(node.callee, cy.HirNameRef):
             return None
-        if not isinstance(getattr(node.callee, "resolved_def", None), cy.HirFunction):
+        if not isinstance(_optional_attribute(node.callee, "resolved_def"), cy.HirFunction):
             return None
-        resolved = getattr(node, "resolved_func", None)
+        resolved = _optional_attribute(node, "resolved_func")
         if not isinstance(resolved, cy.HirFunction):
             return None
         imported_name = self._imported_dependency_function_name(resolved)
@@ -107,10 +123,12 @@ class _CyHIRAdapterPart09:
         if not function.provenance.imported_dependency:
             return None
         module_name = function.provenance.origin_module_name
-        source_name = getattr(function, "source_name", None) or getattr(function, "name", None)
+        source_name = _optional_attribute(function, "source_name") or _optional_attribute(
+            function, "name"
+        )
         if module_name is None or source_name is None:
             return None
-        actual_name = getattr(function, "name", None)
+        actual_name = _optional_attribute(function, "name")
         module_prefix = f"{module_name.replace('.', '__')}__"
         if isinstance(actual_name, str) and actual_name.startswith(module_prefix):
             return f"{module_name}.{actual_name[len(module_prefix):]}"
@@ -119,19 +137,19 @@ class _CyHIRAdapterPart09:
     def _type_object_name_ref_target(self, node: object) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
-        resolved = getattr(node, "resolved_def", None)
+        resolved = _optional_attribute(node, "resolved_def")
         if isinstance(resolved, (cy.HirVarDecl, cy.HirParam)):
             return None
         generic_type_object = node.generic_type_object_type
         if generic_type_object is not None:
             return self.adapt_type(generic_type_object)
-        resolved_type = getattr(node, "resolved_type", None)
+        resolved_type = _optional_attribute(node, "resolved_type")
         if isinstance(resolved_type, cy.HirTypeObjectType):
             return self.adapt_type(resolved_type.inner)
         return None
 
     def _ref_expr_target_type(self, node: object, ref_type: type[object]) -> str | None:
-        resolved_type = getattr(node, "resolved_type", None)
+        resolved_type = _optional_attribute(node, "resolved_type")
         if isinstance(resolved_type, ref_type):
             return self.adapt_type(resolved_type.inner)
         return None
@@ -140,7 +158,7 @@ class _CyHIRAdapterPart09:
         if not isinstance(node, cy.HirCall) or node.args or node.kwargs or node.kw_unpack_args:
             return False
         return isinstance(
-            getattr(node.callee, "resolved_type", None),
+            _optional_attribute(node.callee, "resolved_type"),
             (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
         )
 
@@ -151,25 +169,27 @@ class _CyHIRAdapterPart09:
             return True
         resolved = node.resolved_def
         if isinstance(resolved, cy.HirFunction):
-            source_name = getattr(resolved, "source_name", None) or resolved.name
+            source_name = _optional_attribute(resolved, "source_name") or resolved.name
             return node.name != source_name
         if isinstance(resolved, cy.HirVarDecl):
             resolved_type = resolved.resolved_type or resolved.type_annotation
             return isinstance(resolved_type, cy.HirFuncType)
         if isinstance(resolved, cy.HirParam):
-            return isinstance(getattr(node, "resolved_type", None), cy.HirFuncType)
+            return isinstance(_optional_attribute(node, "resolved_type"), cy.HirFuncType)
         return False
 
     def _is_local_function_name(self, node: object) -> bool:
-        return isinstance(node, cy.HirNameRef) and any(node.name in scope for scope in self._local_function_scopes)
+        return isinstance(node, cy.HirNameRef) and any(
+            node.name in scope for scope in self._local_function_scopes
+        )
 
     def _is_captured_function_alias_call(self, node: object) -> bool:
         if not isinstance(node, cy.HirNameRef):
             return False
-        resolved = getattr(node, "resolved_def", None)
+        resolved = _optional_attribute(node, "resolved_def")
         return (
             isinstance(resolved, cy.HirFunction)
-            and bool(getattr(resolved, "captured_vars", ()))
+            and bool(_optional_attribute(resolved, "captured_vars") or ())
             and node.name != resolved.name
         )
 
