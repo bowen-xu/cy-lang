@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from tools.compiler_gate_evidence import (
-    _callable_storage_stage_evidence,
-    _destructor_policy_stage_evidence,
-    _external_lifecycle_stage_evidence,
-    _payload_guard_stage_evidence,
+    callable_storage_stage_evidence,
+    destructor_policy_stage_evidence,
+    external_lifecycle_stage_evidence,
+    payload_guard_stage_evidence,
 )
 from tools.compiler_gate_policy import (
     REMAINING_MAINLINE_TRACKS,
@@ -14,7 +14,7 @@ from tools.compiler_gate_policy import (
 )
 from tools.compiler_gate_schema_runtime import GateCommandResult
 
-__all__: list[str] = []
+__all__: list[str] = ["build_remaining_track_evidence"]
 
 
 def _stage_evidence_is_green(evidence: dict[str, object]) -> bool:
@@ -196,13 +196,14 @@ def _blocker_stage_evidence_label(
     return "not_yet_proven_by_full_goal_audit"
 
 
-def _remaining_track_evidence(
+def build_remaining_track_evidence(
     *,
     command_passed: dict[str, bool],
     exception_summary: dict[str, object] | None,
     result_by_name: dict[str, GateCommandResult],
 ) -> list[dict[str, object]]:
-    payload_evidence = _payload_guard_stage_evidence(exception_summary)
+    """构建各条主线的剩余完成证据与阻塞项。"""
+    payload_evidence = payload_guard_stage_evidence(exception_summary)
     callable_summary = (
         result_by_name.get("callable_storage_abi").summary
         if "callable_storage_abi" in result_by_name
@@ -218,9 +219,9 @@ def _remaining_track_evidence(
         if "external_lifecycle" in result_by_name
         else None
     )
-    callable_evidence = _callable_storage_stage_evidence(callable_summary)
-    destructor_evidence = _destructor_policy_stage_evidence(destructor_summary)
-    external_evidence = _external_lifecycle_stage_evidence(external_lifecycle_summary)
+    callable_evidence = callable_storage_stage_evidence(callable_summary)
+    destructor_evidence = destructor_policy_stage_evidence(destructor_summary)
+    external_evidence = external_lifecycle_stage_evidence(external_lifecycle_summary)
     external_evidence["external_lifecycle_gate_present"] = (
         "external_lifecycle" in result_by_name
     )

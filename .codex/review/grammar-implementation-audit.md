@@ -341,6 +341,13 @@ report schema、HIR metadata 与 CLI 行为保持不变。compileall、目标 Ru
 全仓手写 coding-standard 快照为 865 模块、1,449 findings。剩余私有符号导入、动态访问、外部私有写入、
 composition-root 解耦和最终全量门禁仍未完成。
 
+2026-09-28 tools/compiler helper contract 收口补充：LLJIT scanner/status blocker、exception ABI Cy-file audit、compiler
+gate evidence/schema helper 及 `cyc.compiler.run_post_inference_hir_passes` 已提升为公开 contract，并补齐新公开
+函数 Docstring 与 `__all__`；tools 跨模块私有模块/符号导入清零。compileall、tools Ruff、compiler gate 3 passed /
+57 subtests、exception/typeflow/adhoc 72 passed、LLJIT audit/status 69 passed / 2 subtests 通过；全仓手写
+coding-standard 快照为 865 模块、1,401 findings。剩余 cyc 私有模块/符号导入、动态访问、外部私有写入、长行、
+composition-root 解耦和最终全量门禁仍未完成。
+
 ### 5.2 验证限制
 
 - `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。

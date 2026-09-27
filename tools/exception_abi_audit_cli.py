@@ -30,12 +30,12 @@ from tools.exception_abi_audit_summary import (
     user_exception_payload_escape_guard_summary,
 )
 from tools.exception_abi_cy_audit import (
-    _dedupe_paths,
-    _expand_cy_globs,
     audit_cy_file_exception_abi,
     audit_cy_file_exception_abi_catching_error,
     compile_cy_file_to_ir,
     cy_file_exception_abi_batch_summary_dict,
+    dedupe_paths,
+    expand_cy_globs,
     format_cy_file_exception_abi_batch_summary,
     lower_cy_file_to_mir,
 )
@@ -126,8 +126,8 @@ def main() -> int:
     if args.list_residuals:
         print()
         print(format_residual_details(hits))
-    cy_files = _dedupe_paths(
-        (args.cy_file or []) + _expand_cy_globs(args.root, args.cy_glob)
+    cy_files = dedupe_paths(
+        (args.cy_file or []) + expand_cy_globs(args.root, args.cy_glob)
     )
     single_file_audit: CyFileExceptionAbiAudit | None = None
     cy_audits: list[CyFileExceptionAbiAudit] = []

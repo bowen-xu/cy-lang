@@ -12,7 +12,16 @@ from tools.exception_abi_audit_summary import (
     mir_exception_abi_functions,
 )
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "audit_cy_file_exception_abi",
+    "audit_cy_file_exception_abi_catching_error",
+    "compile_cy_file_to_ir",
+    "cy_file_exception_abi_batch_summary_dict",
+    "dedupe_paths",
+    "expand_cy_globs",
+    "format_cy_file_exception_abi_batch_summary",
+    "lower_cy_file_to_mir",
+]
 
 
 def lower_cy_file_to_mir(
@@ -23,7 +32,7 @@ def lower_cy_file_to_mir(
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
 
-    from cyc.compiler import _run_post_inference_hir_passes
+    from cyc.compiler import run_post_inference_hir_passes
     from cyc.hir.modules import load_semantic_hir
     from cyc.mir.lower import MirLowerer
 
@@ -35,7 +44,7 @@ def lower_cy_file_to_mir(
         compiled={},
         include_entry_declarations=True,
     )
-    hir_module = _run_post_inference_hir_passes(hir_module)
+    hir_module = run_post_inference_hir_passes(hir_module)
     return MirLowerer().lower_module(hir_module)
 
 
@@ -314,7 +323,8 @@ def cy_file_exception_abi_batch_summary_dict(
     }
 
 
-def _expand_cy_globs(root: Path, patterns: list[str] | None) -> list[Path]:
+def expand_cy_globs(root: Path, patterns: list[str] | None) -> list[Path]:
+    """展开 exception ABI 审计用的 Cy 文件 glob。"""
     if not patterns:
         return []
     files: list[Path] = []
@@ -323,7 +333,8 @@ def _expand_cy_globs(root: Path, patterns: list[str] | None) -> list[Path]:
     return files
 
 
-def _dedupe_paths(paths: list[Path]) -> list[Path]:
+def dedupe_paths(paths: list[Path]) -> list[Path]:
+    """按稳定路径顺序去重审计输入。"""
     seen: set[Path] = set()
     deduped: list[Path] = []
     for path in paths:

@@ -12,7 +12,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "GateCommandResult",
+    "build_exception_audit_command",
+    "build_fibonacci_command",
+    "failing_strict_true_checks",
+    "is_positive_finite_number",
+    "summary_schema_error",
+    "validate_fibonacci_ir_guard",
+    "validate_fibonacci_o0_inline_body_guard",
+    "validate_fibonacci_timing_section",
+]
 
 
 _COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {
@@ -72,11 +82,13 @@ def _failing_bool_checks(checks: dict[str, object]) -> list[str]:
     )
 
 
-def _failing_strict_true_checks(checks: dict[str, object]) -> list[str]:
+def failing_strict_true_checks(checks: dict[str, object]) -> list[str]:
+    """返回未严格为 True 的检查项名称。"""
     return sorted(name for name, value in checks.items() if value is not True)
 
 
-def _summary_schema_error(name: str, summary: dict[str, object] | None) -> str | None:
+def summary_schema_error(name: str, summary: dict[str, object] | None) -> str | None:
+    """返回 gate summary schema 的校验错误。"""
     if summary is None:
         return f"{name} summary JSON was not loaded"
     validators = _COMPILER_GATE_SCHEMA_VALIDATORS.get(name)
@@ -91,7 +103,8 @@ def _summary_schema_error(name: str, summary: dict[str, object] | None) -> str |
     return None
 
 
-def _is_positive_finite_number(value: object) -> TypeGuard[int | float]:
+def is_positive_finite_number(value: object) -> TypeGuard[int | float]:
+    """判断值是否为正的有限数值。"""
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
@@ -100,7 +113,8 @@ def _is_positive_finite_number(value: object) -> TypeGuard[int | float]:
     )
 
 
-def _validate_fibonacci_timing_section(value: object, path: str) -> str | None:
+def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
+    """校验 Fibonacci timing section 的摘要结构。"""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     opt = value.get("opt")
@@ -109,13 +123,13 @@ def _validate_fibonacci_timing_section(value: object, path: str) -> str | None:
     samples = value.get("samples")
     if not isinstance(samples, list) or not samples:
         return f"fibonacci summary JSON must report non-empty timing samples: {path}.samples"
-    if not all(_is_positive_finite_number(sample) for sample in samples):
+    if not all(is_positive_finite_number(sample) for sample in samples):
         return f"fibonacci summary JSON timing samples must be positive finite numbers: {path}.samples"
     best_seconds = value.get("best_seconds")
-    if not _is_positive_finite_number(best_seconds):
+    if not is_positive_finite_number(best_seconds):
         return f"fibonacci summary JSON must report positive finite best_seconds: {path}.best_seconds"
     median_seconds = value.get("median_seconds")
-    if not _is_positive_finite_number(median_seconds):
+    if not is_positive_finite_number(median_seconds):
         return f"fibonacci summary JSON must report positive finite median_seconds: {path}.median_seconds"
     if not math.isclose(
         float(best_seconds),
@@ -134,7 +148,8 @@ def _validate_fibonacci_timing_section(value: object, path: str) -> str | None:
     return None
 
 
-def _validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
+def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
+    """校验 Fibonacci LLVM IR guard 的摘要结构。"""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     opt = value.get("opt")
@@ -198,7 +213,8 @@ def _validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
     return None
 
 
-def _validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | None:
+def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | None:
+    """校验 Fibonacci O0 inline body guard 的摘要结构。"""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     if value.get("skipped") is not False:
@@ -245,7 +261,7 @@ def _validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | 
 
 
 def _summary_passed(name: str, summary: dict[str, object] | None) -> bool:
-    if _summary_schema_error(name, summary) is not None or summary is None:
+    if summary_schema_error(name, summary) is not None or summary is None:
         return False
     if name == "fibonacci":
         ratio = summary.get("ratio")
@@ -274,7 +290,7 @@ def _run_command(
     )
     summary, error = _read_summary(summary_path)
     if error is None:
-        error = _summary_schema_error(name, summary)
+        error = summary_schema_error(name, summary)
     return GateCommandResult(
         name=name,
         command=command,

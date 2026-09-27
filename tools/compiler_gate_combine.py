@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_blockers import _remaining_track_evidence
+from tools.compiler_gate_blockers import build_remaining_track_evidence
 from tools.compiler_gate_policy import (
     MAINLINE_COMPLETION_STATEMENT,
     REMAINING_MAINLINE_TRACKS,
@@ -12,9 +12,9 @@ from tools.compiler_gate_policy import (
 )
 from tools.compiler_gate_schema_runtime import (
     GateCommandResult,
-    _summary_schema_error,
-    _validate_fibonacci_ir_guard,
-    _validate_fibonacci_o0_inline_body_guard,
+    summary_schema_error,
+    validate_fibonacci_ir_guard,
+    validate_fibonacci_o0_inline_body_guard,
 )
 
 __all__: list[str] = []
@@ -34,7 +34,7 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         seen_names.add(result.name)
     result_by_name = {result.name: result for result in results}
     schema_errors = {
-        result.name: _summary_schema_error(result.name, result.summary)
+        result.name: summary_schema_error(result.name, result.summary)
         for result in results
     }
     command_passed = {
@@ -112,12 +112,12 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
     )
     fibonacci_optimized_ir_guard_passed = (
         bool(fibonacci_summary)
-        and _validate_fibonacci_ir_guard(fibonacci_guards.get("ir"), "guards.ir")
+        and validate_fibonacci_ir_guard(fibonacci_guards.get("ir"), "guards.ir")
         is None
     )
     fibonacci_o0_inline_body_guard_passed = (
         bool(fibonacci_summary)
-        and _validate_fibonacci_o0_inline_body_guard(
+        and validate_fibonacci_o0_inline_body_guard(
             fibonacci_guards.get("ir_o0"), "guards.ir_o0"
         )
         is None
@@ -129,7 +129,7 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         bool(fibonacci_summary)
         and isinstance(fibonacci_extra_ir_guards, list)
         and all(
-            _validate_fibonacci_ir_guard(guard, "guards.ir_extra") is None
+            validate_fibonacci_ir_guard(guard, "guards.ir_extra") is None
             for guard in fibonacci_extra_ir_guards
         )
     )
@@ -167,7 +167,7 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         mainline_evidence["external_lifecycle_passed"] = command_passed.get(
             "external_lifecycle", False
         )
-    remaining_track_evidence = _remaining_track_evidence(
+    remaining_track_evidence = build_remaining_track_evidence(
         command_passed=command_passed,
         exception_summary=exception_summary,
         result_by_name=result_by_name,

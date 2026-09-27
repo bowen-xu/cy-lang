@@ -6,7 +6,7 @@ from tools.compiler_gate_policy import (
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
 )
 from tools.compiler_gate_primitives import primitive_operator_gate_expected_targets
-from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import failing_strict_true_checks
 
 __all__: list[str] = []
 
@@ -85,7 +85,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         if lookup_checks.get(field) is not True:
             return f"primitive_support primitive grounding lookup index check did not pass: {field}"
-    dynamic_lookup_failures = _failing_strict_true_checks(lookup_checks)
+    dynamic_lookup_failures = failing_strict_true_checks(lookup_checks)
     if dynamic_lookup_failures:
         return (
             "primitive_support primitive grounding lookup index dynamic check did not pass: "
@@ -300,7 +300,7 @@ def validate(summary: dict[str, object]) -> str | None:
             return (
                 f"primitive_support primitive conversion IR check did not pass: {field}"
             )
-    dynamic_conversion_failures = _failing_strict_true_checks(conversion_checks)
+    dynamic_conversion_failures = failing_strict_true_checks(conversion_checks)
     if dynamic_conversion_failures:
         return (
             "primitive_support primitive conversion IR dynamic check did not pass: "
@@ -343,7 +343,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         if fallback_checks.get(field) is not True:
             return f"primitive_support numeric opcode fallback guard check did not pass: {field}"
-    dynamic_fallback_failures = _failing_strict_true_checks(fallback_checks)
+    dynamic_fallback_failures = failing_strict_true_checks(fallback_checks)
     if dynamic_fallback_failures:
         return (
             "primitive_support numeric opcode fallback guard dynamic check did not pass: "

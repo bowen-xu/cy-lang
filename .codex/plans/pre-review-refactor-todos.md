@@ -523,6 +523,13 @@ gate/method-dependency/bridge/adapter 相关测试（TypeFlow adapter 167 passed
 补齐对应 `__all__`。`compileall`、目标 Ruff、TypeFlow gate + adhoc audit 25 passed 通过；全仓快照由 1,450 降至
 1,449。tools 私有符号导入、compiler/LLJIT/exception family 的内部 helper、动态访问与 composition-root 解耦仍未完成。
 
+同日 tools/compiler helper contract 批次：将 LLJIT scanner/status blocker、exception ABI Cy-file audit、compiler gate
+evidence/schema helper 以及 `cyc.compiler.run_post_inference_hir_passes` 提升为跨模块公开 contract，补齐新公开函数
+Docstring 与 `__all__`；tools 范围的跨模块私有模块/符号导入已清零。compileall、tools Ruff、compiler gate 3 passed /
+57 subtests、exception/typeflow/adhoc 72 passed、LLJIT audit/status 69 passed / 2 subtests 通过；全仓快照由 1,449
+降至 1,401。剩余 15 条 cyc 私有模块导入、32 条 cyc 私有符号导入、动态访问/外部私有写入、长行、composition-root
+解耦与最终全量门禁仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

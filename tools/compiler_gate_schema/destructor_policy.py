@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import failing_strict_true_checks
 
 __all__: list[str] = []
 
@@ -389,7 +389,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         if clean_ir.get(field) is not True:
             return f"destructor_policy clean destructor IR check did not pass: {field}"
-    dynamic_check_failures = _failing_strict_true_checks(checks)
+    dynamic_check_failures = failing_strict_true_checks(checks)
     if dynamic_check_failures:
         return "destructor_policy dynamic check did not pass: " + ", ".join(
             dynamic_check_failures
@@ -399,7 +399,7 @@ def validate(summary: dict[str, object]) -> str | None:
             container, dict
         ):
             continue
-        dynamic_ir_failures = _failing_strict_true_checks(container)
+        dynamic_ir_failures = failing_strict_true_checks(container)
         if dynamic_ir_failures:
             return (
                 f"destructor_policy {summary_field} dynamic IR check did not pass: "

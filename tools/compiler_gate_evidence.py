@@ -6,9 +6,14 @@ from tools.compiler_gate_policy import (
     DESTRUCTOR_POLICY_COMPLETION_MATRIX,
     PAYLOAD_OWNERSHIP_COMPLETION_MATRIX,
 )
-from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import failing_strict_true_checks
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "callable_storage_stage_evidence",
+    "destructor_policy_stage_evidence",
+    "external_lifecycle_stage_evidence",
+    "payload_guard_stage_evidence",
+]
 
 
 def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object]:
@@ -29,9 +34,10 @@ def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object
     }
 
 
-def _payload_guard_stage_evidence(
+def payload_guard_stage_evidence(
     exception_summary: dict[str, object] | None,
 ) -> dict[str, object]:
+    """整理异常 payload ownership guard 的分阶段证据。"""
     guard = (exception_summary or {}).get("user_exception_payload_escape_guard") or {}
     evidence = _guard_check_evidence(guard)
     checks = guard.get("checks") if isinstance(guard, dict) else None
@@ -77,7 +83,8 @@ def _payload_guard_stage_evidence(
     return evidence
 
 
-def _destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+    """整理 destructor policy gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
     checks = (summary or {}).get("checks")
     if isinstance(checks, dict):
@@ -217,7 +224,8 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
     return None
 
 
-def _callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+def callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+    """整理 callable storage gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
     checks = (summary or {}).get("checks")
     categories = {
@@ -262,9 +270,10 @@ def _callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[
     return evidence
 
 
-def _external_lifecycle_stage_evidence(
+def external_lifecycle_stage_evidence(
     summary: dict[str, object] | None,
 ) -> dict[str, object]:
+    """整理 external lifecycle gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
     categories = {
         "normal_scope_exit": [],
@@ -306,7 +315,7 @@ def _external_lifecycle_stage_evidence(
                 failing_fields.append(field)
                 continue
             nested_check_count += len(nested)
-            if _failing_strict_true_checks(nested):
+            if failing_strict_true_checks(nested):
                 failing_fields.append(field)
         matrix[category] = {
             "field_count": len(fields),

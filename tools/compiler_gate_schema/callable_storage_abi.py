@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import failing_strict_true_checks
 
 __all__: list[str] = []
 
@@ -195,7 +195,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         if checks.get(field) is not True:
             return f"callable_storage_abi check did not pass: {field}"
-    dynamic_check_failures = _failing_strict_true_checks(checks)
+    dynamic_check_failures = failing_strict_true_checks(checks)
     if dynamic_check_failures:
         return "callable_storage_abi dynamic check did not pass: " + ", ".join(
             dynamic_check_failures

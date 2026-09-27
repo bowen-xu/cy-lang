@@ -6,10 +6,10 @@ import math
 
 from tools.compiler_gate_policy import DEFAULT_EXTRA_IR_GUARD_OPTS
 from tools.compiler_gate_schema_runtime import (
-    _is_positive_finite_number,
-    _validate_fibonacci_ir_guard,
-    _validate_fibonacci_o0_inline_body_guard,
-    _validate_fibonacci_timing_section,
+    is_positive_finite_number,
+    validate_fibonacci_ir_guard,
+    validate_fibonacci_o0_inline_body_guard,
+    validate_fibonacci_timing_section,
 )
 
 __all__: list[str] = []
@@ -23,10 +23,10 @@ def validate(summary: dict[str, object]) -> str | None:
 
     Returns:
         错误信息；校验通过时返回 None。"""
-    cpp_error = _validate_fibonacci_timing_section(summary.get("cpp"), "cpp")
+    cpp_error = validate_fibonacci_timing_section(summary.get("cpp"), "cpp")
     if cpp_error is not None:
         return cpp_error
-    cy_error = _validate_fibonacci_timing_section(summary.get("cy"), "cy")
+    cy_error = validate_fibonacci_timing_section(summary.get("cy"), "cy")
     if cy_error is not None:
         return cy_error
     if len(summary["cpp"]["samples"]) != len(summary["cy"]["samples"]):
@@ -35,10 +35,10 @@ def validate(summary: dict[str, object]) -> str | None:
     if not isinstance(ratio, dict) or not isinstance(ratio.get("passed"), bool):
         return "fibonacci summary JSON is missing boolean field: ratio.passed"
     ratio_value = ratio.get("cy_best_over_cpp_best")
-    if not _is_positive_finite_number(ratio_value):
+    if not is_positive_finite_number(ratio_value):
         return "fibonacci summary JSON must report a positive finite ratio: ratio.cy_best_over_cpp_best"
     max_allowed = ratio.get("max_allowed")
-    if max_allowed is not None and (not _is_positive_finite_number(max_allowed)):
+    if max_allowed is not None and (not is_positive_finite_number(max_allowed)):
         return "fibonacci summary JSON must report a positive finite max ratio when present"
     violation = ratio.get("violation")
     if violation is not None and (not isinstance(violation, str)):
@@ -55,10 +55,10 @@ def validate(summary: dict[str, object]) -> str | None:
     guards = summary.get("guards")
     if not isinstance(guards, dict):
         return "fibonacci summary JSON is missing object field: guards"
-    ir_error = _validate_fibonacci_ir_guard(guards.get("ir"), "guards.ir")
+    ir_error = validate_fibonacci_ir_guard(guards.get("ir"), "guards.ir")
     if ir_error is not None:
         return ir_error
-    o0_error = _validate_fibonacci_o0_inline_body_guard(
+    o0_error = validate_fibonacci_o0_inline_body_guard(
         guards.get("ir_o0"), "guards.ir_o0"
     )
     if o0_error is not None:
@@ -68,7 +68,7 @@ def validate(summary: dict[str, object]) -> str | None:
         return "fibonacci summary JSON is missing array field: guards.ir_extra"
     extra_by_opt: dict[str, dict[str, object]] = {}
     for index, guard in enumerate(extra_guards):
-        ir_error = _validate_fibonacci_ir_guard(guard, f"guards.ir_extra[{index}]")
+        ir_error = validate_fibonacci_ir_guard(guard, f"guards.ir_extra[{index}]")
         if ir_error is not None:
             return ir_error
         opt = guard.get("opt")

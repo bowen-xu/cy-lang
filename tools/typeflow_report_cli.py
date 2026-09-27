@@ -18,10 +18,10 @@ from tools.typeflow_report_core import (
 )
 from tools.typeflow_report_embedded import materialize_embedded_cy_sources
 from tools.typeflow_report_summary import (
-    _has_non_unchanged_annotation_suggestion,
     add_to_summary_report,
     has_annotation_apply_validation_failure,
     has_enforcement_violation,
+    has_non_unchanged_annotation_suggestion,
     new_summary_report,
     print_jsonable_text_report,
     print_summary_report,
@@ -282,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         saw_annotation_suggestion = (
             saw_annotation_suggestion
-            or _has_non_unchanged_annotation_suggestion(report_json)
+            or has_non_unchanged_annotation_suggestion(report_json)
         )
         saw_enforcement_violation = (
             saw_enforcement_violation or has_enforcement_violation(report_json)

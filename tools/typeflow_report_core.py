@@ -41,6 +41,7 @@ ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS = 8
 
 
 def builtin_exception_classes() -> tuple[ClassDef, ...]:
+    """构建 report 模式使用的内建异常类模型。"""
     result = []
     record_fields = (
         FieldDef("message", "str"),
@@ -75,6 +76,7 @@ def builtin_exception_classes() -> tuple[ClassDef, ...]:
 
 
 def runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
+    """构建 report 模式使用的 runtime intrinsic 模型。"""
     return (
         FunctionDef(
             "_print",

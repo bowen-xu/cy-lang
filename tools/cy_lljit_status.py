@@ -30,11 +30,11 @@ from tools.cy_lljit_producer_scanning import (
     support_ir_hot_path_allowed,
 )
 from tools.cy_lljit_status_blockers import (
-    _capability_missing_lld,
-    _migration_blocker_details,
-    _producer_backend_capability_dict,
-    _producer_ir_surface_current_or_complete,
-    _selected_attrs_dict,
+    capability_missing_lld,
+    migration_blocker_details,
+    producer_backend_capability_dict,
+    producer_ir_surface_current_or_complete,
+    selected_attrs_dict,
 )
 from tools.cy_lljit_surface_contract import (
     producer_ir_factory_methods,
@@ -95,14 +95,14 @@ def cy_lljit_migration_status_dict(
     support_ir_file_reference_hits = scan_support_ir_file_references(root)
     support_ir_cache_api_hits = scan_support_ir_cache_api_definitions(root)
 
-    producer_backend = _producer_backend_capability_dict()
+    producer_backend = producer_backend_capability_dict()
     runtime_backend = _runtime_backend_capability_dict()
     executable_linker = _build_linker_capability_dict("executable")
     shared_library_linker = _build_linker_capability_dict("shared-library")
 
     source_inventory_current = current_allowed_inventory(hits) or not hits
     external_build_tools_clean = external_build_tools_allowed(hits)
-    producer_ir_surface_current = _producer_ir_surface_current_or_complete(
+    producer_ir_surface_current = producer_ir_surface_current_or_complete(
         producer_ir_uses,
         producer_ir_exports,
         producer_ir_targets,
@@ -162,10 +162,10 @@ def cy_lljit_migration_status_dict(
     if not shared_library_linker_available:
         remaining_major_gaps.append("in_process_shared_library_linker")
 
-    blocked_by_lld = _capability_missing_lld(
+    blocked_by_lld = capability_missing_lld(
         executable_linker
-    ) or _capability_missing_lld(shared_library_linker)
-    blocker_details = _migration_blocker_details(
+    ) or capability_missing_lld(shared_library_linker)
+    blocker_details = migration_blocker_details(
         remaining_major_gaps,
         producer_backend=producer_backend,
         runtime_backend=runtime_backend,
@@ -326,7 +326,7 @@ def _runtime_backend_capability_dict() -> dict[str, object]:
         from cyc.jit_backend import check_lljit_backend_capabilities
 
         report = check_lljit_backend_capabilities(require_eh=True)
-        return _selected_attrs_dict(
+        return selected_attrs_dict(
             report,
             (
                 "available",
@@ -369,7 +369,7 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, object]:
             report = check_in_process_linker_capabilities()
             planned_fn = planned_executable_linker_args_in_process
             planned_args = planned_fn("main.o", "program")
-        data = _selected_attrs_dict(
+        data = selected_attrs_dict(
             report,
             (
                 "available",
@@ -407,7 +407,7 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, object]:
                 else check_in_process_linker_capabilities()
             )
             data.update(
-                _selected_attrs_dict(
+                selected_attrs_dict(
                     report,
                     (
                         "available",

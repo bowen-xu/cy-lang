@@ -15,10 +15,17 @@ from tools.cy_lljit_surface_contract import (
     producer_ir_surface_allowed,
 )
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "capability_missing_lld",
+    "migration_blocker_details",
+    "producer_backend_capability_dict",
+    "producer_ir_surface_current_or_complete",
+    "selected_attrs_dict",
+]
 
 
-def _producer_backend_capability_dict() -> dict[str, object]:
+def producer_backend_capability_dict() -> dict[str, object]:
+    """读取 producer backend capability 摘要。"""
     try:
         from cyc.codegen.ir_backend_registry import ir_backend_provider_capabilities
 
@@ -35,7 +42,8 @@ def _producer_backend_capability_dict() -> dict[str, object]:
         }
 
 
-def _selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object]:
+def selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object]:
+    """按白名单提取对象属性并转换为 JSON 值。"""
     data: dict[str, object] = {}
     for attr in attrs:
         value = getattr(obj, attr)
@@ -50,7 +58,8 @@ def _selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, objec
     return data
 
 
-def _capability_missing_lld(report: dict[str, object]) -> bool:
+def capability_missing_lld(report: dict[str, object]) -> bool:
+    """判断 capability report 是否缺少 LLD 能力。"""
     missing = set(report.get("missing") or ())
     details = dict(report.get("details") or {})
     return (
@@ -61,7 +70,7 @@ def _capability_missing_lld(report: dict[str, object]) -> bool:
     )
 
 
-def _producer_ir_surface_current_or_complete(
+def producer_ir_surface_current_or_complete(
     uses: tuple[ProducerIRSurfaceUse, ...],
     exports: tuple[str, ...],
     targets: dict[str, str],
@@ -111,7 +120,7 @@ def _producer_ir_surface_current_or_complete(
     )
 
 
-def _migration_blocker_details(
+def migration_blocker_details(
     gaps: list[str],
     *,
     producer_backend: dict[str, object],

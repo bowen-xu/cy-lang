@@ -15,16 +15,16 @@ from tools.cy_lljit_audit_models import (
     SupportIRHotPathHit,
 )
 from tools.cy_lljit_audit_scanning import (
-    _call_name,
-    _enclosing_function_name,
-    _is_file_path_call,
-    _is_ir_factory_provider_value,
-    _is_support_ir_literal,
-    _iter_python_files,
-    _parent_map,
-    _rel_path,
-    _scope_for_path,
-    _source_line,
+    ast_call_name,
+    enclosing_function_name,
+    is_file_path_call,
+    is_ir_factory_provider_value,
+    is_support_ir_literal,
+    iter_python_files,
+    parent_map,
+    rel_path,
+    scope_for_path,
+    source_line,
 )
 
 __all__: list[str] = []
@@ -39,8 +39,8 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
 
     root = root.resolve()
     uses: list[ProducerIRSurfaceUse] = []
-    for path in _iter_python_files(root):
-        rel = _rel_path(path, root)
+    for path in iter_python_files(root):
+        rel = rel_path(path, root)
         source = path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         try:
@@ -72,7 +72,7 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                                     column=node.col_offset,
                                     symbol="*",
                                     access="star_import",
-                                    text=_source_line(source_lines, node),
+                                    text=source_line(source_lines, node),
                                 )
                             )
                         else:
@@ -83,7 +83,7 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                                     column=node.col_offset,
                                     symbol=alias.name,
                                     access="direct_import",
-                                    text=_source_line(source_lines, node),
+                                    text=source_line(source_lines, node),
                                 )
                             )
 
@@ -104,7 +104,7 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                         column=node.col_offset,
                         symbol=node.attr,
                         access=f"module_alias:{node.value.id}",
-                        text=_source_line(source_lines, node),
+                        text=source_line(source_lines, node),
                     )
                 )
             elif (
@@ -117,7 +117,7 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                     or rel.startswith("cyc/codegen/_ir_factory_")
                 )
                 and isinstance(node, ast.Attribute)
-                and _is_ir_factory_provider_value(node.value)
+                and is_ir_factory_provider_value(node.value)
                 and node.attr in CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS
             ):
                 uses.append(
@@ -127,7 +127,7 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                         column=node.col_offset,
                         symbol=node.attr,
                         access="backend_provider",
-                        text=_source_line(source_lines, node),
+                        text=source_line(source_lines, node),
                     )
                 )
     return tuple(
@@ -143,8 +143,8 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
 
     root = root.resolve()
     imports: list[ProducerIRShimImport] = []
-    for path in _iter_python_files(root):
-        rel = _rel_path(path, root)
+    for path in iter_python_files(root):
+        rel = rel_path(path, root)
         source = path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         try:
@@ -160,9 +160,9 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
                                 path=rel,
                                 line=node.lineno,
                                 column=node.col_offset,
-                                scope=_scope_for_path(rel),
+                                scope=scope_for_path(rel),
                                 import_form="import",
-                                text=_source_line(source_lines, node),
+                                text=source_line(source_lines, node),
                             )
                         )
             elif isinstance(node, ast.ImportFrom):
@@ -174,9 +174,9 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
                                 path=rel,
                                 line=node.lineno,
                                 column=node.col_offset,
-                                scope=_scope_for_path(rel),
+                                scope=scope_for_path(rel),
                                 import_form="from_package",
-                                text=_source_line(source_lines, node),
+                                text=source_line(source_lines, node),
                             )
                         )
                 elif module == "cyc.codegen.ir":
@@ -185,9 +185,9 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
                             path=rel,
                             line=node.lineno,
                             column=node.col_offset,
-                            scope=_scope_for_path(rel),
+                            scope=scope_for_path(rel),
                             import_form="from_shim",
-                            text=_source_line(source_lines, node),
+                            text=source_line(source_lines, node),
                         )
                     )
     return tuple(
@@ -203,8 +203,8 @@ def scan_support_ir_hot_path(root: Path) -> tuple[SupportIRHotPathHit, ...]:
 
     root = root.resolve()
     hits: list[SupportIRHotPathHit] = []
-    for path in _iter_python_files(root):
-        rel = _rel_path(path, root)
+    for path in iter_python_files(root):
+        rel = rel_path(path, root)
         source = path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         try:
@@ -214,16 +214,16 @@ def scan_support_ir_hot_path(root: Path) -> tuple[SupportIRHotPathHit, ...]:
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
-            call_name = _call_name(node.func)
+            call_name = ast_call_name(node.func)
             if call_name.endswith("ensure_support_ir"):
                 hits.append(
                     SupportIRHotPathHit(
                         path=rel,
                         line=node.lineno,
                         column=node.col_offset,
-                        scope=_scope_for_path(rel),
+                        scope=scope_for_path(rel),
                         call=call_name,
-                        text=_source_line(source_lines, node),
+                        text=source_line(source_lines, node),
                     )
                 )
     return tuple(
@@ -239,8 +239,8 @@ def scan_support_ir_cache_api_definitions(
     root = root.resolve()
     hits: list[SupportIRCacheAPIHit] = []
     removed_names = {"ensure_support_ir"}
-    for path in _iter_python_files(root):
-        rel = _rel_path(path, root)
+    for path in iter_python_files(root):
+        rel = rel_path(path, root)
         source = path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         try:
@@ -257,9 +257,9 @@ def scan_support_ir_cache_api_definitions(
                     path=rel,
                     line=node.lineno,
                     column=node.col_offset,
-                    scope=_scope_for_path(rel),
+                    scope=scope_for_path(rel),
                     name=node.name,
-                    text=_source_line(source_lines, node),
+                    text=source_line(source_lines, node),
                 )
             )
     return tuple(
@@ -288,34 +288,34 @@ def scan_support_ir_file_references(
 
     root = root.resolve()
     hits: list[SupportIRFileReferenceHit] = []
-    for path in _iter_python_files(root):
-        rel = _rel_path(path, root)
+    for path in iter_python_files(root):
+        rel = rel_path(path, root)
         source = path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         try:
             tree = ast.parse(source, filename=str(path))
         except SyntaxError:
             continue
-        parents = _parent_map(tree)
+        parents = parent_map(tree)
         for node in ast.walk(tree):
             if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
                 continue
-            if not _is_support_ir_literal(node.value):
+            if not is_support_ir_literal(node.value):
                 continue
             parent = parents.get(node)
             if not isinstance(parent, ast.Call):
                 continue
-            if not _is_file_path_call(_call_name(parent.func)):
+            if not is_file_path_call(ast_call_name(parent.func)):
                 continue
             hits.append(
                 SupportIRFileReferenceHit(
                     path=rel,
                     line=node.lineno,
                     column=node.col_offset,
-                    scope=_scope_for_path(rel),
-                    function=_enclosing_function_name(node, parents),
+                    scope=scope_for_path(rel),
+                    function=enclosing_function_name(node, parents),
                     literal=node.value,
-                    text=_source_line(source_lines, parent),
+                    text=source_line(source_lines, parent),
                 )
             )
     return tuple(

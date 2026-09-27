@@ -12,7 +12,7 @@ from tools.cy_lljit_audit_models import (
     ProducerIRShimImport,
     ProducerIRSurfaceUse,
 )
-from tools.cy_lljit_audit_scanning import _scope_for_path
+from tools.cy_lljit_audit_scanning import scope_for_path
 from tools.cy_lljit_surface_contract import (
     producer_ir_factory_methods,
     producer_ir_factory_migration_groups,
@@ -113,9 +113,9 @@ def producer_ir_migration_plan_dict(
     by_symbol = Counter(use.symbol for use in use_tuple)
     by_file = Counter(use.path for use in use_tuple)
     by_group = Counter(groups.get(use.symbol, "<unmapped>") for use in use_tuple)
-    by_scope = Counter(_scope_for_path(use.path) for use in use_tuple)
+    by_scope = Counter(scope_for_path(use.path) for use in use_tuple)
     by_scope_group = Counter(
-        (_scope_for_path(use.path), groups.get(use.symbol, "<unmapped>"))
+        (scope_for_path(use.path), groups.get(use.symbol, "<unmapped>"))
         for use in use_tuple
     )
     files_by_group: dict[str, Counter[str]] = {}
@@ -124,7 +124,7 @@ def producer_ir_migration_plan_dict(
     scopes_by_symbol: dict[str, Counter[str]] = {}
     for use in use_tuple:
         group = groups.get(use.symbol, "<unmapped>")
-        scope = _scope_for_path(use.path)
+        scope = scope_for_path(use.path)
         files_by_group.setdefault(group, Counter())[use.path] += 1
         files_by_symbol.setdefault(use.symbol, Counter())[use.path] += 1
         scopes_by_group.setdefault(group, Counter())[scope] += 1
@@ -172,7 +172,7 @@ def producer_ir_migration_plan_dict(
     scoped_plan: list[dict[str, object]] = []
     for scope, scope_uses in sorted(by_scope.items()):
         scope_uses_tuple = tuple(
-            use for use in use_tuple if _scope_for_path(use.path) == scope
+            use for use in use_tuple if scope_for_path(use.path) == scope
         )
         scope_files = Counter(use.path for use in scope_uses_tuple)
         scope_file_groups: dict[str, Counter[str]] = {}

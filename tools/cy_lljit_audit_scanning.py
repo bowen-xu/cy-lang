@@ -14,14 +14,28 @@ from tools.cy_lljit_audit_models import (
     BackendMigrationHit,
 )
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "ast_call_name",
+    "enclosing_function_name",
+    "is_file_path_call",
+    "is_ir_factory_provider_value",
+    "is_support_ir_literal",
+    "iter_python_files",
+    "parent_map",
+    "rel_path",
+    "scan_cy_lljit_backend_migration",
+    "scope_for_path",
+    "source_line",
+]
 
 
-def _rel_path(path: Path, root: Path) -> str:
+def rel_path(path: Path, root: Path) -> str:
+    """返回相对审计根目录的 POSIX 路径。"""
     return path.relative_to(root).as_posix()
 
 
-def _scope_for_path(path: str) -> str:
+def scope_for_path(path: str) -> str:
+    """根据路径返回 LLJIT 审计职责范围。"""
     if path == "cyc/legacy_llvm_backend.py":
         return "legacy_backend"
     if path in {"cyc/support.py", "cyc/optimization.py"}:
@@ -37,7 +51,8 @@ def _scope_for_path(path: str) -> str:
     return "other"
 
 
-def _iter_python_files(root: Path) -> Iterable[Path]:
+def iter_python_files(root: Path) -> Iterable[Path]:
+    """遍历审计范围内的 Python 源文件。"""
     for root_name in SCAN_ROOTS:
         scan_root = root / root_name
         if not scan_root.exists():
@@ -48,14 +63,16 @@ def _iter_python_files(root: Path) -> Iterable[Path]:
             yield path
 
 
-def _source_line(source_lines: list[str], node: ast.AST) -> str:
+def source_line(source_lines: list[str], node: ast.AST) -> str:
+    """返回 AST 节点对应的清理后源码行。"""
     line = getattr(node, "lineno", 0)
     if line <= 0 or line > len(source_lines):
         return ""
     return source_lines[line - 1].strip()
 
 
-def _parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
+def parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
+    """构建 AST 节点到父节点的映射。"""
     parents: dict[ast.AST, ast.AST] = {}
     for parent in ast.walk(tree):
         for child in ast.iter_child_nodes(parent):
@@ -63,7 +80,8 @@ def _parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     return parents
 
 
-def _enclosing_function_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
+def enclosing_function_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
+    """返回 AST 节点所属的函数名。"""
     current = node
     while current in parents:
         current = parents[current]
@@ -72,16 +90,18 @@ def _enclosing_function_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> 
     return ""
 
 
-def _call_name(node: ast.AST) -> str:
+def ast_call_name(node: ast.AST) -> str:
+    """将调用表达式转换为稳定的限定名称。"""
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
-        prefix = _call_name(node.value)
+        prefix = ast_call_name(node.value)
         return f"{prefix}.{node.attr}" if prefix else node.attr
     return ""
 
 
-def _is_ir_factory_provider_value(node: ast.AST) -> bool:
+def is_ir_factory_provider_value(node: ast.AST) -> bool:
+    """判断 AST 表达式是否为 IR factory provider 值。"""
     if isinstance(node, ast.Name):
         return node.id == "shim"
     return (
@@ -150,7 +170,8 @@ def _command_basename(value: str) -> str:
     return value.rsplit("/", 1)[-1]
 
 
-def _is_file_path_call(call_name: str) -> bool:
+def is_file_path_call(call_name: str) -> bool:
+    """判断调用名是否属于文件路径读取边界。"""
     return call_name in {
         "open",
         "Path",
@@ -159,7 +180,8 @@ def _is_file_path_call(call_name: str) -> bool:
     }
 
 
-def _is_support_ir_literal(value: str) -> bool:
+def is_support_ir_literal(value: str) -> bool:
+    """判断字符串是否引用 support IR literal。"""
     return value == "support.ll" or "support/support.ll" in value
 
 
@@ -185,8 +207,8 @@ def _hit(
         column=getattr(node, "col_offset", 0),
         kind=kind,
         symbol=symbol,
-        scope=_scope_for_path(path),
-        text=_source_line(source_lines, node),
+        scope=scope_for_path(path),
+        text=source_line(source_lines, node),
     )
 
 
@@ -195,8 +217,8 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
 
     root = root.resolve()
     hits: list[BackendMigrationHit] = []
-    for path in _iter_python_files(root):
-        rel = _rel_path(path, root)
+    for path in iter_python_files(root):
+        rel = rel_path(path, root)
         source = path.read_text(encoding="utf-8")
         source_lines = source.splitlines()
         try:
@@ -209,7 +231,7 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                     column=exc.offset or 0,
                     kind="syntax_error",
                     symbol="syntax_error",
-                    scope=_scope_for_path(rel),
+                    scope=scope_for_path(rel),
                     text=exc.msg,
                 )
             )
@@ -267,7 +289,7 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                             )
                         )
             elif isinstance(node, ast.Call):
-                call_name = _call_name(node.func)
+                call_name = ast_call_name(node.func)
                 if call_name.endswith("create_mcjit_compiler"):
                     hits.append(
                         _hit(

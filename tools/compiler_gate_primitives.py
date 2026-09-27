@@ -142,7 +142,7 @@ def _write_primitive_operator_gate_source(tmpdir: str) -> Path:
 
 def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, object]:
     """编译代表性 operator 源码并检查 MIR grounding 目标。"""
-    from cyc.compiler import _run_post_inference_hir_passes
+    from cyc.compiler import run_post_inference_hir_passes
     from cyc.hir.modules import load_semantic_hir
     from cyc.mir.ir import Opcode
     from cyc.mir.lower import MirLowerer
@@ -176,7 +176,7 @@ def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, 
             compiled={},
             include_entry_declarations=True,
         )
-        hir_module = _run_post_inference_hir_passes(hir_module)
+        hir_module = run_post_inference_hir_passes(hir_module)
         mir_module = MirLowerer().lower_module(hir_module)
 
     functions = {func.name: func for func in mir_module.functions}
