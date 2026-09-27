@@ -352,6 +352,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow model contract 批次 | 为 69 个 TypeFlow 表达式/语句/模式节点补齐中文 docstring，并将 `Literal.value` 从 `Any` 收窄为 `object`；移除无效空 `pass` | 仅改善独立 TypeFlow IR model 的公共 contract 与静态边界，不改变节点字段、构造和匹配语义 | compileall；目标 Ruff；TypeFlow model/adapter 精准测试 171 passed / 3 subtests；全仓 coding-standard findings 5,391 → 5,321 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow environment fragment 规范批次 | 为 `_TypeEnvPart01` 的公开环境查询、绑定声明和字段/index 写入方法补齐中文 docstring，并统一长行格式 | 只改善 TypeEnv fragment 的 contract 可读性，不改变 ownership、borrower、field fact 或参数写入语义 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 coding-standard findings 5,321 → 5,287 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow type-set fragment 规范批次 | 为 `_TypeSetPart01` 的 top/bottom、集合运算、subset 和 storage type 方法补齐中文 docstring | 只改善 TypeSet fragment 的 contract 可读性，不改变 join/meet/subtract 或 variant storage 语义 | compileall；目标 Ruff；TypeSet/variant 精准测试 106 passed；全仓 coding-standard findings 5,287 → 5,275 | 待提交 |
+| 2026-09-27 | PRE-002 TypeFlow environment mutation fragment 批次 | 为 `_TypeEnvPart03` 的 assign、move/delete、allocation generation 和 join 方法补齐中文 docstring，并统一格式 | 只改善 TypeEnv mutation contract 的可读性，不改变绑定版本、删除/移动、allocation 或环境 join 语义 | compileall；目标 Ruff；环境/删除/分配精准测试 288 passed；全仓 coding-standard findings 5,275 → 5,259 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

@@ -38,14 +38,33 @@ class _TypeEnvPart03:
         initialized: bool = True,
         scope: str | None = None,
     ) -> TypeEnv:
+        """执行 TypeEnv 的 `assign` 操作。"""
+
         if not self.reachable:
             return self
         existing = self.bindings.get(name)
-        binding_scope = scope or ("captured" if name in self.nonlocal_declarations else (existing.scope if existing else "local"))
+        binding_scope = scope or (
+            "captured"
+            if name in self.nonlocal_declarations
+            else (existing.scope if existing else "local")
+        )
         inherited = existing if existing is not None and existing.scope == binding_scope else None
-        declared_type = _normalize_storage_type(declared_type) if declared_type else (inherited.declared_type if inherited else None)
-        storage_type = _normalize_storage_type(storage_type) if storage_type else (
-            declared_type or (inherited.storage_type if inherited and inherited.storage_type else value.type_set.to_storage_type())
+        declared_type = (
+            _normalize_storage_type(declared_type)
+            if declared_type
+            else (inherited.declared_type if inherited else None)
+        )
+        storage_type = (
+            _normalize_storage_type(storage_type)
+            if storage_type
+            else (
+                declared_type
+                or (
+                    inherited.storage_type
+                    if inherited and inherited.storage_type
+                    else value.type_set.to_storage_type()
+                )
+            )
         )
         stored_value = AbstractValue.from_type_set(
             value.type_set,
@@ -72,7 +91,9 @@ class _TypeEnvPart03:
             initialized=initialized,
             escaped=inherited.escaped if inherited else False,
             value_escaped=inherited.value_escaped if inherited else False,
-            escaped_local_ref_targets=inherited.escaped_local_ref_targets if inherited else frozenset(),
+            escaped_local_ref_targets=inherited.escaped_local_ref_targets
+            if inherited
+            else frozenset(),
             deleted=False,
             moved=False,
             version=inherited.version if inherited else 0,
@@ -82,6 +103,8 @@ class _TypeEnvPart03:
         return replace(self, bindings=bindings)
 
     def mark_deleted(self, name: str) -> TypeEnv:
+        """执行 TypeEnv 的 `mark_deleted` 操作。"""
+
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -110,6 +133,8 @@ class _TypeEnvPart03:
         )
 
     def mark_moved(self, name: str) -> TypeEnv:
+        """执行 TypeEnv 的 `mark_moved` 操作。"""
+
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -133,6 +158,8 @@ class _TypeEnvPart03:
         return replace(self, bindings=bindings)
 
     def mark_object_ids_deleted(self, object_ids: Iterable[str]) -> TypeEnv:
+        """执行 TypeEnv 的 `mark_object_ids_deleted` 操作。"""
+
         if not self.reachable:
             return self
         deleted_ids = frozenset(object_ids)
@@ -145,6 +172,8 @@ class _TypeEnvPart03:
         )
 
     def mark_object_ids_maybe_deleted(self, object_ids: Iterable[str]) -> TypeEnv:
+        """执行 TypeEnv 的 `mark_object_ids_maybe_deleted` 操作。"""
+
         if not self.reachable:
             return self
         deleted_ids = frozenset(object_ids)
@@ -153,6 +182,8 @@ class _TypeEnvPart03:
         return replace(self, maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids)
 
     def mark_param_child_path_deleted(self, path: tuple[object, ...]) -> TypeEnv:
+        """执行 TypeEnv 的 `mark_param_child_path_deleted` 操作。"""
+
         if not self.reachable:
             return self
         return replace(
@@ -162,9 +193,13 @@ class _TypeEnvPart03:
         )
 
     def allocation_generation(self, site_key: object) -> int:
+        """执行 TypeEnv 的 `allocation_generation` 操作。"""
+
         return self.allocation_generations.get(site_key, 0)
 
     def with_allocation_generation(self, site_key: object, generation: int) -> TypeEnv:
+        """执行 TypeEnv 的 `with_allocation_generation` 操作。"""
+
         if not self.reachable:
             return self
         if generation <= self.allocation_generation(site_key):
@@ -174,6 +209,8 @@ class _TypeEnvPart03:
         return replace(self, allocation_generations=generations)
 
     def join(self, other: TypeEnv, *, max_members: int | None = None) -> TypeEnv:
+        """执行 TypeEnv 的 `join` 操作。"""
+
         if not self.reachable:
             return other
         if not other.reachable:
@@ -227,7 +264,9 @@ class _TypeEnvPart03:
             other.possible_field_facts(),
             max_members=max_members,
         )
-        param_index_write_keys = set(self.param_index_write_facts) | set(other.param_index_write_facts)
+        param_index_write_keys = set(self.param_index_write_facts) | set(
+            other.param_index_write_facts
+        )
         param_index_write_facts: dict[tuple[str, object], AbstractValue] = {}
         for key in param_index_write_keys:
             left = self.param_index_write_facts.get(key)
@@ -299,10 +338,13 @@ class _TypeEnvPart03:
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids & other.deleted_object_ids,
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
-            deleted_param_child_paths=self.deleted_param_child_paths & other.deleted_param_child_paths,
+            deleted_param_child_paths=self.deleted_param_child_paths
+            & other.deleted_param_child_paths,
             maybe_deleted_param_child_paths=(
                 self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
             ),
-            allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
+            allocation_generations=_join_allocation_generations(
+                self.allocation_generations, other.allocation_generations
+            ),
             reachable=True,
         )
