@@ -6,6 +6,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from cyc.mir.ir import MirModule
 from tools.exception_abi_audit_models import CyFileExceptionAbiAudit
 from tools.exception_abi_audit_summary import (
     ir_legacy_exception_marker_functions,
@@ -45,7 +46,8 @@ def lower_cy_file_to_mir(
         include_entry_declarations=True,
     )
     hir_module = run_post_inference_hir_passes(hir_module)
-    return MirLowerer().lower_module(hir_module)
+    mir_module: MirModule = MirLowerer().lower_module(hir_module)
+    return mir_module
 
 
 def compile_cy_file_to_ir(
@@ -73,7 +75,7 @@ def audit_cy_file_exception_abi(
     mir_module = lower_cy_file_to_mir(path, root=root, search_paths=search_paths)
     functions = mir_exception_abi_functions(mir_module)
     legacy_callable_storage_targets = tuple(
-        sorted(getattr(mir_module, "legacy_callable_storage_target_names", ()) or ())
+        sorted(mir_module.legacy_callable_storage_target_names)
     )
     explicit = tuple(
         item

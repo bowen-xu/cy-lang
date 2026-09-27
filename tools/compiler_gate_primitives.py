@@ -6,6 +6,7 @@ import tempfile
 import textwrap
 from pathlib import Path
 
+from cyc.mir.eh import MirInvokeTerminator
 from tools.compiler_gate_policy import (
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
     ROOT,
@@ -200,11 +201,11 @@ def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, 
                     targets.add(str(instr.lhs.value))
                 if instr.opcode in numeric_opcodes:
                     leaked.append(instr.opcode.name)
-            terminator_callee = getattr(
-                getattr(block, "terminator", None), "callee", None
-            )
-            if terminator_callee is not None and terminator_callee.kind == "const":
-                targets.add(str(terminator_callee.value))
+            terminator = block.terminator
+            if not isinstance(terminator, MirInvokeTerminator):
+                continue
+            if terminator.callee.kind == "const":
+                targets.add(str(terminator.callee.value))
         missing = sorted(expected - targets)
         if missing:
             errors.append(

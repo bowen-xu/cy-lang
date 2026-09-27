@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+from cyc.mir.ir import MirModule
 from tools.compiler_gate_sources import read_gate_source
 from tools.exception_abi_audit_models import (
     IrLegacyMarkerFunction,
@@ -253,24 +254,22 @@ def format_legacy_callable_adapter_inventory(
     return "\n".join(lines)
 
 
-def mir_exception_abi_functions(mir_module: object) -> list[MirExceptionAbiFunction]:
+def mir_exception_abi_functions(mir_module: MirModule) -> list[MirExceptionAbiFunction]:
     """从 MIR module 提取函数级 exception ABI 状态。"""
     functions: list[MirExceptionAbiFunction] = []
-    for func in getattr(mir_module, "functions", []):
-        mode = getattr(getattr(func, "exception_lowering_mode", None), "value", None)
-        if mode is None:
-            mode = str(getattr(func, "exception_lowering_mode", "unknown"))
+    for func in mir_module.functions:
+        mode_value = func.exception_lowering_mode
+        mode = mode_value.value if mode_value is not None else "unknown"
         has_hidden_state_param = any(
-            getattr(param, "name", None) == LEGACY_EXCEPTION_STATE_PARAM_NAME
-            for param in getattr(func, "params", []) or []
+            param.name == LEGACY_EXCEPTION_STATE_PARAM_NAME for param in func.params
         )
-        fallback_reason = getattr(func, "explicit_exception_abi_reason", None)
+        fallback_reason = func.explicit_exception_abi_reason
         functions.append(
             MirExceptionAbiFunction(
-                name=getattr(func, "name", "<unknown>"),
+                name=func.name,
                 mode=mode,
                 uses_explicit_state=mode == "explicit_state" and has_hidden_state_param,
-                external=bool(getattr(func, "is_external_declaration", False)),
+                external=func.is_external_declaration,
                 fallback_reason=(
                     None if fallback_reason is None else str(fallback_reason)
                 ),

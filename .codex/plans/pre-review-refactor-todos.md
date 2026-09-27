@@ -530,6 +530,13 @@ Docstring 与 `__all__`；tools 范围的跨模块私有模块/符号导入已�
 降至 1,401。剩余 15 条 cyc 私有模块导入、32 条 cyc 私有符号导入、动态访问/外部私有写入、长行、composition-root
 解耦与最终全量门禁仍未完成。
 
+同日 tools MIR exception/primitive boundary 批次：将 primitive gate 的终结符读取改为显式
+`MirInvokeTerminator` 类型判断；exception ABI summary 改为直接消费 `MirModule`/`MirFunction` 公共字段，并收窄
+Cy-file audit 的 MIR 返回类型，移除 12 条工具侧动态 `getattr`。compileall、目标 Ruff、exception ABI unit
+65 passed；全仓手写 coding-standard 快照由 865 个模块、1,401 findings 降至 865 个模块、1,389 findings。
+callable-storage gate 的兼容性动态边界、AST 坐标读取、cyc 主线规范债务、composition-root 解耦和最终全量门禁仍登记为
+未完成，不在本批次误报为完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

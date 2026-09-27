@@ -348,6 +348,12 @@ gate evidence/schema helper 及 `cyc.compiler.run_post_inference_hir_passes` 已
 coding-standard 快照为 865 模块、1,401 findings。剩余 cyc 私有模块/符号导入、动态访问、外部私有写入、长行、
 composition-root 解耦和最终全量门禁仍未完成。
 
+2026-09-28 tools MIR exception/primitive boundary 收口补充：primitive gate 终结符读取改用显式
+`MirInvokeTerminator` 判断；exception ABI summary/Cy-file audit 改为直接消费 `MirModule`/`MirFunction` 公共字段，
+移除 12 条工具侧动态 `getattr`。compileall、目标 Ruff、exception ABI unit 65 passed；全仓手写 coding-standard 快照为
+865 个模块、1,389 findings。callable-storage gate 的兼容性动态边界、AST 坐标读取、cyc 主线规范债务、composition-root
+解耦和最终全量门禁仍未完成。
+
 ### 5.2 验证限制
 
 - `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。
