@@ -343,8 +343,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 ### PRE-011：清理宽异常捕获和动态访问边界
 
-- [ ] `tools/` 的 220 条 BLE001 按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文。
-- [ ] `typeflow/` 的 B009 等动态访问改为显式字段、映射或协议。
+- [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；当前全量审计仍有 17 条 broad exception catch（其中工具/TypeFlow 6 条）。
+- [ ] `typeflow/` 的 B009 等动态访问改为显式字段、映射或协议；当前 TypeFlow 动态 setattr 已清零，剩余动态访问集中在 compiler facade、profile/ANTLR/highlight 和 gate 兼容边界。
 - [ ] F821 不得通过声明伪全局或 suppression 处理；动态 gate fragments 应改为显式输入对象。
 
 验收：相关 Ruff 类别为 0；异常边界测试覆盖错误传播和 fail-closed 行为。
