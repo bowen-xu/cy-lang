@@ -6,28 +6,44 @@ JIT, and object emission live in ``cyc.support``. See
 ``.codex/design/code-reading-order.md`` for the full route.
 
 Usage:
-    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
-    python -m cyc.main build [-O0|-O1|-O2|-O3] [--emit executable|object|static-archive|shared-library] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
-    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
-    python -m cyc.main lljit-status [--json] [--enforce-complete] [--producer-plan] [--producer-plan-top-files N] [--linker-details]
+    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile]
+        [--profile-dir DIR] [--profile-snapshots off|summary|full]
+        [--typeflow-return-gate off|audit|enforce|apply]
+        [--dependency-ir FILE] [--dependency-source-imports]
+        [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main build [-O0|-O1|-O2|-O3]
+        [--emit executable|object|static-archive|shared-library] [--profile]
+        [--profile-dir DIR] [--profile-snapshots off|summary|full]
+        [--typeflow-return-gate off|audit|enforce|apply]
+        [--dependency-ir FILE] [--dependency-object FILE]
+        [--dependency-source FILE] [--dependency-source-imports]
+        [--interface-abi-ir FILE] <file.cy> [-o output]
+    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile]
+        [--profile-dir DIR] [--profile-snapshots off|summary|full]
+        [--typeflow-return-gate off|audit|enforce|apply]
+        [--dependency-ir FILE] [--dependency-object FILE]
+        [--dependency-source FILE] [--dependency-source-imports]
+        [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main lljit-status [--json] [--enforce-complete]
+        [--producer-plan] [--producer-plan-top-files N] [--linker-details]
 """
 
 from __future__ import annotations
 
 import os
 import sys
+from typing import TYPE_CHECKING
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from cyc import _main_dependencies
 from cyc._main_dependencies import (
     _dependency_object_abi_irs,
     _dependency_source_artifacts,
     _dependency_source_import_abi_irs,
     _dependency_source_import_artifacts,
-    _discover_direct_import_source_paths,
-    _discover_import_source_paths,
     _read_ir_inputs,
 )
 from cyc._main_models import (
@@ -43,6 +59,9 @@ from cyc._main_status import (
     show_lljit_status,
 )
 
+if TYPE_CHECKING:
+    from cyc.profiler import CompilerProfileConfig
+
 __all__: list[str] = [
     "CommonCompilerOptions", "DependencySourceArtifacts", "LinkInputPaths",
     "build_file", "emit_ir", "main", "run_file", "show_lljit_status",
@@ -54,14 +73,26 @@ for _model in (CommonCompilerOptions, DependencySourceArtifacts, LinkInputPaths)
 del _model
 
 
+def __getattr__(name: str) -> object:
+    """按需提供旧 dependency-source helper 的 CLI facade 兼容别名。"""
+
+    if name == "_discover_import_source_paths":
+        return _main_dependencies._discover_import_source_paths
+    if name == "_discover_direct_import_source_paths":
+        return _main_dependencies._discover_direct_import_source_paths
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def run_file(
     filepath: str,
     *,
     opt_level: int = 0,
-    profile_config=None,
+    profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
 ) -> None:
+    """编译并执行一个 Cy 源文件。"""
+
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
     from cyc.support import execute_linked_ir, link_support_into_module
@@ -77,7 +108,8 @@ def run_file(
         link_inputs = link_inputs or LinkInputPaths()
         if link_inputs.dependency_object_paths or link_inputs.dependency_source_paths:
             raise RuntimeError(
-                "--dependency-object and --dependency-source are only supported by `build` and `ir`; "
+                "--dependency-object and --dependency-source are only supported "
+                "by `build` and `ir`; "
                 "`run` uses JIT execution"
             )
         ir_str = compile_file(
@@ -95,13 +127,22 @@ def run_file(
         )
         linked_ir = link_support_into_module(
             ir_str,
-            dependency_ir_modules=_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
+            dependency_ir_modules=_read_ir_inputs(
+                link_inputs.dependency_ir_paths, label="dependency"
+            ),
             interface_abi_materialization_ir_modules=dependency_source_import_abi_irs,
-            interface_abi_ir_modules=_read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI"),
+            interface_abi_ir_modules=_read_ir_inputs(
+                link_inputs.interface_abi_ir_paths, label="interface ABI"
+            ),
             opt_level=opt_level,
             profiler=profiler,
         )
-        result = execute_linked_ir(linked_ir, os.path.basename(filepath), opt_level=opt_level, profiler=profiler)
+        result = execute_linked_ir(
+            linked_ir,
+            os.path.basename(filepath),
+            opt_level=opt_level,
+            profiler=profiler,
+        )
     except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
         print(str(e), file=sys.stderr)
@@ -114,10 +155,12 @@ def emit_ir(
     filepath: str,
     *,
     opt_level: int = 0,
-    profile_config=None,
+    profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
 ) -> None:
+    """编译一个 Cy 源文件并向 stdout 输出链接后的 LLVM IR。"""
+
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
     from cyc.support import link_support_into_module
@@ -179,10 +222,12 @@ def build_file(
     *,
     emit: str = "executable",
     opt_level: int = 0,
-    profile_config=None,
+    profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
 ) -> None:
+    """编译 Cy 源文件并生成 executable、object、archive 或 shared library。"""
+
     from cyc.compiler import CompileError
     from cyc.profiler import create_compiler_profiler
     from cyc.support import (
@@ -250,7 +295,9 @@ def build_file(
             *dependency_source_artifacts.interface_abi_irs,
             *dependency_source_import_artifacts.interface_abi_irs,
         ]
-        interface_abi_ir_modules = _read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
+        interface_abi_ir_modules = _read_ir_inputs(
+            link_inputs.interface_abi_ir_paths, label="interface ABI"
+        )
         if emit == "executable":
             artifact = compile_to_exe(
                 filepath,
@@ -308,6 +355,8 @@ def build_file(
     print(f"Built: {artifact}")
 
 def main() -> None:
+    """解析 CLI 子命令并调度 run、ir、build 与 lljit-status。"""
+
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
@@ -344,7 +393,10 @@ def main() -> None:
         if "--emit" in args:
             idx = args.index("--emit")
             if idx + 1 >= len(args):
-                _usage_error("build --emit expects executable, object, static-archive, or shared-library")
+                _usage_error(
+                    "build --emit expects executable, object, static-archive, "
+                    "or shared-library"
+                )
             emit = args[idx + 1]
             args = args[:idx] + args[idx + 2:]
         else:
@@ -354,7 +406,10 @@ def main() -> None:
                     args = args[:idx] + args[idx + 1:]
                     break
         if emit not in {"executable", "object", "static-archive", "shared-library"}:
-            _usage_error("build --emit expects executable, object, static-archive, or shared-library")
+            _usage_error(
+                "build --emit expects executable, object, static-archive, "
+                "or shared-library"
+            )
         if "-o" in args:
             idx = args.index("-o")
             if idx + 1 >= len(args):

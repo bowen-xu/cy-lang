@@ -396,6 +396,10 @@ lexer/parse smoke 通过；全仓手写 coding-standard 快照为 865 个模块�
 gate、native runtime policy report 与 profiler seam 已补齐显式文档和类型；support runtime/TypeFlow gate 精准回归
 40 passed / 8 subtests。全仓手写 coding-standard 快照为 865 个模块、1,163 findings。
 
+2026-09-28 CLI facade 收口补充：run/ir/build/main 入口已补齐中文文档与 profile 类型，命令/链接长行已拆分；旧
+dependency-source helper 通过模块级兼容 alias 暴露，直接/传递 sidecar 行为保持不变。旧 seam/profile 精准测试
+3 passed；全仓手写 coding-standard 快照为 865 个模块、1,144 findings。`cyc.main` 私有依赖导入仍未完全解耦。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

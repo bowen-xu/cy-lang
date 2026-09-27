@@ -585,6 +585,12 @@ compileall、目标 Ruff、lexer/parse smoke 通过；全仓手写 coding-standa
 10 条超长行。compileall、目标 Ruff、support runtime/TypeFlow gate 精准回归 40 passed / 8 subtests；全仓手写
 coding-standard 快照由 865 个模块、1,183 findings 降至 865 个模块、1,163 findings。
 
+随后完成 CLI facade contract 批次：为 `run_file`、`emit_ir`、`build_file`、`main` 补齐中文文档和 profile 配置类型，
+拆分命令用法与链接调用长行；验证发现旧 integration 仍直接导入 dependency-source helper，已通过模块级兼容 alias
+保留直接/传递 sidecar seam，未把私有别名继续列入 `__all__`。相关旧 seam/profile 精准测试 3 passed；全仓手写
+coding-standard 快照由 865 个模块、1,163 findings 降至 865 个模块、1,144 findings。`cyc.main` 剩余私有依赖
+模块导入仍登记为后续解耦项。
+
 随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
 artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
 runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归
