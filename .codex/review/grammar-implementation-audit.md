@@ -400,6 +400,12 @@ gate、native runtime policy report 与 profiler seam 已补齐显式文档和�
 dependency-source helper 通过模块级兼容 alias 暴露，直接/传递 sidecar 行为保持不变。旧 seam/profile 精准测试
 3 passed；全仓手写 coding-standard 快照为 865 个模块、1,144 findings。`cyc.main` 私有依赖导入仍未完全解耦。
 
+2026-09-28 build/support/profile contract 收口补充：build backend、support artifact、profile snapshot 已按职责提升为
+公开模块，旧私有路径仅作为兼容 shim；dependency HIR/cache/overload 查询也改用公开入口。该批不改变 HIR/MIR/LLVM
+ABI、zero-cost EH、LLJIT/native artifact 或 profiling schema。build/backend/CLI 42 passed，profile/exception/dependency
+精准测试 49 passed；全量规范快照为 873 个模块、1,053 findings，跨模块私有导入清零。剩余动态访问、宽异常、长行、
+composition-root 解耦与最终全量门禁仍明确登记为未完成。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

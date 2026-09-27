@@ -14,21 +14,6 @@ from contextlib import AbstractContextManager
 from typing import Protocol
 
 from cyc import legacy_llvm_backend
-from cyc._support_artifacts import (
-    _compile_to_exe as _artifact_compile_to_exe,
-)
-from cyc._support_artifacts import (
-    _compile_to_object as _artifact_compile_to_object,
-)
-from cyc._support_artifacts import (
-    _compile_to_shared_library as _artifact_compile_to_shared_library,
-)
-from cyc._support_artifacts import (
-    _compile_to_static_archive as _artifact_compile_to_static_archive,
-)
-from cyc._support_artifacts import (
-    _emit_object as _artifact_emit_object,
-)
 from cyc.build_backend import (
     create_static_archive_in_process,
     link_executable_in_process,
@@ -48,6 +33,21 @@ from cyc.interface_abi import (
 from cyc.lljit_loader import load_lljit
 from cyc.optimization import assert_no_inline_primitive_calls, parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
+from cyc.support_artifacts import (
+    compile_to_exe as _artifact_compile_to_exe,
+)
+from cyc.support_artifacts import (
+    compile_to_object as _artifact_compile_to_object,
+)
+from cyc.support_artifacts import (
+    compile_to_shared_library as _artifact_compile_to_shared_library,
+)
+from cyc.support_artifacts import (
+    compile_to_static_archive as _artifact_compile_to_static_archive,
+)
+from cyc.support_artifacts import (
+    emit_object as _artifact_emit_object,
+)
 from cyc.support_runtime_policy import (
     ZERO_COST_EH_PERSONALITY_SYMBOL,
     support_runtime_policy_report,
@@ -63,6 +63,7 @@ __all__: list[str] = [
     "compile_to_shared_library",
     "compile_to_static_archive",
     "create_static_archive_in_process",
+    "cy_cache_root",
     "emit_object",
     "execute_linked_ir",
     "init_llvm",
@@ -90,8 +91,12 @@ class _SupportProfiler(Protocol):
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
         """返回 support 阶段上下文。"""
 
+        ...
+
     def event(self, name: str, **meta: object) -> None:
         """记录 support 事件。"""
+
+        ...
 
     def snapshot(
         self,
@@ -102,6 +107,24 @@ class _SupportProfiler(Protocol):
         meta: dict[str, object] | None = None,
     ) -> None:
         """记录 support 产物 snapshot。"""
+
+        ...
+
+
+class _LinkerCapability(Protocol):
+    """描述 support facade 接收的最终 linker capability。"""
+
+    @property
+    def available(self) -> bool:
+        """报告 linker 是否可用。"""
+
+        ...
+
+    @property
+    def message(self) -> str:
+        """报告 capability 诊断信息。"""
+
+        ...
 
 
 def link_support_into_module(
@@ -353,6 +376,10 @@ def _cy_cache_root() -> str:
     return os.environ.get("CY_CACHE_DIR", os.path.join(PROJECT_ROOT, ".cache", "cy"))
 
 
+# 公开 cache 根目录查询 contract；旧私有 helper 继续保留给兼容调用方。
+cy_cache_root = _cy_cache_root
+
+
 def _execute_with_lljit_backend(
     ir_str: str,
     module_name: str,
@@ -440,7 +467,7 @@ def compile_to_exe(
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
-    linker_capability: object | None = None,
+    linker_capability: _LinkerCapability | None = None,
     profiler: _SupportProfiler | None = None,
 ) -> str:
     """编译 Cy 模块并生成 executable 产物。"""
@@ -473,6 +500,7 @@ def compile_to_shared_library(
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
+    linker_capability: _LinkerCapability | None = None,
     profiler: _SupportProfiler | None = None,
 ) -> str:
     """Compile a Cy module to a shared library without invoking external tools."""
@@ -487,6 +515,7 @@ def compile_to_shared_library(
         dependency_object_paths=dependency_object_paths,
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
+        linker_capability=linker_capability,
         profiler=profiler,
     )
 

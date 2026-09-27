@@ -23,7 +23,7 @@ from cyc.main_models import CommonCompilerOptions, LinkInputPaths
 __all__: list[str] = ["parse_common_args", "usage_error"]
 
 
-def _parse_common_args(args: list[str]):
+def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
     from cyc.optimization import parse_optimization_level
     from cyc.profiler import CompilerProfileConfig
     from typeflow.cy_bridge import (
@@ -128,6 +128,7 @@ def _parse_common_args(args: list[str]):
         ),
         typeflow_return_gate=typeflow_return_gate,
     )
+
 
 def _usage_error(message: str) -> None:
     print(message, file=sys.stderr)

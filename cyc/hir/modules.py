@@ -48,6 +48,7 @@ from cyc.profiler import NULL_COMPILER_PROFILER
 __all__: list[str] = [
     "BUILTINS_DIR",
     "ModuleLoadError",
+    "build_hir",
     "compile_builtins",
     "find_module",
     "inject_builtins",
@@ -640,3 +641,7 @@ def _check_global_initialization_cycles(hir_module: HirModule) -> None:
                 f"Initialization cycle: global variable {decl.name} depends on "
                 f"module {module_name} while it is still loading"
             )
+
+
+# 公开 raw source-to-HIR builder contract；私有实现名保留给旧内部路径。
+build_hir = _build_hir

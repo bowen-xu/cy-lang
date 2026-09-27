@@ -27,7 +27,7 @@ __all__: list[str] = [
 
 def lower_cy_file_to_mir(
     path: Path, *, root: Path, search_paths: list[str] | None = None
-):
+) -> MirModule:
     """提供工具层的 lower_cy_file_to_mir 操作。"""
     root_path = str(root.resolve())
     if root_path not in sys.path:

@@ -1,256 +1,32 @@
-"""Cy executable、library、object 与 archive 的文件产物编排。"""
+"""Compatibility shim for the former private support artifact module."""
 
-from __future__ import annotations
+from cyc.support_artifacts import (
+    compile_to_exe,
+    compile_to_object,
+    compile_to_shared_library,
+    compile_to_static_archive,
+    emit_object,
+)
 
-import os
-import tempfile
-from types import ModuleType
-
-from cyc.optimization import parse_optimization_level
-from cyc.profiler import NULL_COMPILER_PROFILER
-
-__all__: list[str] = []
-
-
-def _support_facade() -> ModuleType:
-    """延迟读取兼容门面，使公开 monkeypatch/依赖注入契约继续生效。"""
-
-    from cyc import support
-
-    return support
+__all__: list[str] = [
+    "compile_to_exe",
+    "compile_to_object",
+    "compile_to_shared_library",
+    "compile_to_static_archive",
+    "emit_object",
+]
 
 
-def _compile_to_exe(
-    filepath: str,
-    output: str | None = None,
-    *,
-    main_ir: str | None = None,
-    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
-    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
-    opt_level: str | int | None = 0,
-    typeflow_return_gate: str | None = None,
-    linker_capability=None,
-    profiler=None,
-) -> str:
-    support = _support_facade()
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    if linker_capability is None:
-        linker_capability = support.require_in_process_linker(profiler=profiler, context="cy build executable generation")
-    elif not getattr(linker_capability, "available", False):
-        raise RuntimeError(f"cy build executable generation requires in-process executable linking: {linker_capability.message}")
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
-    for path in dependency_objects:
-        if not os.path.exists(path):
-            raise RuntimeError(f"dependency object file not found: {path}")
-    ir_str = main_ir
-    if ir_str is None:
-        ir_str = support.compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-    linked_ir = support.link_support_into_module(
-        ir_str,
-        dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-        ),
-        interface_abi_ir_modules=interface_abi_ir_modules,
-        opt_level=normalized_opt_level,
-        profiler=profiler,
-    )
+def __getattr__(name: str) -> object:
+    """按需转发旧私有 artifact helper，保持历史导入路径。"""
 
-    exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
-    exe_parent = os.path.dirname(exe_file) or "."
-    os.makedirs(exe_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-exe-", dir=exe_parent) as tmpdir:
-        obj_file = os.path.join(tmpdir, os.path.basename(exe_file) + ".o")
-        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
-            support.emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
-        with profiler.stage("build.link_exe", output=exe_file):
-            support.link_exe(obj_file, exe_file, extra_objects=list(dependency_objects), profiler=profiler)
-    return exe_file
-
-def _compile_to_shared_library(
-    filepath: str,
-    output: str | None = None,
-    *,
-    main_ir: str | None = None,
-    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
-    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
-    opt_level: str | int | None = 0,
-    typeflow_return_gate: str | None = None,
-    linker_capability=None,
-    profiler=None,
-) -> str:
-    """Compile a Cy module to a shared library without invoking external tools."""
-    support = _support_facade()
-
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    if linker_capability is None:
-        linker_capability = support.require_in_process_shared_library_linker(
-            profiler=profiler,
-            context="cy build shared-library generation",
-        )
-    elif not getattr(linker_capability, "available", False):
-        raise RuntimeError(
-            "cy build shared-library generation requires in-process shared-library linking: "
-            f"{linker_capability.message}"
-        )
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
-    for path in dependency_objects:
-        if not os.path.exists(path):
-            raise RuntimeError(f"dependency object file not found: {path}")
-    ir_str = main_ir
-    if ir_str is None:
-        ir_str = support.compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-    linked_ir = support.link_support_into_module(
-        ir_str,
-        dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-        ),
-        interface_abi_ir_modules=interface_abi_ir_modules,
-        opt_level=normalized_opt_level,
-        profiler=profiler,
-    )
-
-    shared_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".so")
-    shared_parent = os.path.dirname(shared_file) or "."
-    os.makedirs(shared_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-shared-", dir=shared_parent) as tmpdir:
-        obj_file = os.path.join(tmpdir, os.path.basename(shared_file) + ".o")
-        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
-            support.emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
-        with profiler.stage("build.link_shared_library", output=shared_file):
-            support.link_shared_library(
-                obj_file,
-                shared_file,
-                extra_objects=list(dependency_objects),
-                profiler=profiler,
-            )
-    return shared_file
-
-def _compile_to_object(
-    filepath: str,
-    output: str | None = None,
-    *,
-    main_ir: str | None = None,
-    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
-    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    opt_level: str | int | None = 0,
-    typeflow_return_gate: str | None = None,
-    profiler=None,
-) -> str:
-    """Compile a Cy module to a native object without invoking external tools."""
-    support = _support_facade()
-
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    ir_str = main_ir
-    if ir_str is None:
-        ir_str = support.compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-    linked_ir = support.link_support_into_module(
-        ir_str,
-        dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-        ),
-        interface_abi_ir_modules=interface_abi_ir_modules,
-        opt_level=normalized_opt_level,
-        profiler=profiler,
-    )
-    object_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".o")
-    with profiler.stage("build.emit_object", output=object_file, opt_level=normalized_opt_level):
-        support.emit_object(linked_ir, object_file, opt_level=normalized_opt_level)
-    return object_file
-
-def _compile_to_static_archive(
-    filepath: str,
-    output: str | None = None,
-    *,
-    main_ir: str | None = None,
-    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
-    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
-    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
-    opt_level: str | int | None = 0,
-    typeflow_return_gate: str | None = None,
-    profiler=None,
-) -> str:
-    """Compile a Cy module and dependency objects into a static archive."""
-    support = _support_facade()
-
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
-    for path in dependency_objects:
-        if not os.path.exists(path):
-            raise RuntimeError(f"dependency object file not found: {path}")
-
-    archive_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".a")
-    archive_parent = os.path.dirname(archive_file) or "."
-    os.makedirs(archive_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-archive-", dir=archive_parent) as tmpdir:
-        object_file = os.path.join(tmpdir, os.path.splitext(os.path.basename(filepath))[0] + ".o")
-        support.compile_to_object(
-            filepath,
-            object_file,
-            main_ir=main_ir,
-            dependency_ir_modules=dependency_ir_modules,
-            interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-                linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-            ),
-            interface_abi_ir_modules=interface_abi_ir_modules,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-        with profiler.stage("build.create_static_archive", output=archive_file):
-            support.create_static_archive_in_process(
-                archive_file,
-                (object_file, *dependency_objects),
-                profiler=profiler,
-            )
-    return archive_file
-
-def _emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
-    support = _support_facade()
-    normalized_opt_level = parse_optimization_level(opt_level)
-    lljit = support.load_lljit()
-    try:
-        lljit.emit_object_file(
-            ir_str,
-            output_path,
-            opt_level=normalized_opt_level,
-            module_name=os.path.basename(output_path) or "<cy-object>",
-        )
-        return
-    except Exception as exc:
-        raise RuntimeError("native LLJIT object emission failed") from exc
+    compatibility = {
+        "_compile_to_exe": compile_to_exe,
+        "_compile_to_object": compile_to_object,
+        "_compile_to_shared_library": compile_to_shared_library,
+        "_compile_to_static_archive": compile_to_static_archive,
+        "_emit_object": emit_object,
+    }
+    if name in compatibility:
+        return compatibility[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

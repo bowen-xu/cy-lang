@@ -11,15 +11,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from cyc._profile_snapshots import (
+from cyc.profile_snapshots import (
     SCHEMA_VERSION,
-    _file_sha256,
-    _json_safe,
-    _now_iso,
-    _relpath,
-    _safe_name,
-    _write_json,
     build_snapshot,
+    file_sha256,
+    json_safe,
+    now_iso,
+    relpath,
+    safe_name,
+    write_json,
 )
 
 __all__: list[str] = [
@@ -130,7 +130,7 @@ class CompilerProfiler:
         self.filepath = os.path.abspath(filepath)
         self.opt_level = opt_level
         self.config = config
-        self.started_at = _now_iso()
+        self.started_at = now_iso()
         self._started_perf = time.perf_counter()
         self._stage_stack: list[int] = []
         self._stage_counter = 0
@@ -141,7 +141,7 @@ class CompilerProfiler:
         self.snapshots: list[dict[str, Any]] = []
         self.artifacts: list[dict[str, Any]] = []
 
-        module = _safe_name(Path(filepath).stem or "module")
+        module = safe_name(Path(filepath).stem or "module")
         run_name = f"{datetime.now(UTC).strftime('%Y-%m-%dT%H-%M-%S')}-{os.getpid()}-{module}"
         self.run_dir = Path(config.output_dir).expanduser().resolve() / "runs" / run_name
         self.snapshots_dir = self.run_dir / "snapshots"
@@ -157,7 +157,7 @@ class CompilerProfiler:
         stage_id = self._stage_counter
         self._stage_counter += 1
         parent_id = self._stage_stack[-1] if self._stage_stack else None
-        started_at = _now_iso()
+        started_at = now_iso()
         started_perf = time.perf_counter()
         record = {
             "id": stage_id,
@@ -165,7 +165,7 @@ class CompilerProfiler:
             "parent_id": parent_id,
             "started_at": started_at,
             "duration_ms": None,
-            "meta": _json_safe(meta),
+            "meta": json_safe(meta),
         }
         self.stages.append(record)
         self._stage_stack.append(stage_id)
@@ -190,7 +190,7 @@ class CompilerProfiler:
                 "name": name,
                 "at_ms": round((time.perf_counter() - self._started_perf) * 1000.0, 3),
                 "stage_id": self._stage_stack[-1] if self._stage_stack else None,
-                "meta": _json_safe(meta),
+                "meta": json_safe(meta),
             }
         )
 
@@ -207,7 +207,7 @@ class CompilerProfiler:
         if self.config.snapshots == "off":
             return
         self._snapshot_counter += 1
-        base = f"{self._snapshot_counter:03d}-{_safe_name(name)}"
+        base = f"{self._snapshot_counter:03d}-{safe_name(name)}"
         path = self.snapshots_dir / f"{base}.json"
         with self.stage(f"snapshot.{name}", kind=kind):
             data = build_snapshot(
@@ -218,15 +218,15 @@ class CompilerProfiler:
                 meta=meta or {},
                 profiler=self,
             )
-            _write_json(path, data)
+            write_json(path, data)
         stat = path.stat()
         entry = {
             "name": name,
             "kind": kind,
-            "path": _relpath(path, self.run_dir),
-            "sha256": _file_sha256(path),
+            "path": relpath(path, self.run_dir),
+            "sha256": file_sha256(path),
             "size": stat.st_size,
-            "meta": _json_safe(meta or {}),
+            "meta": json_safe(meta or {}),
         }
         self.snapshots.append(entry)
 
@@ -241,7 +241,7 @@ class CompilerProfiler:
         """写入一个 profiler artifact 并返回其稳定元数据。"""
 
         self._artifact_counter += 1
-        path = self.artifacts_dir / f"{self._artifact_counter:03d}-{_safe_name(name)}{suffix}"
+        path = self.artifacts_dir / f"{self._artifact_counter:03d}-{safe_name(name)}{suffix}"
         if isinstance(content, bytes):
             path.write_bytes(content)
         else:
@@ -249,10 +249,10 @@ class CompilerProfiler:
         stat = path.stat()
         entry = {
             "name": name,
-            "path": _relpath(path, self.run_dir),
-            "sha256": _file_sha256(path),
+            "path": relpath(path, self.run_dir),
+            "sha256": file_sha256(path),
             "size": stat.st_size,
-            "meta": _json_safe(meta or {}),
+            "meta": json_safe(meta or {}),
         }
         self.artifacts.append(entry)
         return entry
@@ -260,7 +260,7 @@ class CompilerProfiler:
     def finish(self, *, status: str = "ok", error: str | None = None) -> None:
         """写入本次 profiling run 的 JSON 与文本摘要。"""
 
-        finished_at = _now_iso()
+        finished_at = now_iso()
         profile = {
             "schema_version": SCHEMA_VERSION,
             "command": self.command,
@@ -278,7 +278,7 @@ class CompilerProfiler:
             "snapshots": self.snapshots,
             "artifacts": self.artifacts,
         }
-        _write_json(self.run_dir / "profile.json", profile)
+        write_json(self.run_dir / "profile.json", profile)
         self._write_text_summary(profile)
 
     def _update_latest_link(self) -> None:

@@ -161,6 +161,11 @@ class TopLevelNameBindingMixin:
             if isinstance(decl, HirClass):
                 self._mangle_duplicate_functions(decl.members)
 
+    def prepare_overload_metadata(self, module: HirModule) -> None:
+        """准备模块级重载元数据，供独立依赖分析复用。"""
+
+        self._prepare_overload_metadata(module)
+
     def _mangle_duplicate_functions(self, nodes: list[HirNode]) -> None:
         groups: dict[str, list[HirFunction]] = {}
         for node in nodes:

@@ -253,7 +253,7 @@ def run(state: object) -> object:
             inner=state.array_mutation_elem_type, size=1
         )
 
-        def array_callable_tuple_value():
+        def array_callable_tuple_value() -> object:
             """提供工具层的 array_callable_tuple_value 操作。"""
             f_ref = state.HirNameRef(name="f")
             f_ref.resolved_type = state.callable_int

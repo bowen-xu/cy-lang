@@ -189,7 +189,7 @@ def run(state: object) -> object:
     try:
 
         def return_copy_abi_description(
-            return_type, opcode, func_name: str
+            return_type: object, opcode: object, func_name: str
         ) -> tuple[str | None, str | None]:
             """提供工具层的 return_copy_abi_description 操作。"""
             value_ref = state.HirNameRef(name="value")

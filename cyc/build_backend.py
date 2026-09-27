@@ -8,19 +8,20 @@ the native backend can produce final file artifacts without invoking
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Protocol
 
-from cyc._build_backend_helpers import (
-    _emit_capability_event,
-    _emit_link_plan_event,
-    _format_unavailable_linker_message,
-    _linker_diagnostic_hint,
-    _reject_source_like_archive_inputs,
-    _reject_source_like_link_inputs,
-    _support_runtime_archive_status,
-    _with_cy_support_runtime_link_artifacts,
-    _with_existing_cy_support_runtime_link_artifacts,
+from cyc.build_backend_helpers import (
+    emit_capability_event,
+    emit_link_plan_event,
+    format_unavailable_linker_message,
+    linker_diagnostic_hint,
+    reject_source_like_archive_inputs,
+    reject_source_like_link_inputs,
+    support_runtime_archive_status,
+    with_cy_support_runtime_link_artifacts,
+    with_existing_cy_support_runtime_link_artifacts,
 )
-from cyc._build_backend_models import CyBuildLinkCapabilityReport
+from cyc.build_backend_models import CyBuildLinkCapabilityReport
 from cyc.lljit_loader import load_lljit
 from cyc.profiler import NULL_COMPILER_PROFILER
 
@@ -41,7 +42,16 @@ __all__: list[str] = [
 CyBuildLinkCapabilityReport.__module__ = __name__
 
 
-def check_in_process_linker_capabilities(*, profiler=None) -> CyBuildLinkCapabilityReport:
+class _BuildProfiler(Protocol):
+    """描述 build backend 使用的最小事件记录器。"""
+
+    def event(self, name: str, **meta: object) -> None:
+        """记录一次 build capability 事件。"""
+
+
+def check_in_process_linker_capabilities(
+    *, profiler: _BuildProfiler | None = None
+) -> CyBuildLinkCapabilityReport:
     """Report whether ``cy build`` can link executables in-process."""
 
     return _check_final_artifact_linker_capabilities(
@@ -53,7 +63,9 @@ def check_in_process_linker_capabilities(*, profiler=None) -> CyBuildLinkCapabil
     )
 
 
-def check_in_process_shared_library_linker_capabilities(*, profiler=None) -> CyBuildLinkCapabilityReport:
+def check_in_process_shared_library_linker_capabilities(
+    *, profiler: _BuildProfiler | None = None
+) -> CyBuildLinkCapabilityReport:
     """Report whether ``cy build`` can link shared libraries in-process."""
 
     return _check_final_artifact_linker_capabilities(
@@ -71,7 +83,7 @@ def _check_final_artifact_linker_capabilities(
     capability_api: str,
     default_missing: tuple[str, ...],
     unavailable_message: str,
-    profiler=None,
+    profiler: _BuildProfiler | None = None,
 ) -> CyBuildLinkCapabilityReport:
     """Report whether the native backend can link a final artifact in-process."""
 
@@ -85,9 +97,9 @@ def _check_final_artifact_linker_capabilities(
             missing=("lljit",),
             message=f"{type(exc).__name__}: {exc}",
             artifact_kind=artifact_kind,
-            diagnostic_hint=_linker_diagnostic_hint(("lljit",), {}),
+            diagnostic_hint=linker_diagnostic_hint(("lljit",), {}),
         )
-        _emit_capability_event(profiler, report)
+        emit_capability_event(profiler, report)
         return report
 
     capability_fn = getattr(lljit, capability_api, None)
@@ -101,13 +113,13 @@ def _check_final_artifact_linker_capabilities(
                 "external clang++/c++ linking is disabled"
             ),
             artifact_kind=artifact_kind,
-            diagnostic_hint=_linker_diagnostic_hint((capability_api,), {}),
+            diagnostic_hint=linker_diagnostic_hint((capability_api,), {}),
         )
-        _emit_capability_event(profiler, report)
+        emit_capability_event(profiler, report)
         return report
 
     native_report = capability_fn()
-    support_missing, support_details = _support_runtime_archive_status(lljit)
+    support_missing, support_details = support_runtime_archive_status(lljit)
     if not native_report.available:
         details = dict(getattr(native_report, "details", {}))
         details.update(support_details)
@@ -117,14 +129,16 @@ def _check_final_artifact_linker_capabilities(
             missing=tuple(getattr(native_report, "missing", default_missing)),
             message=str(getattr(native_report, "message", unavailable_message)),
             artifact_kind=artifact_kind,
-            strict_no_external_linker=bool(getattr(native_report, "strict_no_external_linker", True)),
+            strict_no_external_linker=bool(
+                getattr(native_report, "strict_no_external_linker", True)
+            ),
             details=details,
-            diagnostic_hint=_linker_diagnostic_hint(
+            diagnostic_hint=linker_diagnostic_hint(
                 tuple(getattr(native_report, "missing", default_missing)),
                 details,
             ),
         )
-        _emit_capability_event(profiler, report)
+        emit_capability_event(profiler, report)
         return report
 
     if support_missing:
@@ -139,11 +153,13 @@ def _check_final_artifact_linker_capabilities(
                 "Cy support runtime archive"
             ),
             artifact_kind=artifact_kind,
-            strict_no_external_linker=bool(getattr(native_report, "strict_no_external_linker", True)),
+            strict_no_external_linker=bool(
+                getattr(native_report, "strict_no_external_linker", True)
+            ),
             details=details,
-            diagnostic_hint=_linker_diagnostic_hint(support_missing, details),
+            diagnostic_hint=linker_diagnostic_hint(support_missing, details),
         )
-        _emit_capability_event(profiler, report)
+        emit_capability_event(profiler, report)
         return report
 
     report = CyBuildLinkCapabilityReport(
@@ -156,11 +172,13 @@ def _check_final_artifact_linker_capabilities(
         details={**dict(getattr(native_report, "details", {})), **support_details},
         diagnostic_hint="",
     )
-    _emit_capability_event(profiler, report)
+    emit_capability_event(profiler, report)
     return report
 
 
-def require_in_process_linker(*, profiler=None, context: str) -> CyBuildLinkCapabilityReport:
+def require_in_process_linker(
+    *, profiler: _BuildProfiler | None = None, context: str
+) -> CyBuildLinkCapabilityReport:
     """Return the in-process linker capability report or raise a contextual error."""
 
     report = check_in_process_linker_capabilities(profiler=profiler)
@@ -168,11 +186,13 @@ def require_in_process_linker(*, profiler=None, context: str) -> CyBuildLinkCapa
         return report
     raise RuntimeError(
         f"{context} requires in-process executable linking: "
-        f"{_format_unavailable_linker_message(report)}"
+        f"{format_unavailable_linker_message(report)}"
     )
 
 
-def require_in_process_shared_library_linker(*, profiler=None, context: str) -> CyBuildLinkCapabilityReport:
+def require_in_process_shared_library_linker(
+    *, profiler: _BuildProfiler | None = None, context: str
+) -> CyBuildLinkCapabilityReport:
     """Return the shared-library linker capability report or raise a contextual error."""
 
     report = check_in_process_shared_library_linker_capabilities(profiler=profiler)
@@ -180,7 +200,7 @@ def require_in_process_shared_library_linker(*, profiler=None, context: str) -> 
         return report
     raise RuntimeError(
         f"{context} requires in-process shared-library linking: "
-        f"{_format_unavailable_linker_message(report)}"
+        f"{format_unavailable_linker_message(report)}"
     )
 
 
@@ -190,7 +210,7 @@ def link_executable_in_process(
     *,
     extra_objects: Sequence[str] | None = None,
     extra_sources: Sequence[str] | None = None,
-    profiler=None,
+    profiler: _BuildProfiler | None = None,
 ) -> None:
     """Link an executable without invoking an external compiler or linker."""
 
@@ -210,7 +230,7 @@ def link_executable_in_process(
             "in-process executable linking cannot compile C++ source inputs; "
             "pass prebuilt object files instead"
         )
-    _reject_source_like_link_inputs(
+    reject_source_like_link_inputs(
         artifact_kind="executable",
         paths=[obj_path, *(extra_objects or ())],
         profiler=profiler,
@@ -218,7 +238,7 @@ def link_executable_in_process(
 
     require_in_process_linker(profiler=profiler, context="cy build executable linking")
     lljit = load_lljit()
-    link_objects = _with_cy_support_runtime_link_artifacts(lljit, extra_objects or ())
+    link_objects = with_cy_support_runtime_link_artifacts(lljit, extra_objects or ())
 
     lljit.link_executable(
         obj_path,
@@ -232,7 +252,7 @@ def planned_executable_linker_args_in_process(
     exe_path: str,
     *,
     extra_objects: Sequence[str] | None = None,
-    profiler=None,
+    profiler: _BuildProfiler | None = None,
 ) -> tuple[str, ...]:
     """Return the final executable linker argv that Cy would hand to LLJIT.
 
@@ -244,7 +264,7 @@ def planned_executable_linker_args_in_process(
     """
 
     profiler = profiler or NULL_COMPILER_PROFILER
-    _reject_source_like_link_inputs(
+    reject_source_like_link_inputs(
         artifact_kind="executable",
         paths=[obj_path, *(extra_objects or ())],
         profiler=profiler,
@@ -252,22 +272,24 @@ def planned_executable_linker_args_in_process(
     lljit = load_lljit()
     planned_fn = getattr(lljit, "planned_executable_linker_args", None)
     if planned_fn is None:
-        _emit_link_plan_event(
+        emit_link_plan_event(
             profiler,
             artifact_kind="executable",
             available=False,
             missing=("planned_executable_linker_args",),
             message="the Cy LLJIT backend does not expose executable linker argument planning",
         )
-        raise RuntimeError("the Cy LLJIT backend does not expose executable linker argument planning")
-    link_objects = _with_existing_cy_support_runtime_link_artifacts(
+        raise RuntimeError(
+            "the Cy LLJIT backend does not expose executable linker argument planning"
+        )
+    link_objects = with_existing_cy_support_runtime_link_artifacts(
         lljit,
         extra_objects or (),
         artifact_kind="executable",
         profiler=profiler,
     )
     args = tuple(str(arg) for arg in planned_fn(obj_path, exe_path, extra_objects=link_objects))
-    _emit_link_plan_event(
+    emit_link_plan_event(
         profiler,
         artifact_kind="executable",
         available=True,
@@ -284,7 +306,7 @@ def link_shared_library_in_process(
     *,
     extra_objects: Sequence[str] | None = None,
     extra_sources: Sequence[str] | None = None,
-    profiler=None,
+    profiler: _BuildProfiler | None = None,
 ) -> None:
     """Link a shared library without invoking an external compiler or linker."""
 
@@ -304,15 +326,17 @@ def link_shared_library_in_process(
             "in-process shared-library linking cannot compile C++ source inputs; "
             "pass prebuilt object files instead"
         )
-    _reject_source_like_link_inputs(
+    reject_source_like_link_inputs(
         artifact_kind="shared-library",
         paths=[obj_path, *(extra_objects or ())],
         profiler=profiler,
     )
 
-    require_in_process_shared_library_linker(profiler=profiler, context="cy build shared-library linking")
+    require_in_process_shared_library_linker(
+        profiler=profiler, context="cy build shared-library linking"
+    )
     lljit = load_lljit()
-    link_objects = _with_cy_support_runtime_link_artifacts(lljit, extra_objects or ())
+    link_objects = with_cy_support_runtime_link_artifacts(lljit, extra_objects or ())
 
     lljit.link_shared_library(
         obj_path,
@@ -326,12 +350,12 @@ def planned_shared_library_linker_args_in_process(
     shared_library_path: str,
     *,
     extra_objects: Sequence[str] | None = None,
-    profiler=None,
+    profiler: _BuildProfiler | None = None,
 ) -> tuple[str, ...]:
     """Return the final shared-library linker argv that Cy would hand to LLJIT."""
 
     profiler = profiler or NULL_COMPILER_PROFILER
-    _reject_source_like_link_inputs(
+    reject_source_like_link_inputs(
         artifact_kind="shared-library",
         paths=[obj_path, *(extra_objects or ())],
         profiler=profiler,
@@ -339,22 +363,26 @@ def planned_shared_library_linker_args_in_process(
     lljit = load_lljit()
     planned_fn = getattr(lljit, "planned_shared_library_linker_args", None)
     if planned_fn is None:
-        _emit_link_plan_event(
+        emit_link_plan_event(
             profiler,
             artifact_kind="shared-library",
             available=False,
             missing=("planned_shared_library_linker_args",),
             message="the Cy LLJIT backend does not expose shared-library linker argument planning",
         )
-        raise RuntimeError("the Cy LLJIT backend does not expose shared-library linker argument planning")
-    link_objects = _with_existing_cy_support_runtime_link_artifacts(
+        raise RuntimeError(
+            "the Cy LLJIT backend does not expose shared-library linker argument planning"
+        )
+    link_objects = with_existing_cy_support_runtime_link_artifacts(
         lljit,
         extra_objects or (),
         artifact_kind="shared-library",
         profiler=profiler,
     )
-    args = tuple(str(arg) for arg in planned_fn(obj_path, shared_library_path, extra_objects=link_objects))
-    _emit_link_plan_event(
+    args = tuple(
+        str(arg) for arg in planned_fn(obj_path, shared_library_path, extra_objects=link_objects)
+    )
+    emit_link_plan_event(
         profiler,
         artifact_kind="shared-library",
         available=True,
@@ -369,7 +397,7 @@ def create_static_archive_in_process(
     archive_path: str,
     object_paths: Sequence[str],
     *,
-    profiler=None,
+    profiler: _BuildProfiler | None = None,
 ) -> int:
     """Create a static archive without invoking ``ar`` / ``llvm-ar`` / ``ranlib``."""
 
@@ -384,7 +412,7 @@ def create_static_archive_in_process(
             external_tool_subprocess=False,
         )
         raise RuntimeError("static archive creation requires at least one object file")
-    _reject_source_like_archive_inputs(object_paths, profiler=profiler)
+    reject_source_like_archive_inputs(object_paths, profiler=profiler)
 
     lljit = load_lljit()
     archive_fn = getattr(lljit, "create_static_archive", None)

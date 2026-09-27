@@ -419,6 +419,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-002 compiler/runtime-policy contract 批次 | 为 `CompileError`、compiler profiler protocol、TypeFlow gate 与 native runtime policy 模型/验证 seam 补齐文档和类型，拆分 10 条超长行 | 保留 TypeFlow bridge 错误转换、runtime tier policy、LLJIT/native symbol validation 行为 | compileall；目标 Ruff；support runtime/TypeFlow gate 精准回归 40 passed / 8 subtests；全仓 findings 1,183 → 1,163 | 待提交 |
 | 2026-09-28 | PRE-002 CLI facade contract 批次 | 为 run/ir/build/main 入口补齐文档与 profile 类型，拆分命令/链接长行；用模块级兼容 alias 保留旧 dependency-source helper seam | 保留 CLI 行为、直接/传递 sidecar 发现与 profile 输出；`cyc.main` 私有依赖导入继续登记 | compileall；目标 Ruff；旧 seam/profile 精准测试 3 passed；全仓 findings 1,163 → 1,144 | 待提交 |
 | 2026-09-28 | PRE-008 CLI module-boundary 收口批次 | 将 main dependencies/models/options/status 提升为公开职责模块，主 CLI 改用公开导出；旧 `_main_*` 路径仅保留显式兼容转口 | 保留 dependency-source sidecar、profile、build/IR 与 CLI facade 行为；不改变 HIR/MIR/LLVM ABI | compileall；目标 Ruff；dependency-source/profile 精准集成 3 passed；全量 findings 1,144 → 1,131；私有模块导入 11 → 5、私有符号导入 33 → 25 | 已完成 |
+| 2026-09-28 | PRE-008 build/support/profile module contract 批次 | 将 build backend models/helpers、support artifacts、profile snapshots 提升为公开职责模块，公开 dependency HIR/cache/overload contract，并保留旧私有 shim | 保留 LLJIT/native artifact、sidecar、profiling schema 与 patch/import seam；补齐 shared-library linker capability 传递 | compileall；目标 Ruff；build/backend/CLI 42 passed，profile/exception/dependency 精准 49 passed；全量 findings 1,131 → 1,053；跨模块私有导入清零 | 已完成 |
 
 ## 8. 例子程序规划与索引
 

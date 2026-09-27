@@ -67,6 +67,15 @@ from cyc.main_status import (
     show_lljit_status,
 )
 
+# 保留旧测试/插件在 facade 上 patch helper 的兼容 seam；实际实现来自公开职责模块。
+_dependency_object_abi_irs = load_dependency_object_abi_irs
+_dependency_source_artifacts = build_dependency_source_artifacts
+_dependency_source_import_abi_irs = load_dependency_source_import_abi_irs
+_dependency_source_import_artifacts = build_dependency_source_import_artifacts
+_read_ir_inputs = read_ir_inputs
+_discover_import_source_paths = main_dependencies.discover_import_source_paths
+_discover_direct_import_source_paths = main_dependencies.discover_direct_import_source_paths
+
 if TYPE_CHECKING:
     from cyc.profiler import CompilerProfileConfig
 
@@ -84,19 +93,16 @@ del _model
 def __getattr__(name: str) -> object:
     """按需提供旧 dependency-source helper 的 CLI facade 兼容别名。"""
 
-    compatibility = {
-        "_dependency_object_abi_irs": load_dependency_object_abi_irs,
-        "_dependency_source_artifacts": build_dependency_source_artifacts,
-        "_dependency_source_import_abi_irs": load_dependency_source_import_abi_irs,
-        "_dependency_source_import_artifacts": build_dependency_source_import_artifacts,
-        "_read_ir_inputs": read_ir_inputs,
-    }
-    if name in compatibility:
-        return compatibility[name]
-    if name == "_discover_import_source_paths":
-        return main_dependencies.discover_import_source_paths
-    if name == "_discover_direct_import_source_paths":
-        return main_dependencies.discover_direct_import_source_paths
+    if name in {
+        "_dependency_object_abi_irs",
+        "_dependency_source_artifacts",
+        "_dependency_source_import_abi_irs",
+        "_dependency_source_import_artifacts",
+        "_discover_direct_import_source_paths",
+        "_discover_import_source_paths",
+        "_read_ir_inputs",
+    }:
+        return globals()[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -135,7 +141,7 @@ def run_file(
             typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
         )
-        dependency_source_import_abi_irs = load_dependency_source_import_abi_irs(
+        dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
             link_inputs,
             opt_level=opt_level,
@@ -144,11 +150,11 @@ def run_file(
         )
         linked_ir = link_support_into_module(
             ir_str,
-            dependency_ir_modules=read_ir_inputs(
+            dependency_ir_modules=_read_ir_inputs(
                 link_inputs.dependency_ir_paths, label="dependency"
             ),
             interface_abi_materialization_ir_modules=dependency_source_import_abi_irs,
-            interface_abi_ir_modules=read_ir_inputs(
+            interface_abi_ir_modules=_read_ir_inputs(
                 link_inputs.interface_abi_ir_paths, label="interface ABI"
             ),
             opt_level=opt_level,
@@ -196,22 +202,22 @@ def emit_ir(
             typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
         )
-        dependency_irs = read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
-        dependency_source_artifacts = build_dependency_source_artifacts(
+        dependency_irs = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
+        dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
         )
-        dependency_object_abi_irs = load_dependency_object_abi_irs(link_inputs)
-        dependency_source_import_abi_irs = load_dependency_source_import_abi_irs(
+        dependency_object_abi_irs = _dependency_object_abi_irs(link_inputs)
+        dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
         )
-        abi_only_irs = read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
+        abi_only_irs = _read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
         interface_abi_materialization_irs = [
             *dependency_object_abi_irs,
             *dependency_source_artifacts.interface_abi_irs,
@@ -281,7 +287,7 @@ def build_file(
             )
         from cyc.compiler import compile_file
 
-        dependency_source_import_artifacts = build_dependency_source_import_artifacts(
+        dependency_source_import_artifacts = _dependency_source_import_artifacts(
             filepath,
             link_inputs,
             opt_level=opt_level,
@@ -295,7 +301,7 @@ def build_file(
             typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
         )
-        dependency_source_artifacts = build_dependency_source_artifacts(
+        dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
@@ -306,13 +312,13 @@ def build_file(
             *dependency_source_artifacts.object_paths,
             *dependency_source_import_artifacts.object_paths,
         )
-        dependency_ir_modules = read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
+        dependency_ir_modules = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
         interface_abi_materialization_ir_modules = [
-            *load_dependency_object_abi_irs(link_inputs),
+            *_dependency_object_abi_irs(link_inputs),
             *dependency_source_artifacts.interface_abi_irs,
             *dependency_source_import_artifacts.interface_abi_irs,
         ]
-        interface_abi_ir_modules = read_ir_inputs(
+        interface_abi_ir_modules = _read_ir_inputs(
             link_inputs.interface_abi_ir_paths, label="interface ABI"
         )
         if emit == "executable":

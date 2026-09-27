@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cyc.profiler import CompilerProfileConfig
 
 __all__: list[str] = ['CommonCompilerOptions', 'DependencySourceArtifacts', 'LinkInputPaths']
 
@@ -29,6 +33,6 @@ class CommonCompilerOptions:
     """保存 CLI 子命令共享的编译、profile 与 TypeFlow 选项。"""
 
     opt_level: int = 0
-    profile_config: object | None = None
+    profile_config: CompilerProfileConfig | None = None
     link_inputs: LinkInputPaths = LinkInputPaths()
     typeflow_return_gate: str = "off"

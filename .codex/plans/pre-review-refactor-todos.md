@@ -617,3 +617,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 本批验证：compileall、目标 Ruff、dependency-source/profile 精准集成测试 3 passed。
 - 全量规范快照：869 个模块、1,131 条发现；相对本批前 1,144 条减少 13 条。跨模块私有模块导入由 11 条降至 5 条，私有符号导入由 33 条降至 25 条。
 - 按用户要求，剩余大拆分、composition-root mixin、长函数和最终全量 ABI/LLJIT 门禁暂不在本次快速收口中处理，继续作为未完成项记录；`typeflow/` 与 `tools/` 已允许处理，但仍以低风险 contract/边界修复为主。
+
+### 2026-09-28 build/support/profile contract 批次
+
+- 已将 build backend models/helpers、support artifacts、profile snapshots 提升为公开职责模块；旧 `_build_backend_*`、`_support_artifacts`、`_profile_snapshots` 路径保留兼容 shim。
+- 主 CLI、support、profiler 和 dependency-source 编排改用公开 contract；同时公开 `build_hir`、`cy_cache_root` 与 overload metadata 准备入口，清零当前全量审计中的跨模块私有模块/符号导入。
+- 保留 LLJIT/native artifact、dependency sidecar、profiling JSON schema 和旧 patch/import seam；共享 library linker capability 参数补齐并通过既有行为测试。
+- 本批验证：compileall、目标 Ruff、build backend/build emit/build CLI 42 passed、profile/exception/dependency 精准测试 49 passed；全量规范快照为 873 个模块、1,053 条发现。
+- 剩余主要为长行、动态访问、宽异常、外部私有状态写入、少量生成代码排除项，以及 composition-root 解耦和最终全量 gate；不将本批误报为整体完成。
