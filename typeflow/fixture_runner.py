@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["run_fixture"]
 
 from typing import Any
 
@@ -11,46 +11,97 @@ from typeflow.engine import TypeFlowEngine, TypeFlowError
 from typeflow.fixture_models import FixtureOutcome
 from typeflow.functions import FunctionDef, ModuleDef
 
-from ._fixtures_part_01 import (
-    _assert_fixture_const,
-    _initial_env,
-    _policy,
+from .fixture_effects import (
+    param_field_writes as _param_field_writes,
 )
-from ._fixtures_part_02 import (
-    _optional_param_index,
-    _param,
-    _param_index,
-    _return_param_field,
-    _stmts,
+from .fixture_effects import (
+    param_index_writes as _param_index_writes,
 )
-from ._fixtures_part_03 import (
-    _param_field_writes,
-    _param_index_writes,
-    _return_param_field_index,
-    _return_param_field_index_field,
-    _return_param_field_index_param,
-    _return_param_field_index_param_field,
-    _return_param_field_path,
-    _return_param_index,
-    _return_param_index_field,
-    _return_param_index_param,
-    _return_param_index_param_field,
+from .fixture_effects import (
+    return_param_field_index as _return_param_field_index,
 )
-from ._fixtures_part_04 import (
-    _effects,
-    _param_field_deletes,
-    _param_field_index_deletes,
-    _param_field_index_field_deletes,
-    _param_field_index_field_writes,
-    _param_field_index_writes,
-    _param_index_deletes,
-    _param_index_field_deletes,
-    _param_index_field_writes,
-    _return_field_writes,
+from .fixture_effects import (
+    return_param_field_index_field as _return_param_field_index_field,
+)
+from .fixture_effects import (
+    return_param_field_index_param as _return_param_field_index_param,
+)
+from .fixture_effects import (
+    return_param_field_index_param_field as _return_param_field_index_param_field,
+)
+from .fixture_effects import (
+    return_param_field_path as _return_param_field_path,
+)
+from .fixture_effects import (
+    return_param_index as _return_param_index,
+)
+from .fixture_effects import (
+    return_param_index_field as _return_param_index_field,
+)
+from .fixture_effects import (
+    return_param_index_param as _return_param_index_param,
+)
+from .fixture_effects import (
+    return_param_index_param_field as _return_param_index_param_field,
+)
+from .fixture_nodes import (
+    optional_param_index as _optional_param_index,
+)
+from .fixture_nodes import (
+    param as _param,
+)
+from .fixture_nodes import (
+    param_index as _param_index,
+)
+from .fixture_nodes import (
+    return_param_field as _return_param_field,
+)
+from .fixture_nodes import (
+    stmts as _stmts,
+)
+from .fixture_state import (
+    assert_fixture_const as _assert_fixture_const,
+)
+from .fixture_state import (
+    initial_env as _initial_env,
+)
+from .fixture_state import (
+    policy as _policy,
+)
+from .fixture_writes import (
+    effects as _effects,
+)
+from .fixture_writes import (
+    param_field_deletes as _param_field_deletes,
+)
+from .fixture_writes import (
+    param_field_index_deletes as _param_field_index_deletes,
+)
+from .fixture_writes import (
+    param_field_index_field_deletes as _param_field_index_field_deletes,
+)
+from .fixture_writes import (
+    param_field_index_field_writes as _param_field_index_field_writes,
+)
+from .fixture_writes import (
+    param_field_index_writes as _param_field_index_writes,
+)
+from .fixture_writes import (
+    param_index_deletes as _param_index_deletes,
+)
+from .fixture_writes import (
+    param_index_field_deletes as _param_index_field_deletes,
+)
+from .fixture_writes import (
+    param_index_field_writes as _param_index_field_writes,
+)
+from .fixture_writes import (
+    return_field_writes as _return_field_writes,
 )
 
 
 def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
+    """运行一个声明式 TypeFlow fixture 并返回分析结果。"""
     engine = TypeFlowEngine(
         functions=tuple(_function(item) for item in spec.get("functions", ())),
         modules=tuple(_module(item) for item in spec.get("modules", ())),

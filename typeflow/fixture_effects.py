@@ -2,16 +2,42 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = [
+    "compact_index_marker",
+    "delete_param_field_index",
+    "delete_param_field_index_field",
+    "delete_param_field_index_param",
+    "delete_param_field_index_param_field",
+    "delete_param_index",
+    "delete_param_index_field",
+    "delete_param_index_param",
+    "delete_param_index_param_field",
+    "effect_index_marker",
+    "param_field_writes",
+    "param_index_writes",
+    "return_param_field_index",
+    "return_param_field_index_field",
+    "return_param_field_index_param",
+    "return_param_field_index_param_field",
+    "return_param_field_path",
+    "return_param_index",
+    "return_param_index_field",
+    "return_param_index_param",
+    "return_param_index_param_field",
+]
 
 from typing import Any
 
 from typeflow.model import Name
 
-from ._fixtures_part_02 import (
-    _delete_param_field,
-    _field_path,
-    _param_index,
+from .fixture_nodes import (
+    delete_param_field as _delete_param_field,
+)
+from .fixture_nodes import (
+    field_path as _field_path,
+)
+from .fixture_nodes import (
+    param_index as _param_index,
 )
 
 
@@ -365,3 +391,26 @@ def _dynamic_index_param(index: str) -> str:
     if not index.startswith(prefix) or len(index) == len(prefix):
         raise ValueError("dynamic index-param shorthand must use [param:<name>]")
     return index[len(prefix) :]
+
+
+compact_index_marker = _compact_index_marker
+delete_param_field_index = _delete_param_field_index
+delete_param_field_index_field = _delete_param_field_index_field
+delete_param_field_index_param = _delete_param_field_index_param
+delete_param_field_index_param_field = _delete_param_field_index_param_field
+delete_param_index = _delete_param_index
+delete_param_index_field = _delete_param_index_field
+delete_param_index_param = _delete_param_index_param
+delete_param_index_param_field = _delete_param_index_param_field
+effect_index_marker = _effect_index_marker
+param_field_writes = _param_field_writes
+param_index_writes = _param_index_writes
+return_param_field_index = _return_param_field_index
+return_param_field_index_field = _return_param_field_index_field
+return_param_field_index_param = _return_param_field_index_param
+return_param_field_index_param_field = _return_param_field_index_param_field
+return_param_field_path = _return_param_field_path
+return_param_index = _return_param_index
+return_param_index_field = _return_param_index_field
+return_param_index_param = _return_param_index_param
+return_param_index_param_field = _return_param_index_param_field

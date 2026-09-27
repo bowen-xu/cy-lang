@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typeflow.fixture_models import FixtureOutcome
 
-from ._fixtures_part_05 import run_fixture
+from .fixture_runner import run_fixture
 
 __all__: list[str] = ["FixtureOutcome", "run_fixture"]
 

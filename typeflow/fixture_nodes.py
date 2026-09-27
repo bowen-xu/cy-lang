@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = [
+    "delete_param_field",
+    "field_path",
+    "optional_param_index",
+    "param",
+    "param_index",
+    "return_param_field",
+    "stmts",
+]
 
 from typing import Any
 
@@ -72,12 +80,17 @@ from typeflow.model import (
 def _stmts(items: Any) -> list[Any]:
     return [_stmt(item) for item in items]
 
+
 def _stmt(item: dict[str, Any]) -> Any:
     kind = item["kind"]
     if kind == "pass":
         return Pass()
     if kind == "var":
-        return VarDecl(item["name"], _expr(item["initializer"]) if "initializer" in item else None, item.get("annotation"))
+        return VarDecl(
+            item["name"],
+            _expr(item["initializer"]) if "initializer" in item else None,
+            item.get("annotation"),
+        )
     if kind == "assign":
         return Assign(item["name"], _expr(item["value"]))
     if kind == "tuple_assign":
@@ -99,7 +112,9 @@ def _stmt(item: dict[str, Any]) -> Any:
     if kind == "expr":
         return ExprStmt(_expr(item["expr"]))
     if kind == "if":
-        return If(_expr(item["condition"]), _stmts(item.get("then", ())), _stmts(item.get("else", ())))
+        return If(
+            _expr(item["condition"]), _stmts(item.get("then", ())), _stmts(item.get("else", ()))
+        )
     if kind == "while":
         return While(_expr(item["condition"]), _stmts(item.get("body", ())))
     if kind == "for":
@@ -116,7 +131,12 @@ def _stmt(item: dict[str, Any]) -> Any:
     if kind == "try":
         return Try(
             try_body=_stmts(item.get("try", ())),
-            handlers=[ExceptHandler(_stmts(handler.get("body", ())), handler.get("type"), handler.get("name")) for handler in item.get("handlers", ())],
+            handlers=[
+                ExceptHandler(
+                    _stmts(handler.get("body", ())), handler.get("type"), handler.get("name")
+                )
+                for handler in item.get("handlers", ())
+            ],
             finally_body=_stmts(item.get("finally", ())),
         )
     if kind == "match":
@@ -127,7 +147,9 @@ def _stmt(item: dict[str, Any]) -> Any:
                     body=_stmts(case.get("body", ())),
                     type_name=case.get("type"),
                     literal=_expr(case["literal"]) if "literal" in case else None,
-                    tuple_pattern=tuple(_pattern(pattern) for pattern in case["tuple"]) if "tuple" in case else None,
+                    tuple_pattern=tuple(_pattern(pattern) for pattern in case["tuple"])
+                    if "tuple" in case
+                    else None,
                     class_pattern=_pattern(case["class"]) if "class" in case else None,
                     guard=_expr(case["guard"]) if "guard" in case else None,
                     bind_name=case.get("bind"),
@@ -136,6 +158,7 @@ def _stmt(item: dict[str, Any]) -> Any:
             ],
         )
     raise ValueError(f"unsupported fixture statement: {kind}")
+
 
 def _expr(item: Any) -> Any:
     if not isinstance(item, dict):
@@ -163,7 +186,9 @@ def _expr(item: Any) -> Any:
     if kind == "tuple":
         return TupleLiteral(tuple(_expr(element) for element in item.get("elements", ())))
     if kind == "dict":
-        return DictLiteral(tuple((_expr(key), _expr(value)) for key, value in item.get("entries", ())))
+        return DictLiteral(
+            tuple((_expr(key), _expr(value)) for key, value in item.get("entries", ()))
+        )
     if kind == "binop":
         return BinOp(item["op"], _expr(item["left"]), _expr(item["right"]))
     if kind == "unary":
@@ -182,7 +207,11 @@ def _expr(item: Any) -> Any:
     if kind == "kwstar":
         return KwStarArg(_expr(item["value"]))
     if kind == "lambda":
-        return LambdaExpr(tuple(_param(param) for param in item.get("params", ())), tuple(_stmts(item.get("body", ()))), item.get("return"))
+        return LambdaExpr(
+            tuple(_param(param) for param in item.get("params", ())),
+            tuple(_stmts(item.get("body", ()))),
+            item.get("return"),
+        )
     if kind == "local_function":
         return LocalFunctionExpr(
             item["name"],
@@ -252,6 +281,7 @@ def _expr(item: Any) -> Any:
         return VariantCons(item["type"], _expr(item["value"]), item.get("selected_index"))
     raise ValueError(f"unsupported fixture expression: {kind}")
 
+
 def _pattern(item: Any) -> MatchPattern:
     if item == "_":
         return MatchPattern("wildcard")
@@ -279,10 +309,13 @@ def _pattern(item: Any) -> MatchPattern:
             "class",
             type_name=item["type"],
             elements=tuple(_pattern(element) for element in item.get("elements", ())),
-            fields=tuple((field["name"], _pattern(field["pattern"])) for field in item.get("fields", ())),
+            fields=tuple(
+                (field["name"], _pattern(field["pattern"])) for field in item.get("fields", ())
+            ),
             bind_name=item.get("bind"),
         )
     raise ValueError(f"unsupported fixture match pattern: {kind}")
+
 
 def _param(item: dict[str, Any]) -> FunctionParam:
     default = _expr(item["default"]) if "default" in item else None
@@ -294,8 +327,10 @@ def _param(item: dict[str, Any]) -> FunctionParam:
         is_kwargs=bool(item.get("is_kwargs", False)),
     )
 
+
 def _optional_param_index(item: Any, param_names: tuple[str, ...]) -> int | None:
     return None if item is None else _param_index(item, param_names)
+
 
 def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
     if isinstance(item, str):
@@ -303,6 +338,7 @@ def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
             return param_names.index(item)
         return int(item)
     return int(item)
+
 
 def _return_param_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, str] | None:
     if item is None:
@@ -316,11 +352,22 @@ def _return_param_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, s
     param, field = item
     return _param_index(param, param_names), str(field)
 
+
 def _field_path(item: Any) -> tuple[str, ...]:
     if isinstance(item, str):
         return tuple(part for part in item.split(".") if part)
     return tuple(str(part) for part in item)
 
+
 def _delete_param_field(item: str) -> tuple[str, str]:
     param, path = item.split(".", 1)
     return param, path
+
+
+delete_param_field = _delete_param_field
+field_path = _field_path
+optional_param_index = _optional_param_index
+param = _param
+param_index = _param_index
+return_param_field = _return_param_field
+stmts = _stmts
