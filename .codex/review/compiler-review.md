@@ -410,6 +410,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-002 `cyc.vref_abi` 公共 ABI 文档批次 | 为 vref/type-object ABI 符号构造函数补齐中文 contract 文档，拆分 4 条超长行 | 只改善公共 API 文档与格式；保留符号命名、稳定哈希和 ABI 输出 | compileall；目标 Ruff；vref/codegen 单测 21 passed / 16 subtests；全仓 findings 1,389 → 1,357 | 待提交 |
 | 2026-09-28 | PRE-002 grounding contract 与 compiler patch seam 批次 | 为 `GroundingSpace`、grounded enums/registry 查询补齐中文 contract；恢复 `_run_post_inference_hir_passes` 兼容包装并让主编译路径继续经过该 seam | 保留 grounding 解析、primitive ABI、公开 helper 与旧 integration patch 行为 | compileall；目标 Ruff；optimization grounding/inline 精准测试 23 passed / 3 subtests；全仓 findings 1,357 → 1,340 | 待提交 |
 | 2026-09-28 | PRE-002 CLI/model/optimization 规范与兼容批次 | 为 CLI 模型、EH/cache/optimization 公共 API 补齐文档并收窄优化类型/长行；恢复 `cyc.main` 两个 dependency-source 旧导入 seam | 保留优化 residual、dependency-source sidecar 发现、CLI facade 与 ABI 行为 | compileall；目标 Ruff；optimization/dependency-source 精准测试 25 passed / 3 subtests；全仓 findings 1,340 → 1,326 | 待提交 |
+| 2026-09-28 | PRE-002 profiler contract 规范批次 | 为真实/空 profiler 与配置、阶段、事件、snapshot、artifact、finish 入口补齐中文文档和类型标注，拆分超长行 | 保留 profiling JSON schema、阶段错误状态与 snapshot/artifact 文件布局；私有 snapshot helper 边界暂不扩大 | compileall；目标 Ruff；profile JSON snapshot 精准测试 1 passed；全仓 findings 1,326 → 1,301 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

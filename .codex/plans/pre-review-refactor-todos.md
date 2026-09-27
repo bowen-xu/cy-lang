@@ -552,6 +552,12 @@ integration patch seam 失效，已恢复 `_run_post_inference_hir_passes` 兼�
 `_discover_import_source_paths` 与 `_discover_direct_import_source_paths`，保留 dependency-source sidecar 的
 直接/传递发现行为。相关 optimization/dependency-source 精准测试最终为 25 passed / 3 subtests。
 
+随后完成 profiler contract 批次：为 `CompilerProfileConfig`、真实/空 profiler 及 stage/event/snapshot/artifact/finish
+入口补齐中文文档和缺失类型标注，拆分 profiler 输出路径中的超长行；保留 profiling JSON schema、阶段错误记录和
+snapshot/artifact 文件布局。compileall、目标 Ruff、profile JSON snapshot 精准测试 1 passed；全仓手写
+coding-standard 快照由 865 个模块、1,326 findings 降至 865 个模块、1,301 findings。snapshot helper 私有模块边界、
+`typing.Any` 及 broad exception 仍登记为后续项。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

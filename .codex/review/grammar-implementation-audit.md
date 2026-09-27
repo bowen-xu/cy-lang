@@ -365,6 +365,11 @@ grounding/inline 精准测试 23 passed / 3 subtests 通过；全仓手写 codin
 optimization/dependency-source 精准测试 25 passed / 3 subtests；全仓手写 coding-standard 快照为 865 个模块、
 1,326 findings。
 
+2026-09-28 profiler contract 收口补充：真实/空 profiler、配置及 stage/event/snapshot/artifact/finish 入口已补齐中文
+文档和类型标注，保持 profiling JSON schema、阶段错误记录与文件布局；profile JSON snapshot 精准测试 1 passed。
+全仓手写 coding-standard 快照为 865 个模块、1,301 findings。snapshot helper 私有模块边界、`typing.Any` 与 broad
+exception 仍未完成。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

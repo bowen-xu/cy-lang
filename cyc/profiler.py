@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -34,29 +35,57 @@ __all__: list[str] = [
 
 @dataclass(frozen=True)
 class CompilerProfileConfig:
+    """描述 compiler profiler 是否启用及其输出位置和 snapshot 级别。"""
+
     enabled: bool = False
     output_dir: str = ".cy-profile"
     snapshots: str = "summary"
 
 
 class NullCompilerProfiler:
+    """未启用 profiling 时使用的无副作用 profiler 实现。"""
+
     enabled = False
 
     @contextmanager
-    def stage(self, name: str, **meta):
+    def stage(self, name: str, **meta: object) -> Iterator[None]:
+        """提供与真实 profiler 兼容的空阶段上下文。"""
+
         yield
 
-    def event(self, name: str, **meta) -> None:
-        return None
+    def event(self, name: str, **meta: object) -> None:
+        """忽略 profiling 事件。"""
 
-    def snapshot(self, name: str, obj: Any, *, kind: str, meta: dict[str, Any] | None = None) -> None:
-        return None
+        return
 
-    def artifact(self, name: str, content: str | bytes, *, suffix: str = ".txt", meta: dict[str, Any] | None = None):
-        return None
+    def snapshot(
+        self,
+        name: str,
+        obj: Any,
+        *,
+        kind: str,
+        meta: dict[str, Any] | None = None,
+    ) -> None:
+        """忽略 snapshot 请求。"""
+
+        return
+
+    def artifact(
+        self,
+        name: str,
+        content: str | bytes,
+        *,
+        suffix: str = ".txt",
+        meta: dict[str, Any] | None = None,
+    ) -> None:
+        """忽略 artifact 写入并返回空结果。"""
+
+        return
 
     def finish(self, *, status: str = "ok", error: str | None = None) -> None:
-        return None
+        """忽略 profiling 完成事件。"""
+
+        return
 
 
 NULL_COMPILER_PROFILER = NullCompilerProfiler()
@@ -68,17 +97,35 @@ def create_compiler_profiler(
     filepath: str,
     opt_level: int,
     config: CompilerProfileConfig | None = None,
-):
+) -> CompilerProfiler | NullCompilerProfiler:
+    """按配置创建真实或空 profiler。"""
+
     config = config or CompilerProfileConfig()
     if not config.enabled:
         return NULL_COMPILER_PROFILER
-    return CompilerProfiler(command=command, filepath=filepath, opt_level=opt_level, config=config)
+    return CompilerProfiler(
+        command=command,
+        filepath=filepath,
+        opt_level=opt_level,
+        config=config,
+    )
 
 
 class CompilerProfiler:
+    """记录编译阶段、事件、snapshot 与 artifact 的 JSON-first profiler。"""
+
     enabled = True
 
-    def __init__(self, *, command: str, filepath: str, opt_level: int, config: CompilerProfileConfig):
+    def __init__(
+        self,
+        *,
+        command: str,
+        filepath: str,
+        opt_level: int,
+        config: CompilerProfileConfig,
+    ) -> None:
+        """初始化一次 compiler profiling run 的输出目录和计数器。"""
+
         self.command = command
         self.filepath = os.path.abspath(filepath)
         self.opt_level = opt_level
@@ -104,7 +151,9 @@ class CompilerProfiler:
         self._update_latest_link()
 
     @contextmanager
-    def stage(self, name: str, **meta):
+    def stage(self, name: str, **meta: object) -> Iterator[None]:
+        """记录一个可嵌套的编译阶段及其耗时和错误状态。"""
+
         stage_id = self._stage_counter
         self._stage_counter += 1
         parent_id = self._stage_stack[-1] if self._stage_stack else None
@@ -128,10 +177,14 @@ class CompilerProfiler:
             record["error"] = f"{type(exc).__name__}: {exc}"
             raise
         finally:
-            record["duration_ms"] = round((time.perf_counter() - started_perf) * 1000.0, 3)
+            record["duration_ms"] = round(
+                (time.perf_counter() - started_perf) * 1000.0, 3
+            )
             self._stage_stack.pop()
 
-    def event(self, name: str, **meta) -> None:
+    def event(self, name: str, **meta: object) -> None:
+        """记录当前阶段中的结构化 profiler 事件。"""
+
         self.events.append(
             {
                 "name": name,
@@ -141,7 +194,16 @@ class CompilerProfiler:
             }
         )
 
-    def snapshot(self, name: str, obj: Any, *, kind: str, meta: dict[str, Any] | None = None) -> None:
+    def snapshot(
+        self,
+        name: str,
+        obj: Any,
+        *,
+        kind: str,
+        meta: dict[str, Any] | None = None,
+    ) -> None:
+        """序列化并登记一个 HIR、MIR 或 LLVM snapshot。"""
+
         if self.config.snapshots == "off":
             return
         self._snapshot_counter += 1
@@ -176,6 +238,8 @@ class CompilerProfiler:
         suffix: str = ".txt",
         meta: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """写入一个 profiler artifact 并返回其稳定元数据。"""
+
         self._artifact_counter += 1
         path = self.artifacts_dir / f"{self._artifact_counter:03d}-{_safe_name(name)}{suffix}"
         if isinstance(content, bytes):
@@ -194,6 +258,8 @@ class CompilerProfiler:
         return entry
 
     def finish(self, *, status: str = "ok", error: str | None = None) -> None:
+        """写入本次 profiling run 的 JSON 与文本摘要。"""
+
         finished_at = _now_iso()
         profile = {
             "schema_version": SCHEMA_VERSION,
@@ -204,7 +270,9 @@ class CompilerProfiler:
             "error": error,
             "started_at": self.started_at,
             "finished_at": finished_at,
-            "duration_ms": round((time.perf_counter() - self._started_perf) * 1000.0, 3),
+            "duration_ms": round(
+                (time.perf_counter() - self._started_perf) * 1000.0, 3
+            ),
             "stages": self.stages,
             "events": self.events,
             "snapshots": self.snapshots,
@@ -234,4 +302,6 @@ class CompilerProfiler:
         for stage in profile["stages"]:
             indent = "  " if stage["parent_id"] is not None else ""
             lines.append(f"{indent}- {stage['name']}: {stage['duration_ms']} ms")
-        (self.run_dir / "profile.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (self.run_dir / "profile.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
