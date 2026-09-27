@@ -542,6 +542,12 @@ callable-storage gate 的兼容性动态边界、AST 坐标读取、cyc 主线�
 16 subtests 通过；全仓手写 coding-standard 快照由 865 个模块、1,389 findings 降至 865 个模块、1,357 findings。
 其余 `cyc` 公共 API 文档、类型标注、动态边界和 composition-root 解耦仍未完成。
 
+随后完成 grounding contract 批次：为 `GroundingSpace`、grounded function kind/policy/purity 及 registry 查询函数补齐
+中文 contract 文档，并为 `GroundedFunction.__post_init__` 补充返回标注。期间发现公开化 compiler helper 使旧
+integration patch seam 失效，已恢复 `_run_post_inference_hir_passes` 兼容包装并让主编译路径继续经过该 seam；未改变
+公开 helper、grounding 解析或 primitive ABI 行为。compileall、目标 Ruff、optimization grounding/inline 精准测试
+23 passed / 3 subtests；全仓手写 coding-standard 快照保持 865 个模块、1,340 findings，公共文档库存继续下降。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

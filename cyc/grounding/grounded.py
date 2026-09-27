@@ -19,16 +19,22 @@ __all__: list[str] = [
 
 
 class GroundedFunctionKind(str, Enum):
+    """描述 grounded 符号由运行时提供还是由 LLVM inline。"""
+
     RUNTIME = "runtime"
     INLINE_PRIMITIVE = "inline_primitive"
 
 
 class InlinePolicy(str, Enum):
+    """描述 inline primitive 是否必须始终内联。"""
+
     NORMAL = "normal"
     ALWAYS = "always"
 
 
 class Purity(str, Enum):
+    """描述 grounded 函数的 LLVM 纯度属性。"""
+
     UNKNOWN = "unknown"
     READNONE = "readnone"
 
@@ -78,12 +84,16 @@ class GroundedFunction:
     inline_policy: InlinePolicy = InlinePolicy.NORMAL
     purity: Purity = Purity.UNKNOWN
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """将单个参数名规范化为参数元组。"""
+
         if isinstance(self.params, str):
             object.__setattr__(self, "params", (self.params,))
 
 
 def inline_primitive_opcode(grounded: GroundedFunction) -> str | None:
+    """返回 grounded inline primitive 对应的稳定 opcode 名称。"""
+
     if grounded.kind != GroundedFunctionKind.INLINE_PRIMITIVE:
         return None
     if grounded.inline_policy != InlinePolicy.ALWAYS:
@@ -96,6 +106,8 @@ def inline_primitive_opcode(grounded: GroundedFunction) -> str | None:
 
 
 def is_supported_inline_primitive(grounded: GroundedFunction) -> bool:
+    """判断 grounded 函数是否具有受支持的 inline primitive opcode。"""
+
     return inline_primitive_opcode(grounded) is not None
 
 

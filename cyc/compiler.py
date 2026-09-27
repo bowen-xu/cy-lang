@@ -158,7 +158,7 @@ def compile_file(
     # 第五步：依据首轮名称绑定和类型推导的结果执行单态化。
     # 单态化会物化新的函数与表达式，其中部分节点缺少名称绑定和类型信息；
     # helper 会再次解析和推导这些新 HIR，然后 TypeFlow gate 才观察最终语义。
-    hir_module = run_post_inference_hir_passes(hir_module, profiler=profiler)
+    hir_module = _run_post_inference_hir_passes(hir_module, profiler=profiler)
     profiler.snapshot("hir.after_post_inference", hir_module, kind="hir")
     _run_typeflow_return_gate(
         hir_module,
@@ -245,6 +245,16 @@ def run_post_inference_hir_passes(
     with profiler.stage("hir.post_inference.import_dependencies.attach"):
         append_resolved_import_dependencies(hir_module)
     return hir_module
+
+
+def _run_post_inference_hir_passes(
+    hir_module: HirModule,
+    *,
+    profiler: _CompilerProfiler | None = None,
+) -> HirModule:
+    """保留旧测试与插件 patch seam，并转发到公开后置 HIR contract。"""
+
+    return run_post_inference_hir_passes(hir_module, profiler=profiler)
 
 
 def _resolve_and_infer_hir(

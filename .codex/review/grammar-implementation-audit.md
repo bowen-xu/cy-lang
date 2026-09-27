@@ -354,6 +354,12 @@ composition-root 解耦和最终全量门禁仍未完成。
 865 个模块、1,389 findings。callable-storage gate 的兼容性动态边界、AST 坐标读取、cyc 主线规范债务、composition-root
 解耦和最终全量门禁仍未完成。
 
+2026-09-28 grounding contract 收口补充：`GroundingSpace`、grounded enums/policy 和 registry 查询函数已补齐中文
+contract，`GroundedFunction.__post_init__` 已补充返回标注；同时恢复公开化 compiler helper 遗漏的旧 integration
+patch seam `_run_post_inference_hir_passes`，主编译路径继续经过兼容包装。compileall、目标 Ruff、optimization
+grounding/inline 精准测试 23 passed / 3 subtests 通过；全仓手写 coding-standard 快照为 865 个模块、1,340 findings。
+剩余动态边界、类型标注、cyc 私有导入和 composition-root 解耦仍未完成。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

@@ -149,7 +149,7 @@ _PRIMITIVE_METHODS: Mapping[str, Mapping[str, str | None]] = MappingProxyType({
 
 
 class GroundingSpace:
-    """Lookup facade scoped by module visibility."""
+    """按模块可见性查找 grounded 函数与 primitive 方法。"""
 
     def __init__(
         self,
@@ -161,6 +161,8 @@ class GroundingSpace:
         self.visible_builtin_module = visible_builtin_module
 
     def function(self, name: str) -> GroundedFunction | None:
+        """按当前模块可见范围解析 grounded 函数。"""
+
         if name in GLOBAL_FUNCTIONS:
             return GLOBAL_FUNCTIONS[name]
         for module_name in self._visible_module_names():
@@ -170,9 +172,13 @@ class GroundingSpace:
         return _PRIMITIVE_FUNCTION_BY_NAME.get(name)
 
     def is_function(self, name: str) -> bool:
+        """判断名称是否解析为可调用 grounded 函数。"""
+
         return self.function(name) is not None
 
     def primitive_method(self, type_name: str, method_name: str) -> str | None | bool:
+        """返回 primitive 方法的 C 符号，或报告未知类型/方法。"""
+
         target = self.primitive_method_function(type_name, method_name)
         if target is False:
             return False
@@ -186,6 +192,8 @@ class GroundingSpace:
         method_name: str,
         arg_types: tuple[str, ...] = (),
     ) -> GroundedFunction | None | bool:
+        """按参数类型解析 primitive 方法的完整 grounded 元数据。"""
+
         primitive = PRIMITIVE_TYPES.get(type_name)
         if primitive is None:
             return False
@@ -201,6 +209,8 @@ class GroundingSpace:
         return None
 
     def visible_function_names(self) -> frozenset[str]:
+        """返回当前模块可以直接引用的 grounded 函数名。"""
+
         names = set(GLOBAL_FUNCTIONS)
         for module_name in self._visible_module_names():
             names.update(MODULE_FUNCTIONS.get(module_name, {}))
@@ -219,6 +229,8 @@ def grounding_for_module(
     *,
     visible_builtin_module: str | None = None,
 ) -> GroundingSpace:
+    """创建绑定到指定模块可见性范围的 grounding facade。"""
+
     return GroundingSpace(
         module_name,
         visible_builtin_module=visible_builtin_module,
@@ -226,14 +238,20 @@ def grounding_for_module(
 
 
 def all_grounded_functions() -> tuple[GroundedFunction, ...]:
+    """返回去重后的全部全局、模块和 primitive grounded 函数。"""
+
     return _ALL_GROUNDED_FUNCTIONS
 
 
 def all_primitive_functions() -> tuple[GroundedFunction, ...]:
+    """返回 primitive registry 中的全部 grounded 函数。"""
+
     return _PRIMITIVE_FUNCTIONS
 
 
 def requires_runtime_support_source(func: GroundedFunction) -> bool:
+    """判断 grounded 函数是否需要链接运行时 support source。"""
+
     if not func.support_source:
         return False
     return not (
@@ -256,8 +274,12 @@ _SUPPORT_SOURCES = _collect_support_sources()
 
 
 def support_sources() -> tuple[str, ...]:
+    """返回当前 registry 所需的稳定 support source 路径集合。"""
+
     return _SUPPORT_SOURCES
 
 
 def primitive_methods() -> Mapping[str, Mapping[str, str | None]]:
+    """返回 primitive 类型到方法符号的只读映射。"""
+
     return _PRIMITIVE_METHODS
