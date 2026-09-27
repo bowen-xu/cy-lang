@@ -512,6 +512,12 @@ TypeFlow report/gate 及其他 tools family 的私有模块/符号边界仍未�
 `test_exception_abi_residual_audit.py`（47 passed）通过；全仓快照由 1,481 降至 1,461。剩余 TypeFlow report/gate、
 其他 tools family 私有模块/符号导入、动态访问和最终全量门禁仍未完成。
 
+同日 tools TypeFlow gate/report 模块边界批次：将 TypeFlow gate model/runner 与 report analysis/CLI/core/embedded/
+summary 从 `_typeflow_*` 私有路径提升为 `typeflow_*` 公开职责模块，统一 gate、semantic report facade 和测试导入；
+修复批量路径替换中暴露的测试 sidecar 私有字段引用，未改变 HIR report metadata。compileall、目标 Ruff、TypeFlow
+gate/method-dependency/bridge/adapter 相关测试（TypeFlow adapter 167 passed）通过；全仓快照由 1,461 降至 1,450。
+剩余 12 条其他 tools 私有模块导入、80 条私有符号导入、动态访问和最终全量门禁仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

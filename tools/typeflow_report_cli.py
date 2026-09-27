@@ -8,16 +8,16 @@ import os
 import sys
 import tempfile
 
-from tools._typeflow_report_analysis import analyze_path_to_jsonable_with_timeout
-from tools._typeflow_report_core import (
+from tools.typeflow_report_analysis import analyze_path_to_jsonable_with_timeout
+from tools.typeflow_report_core import (
     expand_cy_paths,
     failure_is_allowed_load_failure,
     failure_to_jsonable,
     flatten_path_groups,
     read_path_list,
 )
-from tools._typeflow_report_embedded import materialize_embedded_cy_sources
-from tools._typeflow_report_summary import (
+from tools.typeflow_report_embedded import materialize_embedded_cy_sources
+from tools.typeflow_report_summary import (
     _add_to_summary_report,
     _has_annotation_apply_validation_failure,
     _has_enforcement_violation,

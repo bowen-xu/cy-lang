@@ -7,7 +7,7 @@ import os
 import subprocess
 from collections.abc import Sequence
 
-from ._typeflow_gate_models import (
+from .typeflow_gate_models import (
     TypeFlowGate,
     TypeFlowGatePreset,
     TypeFlowGateRunRecord,

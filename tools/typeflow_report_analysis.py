@@ -7,7 +7,7 @@ import queue
 from collections.abc import Iterable
 from multiprocessing.process import BaseProcess
 
-from tools._typeflow_report_core import (
+from tools.typeflow_report_core import (
     ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS,
     _builtin_exception_classes,
     _runtime_intrinsic_functions,

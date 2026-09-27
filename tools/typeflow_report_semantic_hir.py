@@ -14,8 +14,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from tools._typeflow_report_analysis import terminate_worker_process
-from tools._typeflow_report_cli import main
+from tools.typeflow_report_analysis import terminate_worker_process
+from tools.typeflow_report_cli import main
 
 __all__: list[str] = ["main"]
 

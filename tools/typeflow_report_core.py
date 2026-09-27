@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.hir import nodes as hir
 from cyc.hir.modules import load_semantic_hir
-from tools._typeflow_report_summary import (
+from tools.typeflow_report_summary import (
     _annotation_suggestion_counts,
     _enforcement_counts,
 )

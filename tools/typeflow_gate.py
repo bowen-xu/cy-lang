@@ -17,8 +17,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from tools._typeflow_gate_models import TypeFlowGate, TypeFlowGatePreset
-from tools._typeflow_gate_runner import (
+from tools.typeflow_gate_models import TypeFlowGate, TypeFlowGatePreset
+from tools.typeflow_gate_runner import (
     list_gates,
     list_presets,
     run_gates,
