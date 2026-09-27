@@ -362,6 +362,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-011 TypeFlow reporting facade 收口批次 | enforcement 写回改为显式 HIR annotation target contract，批处理仅捕获可预期分析异常；类型关系改为公开 contract，删除 facade 私有 helper 转口并将本地类型视图正式命名 | 保留三种既有写回字段和 fail-closed 报告行为；编程错误继续上浮，公开 reporting API 保持兼容 | compileall；目标 Ruff；TypeFlow 2,335 passed / 383 subtests；reporting family coding-standard findings 0；全仓 findings 5,151 → 5,132 | 已提交 `378b948a` |
 | 2026-09-27 | PRE-002 TypeFlow value/environment fragment 规范批次 | 为 `AbstractValue` 构造、join、类型集合转换以及 `TypeEnv` escape/field invalidation 方法补齐中文 docstring，移除 `Any` 并清理长行 | 不改变类型集合合并、ownership/ref 传播、静态子值递归或字段事实失效语义 | compileall；目标 Ruff；TypeFlow 2,129 passed / 383 subtests；全仓 coding-standard findings 5,132 → 5,109 | 已提交 `e0559d88` |
 | 2026-09-27 | PRE-008 TypeFlow domain operations contract 批次 | 将 `_domain_helpers` 重命名为 `domain_operations`，跨 fragment 使用的无状态合并、storage、variant、origin 和 static-child helper 改为公开职责 contract；补齐文档和宽行 | 不引入状态或新 facade；保留 TypeEnv/AbstractValue 合并、allocation、variant 和 ownership 事实语义 | compileall；目标 Ruff；TypeFlow 2,129 passed / 383 subtests；相关 fragment 私有导入清零；全仓 coding-standard findings 5,109 → 5,064 | 已提交 `c9405839` |
+| 2026-09-27 | PRE-011 TypeFlow Cy bridge HIR contract 批次 | 将 Cy bridge 的函数 bootstrap、return/value scan、局部变量递归和结果环境读取改为共享 HIR Protocol/cast contract；补齐门禁公共 API 文档 | 保留 bridge facade 的 patch seam、返回门禁模式、异常模型和 TypeFlow 结果语义；不导入 Cy 具体实现到 TypeFlow contract | compileall；目标 Ruff；HIR/bridge 206 passed；该分片动态 getattr 清零；全仓 coding-standard findings 5,064 → 5,026 | 已提交 `3a9c7b19` |
 
 ## 8. 例子程序规划与索引
 
