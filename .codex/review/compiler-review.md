@@ -359,6 +359,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-011 TypeFlow semantic HIR reporting contract 批次 | 为 reporting HIR 读取建立独立 Protocol/cast 边界，移除 `_reporting_part_01` 的隐式 `getattr(..., default)`；保留非函数成员过滤与缺省 resolved-type 语义 | TypeFlow 仍不导入 `cyc` 具体实现；HIR 报告、函数归属、返回点提取和 TypeFlow 分析行为保持不变 | compileall；目标 Ruff；HIR/bridge 206 passed；该模块动态 getattr 清零；全仓 coding-standard findings 5,215 → 5,167 | 已提交 `e0c944fc` |
 | 2026-09-27 | PRE-008 TypeFlow reporting 职责命名批次 | 将三个编号分片重命名为 `reporting_hir_selection`、`reporting_return_analysis`、`reporting_enforcement`，更新 facade 导入；公开函数继续由 facade 保持兼容模块身份 | 消除旧 `_reporting_part_*` 生产路径和私有模块依赖，不改变公开 reporting API 或 TypeFlow 行为 | compileall；目标 Ruff；HIR/bridge 206 passed；旧编号生产引用 0；全仓 coding-standard findings 5,167 → 5,161 | 已提交 `7a7b5b26` |
 | 2026-09-27 | PRE-011 TypeFlow reporting 共享 HIR contract 批次 | 抽出 `reporting_hir_contract`，统一模块、函数、控制流、resolved value 和 adapter Protocol；返回分析改为显式 cast/contract 并补全 callback 类型 | TypeFlow 继续通过结构 contract 消费 HIR，不导入 `cyc`；函数返回选择、报告标签和模块类型视图行为保持不变 | compileall；目标 Ruff；HIR/bridge 206 passed；return analysis 动态 getattr 清零；全仓 coding-standard findings 5,161 → 5,151 | 已提交 `6c0171d7` |
+| 2026-09-27 | PRE-011 TypeFlow reporting facade 收口批次 | enforcement 写回改为显式 HIR annotation target contract，批处理仅捕获可预期分析异常；类型关系改为公开 contract，删除 facade 私有 helper 转口并将本地类型视图正式命名 | 保留三种既有写回字段和 fail-closed 报告行为；编程错误继续上浮，公开 reporting API 保持兼容 | compileall；目标 Ruff；TypeFlow 2,335 passed / 383 subtests；reporting family coding-standard findings 0；全仓 findings 5,151 → 5,132 | 已提交 `378b948a` |
 
 ## 8. 例子程序规划与索引
 
