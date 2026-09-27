@@ -55,22 +55,33 @@ class _EngineStopIterationPart09:
                 return True
         return False
 
-    def _conditional_expr_may_raise_stop_iteration(self, expr: ConditionalExpr, env: TypeEnv | None) -> bool:
+    def _conditional_expr_may_raise_stop_iteration(
+        self, expr: ConditionalExpr, env: TypeEnv | None
+    ) -> bool:
         if self._condition_may_raise_stop_iteration(expr.condition, env):
             return True
         if env is None:
-            return self._expr_may_raise_stop_iteration(expr.true_expr, env) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
+            return self._expr_may_raise_stop_iteration(
+                expr.true_expr, env
+            ) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
         try:
             condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
-            true_env, false_env = self._refine_condition_after_statement(expr.condition, condition_value, condition_env)
+            true_env, false_env = self._refine_condition_after_statement(
+                expr.condition, condition_value, condition_env
+            )
         except TypeFlowError:
-            return self._expr_may_raise_stop_iteration(expr.true_expr, env) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
+            return self._expr_may_raise_stop_iteration(
+                expr.true_expr, env
+            ) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
         return (
-            (true_env.reachable and self._expr_may_raise_stop_iteration(expr.true_expr, true_env))
-            or (false_env.reachable and self._expr_may_raise_stop_iteration(expr.false_expr, false_env))
+            true_env.reachable and self._expr_may_raise_stop_iteration(expr.true_expr, true_env)
+        ) or (
+            false_env.reachable and self._expr_may_raise_stop_iteration(expr.false_expr, false_env)
         )
 
-    def _short_circuit_boolop_may_raise_stop_iteration(self, expr: BinOp, env: TypeEnv | None) -> bool:
+    def _short_circuit_boolop_may_raise_stop_iteration(
+        self, expr: BinOp, env: TypeEnv | None
+    ) -> bool:
         if self._condition_may_raise_stop_iteration(expr.left, env):
             return True
         if env is None:
@@ -78,9 +89,13 @@ class _EngineStopIterationPart09:
         try:
             left_value, left_out = self._infer_expr_for_statement(expr.left, env)
             if expr.op == "and":
-                right_env, _ = self._refine_condition_after_statement(expr.left, left_value, left_out)
+                right_env, _ = self._refine_condition_after_statement(
+                    expr.left, left_value, left_out
+                )
             else:
-                _, right_env = self._refine_condition_after_statement(expr.left, left_value, left_out)
+                _, right_env = self._refine_condition_after_statement(
+                    expr.left, left_value, left_out
+                )
         except TypeFlowError:
             return self._expr_may_raise_stop_iteration(expr.right, env)
         return right_env.reachable and self._expr_may_raise_stop_iteration(expr.right, right_env)
@@ -113,7 +128,9 @@ class _EngineStopIterationPart09:
             return False
         current = env or TypeEnv()
         for container_type in container.type_set.members:
-            member_container = container.with_type_set(TypeSet.of(container_type), origin="membership container")
+            member_container = container.with_type_set(
+                TypeSet.of(container_type), origin="membership container"
+            )
             if member_container.lazy_iterator_effects:
                 return any(
                     self._lazy_iterator_effect_may_raise_stop_iteration(effect, current)
@@ -126,9 +143,14 @@ class _EngineStopIterationPart09:
                 if self._membership_may_raise_stop_iteration(item, inner, current):
                     return True
                 continue
-            if self._sequence_protocol_element_type_set(member_container, container_type) is not None:
+            if (
+                self._sequence_protocol_element_type_set(member_container, container_type)
+                is not None
+            ):
                 index = AbstractValue.of_type("int64", origin="membership sequence index")
-                return self._sequence_len_may_raise_stop_iteration(member_container, current) or self._sequence_getitem_may_raise_stop_iteration(
+                return self._sequence_len_may_raise_stop_iteration(
+                    member_container, current
+                ) or self._sequence_getitem_may_raise_stop_iteration(
                     member_container,
                     index,
                     current,
@@ -136,7 +158,9 @@ class _EngineStopIterationPart09:
             iterator = self._iterator_protocol_iter_value(member_container, container_type)
             if iterator is None:
                 continue
-            if self._iterator_iter_may_raise_stop_iteration(member_container, container_type, current):
+            if self._iterator_iter_may_raise_stop_iteration(
+                member_container, container_type, current
+            ):
                 return True
             if self._iterator_next_may_raise_stop_iteration(iterator, current):
                 return True
@@ -149,10 +173,14 @@ class _EngineStopIterationPart09:
         env: TypeEnv | None,
     ) -> bool:
         current = env or TypeEnv()
-        narrowed_receiver = receiver.with_type_set(TypeSet.of(receiver_type), origin="iterator __iter__ receiver")
+        narrowed_receiver = receiver.with_type_set(
+            TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
+        )
         for class_def in self._dispatch_classes_for_type(receiver_type):
             for method in self._lookup_methods(class_def, "__iter__"):
-                prepared = self._prepare_method_call(method, narrowed_receiver, [], (), current, class_def=class_def)
+                prepared = self._prepare_method_call(
+                    method, narrowed_receiver, [], (), current, class_def=class_def
+                )
                 if prepared is None:
                     continue
                 specialized, _, _ = prepared
@@ -174,14 +202,18 @@ class _EngineStopIterationPart09:
             return False
         for member in operand.type_set.members:
             for operand_type in self._binop_candidate_types(member):
-                if expr.op in {"+", "-"} and self._primitive_supports_unary_operator(operand_type, expr.op):
+                if expr.op in {"+", "-"} and self._primitive_supports_unary_operator(
+                    operand_type, expr.op
+                ):
                     continue
                 if expr.op == "~" and operand_type in _INTEGER_LIKE_PRIMITIVES:
                     continue
                 method_name = _unary_operator_method_name(expr.op)
                 if method_name is not None and self._operator_methods_may_raise_stop_iteration(
                     (method_name,),
-                    operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {expr.op} receiver"),
+                    operand.with_type_set(
+                        TypeSet.of(operand_type), origin=f"unary {expr.op} receiver"
+                    ),
                     None,
                 ):
                     return True
@@ -197,18 +229,31 @@ class _EngineStopIterationPart09:
             for expanded_left_type in self._binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in self._binop_candidate_types(right_type):
-                        if self._binop_result_type(op, expanded_left_type, expanded_right_type) is not None:
+                        if (
+                            self._binop_result_type(op, expanded_left_type, expanded_right_type)
+                            is not None
+                        ):
                             continue
                         if self._operator_methods_may_raise_stop_iteration(
                             _operator_method_names(op),
-                            left.with_type_set(TypeSet.of(expanded_left_type), origin=f"operator {op} receiver"),
-                            right.with_type_set(TypeSet.of(expanded_right_type), origin=f"operator {op} argument"),
+                            left.with_type_set(
+                                TypeSet.of(expanded_left_type), origin=f"operator {op} receiver"
+                            ),
+                            right.with_type_set(
+                                TypeSet.of(expanded_right_type), origin=f"operator {op} argument"
+                            ),
                         ):
                             return True
                         if self._operator_methods_may_raise_stop_iteration(
                             _reflected_operator_method_names(op),
-                            right.with_type_set(TypeSet.of(expanded_right_type), origin=f"operator {op} reflected receiver"),
-                            left.with_type_set(TypeSet.of(expanded_left_type), origin=f"operator {op} reflected argument"),
+                            right.with_type_set(
+                                TypeSet.of(expanded_right_type),
+                                origin=f"operator {op} reflected receiver",
+                            ),
+                            left.with_type_set(
+                                TypeSet.of(expanded_left_type),
+                                origin=f"operator {op} reflected argument",
+                            ),
                         ):
                             return True
         return False
@@ -221,7 +266,9 @@ class _EngineStopIterationPart09:
     ) -> bool:
         if not method_names:
             return False
-        receiver_type = next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+        receiver_type = (
+            next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+        )
         if receiver_type is None:
             return False
         args = [receiver] if argument is None else [receiver, argument]
@@ -236,13 +283,17 @@ class _EngineStopIterationPart09:
                         return True
         return False
 
-    def _infer_match_pattern_literals_for_statement(self, patterns: Iterable[MatchPattern], env: TypeEnv) -> TypeEnv:
+    def _infer_match_pattern_literals_for_statement(
+        self, patterns: Iterable[MatchPattern], env: TypeEnv
+    ) -> TypeEnv:
         current = env
         for pattern in patterns:
             if pattern.kind == "literal" and pattern.literal is not None:
                 _, current = self._infer_expr_for_statement(pattern.literal, current)
             if pattern.elements:
-                current = self._infer_match_pattern_literals_for_statement(pattern.elements, current)
+                current = self._infer_match_pattern_literals_for_statement(
+                    pattern.elements, current
+                )
             if pattern.fields:
                 current = self._infer_match_pattern_literals_for_statement(
                     (field_pattern for _, field_pattern in pattern.fields),
@@ -250,7 +301,9 @@ class _EngineStopIterationPart09:
                 )
         return current
 
-    def _match_pattern_literals_may_raise_stop_iteration(self, patterns: Iterable[MatchPattern], env: TypeEnv | None) -> bool:
+    def _match_pattern_literals_may_raise_stop_iteration(
+        self, patterns: Iterable[MatchPattern], env: TypeEnv | None
+    ) -> bool:
         if env is None:
             return any(
                 self._expr_may_raise_stop_iteration(literal, None)
@@ -265,7 +318,9 @@ class _EngineStopIterationPart09:
                     _, current = self._infer_expr_for_statement(pattern.literal, current)
                 except TypeFlowError:
                     return True
-            if pattern.elements and self._match_pattern_literals_may_raise_stop_iteration(pattern.elements, current):
+            if pattern.elements and self._match_pattern_literals_may_raise_stop_iteration(
+                pattern.elements, current
+            ):
                 return True
             if pattern.fields and self._match_pattern_literals_may_raise_stop_iteration(
                 (field_pattern for _, field_pattern in pattern.fields),
@@ -306,7 +361,9 @@ class _EngineStopIterationPart09:
         except TypeFlowError:
             return env
 
-    def _apply_field_assign_stop_iteration_prefix_effects(self, stmt: FieldAssign, env: TypeEnv) -> TypeEnv:
+    def _apply_field_assign_stop_iteration_prefix_effects(
+        self, stmt: FieldAssign, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
             return self._apply_stop_iteration_prefix_effects_inner(stmt.receiver, current)
@@ -316,7 +373,9 @@ class _EngineStopIterationPart09:
         _, current = self._infer_expr_for_statement(stmt.value, current)
         return current
 
-    def _apply_index_assign_stop_iteration_prefix_effects(self, stmt: IndexAssign, env: TypeEnv) -> TypeEnv:
+    def _apply_index_assign_stop_iteration_prefix_effects(
+        self, stmt: IndexAssign, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
             return self._apply_stop_iteration_prefix_effects_inner(stmt.receiver, current)
@@ -337,7 +396,9 @@ class _EngineStopIterationPart09:
             current,
         )
 
-    def _apply_ref_assign_stop_iteration_prefix_effects(self, stmt: RefAssign, env: TypeEnv) -> TypeEnv:
+    def _apply_ref_assign_stop_iteration_prefix_effects(
+        self, stmt: RefAssign, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         if self._expr_may_raise_stop_iteration(stmt.ref, current):
             return self._apply_stop_iteration_prefix_effects_inner(stmt.ref, current)

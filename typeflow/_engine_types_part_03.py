@@ -24,8 +24,14 @@ class _EngineTypesPart03:
         requirement: FunctionDef,
         implementation: FunctionDef,
     ) -> bool:
-        interface_self_types = {interface_class.name, self._qualified_class_name(interface_class), self._interface_constraint(interface_name)[0]}
-        for index, (required_param, implemented_param) in enumerate(zip(requirement.params, implementation.params)):
+        interface_self_types = {
+            interface_class.name,
+            self._qualified_class_name(interface_class),
+            self._interface_constraint(interface_name)[0],
+        }
+        for index, (required_param, implemented_param) in enumerate(
+            zip(requirement.params, implementation.params)
+        ):
             required_annotation = self._resolve_annotation(
                 self._substitute_soft_interface_annotation(
                     required_param.annotation,
@@ -37,7 +43,11 @@ class _EngineTypesPart03:
             implemented_annotation = self._resolve_annotation(implemented_param.annotation)
             if required_annotation is None or implemented_annotation is None:
                 continue
-            if index == 0 and required_annotation in interface_self_types and self._class_name_matches(class_def, implemented_annotation):
+            if (
+                index == 0
+                and required_annotation in interface_self_types
+                and self._class_name_matches(class_def, implemented_annotation)
+            ):
                 continue
             if not self._annotation_assignable_to(required_annotation, implemented_annotation):
                 return False
@@ -50,12 +60,17 @@ class _EngineTypesPart03:
             )
         )
         implemented_return = self._resolve_annotation(implementation.return_annotation)
-        if required_return is not None and (implemented_return is None or not self._annotation_assignable_to(implemented_return, required_return)):
+        if required_return is not None and (
+            implemented_return is None
+            or not self._annotation_assignable_to(implemented_return, required_return)
+        ):
             return False
         required_effects = requirement.declared_effects or EffectSet.empty()
         implemented_effects = implementation.declared_effects
         if implemented_effects is None:
-            implemented_effects = self._infer_method_effects(class_def, interface_name, implementation)
+            implemented_effects = self._infer_method_effects(
+                class_def, interface_name, implementation
+            )
         return self._effect_subset(implemented_effects, required_effects)
 
     def _interface_constraint(self, interface_name: str) -> tuple[str, dict[str, str]]:
@@ -127,20 +142,26 @@ class _EngineTypesPart03:
         for name, annotation in self._interface_associated_types(interface_name).items():
             if annotation is not None:
                 bindings[name] = self._resolve_annotation(annotation) or annotation
-        for current, class_bindings in self._class_associated_binding_layers(class_def, class_name=class_name):
+        for current, class_bindings in self._class_associated_binding_layers(
+            class_def, class_name=class_name
+        ):
             for implemented in current.implements:
                 implemented_name, implemented_bindings = self._interface_constraint(implemented)
-                if self._interface_satisfies(implemented_name, interface_name, actual_module=current.module):
+                if self._interface_satisfies(
+                    implemented_name, interface_name, actual_module=current.module
+                ):
                     bindings.update(
                         {
-                            name: self._substitute_class_type_annotation(annotation, class_bindings) or annotation
+                            name: self._substitute_class_type_annotation(annotation, class_bindings)
+                            or annotation
                             for name, annotation in implemented_bindings.items()
                         }
                     )
             if current.associated_types:
                 bindings.update(
                     {
-                        name: self._substitute_class_type_annotation(annotation, class_bindings) or annotation
+                        name: self._substitute_class_type_annotation(annotation, class_bindings)
+                        or annotation
                         for name, annotation in current.associated_types.items()
                     }
                 )
@@ -207,12 +228,16 @@ class _EngineTypesPart03:
                 base_name, _ = self._interface_constraint(interface_name)
                 interface = self._lookup_interface_by_name(base_name, module=class_def.module)
                 if interface is None:
-                    raise TypeFlowError(f"class '{class_def.name}' implements unknown interface '{interface_name}'")
+                    raise TypeFlowError(
+                        f"class '{class_def.name}' implements unknown interface '{interface_name}'"
+                    )
                 resolved_interface_name = self._qualified_interface_name(interface)
                 self._validate_interface_constraint_keys(interface_name, module=class_def.module)
                 associated_types = self._interface_associated_types(resolved_interface_name)
                 if associated_types:
-                    bindings = self._class_associated_bindings_for_interface(class_def, resolved_interface_name)
+                    bindings = self._class_associated_bindings_for_interface(
+                        class_def, resolved_interface_name
+                    )
                     missing = [
                         name
                         for name, default in associated_types.items()
@@ -228,11 +253,15 @@ class _EngineTypesPart03:
                         raise TypeFlowError(
                             f"class '{class_def.name}' does not implement method '{requirement.name}' from interface '{interface_name}'"
                         )
-                    if not self._signature_accepts_all_required_arities(implementation.params, requirement.params):
+                    if not self._signature_accepts_all_required_arities(
+                        implementation.params, requirement.params
+                    ):
                         raise TypeFlowError(
                             f"class '{class_def.name}' method '{requirement.name}' has incompatible arity for interface '{interface_name}'"
                         )
-                    self._validate_interface_method_signature(class_def, resolved_interface_name, requirement, implementation)
+                    self._validate_interface_method_signature(
+                        class_def, resolved_interface_name, requirement, implementation
+                    )
 
     def _validate_interface_method_signature(
         self,
@@ -245,7 +274,9 @@ class _EngineTypesPart03:
     ) -> None:
         base_interface_name, _ = self._interface_constraint(interface_name)
         class_bindings = self._class_type_param_bindings_for_surface(class_def, class_name)
-        for index, (required_param, implemented_param) in enumerate(zip(requirement.params, implementation.params)):
+        for index, (required_param, implemented_param) in enumerate(
+            zip(requirement.params, implementation.params)
+        ):
             required_annotation = self._resolve_annotation(
                 self._substitute_associated_annotation(
                     required_param.annotation,
@@ -264,7 +295,11 @@ class _EngineTypesPart03:
                 for interface in self._interface_mro(base_interface_name)
                 for name in (interface.name, self._qualified_interface_name(interface))
             }
-            if index == 0 and required_annotation in interface_self_types and self._class_name_matches(class_def, implemented_annotation):
+            if (
+                index == 0
+                and required_annotation in interface_self_types
+                and self._class_name_matches(class_def, implemented_annotation)
+            ):
                 continue
             if not self._annotation_assignable_to(required_annotation, implemented_annotation):
                 raise TypeFlowError(
@@ -282,13 +317,19 @@ class _EngineTypesPart03:
             self._substitute_class_type_annotation(implementation.return_annotation, class_bindings)
         )
         if required_return is None:
-            self._validate_interface_method_effects(class_def, interface_name, requirement, implementation)
+            self._validate_interface_method_effects(
+                class_def, interface_name, requirement, implementation
+            )
             return
-        if implemented_return is None or not self._annotation_assignable_to(implemented_return, required_return):
+        if implemented_return is None or not self._annotation_assignable_to(
+            implemented_return, required_return
+        ):
             raise TypeFlowError(
                 f"class '{class_def.name}' method '{requirement.name}' return type is incompatible with interface '{interface_name}'"
             )
-        self._validate_interface_method_effects(class_def, interface_name, requirement, implementation)
+        self._validate_interface_method_effects(
+            class_def, interface_name, requirement, implementation
+        )
 
     def _validate_interface_method_effects(
         self,
@@ -300,13 +341,17 @@ class _EngineTypesPart03:
         required_effects = requirement.declared_effects or EffectSet.empty()
         implemented_effects = implementation.declared_effects
         if implemented_effects is None:
-            implemented_effects = self._infer_method_effects(class_def, interface_name, implementation)
+            implemented_effects = self._infer_method_effects(
+                class_def, interface_name, implementation
+            )
         if not self._effect_subset(implemented_effects, required_effects):
             raise TypeFlowError(
                 f"class '{class_def.name}' method '{requirement.name}' effects are incompatible with interface '{interface_name}'"
             )
 
-    def _infer_method_effects(self, class_def: ClassDef, interface_name: str, method: FunctionDef) -> EffectSet:
+    def _infer_method_effects(
+        self, class_def: ClassDef, interface_name: str, method: FunctionDef
+    ) -> EffectSet:
         receiver = AbstractValue.of_type(
             class_def.name,
             object_ids=(f"effect:{class_def.name}:{method.name}:self",),
@@ -314,7 +359,9 @@ class _EngineTypesPart03:
         )
         args: list[AbstractValue] = []
         for param in method.params[1:]:
-            annotation = self._substitute_interface_method_annotation(param.annotation, interface_name, class_def)
+            annotation = self._substitute_interface_method_annotation(
+                param.annotation, interface_name, class_def
+            )
             resolved = self._resolve_annotation(annotation) or annotation
             if resolved is None or resolved == "unknown":
                 args.append(AbstractValue.unknown(origin=f"effect param {param.name}"))
@@ -351,7 +398,11 @@ class _EngineTypesPart03:
         base_name, _ = self._interface_constraint(interface_name)
         if self._lookup_interface_by_name(base_name, module=class_def.module) is not None:
             return self._substitute_associated_annotation(annotation, interface_name, class_def)
-        soft_interface = self._lookup_soft_interface_class_by_name(base_name, module=class_def.module)
+        soft_interface = self._lookup_soft_interface_class_by_name(
+            base_name, module=class_def.module
+        )
         if soft_interface is not None:
-            return self._substitute_soft_interface_annotation(annotation, soft_interface, class_def, interface_name)
+            return self._substitute_soft_interface_annotation(
+                annotation, soft_interface, class_def, interface_name
+            )
         return annotation

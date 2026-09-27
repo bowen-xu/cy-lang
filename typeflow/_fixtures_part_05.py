@@ -62,14 +62,18 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
     initial_env = _initial_env(spec.get("initial_env", {}))
     try:
         if "module" in spec:
-            result = engine.analyze_module(spec["module"], _stmts(spec.get("statements", ())), initial_env=initial_env)
+            result = engine.analyze_module(
+                spec["module"], _stmts(spec.get("statements", ())), initial_env=initial_env
+            )
         else:
             result = engine.analyze_cfg(_stmts(spec.get("statements", ())), initial_env=initial_env)
     except TypeFlowError as exc:
         if "error_contains" in spec:
             message = str(exc)
             if spec["error_contains"] not in message:
-                raise AssertionError(f"expected error containing {spec['error_contains']!r}, got {message!r}") from exc
+                raise AssertionError(
+                    f"expected error containing {spec['error_contains']!r}, got {message!r}"
+                ) from exc
             return FixtureOutcome(spec["name"], None, {}, (message,))
         raise
     if "error_contains" in spec:
@@ -90,7 +94,9 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
     for name, expected in spec.get("expect_unique_owned", {}).items():
         actual = bool(result.env.unique_owned_object_ids(name))
         if actual != bool(expected):
-            raise AssertionError(f"expected binding {name} unique ownership {expected!r}, got {actual!r}")
+            raise AssertionError(
+                f"expected binding {name} unique ownership {expected!r}, got {actual!r}"
+            )
     for name, expected in spec.get("expect_moved", {}).items():
         binding = result.env.lookup(name)
         actual = binding.moved if binding is not None else None
@@ -98,12 +104,19 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
             raise AssertionError(f"expected binding {name} moved {expected!r}, got {actual!r}")
     for expected in spec.get("expect_diagnostics_contains", ()):
         if not any(expected in diagnostic for diagnostic in result.diagnostics):
-            raise AssertionError(f"expected diagnostic containing {expected!r}, got {result.diagnostics!r}")
-    lowering_issues = tuple(f"{issue.subject}: {issue.message}" for issue in result.lowering_issues())
+            raise AssertionError(
+                f"expected diagnostic containing {expected!r}, got {result.diagnostics!r}"
+            )
+    lowering_issues = tuple(
+        f"{issue.subject}: {issue.message}" for issue in result.lowering_issues()
+    )
     for expected in spec.get("expect_lowering_issues_contains", ()):
         if not any(expected in issue for issue in lowering_issues):
-            raise AssertionError(f"expected lowering issue containing {expected!r}, got {lowering_issues!r}")
+            raise AssertionError(
+                f"expected lowering issue containing {expected!r}, got {lowering_issues!r}"
+            )
     return FixtureOutcome(spec["name"], result.return_type, bindings, tuple(result.diagnostics))
+
 
 def _function(item: dict[str, Any]) -> FunctionDef:
     params = tuple(_param(param) for param in item.get("params", ()))
@@ -117,14 +130,25 @@ def _function(item: dict[str, Any]) -> FunctionDef:
         type_params=tuple(item.get("type_params", ())),
         type_param_bounds=dict(item.get("type_param_bounds", {})),
         type_param_defaults=dict(item.get("type_param_defaults", {})),
-        generic_bindings={str(name): str(annotation) for name, annotation in item.get("generic_bindings", {}).items()},
+        generic_bindings={
+            str(name): str(annotation)
+            for name, annotation in item.get("generic_bindings", {}).items()
+        },
         declared_effects=_effects(item.get("effects"), param_names),
         external=bool(item.get("external", False)),
         declared_return_param=_optional_param_index(item.get("return_param"), param_names),
-        declared_return_param_contained=_optional_param_index(item.get("return_param_contained"), param_names),
-        declared_return_param_field=_return_param_field(item.get("return_param_field"), param_names),
-        declared_return_param_field_path=_return_param_field_path(item.get("return_param_field_path"), param_names),
-        declared_return_param_field_index=_return_param_field_index(item.get("return_param_field_index"), param_names),
+        declared_return_param_contained=_optional_param_index(
+            item.get("return_param_contained"), param_names
+        ),
+        declared_return_param_field=_return_param_field(
+            item.get("return_param_field"), param_names
+        ),
+        declared_return_param_field_path=_return_param_field_path(
+            item.get("return_param_field_path"), param_names
+        ),
+        declared_return_param_field_index=_return_param_field_index(
+            item.get("return_param_field_index"), param_names
+        ),
         declared_return_param_field_index_param=_return_param_field_index_param(
             item.get("return_param_field_index_param"), param_names
         ),
@@ -137,20 +161,30 @@ def _function(item: dict[str, Any]) -> FunctionDef:
         declared_return_param_contained_field=_return_param_field(
             item.get("return_param_contained_field"), param_names
         ),
-        declared_return_param_index=_return_param_index(item.get("return_param_index"), param_names),
+        declared_return_param_index=_return_param_index(
+            item.get("return_param_index"), param_names
+        ),
         declared_return_param_index_param=_return_param_index_param(
             item.get("return_param_index_param"), param_names
         ),
         declared_return_param_index_param_field=_return_param_index_param_field(
             item.get("return_param_index_param_field"), param_names
         ),
-        declared_return_param_index_field=_return_param_index_field(item.get("return_param_index_field"), param_names),
-        declared_return_deref_param=_optional_param_index(item.get("return_deref_param"), param_names),
-        declared_param_field_writes=_param_field_writes(item.get("param_field_writes", ()), param_names),
+        declared_return_param_index_field=_return_param_index_field(
+            item.get("return_param_index_field"), param_names
+        ),
+        declared_return_deref_param=_optional_param_index(
+            item.get("return_deref_param"), param_names
+        ),
+        declared_param_field_writes=_param_field_writes(
+            item.get("param_field_writes", ()), param_names
+        ),
         declared_maybe_param_field_writes=_param_field_writes(
             item.get("maybe_param_field_writes", ()), param_names
         ),
-        declared_param_index_writes=_param_index_writes(item.get("param_index_writes", ()), param_names),
+        declared_param_index_writes=_param_index_writes(
+            item.get("param_index_writes", ()), param_names
+        ),
         declared_maybe_param_index_writes=_param_index_writes(
             item.get("maybe_param_index_writes", ()), param_names
         ),
@@ -178,8 +212,12 @@ def _function(item: dict[str, Any]) -> FunctionDef:
         declared_maybe_param_contained_field_writes=_param_field_writes(
             item.get("maybe_param_contained_field_writes", ()), param_names
         ),
-        declared_param_field_deletes=_param_field_deletes(item.get("param_field_deletes", ()), param_names),
-        declared_param_index_deletes=_param_index_deletes(item.get("param_index_deletes", ()), param_names),
+        declared_param_field_deletes=_param_field_deletes(
+            item.get("param_field_deletes", ()), param_names
+        ),
+        declared_param_index_deletes=_param_index_deletes(
+            item.get("param_index_deletes", ()), param_names
+        ),
         declared_param_field_index_deletes=_param_field_index_deletes(
             item.get("param_field_index_deletes", ()), param_names
         ),
@@ -208,15 +246,22 @@ def _function(item: dict[str, Any]) -> FunctionDef:
             item.get("maybe_param_field_index_field_deletes", ()), param_names
         ),
         declared_return_field_writes=_return_field_writes(item.get("return_field_writes", {})),
-        declared_maybe_return_field_writes=_return_field_writes(item.get("maybe_return_field_writes", {})),
-        declared_global_writes={str(name): str(annotation) for name, annotation in item.get("global_writes", {}).items()},
+        declared_maybe_return_field_writes=_return_field_writes(
+            item.get("maybe_return_field_writes", {})
+        ),
+        declared_global_writes={
+            str(name): str(annotation) for name, annotation in item.get("global_writes", {}).items()
+        },
         declared_maybe_global_writes={
-            str(name): str(annotation) for name, annotation in item.get("maybe_global_writes", {}).items()
+            str(name): str(annotation)
+            for name, annotation in item.get("maybe_global_writes", {}).items()
         },
     )
 
+
 def _optional_int(item: Any) -> int | None:
     return None if item is None else int(item)
+
 
 def _module(item: dict[str, Any]) -> ModuleDef:
     return ModuleDef(
@@ -230,10 +275,13 @@ def _module(item: dict[str, Any]) -> ModuleDef:
         import_wildcards=tuple(item.get("import_wildcards", ())),
     )
 
+
 def _class(item: dict[str, Any]) -> ClassDef:
     return ClassDef(
         name=item["name"],
-        fields=tuple(FieldDef(field["name"], field["annotation"]) for field in item.get("fields", ())),
+        fields=tuple(
+            FieldDef(field["name"], field["annotation"]) for field in item.get("fields", ())
+        ),
         methods=tuple(_function(method) for method in item.get("methods", ())),
         bases=tuple(item.get("bases", ())),
         implements=tuple(item.get("implements", ())),
@@ -243,6 +291,7 @@ def _class(item: dict[str, Any]) -> ClassDef:
         type_param_bounds=dict(item.get("type_param_bounds", {})),
         module=item.get("module"),
     )
+
 
 def _interface(item: dict[str, Any]) -> InterfaceDef:
     return InterfaceDef(

@@ -34,12 +34,20 @@ class _EngineTypesPart08:
             and actual_type.args
             and len(actual_type.args) == len(expected_type.args)
         ):
-            return self._type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
+            return self._type_args_equivalent_for_invariant_storage(
+                actual_type.args, expected_type.args
+            )
         if self._types_have_equivalent_class_identity(actual_type, expected_type):
             return True
-        if str(expected_type) == "ExceptionRecord" and self._class_is_subclass(str(actual_type), "BaseException"):
+        if str(expected_type) == "ExceptionRecord" and self._class_is_subclass(
+            str(actual_type), "BaseException"
+        ):
             return True
-        if actual_type == parse_type("NoneType") and expected_type.kind in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF}:
+        if actual_type == parse_type("NoneType") and expected_type.kind in {
+            TypeKind.REF,
+            TypeKind.VREF,
+            TypeKind.UREF,
+        }:
             return True
         if expected_type.kind == TypeKind.UREF and not expected_type.args:
             return actual_type.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
@@ -75,11 +83,20 @@ class _EngineTypesPart08:
             )
         if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
             return self._type_object_assignable_to(actual_type, expected_type)
-        if actual_type.kind == TypeKind.ARRAY and expected_type.kind == TypeKind.ARRAY and expected_type.name not in {None, "..."} and actual_type.name != expected_type.name:
+        if (
+            actual_type.kind == TypeKind.ARRAY
+            and expected_type.kind == TypeKind.ARRAY
+            and expected_type.name not in {None, "..."}
+            and actual_type.name != expected_type.name
+        ):
             return False
         if actual_type.kind == TypeKind.CALLABLE and expected_type.kind == TypeKind.CALLABLE:
             return self._callable_assignable_to(actual_type, expected_type)
-        if actual_type.kind == expected_type.kind and actual_type.args and len(actual_type.args) == len(expected_type.args):
+        if (
+            actual_type.kind == expected_type.kind
+            and actual_type.args
+            and len(actual_type.args) == len(expected_type.args)
+        ):
             return self._generic_type_args_assignable(
                 actual_type,
                 expected_type,
@@ -94,14 +111,18 @@ class _EngineTypesPart08:
             if (
                 actual_class is not None
                 and self._is_soft_interface_class(expected_class)
-                and self._class_satisfies_soft_interface(actual_class, expected_class, expected_name, {})
+                and self._class_satisfies_soft_interface(
+                    actual_class, expected_class, expected_name, {}
+                )
             ):
                 return True
         interface_name, _ = self._interface_constraint(expected_name)
         if self._lookup_interface_by_name(interface_name) is not None:
             self._validate_interface_constraint_keys(expected_name)
             class_def = self._lookup_class_by_name(str(actual_type))
-            if class_def is not None and self._class_satisfies_interface(class_def, expected_name, class_name=str(actual_type)):
+            if class_def is not None and self._class_satisfies_interface(
+                class_def, expected_name, class_name=str(actual_type)
+            ):
                 return True
             return str(actual_type) == expected_name
         return False
@@ -118,16 +139,22 @@ class _EngineTypesPart08:
         if (
             actual_target.kind == TypeKind.CLASS
             and expected_target.kind == TypeKind.CLASS
-            and self._lookup_class_by_name(str(actual_target)) is self._lookup_class_by_name(str(expected_target))
+            and self._lookup_class_by_name(str(actual_target))
+            is self._lookup_class_by_name(str(expected_target))
         ):
             return True
         expected_name = str(expected_target)
-        if expected_target.kind == TypeKind.CLASS and self._lookup_class_by_name(expected_name) is not None:
+        if (
+            expected_target.kind == TypeKind.CLASS
+            and self._lookup_class_by_name(expected_name) is not None
+        ):
             return self._type_assignable_to(actual_target, expected_target)
         interface_name, _ = self._interface_constraint(expected_name)
         if self._lookup_interface_by_name(interface_name) is not None:
             class_def = self._lookup_class_by_name(str(actual_target))
-            if class_def is not None and self._class_satisfies_interface(class_def, expected_name, class_name=str(actual_target)):
+            if class_def is not None and self._class_satisfies_interface(
+                class_def, expected_name, class_name=str(actual_target)
+            ):
                 return True
             return str(actual_target) == expected_name
         return False
@@ -157,13 +184,17 @@ class _EngineTypesPart08:
         ]
         return "__".join((base, *parts))
 
-    def _types_have_equivalent_class_identity(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+    def _types_have_equivalent_class_identity(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool:
         identity_kinds = {TypeKind.CLASS, TypeKind.TYPE_OBJECT}
         if actual_type.kind not in identity_kinds or expected_type.kind not in identity_kinds:
             return False
         if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
             if actual_type.args and expected_type.args:
-                return self._types_have_equivalent_class_identity(actual_type.args[0], expected_type.args[0])
+                return self._types_have_equivalent_class_identity(
+                    actual_type.args[0], expected_type.args[0]
+                )
             return False
         if actual_type.kind == TypeKind.CLASS and expected_type.kind == TypeKind.CLASS:
             actual_class = self._lookup_class_by_name(str(actual_type))
@@ -175,13 +206,14 @@ class _EngineTypesPart08:
                     return True
                 if not self._class_type_name_has_explicit_args(str(actual_type), actual_class):
                     return False
-                return (
-                    self._class_type_surface_name(str(actual_type), actual_class)
-                    == self._class_type_surface_name(str(expected_type), expected_class)
-                )
+                return self._class_type_surface_name(
+                    str(actual_type), actual_class
+                ) == self._class_type_surface_name(str(expected_type), expected_class)
         return self._type_identity_key(actual_type) == self._type_identity_key(expected_type)
 
-    def _validate_interface_constraint_keys(self, interface_ref: str, module: str | None = None) -> None:
+    def _validate_interface_constraint_keys(
+        self, interface_ref: str, module: str | None = None
+    ) -> None:
         interface_name, bindings = self._interface_constraint(interface_ref)
         interface = self._lookup_interface_by_name(interface_name, module=module)
         if interface is None or not bindings:
@@ -216,8 +248,12 @@ class _EngineTypesPart08:
             TypeKind.SET,
             TypeKind.ARRAY,
         }
-        if allow_storage_container_variance and actual_type.kind in storage_checked_container_kinds and any(
-            type_key_contains_storage_sum(expected_arg) for expected_arg in expected_type.args
+        if (
+            allow_storage_container_variance
+            and actual_type.kind in storage_checked_container_kinds
+            and any(
+                type_key_contains_storage_sum(expected_arg) for expected_arg in expected_type.args
+            )
         ):
             return all(
                 self._type_assignable_to(
@@ -225,10 +261,14 @@ class _EngineTypesPart08:
                     expected_arg,
                     allow_storage_container_variance=allow_storage_container_variance,
                 )
-                for actual_arg, expected_arg in zip(actual_type.args, expected_type.args, strict=True)
+                for actual_arg, expected_arg in zip(
+                    actual_type.args, expected_type.args, strict=True
+                )
             )
         if actual_type.kind in invariant_kinds:
-            return self._type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
+            return self._type_args_equivalent_for_invariant_storage(
+                actual_type.args, expected_type.args
+            )
         return all(
             self._type_assignable_to(
                 actual_arg,
@@ -248,7 +288,9 @@ class _EngineTypesPart08:
             for actual_arg, expected_arg in zip(actual_args, expected_args, strict=True)
         )
 
-    def _type_equivalent_for_invariant_storage(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+    def _type_equivalent_for_invariant_storage(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool:
         if actual_type == expected_type:
             return True
         if self._types_have_equivalent_class_identity(actual_type, expected_type):
@@ -258,7 +300,9 @@ class _EngineTypesPart08:
             and actual_type.args
             and len(actual_type.args) == len(expected_type.args)
         ):
-            return self._type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
+            return self._type_args_equivalent_for_invariant_storage(
+                actual_type.args, expected_type.args
+            )
         return False
 
     def _callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
@@ -266,7 +310,9 @@ class _EngineTypesPart08:
         expected_type = self._resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
             return False
-        if type_key_contains(actual_type, lambda item: self._callable_generic_name(item) is not None):
+        if type_key_contains(
+            actual_type, lambda item: self._callable_generic_name(item) is not None
+        ):
             return self._generic_callable_assignable_to(actual_type, expected_type)
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
@@ -277,40 +323,53 @@ class _EngineTypesPart08:
             return False
         if not self._type_assignable_to(actual_type.args[-1], expected_type.args[-1]):
             return False
-        return self._effect_subset(self._callable_effects(actual_type), self._callable_effects(expected_type))
+        return self._effect_subset(
+            self._callable_effects(actual_type), self._callable_effects(expected_type)
+        )
 
     def _generic_callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
         bindings: dict[str, TypeSet] = {}
         for actual_param, expected_param in zip(actual_params, expected_params, strict=True):
-            if not self._bind_callable_generic_member(actual_param, expected_param, bindings, invariant_context=False):
+            if not self._bind_callable_generic_member(
+                actual_param, expected_param, bindings, invariant_context=False
+            ):
                 return False
         actual_return = actual_type.args[-1]
-        if type_key_contains(actual_return, lambda item: self._callable_generic_name(item) is not None):
-            expected_return = TypeSet.from_iterable(type_members_from_storage_type(expected_type.args[-1]))
+        if type_key_contains(
+            actual_return, lambda item: self._callable_generic_name(item) is not None
+        ):
+            expected_return = TypeSet.from_iterable(
+                type_members_from_storage_type(expected_type.args[-1])
+            )
             if not self._bind_callable_generic_annotation(actual_return, expected_return, bindings):
                 return False
         storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
         instantiated_params = tuple(
-            self._substitute_callable_type_key(param, storage_bindings)
-            for param in actual_params
+            self._substitute_callable_type_key(param, storage_bindings) for param in actual_params
         )
         instantiated_return = self._substitute_callable_type_key(actual_return, storage_bindings)
         if not all(
             self._type_assignable_to(expected_param, instantiated_param)
-            for instantiated_param, expected_param in zip(instantiated_params, expected_params, strict=True)
+            for instantiated_param, expected_param in zip(
+                instantiated_params, expected_params, strict=True
+            )
         ):
             return False
         if not self._type_assignable_to(instantiated_return, expected_type.args[-1]):
             return False
-        return self._effect_subset(self._callable_effects(actual_type), self._callable_effects(expected_type))
+        return self._effect_subset(
+            self._callable_effects(actual_type), self._callable_effects(expected_type)
+        )
 
     def _narrow_type_set_to_annotation(self, actual: TypeSet, expected: str) -> TypeSet:
         if actual.is_bottom:
             return TypeSet.bottom()
         if actual.is_top:
-            return self._expand_target_type_set(TypeSet.from_iterable(self._annotation_members(expected)))
+            return self._expand_target_type_set(
+                TypeSet.from_iterable(self._annotation_members(expected))
+            )
         expected_storage = parse_type(self._resolve_annotation_storage(expected))
         kept = [
             member
@@ -333,7 +392,9 @@ class _EngineTypesPart08:
                     for class_def in self._class_defs()
                     if self._class_implements(class_def, str(member))
                 ]
-                expanded = expanded.join(TypeSet.from_iterable(implementors), max_members=self.max_variant_members)
+                expanded = expanded.join(
+                    TypeSet.from_iterable(implementors), max_members=self.max_variant_members
+                )
                 continue
             if self._lookup_class_by_name(str(member)) is not None:
                 subclasses = [
@@ -341,5 +402,7 @@ class _EngineTypesPart08:
                     for class_def in self._class_defs()
                     if self._class_is_subclass(class_def.name, str(member))
                 ]
-                expanded = expanded.join(TypeSet.from_iterable(subclasses), max_members=self.max_variant_members)
+                expanded = expanded.join(
+                    TypeSet.from_iterable(subclasses), max_members=self.max_variant_members
+                )
         return expanded

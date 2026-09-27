@@ -32,23 +32,33 @@ from typeflow.types import (
 class _EngineRefinementPart05:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 
-    def _refine_bool_subject_condition(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_bool_subject_condition(
+        self, expr: Expr, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         bool_set = TypeSet.of("bool")
         if isinstance(expr, Deref):
             ref_value = self.infer_expr(expr.ref, env)
             current = self._deref_value(ref_value, env)
             if current.type_set != bool_set:
                 return None
-            true_env = self._refine_deref_access_env(expr, ref_value, current, bool_set, env, "bool deref true", const_value=True)
-            false_env = self._refine_deref_access_env(expr, ref_value, current, bool_set, env, "bool deref false", const_value=False)
+            true_env = self._refine_deref_access_env(
+                expr, ref_value, current, bool_set, env, "bool deref true", const_value=True
+            )
+            false_env = self._refine_deref_access_env(
+                expr, ref_value, current, bool_set, env, "bool deref false", const_value=False
+            )
             return true_env, false_env
         if isinstance(expr, FieldAccess):
             receiver = self.infer_expr(expr.receiver, env)
             current = self._field_access_with_value(expr, receiver, env)
             if current.type_set != bool_set:
                 return None
-            true_env = self._refine_field_access_env(expr, receiver, current, bool_set, env, "bool field true", const_value=True)
-            false_env = self._refine_field_access_env(expr, receiver, current, bool_set, env, "bool field false", const_value=False)
+            true_env = self._refine_field_access_env(
+                expr, receiver, current, bool_set, env, "bool field true", const_value=True
+            )
+            false_env = self._refine_field_access_env(
+                expr, receiver, current, bool_set, env, "bool field false", const_value=False
+            )
             return true_env, false_env
         if isinstance(expr, IndexAccess):
             receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
@@ -90,21 +100,29 @@ class _EngineRefinementPart05:
         false_env = self._refine_binding(env, binding, bool_set, "bool false", const_value=False)
         return true_env, false_env
 
-    def _refine_bool_call_condition(self, expr: Call, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_bool_call_condition(
+        self, expr: Call, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
             return None
         return self._refine_bool_subject_condition(expr.args[0], env)
 
-    def _refine_membership_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_membership_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         expected = self._membership_expected_item_type_set(self.infer_expr(expr.right, env))
         if expected is None:
             return None
-        membership_true_env = self._refine_membership_item_expr(expr.left, expected, env, "membership")
+        membership_true_env = self._refine_membership_item_expr(
+            expr.left, expected, env, "membership"
+        )
         if membership_true_env is None:
             return None
         return (membership_true_env, env) if expr.op == "in" else (env, membership_true_env)
 
-    def _refine_contains_method_condition(self, expr: MethodCall, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_contains_method_condition(
+        self, expr: MethodCall, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
             return None
         receiver = self.infer_expr(expr.receiver, env)
@@ -127,12 +145,16 @@ class _EngineRefinementPart05:
             ref_value = self.infer_expr(item.ref, env)
             current = self._deref_value(ref_value, env)
             true_set = self._membership_refined_item_type_set(current, expected)
-            return self._refine_deref_access_env(item, ref_value, current, true_set, env, f"{origin} deref true")
+            return self._refine_deref_access_env(
+                item, ref_value, current, true_set, env, f"{origin} deref true"
+            )
         elif isinstance(item, FieldAccess):
             receiver = self.infer_expr(item.receiver, env)
             current = self._field_access_with_value(item, receiver, env)
             true_set = self._membership_refined_item_type_set(current, expected)
-            return self._refine_field_access_env(item, receiver, current, true_set, env, f"{origin} field true")
+            return self._refine_field_access_env(
+                item, receiver, current, true_set, env, f"{origin} field true"
+            )
         elif isinstance(item, IndexAccess):
             receiver_expr, receiver = self._index_refinement_receiver(item.receiver, env)
             if receiver_expr is None or receiver is None:
@@ -157,7 +179,9 @@ class _EngineRefinementPart05:
             return self._refine_binding(env, binding, true_set, f"{origin} true {item.name}")
         return None
 
-    def _refine_typeof_membership_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_typeof_membership_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         subject = self._type_reflection_subject_expr(expr.left)
         if subject is None:
             return None
@@ -172,7 +196,9 @@ class _EngineRefinementPart05:
             exact_target_set=True,
         )
 
-    def _refine_typeof_contains_method_condition(self, expr: MethodCall, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_typeof_contains_method_condition(
+        self, expr: MethodCall, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
             return None
         subject = self._type_reflection_subject_expr(expr.args[0])
@@ -181,7 +207,9 @@ class _EngineRefinementPart05:
         target = self._membership_type_object_target_type_set(self.infer_expr(expr.receiver, env))
         if target is None:
             return None
-        return self._refine_typeof_subject_condition(subject, target, env, "==", exact_target_set=True)
+        return self._refine_typeof_subject_condition(
+            subject, target, env, "==", exact_target_set=True
+        )
 
     def _membership_type_object_target_type_set(self, container: AbstractValue) -> TypeSet | None:
         expected = self._membership_expected_item_type_set(container)
@@ -213,27 +241,39 @@ class _EngineRefinementPart05:
                 true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
         return true_set
 
-    def _refine_issubclass_call_condition(self, expr: Call, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_issubclass_call_condition(
+        self, expr: Call, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
             return None
         subject, expected_expr = expr.args
         expected_value = self.infer_expr(expected_expr, env)
-        expected = self._type_object_target_type_set(expected_value, "issubclass", allow_container=True)
+        expected = self._type_object_target_type_set(
+            expected_value, "issubclass", allow_container=True
+        )
         if expected is None:
             return env, env
         if isinstance(subject, Deref):
             ref_value = self.infer_expr(subject.ref, env)
             current = self._deref_value(ref_value, env)
             true_set, false_set = self._issubclass_refined_type_object_sets(current, expected)
-            true_env = self._refine_deref_access_env(subject, ref_value, current, true_set, env, "issubclass deref true")
-            false_env = self._refine_deref_access_env(subject, ref_value, current, false_set, env, "issubclass deref false")
+            true_env = self._refine_deref_access_env(
+                subject, ref_value, current, true_set, env, "issubclass deref true"
+            )
+            false_env = self._refine_deref_access_env(
+                subject, ref_value, current, false_set, env, "issubclass deref false"
+            )
             return true_env, false_env
         if isinstance(subject, FieldAccess):
             receiver = self.infer_expr(subject.receiver, env)
             current = self._field_access_with_value(subject, receiver, env)
             true_set, false_set = self._issubclass_refined_type_object_sets(current, expected)
-            true_env = self._refine_field_access_env(subject, receiver, current, true_set, env, "issubclass field true")
-            false_env = self._refine_field_access_env(subject, receiver, current, false_set, env, "issubclass field false")
+            true_env = self._refine_field_access_env(
+                subject, receiver, current, true_set, env, "issubclass field true"
+            )
+            false_env = self._refine_field_access_env(
+                subject, receiver, current, false_set, env, "issubclass field false"
+            )
             return true_env, false_env
         if isinstance(subject, IndexAccess):
             receiver_expr, receiver = self._index_refinement_receiver(subject.receiver, env)
@@ -242,8 +282,12 @@ class _EngineRefinementPart05:
             index = self.infer_expr(subject.index, env)
             current = self._index_access_with_values(subject, receiver, index)
             true_set, false_set = self._issubclass_refined_type_object_sets(current, expected)
-            true_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, true_set, env, "issubclass index true")
-            false_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, false_set, env, "issubclass index false")
+            true_env = self._refine_static_index_access_env(
+                receiver_expr, receiver, index, current, true_set, env, "issubclass index true"
+            )
+            false_env = self._refine_static_index_access_env(
+                receiver_expr, receiver, index, current, false_set, env, "issubclass index false"
+            )
             return true_env, false_env
         if not isinstance(subject, Name):
             return None
@@ -255,14 +299,18 @@ class _EngineRefinementPart05:
         false_env = self._refine_binding(env, binding, false_set, "issubclass false")
         return true_env, false_env
 
-    def _refine_type_object_identity_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_type_object_identity_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         subject: Expr | None = None
         target = self._static_type_object_identity_target(expr.right, env)
         if target is not None and isinstance(expr.left, (Name, IndexAccess, FieldAccess, Deref)):
             subject = expr.left
         else:
             target = self._static_type_object_identity_target(expr.left, env)
-            if target is not None and isinstance(expr.right, (Name, IndexAccess, FieldAccess, Deref)):
+            if target is not None and isinstance(
+                expr.right, (Name, IndexAccess, FieldAccess, Deref)
+            ):
                 subject = expr.right
         if subject is None or target is None:
             return None
@@ -270,7 +318,9 @@ class _EngineRefinementPart05:
             receiver = self.infer_expr(subject.receiver, env)
             current = self._field_access_with_value(subject, receiver, env)
             equal_set, not_equal_set = self._type_object_identity_refined_type_sets(current, target)
-            equal_env = self._refine_field_access_env(subject, receiver, current, equal_set, env, "type object identity field true")
+            equal_env = self._refine_field_access_env(
+                subject, receiver, current, equal_set, env, "type object identity field true"
+            )
             not_equal_env = self._refine_field_access_env(
                 subject,
                 receiver,
@@ -308,7 +358,9 @@ class _EngineRefinementPart05:
             ref_value = self.infer_expr(subject.ref, env)
             current = self._deref_value(ref_value, env)
             equal_set, not_equal_set = self._type_object_identity_refined_type_sets(current, target)
-            equal_env = self._refine_deref_access_env(subject, ref_value, current, equal_set, env, "type object identity deref true")
+            equal_env = self._refine_deref_access_env(
+                subject, ref_value, current, equal_set, env, "type object identity deref true"
+            )
             not_equal_env = self._refine_deref_access_env(
                 subject,
                 ref_value,
@@ -321,9 +373,15 @@ class _EngineRefinementPart05:
             binding = env.lookup(subject.name)
             if binding is None or not binding.initialized:
                 raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-            equal_set, not_equal_set = self._type_object_identity_refined_type_sets(binding.value, target)
-            equal_env = self._refine_binding(env, binding, equal_set, f"type object identity true {subject.name}")
-            not_equal_env = self._refine_binding(env, binding, not_equal_set, f"type object identity false {subject.name}")
+            equal_set, not_equal_set = self._type_object_identity_refined_type_sets(
+                binding.value, target
+            )
+            equal_env = self._refine_binding(
+                env, binding, equal_set, f"type object identity true {subject.name}"
+            )
+            not_equal_env = self._refine_binding(
+                env, binding, not_equal_set, f"type object identity false {subject.name}"
+            )
         return (equal_env, not_equal_env) if expr.op == "is" else (not_equal_env, equal_env)
 
     def _static_type_object_identity_target(self, expr: Expr, env: TypeEnv) -> TypeSet | None:
@@ -335,7 +393,9 @@ class _EngineRefinementPart05:
             return target
         return None
 
-    def _type_object_identity_refined_type_sets(self, value: AbstractValue, target: TypeSet) -> tuple[TypeSet, TypeSet]:
+    def _type_object_identity_refined_type_sets(
+        self, value: AbstractValue, target: TypeSet
+    ) -> tuple[TypeSet, TypeSet]:
         if value.type_set.is_top:
             return value.type_set, value.type_set
         if value.type_set.is_bottom:
@@ -352,14 +412,24 @@ class _EngineRefinementPart05:
             if not members:
                 members = (storage_member,)
             for member in members:
-                if member.kind == TypeKind.TYPE_OBJECT and member.args and any(
-                    self._type_object_target_identity_matches(member.args[0], target_member)
-                    for target_member in target.members
+                if (
+                    member.kind == TypeKind.TYPE_OBJECT
+                    and member.args
+                    and any(
+                        self._type_object_target_identity_matches(member.args[0], target_member)
+                        for target_member in target.members
+                    )
                 ):
-                    equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                    equal_set = equal_set.join(
+                        TypeSet.of(member), max_members=self.max_variant_members
+                    )
                 else:
-                    not_equal_set = not_equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                    not_equal_set = not_equal_set.join(
+                        TypeSet.of(member), max_members=self.max_variant_members
+                    )
         return equal_set, not_equal_set
 
     def _type_object_target_identity_matches(self, actual: TypeKey, expected: TypeKey) -> bool:
-        return self._types_have_equivalent_class_identity(actual, expected) or self._type_identity_key(actual) == self._type_identity_key(expected)
+        return self._types_have_equivalent_class_identity(
+            actual, expected
+        ) or self._type_identity_key(actual) == self._type_identity_key(expected)

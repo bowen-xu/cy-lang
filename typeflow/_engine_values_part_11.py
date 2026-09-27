@@ -48,7 +48,8 @@ class _EngineValuesPart11:
             if member.kind == TypeKind.VREF and member.args:
                 target_set = self._vref_runtime_target_type_set(value, env)
                 reflected = reflected.join(
-                    target_set or TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                    target_set
+                    or TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
                     max_members=self.max_variant_members,
                 )
                 continue
@@ -72,22 +73,32 @@ class _EngineValuesPart11:
                 reflected = reflected.join(TypeSet.of(member), max_members=self.max_variant_members)
                 continue
             if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
-                reflected = reflected.join(TypeSet.of(member.args[0]), max_members=self.max_variant_members)
+                reflected = reflected.join(
+                    TypeSet.of(member.args[0]), max_members=self.max_variant_members
+                )
                 continue
             if member.kind == TypeKind.VREF and member.args:
                 target_set = self._vref_runtime_target_type_set(value, env)
-                reflected = reflected.join(target_set or TypeSet.of(member.args[0]), max_members=self.max_variant_members)
+                reflected = reflected.join(
+                    target_set or TypeSet.of(member.args[0]), max_members=self.max_variant_members
+                )
                 continue
             reflected = reflected.join(TypeSet.of(member), max_members=self.max_variant_members)
         if reflected.is_top:
             return AbstractValue.unknown(origin="type(...)")
-        type_objects = tuple(TypeKey(TypeKind.TYPE_OBJECT, args=(member,)) for member in reflected.members)
-        result = AbstractValue.from_type_set(TypeSet.from_iterable(type_objects), origin="type(...)")
+        type_objects = tuple(
+            TypeKey(TypeKind.TYPE_OBJECT, args=(member,)) for member in reflected.members
+        )
+        result = AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_objects), origin="type(...)"
+        )
         if len(type_objects) == 1:
             return replace(result, const_value=str(type_objects[0].args[0]))
         return result
 
-    def _vref_runtime_target_type_set(self, value: AbstractValue, env: TypeEnv | None) -> TypeSet | None:
+    def _vref_runtime_target_type_set(
+        self, value: AbstractValue, env: TypeEnv | None
+    ) -> TypeSet | None:
         if env is None or not value.ref_targets:
             return None
         result = TypeSet.bottom()
@@ -118,16 +129,22 @@ class _EngineValuesPart11:
             return AbstractValue.of_type("bool", const_value=True, origin="isinstance")
         return AbstractValue.of_type("bool", origin="isinstance")
 
-    def _infer_isinstance_expr(self, expr: IsInstance, value: AbstractValue, env: TypeEnv) -> AbstractValue:
+    def _infer_isinstance_expr(
+        self, expr: IsInstance, value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue:
         target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
         target = self._expand_target_type_set(target)
         if target.is_bottom:
             return AbstractValue.bottom()
         true_set, false_set = self._isinstance_refined_type_sets(value, target, env)
         if true_set.is_bottom:
-            return AbstractValue.of_type("bool", const_value=False, origin=f"isinstance({expr.type_name})")
+            return AbstractValue.of_type(
+                "bool", const_value=False, origin=f"isinstance({expr.type_name})"
+            )
         if false_set.is_bottom:
-            return AbstractValue.of_type("bool", const_value=True, origin=f"isinstance({expr.type_name})")
+            return AbstractValue.of_type(
+                "bool", const_value=True, origin=f"isinstance({expr.type_name})"
+            )
         return AbstractValue.of_type("bool", origin=f"isinstance({expr.type_name})")
 
     def _isinstance_target_type_set(self, type_arg: AbstractValue) -> TypeSet | None:
@@ -160,7 +177,9 @@ class _EngineValuesPart11:
             )
         return TypeSet.from_iterable(member.args[0] for member in type_arg.type_set.members)
 
-    def _static_type_object_container_target_type_set(self, container: AbstractValue) -> TypeSet | None:
+    def _static_type_object_container_target_type_set(
+        self, container: AbstractValue
+    ) -> TypeSet | None:
         entries = self._static_classinfo_container_entries(container)
         if entries is None:
             return None
@@ -172,7 +191,9 @@ class _EngineValuesPart11:
             target = target.join(entry_target, max_members=self.max_variant_members)
         return target
 
-    def _static_classinfo_container_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_classinfo_container_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
@@ -188,7 +209,9 @@ class _EngineValuesPart11:
                 if len(runtime_const) > self.max_static_iter_entries:
                     return None
                 return tuple(
-                    AbstractValue.of_type(str(arg_type), const_value=item, origin="tuple classinfo item")
+                    AbstractValue.of_type(
+                        str(arg_type), const_value=item, origin="tuple classinfo item"
+                    )
                     for arg_type, item in zip(typ.args, runtime_const, strict=True)
                 )
         return None
@@ -203,7 +226,10 @@ class _EngineValuesPart11:
         if actual.is_bottom or expected.is_bottom:
             return AbstractValue.bottom()
         states = tuple(
-            any(self._static_subclass_relation(actual_type, expected_type) for expected_type in expected.members)
+            any(
+                self._static_subclass_relation(actual_type, expected_type)
+                for expected_type in expected.members
+            )
             for actual_type in actual.members
         )
         if all(states):
@@ -212,7 +238,9 @@ class _EngineValuesPart11:
             return AbstractValue.of_type("bool", const_value=False, origin="issubclass")
         return AbstractValue.of_type("bool", origin="issubclass")
 
-    def _issubclass_refined_type_object_sets(self, value: AbstractValue, expected: TypeSet) -> tuple[TypeSet, TypeSet]:
+    def _issubclass_refined_type_object_sets(
+        self, value: AbstractValue, expected: TypeSet
+    ) -> tuple[TypeSet, TypeSet]:
         if value.type_set.is_top:
             return value.type_set, value.type_set
         if value.type_set.is_bottom or expected.is_bottom:
@@ -231,7 +259,10 @@ class _EngineValuesPart11:
             )
         for member in value.type_set.members:
             actual_type = member.args[0]
-            if any(self._static_subclass_relation(actual_type, expected_type) for expected_type in expected.members):
+            if any(
+                self._static_subclass_relation(actual_type, expected_type)
+                for expected_type in expected.members
+            ):
                 true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
             else:
                 false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
@@ -250,11 +281,15 @@ class _EngineValuesPart11:
             return True
         actual_class = self._lookup_class_by_name(str(actual_type))
         if actual_class is not None:
-            if self._class_satisfies_interface(actual_class, str(expected_type), class_name=str(actual_type)):
+            if self._class_satisfies_interface(
+                actual_class, str(expected_type), class_name=str(actual_type)
+            ):
                 return True
             expected_class = self._lookup_class_by_name(str(expected_type))
             if expected_class is not None and self._is_soft_interface_class(expected_class):
-                return self._class_satisfies_soft_interface(actual_class, expected_class, str(expected_type), {})
+                return self._class_satisfies_soft_interface(
+                    actual_class, expected_class, str(expected_type), {}
+                )
         return False
 
     def _infer_callable_builtin_call(self, args: list[AbstractValue]) -> AbstractValue:
@@ -265,7 +300,9 @@ class _EngineValuesPart11:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="callable")
-        states = tuple(self._type_member_callable_state(member) for member in value.type_set.members)
+        states = tuple(
+            self._type_member_callable_state(member) for member in value.type_set.members
+        )
         if all(state is True for state in states):
             return AbstractValue.of_type("bool", const_value=True, origin="callable")
         if all(state is False for state in states):
@@ -286,12 +323,20 @@ class _EngineValuesPart11:
             for member in members:
                 state = self._type_member_callable_state(member)
                 if state is True:
-                    true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                    true_set = true_set.join(
+                        TypeSet.of(member), max_members=self.max_variant_members
+                    )
                 elif state is False:
-                    false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                    false_set = false_set.join(
+                        TypeSet.of(member), max_members=self.max_variant_members
+                    )
                 else:
-                    true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-                    false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                    true_set = true_set.join(
+                        TypeSet.of(member), max_members=self.max_variant_members
+                    )
+                    false_set = false_set.join(
+                        TypeSet.of(member), max_members=self.max_variant_members
+                    )
         return true_set, false_set
 
     def _type_member_callable_state(self, typ: TypeKey) -> bool | None:
@@ -306,7 +351,9 @@ class _EngineValuesPart11:
             return False
         return None
 
-    def _infer_hash_call(self, args: list[AbstractValue], env: TypeEnv | None = None) -> AbstractValue:
+    def _infer_hash_call(
+        self, args: list[AbstractValue], env: TypeEnv | None = None
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError("hash(...) expects 1 argument")
         value = args[0]
@@ -319,14 +366,21 @@ class _EngineValuesPart11:
         for member in value.type_set.members:
             if member.kind == TypeKind.CLASS:
                 result = result.join(
-                    self._infer_class_hash_call(value.with_type_set(TypeSet.of(member), origin="hash receiver"), member, env),
+                    self._infer_class_hash_call(
+                        value.with_type_set(TypeSet.of(member), origin="hash receiver"), member, env
+                    ),
                     max_members=self.max_variant_members,
                 )
             else:
-                result = result.join(AbstractValue.of_type("int64", origin="hash"), max_members=self.max_variant_members)
+                result = result.join(
+                    AbstractValue.of_type("int64", origin="hash"),
+                    max_members=self.max_variant_members,
+                )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _infer_class_hash_call(self, receiver: AbstractValue, receiver_type: TypeKey, env: TypeEnv | None) -> AbstractValue:
+    def _infer_class_hash_call(
+        self, receiver: AbstractValue, receiver_type: TypeKey, env: TypeEnv | None
+    ) -> AbstractValue:
         class_def = self._lookup_class_by_name(str(receiver_type))
         if class_def is None:
             return AbstractValue.of_type("int64", origin="hash")
@@ -343,11 +397,15 @@ class _EngineValuesPart11:
                     f"hash(...) method '__hash__' must return int64, got {value.type_set.to_storage_type()}"
                 )
             result = result.join(
-                self._coerce_value_for_declared_storage("int64", value).with_type_set(TypeSet.of("int64"), origin="hash"),
+                self._coerce_value_for_declared_storage("int64", value).with_type_set(
+                    TypeSet.of("int64"), origin="hash"
+                ),
                 max_members=self.max_variant_members,
             )
         if not matched:
-            raise TypeFlowError(f"class {class_def.name} used as hash argument must define __hash__(self) -> int64")
+            raise TypeFlowError(
+                f"class {class_def.name} used as hash argument must define __hash__(self) -> int64"
+            )
         return result
 
     def _has_attr_value(self, value: AbstractValue, attr_name: str) -> AbstractValue:
@@ -355,23 +413,34 @@ class _EngineValuesPart11:
             return AbstractValue.of_type("bool", origin=f"hasattr({attr_name})")
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
-        states = tuple(self._type_has_attr_state(member, attr_name) for member in self._runtime_storage_candidate_members(value.type_set))
+        states = tuple(
+            self._type_has_attr_state(member, attr_name)
+            for member in self._runtime_storage_candidate_members(value.type_set)
+        )
         if all(state is True for state in states):
             return AbstractValue.of_type("bool", const_value=True, origin=f"hasattr({attr_name})")
         if all(state is False for state in states):
             return AbstractValue.of_type("bool", const_value=False, origin=f"hasattr({attr_name})")
         return AbstractValue.of_type("bool", origin=f"hasattr({attr_name})")
 
-    def _infer_literal_pattern_match(self, expr: LiteralPatternMatch, env: TypeEnv) -> AbstractValue:
+    def _infer_literal_pattern_match(
+        self, expr: LiteralPatternMatch, env: TypeEnv
+    ) -> AbstractValue:
         subject = self.infer_expr(expr.subject, env)
         literal = self.infer_expr(expr.literal, env)
         return self._literal_pattern_match_value(subject, literal)
 
-    def _literal_pattern_match_value(self, subject: AbstractValue, literal: AbstractValue) -> AbstractValue:
+    def _literal_pattern_match_value(
+        self, subject: AbstractValue, literal: AbstractValue
+    ) -> AbstractValue:
         if subject.type_set.is_bottom or literal.type_set.is_bottom:
             return AbstractValue.bottom()
         if subject.const_value is not UNKNOWN_CONST and literal.const_value is not UNKNOWN_CONST:
-            return AbstractValue.of_type("bool", const_value=subject.const_value == literal.const_value, origin="literal match")
+            return AbstractValue.of_type(
+                "bool",
+                const_value=subject.const_value == literal.const_value,
+                origin="literal match",
+            )
         matching = self._literal_pattern_matching_type_set(subject.type_set, literal)
         if matching.is_bottom:
             return AbstractValue.of_type("bool", const_value=False, origin="literal match")

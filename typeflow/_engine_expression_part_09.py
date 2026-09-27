@@ -79,14 +79,20 @@ class _EngineExpressionPart09:
         for param in params:
             if param.name not in supplied and param.default is None:
                 return None
-        generic_bindings = self._generic_expected_bindings_from_static_args(function, params, args, kwargs, env)
-        self._bind_expected_generics_from_return_annotation(function, expected_return, generic_bindings)
+        generic_bindings = self._generic_expected_bindings_from_static_args(
+            function, params, args, kwargs, env
+        )
+        self._bind_expected_generics_from_return_annotation(
+            function, expected_return, generic_bindings
+        )
         positional_expected = tuple(
             self._function_param_expected_annotation(function, param, generic_bindings)
             for param in params[:positional_count]
         )
         keyword_expected = {
-            name: self._function_param_expected_annotation(function, name_to_param[name], generic_bindings)
+            name: self._function_param_expected_annotation(
+                function, name_to_param[name], generic_bindings
+            )
             for name in keyword_expected
         }
         return positional_expected, keyword_expected
@@ -97,7 +103,11 @@ class _EngineExpressionPart09:
         expected_return: str | None,
         bindings: dict[str, TypeSet],
     ) -> None:
-        if expected_return is None or not function.type_params or function.return_annotation is None:
+        if (
+            expected_return is None
+            or not function.type_params
+            or function.return_annotation is None
+        ):
             return
         type_params = set(function.type_params)
         previous_module = self.current_module
@@ -133,12 +143,16 @@ class _EngineExpressionPart09:
             self.current_module = function.module
         try:
             for param, arg_expr in zip(params, args, strict=False):
-                self._bind_expected_generic_from_static_expr(function, param, arg_expr, env, type_params, bindings)
+                self._bind_expected_generic_from_static_expr(
+                    function, param, arg_expr, env, type_params, bindings
+                )
             name_to_param = {param.name: param for param in params}
             for name, value_expr in kwargs:
                 param = name_to_param.get(name)
                 if param is not None:
-                    self._bind_expected_generic_from_static_expr(function, param, value_expr, env, type_params, bindings)
+                    self._bind_expected_generic_from_static_expr(
+                        function, param, value_expr, env, type_params, bindings
+                    )
         finally:
             self.current_module = previous_module
         return bindings
@@ -161,21 +175,29 @@ class _EngineExpressionPart09:
             value = self._static_expected_binding_value_for_expr(expr, env)
             if value is None:
                 return
-            pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(param_annotation, module=self.current_module)
+            )
             self._bind_generic_annotation(pattern, value.type_set, type_params, bindings)
         except (TypeFlowError, ValueError):
             return
 
-    def _static_expected_binding_value_for_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue | None:
+    def _static_expected_binding_value_for_expr(
+        self, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
         if isinstance(expr, BoolLiteral):
             return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
         if isinstance(expr, Literal):
-            return AbstractValue.of_type(literal_type(expr.value), const_value=expr.value, origin=str(expr))
+            return AbstractValue.of_type(
+                literal_type(expr.value), const_value=expr.value, origin=str(expr)
+            )
         if isinstance(expr, TypeLiteral):
             resolved = self._resolve_annotation(expr.type_name)
             self._check_type_visible(parse_type(resolved))
             resolved = self._closed_type_literal_name(resolved)
-            return AbstractValue.of_type(f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}")
+            return AbstractValue.of_type(
+                f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}"
+            )
         if isinstance(expr, TypeOf):
             value = self._static_expected_binding_value_for_expr(expr.expr, env)
             if value is None:
@@ -237,15 +259,21 @@ class _EngineExpressionPart09:
             right = self._static_expected_binding_value_for_expr(expr.right, env)
             if left is None or right is None:
                 return None
-            if self._static_expected_binding_value_has_operator_overload_risk(left) or self._static_expected_binding_value_has_operator_overload_risk(right):
+            if self._static_expected_binding_value_has_operator_overload_risk(
+                left
+            ) or self._static_expected_binding_value_has_operator_overload_risk(right):
                 return None
             try:
-                return self._infer_binop(expr.op, left, right, site_key=f"static-expected-binop:{id(expr)}")
+                return self._infer_binop(
+                    expr.op, left, right, site_key=f"static-expected-binop:{id(expr)}"
+                )
             except TypeFlowError:
                 return None
         if isinstance(expr, UnaryOp):
             operand = self._static_expected_binding_value_for_expr(expr.operand, env)
-            if operand is None or self._static_expected_binding_value_has_operator_overload_risk(operand):
+            if operand is None or self._static_expected_binding_value_has_operator_overload_risk(
+                operand
+            ):
                 return None
             try:
                 return self._infer_unaryop(expr.op, operand)
@@ -268,28 +296,48 @@ class _EngineExpressionPart09:
                 return None
             return true_value.join(false_value, max_members=self.max_variant_members)
         if isinstance(expr, TupleLiteral):
-            values = tuple(self._static_expected_binding_value_for_expr(element, env) for element in expr.elements)
+            values = tuple(
+                self._static_expected_binding_value_for_expr(element, env)
+                for element in expr.elements
+            )
             if any(value is None for value in values):
                 return None
-            return self._tuple_literal_from_values([value for value in values if value is not None], env=env)
+            return self._tuple_literal_from_values(
+                [value for value in values if value is not None], env=env
+            )
         if isinstance(expr, ArrayLiteral):
-            values = tuple(self._static_expected_binding_value_for_expr(element, env) for element in expr.elements)
+            values = tuple(
+                self._static_expected_binding_value_for_expr(element, env)
+                for element in expr.elements
+            )
             if any(value is None for value in values):
                 return None
             try:
-                return self._array_literal_from_values(expr, tuple(value for value in values if value is not None), env=env)
+                return self._array_literal_from_values(
+                    expr, tuple(value for value in values if value is not None), env=env
+                )
             except TypeFlowError:
                 return None
         if isinstance(expr, ListLiteral):
-            values = tuple(self._static_expected_binding_value_for_expr(element, env) for element in expr.elements)
+            values = tuple(
+                self._static_expected_binding_value_for_expr(element, env)
+                for element in expr.elements
+            )
             if any(value is None for value in values):
                 return None
-            return self._list_literal_from_values(expr, [value for value in values if value is not None], env=env)
+            return self._list_literal_from_values(
+                expr, [value for value in values if value is not None], env=env
+            )
         if isinstance(expr, SetLiteral):
-            values = tuple(self._static_expected_binding_value_for_expr(element, env) for element in expr.elements)
+            values = tuple(
+                self._static_expected_binding_value_for_expr(element, env)
+                for element in expr.elements
+            )
             if any(value is None for value in values):
                 return None
-            return self._set_literal_from_values(expr, [value for value in values if value is not None], env=env)
+            return self._set_literal_from_values(
+                expr, [value for value in values if value is not None], env=env
+            )
         if isinstance(expr, DictLiteral):
             entries: list[tuple[AbstractValue, AbstractValue]] = []
             for key_expr, value_expr in expr.entries:
@@ -300,7 +348,11 @@ class _EngineExpressionPart09:
                 entries.append((key, value))
             return self._dict_literal_from_values(expr, entries, env=env)
         if isinstance(expr, SliceExpr):
-            for part_name, part in (("start", expr.start), ("stop", expr.stop), ("step", expr.step)):
+            for part_name, part in (
+                ("start", expr.start),
+                ("stop", expr.stop),
+                ("step", expr.step),
+            ):
                 if part is None:
                     continue
                 value = self._static_expected_binding_value_for_expr(part, env)
@@ -310,7 +362,11 @@ class _EngineExpressionPart09:
                     self._check_int_index(value, f"slice {part_name}")
                 except TypeFlowError:
                     return None
-            return AbstractValue.of_type("slice", const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST, origin="slice")
+            return AbstractValue.of_type(
+                "slice",
+                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
+                origin="slice",
+            )
         if isinstance(expr, VariantCons):
             value = self._static_expected_binding_value_for_expr(expr.value, env)
             if value is None:
@@ -329,7 +385,9 @@ class _EngineExpressionPart09:
                 return None
         return None
 
-    def _static_expected_binding_value_has_operator_overload_risk(self, value: AbstractValue) -> bool:
+    def _static_expected_binding_value_has_operator_overload_risk(
+        self, value: AbstractValue
+    ) -> bool:
         return any(
             candidate.kind == TypeKind.CLASS
             for member in value.type_set.members
@@ -341,22 +399,30 @@ class _EngineExpressionPart09:
             return False
         return value.const_value is UNKNOWN_CONST or isinstance(value.const_value, bool)
 
-    def _static_expected_binding_value_for_boolop(self, expr: BinOp, env: TypeEnv) -> AbstractValue | None:
+    def _static_expected_binding_value_for_boolop(
+        self, expr: BinOp, env: TypeEnv
+    ) -> AbstractValue | None:
         left = self._static_expected_binding_value_for_expr(expr.left, env)
         if not self._static_expected_binding_is_bool_value(left):
             return None
         assert left is not None
         if expr.op == "and":
             if left.const_value is False:
-                return AbstractValue.of_type("bool", const_value=False, origin="static expected and")
+                return AbstractValue.of_type(
+                    "bool", const_value=False, origin="static expected and"
+                )
             if left.const_value is True:
                 right = self._static_expected_binding_value_for_expr(expr.right, env)
                 return right if self._static_expected_binding_is_bool_value(right) else None
             right = self._static_expected_binding_value_for_expr(expr.right, env)
             if not self._static_expected_binding_is_bool_value(right):
                 return None
-            const_value = False if right is not None and right.const_value is False else UNKNOWN_CONST
-            return AbstractValue.of_type("bool", const_value=const_value, origin="static expected and")
+            const_value = (
+                False if right is not None and right.const_value is False else UNKNOWN_CONST
+            )
+            return AbstractValue.of_type(
+                "bool", const_value=const_value, origin="static expected and"
+            )
         if expr.op == "or":
             if left.const_value is True:
                 return AbstractValue.of_type("bool", const_value=True, origin="static expected or")
@@ -367,5 +433,7 @@ class _EngineExpressionPart09:
             if not self._static_expected_binding_is_bool_value(right):
                 return None
             const_value = True if right is not None and right.const_value is True else UNKNOWN_CONST
-            return AbstractValue.of_type("bool", const_value=const_value, origin="static expected or")
+            return AbstractValue.of_type(
+                "bool", const_value=const_value, origin="static expected or"
+            )
         return None

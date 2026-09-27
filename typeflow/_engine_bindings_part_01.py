@@ -49,7 +49,11 @@ class _EngineBindingsPart01:
             expected_type = parse_type(expected)
         except ValueError:
             return None
-        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         expected_kind = {
             "ref": TypeKind.REF,
             "cref": TypeKind.CREF,
@@ -57,7 +61,11 @@ class _EngineBindingsPart01:
         }.get(ref_kind)
         if expected_kind is None:
             return None
-        target_types = [candidate.args[0] for candidate in candidates if candidate.kind == expected_kind and candidate.args]
+        target_types = [
+            candidate.args[0]
+            for candidate in candidates
+            if candidate.kind == expected_kind and candidate.args
+        ]
         if not target_types and ref_kind == "ref" and len(candidates) == 1:
             candidate = candidates[0]
             if candidate.kind == TypeKind.CREF and candidate.args:
@@ -71,7 +79,11 @@ class _EngineBindingsPart01:
             expected_type = parse_type(expected)
         except ValueError:
             return None
-        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         target_types = [
             candidate.args[0]
             for candidate in candidates
@@ -88,7 +100,11 @@ class _EngineBindingsPart01:
             expected_type = parse_type(expected)
         except ValueError:
             return None
-        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         operand_types = [
             candidate
             for candidate in candidates
@@ -116,7 +132,11 @@ class _EngineBindingsPart01:
             expected_type = parse_type(expected)
         except ValueError:
             return None
-        expected_candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        expected_candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         if not expected_candidates:
             return None
         operand_seeds = set(expected_candidates) | set(known.type_set.members)
@@ -172,7 +192,9 @@ class _EngineBindingsPart01:
                 initialized=True,
             )
         if stmt.type_name is None:
-            return env.assign(stmt.name, AbstractValue.unknown(origin=f"except {stmt.name}"), initialized=True)
+            return env.assign(
+                stmt.name, AbstractValue.unknown(origin=f"except {stmt.name}"), initialized=True
+            )
         annotation = self._resolve_annotation(stmt.type_name)
         return env.assign(
             stmt.name,
@@ -189,7 +211,9 @@ class _EngineBindingsPart01:
             if expected is not None
             else self._infer_expr_for_statement(expr, env)
         )
-        return self._assign_value_to_name(name, value, env, storage_hint=self._explicit_expr_storage_type(expr, value))
+        return self._assign_value_to_name(
+            name, value, env, storage_hint=self._explicit_expr_storage_type(expr, value)
+        )
 
     def _assignment_expected_annotation(self, name: str, env: TypeEnv) -> str | None:
         existing = env.lookup(name)
@@ -209,20 +233,40 @@ class _EngineBindingsPart01:
         storage_hint: str | None = None,
     ) -> TypeEnv:
         existing = env.lookup(name)
-        assigning_global = existing is not None and existing.scope == "global" and name in env.global_declarations
-        existing_for_assignment = existing if existing is not None and (existing.scope != "global" or assigning_global) else None
-        if existing is not None and existing.scope == "global" and not assigning_global and self._active_summaries:
+        assigning_global = (
+            existing is not None and existing.scope == "global" and name in env.global_declarations
+        )
+        existing_for_assignment = (
+            existing
+            if existing is not None and (existing.scope != "global" or assigning_global)
+            else None
+        )
+        if (
+            existing is not None
+            and existing.scope == "global"
+            and not assigning_global
+            and self._active_summaries
+        ):
             existing_for_assignment = None
-        if existing_for_assignment is not None and existing_for_assignment.declared_type is not None:
+        if (
+            existing_for_assignment is not None
+            and existing_for_assignment.declared_type is not None
+        ):
             self._check_assignable(existing_for_assignment.declared_type, value)
-            value = self._coerce_value_for_declared_storage(existing_for_assignment.declared_type, value)
-            storage_type = existing_for_assignment.storage_type or existing_for_assignment.declared_type
+            value = self._coerce_value_for_declared_storage(
+                existing_for_assignment.declared_type, value
+            )
+            storage_type = (
+                existing_for_assignment.storage_type or existing_for_assignment.declared_type
+            )
         else:
             storage_type = storage_hint or value.storage_type or value.type_set.to_storage_type()
         return env.assign(
             name,
             value,
-            declared_type=existing_for_assignment.declared_type if existing_for_assignment else None,
+            declared_type=existing_for_assignment.declared_type
+            if existing_for_assignment
+            else None,
             storage_type=storage_type,
             initialized=True,
             scope="global" if assigning_global else "local",
@@ -250,7 +294,9 @@ class _EngineBindingsPart01:
             elements.append(annotation)
         return "tuple[" + ", ".join(elements) + "]"
 
-    def _assignment_target_expected_annotation(self, target: AssignmentTarget, env: TypeEnv) -> str | None:
+    def _assignment_target_expected_annotation(
+        self, target: AssignmentTarget, env: TypeEnv
+    ) -> str | None:
         if isinstance(target, str):
             return self._assignment_expected_annotation(target, env)
         if isinstance(target, Name):
@@ -261,26 +307,36 @@ class _EngineBindingsPart01:
             return self._tuple_assignment_expected_annotation(target.elements, env)
         return None
 
-    def _assign_tuple_targets(self, targets: tuple[AssignmentTarget, ...], value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_tuple_targets(
+        self, targets: tuple[AssignmentTarget, ...], value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         element_values = self._tuple_assignment_values(value, len(targets))
         for target, element_value in zip(targets, element_values, strict=True):
             current = self._assign_value_to_target(target, element_value, current)
         return current
 
-    def _tuple_assignment_values(self, value: AbstractValue, arity: int) -> tuple[AbstractValue, ...]:
+    def _tuple_assignment_values(
+        self, value: AbstractValue, arity: int
+    ) -> tuple[AbstractValue, ...]:
         if value.type_set.is_top:
             return tuple(AbstractValue.unknown(origin="tuple destructure") for _ in range(arity))
         element_sets = self._tuple_target_element_sets(value.type_set, arity, context="assignment")
         values: list[AbstractValue] = []
         static_items = self._static_tuple_entries(value)
         const_tuple = self._tuple_runtime_const(value)
-        const_items = const_tuple if isinstance(const_tuple, tuple) and len(const_tuple) == arity else None
+        const_items = (
+            const_tuple if isinstance(const_tuple, tuple) and len(const_tuple) == arity else None
+        )
         for index, element_set in enumerate(element_sets):
             if static_items is not None and len(static_items) == arity:
-                element_value = static_items[index].with_type_set(element_set, origin=f"tuple destructure {index}")
+                element_value = static_items[index].with_type_set(
+                    element_set, origin=f"tuple destructure {index}"
+                )
             else:
-                element_value = AbstractValue.from_type_set(element_set, origin=f"tuple destructure {index}")
+                element_value = AbstractValue.from_type_set(
+                    element_set, origin=f"tuple destructure {index}"
+                )
             if const_items is not None and element_value.const_value is UNKNOWN_CONST:
                 element_value = replace(element_value, const_value=const_items[index])
             values.append(element_value)
@@ -289,18 +345,24 @@ class _EngineBindingsPart01:
             return self._distribute_tuple_contained_object_ids(value, values)
         return tuple(values)
 
-    def _assign_value_to_target(self, target: AssignmentTarget, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_value_to_target(
+        self, target: AssignmentTarget, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         if isinstance(target, str):
             return self._assign_value_to_name(target, value, env)
         if isinstance(target, Name):
             return self._assign_value_to_name(target.name, value, env)
         if isinstance(target, FieldAccess):
             receiver_value, current = self._infer_expr_for_statement(target.receiver, env)
-            return self._assign_field_value_with_receiver(target.receiver, receiver_value, target.field_name, value, current)
+            return self._assign_field_value_with_receiver(
+                target.receiver, receiver_value, target.field_name, value, current
+            )
         if isinstance(target, IndexAccess):
             receiver_value, current = self._infer_expr_for_statement(target.receiver, env)
             index_value, current = self._infer_expr_for_statement(target.index, current)
-            return self._assign_index_value_with_values(target.receiver, receiver_value, target.index, index_value, None, value, current)
+            return self._assign_index_value_with_values(
+                target.receiver, receiver_value, target.index, index_value, None, value, current
+            )
         if isinstance(target, Deref):
             return self._assign_ref_value(target.ref, value, env)
         if isinstance(target, tuple):
@@ -314,15 +376,19 @@ class _EngineBindingsPart01:
         if value.type_set.is_top or value.type_set.is_bottom:
             return env
         unmatched = ", ".join(str(member) for member in sorted(value.type_set.members))
-        self._append_diagnostic_once(f"match may be non-exhaustive; unmatched possible type(s): {unmatched}")
+        self._append_diagnostic_once(
+            f"match may be non-exhaustive; unmatched possible type(s): {unmatched}"
+        )
         return env
 
     def _explicit_expr_storage_type(self, expr: Expr, value: AbstractValue) -> str | None:
         if isinstance(expr, VariantCons):
             return value.storage_type
-        if isinstance(expr, ConditionalExpr) and self._expr_has_explicit_storage(
-            expr.true_expr
-        ) and self._expr_has_explicit_storage(expr.false_expr):
+        if (
+            isinstance(expr, ConditionalExpr)
+            and self._expr_has_explicit_storage(expr.true_expr)
+            and self._expr_has_explicit_storage(expr.false_expr)
+        ):
             return value.storage_type
         return None
 
@@ -330,7 +396,9 @@ class _EngineBindingsPart01:
         if isinstance(expr, VariantCons):
             return True
         if isinstance(expr, ConditionalExpr):
-            return self._expr_has_explicit_storage(expr.true_expr) and self._expr_has_explicit_storage(expr.false_expr)
+            return self._expr_has_explicit_storage(
+                expr.true_expr
+            ) and self._expr_has_explicit_storage(expr.false_expr)
         return False
 
     def _infer_move_for_statement(self, expr: Move, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
@@ -347,7 +415,9 @@ class _EngineBindingsPart01:
             raise TypeFlowError(f"move requires heap-owned binding '{expr.target.name}'")
         borrowers = env.live_ref_borrowers_for(expr.target.name)
         if borrowers:
-            raise TypeFlowError(f"cannot move binding '{expr.target.name}' while borrowed by {', '.join(sorted(borrowers))}")
+            raise TypeFlowError(
+                f"cannot move binding '{expr.target.name}' while borrowed by {', '.join(sorted(borrowers))}"
+            )
         callable_borrowers = self._live_callable_capture_borrowers_for(expr.target.name, env)
         if callable_borrowers:
             raise TypeFlowError(
@@ -385,9 +455,13 @@ class _EngineBindingsPart01:
             if expected is not None
             else self._infer_expr_for_statement(stmt.value, env)
         )
-        return self._assign_field_value_with_receiver(stmt.receiver, receiver_value, stmt.field_name, value, env)
+        return self._assign_field_value_with_receiver(
+            stmt.receiver, receiver_value, stmt.field_name, value, env
+        )
 
-    def _field_assignment_expected_annotation(self, receiver_value: AbstractValue, field_name: str) -> str | None:
+    def _field_assignment_expected_annotation(
+        self, receiver_value: AbstractValue, field_name: str
+    ) -> str | None:
         try:
             return self._field_storage_type(receiver_value, field_name)
         except TypeFlowError as exc:
@@ -395,6 +469,10 @@ class _EngineBindingsPart01:
                 raise
             return None
 
-    def _assign_field_value(self, receiver: Expr, field_name: str, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_field_value(
+        self, receiver: Expr, field_name: str, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         receiver_value = self.infer_expr(receiver, env)
-        return self._assign_field_value_with_receiver(receiver, receiver_value, field_name, value, env)
+        return self._assign_field_value_with_receiver(
+            receiver, receiver_value, field_name, value, env
+        )

@@ -30,11 +30,13 @@ class _EngineValuesPart08:
         invalid: list[TypeKey] = []
         propagate_local_ref_targets = False
         for member in ref_value.type_set.members:
-            if member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and member.args:
+            if (
+                member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+                and member.args
+            ):
                 target_members = type_members_from_storage_type(member.args[0])
                 propagate_local_ref_targets = propagate_local_ref_targets or any(
-                    self._is_ref_like_type(target_member)
-                    for target_member in target_members
+                    self._is_ref_like_type(target_member) for target_member in target_members
                 )
                 result = result.join(
                     TypeSet.from_iterable(target_members),
@@ -43,7 +45,9 @@ class _EngineValuesPart08:
             else:
                 invalid.append(member)
         if invalid:
-            raise TypeFlowError(f"deref is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"deref is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
         value = AbstractValue.from_type_set(
             result,
             object_ids=ref_value.object_ids,
@@ -66,12 +70,19 @@ class _EngineValuesPart08:
             return True
         if value.type_set.is_bottom:
             return False
-        return all(member.kind in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF} and bool(member.args) for member in value.type_set.members)
+        return all(
+            member.kind in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF} and bool(member.args)
+            for member in value.type_set.members
+        )
 
     def _is_ref_like_type(self, typ: TypeKey) -> bool:
-        return typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and bool(typ.args)
+        return typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and bool(
+            typ.args
+        )
 
-    def _read_ref_like_value(self, value: AbstractValue, env: TypeEnv | None = None) -> AbstractValue:
+    def _read_ref_like_value(
+        self, value: AbstractValue, env: TypeEnv | None = None
+    ) -> AbstractValue:
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
         if not any(self._is_ref_like_type(member) for member in value.type_set.members):
@@ -81,7 +92,9 @@ class _EngineValuesPart08:
             for target in sorted(value.ref_targets):
                 binding = env.lookup(target)
                 if binding is not None and binding.initialized and not binding.deleted:
-                    checked = self._reject_deallocated_region_value(binding.value, env, f"reference target '{target}'")
+                    checked = self._reject_deallocated_region_value(
+                        binding.value, env, f"reference target '{target}'"
+                    )
                     result = result.join(checked, max_members=self.max_variant_members)
             if not result.type_set.is_bottom:
                 return result
@@ -101,23 +114,33 @@ class _EngineValuesPart08:
                     max_members=self.max_variant_members,
                 )
             else:
-                result_set = result_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                result_set = result_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         result = AbstractValue.from_type_set(result_set, origin="ref-like read")
         if value.const_value is not UNKNOWN_CONST:
             result = replace(result, const_value=value.const_value)
-        return self._reject_deallocated_region_value(result, env, "ref-like read") if env is not None else result
+        return (
+            self._reject_deallocated_region_value(result, env, "ref-like read")
+            if env is not None
+            else result
+        )
 
     def _read_cref_value(self, value: AbstractValue, env: TypeEnv | None = None) -> AbstractValue:
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
-        if not any(member.kind == TypeKind.CREF and member.args for member in value.type_set.members):
+        if not any(
+            member.kind == TypeKind.CREF and member.args for member in value.type_set.members
+        ):
             return value
         if env is not None and value.ref_targets:
             result = AbstractValue.bottom()
             for target in sorted(value.ref_targets):
                 binding = env.lookup(target)
                 if binding is not None and binding.initialized and not binding.deleted:
-                    checked = self._reject_deallocated_region_value(binding.value, env, f"reference target '{target}'")
+                    checked = self._reject_deallocated_region_value(
+                        binding.value, env, f"reference target '{target}'"
+                    )
                     result = result.join(checked, max_members=self.max_variant_members)
             if not result.type_set.is_bottom:
                 return result
@@ -137,11 +160,17 @@ class _EngineValuesPart08:
                     max_members=self.max_variant_members,
                 )
             else:
-                result_set = result_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                result_set = result_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         result = AbstractValue.from_type_set(result_set, origin="cref read")
         if value.const_value is not UNKNOWN_CONST:
             result = replace(result, const_value=value.const_value)
-        return self._reject_deallocated_region_value(result, env, "cref read") if env is not None else result
+        return (
+            self._reject_deallocated_region_value(result, env, "cref read")
+            if env is not None
+            else result
+        )
 
     def _read_vref_surface_value(self, value: AbstractValue) -> AbstractValue:
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -156,7 +185,9 @@ class _EngineValuesPart08:
                     max_members=self.max_variant_members,
                 )
             else:
-                result_set = result_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                result_set = result_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         if not matched:
             return value
         return AbstractValue.from_type_set(
@@ -177,15 +208,19 @@ class _EngineValuesPart08:
         element_set = TypeSet.bottom()
         invalid: list[TypeKey] = []
         for typ in value.type_set.members:
-            if typ.kind in {
-                TypeKind.LIST,
-                TypeKind.ILIST,
-                TypeKind.SET,
-                TypeKind.ARRAY,
-                TypeKind.ITER,
-                TypeKind.DICT_KEYS,
-                TypeKind.DICT_VALUES,
-            } and typ.args:
+            if (
+                typ.kind
+                in {
+                    TypeKind.LIST,
+                    TypeKind.ILIST,
+                    TypeKind.SET,
+                    TypeKind.ARRAY,
+                    TypeKind.ITER,
+                    TypeKind.DICT_KEYS,
+                    TypeKind.DICT_VALUES,
+                }
+                and typ.args
+            ):
                 element_set = element_set.join(
                     TypeSet.from_iterable(type_members_from_storage_type(typ.args[0])),
                     max_members=self.max_variant_members,
@@ -205,13 +240,21 @@ class _EngineValuesPart08:
                     TypeSet.from_iterable(type_members_from_storage_type(typ.args[0])),
                     origin="ref-like iterable",
                 )
-                element_set = element_set.join(self._iter_element_type_set(inner), max_members=self.max_variant_members)
+                element_set = element_set.join(
+                    self._iter_element_type_set(inner), max_members=self.max_variant_members
+                )
             elif typ.kind == TypeKind.TUPLE:
-                element_set = element_set.join(TypeSet.from_iterable(typ.args), max_members=self.max_variant_members)
+                element_set = element_set.join(
+                    TypeSet.from_iterable(typ.args), max_members=self.max_variant_members
+                )
             elif typ == parse_type("str"):
-                element_set = element_set.join(TypeSet.of("str"), max_members=self.max_variant_members)
+                element_set = element_set.join(
+                    TypeSet.of("str"), max_members=self.max_variant_members
+                )
             elif typ == parse_type("range"):
-                element_set = element_set.join(TypeSet.of("int64"), max_members=self.max_variant_members)
+                element_set = element_set.join(
+                    TypeSet.of("int64"), max_members=self.max_variant_members
+                )
             else:
                 sequence_element_set = self._sequence_protocol_element_type_set(value, typ)
                 if sequence_element_set is None:
@@ -219,21 +262,31 @@ class _EngineValuesPart08:
                     if iterator_element_set is None:
                         invalid.append(typ)
                     else:
-                        element_set = element_set.join(iterator_element_set, max_members=self.max_variant_members)
+                        element_set = element_set.join(
+                            iterator_element_set, max_members=self.max_variant_members
+                        )
                 else:
-                    element_set = element_set.join(sequence_element_set, max_members=self.max_variant_members)
+                    element_set = element_set.join(
+                        sequence_element_set, max_members=self.max_variant_members
+                    )
         if invalid:
-            raise TypeFlowError(f"for-loop iterable has non-iterable possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"for-loop iterable has non-iterable possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
         return element_set if not element_set.is_bottom else TypeSet.top()
 
-    def _sequence_protocol_element_type_set(self, receiver: AbstractValue, receiver_type: TypeKey) -> TypeSet | None:
+    def _sequence_protocol_element_type_set(
+        self, receiver: AbstractValue, receiver_type: TypeKey
+    ) -> TypeSet | None:
         if self._infer_sequence_len(receiver, receiver_type) is None:
             return None
         index = AbstractValue.of_type("int64", origin="sequence protocol index")
         item = self._infer_sequence_getitem(receiver, receiver_type, index)
         return item.type_set if item is not None else None
 
-    def _iterator_protocol_element_type_set(self, receiver: AbstractValue, receiver_type: TypeKey) -> TypeSet | None:
+    def _iterator_protocol_element_type_set(
+        self, receiver: AbstractValue, receiver_type: TypeKey
+    ) -> TypeSet | None:
         iterator = self._iterator_protocol_iter_value(receiver, receiver_type)
         if iterator is None:
             return None
@@ -245,8 +298,12 @@ class _EngineValuesPart08:
             element_set = element_set.join(next_set, max_members=self.max_variant_members)
         return element_set
 
-    def _iterator_protocol_iter_value(self, receiver: AbstractValue, receiver_type: TypeKey) -> AbstractValue | None:
-        narrowed_receiver = receiver.with_type_set(TypeSet.of(receiver_type), origin="iterator __iter__ receiver")
+    def _iterator_protocol_iter_value(
+        self, receiver: AbstractValue, receiver_type: TypeKey
+    ) -> AbstractValue | None:
+        narrowed_receiver = receiver.with_type_set(
+            TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
+        )
         result = AbstractValue.bottom()
         matched = False
         for class_def in self._dispatch_classes_for_type(receiver_type):
@@ -271,14 +328,20 @@ class _EngineValuesPart08:
     ) -> TypeEnv:
         current = env
         for receiver_type in receiver.type_set.members:
-            narrowed_receiver = receiver.with_type_set(TypeSet.of(receiver_type), origin="iterator __iter__ receiver")
+            narrowed_receiver = receiver.with_type_set(
+                TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(receiver_type):
                 for method in self._lookup_methods(class_def, "__iter__"):
-                    prepared = self._prepare_method_call(method, narrowed_receiver, [], (), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, narrowed_receiver, [], (), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, prepared_receiver, _ = prepared
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                        specialized
+                    ):
                         continue
                     call_args = [prepared_receiver]
                     key = self._method_key(class_def, specialized, call_args)
@@ -296,7 +359,9 @@ class _EngineValuesPart08:
                         )
         return current
 
-    def _iterator_next_type_set(self, iterator: AbstractValue, iterator_type: TypeKey) -> TypeSet | None:
+    def _iterator_next_type_set(
+        self, iterator: AbstractValue, iterator_type: TypeKey
+    ) -> TypeSet | None:
         value = self._infer_iterator_next_value(iterator, iterator_type)
         return value.type_set if value is not None else None
 
@@ -306,12 +371,16 @@ class _EngineValuesPart08:
         iterator_type: TypeKey,
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
-        narrowed_iterator = iterator.with_type_set(TypeSet.of(iterator_type), origin="iterator __next__ receiver")
+        narrowed_iterator = iterator.with_type_set(
+            TypeSet.of(iterator_type), origin="iterator __next__ receiver"
+        )
         dispatch_receiver = self._read_ref_like_value(narrowed_iterator)
         result = AbstractValue.bottom()
         matched = False
         for dispatch_type in dispatch_receiver.type_set.members:
-            receiver_value = dispatch_receiver.with_type_set(TypeSet.of(dispatch_type), origin="iterator __next__ receiver")
+            receiver_value = dispatch_receiver.with_type_set(
+                TypeSet.of(dispatch_type), origin="iterator __next__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(dispatch_type):
                 method = self._lookup_method(class_def, "__next__")
                 if method is None:

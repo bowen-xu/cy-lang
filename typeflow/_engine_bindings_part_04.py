@@ -32,7 +32,9 @@ class _EngineBindingsPart04:
         if name == "__str__":
             if args:
                 raise TypeFlowError("str.__str__ expects 0 arguments")
-            return AbstractValue.of_type("str", const_value=receiver.const_value, origin="str.__str__")
+            return AbstractValue.of_type(
+                "str", const_value=receiver.const_value, origin="str.__str__"
+            )
         if name == "byte_at":
             if len(args) != 1:
                 raise TypeFlowError("str.byte_at expects 1 argument")
@@ -68,7 +70,9 @@ class _EngineBindingsPart04:
             if args:
                 raise TypeFlowError("str.codepoint_len expects 0 arguments")
             if isinstance(receiver.const_value, str):
-                return AbstractValue.of_type("int64", const_value=len(receiver.const_value), origin="str.codepoint_len")
+                return AbstractValue.of_type(
+                    "int64", const_value=len(receiver.const_value), origin="str.codepoint_len"
+                )
             return AbstractValue.of_type("int64", origin="str.codepoint_len")
         if name == "grapheme_len":
             if args:
@@ -92,27 +96,57 @@ class _EngineBindingsPart04:
             self._check_str_argument(args[0], f"str.{name}")
             self._check_optional_str_bounds(args[1:], f"str.{name}")
             bounds = self._static_str_bounds(args[1:])
-            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str) and bounds is not None:
+            if (
+                isinstance(receiver.const_value, str)
+                and isinstance(args[0].const_value, str)
+                and bounds is not None
+            ):
                 if name == "startswith":
-                    return AbstractValue.of_type("bool", const_value=receiver.const_value.startswith(args[0].const_value, *bounds), origin="str.startswith")
+                    return AbstractValue.of_type(
+                        "bool",
+                        const_value=receiver.const_value.startswith(args[0].const_value, *bounds),
+                        origin="str.startswith",
+                    )
                 if name == "endswith":
-                    return AbstractValue.of_type("bool", const_value=receiver.const_value.endswith(args[0].const_value, *bounds), origin="str.endswith")
+                    return AbstractValue.of_type(
+                        "bool",
+                        const_value=receiver.const_value.endswith(args[0].const_value, *bounds),
+                        origin="str.endswith",
+                    )
                 if name == "find":
-                    return AbstractValue.of_type("int64", const_value=receiver.const_value.find(args[0].const_value, *bounds), origin="str.find")
+                    return AbstractValue.of_type(
+                        "int64",
+                        const_value=receiver.const_value.find(args[0].const_value, *bounds),
+                        origin="str.find",
+                    )
                 if name == "rfind":
-                    return AbstractValue.of_type("int64", const_value=receiver.const_value.rfind(args[0].const_value, *bounds), origin="str.rfind")
+                    return AbstractValue.of_type(
+                        "int64",
+                        const_value=receiver.const_value.rfind(args[0].const_value, *bounds),
+                        origin="str.rfind",
+                    )
                 if name == "count":
-                    return AbstractValue.of_type("int64", const_value=receiver.const_value.count(args[0].const_value, *bounds), origin="str.count")
+                    return AbstractValue.of_type(
+                        "int64",
+                        const_value=receiver.const_value.count(args[0].const_value, *bounds),
+                        origin="str.count",
+                    )
                 if name == "index":
                     position = receiver.const_value.find(args[0].const_value, *bounds)
                     if position >= 0:
-                        return AbstractValue.of_type("int64", const_value=position, origin="str.index")
-                    raise TypeFlowError(f"str.index missing static substring {args[0].const_value!r}")
+                        return AbstractValue.of_type(
+                            "int64", const_value=position, origin="str.index"
+                        )
+                    raise TypeFlowError(
+                        f"str.index missing static substring {args[0].const_value!r}"
+                    )
                 position = receiver.const_value.rfind(args[0].const_value, *bounds)
                 if position >= 0:
                     return AbstractValue.of_type("int64", const_value=position, origin="str.rindex")
                 raise TypeFlowError(f"str.rindex missing static substring {args[0].const_value!r}")
-            return AbstractValue.of_type("bool" if name in {"startswith", "endswith"} else "int64", origin=f"str.{name}")
+            return AbstractValue.of_type(
+                "bool" if name in {"startswith", "endswith"} else "int64", origin=f"str.{name}"
+            )
         if name == "replace":
             if len(args) not in {2, 3}:
                 raise TypeFlowError("str.replace expects 2 or 3 arguments")
@@ -127,7 +161,13 @@ class _EngineBindingsPart04:
                 and (len(args) == 2 or isinstance(args[2].const_value, int))
             ):
                 count = args[2].const_value if len(args) == 3 else -1
-                return AbstractValue.of_type("str", const_value=receiver.const_value.replace(args[0].const_value, args[1].const_value, count), origin="str.replace")
+                return AbstractValue.of_type(
+                    "str",
+                    const_value=receiver.const_value.replace(
+                        args[0].const_value, args[1].const_value, count
+                    ),
+                    origin="str.replace",
+                )
             return AbstractValue.of_type("str", origin="str.replace")
         if name in {"lower", "upper", "casefold", "capitalize", "title", "swapcase"}:
             if args:
@@ -143,7 +183,9 @@ class _EngineBindingsPart04:
             if len(args) == 2:
                 self._check_str_argument(args[1], f"str.{name}")
                 if isinstance(args[1].const_value, str) and len(args[1].const_value) != 1:
-                    raise TypeFlowError(f"str.{name} fill character must be exactly one Unicode scalar")
+                    raise TypeFlowError(
+                        f"str.{name} fill character must be exactly one Unicode scalar"
+                    )
             if (
                 isinstance(receiver.const_value, str)
                 and isinstance(args[0].const_value, int)
@@ -158,23 +200,35 @@ class _EngineBindingsPart04:
                 raise TypeFlowError("str.zfill expects 1 argument")
             self._check_int_index(args[0], "str.zfill width")
             if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, int):
-                return AbstractValue.of_type("str", const_value=receiver.const_value.zfill(args[0].const_value), origin="str.zfill")
+                return AbstractValue.of_type(
+                    "str",
+                    const_value=receiver.const_value.zfill(args[0].const_value),
+                    origin="str.zfill",
+                )
             return AbstractValue.of_type("str", origin="str.zfill")
         if name == "expandtabs":
             if len(args) > 1:
                 raise TypeFlowError("str.expandtabs expects 0 or 1 argument")
             if args:
                 self._check_int_index(args[0], "str.expandtabs tabsize")
-            if isinstance(receiver.const_value, str) and (not args or isinstance(args[0].const_value, int)):
+            if isinstance(receiver.const_value, str) and (
+                not args or isinstance(args[0].const_value, int)
+            ):
                 tabsize = args[0].const_value if args else 8
-                return AbstractValue.of_type("str", const_value=receiver.const_value.expandtabs(tabsize), origin="str.expandtabs")
+                return AbstractValue.of_type(
+                    "str",
+                    const_value=receiver.const_value.expandtabs(tabsize),
+                    origin="str.expandtabs",
+                )
             return AbstractValue.of_type("str", origin="str.expandtabs")
         if name in {"strip", "lstrip", "rstrip"}:
             if len(args) > 1:
                 raise TypeFlowError(f"str.{name} expects 0 or 1 argument")
             if args:
                 self._check_str_argument(args[0], f"str.{name}")
-            if isinstance(receiver.const_value, str) and (not args or isinstance(args[0].const_value, str)):
+            if isinstance(receiver.const_value, str) and (
+                not args or isinstance(args[0].const_value, str)
+            ):
                 chars = args[0].const_value if args else None
                 if name == "strip":
                     value = receiver.const_value.strip(chars)
@@ -215,22 +269,40 @@ class _EngineBindingsPart04:
                 elif len(args) == 1:
                     parts = getattr(receiver.const_value, name)(args[0].const_value)
                 else:
-                    parts = getattr(receiver.const_value, name)(args[0].const_value, args[1].const_value)
-                const_value = tuple(AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item") for part in parts)
-            object_ids = (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
-            return AbstractValue.of_type("list[str]", object_ids=object_ids, const_value=const_value, origin=f"str.{name}")
+                    parts = getattr(receiver.const_value, name)(
+                        args[0].const_value, args[1].const_value
+                    )
+                const_value = tuple(
+                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
+                    for part in parts
+                )
+            object_ids = (
+                (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
+            )
+            return AbstractValue.of_type(
+                "list[str]", object_ids=object_ids, const_value=const_value, origin=f"str.{name}"
+            )
         if name == "splitlines":
             if len(args) > 1:
                 raise TypeFlowError("str.splitlines expects 0 or 1 argument")
             if args:
                 self._check_bool_like(args[0], "str.splitlines keepends")
             const_value: object = UNKNOWN_CONST
-            if isinstance(receiver.const_value, str) and (not args or isinstance(args[0].const_value, bool)):
+            if isinstance(receiver.const_value, str) and (
+                not args or isinstance(args[0].const_value, bool)
+            ):
                 keepends = args[0].const_value if args else False
                 parts = receiver.const_value.splitlines(keepends)
-                const_value = tuple(AbstractValue.of_type("str", const_value=part, origin="str.splitlines item") for part in parts)
-            object_ids = (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
-            return AbstractValue.of_type("list[str]", object_ids=object_ids, const_value=const_value, origin="str.splitlines")
+                const_value = tuple(
+                    AbstractValue.of_type("str", const_value=part, origin="str.splitlines item")
+                    for part in parts
+                )
+            object_ids = (
+                (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
+            )
+            return AbstractValue.of_type(
+                "list[str]", object_ids=object_ids, const_value=const_value, origin="str.splitlines"
+            )
         if name in {"partition", "rpartition"}:
             if len(args) != 1:
                 raise TypeFlowError(f"str.{name} expects 1 argument")
@@ -243,14 +315,21 @@ class _EngineBindingsPart04:
                     if name == "partition"
                     else receiver.const_value.rpartition(args[0].const_value)
                 )
-                const_value = tuple(AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item") for part in parts)
-            return AbstractValue.of_type("tuple[str, str, str]", const_value=const_value, origin=f"str.{name}")
+                const_value = tuple(
+                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
+                    for part in parts
+                )
+            return AbstractValue.of_type(
+                "tuple[str, str, str]", const_value=const_value, origin=f"str.{name}"
+            )
         if name == "join":
             if len(args) != 1:
                 raise TypeFlowError("str.join expects 1 argument")
             item = self._iter_element_value_from_storage(args[0], "str.join item")
             if not self._type_set_assignable_to(item.type_set, "str"):
-                raise TypeFlowError(f"str.join cannot accept element type {item.type_set.to_storage_type()} for str iterable")
+                raise TypeFlowError(
+                    f"str.join cannot accept element type {item.type_set.to_storage_type()} for str iterable"
+                )
             const_value = self._static_str_join_result(receiver, args[0])
             return (
                 AbstractValue.of_type("str", const_value=const_value, origin="str.join")
@@ -268,8 +347,14 @@ class _EngineBindingsPart04:
             return None
         return data[position]
 
-    def _static_str_byte_slice(self, receiver: AbstractValue, start: AbstractValue, stop: AbstractValue) -> str | None:
-        if not isinstance(receiver.const_value, str) or not isinstance(start.const_value, int) or not isinstance(stop.const_value, int):
+    def _static_str_byte_slice(
+        self, receiver: AbstractValue, start: AbstractValue, stop: AbstractValue
+    ) -> str | None:
+        if (
+            not isinstance(receiver.const_value, str)
+            or not isinstance(start.const_value, int)
+            or not isinstance(stop.const_value, int)
+        ):
             return None
         data = receiver.const_value.encode("utf-8")
         start_pos = start.const_value
@@ -301,7 +386,9 @@ class _EngineBindingsPart04:
             return None
         return len(receiver.const_value) - receiver.const_value.count("\r\n")
 
-    def _static_str_join_result(self, receiver: AbstractValue, iterable: AbstractValue) -> str | None:
+    def _static_str_join_result(
+        self, receiver: AbstractValue, iterable: AbstractValue
+    ) -> str | None:
         if not isinstance(receiver.const_value, str):
             return None
         entries = self._static_iterable_entries(iterable)
@@ -319,7 +406,9 @@ class _EngineBindingsPart04:
 
     def _check_str_argument(self, value: AbstractValue, context: str) -> None:
         if not self._type_set_assignable_to(value.type_set, "str"):
-            raise TypeFlowError(f"{context} cannot accept {value.type_set.to_storage_type()} for str argument")
+            raise TypeFlowError(
+                f"{context} cannot accept {value.type_set.to_storage_type()} for str argument"
+            )
 
     def _check_non_empty_static_str_argument(self, value: AbstractValue, context: str) -> None:
         if isinstance(value.const_value, str) and value.const_value == "":
@@ -337,14 +426,20 @@ class _EngineBindingsPart04:
             bounds.append(arg.const_value)
         return tuple(bounds)
 
-    def _infer_dunder_str_method(self, receiver: AbstractValue, args: list[AbstractValue]) -> AbstractValue | None:
+    def _infer_dunder_str_method(
+        self, receiver: AbstractValue, args: list[AbstractValue]
+    ) -> AbstractValue | None:
         if args:
             raise TypeFlowError("__str__ expects 0 arguments")
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return None
         if not all(typ.kind == TypeKind.PRIMITIVE for typ in receiver.type_set.members):
             return None
-        const_value = str(receiver.const_value) if receiver.const_value is not UNKNOWN_CONST else UNKNOWN_CONST
+        const_value = (
+            str(receiver.const_value)
+            if receiver.const_value is not UNKNOWN_CONST
+            else UNKNOWN_CONST
+        )
         return AbstractValue.of_type("str", const_value=const_value, origin="primitive.__str__")
 
     def _static_str_search_result(

@@ -63,13 +63,21 @@ class _EngineBindingsPart08:
                         self._tuple_rest_bound_value(value, pattern.elements, element),
                         initialized=True,
                     )
-            for index, element in self._tuple_pattern_bound_elements(value.type_set, pattern.elements):
+            for index, element in self._tuple_pattern_bound_elements(
+                value.type_set, pattern.elements
+            ):
                 if match_pattern_has_binding(element):
-                    current = self._bind_match_pattern(IndexAccess(subject, Literal(index)), element, current)
+                    current = self._bind_match_pattern(
+                        IndexAccess(subject, Literal(index)), element, current
+                    )
         elif pattern.kind == "class":
-            for field_name, field_pattern in self._class_pattern_fields_for_value(value.type_set, pattern):
+            for field_name, field_pattern in self._class_pattern_fields_for_value(
+                value.type_set, pattern
+            ):
                 if match_pattern_has_binding(field_pattern):
-                    current = self._bind_match_pattern(FieldAccess(subject, field_name), field_pattern, current)
+                    current = self._bind_match_pattern(
+                        FieldAccess(subject, field_name), field_pattern, current
+                    )
         return current
 
     def _match_bound_value(self, value: AbstractValue, pattern: MatchPattern) -> AbstractValue:
@@ -121,9 +129,14 @@ class _EngineBindingsPart08:
                 rest_values = tuple(static_items[index] for index in indices)
                 local_ref_targets.update(self._values_local_ref_targets(rest_values))
                 contained_object_ids.update(self._values_contained_object_ids(rest_values))
-            elif any(self._type_may_carry_local_ref_target(element_type) for element_type in rest_element_types):
+            elif any(
+                self._type_may_carry_local_ref_target(element_type)
+                for element_type in rest_element_types
+            ):
                 local_ref_targets.update(subject_value.local_ref_targets)
-                contained_object_ids.update(subject_value.object_ids | subject_value.contained_object_ids)
+                contained_object_ids.update(
+                    subject_value.object_ids | subject_value.contained_object_ids
+                )
             if const_known and isinstance(runtime_const, tuple):
                 const_items.extend(runtime_const[index] for index in indices)
         value = AbstractValue.from_type_set(
@@ -137,13 +150,23 @@ class _EngineBindingsPart08:
         return value
 
     def _infer_list_literal(self, expr: ListLiteral, env: TypeEnv) -> AbstractValue:
-        return self._list_literal_from_values(expr, [self.infer_expr(element, env) for element in expr.elements], env=env)
+        return self._list_literal_from_values(
+            expr, [self.infer_expr(element, env) for element in expr.elements], env=env
+        )
 
-    def _list_literal_from_values(self, expr: ListLiteral, element_values: list[AbstractValue], env: TypeEnv | None = None) -> AbstractValue:
+    def _list_literal_from_values(
+        self, expr: ListLiteral, element_values: list[AbstractValue], env: TypeEnv | None = None
+    ) -> AbstractValue:
         element_set = TypeSet.bottom()
         for element_value in element_values:
-            element_set = element_set.join(element_value.type_set, max_members=self.max_variant_members)
-        element_storage = "unknown" if element_set.is_bottom or element_set.is_top else element_set.to_storage_type()
+            element_set = element_set.join(
+                element_value.type_set, max_members=self.max_variant_members
+            )
+        element_storage = (
+            "unknown"
+            if element_set.is_bottom or element_set.is_top
+            else element_set.to_storage_type()
+        )
         return AbstractValue.of_type(
             f"list[{element_storage}]",
             object_ids=(self._container_site_id(expr, "list"),),
@@ -157,7 +180,12 @@ class _EngineBindingsPart08:
         element_values = tuple(self.infer_expr(element, env) for element in expr.elements)
         return self._array_literal_from_values(expr, element_values, env=env)
 
-    def _array_literal_from_values(self, expr: ArrayLiteral, element_values: tuple[AbstractValue, ...], env: TypeEnv | None = None) -> AbstractValue:
+    def _array_literal_from_values(
+        self,
+        expr: ArrayLiteral,
+        element_values: tuple[AbstractValue, ...],
+        env: TypeEnv | None = None,
+    ) -> AbstractValue:
         element_type = self._resolve_annotation(expr.element_type)
         if element_type is None:
             raise TypeFlowError("array element type must be explicit")
@@ -169,9 +197,13 @@ class _EngineBindingsPart08:
                 raise TypeFlowError("default-initialized array requires a concrete size")
             size = len(element_values)
         if not isinstance(size, int):
-            raise TypeFlowError("array size must be a compile-time integer or inferred from elements")
+            raise TypeFlowError(
+                "array size must be a compile-time integer or inferred from elements"
+            )
         if element_values and size != len(element_values):
-            raise TypeFlowError(f"array initializer length {len(element_values)} does not match size {size}")
+            raise TypeFlowError(
+                f"array initializer length {len(element_values)} does not match size {size}"
+            )
         const_value: object = element_values if element_values else UNKNOWN_CONST
         if expr.default_initialized and not element_values:
             default_value = self._static_default_initialized_array_value(element_type)
@@ -193,17 +225,29 @@ class _EngineBindingsPart08:
         const_value = self._primitive_zero_const(typ)
         if const_value is UNKNOWN_CONST:
             return None
-        return AbstractValue.of_type(element_type, const_value=const_value, origin="array default item")
+        return AbstractValue.of_type(
+            element_type, const_value=const_value, origin="array default item"
+        )
 
     def _infer_set_literal(self, expr: SetLiteral, env: TypeEnv) -> AbstractValue:
-        return self._set_literal_from_values(expr, [self.infer_expr(element, env) for element in expr.elements], env=env)
+        return self._set_literal_from_values(
+            expr, [self.infer_expr(element, env) for element in expr.elements], env=env
+        )
 
-    def _set_literal_from_values(self, expr: SetLiteral, element_values: list[AbstractValue], env: TypeEnv | None = None) -> AbstractValue:
+    def _set_literal_from_values(
+        self, expr: SetLiteral, element_values: list[AbstractValue], env: TypeEnv | None = None
+    ) -> AbstractValue:
         element_set = TypeSet.bottom()
         for element_value in element_values:
             self._check_hashable_value(element_value, "set element")
-            element_set = element_set.join(element_value.type_set, max_members=self.max_variant_members)
-        element_storage = "unknown" if element_set.is_bottom or element_set.is_top else element_set.to_storage_type()
+            element_set = element_set.join(
+                element_value.type_set, max_members=self.max_variant_members
+            )
+        element_storage = (
+            "unknown"
+            if element_set.is_bottom or element_set.is_top
+            else element_set.to_storage_type()
+        )
         static_entries = _join_static_set_entries((), tuple(element_values))
         return AbstractValue.of_type(
             f"set[{element_storage}]",
@@ -215,9 +259,13 @@ class _EngineBindingsPart08:
         )
 
     def _infer_tuple_literal(self, expr: TupleLiteral, env: TypeEnv) -> AbstractValue:
-        return self._tuple_literal_from_values([self.infer_expr(element, env) for element in expr.elements], env=env)
+        return self._tuple_literal_from_values(
+            [self.infer_expr(element, env) for element in expr.elements], env=env
+        )
 
-    def _tuple_literal_from_values(self, element_values: list[AbstractValue], env: TypeEnv | None = None) -> AbstractValue:
+    def _tuple_literal_from_values(
+        self, element_values: list[AbstractValue], env: TypeEnv | None = None
+    ) -> AbstractValue:
         element_types = tuple(value.type_set.to_storage_type() for value in element_values)
         return AbstractValue.of_type(
             f"tuple[{', '.join(element_types)}]",
@@ -230,11 +278,19 @@ class _EngineBindingsPart08:
     def _infer_dict_literal(self, expr: DictLiteral, env: TypeEnv) -> AbstractValue:
         return self._dict_literal_from_values(
             expr,
-            [(self.infer_expr(key, env), self.infer_expr(value, env)) for key, value in expr.entries],
+            [
+                (self.infer_expr(key, env), self.infer_expr(value, env))
+                for key, value in expr.entries
+            ],
             env=env,
         )
 
-    def _dict_literal_from_values(self, expr: DictLiteral, entries: list[tuple[AbstractValue, AbstractValue]], env: TypeEnv | None = None) -> AbstractValue:
+    def _dict_literal_from_values(
+        self,
+        expr: DictLiteral,
+        entries: list[tuple[AbstractValue, AbstractValue]],
+        env: TypeEnv | None = None,
+    ) -> AbstractValue:
         key_set = TypeSet.bottom()
         value_set = TypeSet.bottom()
         const_entries: list[tuple[object, AbstractValue]] = []
@@ -247,8 +303,12 @@ class _EngineBindingsPart08:
                 const_entries.append((key_value.const_value, item_value))
             else:
                 const_is_static_map = False
-        key_storage = "unknown" if key_set.is_bottom or key_set.is_top else key_set.to_storage_type()
-        value_storage = "unknown" if value_set.is_bottom or value_set.is_top else value_set.to_storage_type()
+        key_storage = (
+            "unknown" if key_set.is_bottom or key_set.is_top else key_set.to_storage_type()
+        )
+        value_storage = (
+            "unknown" if value_set.is_bottom or value_set.is_top else value_set.to_storage_type()
+        )
         const_value = tuple(const_entries) if const_is_static_map else UNKNOWN_CONST
         return AbstractValue.of_type(
             f"dict[{key_storage}, {value_storage}]",
@@ -307,13 +367,20 @@ class _EngineBindingsPart08:
                 errors.extend(self._storage_hashability_errors_for_type(member))
             return errors
         if typ.kind == TypeKind.DICT and len(typ.args) == 2:
-            return (
-                self._hashability_errors_for_type(typ.args[0], "dict key")
-                + self._storage_hashability_errors_for_type(typ.args[1])
-            )
+            return self._hashability_errors_for_type(
+                typ.args[0], "dict key"
+            ) + self._storage_hashability_errors_for_type(typ.args[1])
         if typ.kind == TypeKind.SET and typ.args:
             return self._hashability_errors_for_type(typ.args[0], "set element")
-        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.TUPLE, TypeKind.ARRAY, TypeKind.REF, TypeKind.CREF, TypeKind.VREF}:
+        if typ.kind in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.TUPLE,
+            TypeKind.ARRAY,
+            TypeKind.REF,
+            TypeKind.CREF,
+            TypeKind.VREF,
+        }:
             errors: list[str] = []
             for member in typ.args:
                 errors.extend(self._storage_hashability_errors_for_type(member))
@@ -339,13 +406,17 @@ class _EngineBindingsPart08:
         if not self._class_has_eq_method(class_def):
             missing.append(f"__eq__(self, other: cref[{class_def.name}]) -> bool")
         if missing:
-            return [f"class {class_def.name} used as {context} must define " + " and ".join(missing)]
+            return [
+                f"class {class_def.name} used as {context} must define " + " and ".join(missing)
+            ]
         return []
 
     def _class_has_hash_method(self, class_def: ClassDef) -> bool:
         receiver = AbstractValue.of_type(class_def.name, origin=f"{class_def.name} hash receiver")
         for method in self._lookup_methods(class_def, "__hash__"):
-            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "int64"):
+            if method.return_annotation is None or not self._type_set_assignable_to(
+                TypeSet.of(method.return_annotation), "int64"
+            ):
                 continue
             if self._narrow_args_for_params(method, [receiver]) is not None:
                 return True
@@ -353,27 +424,39 @@ class _EngineBindingsPart08:
 
     def _class_has_eq_method(self, class_def: ClassDef) -> bool:
         receiver = AbstractValue.of_type(class_def.name, origin=f"{class_def.name} eq receiver")
-        other = AbstractValue.of_type(f"cref[{class_def.name}]", origin=f"{class_def.name} eq other")
+        other = AbstractValue.of_type(
+            f"cref[{class_def.name}]", origin=f"{class_def.name} eq other"
+        )
         for method in self._lookup_methods(class_def, "__eq__"):
-            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "bool"):
+            if method.return_annotation is None or not self._type_set_assignable_to(
+                TypeSet.of(method.return_annotation), "bool"
+            ):
                 continue
             if self._narrow_args_for_params(method, [receiver, other]) is not None:
                 return True
         return False
 
-    def _values_local_ref_targets(self, values: Iterable[AbstractValue], env: TypeEnv | None = None) -> frozenset[str]:
+    def _values_local_ref_targets(
+        self, values: Iterable[AbstractValue], env: TypeEnv | None = None
+    ) -> frozenset[str]:
         if env is None:
             return frozenset(target for value in values for target in value.local_ref_targets)
-        return frozenset(target for value in values for target in env.value_local_ref_targets(value))
+        return frozenset(
+            target for value in values for target in env.value_local_ref_targets(value)
+        )
 
-    def _values_contained_object_ids(self, values: Iterable[AbstractValue], env: TypeEnv | None = None) -> frozenset[str]:
+    def _values_contained_object_ids(
+        self, values: Iterable[AbstractValue], env: TypeEnv | None = None
+    ) -> frozenset[str]:
         if env is None:
             return frozenset(
                 object_id
                 for value in values
                 for object_id in (value.object_ids | value.contained_object_ids)
             )
-        return frozenset(object_id for value in values for object_id in env.value_contained_object_ids(value))
+        return frozenset(
+            object_id for value in values for object_id in env.value_contained_object_ids(value)
+        )
 
     def _dict_view_local_ref_targets(
         self,
