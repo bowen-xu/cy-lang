@@ -65,9 +65,15 @@ DIRECT_FIBONACCI_CALL_RE = re.compile(r"\b(?:bl|callq?|jmpq?)\s+_?fibonacci\b")
 INDIRECT_CALL_RE = re.compile(r"\b(?:blr|br\s+x[0-9]+|callq?\s+\*|jmpq?\s+\*)")
 FIBONACCI_UNSIGNED_BASE_CASE_RE = re.compile(r"\bicmp\s+(?:samesign\s+)?ult\s+i64\b[^\n]*,\s*2\b")
 FIBONACCI_SIGNED_LOOP_BASE_CASE_RE = re.compile(r"\bicmp\s+slt\s+i64\s+%n\.tr[^\n]*,\s*2\b")
-LLVM_CALL_REF_RE = re.compile(r'\b(?:call|invoke)\b[^@\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))')
-LLVM_DEFINE_REF_RE = re.compile(r'\bdefine\b([^\n]*)@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))')
-LLVM_DECLARE_REF_RE = re.compile(r'\bdeclare\b[^\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))')
+LLVM_CALL_REF_RE = re.compile(
+    r'\b(?:call|invoke)\b[^@\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
+)
+LLVM_DEFINE_REF_RE = re.compile(
+    r'\bdefine\b([^\n]*)@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
+)
+LLVM_DECLARE_REF_RE = re.compile(
+    r'\bdeclare\b[^\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
+)
 
 
 def _run(cmd: list[str]) -> str:
@@ -91,6 +97,8 @@ def _samples(cmd: list[str], runs: int) -> list[float]:
 
 
 def resolve_cpp_baseline_exe(cpp_exe: Path | None) -> Path:
+    """Resolve and validate the configured C++ Fibonacci baseline executable."""
+
     env_path = os.environ.get("CY_FIBONACCI_CPP_EXE")
     selected = cpp_exe or (Path(env_path) if env_path else ROOT / "fibonacci_cpp")
     if not selected.is_absolute():
@@ -104,6 +112,8 @@ def resolve_cpp_baseline_exe(cpp_exe: Path | None) -> Path:
 
 
 def ratio_limit_violation(ratio: float, max_ratio: float | None) -> str | None:
+    """Return a diagnostic when a measured Cy/C++ ratio exceeds its limit."""
+
     if max_ratio is None:
         return None
     if max_ratio <= 0:
@@ -121,6 +131,8 @@ def build_performance_summary(
     max_ratio: float | None,
     guards: dict[str, object] | None = None,
 ) -> dict[str, object]:
+    """Build a stable performance and guard summary payload."""
+
     cpp_best = min(cpp_samples)
     cy_best = min(cy_samples)
     ratio = cy_best / cpp_best if cpp_best else float("inf")
@@ -149,20 +161,26 @@ def build_performance_summary(
 
 
 def extract_ir_function(ir: str, name: str) -> str:
+    """Extract one named LLVM function from an IR module."""
+
     for match in FUNCTION_HEADER_RE.finditer(ir):
         if match.group(1) != name:
             continue
         next_match = FUNCTION_HEADER_RE.search(ir, match.end())
         end = next_match.start() if next_match else len(ir)
-        return ir[match.start():end]
+        return ir[match.start() : end]
     raise RuntimeError(f"Could not find LLVM IR function: {name}")
 
 
 def inline_primitive_reference_pattern(symbols: frozenset[str]) -> re.Pattern[str] | None:
+    """Build the LLVM global-reference pattern for inline primitive symbols."""
+
     return llvm_global_name_reference_pattern(symbols)
 
 
 def inline_primitive_residual_symbols(function_ir: str, symbols: frozenset[str]) -> list[str]:
+    """Return inline primitive symbols still referenced by a function body."""
+
     symbol_ref_re = inline_primitive_reference_pattern(symbols)
     if symbol_ref_re is None:
         return []
@@ -176,7 +194,11 @@ def inline_primitive_residual_symbols(function_ir: str, symbols: frozenset[str])
     return leaked
 
 
-def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = None) -> dict[str, object]:
+def inline_primitive_o0_body_summary(
+    ir: str, symbols: frozenset[str] | None = None
+) -> dict[str, object]:
+    """Validate direct O0 inline primitive definitions and return their summary."""
+
     if symbols is None:
         symbols = inline_primitive_symbols()
     if not symbols:
@@ -214,7 +236,9 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
     if invoked:
         preview = ", ".join(sorted(invoked)[:8])
         more = "" if len(invoked) <= 8 else f", ... ({len(invoked)} total)"
-        raise RuntimeError(f"Inline primitive O0 call used invoke instead of direct call: {preview}{more}")
+        raise RuntimeError(
+            f"Inline primitive O0 call used invoke instead of direct call: {preview}{more}"
+        )
     if declared:
         preview = ", ".join(sorted(declared)[:8])
         more = "" if len(declared) <= 8 else f", ... ({len(declared)} total)"
@@ -247,7 +271,9 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
     if bad_defs:
         preview = ", ".join(bad_defs[:8])
         more = "" if len(bad_defs) <= 8 else f", ... ({len(bad_defs)} total)"
-        raise RuntimeError(f"Inline primitive O0 definition is missing required attrs {required_attrs}: {preview}{more}")
+        raise RuntimeError(
+            f"Inline primitive O0 definition is missing required attrs {required_attrs}: {preview}{more}"
+        )
 
     return {
         "inline_body_module": True,
@@ -260,6 +286,8 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
 
 
 def fibonacci_base_case_shape_violations(function_ir: str) -> list[str]:
+    """Return violations of the optimized Fibonacci base-case shape."""
+
     violations: list[str] = []
     if not FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir):
         violations.append("fibonacci optimized base case is not an unsigned n < 2 exit")
@@ -272,6 +300,8 @@ def fibonacci_hot_path_check_summary(
     function_ir: str,
     primitive_symbols: frozenset[str] | None = None,
 ) -> dict[str, object]:
+    """Summarize zero-cost and inline-primitive checks for the hot path."""
+
     function_ir = function_ir.lstrip()
     if primitive_symbols is None:
         primitive_symbols = inline_primitive_symbols()
@@ -279,15 +309,21 @@ def fibonacci_hot_path_check_summary(
     residual_symbols = inline_primitive_residual_symbols(function_ir, primitive_symbols)
     return {
         "has_clean_signature": "__cy_legacy_exc_state" not in header,
-        "has_no_explicit_exception_state_traffic": re.search(r"\bcall_exc_flag\b|__cy_legacy_exc_state", function_ir)
+        "has_no_explicit_exception_state_traffic": re.search(
+            r"\bcall_exc_flag\b|__cy_legacy_exc_state", function_ir
+        )
         is None,
         "has_no_invoke": re.search(r"\binvoke\b", function_ir) is None,
-        "has_no_throw_object_construction": re.search(r"\bcy_throw\b|throw_exc_obj", function_ir) is None,
+        "has_no_throw_object_construction": re.search(r"\bcy_throw\b|throw_exc_obj", function_ir)
+        is None,
         "has_no_inline_primitive_residuals": not residual_symbols,
         "inline_primitive_residual_symbols": residual_symbols,
         "has_unsigned_base_case": FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir) is not None,
-        "has_no_signed_loop_base_case": FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(function_ir) is None,
-        "has_plain_recursive_call": re.search(r"\b(?:tail\s+)?call\b[^\n]*@\"?fibonacci\"?\(", function_ir)
+        "has_no_signed_loop_base_case": FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(function_ir)
+        is None,
+        "has_plain_recursive_call": re.search(
+            r"\b(?:tail\s+)?call\b[^\n]*@\"?fibonacci\"?\(", function_ir
+        )
         is not None,
     }
 
@@ -296,6 +332,8 @@ def fibonacci_hot_path_violations(
     function_ir: str,
     primitive_symbols: frozenset[str] | None = None,
 ) -> list[str]:
+    """Return human-readable failures from the Fibonacci hot-path checks."""
+
     checks = fibonacci_hot_path_check_summary(function_ir, primitive_symbols)
     violations: list[str] = []
     if not checks["has_clean_signature"]:
@@ -310,7 +348,9 @@ def fibonacci_hot_path_violations(
     if residual_symbols:
         preview = ", ".join(residual_symbols[:8])
         more = "" if len(residual_symbols) <= 8 else f", ... ({len(residual_symbols)} total)"
-        violations.append(f"fibonacci hot path still references inline primitive residuals: {preview}{more}")
+        violations.append(
+            f"fibonacci hot path still references inline primitive residuals: {preview}{more}"
+        )
     if not checks["has_unsigned_base_case"]:
         violations.append("fibonacci optimized base case is not an unsigned n < 2 exit")
     if not checks["has_no_signed_loop_base_case"]:
@@ -321,6 +361,8 @@ def fibonacci_hot_path_violations(
 
 
 def assert_clean_fibonacci_hot_path(ir: str) -> None:
+    """Raise when the Fibonacci LLVM hot path violates its EH/primitive contract."""
+
     function_ir = extract_ir_function(ir, "fibonacci")
     violations = fibonacci_hot_path_violations(function_ir)
     if violations:
@@ -329,11 +371,15 @@ def assert_clean_fibonacci_hot_path(ir: str) -> None:
 
 
 def assert_clean_fibonacci_ir_module(ir: str, opt_level: str | int | None = 3) -> None:
+    """Raise when the full Fibonacci IR module fails its guard contract."""
+
     assert_clean_fibonacci_hot_path(ir)
     assert_no_inline_primitive_calls(ir, opt_level)
 
 
 def fibonacci_ir_guard_summary(ir: str, opt_level: str | int | None = 3) -> dict[str, object]:
+    """Validate Fibonacci IR and return the machine-readable guard summary."""
+
     function_ir = extract_ir_function(ir, "fibonacci")
     hot_path_checks = fibonacci_hot_path_check_summary(function_ir)
     violations = fibonacci_hot_path_violations(function_ir)
@@ -353,6 +399,8 @@ def fibonacci_ir_guard_summary(ir: str, opt_level: str | int | None = 3) -> dict
 
 
 def extract_assembly_function(assembly: str, name: str) -> str:
+    """Extract one named native assembly function from a disassembly listing."""
+
     marker = f"_{name}:"
     start = assembly.find(marker)
     if start == -1:
@@ -360,15 +408,21 @@ def extract_assembly_function(assembly: str, name: str) -> str:
         start = assembly.find(marker)
     if start == -1:
         raise RuntimeError(f"Could not find assembly function: {name}")
-    next_symbol = re.search(r"^_[A-Za-z_][A-Za-z0-9_]*:", assembly[start + len(marker):], re.MULTILINE)
+    next_symbol = re.search(
+        r"^_[A-Za-z_][A-Za-z0-9_]*:", assembly[start + len(marker) :], re.MULTILINE
+    )
     if next_symbol is None:
-        next_symbol = re.search(r"^[A-Za-z_][A-Za-z0-9_]*:", assembly[start + len(marker):], re.MULTILINE)
+        next_symbol = re.search(
+            r"^[A-Za-z_][A-Za-z0-9_]*:", assembly[start + len(marker) :], re.MULTILINE
+        )
     if next_symbol is None:
         return assembly[start:]
-    return assembly[start:start + len(marker) + next_symbol.start()]
+    return assembly[start : start + len(marker) + next_symbol.start()]
 
 
 def assert_direct_native_fibonacci_call(executable: Path) -> None:
+    """Validate that a Darwin executable uses a direct recursive Fibonacci call."""
+
     if platform.system() != "Darwin":
         return
     result = subprocess.run(
@@ -382,11 +436,15 @@ def assert_direct_native_fibonacci_call(executable: Path) -> None:
 
 
 def assert_direct_native_fibonacci_assembly(function_asm: str) -> None:
+    """Validate direct and non-indirect recursive calls in native assembly."""
+
     if not DIRECT_FIBONACCI_CALL_RE.search(function_asm):
         raise RuntimeError("Native fibonacci assembly does not contain direct recursive call")
     indirect = INDIRECT_CALL_RE.search(function_asm)
     if indirect is not None:
-        raise RuntimeError(f"Native fibonacci assembly still contains indirect call: {indirect.group(0)}")
+        raise RuntimeError(
+            f"Native fibonacci assembly still contains indirect call: {indirect.group(0)}"
+        )
 
 
 def _run_ir_guard(cy_opt: str) -> dict[str, object]:
@@ -415,6 +473,8 @@ def run_fibonacci_guards(
     skip_ir_guard: bool,
     skip_native_guard: bool,
 ) -> dict[str, object]:
+    """Run requested IR, O0 inline-body, and native Fibonacci guards."""
+
     native_platform = platform.system()
     native_skipped = skip_native_guard or native_platform != "Darwin"
     native_skip_reason = None
@@ -469,6 +529,8 @@ def run_fibonacci_guards(
 
 
 def main() -> int:
+    """Run the benchmark comparison and emit a machine-readable summary."""
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--cy-opt", default="-O3")
