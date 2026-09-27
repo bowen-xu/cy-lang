@@ -537,6 +537,11 @@ Cy-file audit 的 MIR 返回类型，移除 12 条工具侧动态 `getattr`。co
 callable-storage gate 的兼容性动态边界、AST 坐标读取、cyc 主线规范债务、composition-root 解耦和最终全量门禁仍登记为
 未完成，不在本批次误报为完成。
 
+随后完成 `cyc.vref_abi` 规范批次：为 27 个公开 vref/type-object ABI 符号构造函数补齐中文 contract 文档，并拆分
+该模块 4 条超长行；未改变任何符号命名、哈希或 ABI 结果。compileall、目标 Ruff、vref/codegen 单测 21 passed /
+16 subtests 通过；全仓手写 coding-standard 快照由 865 个模块、1,389 findings 降至 865 个模块、1,357 findings。
+其余 `cyc` 公共 API 文档、类型标注、动态边界和 composition-root 解耦仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有
