@@ -1,10 +1,10 @@
 # 人工 Review 前重构待办
 
 > 审计日期：2026-08-15
-> 状态：核心 `cyc/` 规范批次已收口；composition root 与职责拆分库存仍在；`typeflow/` 与 `tools/` 按用户确认暂缓
+> 状态：核心 `cyc/` 规范批次已收口；用户已于 2026-09-27 恢复 `typeflow/` 与 `tools/` 收口；composition root 与职责拆分库存仍在
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
-> 当前节奏：用户已确认当前只推进核心 `cyc/` 编译器；`typeflow/` 与 `tools/` 目录的规范和 facade 收口暂缓，保留库存记录但不作为本轮阻塞条件。
+> 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。
 
 本次统计明确排除：
 
@@ -70,29 +70,30 @@
 - 所有自动修复均按目录小批提交，并通过对应 import/窄测试。
 
 当前批次证据：`python -m compileall -q cyc`、compiler strict coding-standard gate、修改范围
-Ruff 和异常 ABI residual 精准测试均通过；`typeflow/` 与 `tools/` 仍不纳入本轮验收。
+Ruff 和异常 ABI residual 精准测试均通过。2026-09-27 恢复全仓范围后，手写目录为 863 个模块、
+coding-standard findings 为 5,590；Ruff（排除生成源）仍为 0。该全仓库存仍需继续分批收口。
 
 ### PRE-002：补齐全仓静态类型基线
 
 - [ ] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误。
-- [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。（暂缓）
-- [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（暂缓）
+- [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。（已恢复，待分批处理）
+- [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（已恢复，待分批处理）
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
 `TYPE_CHECKING` 自类型依赖，控制流结果合并迁入 `typeflow.engine_result_join`；
 全仓手写范围 F821 与 BLE001 已清零。BasedPyright 全仓基线仍未重建。
 
-当前执行范围已进一步收敛：TypeFlow 的后续类型边界、summary/builtin/StopIteration 拆分和
-composition-root 收口全部暂缓；相关库存与既有提交仅保留审计证据，不进入本轮验收。
+当前执行范围已恢复：TypeFlow 的后续类型边界、summary/builtin/StopIteration 拆分和
+composition-root 收口重新纳入待办；先以窄类型边界和结构门禁批次推进，不一次性重写全部分片。
 
 当前目录级快照：
 
 | 目标 | errors | warnings |
 | --- | ---: | ---: |
-| `cyc/`（已排除生成代码） | 3,802 | 9,323 |
-| `typeflow/` | 6,331 | 24,732 |
-| `tools/` | 913 | 10,222 |
+| `cyc/`（已排除生成代码） | 5,683 | 16,761 |
+| `typeflow/` | 6,257 | 18,649 |
+| `tools/` | 113 | 8,961 |
 
 这些数字包含级联诊断，不能直接作为工作量相加；应在 PRE-001 后重新采样。
 
@@ -108,7 +109,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。最新采样为 `862` 个手写模块、`5,595` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；本轮按用户确认暂缓 `typeflow/` 与 `tools/`，因此不把全仓 strict 绿灯作为当前批次验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-27 最新采样为 `863` 个手写模块、`5,590` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -127,7 +128,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 - [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
 - [x] `TypeInferrer` 首个职责闭包：类/协议/类型别名绑定收集、`ilist` 结构检查和类型别名解析已迁入
   `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
-- [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛暂缓）
+- [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
 - [x] MIR function/exception lowering 的静态 host contract 已与真实 exception state、可空函数上下文和共享能力边界对齐；完整 lowerer session 拆分仍未完成。
@@ -195,7 +196,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 
 2026-08-15 收口审计：ownership 审计脚本已通过 compileall、Ruff 和单元测试；在补齐中性 model、contract
 与 composition-root manifest 后，核心 `cyc` 当前为 0 findings。`IRFactoryCapabilityHost` 已改为组合式 provider
-访问，不再继承具体 mixin，并由结构测试锁定。生成代码、`typeflow/` 和暂缓的 `tools/` 规范不计入本轮完成条件。
+访问，不再继承具体 mixin，并由结构测试锁定。生成代码不计入人工规范债务；`typeflow/` 和 `tools/` 已恢复为后续批次范围。
 
 验收：新增 import-policy 测试能报告 feature、owner 和违规边；不依赖人工 glob 猜测。
 
@@ -227,10 +228,11 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 - [x] TypeFlow fixture、CFG、reporting、incremental、Cy bridge 和 Cy HIR adapter facade
   已按 owner 直接依赖迁移；`_engine_model` 仅保留结果/状态 contract，marker 迁入
   `engine_constants.py`。相关职责批次的 Ruff/compileall 和 2,349 个 TypeFlow 测试通过。
-- [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。（TypeFlow 后续批次暂缓）
+- [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。（已恢复，按职责闭包分批）
 - [x] fixture facade↔fragment 反向依赖已清除；`FixtureOutcome` 迁入中性 model，fixture 精准测试通过。
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
+- [x] tools runtime gate facade 已删除开放式 `globals()/setattr` 注入，改为显式兼容导出和显式 summary 类型边界；结构测试通过，完整旧 gate 单测中的 callable/primitive 失败记录为既有基线。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
 
 验收：旧机械路径生产 import 为 0；每个职责 family 有结构测试、Ruff/BasedPyright 0/0 和窄行为测试。
@@ -307,7 +309,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 | 保留 | `cyc/codegen/ir_factory_builder_numeric.py`（524） | IR factory numeric builder 是稳定 backend factory 闭包，来源与 ABI 约束共同变化。 |
 | 保留 | `cyc/tools/highlight.py`（505） | CLI/highlight 是工具入口，当前不属于本轮核心 compiler 重构范围。 |
 
-上述判定使所有超过阈值模块都有明确处置，不将生成文件、`typeflow/` 或暂缓的 `tools/` debt 混入核心验收。
+上述判定使所有超过阈值模块都有明确处置；生成文件不计入人工规范债务，`typeflow/` 与 `tools/` 的长模块继续按职责闭包复核。
 
 不进入人工拆分清单的生成文件：
 
@@ -368,7 +370,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 ## 7. 推荐执行顺序
 
-1. **简单批量项**：PRE-001，然后重采样 PRE-002；当前只推进 `cyc`，`typeflow` 与 `tools` 批次按用户要求暂缓。
+1. **简单批量项**：PRE-001 已完成；当前恢复 PRE-002 的 `typeflow`/`tools` 类型边界和 gate facade 批次。
 2. **门禁补强**：PRE-003、PRE-007，让后续重构不能重新引入同类问题。
 3. **明确阶段问题**：PRE-005、PRE-006。
 4. **特殊结构项**：PRE-004，依次处理 HIR、MIR、codegen composition root。
@@ -386,7 +388,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 2026-08-15 最终收口口径：用户要求优先结束本轮，因此次要结构债务暂不继续修改。保留的核心待办为
 `TypeInferrer`/`MirLowerer`/`LLVMCodeGen` 完整 session/collaborator 解耦、PRE-010 body/catch 扫描和
 其余超长函数，以及 PRE-013 一次性全量门禁。`typeflow/`
-和 `tools/` 的规范债务继续按用户确认暂缓；这些项目都已在本文件和 review 审计中登记。
+和 `tools/` 的规范债务已恢复处理；剩余项目都已在本文件和 review 审计中登记，并按批次验证。
 
 2026-08-15 结构门禁补强：三大 composition root 的 BasedPyright 已为 0 errors / 0 warnings；IR factory
 provider helper、host contract 和 builder 返回值已统一，核心结构测试与 codegen IR factory 测试通过。

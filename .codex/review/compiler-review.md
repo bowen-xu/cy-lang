@@ -13,8 +13,8 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-08-15
-- 当前阶段：核心 `cyc/` 规范批次已绿；PRE-004 及核心结构债务仍在处理；`typeflow/` 与 `tools/` 按用户要求暂缓
+- 最近更新：2026-09-27
+- 当前阶段：核心 `cyc/` 规范批次已绿；用户已恢复 `typeflow/` 与 `tools/` 收口，先处理窄类型边界和 facade，再处理高风险 composition root
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
@@ -107,7 +107,7 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 
 | 字段 | 内容 |
 |---|---|
-| 状态 | 暂缓 |
+| 状态 | 进行中 |
 | 目标 | 为 PRE-008 建立基于 AST 的方法调用图和 Tarjan SCC 证据，避免按编号分片机械重构 |
 | 范围 | `typeflow/_engine_*_part_*.py` 与 `typeflow/engine.py` 的实例方法及 `self` 调用 |
 | 已读资料 | Python 编程规范、重构规范、TypeFlow engine composition root、domain 值对象与单元/gate 测试 |
@@ -294,7 +294,7 @@ IR backend provider 边界。
 | CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 已完成 | 删除 post-inference 重复求值；保留单态化后的名称绑定与类型推导，并增加只调用首轮 `ConstEvaluator` 的回归测试 |
 | CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
 | CR-008 | 2026-07-30 | P3 | HIR provenance | `_tag_module_origin()` 注释把调用时机错误表述为 provenance 标记的因果依据 | 已完成 | 改为说明在外部声明进入前固定当前源码声明的原始归属，供后续 import、复制和依赖插入保留来源 |
-| CR-009 | 2026-08-14 | P2 | TypeFlow 结构 | `TypeFlowEngine` 由 100+ 编号 mixin 组成，分片通过开放式 `self` 和 facade 转口共享依赖，F401/F821 无法作为普通 lint 安全删除 | 暂缓 | 已完成首批真实递归闭包与 facade owner 收口；后续 session/capability 迁移待恢复 TypeFlow 批次后继续 |
+| CR-009 | 2026-08-14 | P2 | TypeFlow 结构 | `TypeFlowEngine` 由 100+ 编号 mixin 组成，分片通过开放式 `self` 和 facade 转口共享依赖，F401/F821 无法作为普通 lint 安全删除 | 进行中 | 已完成首批真实递归闭包与 facade owner 收口；2026-09-27 恢复后续 session/capability 迁移，先按职责闭包批次推进 |
 
 新增问题时使用下一个连续编号。若问题转化为代码修改，应在同一行补充对应测试和提交。
 
@@ -339,6 +339,7 @@ IR backend provider 边界。
 | 2026-08-15 | PRE-007 ownership 门禁收口记录 | 新增 compiler feature ownership manifest、审计脚本和 2 个单元测试；脚本修复后可稳定报告 composition-root 反向导入、跨 feature concrete import 和 host 具体 mixin 继承 | 只增加静态审计，不改变编译行为、zero-cost EH、payload ownership、MIR/LLVM ABI 或 LLJIT/native IR | compileall；Ruff；2 passed；当前报告 120 条 concrete-cross-feature-import、1 条 host-inherits-concrete-mixin，作为未完成库存登记 | 当前工作树 |
 | 2026-08-15 | PRE-007/IR factory 边界复核 | 将中性 HIR/MIR model、contract 和显式 composition root 纳入 ownership manifest；`IRFactoryCapabilityHost` 改为组合式 provider helper，不再继承具体 mixin；恢复 builder 控制流 helper 的 provider 返回值并同步 `.pyi` | 保持 provider 注入、lazy native backend、builder recording double、MIR/LLVM ABI 与 LLJIT/native IR 行为；只收敛静态边界和类型契约 | compiler coding-standard 516/0；ownership 0 findings；BasedPyright 三根类 0/0；IR factory/ownership/结构测试 14 passed / 50 subtests | 当前工作树 |
 | 2026-08-15 | PRE-013 批次级回归复核 | 在不重复全量 TypeFlow/LLJIT 长测的前提下，完成全仓 compileall、依赖/feature/ownership gate 和本批次行为回归 | 保持 callable storage、zero-cost EH、payload/cleanup、container/vref、provider/native ABI 行为 | compileall 通过；dependency 516 modules / 1,945 edges / SCC 0；feature/ownership 0 findings；callable/EH/native/provider 1,069 passed / 53 subtests；exception 282 passed / 35 subtests；container/vref 334 passed / 4 subtests | 当前工作树 |
+| 2026-09-27 | PRE-008 tools gate facade 收口 | 删除 `compiler_runtime_optimization_gate.py` 的开放式 `globals()/setattr` 注入，改为显式 policy/primitive/summary 导出；保留历史 `subprocess` 测试补丁入口；同步 finish fragment 空白格式 | 仅收敛 facade 装配与类型边界，不改变 gate 命令、摘要 schema、异常 ABI、primitive 或 native/LLJIT 行为 | compileall；目标 Ruff；`test_compiler_runtime_optimization_gate.py -k 'compiler_gate_steps_use_explicit_module_dependencies or callable_storage_steps_do_not_depend_on_facade_globals'`：2 passed / 46 subtests；完整旧 gate 单测的 callable/primitive 基线失败未由本批次引入 | `a67dc8a9` |
 
 ## 8. 例子程序规划与索引
 
