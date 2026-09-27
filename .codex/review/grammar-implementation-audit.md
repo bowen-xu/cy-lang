@@ -360,6 +360,11 @@ patch seam `_run_post_inference_hir_passes`，主编译路径继续经过兼容�
 grounding/inline 精准测试 23 passed / 3 subtests 通过；全仓手写 coding-standard 快照为 865 个模块、1,340 findings。
 剩余动态边界、类型标注、cyc 私有导入和 composition-root 解耦仍未完成。
 
+同批补充：CLI model、EH/cache/optimization 公共 API 文档与优化类型边界已收口；验证发现并恢复了
+`cyc.main` facade 的两个旧 dependency-source 发现函数导入 seam，直接/传递 sidecar 行为保持不变。
+optimization/dependency-source 精准测试 25 passed / 3 subtests；全仓手写 coding-standard 快照为 865 个模块、
+1,326 findings。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

@@ -548,6 +548,10 @@ integration patch seam 失效，已恢复 `_run_post_inference_hir_passes` 兼�
 公开 helper、grounding 解析或 primitive ABI 行为。compileall、目标 Ruff、optimization grounding/inline 精准测试
 23 passed / 3 subtests；全仓手写 coding-standard 快照保持 865 个模块、1,340 findings，公共文档库存继续下降。
 
+同批验证还修复了 `cyc.main` facade 对旧 integration seam 的兼容暴露：重新导入
+`_discover_import_source_paths` 与 `_discover_direct_import_source_paths`，保留 dependency-source sidecar 的
+直接/传递发现行为。相关 optimization/dependency-source 精准测试最终为 25 passed / 3 subtests。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

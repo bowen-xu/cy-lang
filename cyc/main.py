@@ -26,6 +26,8 @@ from cyc._main_dependencies import (
     _dependency_source_artifacts,
     _dependency_source_import_abi_irs,
     _dependency_source_import_artifacts,
+    _discover_direct_import_source_paths,
+    _discover_import_source_paths,
     _read_ir_inputs,
 )
 from cyc._main_models import (

@@ -29,4 +29,6 @@ EH_TYPEINFO_PREFIX = "__cy_typeinfo_"
 
 
 def eh_typeinfo_symbol(type_name: str) -> str:
+    """构造指定异常类型的 zero-cost EH typeinfo 符号。"""
+
     return f"{EH_TYPEINFO_PREFIX}{type_name}"

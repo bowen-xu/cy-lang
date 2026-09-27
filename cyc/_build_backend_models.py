@@ -9,6 +9,8 @@ __all__: list[str] = ["CyBuildLinkCapabilityReport"]
 
 @dataclass(frozen=True)
 class CyBuildLinkCapabilityReport:
+    """描述 native build/link backend 的能力、缺失项和诊断信息。"""
+
     available: bool
     backend: str
     missing: tuple[str, ...]

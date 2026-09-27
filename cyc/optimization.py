@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Literal, cast
 
 from cyc.lljit_loader import load_lljit
 from cyc.support_runtime_policy import inline_primitive_symbols
@@ -40,7 +40,7 @@ def parse_optimization_level(value: str | int | None) -> OptimizationLevel:
             raise ValueError(f"Invalid optimization level: {value}") from exc
     if level not in (0, 1, 2, 3):
         raise ValueError(f"Invalid optimization level: {value}")
-    return level  # type: ignore[return-value]
+    return cast(OptimizationLevel, level)
 
 
 def optimize_ir(ir_str: str, opt_level: str | int | None = 0) -> str:
@@ -56,7 +56,9 @@ def llvm_global_name_reference_pattern(symbols: frozenset[str]) -> re.Pattern[st
     """Return a pattern matching LLVM global references for the given symbol set."""
     if not symbols:
         return None
-    alternatives = "|".join(re.escape(symbol) for symbol in sorted(symbols, key=len, reverse=True))
+    alternatives = "|".join(
+        re.escape(symbol) for symbol in sorted(symbols, key=len, reverse=True)
+    )
     return re.compile(rf'@(?:"({alternatives})"|({alternatives})(?![A-Za-z0-9_$.-]))')
 
 
@@ -92,10 +94,15 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
         define_match = define_re.search(line)
         if define_match:
             attrs = define_match.group(1)
-            symbol = matched_llvm_global_name(define_match, quoted_group=2, unquoted_group=3)
+            symbol = matched_llvm_global_name(
+                define_match, quoted_group=2, unquoted_group=3
+            )
             if symbol in symbols:
                 if re.search(r"\binternal\b", attrs):
-                    if not re.search(r"\balwaysinline\b", attrs) and symbol not in seen_non_alwaysinline_defs:
+                    if (
+                        not re.search(r"\balwaysinline\b", attrs)
+                        and symbol not in seen_non_alwaysinline_defs
+                    ):
                         seen_non_alwaysinline_defs.add(symbol)
                         leaked_non_alwaysinline_defs.append(symbol)
                     continue
@@ -122,19 +129,35 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
     if leaked_defs:
         preview = ", ".join(sorted(leaked_defs)[:8])
         more = "" if len(leaked_defs) <= 8 else f", ... ({len(leaked_defs)} total)"
-        raise RuntimeError(f"Inline primitive non-internal definition survived O{level} optimization: {preview}{more}")
+        raise RuntimeError(
+            "Inline primitive non-internal definition survived "
+            f"O{level} optimization: {preview}{more}"
+        )
     if leaked_non_alwaysinline_defs:
         preview = ", ".join(sorted(leaked_non_alwaysinline_defs)[:8])
-        more = "" if len(leaked_non_alwaysinline_defs) <= 8 else f", ... ({len(leaked_non_alwaysinline_defs)} total)"
-        raise RuntimeError(f"Inline primitive definition without alwaysinline survived O{level} optimization: {preview}{more}")
+        more = (
+            ""
+            if len(leaked_non_alwaysinline_defs) <= 8
+            else f", ... ({len(leaked_non_alwaysinline_defs)} total)"
+        )
+        raise RuntimeError(
+            "Inline primitive definition without alwaysinline survived "
+            f"O{level} optimization: {preview}{more}"
+        )
     if leaked_decls:
         preview = ", ".join(sorted(leaked_decls)[:8])
         more = "" if len(leaked_decls) <= 8 else f", ... ({len(leaked_decls)} total)"
-        raise RuntimeError(f"Inline primitive declaration survived O{level} optimization: {preview}{more}")
+        raise RuntimeError(
+            "Inline primitive declaration survived "
+            f"O{level} optimization: {preview}{more}"
+        )
     if leaked_refs:
         preview = ", ".join(sorted(leaked_refs)[:8])
         more = "" if len(leaked_refs) <= 8 else f", ... ({len(leaked_refs)} total)"
-        raise RuntimeError(f"Inline primitive reference survived O{level} optimization: {preview}{more}")
+        raise RuntimeError(
+            "Inline primitive reference survived "
+            f"O{level} optimization: {preview}{more}"
+        )
 
 
 def matched_llvm_global_name(
@@ -143,4 +166,6 @@ def matched_llvm_global_name(
     quoted_group: int = 1,
     unquoted_group: int = 2,
 ) -> str:
+    """从 LLVM 全局符号匹配结果中提取实际名称。"""
+
     return match.group(quoted_group) or match.group(unquoted_group)

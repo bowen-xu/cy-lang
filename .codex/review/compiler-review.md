@@ -409,6 +409,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-011 tools MIR exception/primitive boundary 批次 | primitive gate 终结符改用 `MirInvokeTerminator` 显式类型判断；exception ABI summary/Cy-file audit 改用 `MirModule`/`MirFunction` 公共字段，移除 12 条工具侧动态读取 | 保留 primitive grounding、zero-cost EH、exception ABI summary 与 Cy-file audit 行为；不触及 callable-storage gate 的动态兼容边界 | compileall；目标 Ruff；exception ABI unit 65 passed；全仓 findings 1,401 → 1,389 | 待提交 |
 | 2026-09-28 | PRE-002 `cyc.vref_abi` 公共 ABI 文档批次 | 为 vref/type-object ABI 符号构造函数补齐中文 contract 文档，拆分 4 条超长行 | 只改善公共 API 文档与格式；保留符号命名、稳定哈希和 ABI 输出 | compileall；目标 Ruff；vref/codegen 单测 21 passed / 16 subtests；全仓 findings 1,389 → 1,357 | 待提交 |
 | 2026-09-28 | PRE-002 grounding contract 与 compiler patch seam 批次 | 为 `GroundingSpace`、grounded enums/registry 查询补齐中文 contract；恢复 `_run_post_inference_hir_passes` 兼容包装并让主编译路径继续经过该 seam | 保留 grounding 解析、primitive ABI、公开 helper 与旧 integration patch 行为 | compileall；目标 Ruff；optimization grounding/inline 精准测试 23 passed / 3 subtests；全仓 findings 1,357 → 1,340 | 待提交 |
+| 2026-09-28 | PRE-002 CLI/model/optimization 规范与兼容批次 | 为 CLI 模型、EH/cache/optimization 公共 API 补齐文档并收窄优化类型/长行；恢复 `cyc.main` 两个 dependency-source 旧导入 seam | 保留优化 residual、dependency-source sidecar 发现、CLI facade 与 ABI 行为 | compileall；目标 Ruff；optimization/dependency-source 精准测试 25 passed / 3 subtests；全仓 findings 1,340 → 1,326 | 待提交 |
 
 ## 8. 例子程序规划与索引
 
