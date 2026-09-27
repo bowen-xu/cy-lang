@@ -11,8 +11,8 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _DYNAMIC_SLICE_BOUND,
-    _WIDENED_ALLOC_GENERATION,
+    DYNAMIC_SLICE_BOUND,
+    WIDENED_ALLOC_GENERATION,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -87,7 +87,7 @@ class AllocationCalls:
                 continue
             site_key = self._alloc_site_key(call_site, str(member.args[0]))
             current_generation = current.allocation_generation(site_key)
-            if current_generation >= _WIDENED_ALLOC_GENERATION:
+            if current_generation >= WIDENED_ALLOC_GENERATION:
                 continue
             current = current.with_allocation_generation(
                 site_key, current_generation + 1
@@ -105,7 +105,7 @@ class AllocationCalls:
             base_id = f"alloc{self._next_allocation_site}"
             self._next_allocation_site += 1
             self._allocation_sites[site_key] = base_id
-        if generation >= _WIDENED_ALLOC_GENERATION:
+        if generation >= WIDENED_ALLOC_GENERATION:
             return f"{base_id}@*"
         if generation <= 0:
             return base_id
@@ -145,7 +145,7 @@ class AllocationCalls:
             parts[1] = self._slice_call_const_expr(args[1])
             if len(args) == 3:
                 parts[2] = self._slice_call_const_expr(args[2])
-        if all(part is not _DYNAMIC_SLICE_BOUND for part in parts):
+        if all(part is not DYNAMIC_SLICE_BOUND for part in parts):
             const_value = SliceExpr(parts[0], parts[1], parts[2])
         return AbstractValue.of_type("slice", const_value=const_value, origin="slice")
 
@@ -163,7 +163,7 @@ class AllocationCalls:
             return Literal(arg.const_value)
         if arg.const_value is None:
             return None
-        return _DYNAMIC_SLICE_BOUND
+        return DYNAMIC_SLICE_BOUND
 
     def _tuple_index_local_ref_targets(
         self,

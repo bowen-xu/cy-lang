@@ -12,10 +12,10 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
-    _MIN_MAX_DEFAULT_MARKER,
-    _MIN_MAX_KEY_MARKER,
+    FLOAT_PRIMITIVES,
+    INTEGER_PRIMITIVES,
+    MIN_MAX_DEFAULT_MARKER,
+    MIN_MAX_KEY_MARKER,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -274,7 +274,7 @@ class AggregateBuiltins:
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _round_result_type(self, value_type: TypeKey, *, has_ndigits: bool) -> str:
-        if has_ndigits and value_type in _FLOAT_PRIMITIVES:
+        if has_ndigits and value_type in FLOAT_PRIMITIVES:
             return str(value_type)
         return "int64"
 
@@ -301,13 +301,13 @@ class AggregateBuiltins:
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
         result_key = parse_type(result_type)
-        if result_key in _INTEGER_PRIMITIVES:
+        if result_key in INTEGER_PRIMITIVES:
             return (
                 rounded
                 if self._const_value_fits_type(rounded, result_key)
                 else UNKNOWN_CONST
             )
-        if result_key in _FLOAT_PRIMITIVES:
+        if result_key in FLOAT_PRIMITIVES:
             return (
                 float(rounded)
                 if self._const_value_fits_type(rounded, result_key)
@@ -424,9 +424,9 @@ class AggregateBuiltins:
         default: AbstractValue | None = None
         candidates = list(args)
         while candidates:
-            marker_key = self._min_max_marker_value(candidates[-1], _MIN_MAX_KEY_MARKER)
+            marker_key = self._min_max_marker_value(candidates[-1], MIN_MAX_KEY_MARKER)
             marker_default = self._min_max_marker_value(
-                candidates[-1], _MIN_MAX_DEFAULT_MARKER
+                candidates[-1], MIN_MAX_DEFAULT_MARKER
             )
             if marker_key is not None:
                 if key is not None:

@@ -6,16 +6,16 @@ __all__ = ["ContainerConstructors"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_type_set,
-    _is_dynamic_dict_key_marker,
-    _join_static_set_entries,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_type_set,
+    is_dynamic_dict_key_marker,
+    join_static_set_entries,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
@@ -115,7 +115,7 @@ class ContainerConstructors:
                     args[0], "set constructor"
                 )
                 if dynamic_entries is not None:
-                    set_entries = _join_static_set_entries(
+                    set_entries = join_static_set_entries(
                         (),
                         tuple(
                             self._static_set_maybe_present_entry(item)
@@ -145,7 +145,7 @@ class ContainerConstructors:
                 )
             return result
         if name == "set":
-            entries = _join_static_set_entries((), entries)
+            entries = join_static_set_entries((), entries)
         return replace(
             result,
             local_ref_targets=self._values_local_ref_targets(entries),
@@ -418,9 +418,9 @@ class ContainerConstructors:
             merged_entries: tuple[tuple[object, AbstractValue], ...] = static_entries
             merge_failed = False
             for key, value in entries:
-                if _is_dynamic_dict_key_marker(key):
+                if is_dynamic_dict_key_marker(key):
                     key_value = AbstractValue.from_type_set(
-                        _dynamic_dict_key_type_set(key),
+                        dynamic_dict_key_type_set(key),
                         origin="dict constructor dynamic key",
                     )
                     if not self._static_dict_dynamic_key_cannot_match(
@@ -428,7 +428,7 @@ class ContainerConstructors:
                     ):
                         merge_failed = True
                         break
-                    merged_entries = _normalize_static_dict_entries(
+                    merged_entries = normalize_static_dict_entries(
                         (*merged_entries, (key, value))
                     )
                     continue

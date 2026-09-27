@@ -4,12 +4,12 @@ from __future__ import annotations
 
 __all__ = ["StopIterationPrefix"]
 
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
+)
+from typeflow.engine_helpers import (
+    kwstar_value,
 )
 from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 from typeflow.model import (
@@ -81,7 +81,7 @@ class StopIterationPrefix:
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
-                unpack_value = _kwstar_value(kwarg_unpack)
+                unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(
                         unpack_value, current
@@ -133,7 +133,7 @@ class StopIterationPrefix:
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
-                unpack_value = _kwstar_value(kwarg_unpack)
+                unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(
                         unpack_value, current
@@ -190,7 +190,7 @@ class StopIterationPrefix:
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
-                unpack_value = _kwstar_value(kwarg_unpack)
+                unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(
                         unpack_value, current
@@ -237,7 +237,7 @@ class StopIterationPrefix:
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
-                unpack_value = _kwstar_value(kwarg_unpack)
+                unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(
                         unpack_value, current
@@ -287,7 +287,7 @@ class StopIterationPrefix:
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
-                unpack_value = _kwstar_value(kwarg_unpack)
+                unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(
                         unpack_value, current

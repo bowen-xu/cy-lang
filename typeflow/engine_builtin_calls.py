@@ -13,9 +13,9 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    FLOAT_PRIMITIVES,
+    INTEGER_LIKE_PRIMITIVES,
+    INTEGER_PRIMITIVES,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef
@@ -109,7 +109,7 @@ class BuiltinCalls:
                 *self._bool_overload_class_expected_candidates(),
             ]
             return self._type_candidates_expected_annotation(candidates)
-        if typ in _INTEGER_PRIMITIVES or typ in _FLOAT_PRIMITIVES:
+        if typ in INTEGER_PRIMITIVES or typ in FLOAT_PRIMITIVES:
             return self._type_candidates_expected_annotation(
                 self._numeric_primitive_expected_candidates()
             )
@@ -172,10 +172,10 @@ class BuiltinCalls:
         return TypeSet.from_iterable(subject_candidates).to_storage_type()
 
     def _numeric_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
-        return tuple(sorted((*_INTEGER_LIKE_PRIMITIVES, *_FLOAT_PRIMITIVES)))
+        return tuple(sorted((*INTEGER_LIKE_PRIMITIVES, *FLOAT_PRIMITIVES)))
 
     def _integer_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
-        return tuple(sorted(_INTEGER_PRIMITIVES))
+        return tuple(sorted(INTEGER_PRIMITIVES))
 
     def _type_candidates_expected_annotation(
         self, candidates: Iterable[TypeKey]

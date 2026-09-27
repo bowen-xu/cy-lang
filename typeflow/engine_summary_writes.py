@@ -7,14 +7,14 @@ __all__ = ["SummaryWrites"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_object_id,
-)
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
     TypeEnv,
+)
+from typeflow.engine_helpers import (
+    _summary_param_contained_object_id,
+    _summary_param_object_id,
 )
 from typeflow.functions import FunctionKey
 

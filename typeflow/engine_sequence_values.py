@@ -7,17 +7,17 @@ __all__ = ["SequenceValues"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _is_dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
     literal_type,
+)
+from typeflow.engine_helpers import (
+    is_dynamic_dict_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey
@@ -316,11 +316,11 @@ class SequenceValues:
                 return None
             key, value = item
             if not (
-                _is_static_dict_key(key) or _is_dynamic_dict_key_marker(key)
+                is_static_dict_key(key) or is_dynamic_dict_key_marker(key)
             ) or not isinstance(value, AbstractValue):
                 return None
             entries.append((key, value))
-        return _normalize_static_dict_entries(tuple(entries))
+        return normalize_static_dict_entries(tuple(entries))
 
     def _infer_sequence_getitem(
         self,

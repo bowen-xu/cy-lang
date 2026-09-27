@@ -4,16 +4,16 @@ from __future__ import annotations
 
 __all__ = ["UnaryMembership"]
 
-from typeflow._engine_helpers import (
-    _unary_operator_method_name,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _INTEGER_LIKE_PRIMITIVES
+from typeflow.engine_constants import INTEGER_LIKE_PRIMITIVES
+from typeflow.engine_helpers import (
+    unary_operator_method_name,
+)
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import Expr
 from typeflow.types import (
@@ -56,7 +56,7 @@ class UnaryMembership:
                         )
                         matched = True
                     continue
-                if op == "~" and operand_type in _INTEGER_LIKE_PRIMITIVES:
+                if op == "~" and operand_type in INTEGER_LIKE_PRIMITIVES:
                     if not stop_iteration_only:
                         current = current.join(
                             env, max_members=self.max_variant_members
@@ -64,7 +64,7 @@ class UnaryMembership:
                         matched = True
                     continue
                 branch = self._apply_class_operator_method_effects(
-                    (_unary_operator_method_name(op),),
+                    (unary_operator_method_name(op),),
                     operand_expr,
                     operand.with_type_set(
                         TypeSet.of(operand_type), origin=f"unary {op} receiver"

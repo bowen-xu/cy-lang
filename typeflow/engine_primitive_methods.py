@@ -6,14 +6,6 @@ __all__ = ["PrimitiveMethods"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-    _operator_method_binary_op,
-    _operator_method_reflected_binary_op,
-    _operator_method_unary_op,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -21,9 +13,17 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _BOOL_PRIMITIVE,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    BOOL_PRIMITIVE,
+    INTEGER_LIKE_PRIMITIVES,
+    INTEGER_PRIMITIVES,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
+    operator_method_binary_op,
+    operator_method_reflected_binary_op,
+    operator_method_unary_op,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
@@ -49,7 +49,7 @@ class PrimitiveMethods:
             self._primitive_is_numeric(member) for member in receiver.type_set.members
         ):
             return None
-        unary_op = _operator_method_unary_op(name)
+        unary_op = operator_method_unary_op(name)
         if unary_op is not None:
             if not all(
                 self._primitive_supports_unary_operator(member, unary_op)
@@ -61,7 +61,7 @@ class PrimitiveMethods:
             if unary_op == "abs":
                 return self._infer_abs_call([receiver])
             return self._infer_unaryop(unary_op, receiver)
-        binary_op = _operator_method_binary_op(name)
+        binary_op = operator_method_binary_op(name)
         if binary_op is not None:
             if not all(
                 self._primitive_supports_binary_operator(member, binary_op)
@@ -71,7 +71,7 @@ class PrimitiveMethods:
             if len(args) != 1:
                 raise TypeFlowError(f"{name} expects 1 argument")
             return self._infer_binop(binary_op, receiver, args[0])
-        reflected_binary_op = _operator_method_reflected_binary_op(name)
+        reflected_binary_op = operator_method_reflected_binary_op(name)
         if reflected_binary_op is not None:
             if not all(
                 self._primitive_supports_binary_operator(member, reflected_binary_op)
@@ -84,13 +84,13 @@ class PrimitiveMethods:
         return None
 
     def _primitive_operator_method_exists(self, typ: TypeKey, name: str) -> bool:
-        unary_op = _operator_method_unary_op(name)
+        unary_op = operator_method_unary_op(name)
         if unary_op is not None:
             return self._primitive_supports_unary_operator(typ, unary_op)
-        binary_op = _operator_method_binary_op(name)
+        binary_op = operator_method_binary_op(name)
         if binary_op is not None:
             return self._primitive_supports_binary_operator(typ, binary_op)
-        reflected_binary_op = _operator_method_reflected_binary_op(name)
+        reflected_binary_op = operator_method_reflected_binary_op(name)
         return (
             reflected_binary_op is not None
             and self._primitive_supports_binary_operator(typ, reflected_binary_op)
@@ -100,9 +100,9 @@ class PrimitiveMethods:
         if op == "+":
             return self._primitive_is_numeric(typ)
         if op == "-":
-            return self._primitive_is_numeric(typ) and typ != _BOOL_PRIMITIVE
+            return self._primitive_is_numeric(typ) and typ != BOOL_PRIMITIVE
         if op == "~":
-            return typ in _INTEGER_LIKE_PRIMITIVES
+            return typ in INTEGER_LIKE_PRIMITIVES
         if op == "abs":
             return self._primitive_is_numeric(typ)
         return False
@@ -111,7 +111,7 @@ class PrimitiveMethods:
         if not self._primitive_is_numeric(typ):
             return False
         if op == "%":
-            return typ in _INTEGER_PRIMITIVES
+            return typ in INTEGER_PRIMITIVES
         return True
 
     def _infer_builtin_type_object_method(
@@ -218,13 +218,13 @@ class PrimitiveMethods:
             value = default.with_type_set(
                 default.type_set, origin="dict.fromkeys value"
             )
-            if not _is_static_dict_key(key.const_value):
+            if not is_static_dict_key(key.const_value):
                 if key.const_value is UNKNOWN_CONST:
-                    entries.append((_dynamic_dict_key_marker(key), value))
+                    entries.append((dynamic_dict_key_marker(key), value))
                     continue
                 return None
             entries.append((key.const_value, value))
-        return _normalize_static_dict_entries(tuple(entries))
+        return normalize_static_dict_entries(tuple(entries))
 
     def _static_dict_fromkeys_prefix_entries(
         self,
@@ -239,11 +239,11 @@ class PrimitiveMethods:
             value = default.with_type_set(
                 default.type_set, origin="dict.fromkeys value"
             )
-            if _is_static_dict_key(key.const_value):
+            if is_static_dict_key(key.const_value):
                 entries.append((key.const_value, value))
                 continue
             if key.const_value is UNKNOWN_CONST:
-                entries.append((_dynamic_dict_key_marker(key), value))
+                entries.append((dynamic_dict_key_marker(key), value))
                 continue
             return None
         key_set = self._iter_element_type_set(keys)
@@ -253,8 +253,8 @@ class PrimitiveMethods:
             origin="dict.fromkeys prefix tail key",
         )
         value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
-        entries.append((_dynamic_dict_key_marker(key_value), value))
-        return _normalize_static_dict_entries(tuple(entries))
+        entries.append((dynamic_dict_key_marker(key_value), value))
+        return normalize_static_dict_entries(tuple(entries))
 
     def _infer_call(
         self,

@@ -6,16 +6,16 @@ __all__ = ["SummarySolver"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_local_ref_id,
-    _summary_param_object_id,
-)
 from typeflow._external_function_summary_phase import _ExternalFunctionSummaryPhase
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    _summary_param_contained_object_id,
+    _summary_param_local_ref_id,
+    _summary_param_object_id,
 )
 from typeflow.engine_model import (
     EffectContext,

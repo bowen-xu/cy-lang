@@ -13,9 +13,9 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _PRINT_END_MARKER,
-    _PRINT_SEP_MARKER,
-    _ZIP_STRICT_MARKER,
+    PRINT_END_MARKER,
+    PRINT_SEP_MARKER,
+    ZIP_STRICT_MARKER,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
@@ -43,7 +43,7 @@ class IterableCalls:
     def _zip_strict_marker(self, value: AbstractValue) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
-            const_value=(_ZIP_STRICT_MARKER, value),
+            const_value=(ZIP_STRICT_MARKER, value),
             local_ref_targets=value.local_ref_targets,
             contained_object_ids=value.contained_object_ids | value.object_ids,
             callable_ids=value.callable_ids,
@@ -54,7 +54,7 @@ class IterableCalls:
         if (
             isinstance(value.const_value, tuple)
             and len(value.const_value) == 2
-            and value.const_value[0] is _ZIP_STRICT_MARKER
+            and value.const_value[0] is ZIP_STRICT_MARKER
             and isinstance(value.const_value[1], AbstractValue)
         ):
             return value.const_value[1]
@@ -100,11 +100,11 @@ class IterableCalls:
         sep = None
         end = None
         if values:
-            end = self._print_keyword_marker_value(values[-1], _PRINT_END_MARKER)
+            end = self._print_keyword_marker_value(values[-1], PRINT_END_MARKER)
             if end is not None:
                 values.pop()
         if values:
-            sep = self._print_keyword_marker_value(values[-1], _PRINT_SEP_MARKER)
+            sep = self._print_keyword_marker_value(values[-1], PRINT_SEP_MARKER)
             if sep is not None:
                 values.pop()
         return values, sep, end

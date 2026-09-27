@@ -6,8 +6,8 @@ __all__ = ["BuiltinMethodKwargs"]
 
 from typeflow.domain import AbstractValue
 from typeflow.engine_constants import (
-    _DYNAMIC_KWARGS_NAME,
-    _STR_PREDICATE_METHODS,
+    DYNAMIC_KWARGS_NAME,
+    STR_PREDICATE_METHODS,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import Expr
@@ -66,7 +66,7 @@ class BuiltinMethodKwargs:
                 "capitalize",
                 "title",
                 "swapcase",
-                *_STR_PREDICATE_METHODS,
+                *STR_PREDICATE_METHODS,
             }:
                 return (), 0
             if name in {"startswith", "endswith"}:
@@ -185,7 +185,7 @@ class BuiltinMethodKwargs:
         if signature is None:
             return None
         names, required_count = signature
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{method_name} does not accept dynamic **kwargs")
         if len(positional) > len(names):
             return [*positional]
@@ -239,7 +239,7 @@ class BuiltinMethodKwargs:
         if signature is None:
             return None
         names, required_count = signature
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{method_name} does not accept dynamic **kwargs")
         if len(positional) > len(names):
             return [*positional]
@@ -308,7 +308,7 @@ class BuiltinMethodKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(

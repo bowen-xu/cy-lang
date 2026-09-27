@@ -10,7 +10,7 @@ from typeflow.domain import (
     AbstractValue,
     TypeSet,
 )
-from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.engine_constants import DYNAMIC_KWARGS_NAME
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     DictLiteral,
@@ -27,7 +27,7 @@ class BuiltinKwargs:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
@@ -61,7 +61,7 @@ class BuiltinKwargs:
         result = [*positional]
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
-            if name == _DYNAMIC_KWARGS_NAME:
+            if name == DYNAMIC_KWARGS_NAME:
                 result.append(self._dict_update_dynamic_kwargs_source(value))
             else:
                 static_items.append((name, value))
@@ -82,7 +82,7 @@ class BuiltinKwargs:
         result = [*positional]
         static_items: list[tuple[str, Expr]] = []
         for name, value in kwargs:
-            if name == _DYNAMIC_KWARGS_NAME:
+            if name == DYNAMIC_KWARGS_NAME:
                 result.append(value)
             else:
                 static_items.append((name, value))

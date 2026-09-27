@@ -11,7 +11,7 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.engine_constants import DYNAMIC_KWARGS_NAME
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionParam
 from typeflow.model import (
@@ -37,10 +37,10 @@ class CallCompletion:
         if len(positional) > len(params):
             return None
         dynamic_kwargs = tuple(
-            arg for name, arg in kwargs if name == _DYNAMIC_KWARGS_NAME
+            arg for name, arg in kwargs if name == DYNAMIC_KWARGS_NAME
         )
         named_kwargs = tuple(
-            (name, arg) for name, arg in kwargs if name != _DYNAMIC_KWARGS_NAME
+            (name, arg) for name, arg in kwargs if name != DYNAMIC_KWARGS_NAME
         )
         if dynamic_kwargs and not params:
             return None
@@ -104,10 +104,10 @@ class CallCompletion:
             return None
 
         dynamic_kwargs = tuple(
-            arg for name, arg in kwargs if name == _DYNAMIC_KWARGS_NAME
+            arg for name, arg in kwargs if name == DYNAMIC_KWARGS_NAME
         )
         named_kwargs = tuple(
-            (name, arg) for name, arg in kwargs if name != _DYNAMIC_KWARGS_NAME
+            (name, arg) for name, arg in kwargs if name != DYNAMIC_KWARGS_NAME
         )
         fixed_params = tuple(
             param for param in params if not param.is_args and not param.is_kwargs
@@ -167,7 +167,7 @@ class CallCompletion:
                     )
             else:
                 kwarg_entries.append(
-                    (_DYNAMIC_KWARGS_NAME, self._join_dynamic_kwargs(dynamic_kwargs))
+                    (DYNAMIC_KWARGS_NAME, self._join_dynamic_kwargs(dynamic_kwargs))
                 )
                 self._record_multiple_dynamic_kwargs(len(dynamic_kwargs))
 
@@ -231,10 +231,10 @@ class CallCompletion:
                 else self._variadic_kwargs_annotation(entries)
             )
         static_entries = tuple(
-            (name, value) for name, value in entries if name != _DYNAMIC_KWARGS_NAME
+            (name, value) for name, value in entries if name != DYNAMIC_KWARGS_NAME
         )
         dynamic_entries = tuple(
-            value for name, value in entries if name == _DYNAMIC_KWARGS_NAME
+            value for name, value in entries if name == DYNAMIC_KWARGS_NAME
         )
         if dynamic_entries:
             value = AbstractValue.of_type(annotation, origin=f"**{param.name}")
@@ -325,10 +325,10 @@ class CallCompletion:
         if len(positional) > len(params):
             return None
         dynamic_kwargs = tuple(
-            expr for name, expr in kwargs if name == _DYNAMIC_KWARGS_NAME
+            expr for name, expr in kwargs if name == DYNAMIC_KWARGS_NAME
         )
         named_kwargs = tuple(
-            (name, expr) for name, expr in kwargs if name != _DYNAMIC_KWARGS_NAME
+            (name, expr) for name, expr in kwargs if name != DYNAMIC_KWARGS_NAME
         )
         if dynamic_kwargs and not params:
             return None
@@ -381,10 +381,10 @@ class CallCompletion:
         if args_index is not None:
             ordered[args_index] = TupleLiteral(tuple(positional[positional_limit:]))
         dynamic_kwargs = tuple(
-            expr for name, expr in kwargs if name == _DYNAMIC_KWARGS_NAME
+            expr for name, expr in kwargs if name == DYNAMIC_KWARGS_NAME
         )
         named_kwargs = tuple(
-            (name, expr) for name, expr in kwargs if name != _DYNAMIC_KWARGS_NAME
+            (name, expr) for name, expr in kwargs if name != DYNAMIC_KWARGS_NAME
         )
         name_to_index = {
             param.name: index
@@ -413,7 +413,7 @@ class CallCompletion:
                     ordered[index] = dynamic_expr
         elif dynamic_kwargs:
             kwarg_entries.extend(
-                (Literal(_DYNAMIC_KWARGS_NAME), expr) for expr in dynamic_kwargs
+                (Literal(DYNAMIC_KWARGS_NAME), expr) for expr in dynamic_kwargs
             )
         if kwargs_index is not None:
             ordered[kwargs_index] = DictLiteral(tuple(kwarg_entries))

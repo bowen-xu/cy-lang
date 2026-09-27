@@ -6,18 +6,18 @@ __all__ = ["StaticMembership"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_type_set,
-    _dynamic_dict_marker_static_key,
-    _is_dynamic_dict_key_marker,
-    _is_dynamic_dict_remove_key_marker,
-    _is_static_dict_key,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeSet,
     literal_type,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_type_set,
+    dynamic_dict_marker_static_key,
+    is_dynamic_dict_key_marker,
+    is_dynamic_dict_remove_key_marker,
+    is_static_dict_key,
 )
 from typeflow.types import (
     TypeKey,
@@ -243,15 +243,15 @@ class StaticMembership:
             )
             if not key_exact:
                 entry_key_type = (
-                    _dynamic_dict_key_type_set(key)
-                    if _is_dynamic_dict_key_marker(key)
+                    dynamic_dict_key_type_set(key)
+                    if is_dynamic_dict_key_marker(key)
                     else TypeSet.of(literal_type(key))
                 )
                 key_possible = (
                     key_value.const_value is UNKNOWN_CONST
                     and self._type_sets_may_overlap(entry_key_type, key_value.type_set)
                 ) or (
-                    _is_dynamic_dict_key_marker(key)
+                    is_dynamic_dict_key_marker(key)
                     and key_value.const_value is not UNKNOWN_CONST
                     and self._type_sets_may_overlap(
                         entry_key_type, TypeSet.of(literal_type(key_value.const_value))
@@ -304,14 +304,14 @@ class StaticMembership:
         static_key_states: dict[object, bool | None] = {}
         possible_dynamic_match = False
         for key, value in entries:
-            if _is_dynamic_dict_key_marker(key):
-                key_set = _dynamic_dict_key_type_set(key)
+            if is_dynamic_dict_key_marker(key):
+                key_set = dynamic_dict_key_type_set(key)
                 marker_may_match = self._dict_item_value_may_match(value, item)
                 marker_definitely_matches = self._dict_item_value_definitely_matches(
                     value, item
                 )
                 for static_key, state in tuple(static_key_states.items()):
-                    marker_static_key = _dynamic_dict_marker_static_key(key)
+                    marker_static_key = dynamic_dict_marker_static_key(key)
                     if (
                         marker_static_key is not UNKNOWN_CONST
                         and marker_static_key != static_key
@@ -321,7 +321,7 @@ class StaticMembership:
                         TypeSet.of(literal_type(static_key)), key_set
                     ):
                         continue
-                    if _is_dynamic_dict_remove_key_marker(key):
+                    if is_dynamic_dict_remove_key_marker(key):
                         if state is True or state is None:
                             static_key_states[static_key] = None
                         continue
@@ -332,7 +332,7 @@ class StaticMembership:
                         and marker_may_match
                     ):
                         static_key_states[static_key] = None
-                if not _is_dynamic_dict_remove_key_marker(key) and marker_may_match:
+                if not is_dynamic_dict_remove_key_marker(key) and marker_may_match:
                     possible_dynamic_match = True
                 continue
             if self._dict_item_value_definitely_matches(value, item):
@@ -355,23 +355,23 @@ class StaticMembership:
         key_value: AbstractValue,
         value_value: AbstractValue,
     ) -> bool | None:
-        if not _is_static_dict_key(key_value.const_value):
+        if not is_static_dict_key(key_value.const_value):
             return None
         state: bool | None = False
         key_type = TypeSet.of(literal_type(key_value.const_value))
         for key, value in entries:
-            if _is_dynamic_dict_key_marker(key):
-                marker_static_key = _dynamic_dict_marker_static_key(key)
+            if is_dynamic_dict_key_marker(key):
+                marker_static_key = dynamic_dict_marker_static_key(key)
                 if (
                     marker_static_key is not UNKNOWN_CONST
                     and marker_static_key != key_value.const_value
                 ):
                     continue
                 if not self._type_sets_may_overlap(
-                    _dynamic_dict_key_type_set(key), key_type
+                    dynamic_dict_key_type_set(key), key_type
                 ):
                     continue
-                if _is_dynamic_dict_remove_key_marker(key):
+                if is_dynamic_dict_remove_key_marker(key):
                     if state is True or state is None:
                         state = None
                     continue

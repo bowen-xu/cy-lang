@@ -6,17 +6,17 @@ __all__ = ["FieldAssignment"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
     literal_type,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.lvalue_analysis import lvalue_expression_root_name
@@ -421,7 +421,7 @@ class FieldAssignment:
                 extra_values=(value,),
             )
         dict_entries = self._static_dict_entries(receiver)
-        if dict_entries is not None and _is_static_dict_key(index.const_value):
+        if dict_entries is not None and is_static_dict_key(index.const_value):
             updated_dict = [
                 (key, item) for key, item in dict_entries if key != index.const_value
             ]
@@ -434,8 +434,8 @@ class FieldAssignment:
             and index.const_value is UNKNOWN_CONST
             and not index.type_set.is_bottom
         ):
-            updated_dict = _normalize_static_dict_entries(
-                (*dict_entries, (_dynamic_dict_key_marker(index), value))
+            updated_dict = normalize_static_dict_entries(
+                (*dict_entries, (dynamic_dict_key_marker(index), value))
             )
             return self._replace_static_container_facts(
                 receiver_expr, receiver, updated_dict, env
@@ -443,8 +443,8 @@ class FieldAssignment:
         if dict_entries is not None and self._static_dict_dynamic_key_cannot_match(
             dict_entries, index
         ):
-            updated_dict = _normalize_static_dict_entries(
-                (*dict_entries, (_dynamic_dict_key_marker(index), value))
+            updated_dict = normalize_static_dict_entries(
+                (*dict_entries, (dynamic_dict_key_marker(index), value))
             )
             return self._replace_static_container_facts(
                 receiver_expr, receiver, updated_dict, env

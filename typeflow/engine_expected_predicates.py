@@ -9,7 +9,7 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _STR_PREDICATE_METHODS
+from typeflow.engine_constants import STR_PREDICATE_METHODS
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     BinOp,
@@ -134,7 +134,7 @@ class ExpectedPredicateAnalysis:
         if method_name in {
             "startswith",
             "endswith",
-            *_STR_PREDICATE_METHODS,
+            *STR_PREDICATE_METHODS,
         }:
             return "str" if self._expected_accepts_bool(expected) else None
         if method_name in {

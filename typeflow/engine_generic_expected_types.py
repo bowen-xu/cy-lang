@@ -11,7 +11,7 @@ from typeflow.domain import (
     TypeSet,
     literal_type,
 )
-from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.engine_constants import DYNAMIC_KWARGS_NAME
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     FunctionDef,
@@ -69,7 +69,7 @@ class GenericExpectedTypes:
         name_to_param = {param.name: param for param in params}
         keyword_expected: dict[str, str | None] = {}
         for name, _ in kwargs:
-            if name == _DYNAMIC_KWARGS_NAME or name in supplied:
+            if name == DYNAMIC_KWARGS_NAME or name in supplied:
                 return None
             param = name_to_param.get(name)
             if param is None:

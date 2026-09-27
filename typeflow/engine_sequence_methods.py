@@ -10,11 +10,11 @@ from typeflow._builtin_sequence_method_phase import (
     _BUILTIN_METHOD_UNHANDLED,
     _BuiltinSequenceMethodPhase,
 )
-from typeflow._engine_helpers import (
-    _is_static_dict_key,
-)
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
-from typeflow.engine_constants import _STATIC_SEARCH_MISSING
+from typeflow.engine_constants import STATIC_SEARCH_MISSING
+from typeflow.engine_helpers import (
+    is_static_dict_key,
+)
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
@@ -73,7 +73,7 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     const_result = self._static_range_search_result(
                         name, receiver, args[0]
                     )
-                    if const_result is _STATIC_SEARCH_MISSING:
+                    if const_result is STATIC_SEARCH_MISSING:
                         raise TypeFlowError(
                             self._static_sequence_missing_search_message(
                                 "range", args[0]
@@ -124,7 +124,7 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         if bounds is not None
                         else None
                     )
-                    if const_result is _STATIC_SEARCH_MISSING:
+                    if const_result is STATIC_SEARCH_MISSING:
                         raise TypeFlowError(
                             self._static_sequence_missing_search_message(
                                 "tuple", args[0]
@@ -169,7 +169,7 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         if bounds is not None
                         else None
                     )
-                    if const_result is _STATIC_SEARCH_MISSING:
+                    if const_result is STATIC_SEARCH_MISSING:
                         raise TypeFlowError(
                             self._static_sequence_missing_search_message(
                                 "array", args[0]
@@ -214,7 +214,7 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     if bounds is not None
                     else None
                 )
-                if const_result is _STATIC_SEARCH_MISSING:
+                if const_result is STATIC_SEARCH_MISSING:
                     raise TypeFlowError(
                         self._static_sequence_missing_search_message("list", args[0])
                     )
@@ -370,7 +370,7 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                                     max_members=self.max_variant_members,
                                 )
                             else:
-                                if _is_static_dict_key(args[0].const_value):
+                                if is_static_dict_key(args[0].const_value):
                                     raise TypeFlowError(
                                         f"dict.pop missing static key {args[0].const_value!r}"
                                     )

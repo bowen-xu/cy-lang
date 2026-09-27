@@ -4,17 +4,17 @@ from __future__ import annotations
 
 __all__ = ["ConditionalBoolOps"]
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_type_set,
-    _is_dynamic_dict_key_marker,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.engine_constants import DYNAMIC_KWARGS_NAME
+from typeflow.engine_helpers import (
+    dynamic_dict_key_type_set,
+    is_dynamic_dict_key_marker,
+)
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     BinOp,
@@ -42,7 +42,7 @@ class ConditionalBoolOps:
                 f"**kwargs expects dict value, got {value.type_set.to_storage_type()}"
             )
         if value.const_value is UNKNOWN_CONST:
-            return [(_DYNAMIC_KWARGS_NAME, self._dynamic_kwstar_value(value))]
+            return [(DYNAMIC_KWARGS_NAME, self._dynamic_kwstar_value(value))]
         if not isinstance(value.const_value, tuple):
             raise TypeFlowError(
                 "dynamic **kwargs requires a statically known string-key dict literal"
@@ -59,13 +59,13 @@ class ConditionalBoolOps:
                     "dynamic **kwargs requires a statically known string-key dict literal"
                 )
             name, arg = item
-            if _is_dynamic_dict_key_marker(name):
-                key_set = _dynamic_dict_key_type_set(name)
+            if is_dynamic_dict_key_marker(name):
+                key_set = dynamic_dict_key_type_set(name)
                 if not self._type_set_assignable_to(key_set, "str"):
                     raise TypeFlowError(
                         "dynamic **kwargs requires a statically known string-key dict literal"
                     )
-                kwargs.append((_DYNAMIC_KWARGS_NAME, arg))
+                kwargs.append((DYNAMIC_KWARGS_NAME, arg))
                 continue
             if not isinstance(name, str):
                 raise TypeFlowError(

@@ -6,11 +6,11 @@ __all__ = ["CallKwargs"]
 
 from typeflow.domain import AbstractValue
 from typeflow.engine_constants import (
-    _DYNAMIC_KWARGS_NAME,
-    _MIN_MAX_DEFAULT_MARKER,
-    _MIN_MAX_KEY_MARKER,
-    _PRINT_END_MARKER,
-    _PRINT_SEP_MARKER,
+    DYNAMIC_KWARGS_NAME,
+    MIN_MAX_DEFAULT_MARKER,
+    MIN_MAX_KEY_MARKER,
+    PRINT_END_MARKER,
+    PRINT_SEP_MARKER,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -44,7 +44,7 @@ class CallKwargs:
         positional,
         kwargs,
     ):
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if len(positional) > len(names):
             raise TypeFlowError(
@@ -93,7 +93,7 @@ class CallKwargs:
         result = [*positional]
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
-            if name == _DYNAMIC_KWARGS_NAME:
+            if name == DYNAMIC_KWARGS_NAME:
                 result.append(self._dict_update_dynamic_kwargs_source(value))
             else:
                 static_items.append((name, value))
@@ -113,7 +113,7 @@ class CallKwargs:
         result = [*positional]
         static_items: list[tuple[str, Expr]] = []
         for name, value in kwargs:
-            if name == _DYNAMIC_KWARGS_NAME:
+            if name == DYNAMIC_KWARGS_NAME:
                 result.append(value)
             else:
                 static_items.append((name, value))
@@ -128,7 +128,7 @@ class CallKwargs:
     def _normalize_start_stop_step_call_kwargs(
         self, call_name: str, positional, kwargs
     ):
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if positional:
             raise TypeFlowError(
@@ -162,7 +162,7 @@ class CallKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sorted does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
@@ -200,7 +200,7 @@ class CallKwargs:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
-        if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
+        if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sorted does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
@@ -234,7 +234,7 @@ class CallKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
-        if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
+        if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
         for keyword, value in self._normalize_builtin_call_keyword_aliases(
@@ -259,7 +259,7 @@ class CallKwargs:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
-        if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
+        if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
         for keyword, value in self._normalize_builtin_call_keyword_aliases(
@@ -284,7 +284,7 @@ class CallKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
-        if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
+        if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("print does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
         for keyword, value in kwargs:
@@ -301,13 +301,13 @@ class CallKwargs:
         if "sep" in values:
             result.append(
                 self._print_keyword_marker(
-                    _PRINT_SEP_MARKER, values["sep"], "print sep"
+                    PRINT_SEP_MARKER, values["sep"], "print sep"
                 )
             )
         if "end" in values:
             result.append(
                 self._print_keyword_marker(
-                    _PRINT_END_MARKER, values["end"], "print end"
+                    PRINT_END_MARKER, values["end"], "print end"
                 )
             )
         return result
@@ -317,7 +317,7 @@ class CallKwargs:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
-        if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
+        if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("print does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
         for keyword, value in kwargs:
@@ -343,7 +343,7 @@ class CallKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
-        if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
+        if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError(f"{name} does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
         for keyword, value in kwargs:
@@ -381,7 +381,7 @@ class CallKwargs:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
-        if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
+        if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError(f"{name} does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
         for keyword, value in kwargs:
@@ -416,7 +416,7 @@ class CallKwargs:
     def _min_max_key_marker(self, value: AbstractValue) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
-            const_value=(_MIN_MAX_KEY_MARKER, value),
+            const_value=(MIN_MAX_KEY_MARKER, value),
             local_ref_targets=value.local_ref_targets,
             contained_object_ids=value.contained_object_ids | value.object_ids,
             callable_ids=value.callable_ids,
@@ -426,7 +426,7 @@ class CallKwargs:
     def _min_max_default_marker(self, value: AbstractValue) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
-            const_value=(_MIN_MAX_DEFAULT_MARKER, value),
+            const_value=(MIN_MAX_DEFAULT_MARKER, value),
             local_ref_targets=value.local_ref_targets,
             contained_object_ids=value.contained_object_ids | value.object_ids,
             object_ids=value.object_ids,

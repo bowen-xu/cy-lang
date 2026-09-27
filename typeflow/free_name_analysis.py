@@ -551,13 +551,13 @@ def _free_names_in_call_parts(
     for value in kwarg_unpacks:
         free.update(
             _free_names_in_expression(
-                _kwstar_value(value), bound=bound, globals_=globals_
+                kwstar_value(value), bound=bound, globals_=globals_
             )
         )
     return free
 
 
-def _kwstar_value(expr: Expr) -> Expr:
+def kwstar_value(expr: Expr) -> Expr:
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr

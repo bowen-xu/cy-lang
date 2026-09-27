@@ -17,7 +17,7 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _STR_PREDICATE_METHODS
+from typeflow.engine_constants import STR_PREDICATE_METHODS
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef
 from typeflow.model import (
@@ -433,7 +433,7 @@ class MethodDispatch:
             "partition",
             "rpartition",
             "join",
-            *_STR_PREDICATE_METHODS,
+            *STR_PREDICATE_METHODS,
             "byte_at",
             "byte_slice",
             "codepoint_at",

@@ -6,17 +6,17 @@ __all__ = ["ExpressionStopIteration"]
 
 from collections.abc import Iterable
 
-from typeflow._engine_helpers import (
-    _operator_method_names,
-    _reflected_operator_method_names,
-    _unary_operator_method_name,
-)
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _INTEGER_LIKE_PRIMITIVES
+from typeflow.engine_constants import INTEGER_LIKE_PRIMITIVES
+from typeflow.engine_helpers import (
+    operator_method_names,
+    reflected_operator_method_names,
+    unary_operator_method_name,
+)
 from typeflow.engine_model import TypeFlowError
 from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 from typeflow.model import (
@@ -224,9 +224,9 @@ class ExpressionStopIteration:
                     operand_type, expr.op
                 ):
                     continue
-                if expr.op == "~" and operand_type in _INTEGER_LIKE_PRIMITIVES:
+                if expr.op == "~" and operand_type in INTEGER_LIKE_PRIMITIVES:
                     continue
-                method_name = _unary_operator_method_name(expr.op)
+                method_name = unary_operator_method_name(expr.op)
                 if (
                     method_name is not None
                     and self._operator_methods_may_raise_stop_iteration(
@@ -258,7 +258,7 @@ class ExpressionStopIteration:
                         ):
                             continue
                         if self._operator_methods_may_raise_stop_iteration(
-                            _operator_method_names(op),
+                            operator_method_names(op),
                             left.with_type_set(
                                 TypeSet.of(expanded_left_type),
                                 origin=f"operator {op} receiver",
@@ -270,7 +270,7 @@ class ExpressionStopIteration:
                         ):
                             return True
                         if self._operator_methods_may_raise_stop_iteration(
-                            _reflected_operator_method_names(op),
+                            reflected_operator_method_names(op),
                             right.with_type_set(
                                 TypeSet.of(expanded_right_type),
                                 origin=f"operator {op} reflected receiver",

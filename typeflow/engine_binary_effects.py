@@ -6,14 +6,14 @@ __all__ = ["BinaryEffects"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _operator_method_names,
-    _reflected_operator_method_names,
-)
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    operator_method_names,
+    reflected_operator_method_names,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -37,7 +37,7 @@ class BinaryEffects:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> AbstractValue | None:
-        method_names = _operator_method_names(op)
+        method_names = operator_method_names(op)
         if not method_names:
             return None
         receiver = left.with_type_set(
@@ -85,7 +85,7 @@ class BinaryEffects:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> AbstractValue | None:
-        method_names = _reflected_operator_method_names(op)
+        method_names = reflected_operator_method_names(op)
         if not method_names:
             return None
         receiver = right.with_type_set(
@@ -171,7 +171,7 @@ class BinaryEffects:
                                 matched = True
                             continue
                         branch = self._apply_class_operator_method_effects(
-                            _operator_method_names(op),
+                            operator_method_names(op),
                             left_expr,
                             left.with_type_set(
                                 TypeSet.of(expanded_left_type),
@@ -193,7 +193,7 @@ class BinaryEffects:
                             matched = True
                             continue
                         branch = self._apply_class_operator_method_effects(
-                            _reflected_operator_method_names(op),
+                            reflected_operator_method_names(op),
                             right_expr,
                             right.with_type_set(
                                 TypeSet.of(expanded_right_type),

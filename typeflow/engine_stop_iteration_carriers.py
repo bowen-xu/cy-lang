@@ -4,13 +4,13 @@ from __future__ import annotations
 
 __all__ = ["StopIterationCarriers"]
 
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    kwstar_value,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey
@@ -119,7 +119,7 @@ class StopIterationCarriers:
             ):
                 return True
             if any(
-                self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                 for value in expr.kwarg_unpacks
             ):
                 return True
@@ -152,7 +152,7 @@ class StopIterationCarriers:
                     for _, value in expr.kwargs
                 )
                 or any(
-                    self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                    self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                     for value in expr.kwarg_unpacks
                 )
                 or self._method_call_may_raise_stop_iteration(expr, env)
@@ -168,7 +168,7 @@ class StopIterationCarriers:
                     for _, value in expr.kwargs
                 )
                 or any(
-                    self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                    self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                     for value in expr.kwarg_unpacks
                 )
                 or self._invoke_may_raise_stop_iteration(expr, env)
@@ -182,7 +182,7 @@ class StopIterationCarriers:
             ):
                 return True
             if any(
-                self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                 for value in expr.kwarg_unpacks
             ):
                 return True
@@ -196,7 +196,7 @@ class StopIterationCarriers:
             ):
                 return True
             if any(
-                self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                 for value in expr.kwarg_unpacks
             ):
                 return True

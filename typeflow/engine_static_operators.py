@@ -6,19 +6,19 @@ __all__ = ["StaticOperators"]
 
 import math
 
-from typeflow._engine_helpers import (
-    _unary_operator_method_name,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _BOOL_PRIMITIVE,
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    BOOL_PRIMITIVE,
+    FLOAT_PRIMITIVES,
+    INTEGER_LIKE_PRIMITIVES,
+    INTEGER_PRIMITIVES,
+)
+from typeflow.engine_helpers import (
+    unary_operator_method_name,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
@@ -153,7 +153,7 @@ class StaticOperators:
             result = AbstractValue.bottom()
             for member in operand.type_set.members:
                 for operand_type in self._binop_candidate_types(member):
-                    if operand_type in _INTEGER_LIKE_PRIMITIVES:
+                    if operand_type in INTEGER_LIKE_PRIMITIVES:
                         const_value = self._static_unary_const(
                             op, operand, operand_type, str(operand_type)
                         )
@@ -188,7 +188,7 @@ class StaticOperators:
         operand: AbstractValue,
         operand_type: TypeKey,
     ) -> AbstractValue | None:
-        method_name = _unary_operator_method_name(op)
+        method_name = unary_operator_method_name(op)
         if method_name is None:
             return None
         receiver = operand.with_type_set(
@@ -268,7 +268,7 @@ class StaticOperators:
                 ):
                     return left.const_value + right.const_value
                 return UNKNOWN_CONST
-            if resolved_key in _INTEGER_PRIMITIVES:
+            if resolved_key in INTEGER_PRIMITIVES:
                 if not self._is_static_int_const(
                     left.const_value
                 ) or not self._is_static_int_const(right.const_value):
@@ -283,7 +283,7 @@ class StaticOperators:
                     if self._const_value_fits_type(value, resolved_key)
                     else UNKNOWN_CONST
                 )
-            if resolved_key in _FLOAT_PRIMITIVES:
+            if resolved_key in FLOAT_PRIMITIVES:
                 if not self._is_static_numeric_const(
                     left.const_value
                 ) or not self._is_static_numeric_const(right.const_value):
@@ -291,8 +291,8 @@ class StaticOperators:
                 if (
                     op == "/"
                     and right.const_value == 0
-                    and left_type in _INTEGER_LIKE_PRIMITIVES
-                    and right_type in _INTEGER_LIKE_PRIMITIVES
+                    and left_type in INTEGER_LIKE_PRIMITIVES
+                    and right_type in INTEGER_LIKE_PRIMITIVES
                 ):
                     raise TypeFlowError("operator '/' division by zero")
                 value = self._static_float_binop_const(
@@ -364,7 +364,7 @@ class StaticOperators:
             return UNKNOWN_CONST
         resolved_key = parse_type(resolved_type)
         try:
-            if resolved_key == _BOOL_PRIMITIVE:
+            if resolved_key == BOOL_PRIMITIVE:
                 if not isinstance(operand.const_value, bool):
                     return UNKNOWN_CONST
                 if op == "+":
@@ -372,7 +372,7 @@ class StaticOperators:
                 if op == "~":
                     return not operand.const_value
                 return UNKNOWN_CONST
-            if resolved_key in _INTEGER_PRIMITIVES:
+            if resolved_key in INTEGER_PRIMITIVES:
                 if not self._is_static_int_const(operand.const_value):
                     return UNKNOWN_CONST
                 if op == "+":
@@ -390,7 +390,7 @@ class StaticOperators:
                     if self._const_value_fits_type(value, resolved_key)
                     else UNKNOWN_CONST
                 )
-            if resolved_key in _FLOAT_PRIMITIVES:
+            if resolved_key in FLOAT_PRIMITIVES:
                 if not self._is_static_numeric_const(operand.const_value) or op not in {
                     "+",
                     "-",

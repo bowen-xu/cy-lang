@@ -6,12 +6,12 @@ __all__ = ["ControlFlowAnalysis"]
 
 from collections import deque
 
-from typeflow._engine_helpers import _escape_subject
 from typeflow.cfg import ControlFlowGraph
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
+from typeflow.engine_helpers import escape_subject
 from typeflow.engine_model import (
     BlockResult,
     TypeFlowError,
@@ -135,7 +135,7 @@ class ControlFlowAnalysis:
             value, current = self._escape_with_value(stmt, env)
             return BlockResult(
                 current,
-                escape_sites={id(stmt): (_escape_subject(stmt), value, current)},
+                escape_sites={id(stmt): (escape_subject(stmt), value, current)},
             )
         if isinstance(stmt, Del):
             return BlockResult(self._delete(stmt, env))
@@ -210,7 +210,7 @@ class ControlFlowAnalysis:
                 if isinstance(stmt, Escape):
                     value, env = self._escape_with_value(stmt, env)
                     escape_site_contexts[id(stmt)] = (
-                        _escape_subject(stmt),
+                        escape_subject(stmt),
                         value,
                         env,
                     )

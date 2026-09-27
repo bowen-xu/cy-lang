@@ -6,16 +6,16 @@ __all__ = ["ContainerHelpers"]
 
 from collections.abc import Sequence
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef
@@ -72,7 +72,7 @@ class ContainerHelpers:
             local_ref_targets=source.local_ref_targets,
             origin="dict.update dynamic value",
         )
-        return _dynamic_dict_key_marker(key_value), value
+        return dynamic_dict_key_marker(key_value), value
 
     def _static_dict_prefix_update_entries(
         self,
@@ -88,7 +88,7 @@ class ContainerHelpers:
             if pair is None:
                 return None
             key_value, item_value = pair
-            if _is_static_dict_key(key_value.const_value):
+            if is_static_dict_key(key_value.const_value):
                 updated = tuple(
                     (key, value)
                     for key, value in updated
@@ -97,8 +97,8 @@ class ContainerHelpers:
                 updated = (*updated, (key_value.const_value, item_value))
                 continue
             if key_value.const_value is UNKNOWN_CONST:
-                updated = _normalize_static_dict_entries(
-                    (*updated, (_dynamic_dict_key_marker(key_value), item_value))
+                updated = normalize_static_dict_entries(
+                    (*updated, (dynamic_dict_key_marker(key_value), item_value))
                 )
                 continue
             return None
@@ -107,7 +107,7 @@ class ContainerHelpers:
         )
         if dynamic_tail is None:
             return None
-        return _normalize_static_dict_entries((*updated, dynamic_tail))
+        return normalize_static_dict_entries((*updated, dynamic_tail))
 
     def _dict_update_has_keyword_source(self, args: Sequence[AbstractValue]) -> bool:
         keyword_origins = {

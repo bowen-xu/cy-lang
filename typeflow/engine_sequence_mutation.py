@@ -7,15 +7,15 @@ __all__ = ["SequenceMutation"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _slice_const,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
 )
-from typeflow.engine_constants import _STATIC_SEARCH_MISSING
+from typeflow.engine_constants import STATIC_SEARCH_MISSING
+from typeflow.engine_helpers import (
+    slice_const,
+)
 from typeflow.model import (
     Expr,
     SliceExpr,
@@ -41,9 +41,9 @@ class SequenceMutation:
             or not self._slice_has_constant_bounds(slice_expr)
         ):
             return None
-        start = _slice_const(slice_expr.start)
-        stop = _slice_const(slice_expr.stop)
-        step = _slice_const(slice_expr.step)
+        start = slice_const(slice_expr.start)
+        stop = slice_const(slice_expr.stop)
+        step = slice_const(slice_expr.step)
         updated = list(entries)
         selection = slice(start, stop, step)
         if (
@@ -66,9 +66,9 @@ class SequenceMutation:
         )
         if replacement is None or not self._slice_has_constant_bounds(slice_expr):
             return None
-        start = _slice_const(slice_expr.start)
-        stop = _slice_const(slice_expr.stop)
-        step = _slice_const(slice_expr.step)
+        start = slice_const(slice_expr.start)
+        stop = slice_const(slice_expr.stop)
+        step = slice_const(slice_expr.step)
         if (
             (isinstance(start, int) and start < 0)
             or not isinstance(stop, int)
@@ -93,8 +93,8 @@ class SequenceMutation:
     ) -> bool:
         if not self._slice_has_constant_bounds(slice_expr):
             return False
-        start = _slice_const(slice_expr.start)
-        step = _slice_const(slice_expr.step)
+        start = slice_const(slice_expr.start)
+        step = slice_const(slice_expr.step)
         return (
             isinstance(start, int)
             and start >= len(prefix)
@@ -108,8 +108,8 @@ class SequenceMutation:
     ) -> tuple[AbstractValue, ...] | None:
         if not self._slice_has_constant_bounds(slice_expr):
             return None
-        start = _slice_const(slice_expr.start)
-        step = _slice_const(slice_expr.step)
+        start = slice_const(slice_expr.start)
+        step = slice_const(slice_expr.step)
         if start is None:
             start = 0
         if not isinstance(start, int):
@@ -360,7 +360,7 @@ class SequenceMutation:
             )
             if possible_match:
                 return None
-            return 0 if name == "count" else _STATIC_SEARCH_MISSING
+            return 0 if name == "count" else STATIC_SEARCH_MISSING
         matches = [
             index
             for index in indices
@@ -378,7 +378,7 @@ class SequenceMutation:
                     continue
                 if self._type_sets_may_overlap(entry.type_set, target.type_set):
                     possible_prior_match = True
-            return None if possible_prior_match else _STATIC_SEARCH_MISSING
+            return None if possible_prior_match else STATIC_SEARCH_MISSING
         if name == "count":
             for index in indices:
                 entry = entries[index]

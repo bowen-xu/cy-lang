@@ -7,16 +7,16 @@ __all__ = ["LiteralPatternAnalysis"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _is_static_dict_key,
-    _join_static_set_entries,
-)
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    is_static_dict_key,
+    join_static_set_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.match_pattern_analysis import match_pattern_has_binding
@@ -284,7 +284,7 @@ class LiteralPatternAnalysis:
             if element_set.is_bottom or element_set.is_top
             else element_set.to_storage_type()
         )
-        static_entries = _join_static_set_entries((), tuple(element_values))
+        static_entries = join_static_set_entries((), tuple(element_values))
         return AbstractValue.of_type(
             f"set[{element_storage}]",
             object_ids=(self._container_site_id(expr, "set"),),
@@ -341,7 +341,7 @@ class LiteralPatternAnalysis:
             value_set = value_set.join(
                 item_value.type_set, max_members=self.max_variant_members
             )
-            if _is_static_dict_key(key_value.const_value):
+            if is_static_dict_key(key_value.const_value):
                 const_entries.append((key_value.const_value, item_value))
             else:
                 const_is_static_map = False

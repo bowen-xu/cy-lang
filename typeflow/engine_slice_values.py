@@ -4,14 +4,14 @@ from __future__ import annotations
 
 __all__ = ["SliceValues"]
 
-from typeflow._engine_helpers import (
-    _slice_const,
-)
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    slice_const,
 )
 from typeflow.functions import (
     FunctionDef,
@@ -206,9 +206,9 @@ class SliceValues:
                         TypeKind.TUPLE,
                         args=typ.args[
                             slice(
-                                _slice_const(expr.start),
-                                _slice_const(expr.stop),
-                                _slice_const(expr.step),
+                                slice_const(expr.start),
+                                slice_const(expr.stop),
+                                slice_const(expr.step),
                             )
                         ],
                     )
@@ -268,9 +268,9 @@ class SliceValues:
         type_set = TypeSet.from_iterable(type_members_from_storage_type(storage_type))
         if self._slice_has_constant_bounds(slice_expr):
             selection = slice(
-                _slice_const(slice_expr.start),
-                _slice_const(slice_expr.stop),
-                _slice_const(slice_expr.step),
+                slice_const(slice_expr.start),
+                slice_const(slice_expr.stop),
+                slice_const(slice_expr.step),
             )
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
                 entries = self._static_list_entries(receiver)
@@ -394,9 +394,9 @@ class SliceValues:
     ) -> tuple[AbstractValue, ...] | None:
         if not self._slice_has_constant_bounds(slice_expr):
             return None
-        start = _slice_const(slice_expr.start)
-        stop = _slice_const(slice_expr.stop)
-        step = _slice_const(slice_expr.step)
+        start = slice_const(slice_expr.start)
+        stop = slice_const(slice_expr.stop)
+        step = slice_const(slice_expr.step)
         if (
             (isinstance(start, int) and start < 0)
             or not isinstance(stop, int)
@@ -417,9 +417,9 @@ class SliceValues:
     ) -> tuple[AbstractValue, ...] | None:
         if not self._slice_has_constant_bounds(slice_expr):
             return None
-        start = _slice_const(slice_expr.start)
-        stop = _slice_const(slice_expr.stop)
-        step = _slice_const(slice_expr.step)
+        start = slice_const(slice_expr.start)
+        stop = slice_const(slice_expr.stop)
+        step = slice_const(slice_expr.step)
         if (isinstance(start, int) and start < 0) or (step is not None and step <= 0):
             return None
         safe_stop = stop

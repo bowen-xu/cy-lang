@@ -4,15 +4,15 @@ from __future__ import annotations
 
 __all__ = ["BuiltinMethodFacts"]
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
@@ -457,7 +457,7 @@ class BuiltinMethodFacts:
                             updated, source, require_disjoint=False
                         )
                         if dynamic_update is not None:
-                            updated = _normalize_static_dict_entries(
+                            updated = normalize_static_dict_entries(
                                 (*updated, dynamic_update)
                             )
                             continue
@@ -471,7 +471,7 @@ class BuiltinMethodFacts:
             if (
                 expr.method_name == "remove"
                 and len(args) == 1
-                and _is_static_dict_key(args[0].const_value)
+                and is_static_dict_key(args[0].const_value)
             ):
                 updated = tuple(
                     (key, item)
@@ -498,7 +498,7 @@ class BuiltinMethodFacts:
                         expr.receiver, receiver, updated, env
                     )
             if expr.method_name == "pop" and len(args) in {1, 2}:
-                if not _is_static_dict_key(args[0].const_value):
+                if not is_static_dict_key(args[0].const_value):
                     if self._static_dict_dynamic_key_cannot_match(
                         dict_entries, args[0]
                     ):
@@ -536,9 +536,9 @@ class BuiltinMethodFacts:
                         "NoneType", const_value=None, origin="dict.setdefault default"
                     )
                 )
-                if not _is_static_dict_key(args[0].const_value):
-                    updated = _normalize_static_dict_entries(
-                        (*dict_entries, (_dynamic_dict_key_marker(args[0]), default))
+                if not is_static_dict_key(args[0].const_value):
+                    updated = normalize_static_dict_entries(
+                        (*dict_entries, (dynamic_dict_key_marker(args[0]), default))
                     )
                     return self._replace_static_container_facts(
                         expr.receiver, receiver, updated, env

@@ -6,15 +6,15 @@ __all__ = ["WideningPolicy"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _is_variant_candidate,
-)
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
     TypeEnv,
 )
-from typeflow.engine_constants import _WIDENED_ALLOC_GENERATION
+from typeflow.engine_constants import WIDENED_ALLOC_GENERATION
+from typeflow.engine_helpers import (
+    _is_variant_candidate,
+)
 from typeflow.engine_model import (
     TypeFlowError,
     TypeFlowResult,
@@ -32,9 +32,9 @@ class WideningPolicy:
     def _widen_env(self, env: TypeEnv) -> TypeEnv:
         widened = env
         for site_key, generation in env.allocation_generations.items():
-            if 0 < generation < _WIDENED_ALLOC_GENERATION:
+            if 0 < generation < WIDENED_ALLOC_GENERATION:
                 widened = widened.with_allocation_generation(
-                    site_key, _WIDENED_ALLOC_GENERATION
+                    site_key, WIDENED_ALLOC_GENERATION
                 )
         for name, binding in env.bindings.items():
             if binding.version:

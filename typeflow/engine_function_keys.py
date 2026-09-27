@@ -12,7 +12,7 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _NOT_CREF_PARAM
+from typeflow.engine_constants import NOT_CREF_PARAM
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     EffectSet,
@@ -315,7 +315,7 @@ class FunctionKeyAnalysis:
         ).is_bottom:
             return None
         target_type = self._cref_param_target_annotation(function, param.annotation)
-        if target_type is _NOT_CREF_PARAM:
+        if target_type is NOT_CREF_PARAM:
             return None
         if not is_potential_lvalue_expression(arg_expr):
             return None
@@ -347,9 +347,9 @@ class FunctionKeyAnalysis:
                 self.type_resolver.resolve(annotation, module=self.current_module)
             )
         except (TypeFlowError, ValueError):
-            return _NOT_CREF_PARAM
+            return NOT_CREF_PARAM
         if pattern.kind != TypeKind.CREF or not pattern.args:
-            return _NOT_CREF_PARAM
+            return NOT_CREF_PARAM
         type_params = set(function.type_params)
         if type_params and type_key_contains_named_generic(
             pattern.args[0], type_params

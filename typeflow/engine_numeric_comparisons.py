@@ -10,10 +10,10 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _BOOL_PRIMITIVE,
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    BOOL_PRIMITIVE,
+    FLOAT_PRIMITIVES,
+    INTEGER_LIKE_PRIMITIVES,
+    INTEGER_PRIMITIVES,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
@@ -119,11 +119,11 @@ class NumericComparisons:
         return isinstance(value, (int, float)) and not isinstance(value, bool)
 
     def _const_value_fits_type(self, value: object, typ: TypeKey) -> bool:
-        if typ in _INTEGER_PRIMITIVES:
+        if typ in INTEGER_PRIMITIVES:
             return self._is_static_int_const(
                 value
             ) and self._integer_literal_fits_primitive(value, typ)
-        if typ in _FLOAT_PRIMITIVES:
+        if typ in FLOAT_PRIMITIVES:
             return self._is_static_numeric_const(value)
         if typ == parse_type("bool"):
             return isinstance(value, bool)
@@ -142,16 +142,16 @@ class NumericComparisons:
                 return numeric
         if (
             op in {"&", "|", "^"}
-            and left_type in _INTEGER_LIKE_PRIMITIVES
-            and right_type in _INTEGER_LIKE_PRIMITIVES
+            and left_type in INTEGER_LIKE_PRIMITIVES
+            and right_type in INTEGER_LIKE_PRIMITIVES
         ):
-            if left_type == _BOOL_PRIMITIVE and right_type == _BOOL_PRIMITIVE:
+            if left_type == BOOL_PRIMITIVE and right_type == BOOL_PRIMITIVE:
                 return "bool"
             return self._promote_integer_primitive(left_type, right_type)
         if (
             op in {"<<", ">>"}
-            and left_type in _INTEGER_LIKE_PRIMITIVES
-            and right_type in _INTEGER_LIKE_PRIMITIVES
+            and left_type in INTEGER_LIKE_PRIMITIVES
+            and right_type in INTEGER_LIKE_PRIMITIVES
         ):
             return str(left_type)
         if (
@@ -206,8 +206,8 @@ class NumericComparisons:
                 for left, right in zip(left_type.args, right_type.args, strict=True)
             )
         ordered_primitives = {
-            *_INTEGER_PRIMITIVES,
-            *_FLOAT_PRIMITIVES,
+            *INTEGER_PRIMITIVES,
+            *FLOAT_PRIMITIVES,
             parse_type("str"),
         }
         if left_type == right_type and left_type in ordered_primitives:
@@ -217,14 +217,14 @@ class NumericComparisons:
         )
 
     def _primitive_is_numeric(self, typ: TypeKey) -> bool:
-        return typ in _INTEGER_LIKE_PRIMITIVES or typ in _FLOAT_PRIMITIVES
+        return typ in INTEGER_LIKE_PRIMITIVES or typ in FLOAT_PRIMITIVES
 
     def _numeric_binop_result_type(
         self, op: str, left_type: TypeKey, right_type: TypeKey
     ) -> str | None:
         if op == "%":
             return self._modulo_result_type(left_type, right_type)
-        if left_type in _FLOAT_PRIMITIVES or right_type in _FLOAT_PRIMITIVES:
+        if left_type in FLOAT_PRIMITIVES or right_type in FLOAT_PRIMITIVES:
             if op not in {"+", "-", "*", "/", "//", "**"}:
                 return None
             if not self._primitive_is_numeric(
@@ -233,8 +233,8 @@ class NumericComparisons:
                 return None
             return self._promote_float_primitive(left_type, right_type)
         if (
-            left_type in _INTEGER_LIKE_PRIMITIVES
-            and right_type in _INTEGER_LIKE_PRIMITIVES
+            left_type in INTEGER_LIKE_PRIMITIVES
+            and right_type in INTEGER_LIKE_PRIMITIVES
         ):
             if op == "/":
                 return "float64"
@@ -245,8 +245,8 @@ class NumericComparisons:
         self, left_type: TypeKey, right_type: TypeKey
     ) -> str | None:
         if (
-            left_type not in _INTEGER_PRIMITIVES
-            or right_type not in _INTEGER_PRIMITIVES
+            left_type not in INTEGER_PRIMITIVES
+            or right_type not in INTEGER_PRIMITIVES
         ):
             return None
         left_signed, left_bits = self._integer_primitive_shape(left_type)
@@ -264,11 +264,11 @@ class NumericComparisons:
     def _promote_integer_primitive(
         self, left_type: TypeKey, right_type: TypeKey
     ) -> str:
-        if left_type == _BOOL_PRIMITIVE and right_type == _BOOL_PRIMITIVE:
+        if left_type == BOOL_PRIMITIVE and right_type == BOOL_PRIMITIVE:
             return "int8"
-        if left_type == _BOOL_PRIMITIVE:
+        if left_type == BOOL_PRIMITIVE:
             return str(right_type)
-        if right_type == _BOOL_PRIMITIVE:
+        if right_type == BOOL_PRIMITIVE:
             return str(left_type)
         left_signed, left_bits = self._integer_primitive_shape(left_type)
         right_signed, right_bits = self._integer_primitive_shape(right_type)
@@ -291,7 +291,7 @@ class NumericComparisons:
         return 64
 
     def _integer_literal_fits_primitive(self, value: int, typ: TypeKey) -> bool:
-        if typ not in _INTEGER_PRIMITIVES:
+        if typ not in INTEGER_PRIMITIVES:
             return False
         if typ.name is None:
             return False

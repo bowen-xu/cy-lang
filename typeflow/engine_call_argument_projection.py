@@ -4,12 +4,12 @@ from __future__ import annotations
 
 __all__ = ["CallArgumentProjection"]
 
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
+)
+from typeflow.engine_helpers import (
+    kwstar_value,
 )
 from typeflow.lvalue_analysis import (
     is_potential_lvalue_expression,
@@ -175,7 +175,7 @@ class CallArgumentProjection:
         projected = list(kwargs)
         seen = {name for name, _ in kwargs}
         for kwarg_unpack in kwarg_unpacks:
-            source_expr = _kwstar_value(kwarg_unpack)
+            source_expr = kwstar_value(kwarg_unpack)
             if not isinstance(source_expr, DictLiteral):
                 return None
             for key_expr, value_expr in source_expr.entries:

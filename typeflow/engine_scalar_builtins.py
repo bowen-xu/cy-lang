@@ -13,9 +13,9 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    FLOAT_PRIMITIVES,
+    INTEGER_LIKE_PRIMITIVES,
+    INTEGER_PRIMITIVES,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
@@ -154,9 +154,9 @@ class ScalarBuiltins:
         self, base_type: TypeKey, exp_type: TypeKey, mod_type: TypeKey
     ) -> str | None:
         if (
-            base_type not in _INTEGER_PRIMITIVES
-            or exp_type not in _INTEGER_PRIMITIVES
-            or mod_type not in _INTEGER_PRIMITIVES
+            base_type not in INTEGER_PRIMITIVES
+            or exp_type not in INTEGER_PRIMITIVES
+            or mod_type not in INTEGER_PRIMITIVES
         ):
             return None
         return self._modulo_result_type(base_type, mod_type)
@@ -260,7 +260,7 @@ class ScalarBuiltins:
             typ = parse_type(name)
         except ValueError:
             return None
-        if typ in _INTEGER_LIKE_PRIMITIVES or typ in _FLOAT_PRIMITIVES:
+        if typ in INTEGER_LIKE_PRIMITIVES or typ in FLOAT_PRIMITIVES:
             return typ
         return None
 

@@ -6,15 +6,6 @@ __all__ = ["StaticContainerFacts"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_type_set,
-    _dynamic_dict_marker_static_key,
-    _dynamic_dict_remove_key_marker,
-    _is_dynamic_dict_key_marker,
-    _is_dynamic_dict_remove_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -22,7 +13,16 @@ from typeflow.domain import (
     TypeSet,
     literal_type,
 )
-from typeflow.engine_constants import _STATIC_SEARCH_MISSING
+from typeflow.engine_constants import STATIC_SEARCH_MISSING
+from typeflow.engine_helpers import (
+    dynamic_dict_key_type_set,
+    dynamic_dict_marker_static_key,
+    dynamic_dict_remove_key_marker,
+    is_dynamic_dict_key_marker,
+    is_dynamic_dict_remove_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
+)
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import Expr
 from typeflow.types import (
@@ -188,8 +188,8 @@ class StaticContainerFacts:
     def _static_dict_entry_key_value(
         self, key: object, key_storage_type: str, *, origin: str
     ) -> AbstractValue:
-        if _is_dynamic_dict_key_marker(key):
-            key_set = _dynamic_dict_key_type_set(key)
+        if is_dynamic_dict_key_marker(key):
+            key_set = dynamic_dict_key_type_set(key)
             if key_set.is_top or key_set.is_bottom:
                 key_set = TypeSet.from_iterable(
                     type_members_from_storage_type(key_storage_type)
@@ -202,28 +202,28 @@ class StaticContainerFacts:
     def _static_dict_entries_have_dynamic_remove_marker(
         self, entries: tuple[tuple[object, AbstractValue], ...]
     ) -> bool:
-        return any(_is_dynamic_dict_remove_key_marker(key) for key, _ in entries)
+        return any(is_dynamic_dict_remove_key_marker(key) for key, _ in entries)
 
     def _static_dict_remove_marker_may_affect_entry(
         self, marker_key: object, entry_key: object
     ) -> bool:
-        if not _is_dynamic_dict_remove_key_marker(marker_key):
+        if not is_dynamic_dict_remove_key_marker(marker_key):
             return False
-        marker_static_key = _dynamic_dict_marker_static_key(marker_key)
+        marker_static_key = dynamic_dict_marker_static_key(marker_key)
         if marker_static_key is not UNKNOWN_CONST:
             marker_type = TypeSet.of(literal_type(marker_static_key))
-            if _is_dynamic_dict_key_marker(entry_key):
+            if is_dynamic_dict_key_marker(entry_key):
                 return self._type_sets_may_overlap(
-                    _dynamic_dict_key_type_set(entry_key), marker_type
+                    dynamic_dict_key_type_set(entry_key), marker_type
                 )
             return entry_key == marker_static_key
         entry_type = (
-            _dynamic_dict_key_type_set(entry_key)
-            if _is_dynamic_dict_key_marker(entry_key)
+            dynamic_dict_key_type_set(entry_key)
+            if is_dynamic_dict_key_marker(entry_key)
             else TypeSet.of(literal_type(entry_key))
         )
         return self._type_sets_may_overlap(
-            _dynamic_dict_key_type_set(marker_key), entry_type
+            dynamic_dict_key_type_set(marker_key), entry_type
         )
 
     def _static_dict_remove_marker_may_affect_any_entry(
@@ -232,7 +232,7 @@ class StaticContainerFacts:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
         return any(
-            not _is_dynamic_dict_remove_key_marker(entry_key)
+            not is_dynamic_dict_remove_key_marker(entry_key)
             and self._static_dict_remove_marker_may_affect_entry(marker_key, entry_key)
             for entry_key, _ in entries
         )
@@ -254,7 +254,7 @@ class StaticContainerFacts:
         if not entries:
             return entries
         trailing_start = len(entries)
-        while trailing_start > 0 and _is_dynamic_dict_remove_key_marker(
+        while trailing_start > 0 and is_dynamic_dict_remove_key_marker(
             entries[trailing_start - 1][0]
         ):
             trailing_start -= 1
@@ -284,12 +284,12 @@ class StaticContainerFacts:
         for entry_key, entry_value in reversed(updated_base):
             if not later_entries_may_be_absent:
                 break
-            if not _is_dynamic_dict_key_marker(entry_key) and _is_static_dict_key(
+            if not is_dynamic_dict_key_marker(entry_key) and is_static_dict_key(
                 entry_key
             ):
                 maybe_popped_entries.append(
                     (
-                        _dynamic_dict_remove_key_marker(entry_value, entry_key),
+                        dynamic_dict_remove_key_marker(entry_value, entry_key),
                         entry_value,
                     )
                 )
@@ -300,7 +300,7 @@ class StaticContainerFacts:
                 )
             )
 
-        return _normalize_static_dict_entries(
+        return normalize_static_dict_entries(
             (*updated_base, *retained_remove_entries, *reversed(maybe_popped_entries))
         )
 
@@ -312,8 +312,8 @@ class StaticContainerFacts:
         if not self._static_dict_entries_have_dynamic_remove_marker(update_entries):
             updated = target_entries
             for update_key, update_value in update_entries:
-                if _is_dynamic_dict_key_marker(update_key):
-                    updated = _normalize_static_dict_entries(
+                if is_dynamic_dict_key_marker(update_key):
+                    updated = normalize_static_dict_entries(
                         (*updated, (update_key, update_value))
                     )
                     continue
@@ -325,16 +325,16 @@ class StaticContainerFacts:
 
         updated = target_entries
         remove_types = tuple(
-            _dynamic_dict_key_type_set(key)
+            dynamic_dict_key_type_set(key)
             for key, _ in update_entries
-            if _is_dynamic_dict_remove_key_marker(key)
+            if is_dynamic_dict_remove_key_marker(key)
         )
         dynamic_possible_writes: list[tuple[object, AbstractValue]] = []
         for update_key, update_value in update_entries:
-            if _is_dynamic_dict_remove_key_marker(update_key):
+            if is_dynamic_dict_remove_key_marker(update_key):
                 continue
-            if _is_dynamic_dict_key_marker(update_key):
-                updated = _normalize_static_dict_entries(
+            if is_dynamic_dict_key_marker(update_key):
+                updated = normalize_static_dict_entries(
                     (*updated, (update_key, update_value))
                 )
                 continue
@@ -372,11 +372,11 @@ class StaticContainerFacts:
                 )
             else:
                 updated = (*updated, (update_key, update_value))
-                updated = _normalize_static_dict_entries(
+                updated = normalize_static_dict_entries(
                     (
                         *updated,
                         (
-                            _dynamic_dict_remove_key_marker(
+                            dynamic_dict_remove_key_marker(
                                 AbstractValue.of_type(
                                     literal_type(update_key),
                                     origin="dict.update maybe source key",
@@ -388,7 +388,7 @@ class StaticContainerFacts:
                     )
                 )
         if dynamic_possible_writes:
-            updated = _normalize_static_dict_entries(
+            updated = normalize_static_dict_entries(
                 (*updated, *dynamic_possible_writes)
             )
         return updated
@@ -439,14 +439,14 @@ class StaticContainerFacts:
             empty = len(range(*bounds)) == 0
             if not empty:
                 return None
-            return 0 if name == "count" else _STATIC_SEARCH_MISSING
+            return 0 if name == "count" else STATIC_SEARCH_MISSING
         if not isinstance(target.const_value, int) or isinstance(
             target.const_value, bool
         ):
             return None
         value = target.const_value
         if value not in range(*bounds):
-            return 0 if name == "count" else _STATIC_SEARCH_MISSING
+            return 0 if name == "count" else STATIC_SEARCH_MISSING
         if name == "count":
             return 1
         if name == "index":

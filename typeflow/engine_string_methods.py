@@ -11,8 +11,8 @@ from typeflow.domain import (
     AbstractValue,
 )
 from typeflow.engine_constants import (
-    _STATIC_SEARCH_MISSING,
-    _STR_PREDICATE_METHODS,
+    STATIC_SEARCH_MISSING,
+    STR_PREDICATE_METHODS,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
@@ -93,7 +93,7 @@ class StringMethods:
                 if const_value is not None
                 else AbstractValue.of_type("int64", origin="str.grapheme_len")
             )
-        if name in _STR_PREDICATE_METHODS:
+        if name in STR_PREDICATE_METHODS:
             if args:
                 raise TypeFlowError(f"str.{name} expects 0 arguments")
             if isinstance(receiver.const_value, str):
@@ -544,7 +544,7 @@ class StringMethods:
             return None
         if name == "index":
             position = receiver.const_value.find(target.const_value, *bounds)
-            return position if position >= 0 else _STATIC_SEARCH_MISSING
+            return position if position >= 0 else STATIC_SEARCH_MISSING
         if name == "count":
             return receiver.const_value.count(target.const_value, *bounds)
         return None

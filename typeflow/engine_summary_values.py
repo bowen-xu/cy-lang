@@ -6,16 +6,16 @@ __all__ = ["SummaryValues"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_local_ref_id,
-    _summary_param_object_id,
-    _summary_return_object_id,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
+)
+from typeflow.engine_helpers import (
+    _summary_param_contained_object_id,
+    _summary_param_local_ref_id,
+    _summary_param_object_id,
+    _summary_return_object_id,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey

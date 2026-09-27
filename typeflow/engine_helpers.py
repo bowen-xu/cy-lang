@@ -4,12 +4,32 @@ from __future__ import annotations
 
 import math
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "dynamic_dict_key_marker",
+    "dynamic_dict_key_type_set",
+    "dynamic_dict_marker_static_key",
+    "dynamic_dict_remove_key_marker",
+    "escape_subject",
+    "is_dynamic_dict_key_marker",
+    "is_dynamic_dict_remove_key_marker",
+    "is_static_dict_key",
+    "join_static_set_entries",
+    "kwstar_value",
+    "normalize_static_dict_entries",
+    "operator_method_binary_op",
+    "operator_method_names",
+    "operator_method_reflected_binary_op",
+    "operator_method_unary_op",
+    "reflected_operator_method_names",
+    "slice_const",
+    "target_label",
+    "unary_operator_method_name",
+]
 
 from typeflow.domain import UNKNOWN_CONST, AbstractValue, TypeSet
 from typeflow.engine_constants import (
-    _DICT_DYNAMIC_KEY_MARKER,
-    _DICT_DYNAMIC_REMOVE_KEY_MARKER,
+    DICT_DYNAMIC_KEY_MARKER,
+    DICT_DYNAMIC_REMOVE_KEY_MARKER,
 )
 from typeflow.functions import FunctionKey
 from typeflow.model import (
@@ -33,13 +53,17 @@ def _is_variant_candidate(value: AbstractValue) -> bool:
     )
 
 
-def _escape_subject(stmt: Escape) -> str:
+def escape_subject(stmt: Escape) -> str:
+    """返回 escape 语句的人类可读主题。"""
+
     return stmt.value.name if isinstance(stmt.value, Name) else "escape"
 
 
-def _normalize_static_dict_entries(
+def normalize_static_dict_entries(
     entries: tuple[tuple[object, AbstractValue], ...],
 ) -> tuple[tuple[object, AbstractValue], ...]:
+    """按首次出现顺序合并静态字典键的最新值。"""
+
     order: list[object] = []
     latest: dict[object, AbstractValue] = {}
     for key, value in entries:
@@ -49,10 +73,12 @@ def _normalize_static_dict_entries(
     return tuple((key, latest[key]) for key in order)
 
 
-def _join_static_set_entries(
+def join_static_set_entries(
     left: tuple[AbstractValue, ...],
     right: tuple[AbstractValue, ...],
 ) -> tuple[AbstractValue, ...]:
+    """合并两组静态集合事实并保持稳定顺序。"""
+
     entries = list(left)
     known = {
         entry.const_value for entry in left if entry.const_value is not UNKNOWN_CONST
@@ -67,7 +93,9 @@ def _join_static_set_entries(
     return tuple(entries)
 
 
-def _is_static_dict_key(value: object) -> bool:
+def is_static_dict_key(value: object) -> bool:
+    """判断值是否可作为静态字典键。"""
+
     if value is UNKNOWN_CONST:
         return False
     if isinstance(value, float) and math.isnan(value):
@@ -75,55 +103,66 @@ def _is_static_dict_key(value: object) -> bool:
     return isinstance(value, (str, int, bool, float))
 
 
-def _dynamic_dict_key_marker(value: AbstractValue) -> tuple[str, tuple[TypeKey, ...]]:
+def dynamic_dict_key_marker(value: AbstractValue) -> tuple[str, tuple[TypeKey, ...]]:
+    """为动态字典键生成稳定的类型 marker。"""
+
     members = (
         ()
         if value.type_set.is_top or value.type_set.is_bottom
         else tuple(sorted(value.type_set.members))
     )
-    return (_DICT_DYNAMIC_KEY_MARKER, members)
+    return (DICT_DYNAMIC_KEY_MARKER, members)
 
 
-def _dynamic_dict_remove_key_marker(
+def dynamic_dict_remove_key_marker(
     value: AbstractValue, static_key: object = UNKNOWN_CONST
 ) -> tuple[object, ...]:
+    """为动态删除字典键生成稳定的类型与键 marker。"""
+
     members = (
         ()
         if value.type_set.is_top or value.type_set.is_bottom
         else tuple(sorted(value.type_set.members))
     )
-    if _is_static_dict_key(static_key):
-        return (_DICT_DYNAMIC_REMOVE_KEY_MARKER, members, static_key)
-    return (_DICT_DYNAMIC_REMOVE_KEY_MARKER, members)
+    if is_static_dict_key(static_key):
+        return (DICT_DYNAMIC_REMOVE_KEY_MARKER, members, static_key)
+    return (DICT_DYNAMIC_REMOVE_KEY_MARKER, members)
 
 
-def _is_dynamic_dict_key_marker(value: object) -> bool:
+def is_dynamic_dict_key_marker(value: object) -> bool:
+    """判断对象是否为合法的动态字典键 marker。"""
+
     return (
         isinstance(value, tuple)
         and len(value) in {2, 3}
-        and value[0] in {_DICT_DYNAMIC_KEY_MARKER, _DICT_DYNAMIC_REMOVE_KEY_MARKER}
+        and value[0] in {DICT_DYNAMIC_KEY_MARKER, DICT_DYNAMIC_REMOVE_KEY_MARKER}
         and isinstance(value[1], tuple)
         and all(isinstance(member, TypeKey) for member in value[1])
-        and (len(value) == 2 or _is_static_dict_key(value[2]))
+        and (len(value) == 2 or is_static_dict_key(value[2]))
     )
 
 
-def _is_dynamic_dict_remove_key_marker(value: object) -> bool:
+def is_dynamic_dict_remove_key_marker(value: object) -> bool:
+    """判断对象是否为动态删除字典键 marker。"""
+
     return (
-        _is_dynamic_dict_key_marker(value)
-        and value[0] == _DICT_DYNAMIC_REMOVE_KEY_MARKER
+        is_dynamic_dict_key_marker(value) and value[0] == DICT_DYNAMIC_REMOVE_KEY_MARKER
     )
 
 
-def _dynamic_dict_key_type_set(value: object) -> TypeSet:
-    if not _is_dynamic_dict_key_marker(value):
+def dynamic_dict_key_type_set(value: object) -> TypeSet:
+    """提取动态字典键 marker 中的类型集合。"""
+
+    if not is_dynamic_dict_key_marker(value):
         return TypeSet.bottom()
     members = value[1]
     return TypeSet.from_iterable(members) if members else TypeSet.top()
 
 
-def _dynamic_dict_marker_static_key(value: object) -> object:
-    if not _is_dynamic_dict_key_marker(value) or len(value) != 3:
+def dynamic_dict_marker_static_key(value: object) -> object:
+    """提取动态字典 marker 中可选的静态键。"""
+
+    if not is_dynamic_dict_key_marker(value) or len(value) != 3:
         return UNKNOWN_CONST
     return value[2]
 
@@ -163,7 +202,9 @@ def _summary_return_object_id(
     return f"summary-return:{module}:{key.name}:{signature}:{args}:{static}:{site}:{object_id}"
 
 
-def _kwstar_value(expr: Expr) -> Expr:
+def kwstar_value(expr: Expr) -> Expr:
+    """返回关键字展开表达式实际承载的值。"""
+
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr
@@ -181,12 +222,16 @@ def _target_names(target: AssignmentTarget) -> tuple[str, ...]:
     return ()
 
 
-def _target_label(target: AssignmentTarget) -> str:
+def target_label(target: AssignmentTarget) -> str:
+    """将赋值目标转换为诊断使用的稳定标签。"""
+
     names = _target_names(target)
     return ", ".join(names) if names else "target"
 
 
-def _operator_method_names(op: str) -> tuple[str, ...]:
+def operator_method_names(op: str) -> tuple[str, ...]:
+    """返回二元运算符对应的正向方法名。"""
+
     return {
         "+": ("__add__",),
         "-": ("__sub__",),
@@ -209,7 +254,9 @@ def _operator_method_names(op: str) -> tuple[str, ...]:
     }.get(op, ())
 
 
-def _unary_operator_method_name(op: str) -> str | None:
+def unary_operator_method_name(op: str) -> str | None:
+    """返回一元运算符对应的方法名。"""
+
     return {
         "+": "__pos__",
         "-": "__neg__",
@@ -218,7 +265,9 @@ def _unary_operator_method_name(op: str) -> str | None:
     }.get(op)
 
 
-def _operator_method_unary_op(name: str) -> str | None:
+def operator_method_unary_op(name: str) -> str | None:
+    """将一元运算方法名映射回运算符。"""
+
     return {
         "__pos__": "+",
         "__neg__": "-",
@@ -227,7 +276,9 @@ def _operator_method_unary_op(name: str) -> str | None:
     }.get(name)
 
 
-def _operator_method_binary_op(name: str) -> str | None:
+def operator_method_binary_op(name: str) -> str | None:
+    """将正向二元运算方法名映射回运算符。"""
+
     for op in (
         "+",
         "-",
@@ -248,19 +299,23 @@ def _operator_method_binary_op(name: str) -> str | None:
         ">",
         ">=",
     ):
-        if name in _operator_method_names(op):
+        if name in operator_method_names(op):
             return op
     return None
 
 
-def _operator_method_reflected_binary_op(name: str) -> str | None:
+def operator_method_reflected_binary_op(name: str) -> str | None:
+    """将反射二元运算方法名映射回运算符。"""
+
     for op in ("+", "-", "*", "/", "//", "%", "**", "&", "|", "^", "<<", ">>"):
-        if name in _reflected_operator_method_names(op):
+        if name in reflected_operator_method_names(op):
             return op
     return None
 
 
-def _reflected_operator_method_names(op: str) -> tuple[str, ...]:
+def reflected_operator_method_names(op: str) -> tuple[str, ...]:
+    """返回二元运算符对应的反射方法名。"""
+
     return {
         "+": ("__radd__",),
         "-": ("__rsub__",),
@@ -283,7 +338,9 @@ def _reflected_operator_method_names(op: str) -> tuple[str, ...]:
     }.get(op, ())
 
 
-def _slice_const(expr: Expr | None) -> int | None:
+def slice_const(expr: Expr | None) -> int | None:
+    """提取可静态求值的整型切片边界。"""
+
     if expr is None:
         return None
     if isinstance(expr, Literal) and isinstance(expr.value, int):

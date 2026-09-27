@@ -6,14 +6,14 @@ __all__ = ["IteratorAndUnpack"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
 from typeflow.domain import (
     AbstractValue,
     LazyIteratorEffect,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    kwstar_value,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
@@ -395,7 +395,7 @@ class IteratorAndUnpack:
         for kwarg_unpack in kwarg_unpacks:
             kwargs.extend(
                 self._expand_kwstar_arg(
-                    self.infer_expr(_kwstar_value(kwarg_unpack), env)
+                    self.infer_expr(kwstar_value(kwarg_unpack), env)
                 )
             )
         return tuple(kwargs)
@@ -405,7 +405,7 @@ class IteratorAndUnpack:
     ) -> tuple[tuple[str, Expr], ...]:
         exprs: list[tuple[str, Expr]] = []
         for kwarg_unpack in kwarg_unpacks:
-            source_expr = _kwstar_value(kwarg_unpack)
+            source_expr = kwstar_value(kwarg_unpack)
             expanded = self._expand_kwstar_arg(self.infer_expr(source_expr, env))
             literal_exprs = self._kwstar_literal_value_exprs(source_expr)
             for name, _ in expanded:
@@ -418,7 +418,7 @@ class IteratorAndUnpack:
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
-        source_expr = _kwstar_value(kwarg_unpack)
+        source_expr = kwstar_value(kwarg_unpack)
         if isinstance(source_expr, DictLiteral):
             return self._infer_static_kwarg_unpack_literal_for_statement(
                 source_expr, env, keyword_expected

@@ -109,7 +109,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`2,212` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`2,057` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -462,6 +462,11 @@ compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；phase/private 
 85 个可机械 lint 问题；修复 `typeflow_method_dependency_audit` 对已重命名职责模块的漏扫，使当前树恢复
 2,478 passed / 587 subtests 的相关单测全绿。全仓 coding-standard 快照由 2,428 降至 2,212；剩余主要为
 tools/typeflow/cyc 的 Docstring、动态边界、私有导入与高风险类型/职责迁移，不在本批次用格式化掩盖。
+
+同日 TypeFlow shared contract 批次：将 `engine_constants` 的 19 个跨模块 marker/primitive 集合提升为显式
+公共导出，并将被多个 feature 使用的 19 个无状态 helper 从 `_engine_helpers.py` 迁入 `engine_helpers.py`，补齐
+中文 API Docstring；保留仅模块内使用的 summary/target helper 为私有。compileall、Ruff、TypeFlow
+2,131 passed / 383 subtests 通过；全仓快照由 2,212 降至 2,057。
 
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。

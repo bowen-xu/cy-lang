@@ -6,9 +6,6 @@ __all__ = ["LvalueCleanup"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _target_label,
-)
 from typeflow.domain import (
     DELETED_CONST,
     UNKNOWN_CONST,
@@ -16,6 +13,9 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
     literal_type,
+)
+from typeflow.engine_helpers import (
+    target_label,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.lvalue_analysis import lvalue_expression_root_name
@@ -276,7 +276,7 @@ class LvalueCleanup:
             current = self._assign_value_to_target(
                 stmt.target,
                 self._iter_element_value(
-                    iterable, origin=f"for {_target_label(stmt.target)}"
+                    iterable, origin=f"for {target_label(stmt.target)}"
                 ),
                 env,
             )

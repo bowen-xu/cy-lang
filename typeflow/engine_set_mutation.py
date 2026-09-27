@@ -10,15 +10,15 @@ from collections.abc import (
 )
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _join_static_set_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
 )
-from typeflow.engine_constants import _SET_MAYBE_PRESENT_ORIGIN
+from typeflow.engine_constants import SET_MAYBE_PRESENT_ORIGIN
+from typeflow.engine_helpers import (
+    join_static_set_entries,
+)
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
@@ -47,7 +47,7 @@ class SetMutation:
             else item
             for item in updates
         )
-        return _join_static_set_entries(base_entries, updates)
+        return join_static_set_entries(base_entries, updates)
 
     def _static_set_prefix_update_entries(
         self,
@@ -65,7 +65,7 @@ class SetMutation:
         ]
         tail = self._iter_element_value_from_storage(update_value, "set prefix tail")
         updates.append(self._static_set_maybe_present_entry(tail))
-        return _join_static_set_entries(base_entries, tuple(updates))
+        return join_static_set_entries(base_entries, tuple(updates))
 
     def _static_set_binary_entries(
         self,
@@ -128,7 +128,7 @@ class SetMutation:
             ):
                 return None
             result.append(self._static_set_maybe_present_entry(right_entry))
-        return _join_static_set_entries((), tuple(result))
+        return join_static_set_entries((), tuple(result))
 
     def _static_set_filter_entries(
         self,
@@ -309,11 +309,11 @@ class SetMutation:
         return tuple(updated)
 
     def _static_set_maybe_present_entry(self, value: AbstractValue) -> AbstractValue:
-        return value.with_type_set(value.type_set, origin=_SET_MAYBE_PRESENT_ORIGIN)
+        return value.with_type_set(value.type_set, origin=SET_MAYBE_PRESENT_ORIGIN)
 
     def _static_set_entry_maybe_present(self, value: AbstractValue) -> bool:
         return any(
-            origin.reason == _SET_MAYBE_PRESENT_ORIGIN for origin in value.origins
+            origin.reason == SET_MAYBE_PRESENT_ORIGIN for origin in value.origins
         )
 
     def _replace_static_container_facts(

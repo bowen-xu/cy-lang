@@ -4,12 +4,6 @@ from __future__ import annotations
 
 __all__ = ["TypeObjectBuiltins"]
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_marker,
-    _is_dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -19,8 +13,14 @@ from typeflow.domain import (
     literal_type,
 )
 from typeflow.engine_constants import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    FLOAT_PRIMITIVES,
+    INTEGER_PRIMITIVES,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_marker,
+    is_dynamic_dict_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -129,15 +129,15 @@ class TypeObjectBuiltins:
             if pair is None:
                 return None
             key_value, item_value = pair
-            if not _is_static_dict_key(key_value.const_value):
+            if not is_static_dict_key(key_value.const_value):
                 if key_value.const_value is UNKNOWN_CONST:
                     dict_entries.append(
-                        (_dynamic_dict_key_marker(key_value), item_value)
+                        (dynamic_dict_key_marker(key_value), item_value)
                     )
                     continue
                 return None
             dict_entries.append((key_value.const_value, item_value))
-        return _normalize_static_dict_entries(tuple(dict_entries))
+        return normalize_static_dict_entries(tuple(dict_entries))
 
     def _static_pair_values(
         self, value: AbstractValue
@@ -305,9 +305,9 @@ class TypeObjectBuiltins:
         )
 
     def _primitive_zero_const(self, typ: TypeKey) -> object:
-        if typ in _INTEGER_PRIMITIVES:
+        if typ in INTEGER_PRIMITIVES:
             return 0
-        if typ in _FLOAT_PRIMITIVES:
+        if typ in FLOAT_PRIMITIVES:
             return 0.0
         if typ == parse_type("bool"):
             return False
@@ -412,14 +412,14 @@ class TypeObjectBuiltins:
         if typ.kind == TypeKind.DICT:
             entries = self._static_dict_entries(value)
             if entries is None or any(
-                _is_dynamic_dict_key_marker(key) for key, _ in entries
+                is_dynamic_dict_key_marker(key) for key, _ in entries
             ):
                 return None
             return len({key for key, _ in entries})
         if typ.kind in {TypeKind.DICT_KEYS, TypeKind.DICT_VALUES, TypeKind.DICT_ITEMS}:
             entries = self._static_dict_view_entries(value)
             if entries is None or any(
-                _is_dynamic_dict_key_marker(key) for key, _ in entries
+                is_dynamic_dict_key_marker(key) for key, _ in entries
             ):
                 return None
             return len({key for key, _ in entries})

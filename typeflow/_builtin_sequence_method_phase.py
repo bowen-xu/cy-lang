@@ -6,7 +6,7 @@ from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
 )
-from typeflow.engine_constants import _STR_PREDICATE_METHODS
+from typeflow.engine_constants import STR_PREDICATE_METHODS
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
 from typeflow.types import (
@@ -113,7 +113,7 @@ class _BuiltinSequenceMethodPhase:
             "partition",
             "rpartition",
             "join",
-            *_STR_PREDICATE_METHODS,
+            *STR_PREDICATE_METHODS,
             "byte_at",
             "byte_slice",
             "codepoint_at",

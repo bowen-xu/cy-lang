@@ -307,20 +307,20 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
         return (
             *expr.args,
             *(value for _, value in expr.kwargs),
-            *(_kwstar_value(item) for item in expr.kwarg_unpacks),
+            *(kwstar_value(item) for item in expr.kwarg_unpacks),
         )
     if isinstance(expr, Invoke):
         return (
             expr.callable_expr,
             *expr.args,
             *(value for _, value in expr.kwargs),
-            *(_kwstar_value(item) for item in expr.kwarg_unpacks),
+            *(kwstar_value(item) for item in expr.kwarg_unpacks),
         )
     if isinstance(expr, NewObject):
         return (
             *expr.args,
             *(value for _, value in expr.kwargs),
-            *(_kwstar_value(item) for item in expr.kwarg_unpacks),
+            *(kwstar_value(item) for item in expr.kwarg_unpacks),
         )
     if isinstance(expr, FieldAccess):
         return (expr.receiver,)
@@ -329,7 +329,7 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
             expr.receiver,
             *expr.args,
             *(value for _, value in expr.kwargs),
-            *(_kwstar_value(item) for item in expr.kwarg_unpacks),
+            *(kwstar_value(item) for item in expr.kwarg_unpacks),
         )
     if isinstance(expr, IndexAccess):
         return (expr.receiver, expr.index)
@@ -368,7 +368,7 @@ def _match_pattern_expression_children(
     return tuple(children)
 
 
-def _kwstar_value(expr: Expr) -> Expr:
+def kwstar_value(expr: Expr) -> Expr:
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr

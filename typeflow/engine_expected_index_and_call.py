@@ -6,14 +6,14 @@ __all__ = ["ExpectedIndexCallAnalysis"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _is_static_dict_key,
-    _slice_const,
-)
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_helpers import (
+    is_static_dict_key,
+    slice_const,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -178,9 +178,9 @@ class ExpectedIndexCallAnalysis:
             return tuple(
                 range(length)[
                     slice(
-                        _slice_const(slice_expr.start),
-                        _slice_const(slice_expr.stop),
-                        _slice_const(slice_expr.step),
+                        slice_const(slice_expr.start),
+                        slice_const(slice_expr.stop),
+                        slice_const(slice_expr.step),
                     )
                 ]
             )
@@ -249,12 +249,12 @@ class ExpectedIndexCallAnalysis:
         env: TypeEnv,
     ) -> int | None:
         index_value = self._static_expected_binding_value_for_expr(index_expr, env)
-        if index_value is None or not _is_static_dict_key(index_value.const_value):
+        if index_value is None or not is_static_dict_key(index_value.const_value):
             return None
         target = None
         for position, (key_expr, _) in enumerate(literal.entries):
             key_value = self._static_expected_binding_value_for_expr(key_expr, env)
-            if key_value is None or not _is_static_dict_key(key_value.const_value):
+            if key_value is None or not is_static_dict_key(key_value.const_value):
                 return None
             if key_value.const_value == index_value.const_value:
                 target = position

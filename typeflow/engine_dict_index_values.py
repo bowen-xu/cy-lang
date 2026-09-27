@@ -6,21 +6,21 @@ __all__ = ["DictIndexValues"]
 
 from dataclasses import replace
 
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_type_set,
-    _dynamic_dict_marker_static_key,
-    _dynamic_dict_remove_key_marker,
-    _is_dynamic_dict_key_marker,
-    _is_dynamic_dict_remove_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
     literal_type,
+)
+from typeflow.engine_helpers import (
+    dynamic_dict_key_type_set,
+    dynamic_dict_marker_static_key,
+    dynamic_dict_remove_key_marker,
+    is_dynamic_dict_key_marker,
+    is_dynamic_dict_remove_key_marker,
+    is_static_dict_key,
+    normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
@@ -292,12 +292,12 @@ class DictIndexValues:
         entries = self._static_dict_entries(receiver)
         if entries is None or index.const_value is UNKNOWN_CONST:
             return None
-        if not _is_static_dict_key(index.const_value):
+        if not is_static_dict_key(index.const_value):
             return None
         for key, value in reversed(entries):
-            if _is_dynamic_dict_key_marker(key):
+            if is_dynamic_dict_key_marker(key):
                 if self._type_sets_may_overlap(
-                    _dynamic_dict_key_type_set(key),
+                    dynamic_dict_key_type_set(key),
                     TypeSet.of(literal_type(index.const_value)),
                 ):
                     return None
@@ -312,23 +312,23 @@ class DictIndexValues:
         entries = self._static_dict_entries(receiver)
         if entries is None or index.const_value is UNKNOWN_CONST:
             return None
-        if not _is_static_dict_key(index.const_value):
+        if not is_static_dict_key(index.const_value):
             return None
         state: bool | None = False
         index_type = TypeSet.of(literal_type(index.const_value))
         for key, _ in entries:
-            if _is_dynamic_dict_key_marker(key):
-                marker_static_key = _dynamic_dict_marker_static_key(key)
+            if is_dynamic_dict_key_marker(key):
+                marker_static_key = dynamic_dict_marker_static_key(key)
                 if (
                     marker_static_key is not UNKNOWN_CONST
                     and marker_static_key != index.const_value
                 ):
                     continue
                 if not self._type_sets_may_overlap(
-                    _dynamic_dict_key_type_set(key), index_type
+                    dynamic_dict_key_type_set(key), index_type
                 ):
                     continue
-                if _is_dynamic_dict_remove_key_marker(key):
+                if is_dynamic_dict_remove_key_marker(key):
                     if state is True or state is None:
                         state = None
                 else:
@@ -348,8 +348,8 @@ class DictIndexValues:
             return False
         for key, _ in entries:
             key_type = (
-                _dynamic_dict_key_type_set(key)
-                if _is_dynamic_dict_key_marker(key)
+                dynamic_dict_key_type_set(key)
+                if is_dynamic_dict_key_marker(key)
                 else TypeSet.of(literal_type(key))
             )
             if self._type_sets_may_overlap(key_type, index.type_set):
@@ -372,22 +372,22 @@ class DictIndexValues:
         self, key: object, key_value: AbstractValue
     ) -> bool:
         if key_value.const_value is not UNKNOWN_CONST:
-            if not _is_static_dict_key(key_value.const_value):
+            if not is_static_dict_key(key_value.const_value):
                 return False
-            if _is_dynamic_dict_key_marker(key):
-                marker_static_key = _dynamic_dict_marker_static_key(key)
+            if is_dynamic_dict_key_marker(key):
+                marker_static_key = dynamic_dict_marker_static_key(key)
                 if marker_static_key is not UNKNOWN_CONST:
                     return marker_static_key == key_value.const_value
                 return self._type_sets_may_overlap(
-                    _dynamic_dict_key_type_set(key),
+                    dynamic_dict_key_type_set(key),
                     TypeSet.of(literal_type(key_value.const_value)),
                 )
             return key == key_value.const_value
         if key_value.type_set.is_top or key_value.type_set.is_bottom:
             return False
         key_type = (
-            _dynamic_dict_key_type_set(key)
-            if _is_dynamic_dict_key_marker(key)
+            dynamic_dict_key_type_set(key)
+            if is_dynamic_dict_key_marker(key)
             else TypeSet.of(literal_type(key))
         )
         return self._type_sets_may_overlap(key_type, key_value.type_set)
@@ -406,8 +406,8 @@ class DictIndexValues:
         possible = AbstractValue.bottom()
         for key, value in entries:
             key_type = (
-                _dynamic_dict_key_type_set(key)
-                if _is_dynamic_dict_key_marker(key)
+                dynamic_dict_key_type_set(key)
+                if is_dynamic_dict_key_marker(key)
                 else TypeSet.of(literal_type(key))
             )
             if self._type_sets_may_overlap(key_type, key_value.type_set):
@@ -417,8 +417,8 @@ class DictIndexValues:
         marker_value = possible.with_type_set(
             possible.type_set, origin="dict dynamic remove value"
         )
-        return _normalize_static_dict_entries(
-            (*entries, (_dynamic_dict_remove_key_marker(key_value), marker_value))
+        return normalize_static_dict_entries(
+            (*entries, (dynamic_dict_remove_key_marker(key_value), marker_value))
         )
 
     def _static_dict_possible_values(
@@ -430,7 +430,7 @@ class DictIndexValues:
         if key_value is not None:
             if (
                 key_value.const_value is not UNKNOWN_CONST
-                and not _is_static_dict_key(key_value.const_value)
+                and not is_static_dict_key(key_value.const_value)
             ) or (
                 key_value.const_value is UNKNOWN_CONST
                 and (key_value.type_set.is_top or key_value.type_set.is_bottom)
@@ -442,7 +442,7 @@ class DictIndexValues:
                     continue
                 if (
                     key_value.const_value is UNKNOWN_CONST
-                    or _is_dynamic_dict_key_marker(key)
+                    or is_dynamic_dict_key_marker(key)
                 ):
                     value = replace(value, const_value=UNKNOWN_CONST)
                 latest_by_key[key] = value
@@ -465,7 +465,7 @@ class DictIndexValues:
         entries = self._static_dict_entries(receiver)
         if entries:
             key, value = entries[-1]
-            if _is_dynamic_dict_key_marker(key):
+            if is_dynamic_dict_key_marker(key):
                 return AbstractValue.from_type_set(
                     TypeSet.from_iterable(type_members_from_storage_type(result_type)),
                     local_ref_targets=receiver.local_ref_targets

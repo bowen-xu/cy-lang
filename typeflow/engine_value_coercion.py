@@ -12,8 +12,8 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+    FLOAT_PRIMITIVES,
+    INTEGER_PRIMITIVES,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
@@ -253,7 +253,7 @@ class ValueCoercion:
         ):
             return None
         if (
-            expected in _INTEGER_PRIMITIVES
+            expected in INTEGER_PRIMITIVES
             and actual.type_set.is_singleton
             and actual.type_set.singleton == parse_type("int64")
         ):
@@ -280,7 +280,7 @@ class ValueCoercion:
                 callable_ids=actual.callable_ids,
             )
         if (
-            expected in _FLOAT_PRIMITIVES
+            expected in FLOAT_PRIMITIVES
             and actual.type_set.is_singleton
             and actual.type_set.singleton == parse_type("float64")
         ):

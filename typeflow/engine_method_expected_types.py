@@ -9,7 +9,7 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_constants import _STR_PREDICATE_METHODS
+from typeflow.engine_constants import STR_PREDICATE_METHODS
 from typeflow.model import (
     Expr,
     MethodCall,
@@ -309,7 +309,7 @@ class MethodExpectedTypes:
                 "capitalize",
                 "title",
                 "swapcase",
-                *_STR_PREDICATE_METHODS,
+                *STR_PREDICATE_METHODS,
             }:
                 return {}
             if method_name == "startswith":
