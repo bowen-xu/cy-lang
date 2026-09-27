@@ -59,9 +59,7 @@ class CFGBuilderPart01:
         self,
         stop_iteration_expr: TypingCallable[[Expr | Stmt], bool] | None = None,
         condition_stop_iteration_expr: TypingCallable[[Expr], bool] | None = None,
-        exception_route: TypingCallable[
-            [Expr | None, tuple[ExceptHandler, ...]], ExceptionRoute
-        ]
+        exception_route: TypingCallable[[Expr | None, tuple[ExceptHandler, ...]], ExceptionRoute]
         | None = None,
     ) -> None:
         self._blocks: dict[BlockId, BasicBlock] = {}
@@ -156,9 +154,7 @@ class CFGBuilderPart01:
                     raise TypeError("break outside loop")
                 _, break_target = self._loop_stack[-1]
                 break_entries = self._build_active_case_cleanup(current)
-                break_entries = self._build_active_finally_cleanup(
-                    break_entries, loop_jump=True
-                )
+                break_entries = self._build_active_finally_cleanup(break_entries, loop_jump=True)
                 for block_id in break_entries:
                     self._add_edge(block_id, break_target)
                     self._blocks[block_id].jumps = True
@@ -184,9 +180,7 @@ class CFGBuilderPart01:
                     and not is_stop_iteration_raise(stmt)
                     and self._stop_iteration_expr(stmt.value)
                 ):
-                    raise_entries = self._build_stop_iteration_split(
-                        raise_entries, stmt.value
-                    )
+                    raise_entries = self._build_stop_iteration_split(raise_entries, stmt.value)
                 raise_entries = self._build_active_case_cleanup(raise_entries)
                 for block_id in raise_entries:
                     if self._for_break_stack and is_stop_iteration_raise(stmt):
@@ -237,9 +231,7 @@ class CFGBuilderPart01:
             block.return_value = value
             block.return_stmt = stmt
 
-    def _build_linear_stmt(
-        self, stmt: Stmt, current: tuple[BlockId, ...]
-    ) -> tuple[BlockId, ...]:
+    def _build_linear_stmt(self, stmt: Stmt, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         stop_iteration_expr = self._linear_stmt_stop_iteration_expr(stmt)
         if stop_iteration_expr is not None:
             current = self._build_stop_iteration_split(current, stop_iteration_expr)
@@ -292,16 +284,13 @@ class CFGBuilderPart01:
         if isinstance(stmt, VarDecl):
             return (
                 stmt.initializer
-                if stmt.initializer is not None
-                and self._stop_iteration_expr(stmt.initializer)
+                if stmt.initializer is not None and self._stop_iteration_expr(stmt.initializer)
                 else None
             )
         if isinstance(stmt, Assign):
             return stmt.value if self._stop_iteration_expr(stmt.value) else None
         if isinstance(stmt, FieldAssign):
-            if self._stop_iteration_expr(stmt.receiver) or self._stop_iteration_expr(
-                stmt.value
-            ):
+            if self._stop_iteration_expr(stmt.receiver) or self._stop_iteration_expr(stmt.value):
                 return stmt
             return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, IndexAssign):
@@ -313,9 +302,7 @@ class CFGBuilderPart01:
                 return stmt
             return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, RefAssign):
-            if self._stop_iteration_expr(stmt.ref) or self._stop_iteration_expr(
-                stmt.value
-            ):
+            if self._stop_iteration_expr(stmt.ref) or self._stop_iteration_expr(stmt.value):
                 return stmt
             return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, Del):
@@ -338,12 +325,8 @@ class CFGBuilderPart01:
         else_entry = self._new_block()
         join_block = self._new_block()
 
-        self._add_edge(
-            condition_block, then_entry, condition=stmt.condition, truthy=True
-        )
-        self._add_edge(
-            condition_block, else_entry, condition=stmt.condition, truthy=False
-        )
+        self._add_edge(condition_block, then_entry, condition=stmt.condition, truthy=True)
+        self._add_edge(condition_block, else_entry, condition=stmt.condition, truthy=False)
 
         then_exits = self._build_sequence(stmt.then_body, (then_entry,))
         else_exits = self._build_sequence(stmt.else_body, (else_entry,))
@@ -351,9 +334,7 @@ class CFGBuilderPart01:
             self._add_edge(block_id, join_block)
         return (join_block,)
 
-    def _build_while(
-        self, stmt: While, current: tuple[BlockId, ...]
-    ) -> tuple[BlockId, ...]:
+    def _build_while(self, stmt: While, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
         header = self._empty_successor(preheader)
         condition_entries = (header,)
@@ -365,12 +346,8 @@ class CFGBuilderPart01:
         body_entry = self._new_block()
         after_loop = self._new_block()
 
-        self._add_edge(
-            condition_block, body_entry, condition=stmt.condition, truthy=True
-        )
-        self._add_edge(
-            condition_block, after_loop, condition=stmt.condition, truthy=False
-        )
+        self._add_edge(condition_block, body_entry, condition=stmt.condition, truthy=True)
+        self._add_edge(condition_block, after_loop, condition=stmt.condition, truthy=False)
 
         self._loop_stack.append((header, after_loop))
         body_exits = self._build_sequence(stmt.body, (body_entry,))
@@ -379,15 +356,11 @@ class CFGBuilderPart01:
             self._add_edge(block_id, header)
         return (after_loop,)
 
-    def _build_for(
-        self, stmt: For, current: tuple[BlockId, ...]
-    ) -> tuple[BlockId, ...]:
+    def _build_for(self, stmt: For, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
         preheader_entries = (preheader,)
         if self._stop_iteration_expr(stmt.iterable):
-            preheader_entries = self._build_stop_iteration_split(
-                preheader_entries, stmt.iterable
-            )
+            preheader_entries = self._build_stop_iteration_split(preheader_entries, stmt.iterable)
         preheader = self._coalesce(preheader_entries)
         body_entry = self._new_block()
         repeat_header = self._new_block()
@@ -397,15 +370,9 @@ class CFGBuilderPart01:
         self._add_edge(preheader, body_entry, condition=nonempty, truthy=True)
         self._add_edge(preheader, after_loop, condition=nonempty, truthy=False)
         repeat_condition = ForIterableNonEmpty(stmt.iterable, after_first=True)
-        self._add_edge(
-            repeat_header, body_entry, condition=repeat_condition, truthy=True
-        )
-        self._add_edge(
-            repeat_header, after_loop, condition=repeat_condition, truthy=False
-        )
-        self._blocks[body_entry].statements.append(
-            ForIterBinding(stmt.target, stmt.iterable)
-        )
+        self._add_edge(repeat_header, body_entry, condition=repeat_condition, truthy=True)
+        self._add_edge(repeat_header, after_loop, condition=repeat_condition, truthy=False)
+        self._blocks[body_entry].statements.append(ForIterBinding(stmt.target, stmt.iterable))
 
         self._loop_stack.append((repeat_header, after_loop))
         self._for_break_stack.append(after_loop)

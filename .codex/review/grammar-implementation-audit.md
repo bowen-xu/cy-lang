@@ -442,3 +442,8 @@ coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 A
 旧私有路径仅作为兼容转口保留；该结构变化不涉及语法树、HIR/MIR/LLVM ABI 或生成代码。compileall、目标 Ruff 及
 相关 integration 3 passed。当前审计仍将剩余 composition-root mixin、长函数、动态兼容访问和最终全量门禁标为未完成，
 因此本记录不把“公开模块边界”误报为整体解耦完成。
+
+随后恢复处理此前暂缓的 `typeflow/` 与 `tools/`：对 259 个手写模块执行 Ruff 100 列机械格式化，并修复一个旧 CLI
+兼容入口。TypeFlow/compiler-gate/exception-ABI/LLJIT 窄回归共 `2467 passed`；当前规范审计为 873 个模块、1,035
+条 finding。剩余主要是工具 gate 私有状态写入、动态 AST/兼容访问、宽异常和难以机械拆分的长行，已列为人工 review
+前专项清理项。

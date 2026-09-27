@@ -38,17 +38,13 @@ from typeflow.types import TypeKey
 class ExpressionStopIteration:
     """判断表达式、operator、pattern 和 assignment 的 StopIteration 风险。"""
 
-    def _type_object_call_may_raise_stop_iteration(
-        self, expr: Call, env: TypeEnv | None
-    ) -> bool:
+    def _type_object_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
         current = env or TypeEnv()
         try:
             type_object = self._type_object_call_target(expr.name, current)
             if type_object is None:
                 return env is None
-            class_names = self._type_object_constructible_class_names(
-                expr.name, type_object
-            )
+            class_names = self._type_object_constructible_class_names(expr.name, type_object)
         except TypeFlowError:
             return env is None
         for class_name in class_names:
@@ -69,9 +65,7 @@ class ExpressionStopIteration:
                 expr.true_expr, env
             ) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
         try:
-            condition_value, condition_env = self._infer_expr_for_statement(
-                expr.condition, env
-            )
+            condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
             true_env, false_env = self._refine_condition_after_statement(
                 expr.condition, condition_value, condition_env
             )
@@ -80,11 +74,9 @@ class ExpressionStopIteration:
                 expr.true_expr, env
             ) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
         return (
-            true_env.reachable
-            and self._expr_may_raise_stop_iteration(expr.true_expr, true_env)
+            true_env.reachable and self._expr_may_raise_stop_iteration(expr.true_expr, true_env)
         ) or (
-            false_env.reachable
-            and self._expr_may_raise_stop_iteration(expr.false_expr, false_env)
+            false_env.reachable and self._expr_may_raise_stop_iteration(expr.false_expr, false_env)
         )
 
     def _short_circuit_boolop_may_raise_stop_iteration(
@@ -106,9 +98,7 @@ class ExpressionStopIteration:
                 )
         except TypeFlowError:
             return self._expr_may_raise_stop_iteration(expr.right, env)
-        return right_env.reachable and self._expr_may_raise_stop_iteration(
-            expr.right, right_env
-        )
+        return right_env.reachable and self._expr_may_raise_stop_iteration(expr.right, right_env)
 
     def _binop_may_raise_stop_iteration(self, expr: BinOp, env: TypeEnv | None) -> bool:
         if expr.op in {"is", "is not"}:
@@ -154,14 +144,10 @@ class ExpressionStopIteration:
                     return True
                 continue
             if (
-                self._sequence_protocol_element_type_set(
-                    member_container, container_type
-                )
+                self._sequence_protocol_element_type_set(member_container, container_type)
                 is not None
             ):
-                index = AbstractValue.of_type(
-                    "int64", origin="membership sequence index"
-                )
+                index = AbstractValue.of_type("int64", origin="membership sequence index")
                 return self._sequence_len_may_raise_stop_iteration(
                     member_container, current
                 ) or self._sequence_getitem_may_raise_stop_iteration(
@@ -169,9 +155,7 @@ class ExpressionStopIteration:
                     index,
                     current,
                 )
-            iterator = self._iterator_protocol_iter_value(
-                member_container, container_type
-            )
+            iterator = self._iterator_protocol_iter_value(member_container, container_type)
             if iterator is None:
                 continue
             if self._iterator_iter_may_raise_stop_iteration(
@@ -204,9 +188,7 @@ class ExpressionStopIteration:
                     return True
         return False
 
-    def _unaryop_may_raise_stop_iteration(
-        self, expr: UnaryOp, env: TypeEnv | None
-    ) -> bool:
+    def _unaryop_may_raise_stop_iteration(self, expr: UnaryOp, env: TypeEnv | None) -> bool:
         if expr.op == "not":
             return False
         if env is None:
@@ -227,15 +209,12 @@ class ExpressionStopIteration:
                 if expr.op == "~" and operand_type in INTEGER_LIKE_PRIMITIVES:
                     continue
                 method_name = unary_operator_method_name(expr.op)
-                if (
-                    method_name is not None
-                    and self._operator_methods_may_raise_stop_iteration(
-                        (method_name,),
-                        operand.with_type_set(
-                            TypeSet.of(operand_type), origin=f"unary {expr.op} receiver"
-                        ),
-                        None,
-                    )
+                if method_name is not None and self._operator_methods_may_raise_stop_iteration(
+                    (method_name,),
+                    operand.with_type_set(
+                        TypeSet.of(operand_type), origin=f"unary {expr.op} receiver"
+                    ),
+                    None,
                 ):
                     return True
         return False
@@ -251,9 +230,7 @@ class ExpressionStopIteration:
                 for right_type in right.type_set.members:
                     for expanded_right_type in self._binop_candidate_types(right_type):
                         if (
-                            self._binop_result_type(
-                                op, expanded_left_type, expanded_right_type
-                            )
+                            self._binop_result_type(op, expanded_left_type, expanded_right_type)
                             is not None
                         ):
                             continue
@@ -292,9 +269,7 @@ class ExpressionStopIteration:
         if not method_names:
             return False
         receiver_type = (
-            next(iter(receiver.type_set.members), None)
-            if receiver.type_set.is_singleton
-            else None
+            next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
         )
         if receiver_type is None:
             return False
@@ -302,9 +277,7 @@ class ExpressionStopIteration:
         for class_def in self._dispatch_classes_for_type(receiver_type):
             for method_name in method_names:
                 for method in self._lookup_methods(class_def, method_name):
-                    narrowed = self._narrow_args_for_params(
-                        method, args, allow_owned_to_ref=True
-                    )
+                    narrowed = self._narrow_args_for_params(method, args, allow_owned_to_ref=True)
                     if narrowed is None:
                         continue
                     specialized = self._specialize_function(method, narrowed)
@@ -344,16 +317,11 @@ class ExpressionStopIteration:
                 if self._expr_may_raise_stop_iteration(pattern.literal, current):
                     return True
                 try:
-                    _, current = self._infer_expr_for_statement(
-                        pattern.literal, current
-                    )
+                    _, current = self._infer_expr_for_statement(pattern.literal, current)
                 except TypeFlowError:
                     return True
-            if (
-                pattern.elements
-                and self._match_pattern_literals_may_raise_stop_iteration(
-                    pattern.elements, current
-                )
+            if pattern.elements and self._match_pattern_literals_may_raise_stop_iteration(
+                pattern.elements, current
             ):
                 return True
             if pattern.fields and self._match_pattern_literals_may_raise_stop_iteration(
@@ -363,9 +331,7 @@ class ExpressionStopIteration:
                 return True
         return False
 
-    def _apply_stop_iteration_prefix_effects(
-        self, expr: Expr | Stmt, env: TypeEnv
-    ) -> TypeEnv:
+    def _apply_stop_iteration_prefix_effects(self, expr: Expr | Stmt, env: TypeEnv) -> TypeEnv:
         if not env.reachable:
             return env
         try:
@@ -379,9 +345,7 @@ class ExpressionStopIteration:
         except TypeFlowError:
             return env
 
-    def _apply_condition_stop_iteration_prefix_effects(
-        self, expr: Expr, env: TypeEnv
-    ) -> TypeEnv:
+    def _apply_condition_stop_iteration_prefix_effects(self, expr: Expr, env: TypeEnv) -> TypeEnv:
         if not env.reachable:
             return env
         try:
@@ -404,9 +368,7 @@ class ExpressionStopIteration:
     ) -> TypeEnv:
         current = env
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
-            return self._apply_stop_iteration_prefix_effects_inner(
-                stmt.receiver, current
-            )
+            return self._apply_stop_iteration_prefix_effects_inner(stmt.receiver, current)
         _, current = self._infer_expr_for_statement(stmt.receiver, current)
         if self._expr_may_raise_stop_iteration(stmt.value, current):
             return self._apply_stop_iteration_prefix_effects_inner(stmt.value, current)
@@ -418,9 +380,7 @@ class ExpressionStopIteration:
     ) -> TypeEnv:
         current = env
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
-            return self._apply_stop_iteration_prefix_effects_inner(
-                stmt.receiver, current
-            )
+            return self._apply_stop_iteration_prefix_effects_inner(stmt.receiver, current)
         receiver, current = self._infer_expr_for_statement(stmt.receiver, current)
         if self._expr_may_raise_stop_iteration(stmt.index, current):
             return self._apply_stop_iteration_prefix_effects_inner(stmt.index, current)

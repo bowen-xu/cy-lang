@@ -31,9 +31,7 @@ class MethodValues:
         readonly_receiver: bool = False,
         call_site: str | None = None,
     ) -> AbstractValue:
-        builtin = self._infer_builtin_method(
-            expr.method_name, receiver_value, args, expr
-        )
+        builtin = self._infer_builtin_method(expr.method_name, receiver_value, args, expr)
         if builtin is not None:
             if readonly_receiver and self._builtin_method_mutates_receiver(
                 expr.method_name, receiver_value
@@ -69,9 +67,7 @@ class MethodValues:
                 ):
                     readonly_blocked = True
                     continue
-                result = result.join(
-                    member_builtin, max_members=self.max_variant_members
-                )
+                result = result.join(member_builtin, max_members=self.max_variant_members)
                 continue
             if self._is_interface_type(typ) and not self._interface_type_has_method(
                 typ, expr.method_name
@@ -90,9 +86,7 @@ class MethodValues:
                     (),
                 )
                 if interface_slot is not None:
-                    result = result.join(
-                        interface_slot, max_members=self.max_variant_members
-                    )
+                    result = result.join(interface_slot, max_members=self.max_variant_members)
                     continue
                 invalid.append(typ)
                 continue
@@ -107,9 +101,7 @@ class MethodValues:
                             method, typ, method_owner
                         )
                         if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(
-                                method.params, args, (), env
-                            )
+                            ordered = self._complete_call_args(method.params, args, (), env)
                             ordered_exprs = (
                                 self._complete_call_exprs(method.params, arg_exprs, ())
                                 if arg_exprs is not None
@@ -117,14 +109,10 @@ class MethodValues:
                             )
                             if ordered is None:
                                 continue
-                            for (
-                                narrowed_args
-                            ) in self._function_call_narrowed_candidates(
+                            for narrowed_args in self._function_call_narrowed_candidates(
                                 method, ordered, ordered_exprs, env
                             ):
-                                specialized = self._specialize_function(
-                                    method, narrowed_args
-                                )
+                                specialized = self._specialize_function(method, narrowed_args)
                                 self._record_generic_specialization(
                                     method,
                                     specialized,
@@ -146,9 +134,7 @@ class MethodValues:
                                     summary_value, max_members=self.max_variant_members
                                 )
                             continue
-                        ordered = self._complete_call_args(
-                            method.params[1:], args, (), env
-                        )
+                        ordered = self._complete_call_args(method.params[1:], args, (), env)
                         ordered_exprs = (
                             self._complete_call_exprs(method.params[1:], arg_exprs, ())
                             if arg_exprs is not None
@@ -212,9 +198,7 @@ class MethodValues:
                 )
                 if interface_slot is not None:
                     dispatched = True
-                    result = result.join(
-                        interface_slot, max_members=self.max_variant_members
-                    )
+                    result = result.join(interface_slot, max_members=self.max_variant_members)
                     continue
                 invalid.append(typ)
         if result.type_set.is_bottom and readonly_blocked:
@@ -284,9 +268,7 @@ class MethodValues:
                     ):
                         readonly_blocked = True
                         continue
-                    result = result.join(
-                        member_builtin, max_members=self.max_variant_members
-                    )
+                    result = result.join(member_builtin, max_members=self.max_variant_members)
                     continue
             if self._is_interface_type(typ) and not self._interface_type_has_method(
                 typ, expr.method_name
@@ -305,9 +287,7 @@ class MethodValues:
                     kwarg_exprs,
                 )
                 if interface_slot is not None:
-                    result = result.join(
-                        interface_slot, max_members=self.max_variant_members
-                    )
+                    result = result.join(interface_slot, max_members=self.max_variant_members)
                     continue
                 invalid.append(typ)
                 continue
@@ -322,9 +302,7 @@ class MethodValues:
                             method, typ, method_owner
                         )
                         if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(
-                                method.params, args, kwargs, env
-                            )
+                            ordered = self._complete_call_args(method.params, args, kwargs, env)
                             ordered_exprs = (
                                 self._complete_call_exprs(
                                     method.params, positional_exprs, kwarg_exprs
@@ -334,14 +312,10 @@ class MethodValues:
                             )
                             if ordered is None:
                                 continue
-                            for (
-                                narrowed_args
-                            ) in self._function_call_narrowed_candidates(
+                            for narrowed_args in self._function_call_narrowed_candidates(
                                 method, ordered, ordered_exprs, env
                             ):
-                                specialized = self._specialize_function(
-                                    method, narrowed_args
-                                )
+                                specialized = self._specialize_function(method, narrowed_args)
                                 self._record_generic_specialization(
                                     method,
                                     specialized,
@@ -363,9 +337,7 @@ class MethodValues:
                                     summary_value, max_members=self.max_variant_members
                                 )
                             continue
-                        ordered = self._complete_call_args(
-                            method.params[1:], args, kwargs, env
-                        )
+                        ordered = self._complete_call_args(method.params[1:], args, kwargs, env)
                         ordered_exprs = (
                             self._complete_call_exprs(
                                 method.params[1:], positional_exprs, kwarg_exprs
@@ -431,9 +403,7 @@ class MethodValues:
                 )
                 if interface_slot is not None:
                     dispatched = True
-                    result = result.join(
-                        interface_slot, max_members=self.max_variant_members
-                    )
+                    result = result.join(interface_slot, max_members=self.max_variant_members)
                     continue
                 invalid.append(typ)
         if invalid:

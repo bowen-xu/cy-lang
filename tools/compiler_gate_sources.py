@@ -138,14 +138,10 @@ _EXPLICIT_IMPLEMENTATION_FILES: dict[str, tuple[str, ...]] = {
     "cyc/codegen/eh.py": _CODEGEN_EH_IMPLEMENTATION_FILES,
     "cyc/codegen/functions.py": _CODEGEN_FUNCTION_IMPLEMENTATION_FILES,
     "cyc/codegen/container_set.py": _CODEGEN_SET_IMPLEMENTATION_FILES,
-    "cyc/hir/semantic_analysis/call_expressions.py": (
-        _CALL_EXPRESSION_IMPLEMENTATION_FILES
-    ),
+    "cyc/hir/semantic_analysis/call_expressions.py": (_CALL_EXPRESSION_IMPLEMENTATION_FILES),
     "cyc/mir/exceptions.py": _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES,
     "cyc/mir/expr_utils.py": _EXPRESSION_HELPER_IMPLEMENTATION_FILES,
-    "cyc/mir/expression_constructors.py": (
-        _CONSTRUCTOR_EXPRESSION_IMPLEMENTATION_FILES
-    ),
+    "cyc/mir/expression_constructors.py": (_CONSTRUCTOR_EXPRESSION_IMPLEMENTATION_FILES),
     "cyc/mir/expressions.py": _EXPRESSION_LOWERING_IMPLEMENTATION_FILES,
     "cyc/mir/variants.py": _VARIANT_LOWERING_IMPLEMENTATION_FILES,
 }
@@ -173,20 +169,15 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     fragments = tuple(sorted(source_path.parent.glob(pattern))) if pattern else ()
     implementation_files = _EXPLICIT_IMPLEMENTATION_FILES.get(relative_path)
     if implementation_files is not None:
-        fragments = tuple(
-            source_path.parent / filename for filename in implementation_files
-        )
+        fragments = tuple(source_path.parent / filename for filename in implementation_files)
     if relative_path == "cyc/mir/functions.py":
         fragments = tuple(
             path
             for path in fragments
-            if path.name
-            not in {"function_contract.py", "function_host.py", "function_params.py"}
+            if path.name not in {"function_contract.py", "function_host.py", "function_params.py"}
         )
     if relative_path == "cyc/codegen/types.py":
-        fragments = tuple(
-            path for path in fragments if path.name != "llvm_type_contracts.py"
-        )
+        fragments = tuple(path for path in fragments if path.name != "llvm_type_contracts.py")
     if relative_path == "cyc/codegen/calls.py":
         fragments = tuple(
             path
@@ -204,41 +195,32 @@ def read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(
             path
             for path in fragments
-            if path.name
-            not in {"vref_table_codegen_contracts.py", "vref_table_codegen_host.py"}
+            if path.name not in {"vref_table_codegen_contracts.py", "vref_table_codegen_host.py"}
         )
     if relative_path == "cyc/mir/cleanup.py":
-        fragments = tuple(
-            path for path in fragments if path.name != "cleanup_contract.py"
-        )
+        fragments = tuple(path for path in fragments if path.name != "cleanup_contract.py")
     if relative_path == "cyc/codegen/container_utils.py":
         fragments = tuple(
             path
             for path in fragments
-            if path.name
-            not in {"container_runtime_contracts.py", "container_runtime_host.py"}
+            if path.name not in {"container_runtime_contracts.py", "container_runtime_host.py"}
         )
     if relative_path == "cyc/codegen/container_cleanup.py":
         fragments = tuple(
             path
             for path in fragments
-            if path.name
-            not in {"container_cleanup_contracts.py", "container_cleanup_host.py"}
+            if path.name not in {"container_cleanup_contracts.py", "container_cleanup_host.py"}
         )
     if relative_path == "cyc/codegen/container_list.py":
         fragments = tuple(
             path
             for path in fragments
-            if path.name
-            not in {"list_container_contracts.py", "list_container_host.py"}
+            if path.name not in {"list_container_contracts.py", "list_container_host.py"}
         )
     if relative_path == "cyc/codegen/variant.py":
         fragments = tuple(
             path
             for path in fragments
-            if path.name
-            not in {"variant_codegen_contracts.py", "variant_codegen_host.py"}
+            if path.name not in {"variant_codegen_contracts.py", "variant_codegen_host.py"}
         )
-    return "\n".join(
-        path.read_text(encoding="utf-8") for path in (source_path, *fragments)
-    )
+    return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))

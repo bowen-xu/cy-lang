@@ -73,9 +73,7 @@ class SummaryJoins:
     def _join_field_index_field_writes(
         self,
         left: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
-        right: dict[
-            tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
-        ],
+        right: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
         result = dict(left)
         for key, value in right.items():

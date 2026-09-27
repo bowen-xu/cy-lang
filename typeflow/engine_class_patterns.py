@@ -36,9 +36,7 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         receiver = self.infer_expr(expr.receiver, env)
         current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set = self._tuple_pattern_refined_type_sets(
-            current.type_set, elements
-        )
+        true_set, false_set = self._tuple_pattern_refined_type_sets(current.type_set, elements)
         true_env = self._refine_field_access_env(
             expr,
             receiver,
@@ -68,9 +66,7 @@ class ClassPatterns:
             return None
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set = self._tuple_pattern_refined_type_sets(
-            current.type_set, elements
-        )
+        true_set, false_set = self._tuple_pattern_refined_type_sets(current.type_set, elements)
         true_env = self._refine_static_index_access_env(
             receiver_expr,
             receiver,
@@ -100,9 +96,7 @@ class ClassPatterns:
             return subject, subject
         if subject.is_bottom:
             return TypeSet.bottom(), TypeSet.bottom()
-        candidates = TypeSet.from_iterable(
-            self._runtime_storage_candidate_members(subject)
-        )
+        candidates = TypeSet.from_iterable(self._runtime_storage_candidate_members(subject))
         matching = self._tuple_pattern_matching_type_set(candidates, elements)
         return matching, candidates.subtract(matching)
 
@@ -112,9 +106,7 @@ class ClassPatterns:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if isinstance(expr.subject, Deref):
-            return self._refine_class_pattern_deref_condition(
-                expr.subject, expr.pattern, env
-            )
+            return self._refine_class_pattern_deref_condition(expr.subject, expr.pattern, env)
         if isinstance(expr.subject, FieldAccess):
             return self._refine_class_pattern_field_access_condition(
                 expr.subject, expr.pattern, env
@@ -127,9 +119,7 @@ class ClassPatterns:
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(
-                f"name '{expr.subject.name}' is not definitely initialized"
-            )
+            raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
         true_set, false_set = self._class_pattern_refined_type_sets(
             binding.value.type_set, expr.pattern
         )
@@ -145,9 +135,7 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         ref_value = self.infer_expr(expr.ref, env)
         current = self._deref_value(ref_value, env)
-        true_set, false_set = self._class_pattern_refined_type_sets(
-            current.type_set, pattern
-        )
+        true_set, false_set = self._class_pattern_refined_type_sets(current.type_set, pattern)
         true_env = self._refine_deref_access_env(
             expr,
             ref_value,
@@ -174,9 +162,7 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         receiver = self.infer_expr(expr.receiver, env)
         current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set = self._class_pattern_refined_type_sets(
-            current.type_set, pattern
-        )
+        true_set, false_set = self._class_pattern_refined_type_sets(current.type_set, pattern)
         true_env = self._refine_field_access_env(
             expr,
             receiver,
@@ -206,9 +192,7 @@ class ClassPatterns:
             return None
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set = self._class_pattern_refined_type_sets(
-            current.type_set, pattern
-        )
+        true_set, false_set = self._class_pattern_refined_type_sets(current.type_set, pattern)
         true_env = self._refine_static_index_access_env(
             receiver_expr,
             receiver,
@@ -238,9 +222,7 @@ class ClassPatterns:
             return subject, subject
         if subject.is_bottom:
             return TypeSet.bottom(), TypeSet.bottom()
-        candidates = TypeSet.from_iterable(
-            self._runtime_storage_candidate_members(subject)
-        )
+        candidates = TypeSet.from_iterable(self._runtime_storage_candidate_members(subject))
         matching = self._class_pattern_matching_type_set(candidates, pattern)
         return matching, candidates.subtract(matching)
 
@@ -417,9 +399,7 @@ class ClassPatterns:
         )
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
-    def _type_object_target_type_set_if_known(
-        self, value: AbstractValue
-    ) -> TypeSet | None:
+    def _type_object_target_type_set_if_known(self, value: AbstractValue) -> TypeSet | None:
         if value.type_set.is_top:
             return None
         if value.type_set.is_bottom:
@@ -429,6 +409,4 @@ class ClassPatterns:
             for member in value.type_set.members
         ):
             return None
-        return TypeSet.from_iterable(
-            member.args[0] for member in value.type_set.members
-        )
+        return TypeSet.from_iterable(member.args[0] for member in value.type_set.members)

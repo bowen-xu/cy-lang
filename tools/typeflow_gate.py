@@ -162,9 +162,7 @@ def _integration_file_corpus_gate(path: str) -> tuple[str, ...]:
     )
 
 
-def _integration_chunk_enforcement_gate(
-    offset: int, limit: int = 100
-) -> tuple[str, ...]:
+def _integration_chunk_enforcement_gate(offset: int, limit: int = 100) -> tuple[str, ...]:
     return _report_gate_command(
         "--python-test-corpus",
         os.path.join("tests", "integration"),
@@ -179,9 +177,7 @@ def _integration_chunk_enforcement_gate(
     )
 
 
-def _integration_chunk_apply_validation_gate(
-    offset: int, limit: int = 100
-) -> tuple[str, ...]:
+def _integration_chunk_apply_validation_gate(offset: int, limit: int = 100) -> tuple[str, ...]:
     return _report_gate_command(
         "--python-test-corpus",
         os.path.join("tests", "integration"),
@@ -199,9 +195,7 @@ def _integration_chunk_apply_validation_gate(
 
 
 def _root_cy_paths() -> tuple[str, ...]:
-    return tuple(
-        sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, "*.cy")))
-    )
+    return tuple(sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, "*.cy"))))
 
 
 def default_gates() -> tuple[TypeFlowGate, ...]:
@@ -344,10 +338,7 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
 
 def gate_map(gates: Iterable[TypeFlowGate] | None = None) -> dict[str, TypeFlowGate]:
     """提供工具层的 gate_map 操作。"""
-    return {
-        gate.name: gate
-        for gate in (tuple(gates) if gates is not None else default_gates())
-    }
+    return {gate.name: gate for gate in (tuple(gates) if gates is not None else default_gates())}
 
 
 def default_presets(
@@ -359,8 +350,7 @@ def default_presets(
     integration_gate_names = tuple(
         gate.name
         for gate in available
-        if gate.category
-        in {"integration-focused", "integration-file-corpus", "integration-chunk"}
+        if gate.category in {"integration-focused", "integration-file-corpus", "integration-chunk"}
     )
     integration_file_corpus_gate_names = tuple(
         gate.name for gate in available if gate.category == "integration-file-corpus"
@@ -369,9 +359,7 @@ def default_presets(
         gate.name for gate in available if gate.category == "integration-enforce"
     )
     integration_apply_validation_gate_names = tuple(
-        gate.name
-        for gate in available
-        if gate.category == "integration-apply-validation"
+        gate.name for gate in available if gate.category == "integration-apply-validation"
     )
     return (
         TypeFlowGatePreset(
@@ -443,9 +431,7 @@ def preset_map(
     """提供工具层的 preset_map 操作。"""
     return {
         preset.name: preset
-        for preset in (
-            tuple(presets) if presets is not None else default_presets(gates)
-        )
+        for preset in (tuple(presets) if presets is not None else default_presets(gates))
     }
 
 
@@ -471,9 +457,7 @@ def select_gates(
             gate = by_name[name]
         except KeyError as exc:
             known = ", ".join(sorted(by_name))
-            raise ValueError(
-                f"unknown TypeFlow gate '{name}'. Known gates: {known}"
-            ) from exc
+            raise ValueError(f"unknown TypeFlow gate '{name}'. Known gates: {known}") from exc
         if gate.name not in seen:
             selected.append(gate)
             seen.add(gate.name)
@@ -509,9 +493,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Returns:
         进程退出码。"""
-    parser = argparse.ArgumentParser(
-        description="Run pinned TypeFlow verification gates."
-    )
+    parser = argparse.ArgumentParser(description="Run pinned TypeFlow verification gates.")
     parser.add_argument(
         "gates", nargs="*", help="Specific gate name(s) to run. Defaults to all gates."
     )
@@ -527,9 +509,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=[],
         help="Run a named gate preset. May be repeated.",
     )
-    parser.add_argument(
-        "--list", action="store_true", help="List available gates and exit."
-    )
+    parser.add_argument("--list", action="store_true", help="List available gates and exit.")
     parser.add_argument(
         "--list-presets",
         action="store_true",
@@ -540,9 +520,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Print selected commands without running them.",
     )
-    parser.add_argument(
-        "--json", action="store_true", help="Emit a structured JSON run report."
-    )
+    parser.add_argument("--json", action="store_true", help="Emit a structured JSON run report.")
     parser.add_argument(
         "--keep-going",
         action="store_true",
@@ -564,9 +542,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as exc:
         parser.error(str(exc))
     if args.json:
-        return run_gates_json(
-            selected, dry_run=args.dry_run, keep_going=args.keep_going
-        )
+        return run_gates_json(selected, dry_run=args.dry_run, keep_going=args.keep_going)
     return run_gates(selected, dry_run=args.dry_run, keep_going=args.keep_going)
 
 

@@ -49,9 +49,7 @@ class MethodDispatch:
             return None
         result = AbstractValue.bottom()
         matched = False
-        for requirement in self._interface_slot_methods_for_type(
-            receiver_type, method_name
-        ):
+        for requirement in self._interface_slot_methods_for_type(receiver_type, method_name):
             params = (
                 requirement.params[1:]
                 if self._method_expects_receiver(requirement)
@@ -72,9 +70,7 @@ class MethodDispatch:
                 specialized = self._specialize_function(check, narrowed)
                 self._record_generic_specialization(check, specialized, narrowed)
                 return_annotation = specialized.return_annotation or "NoneType"
-                return_type = (
-                    self._resolve_annotation(return_annotation) or return_annotation
-                )
+                return_type = self._resolve_annotation(return_annotation) or return_annotation
                 matched = True
                 result = result.join(
                     AbstractValue.from_type_set(
@@ -93,12 +89,8 @@ class MethodDispatch:
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
             return tuple(
-                self._substitute_hard_interface_slot_method(
-                    method, str(receiver_type), interface
-                )
-                for method in self._interface_methods(
-                    self._qualified_interface_name(interface)
-                )
+                self._substitute_hard_interface_slot_method(method, str(receiver_type), interface)
+                for method in self._interface_methods(self._qualified_interface_name(interface))
                 if method.name == method_name
             )
         soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
@@ -188,9 +180,7 @@ class MethodDispatch:
         for current in self._interface_mro(self._qualified_interface_name(interface)):
             interface_refs.add(current.name)
             interface_refs.add(self._qualified_interface_name(current))
-        for name, value in sorted(
-            bindings.items(), key=lambda item: len(item[0]), reverse=True
-        ):
+        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
             for interface_ref in sorted(interface_refs, key=len, reverse=True):
                 result = result.replace(f"{interface_ref}.{name}", value)
             result = result.replace(f"Self.{name}", value)
@@ -200,14 +190,10 @@ class MethodDispatch:
             result = self._substitute_annotation(result, bindings) or result
         return result
 
-    def _field_storage_type(
-        self, receiver_value: AbstractValue, field_name: str
-    ) -> str:
+    def _field_storage_type(self, receiver_value: AbstractValue, field_name: str) -> str:
         if receiver_value.type_set.is_top:
             return "unknown"
-        slice_field = self._slice_field_storage_type(
-            receiver_value.type_set, field_name
-        )
+        slice_field = self._slice_field_storage_type(receiver_value.type_set, field_name)
         if slice_field is not None:
             return slice_field
         field_types: TypeSet = TypeSet.bottom()
@@ -229,9 +215,7 @@ class MethodDispatch:
                         annotation = (
                             self._substitute_annotation(
                                 field.annotation,
-                                self._class_type_arg_bindings(
-                                    str(candidate_type), class_def
-                                ),
+                                self._class_type_arg_bindings(str(candidate_type), class_def),
                             )
                             or field.annotation
                         )
@@ -251,9 +235,7 @@ class MethodDispatch:
                     annotation = (
                         self._substitute_annotation(
                             annotation,
-                            self._class_type_arg_bindings(
-                                str(candidate_type), class_def
-                            ),
+                            self._class_type_arg_bindings(str(candidate_type), class_def),
                         )
                         or annotation
                     )
@@ -270,9 +252,7 @@ class MethodDispatch:
             )
         return field_types.to_storage_type()
 
-    def _slice_field_storage_type(
-        self, type_set: TypeSet, field_name: str
-    ) -> str | None:
+    def _slice_field_storage_type(self, type_set: TypeSet, field_name: str) -> str | None:
         if type_set.is_top or type_set.is_bottom:
             return None
         if parse_type("slice") not in type_set.members:
@@ -347,9 +327,7 @@ class MethodDispatch:
         )
         return replace(value, const_value=const_value)
 
-    def _lookup_field(
-        self, class_def: ClassDef | None, field_name: str
-    ) -> FieldDef | None:
+    def _lookup_field(self, class_def: ClassDef | None, field_name: str) -> FieldDef | None:
         if class_def is None:
             return None
         for current in self._class_mro(class_def):
@@ -358,19 +336,13 @@ class MethodDispatch:
                     return field_def
         return None
 
-    def _lookup_method(
-        self, class_def: ClassDef, method_name: str
-    ) -> FunctionDef | None:
+    def _lookup_method(self, class_def: ClassDef, method_name: str) -> FunctionDef | None:
         methods = self._lookup_methods(class_def, method_name)
         return methods[0] if methods else None
 
-    def _lookup_methods(
-        self, class_def: ClassDef, method_name: str
-    ) -> tuple[FunctionDef, ...]:
+    def _lookup_methods(self, class_def: ClassDef, method_name: str) -> tuple[FunctionDef, ...]:
         for current in self._class_mro(class_def):
-            methods = tuple(
-                method for method in current.methods if method.name == method_name
-            )
+            methods = tuple(method for method in current.methods if method.name == method_name)
             if methods:
                 return methods
         return ()
@@ -380,9 +352,7 @@ class MethodDispatch:
     ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]:
         layers: list[tuple[ClassDef, tuple[FunctionDef, ...]]] = []
         for current in self._class_mro(class_def):
-            methods = tuple(
-                method for method in current.methods if method.name == method_name
-            )
+            methods = tuple(method for method in current.methods if method.name == method_name)
             if methods:
                 layers.append((current, methods))
         return tuple(layers)

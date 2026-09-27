@@ -35,29 +35,21 @@ class ExternalFunctionSummaryPhase:
 
         summary.return_param_field_index = function.declared_return_param_field_index
 
-        summary.return_param_field_index_param = (
-            function.declared_return_param_field_index_param
-        )
+        summary.return_param_field_index_param = function.declared_return_param_field_index_param
 
         summary.return_param_field_index_param_field = (
             function.declared_return_param_field_index_param_field
         )
 
-        summary.return_param_field_index_field = (
-            function.declared_return_param_field_index_field
-        )
+        summary.return_param_field_index_field = function.declared_return_param_field_index_field
 
-        summary.return_param_contained_field = (
-            function.declared_return_param_contained_field
-        )
+        summary.return_param_contained_field = function.declared_return_param_contained_field
 
         summary.return_param_index = function.declared_return_param_index
 
         summary.return_param_index_param = function.declared_return_param_index_param
 
-        summary.return_param_index_param_field = (
-            function.declared_return_param_index_param_field
-        )
+        summary.return_param_index_param_field = function.declared_return_param_index_param_field
 
         summary.return_param_index_field = function.declared_return_param_index_field
 
@@ -87,26 +79,20 @@ class ExternalFunctionSummaryPhase:
             function.declared_param_field_index_writes
         )
 
-        summary.maybe_param_field_index_writes = (
-            self._declared_param_field_index_writes(
-                function.declared_maybe_param_field_index_writes
-            )
+        summary.maybe_param_field_index_writes = self._declared_param_field_index_writes(
+            function.declared_maybe_param_field_index_writes
         )
 
         summary.param_index_field_writes = self._declared_param_index_field_writes(
             function.declared_param_index_field_writes
         )
 
-        summary.maybe_param_index_field_writes = (
-            self._declared_param_index_field_writes(
-                function.declared_maybe_param_index_field_writes
-            )
+        summary.maybe_param_index_field_writes = self._declared_param_index_field_writes(
+            function.declared_maybe_param_index_field_writes
         )
 
-        summary.param_field_index_field_writes = (
-            self._declared_param_field_index_field_writes(
-                function.declared_param_field_index_field_writes
-            )
+        summary.param_field_index_field_writes = self._declared_param_field_index_field_writes(
+            function.declared_param_field_index_field_writes
         )
 
         summary.maybe_param_field_index_field_writes = (
@@ -131,9 +117,7 @@ class ExternalFunctionSummaryPhase:
 
         summary.param_index_field_deletes = function.declared_param_index_field_deletes
 
-        summary.param_field_index_field_deletes = (
-            function.declared_param_field_index_field_deletes
-        )
+        summary.param_field_index_field_deletes = function.declared_param_field_index_field_deletes
 
         summary.maybe_param_deletes = function.declared_maybe_param_deletes
 
@@ -141,13 +125,9 @@ class ExternalFunctionSummaryPhase:
 
         summary.maybe_param_index_deletes = function.declared_maybe_param_index_deletes
 
-        summary.maybe_param_field_index_deletes = (
-            function.declared_maybe_param_field_index_deletes
-        )
+        summary.maybe_param_field_index_deletes = function.declared_maybe_param_field_index_deletes
 
-        summary.maybe_param_index_field_deletes = (
-            function.declared_maybe_param_index_field_deletes
-        )
+        summary.maybe_param_index_field_deletes = function.declared_maybe_param_index_field_deletes
 
         summary.maybe_param_field_index_field_deletes = (
             function.declared_maybe_param_field_index_field_deletes
@@ -163,9 +143,7 @@ class ExternalFunctionSummaryPhase:
             root_annotation=function.return_annotation,
         )
 
-        summary.global_writes = self._declared_global_writes(
-            function.declared_global_writes
-        )
+        summary.global_writes = self._declared_global_writes(function.declared_global_writes)
 
         summary.maybe_global_writes = self._declared_global_writes(
             function.declared_maybe_global_writes

@@ -46,20 +46,15 @@ def run(state: object) -> object:
     state.container_cleanup_text = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
     )
-    state.variant_codegen_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/variant.py"
-    )
+    state.variant_codegen_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py")
     state.mir_literal_set_child_metadata_raw_shape_check = (
         'set_callable_storage_abi.kind == "set"' in state.expression_constructors_text
         or "set_callable_storage_abi.children" in state.expression_constructors_text
     )
     state.ref_literal_storage_abi_source_guard = (
-        "if isinstance(typ, (HirRefType, HirCrefType)):"
-        in state.expression_constructors_text
+        "if isinstance(typ, (HirRefType, HirCrefType)):" in state.expression_constructors_text
         and "HirRefExpr, HirCrefExpr" in state.expression_constructors_text
-        and (
-            "return CallableStorageAbi.ref(child)" in state.expression_constructors_text
-        )
+        and ("return CallableStorageAbi.ref(child)" in state.expression_constructors_text)
     )
     state.iterator_cleanup_payload_source_guard = (
         "_iterator_container_free_callable_metadata" in state.mir_cleanup_text
@@ -67,9 +62,7 @@ def run(state: object) -> object:
         and "callable_metadata=self._iterator_container_free_callable_metadata("
         in state.mir_cleanup_text
         and ("def _container_free_kwargs_from_meta" in state.container_cleanup_text)
-        and (
-            "_container_free_kwargs_from_meta(metadata)" in state.container_cleanup_text
-        )
+        and ("_container_free_kwargs_from_meta(metadata)" in state.container_cleanup_text)
     )
     state.variant_selected_member_source_guard = all(
         token in state.variant_codegen_text
@@ -80,9 +73,7 @@ def run(state: object) -> object:
             "clean_callable_storage_abi_for_type(",
         )
     )
-    state.expr_utils_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py"
-    )
+    state.expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
     state.projected_child_ref_inner_metadata_is_applied = all(
         pattern in state.expr_utils_text
         for pattern in (
@@ -98,8 +89,7 @@ def run(state: object) -> object:
         "cyc/mir/dict_view_iterator_loops.py",
     )
     state.dict_items_preserves_value_ref_inner_metadata = all(
-        "tuple_elem_ref_inner_callable_abis"
-        in (COMPILER_GATE_ROOT / source).read_text()
+        "tuple_elem_ref_inner_callable_abis" in (COMPILER_GATE_ROOT / source).read_text()
         and 'value_metadata.get("value_ref_inner_callable_abi")'
         in (COMPILER_GATE_ROOT / source).read_text()
         for source in state.dict_items_ref_inner_metadata_sources
@@ -142,8 +132,7 @@ def run(state: object) -> object:
     for source_name in state.codegen_list_dict_child_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.codegen_list_dict_child_metadata_raw_checks[source_name] = any(
-            "child_callable_storage_abi(" in line
-            and ('"list"' in line or '"dict_value"' in line)
+            "child_callable_storage_abi(" in line and ('"list"' in line or '"dict_value"' in line)
             for line in source_text.splitlines()
         )
     state.codegen_callable_storage_meta_text = (
@@ -162,22 +151,15 @@ def run(state: object) -> object:
     state.codegen_container_utils_text = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_utils.py"
     )
-    state.codegen_memory_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/memory.py"
-    )
-    state.codegen_variant_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/variant.py"
-    )
+    state.codegen_memory_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py")
+    state.codegen_variant_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py")
     state.callable_storage_abi_text = (
         COMPILER_GATE_ROOT / "cyc/mir/callable_storage_abi.py"
     ).read_text()
-    state.mir_expr_utils_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py"
-    )
+    state.mir_expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
     state.recursive_child_accessor_is_centralized = (
         "def child(self, expected_kind: str)" in state.callable_storage_abi_text
-        and "return abi.child(expected_kind)"
-        in state.codegen_callable_storage_meta_text
+        and "return abi.child(expected_kind)" in state.codegen_callable_storage_meta_text
         and ("abi.child(expected_kind)" in state.mir_expr_utils_text)
     )
     state.recursive_child_accessor_external_violations: list[str] = []
@@ -218,9 +200,7 @@ def run(state: object) -> object:
         and (not state.mir_tuple_child_direct_access_violations)
         and (
             "def _tuple_child_callable_storage_abi("
-            not in read_gate_source(
-                COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py"
-            )
+            not in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py")
         )
     )
     state.mir_variant_member_direct_access_violations: list[str] = []
@@ -232,10 +212,7 @@ def run(state: object) -> object:
         } or relative_path.startswith("cyc/mir/expression_"):
             continue
         source_text = source_path.read_text(encoding="utf-8")
-        if (
-            'child_at("variant"' in source_text
-            or 'children_for("variant")' in source_text
-        ):
+        if 'child_at("variant"' in source_text or 'children_for("variant")' in source_text:
             state.mir_variant_member_direct_access_violations.append(relative_path)
     state.codegen_variant_member_direct_access_violations: list[str] = []
     for source_path in sorted((COMPILER_GATE_ROOT / "cyc/codegen").rglob("*.py")):
@@ -281,19 +258,14 @@ def run(state: object) -> object:
     )
     state.mir_ref_deref_storage_scanner_consumes_recursive_abi = (
         "def _expr_is_clean_ref_callable_storage_deref(" in state.mir_functions_source
-        and "callee_inner_abi.describe() == result_abi.describe()"
-        in state.mir_functions_source
+        and "callee_inner_abi.describe() == result_abi.describe()" in state.mir_functions_source
         and (
             'self._expr_is_clean_ref_callable_storage_deref(expr, "list")'
-            in state.method_source(
-                state.mir_functions_source, "_expr_is_clean_callable_list_value"
-            )
+            in state.method_source(state.mir_functions_source, "_expr_is_clean_callable_list_value")
         )
         and (
             'self._expr_is_clean_ref_callable_storage_deref(expr, "dict_value")'
-            in state.method_source(
-                state.mir_functions_source, "_expr_is_clean_callable_dict_value"
-            )
+            in state.method_source(state.mir_functions_source, "_expr_is_clean_callable_dict_value")
         )
         and (
             'self._expr_is_clean_ref_callable_storage_deref(expr, "tuple")'
@@ -303,14 +275,11 @@ def run(state: object) -> object:
         )
         and (
             'self._expr_is_clean_ref_callable_storage_deref(expr, "set")'
-            in state.method_source(
-                state.mir_functions_source, "_expr_is_clean_callable_set_value"
-            )
+            in state.method_source(state.mir_functions_source, "_expr_is_clean_callable_set_value")
         )
     )
     state.codegen_tuple_child_metadata_uses_shared_helper = (
-        "def tuple_child_callable_storage_metadata("
-        in state.codegen_callable_storage_meta_text
+        "def tuple_child_callable_storage_metadata(" in state.codegen_callable_storage_meta_text
         and "tuple_child_callable_storage_metadata(" in state.codegen_types_source
         and ("tuple_child_callable_storage_metadata(" in state.codegen_memory_text)
         and ('child_at("tuple", index)' not in state.codegen_types_source)
@@ -321,31 +290,18 @@ def run(state: object) -> object:
         and ("tuple_elem_callable_abis[index]" not in state.codegen_memory_text)
     )
     state.codegen_variant_member_metadata_uses_shared_helper = (
-        "def variant_member_callable_storage_abi("
-        in state.codegen_callable_storage_meta_text
-        and "def variant_member_callable_storage_abis("
-        in state.codegen_callable_storage_meta_text
-        and (
-            "variant_member_callable_storage_abi(" in state.codegen_container_utils_text
-        )
-        and (
-            "variant_member_callable_storage_abis("
-            in state.codegen_container_utils_text
-        )
+        "def variant_member_callable_storage_abi(" in state.codegen_callable_storage_meta_text
+        and "def variant_member_callable_storage_abis(" in state.codegen_callable_storage_meta_text
+        and ("variant_member_callable_storage_abi(" in state.codegen_container_utils_text)
+        and ("variant_member_callable_storage_abis(" in state.codegen_container_utils_text)
         and ("variant_member_callable_storage_abi(" in state.codegen_variant_text)
         and ("variant_member_callable_storage_abis(" in state.codegen_variant_text)
         and (not state.codegen_variant_member_direct_access_violations)
         and ('children_for("variant")' not in state.codegen_container_utils_text)
         and ('children_for("variant")' not in state.codegen_variant_text)
-        and (
-            "member_callable_storage_abis[index]"
-            not in state.codegen_container_utils_text
-        )
+        and ("member_callable_storage_abis[index]" not in state.codegen_container_utils_text)
         and ("member_callable_storage_abis[index]" not in state.codegen_variant_text)
-        and (
-            "member_callable_storage_abis[member_index]"
-            not in state.codegen_variant_text
-        )
+        and ("member_callable_storage_abis[member_index]" not in state.codegen_variant_text)
     )
     state.variant_runtime_lifecycle_wrapper_key_uses_member_abi = (
         "def _variant_member_abi_suffix(" in state.codegen_container_utils_text
@@ -356,27 +312,19 @@ def run(state: object) -> object:
         )
         and (
             "abi.describe() if abi is not None else None"
-            in state.method_source(
-                state.codegen_container_utils_text, "_variant_member_abi_suffix"
-            )
+            in state.method_source(state.codegen_container_utils_text, "_variant_member_abi_suffix")
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.method_source(
-                state.codegen_container_utils_text, "_hash_wrapper_for_variant"
-            )
+            in state.method_source(state.codegen_container_utils_text, "_hash_wrapper_for_variant")
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.method_source(
-                state.codegen_container_utils_text, "_eq_wrapper_for_variant"
-            )
+            in state.method_source(state.codegen_container_utils_text, "_eq_wrapper_for_variant")
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.method_source(
-                state.codegen_container_utils_text, "_dtor_wrapper_for_variant"
-            )
+            in state.method_source(state.codegen_container_utils_text, "_dtor_wrapper_for_variant")
         )
         and (
             'abi_suffix = "_clean" if member_callable_storage_abis is not None else ""'

@@ -176,9 +176,7 @@ class BuiltinMethodKwargs:
         if not kwargs:
             return positional
         if method_name == "update" and self._receiver_has_only_dict_types(receiver):
-            return self._normalize_dict_update_method_kwargs(
-                receiver, positional, kwargs
-            )
+            return self._normalize_dict_update_method_kwargs(receiver, positional, kwargs)
         if method_name == "sort" and self._receiver_has_only_list_types(receiver):
             return self._normalize_list_sort_method_kwargs(positional, kwargs)
         signature = self._builtin_method_keyword_signature(receiver, method_name)
@@ -196,19 +194,13 @@ class BuiltinMethodKwargs:
         for name, value in kwargs:
             index = name_to_index.get(name)
             if index is None:
-                raise TypeFlowError(
-                    f"{method_name} does not accept keyword argument '{name}'"
-                )
+                raise TypeFlowError(f"{method_name} does not accept keyword argument '{name}'")
             if ordered[index] is not None:
-                raise TypeFlowError(
-                    f"{method_name} got multiple values for argument '{name}'"
-                )
+                raise TypeFlowError(f"{method_name} got multiple values for argument '{name}'")
             ordered[index] = value
         for index, value in enumerate(ordered[:required_count]):
             if value is None:
-                raise TypeFlowError(
-                    f"{method_name} missing required argument '{names[index]}'"
-                )
+                raise TypeFlowError(f"{method_name} missing required argument '{names[index]}'")
         last_value_index = -1
         for index, value in enumerate(ordered):
             if value is not None:
@@ -230,9 +222,7 @@ class BuiltinMethodKwargs:
         if not kwargs:
             return list(positional)
         if method_name == "update" and self._receiver_has_only_dict_types(receiver):
-            return self._normalize_dict_update_method_expr_kwargs(
-                receiver, positional, kwargs
-            )
+            return self._normalize_dict_update_method_expr_kwargs(receiver, positional, kwargs)
         if method_name == "sort" and self._receiver_has_only_list_types(receiver):
             return self._normalize_list_sort_method_expr_kwargs(positional, kwargs)
         signature = self._builtin_method_keyword_signature(receiver, method_name)
@@ -250,19 +240,13 @@ class BuiltinMethodKwargs:
         for name, value in kwargs:
             index = name_to_index.get(name)
             if index is None:
-                raise TypeFlowError(
-                    f"{method_name} does not accept keyword argument '{name}'"
-                )
+                raise TypeFlowError(f"{method_name} does not accept keyword argument '{name}'")
             if ordered[index] is not None:
-                raise TypeFlowError(
-                    f"{method_name} got multiple values for argument '{name}'"
-                )
+                raise TypeFlowError(f"{method_name} got multiple values for argument '{name}'")
             ordered[index] = value
         for index, value in enumerate(ordered[:required_count]):
             if value is None:
-                raise TypeFlowError(
-                    f"{method_name} missing required argument '{names[index]}'"
-                )
+                raise TypeFlowError(f"{method_name} missing required argument '{names[index]}'")
         last_value_index = -1
         for index, value in enumerate(ordered):
             if value is not None:
@@ -291,16 +275,14 @@ class BuiltinMethodKwargs:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         return all(
-            member.kind == TypeKind.LIST and member.args
-            for member in receiver.type_set.members
+            member.kind == TypeKind.LIST and member.args for member in receiver.type_set.members
         )
 
     def _receiver_has_only_set_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         return all(
-            member.kind == TypeKind.SET and member.args
-            for member in receiver.type_set.members
+            member.kind == TypeKind.SET and member.args for member in receiver.type_set.members
         )
 
     def _normalize_list_sort_method_kwargs(

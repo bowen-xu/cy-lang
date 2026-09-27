@@ -130,9 +130,7 @@ def join_possible_field_index_field_write_facts(
     max_members: int | None,
 ) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
     """合并字段、索引和字段路径写入事实。"""
-    facts: dict[
-        tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
-    ] = {}
+    facts: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
         right_value = right.get(key)
@@ -259,9 +257,7 @@ def normalize_storage_type(typ: str) -> str:
     return str(parse_type(typ))
 
 
-def variant_fact_for_storage(
-    storage_type: str | None, type_set: TypeSet
-) -> VariantFact | None:
+def variant_fact_for_storage(storage_type: str | None, type_set: TypeSet) -> VariantFact | None:
     """根据存储类型和成员集合构造 variant fact。"""
     if not storage_type or type_set.is_top or type_set.is_bottom:
         return None
@@ -271,9 +267,7 @@ def variant_fact_for_storage(
     return _domain.VariantFact.from_types(members, type_set.members)
 
 
-def join_storage_type(
-    left: str | None, right: str | None, type_set: TypeSet
-) -> str | None:
+def join_storage_type(left: str | None, right: str | None, type_set: TypeSet) -> str | None:
     """合并两个存储类型并处理 bottom/top 情况。"""
     if left and right and normalize_storage_type(left) == normalize_storage_type(right):
         return normalize_storage_type(left)
@@ -291,9 +285,7 @@ def join_top_bounds(left: TypeKey | None, right: TypeKey | None) -> TypeKey | No
     return None
 
 
-def top_bound_from_joined_values(
-    left: AbstractValue, right: AbstractValue
-) -> TypeKey | None:
+def top_bound_from_joined_values(left: AbstractValue, right: AbstractValue) -> TypeKey | None:
     """从两个已合并值推导共同类型上界。"""
     bound = join_top_bounds(left.type_set.top_bound, right.type_set.top_bound)
     if bound is not None:

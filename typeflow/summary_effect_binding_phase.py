@@ -113,9 +113,7 @@ class SummaryEffectBindingPhase:
                 index_fact,
             )
             if deleted_value is not None:
-                receiver_expr = (
-                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                )
+                receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
                 current = self._update_static_index_fact(
                     receiver_expr,
                     args[index],
@@ -125,13 +123,9 @@ class SummaryEffectBindingPhase:
                 )
                 current = self._mark_region_deleted(deleted_value, current)
             elif self._summary_effect_index_is_unknown(index_fact):
-                current = self._mark_possible_index_values_maybe_deleted(
-                    args[index], current
-                )
+                current = self._mark_possible_index_values_maybe_deleted(args[index], current)
 
-        for index, field_path, index_value in sorted(
-            summary.param_field_index_deletes, key=repr
-        ):
+        for index, field_path, index_value in sorted(summary.param_field_index_deletes, key=repr):
             if index >= len(args):
                 continue
             container_value = self._lookup_value_field_path(
@@ -156,13 +150,9 @@ class SummaryEffectBindingPhase:
                 )
                 current = self._mark_region_deleted(deleted_value, current)
             elif self._summary_effect_index_is_unknown(index_fact):
-                current = self._mark_possible_index_values_maybe_deleted(
-                    container_value, current
-                )
+                current = self._mark_possible_index_values_maybe_deleted(container_value, current)
 
-        for index, index_value, field_path in sorted(
-            summary.param_index_field_deletes, key=repr
-        ):
+        for index, index_value, field_path in sorted(summary.param_index_field_deletes, key=repr):
             if index >= len(args):
                 continue
             index_fact = self._summary_effect_index_value(summary, index_value, args)
@@ -230,13 +220,9 @@ class SummaryEffectBindingPhase:
         for index, field_path in sorted(summary.maybe_param_field_deletes):
             if index >= len(args):
                 continue
-            deleted_value = self._lookup_value_field_path(
-                args[index], field_path, current
-            )
+            deleted_value = self._lookup_value_field_path(args[index], field_path, current)
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(
-                    deleted_value.object_ids
-                )
+                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
 
         for index, index_value in sorted(summary.maybe_param_index_deletes, key=repr):
             if index >= len(args):
@@ -247,22 +233,16 @@ class SummaryEffectBindingPhase:
                 index_fact,
             )
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(
-                    deleted_value.object_ids
-                )
+                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
             elif self._summary_effect_index_is_unknown(index_fact):
-                current = self._mark_possible_index_values_maybe_deleted(
-                    args[index], current
-                )
+                current = self._mark_possible_index_values_maybe_deleted(args[index], current)
 
         for index, field_path, index_value in sorted(
             summary.maybe_param_field_index_deletes, key=repr
         ):
             if index >= len(args):
                 continue
-            container_value = self._lookup_value_field_path(
-                args[index], field_path, current
-            )
+            container_value = self._lookup_value_field_path(args[index], field_path, current)
             if container_value is None:
                 continue
             index_fact = self._summary_effect_index_value(summary, index_value, args)
@@ -271,13 +251,9 @@ class SummaryEffectBindingPhase:
                 index_fact,
             )
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(
-                    deleted_value.object_ids
-                )
+                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
             elif self._summary_effect_index_is_unknown(index_fact):
-                current = self._mark_possible_index_values_maybe_deleted(
-                    container_value, current
-                )
+                current = self._mark_possible_index_values_maybe_deleted(container_value, current)
 
         for index, index_value, field_path in sorted(
             summary.maybe_param_index_field_deletes, key=repr
@@ -298,22 +274,16 @@ class SummaryEffectBindingPhase:
                         lookup_env=delete_lookup_env,
                     )
                 continue
-            deleted_value = self._lookup_value_field_path(
-                owner_value, field_path, current
-            )
+            deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(
-                    deleted_value.object_ids
-                )
+                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
 
         for index, container_path, index_value, field_path in sorted(
             summary.maybe_param_field_index_field_deletes, key=repr
         ):
             if index >= len(args):
                 continue
-            container_value = self._lookup_value_field_path(
-                args[index], container_path, current
-            )
+            container_value = self._lookup_value_field_path(args[index], container_path, current)
             if container_value is None:
                 continue
             index_fact = self._summary_effect_index_value(summary, index_value, args)
@@ -330,11 +300,7 @@ class SummaryEffectBindingPhase:
                         lookup_env=delete_lookup_env,
                     )
                 continue
-            deleted_value = self._lookup_value_field_path(
-                owner_value, field_path, current
-            )
+            deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(
-                    deleted_value.object_ids
-                )
+                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
         return current

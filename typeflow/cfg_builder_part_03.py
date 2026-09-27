@@ -16,9 +16,7 @@ from typeflow.model import ExceptHandler, Expr, MatchPattern, MatchUnbind, Raise
 class CFGBuilderPart03:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _collect_pattern_bound_names(
-        self, pattern: MatchPattern, names: list[str]
-    ) -> None:
+    def _collect_pattern_bound_names(self, pattern: MatchPattern, names: list[str]) -> None:
         if pattern.bind_name is not None:
             names.append(pattern.bind_name)
         for element in pattern.elements:
@@ -55,11 +53,7 @@ class CFGBuilderPart03:
 
     def _empty_successor(self, block_id: BlockId) -> BlockId:
         block = self._blocks[block_id]
-        if (
-            not block.statements
-            and not block.terminated
-            and not self._has_successor(block_id)
-        ):
+        if not block.statements and not block.terminated and not self._has_successor(block_id):
             return block_id
         successor = self._new_block()
         self._add_edge(block_id, successor)
@@ -68,9 +62,7 @@ class CFGBuilderPart03:
     def _has_successor(self, block_id: BlockId) -> bool:
         return any(edge.source == block_id for edge in self._edges)
 
-    def _build_active_case_cleanup(
-        self, current: tuple[BlockId, ...]
-    ) -> tuple[BlockId, ...]:
+    def _build_active_case_cleanup(self, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         if not current or not self._case_cleanup_stack:
             return current
         cleanup_entries = current
@@ -96,9 +88,7 @@ class CFGBuilderPart03:
         current_try = self._pop_matching_exception_finally(finally_entry.body)
         try:
             cleanup_exits = self._build_sequence(list(finally_entry.body), current)
-            return self._build_active_finally_cleanup(
-                cleanup_exits, loop_jump=loop_jump
-            )
+            return self._build_active_finally_cleanup(cleanup_exits, loop_jump=loop_jump)
         finally:
             if current_try is not None:
                 self._exception_stack.append(current_try)
@@ -123,10 +113,7 @@ class CFGBuilderPart03:
     def _pop_matching_control_finally(
         self, finally_body: tuple[Stmt, ...]
     ) -> ControlFinally | None:
-        if (
-            self._control_finally_stack
-            and self._control_finally_stack[-1].body == finally_body
-        ):
+        if self._control_finally_stack and self._control_finally_stack[-1].body == finally_body:
             return self._control_finally_stack.pop()
         return None
 

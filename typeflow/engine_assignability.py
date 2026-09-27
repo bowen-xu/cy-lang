@@ -87,10 +87,7 @@ class Assignability:
             if (
                 (
                     invariant_context
-                    or (
-                        invariant_bindings is not None
-                        and generic_name in invariant_bindings
-                    )
+                    or (invariant_bindings is not None and generic_name in invariant_bindings)
                 )
                 and generic_name in bindings
                 and bindings[generic_name] != value
@@ -180,14 +177,11 @@ class Assignability:
                 class_bindings = self._class_type_arg_bindings(class_name, class_def)
                 if class_bindings:
                     substituted = {
-                        name: self._substitute_annotation(annotation, bindings)
-                        or annotation
+                        name: self._substitute_annotation(annotation, bindings) or annotation
                         for name, annotation in class_bindings.items()
                     }
                     return parse_type(
-                        self._closed_class_value_name(
-                            class_name, class_def, substituted
-                        )
+                        self._closed_class_value_name(class_name, class_def, substituted)
                     )
         if not typ.args:
             return typ
@@ -220,13 +214,9 @@ class Assignability:
         if not self._type_set_assignable_to(
             actual.type_set, expected, allow_storage_container_variance=True
         ):
-            raise TypeFlowError(
-                f"cannot assign {actual.type_set.to_storage_type()} to {expected}"
-            )
+            raise TypeFlowError(f"cannot assign {actual.type_set.to_storage_type()} to {expected}")
 
-    def _value_assignable_to_storage(
-        self, actual: AbstractValue, expected: str
-    ) -> bool:
+    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool:
         if actual.type_set.is_top:
             return True
         if self._empty_container_assignable_to(actual, expected):
@@ -252,8 +242,7 @@ class Assignability:
         entries = self._static_iterable_entries(actual)
         if entries is not None:
             return all(
-                self._value_assignable_to_storage(entry, expected_element)
-                for entry in entries
+                self._value_assignable_to_storage(entry, expected_element) for entry in entries
             )
         if self._empty_container_assignable_to(actual, f"list[{expected_element}]"):
             return True
@@ -279,9 +268,7 @@ class Assignability:
             )
             return replace(coerced, const_value=actual.const_value)
         expected_members = self._annotation_members(expected)
-        primitive = self._coerce_numeric_value_to_declared_primitive(
-            expected_members, actual
-        )
+        primitive = self._coerce_numeric_value_to_declared_primitive(expected_members, actual)
         if primitive is not None:
             return primitive
         type_object = self._coerce_type_object_to_declared_storage(expected, actual)

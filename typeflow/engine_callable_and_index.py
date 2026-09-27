@@ -54,9 +54,7 @@ class CallableAndIndex:
             else str(param_type.args[0])
         )
         try:
-            bound = self._infer_ref_of(
-                RefOf(arg_expr, kind="cref", target_type=target_type), env
-            )
+            bound = self._infer_ref_of(RefOf(arg_expr, kind="cref", target_type=target_type), env)
             return replace(bound, ref_targets=frozenset())
         except TypeFlowError as exc:
             message = str(exc)
@@ -81,9 +79,7 @@ class CallableAndIndex:
                 continue
             key, raw_values = item.split("=", 1)
             if key == "raises":
-                raises_stop_iteration = (
-                    raises_stop_iteration or raw_values == "StopIteration"
-                )
+                raises_stop_iteration = raises_stop_iteration or raw_values == "StopIteration"
                 continue
             target = (
                 mutates
@@ -109,9 +105,7 @@ class CallableAndIndex:
             raises_stop_iteration=raises_stop_iteration,
         )
 
-    def _callable_signature_members(
-        self, callable_value: AbstractValue
-    ) -> tuple[TypeKey, ...]:
+    def _callable_signature_members(self, callable_value: AbstractValue) -> tuple[TypeKey, ...]:
         members: list[TypeKey] = []
         for typ in callable_value.type_set.members:
             if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -188,10 +182,7 @@ class CallableAndIndex:
             if (
                 (
                     invariant_context
-                    or (
-                        invariant_bindings is not None
-                        and generic_name in invariant_bindings
-                    )
+                    or (invariant_bindings is not None and generic_name in invariant_bindings)
                 )
                 and generic_name in bindings
                 and bindings[generic_name] != value
@@ -245,9 +236,7 @@ class CallableAndIndex:
             return True
         return self._type_assignable_to(actual, pattern)
 
-    def _substitute_callable_type_key(
-        self, typ: TypeKey, bindings: dict[str, str]
-    ) -> TypeKey:
+    def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey:
         generic_name = self._callable_generic_name(typ)
         if generic_name is not None:
             return (
@@ -260,9 +249,7 @@ class CallableAndIndex:
         return TypeKey(
             typ.kind,
             name=typ.name,
-            args=tuple(
-                self._substitute_callable_type_key(arg, bindings) for arg in typ.args
-            ),
+            args=tuple(self._substitute_callable_type_key(arg, bindings) for arg in typ.args),
             module=typ.module,
         )
 
@@ -278,9 +265,7 @@ class CallableAndIndex:
             self._check_int_index(value, f"slice {part_name}")
         return AbstractValue.of_type(
             "slice",
-            const_value=expr
-            if self._slice_has_constant_bounds(expr)
-            else UNKNOWN_CONST,
+            const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
             origin="slice",
         )
 

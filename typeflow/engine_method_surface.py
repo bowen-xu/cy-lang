@@ -41,9 +41,7 @@ class MethodSurface:
             return self._read_ref_like_value(receiver, env)
         return receiver
 
-    def _ref_like_surface_has_method(
-        self, receiver: AbstractValue, method_name: str
-    ) -> bool:
+    def _ref_like_surface_has_method(self, receiver: AbstractValue, method_name: str) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         saw_ref_like = False
@@ -69,9 +67,7 @@ class MethodSurface:
         method: FunctionDef,
         call_args: list[AbstractValue],
     ) -> None:
-        if self._readonly_receiver_method_mutates(
-            readonly_receiver, class_def, method, call_args
-        ):
+        if self._readonly_receiver_method_mutates(readonly_receiver, class_def, method, call_args):
             raise TypeFlowError(
                 f"cannot call mutating method '{method_name}' through cref receiver"
             )
@@ -109,8 +105,7 @@ class MethodSurface:
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
             return any(
-                method.name == method_name
-                for method in self._interface_methods(interface_name)
+                method.name == method_name for method in self._interface_methods(interface_name)
             )
         soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
@@ -131,14 +126,12 @@ class MethodSurface:
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
             return any(
-                method.name == attr_name
-                for method in self._interface_methods(interface_name)
+                method.name == attr_name for method in self._interface_methods(interface_name)
             )
         soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
             return any(
-                method.name == attr_name
-                for method in self._soft_interface_methods(soft_interface)
+                method.name == attr_name for method in self._soft_interface_methods(soft_interface)
             )
         if typ.kind == TypeKind.TYPE_OBJECT:
             return self._type_object_has_attr(typ, attr_name)
@@ -283,9 +276,7 @@ class MethodSurface:
             return None
         if surface.is_bottom:
             return False
-        results = tuple(
-            self._type_has_attr(member, attr_name) for member in surface.members
-        )
+        results = tuple(self._type_has_attr(member, attr_name) for member in surface.members)
         if all(results):
             return True
         if not any(results):
@@ -323,13 +314,9 @@ class MethodSurface:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        prepared = self._prepare_method_call(
-            method, receiver, args, class_def=class_def
-        )
+        prepared = self._prepare_method_call(method, receiver, args, class_def=class_def)
         if prepared is None:
-            raise TypeFlowError(
-                f"method '{method.name}' does not accept argument type(s)"
-            )
+            raise TypeFlowError(f"method '{method.name}' does not accept argument type(s)")
         method, receiver, args = prepared
         call_args = [receiver, *args]
         key = self._method_key(class_def, method, call_args)

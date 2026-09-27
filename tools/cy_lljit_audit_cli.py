@@ -71,9 +71,7 @@ def main(
     Returns:
         进程退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--root", type=Path, default=Path(__file__).resolve().parents[1]
-    )
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--summary-json", type=Path)
     parser.add_argument("--producer-ir-surface-json", type=Path)
     parser.add_argument("--producer-ir-migration-plan-json", type=Path)
@@ -142,9 +140,7 @@ def main(
         )
     if args.external_build_tools_json is not None:
         args.external_build_tools_json.write_text(
-            json.dumps(
-                external_build_tool_summary_dict(hits), indent=2, sort_keys=True
-            ),
+            json.dumps(external_build_tool_summary_dict(hits), indent=2, sort_keys=True),
             encoding="utf-8",
         )
     if (
@@ -167,14 +163,10 @@ def main(
         provider_groups = producer_ir_provider_migration_groups(args.root)
         if args.list_producer_ir_surface:
             for use in producer_ir_uses:
-                print(
-                    f"{use.path}:{use.line}:{use.column}: {use.symbol}: {use.access}: {use.text}"
-                )
+                print(f"{use.path}:{use.line}:{use.column}: {use.symbol}: {use.access}: {use.text}")
         if args.producer_ir_surface_json is not None:
             data = producer_ir_surface_summary_dict(producer_ir_uses, root=args.root)
-            data["shim_imports"] = producer_ir_shim_import_summary_dict(
-                producer_ir_imports
-            )
+            data["shim_imports"] = producer_ir_shim_import_summary_dict(producer_ir_imports)
             data["shim_exports"] = list(producer_ir_exports)
             data["shim_migration_targets"] = producer_ir_targets
             data["shim_migration_groups"] = producer_ir_groups
@@ -198,16 +190,13 @@ def main(
                     top_files=args.producer_ir_plan_top_files,
                 )
             )
-        if args.enforce_producer_ir_surface and not producer_ir_surface_allowed(
-            producer_ir_uses
-        ):
+        if args.enforce_producer_ir_surface and not producer_ir_surface_allowed(producer_ir_uses):
             print(
                 "Producer IR surface check failed: unexpected cyc.codegen.ir symbol or star import."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_shim_import_boundary_allowed(producer_ir_imports)
+        if args.enforce_producer_ir_surface and not producer_ir_shim_import_boundary_allowed(
+            producer_ir_imports
         ):
             print(
                 "Producer IR import boundary check failed: cyc.codegen.ir has active runtime imports; "
@@ -221,67 +210,49 @@ def main(
                 "Producer IR shim export check failed: cyc.codegen.ir __all__ does not match the allowlist."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_shim_migration_targets_allowed(
-                producer_ir_exports,
-                producer_ir_targets,
-            )
+        if args.enforce_producer_ir_surface and not producer_ir_shim_migration_targets_allowed(
+            producer_ir_exports,
+            producer_ir_targets,
         ):
             print(
                 "Producer IR shim migration target check failed: every exported symbol must map to a C++ LLVM API target."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_shim_migration_groups_allowed(
-                producer_ir_exports,
-                producer_ir_groups,
-            )
+        if args.enforce_producer_ir_surface and not producer_ir_shim_migration_groups_allowed(
+            producer_ir_exports,
+            producer_ir_groups,
         ):
             print(
                 "Producer IR shim migration group check failed: every exported symbol must map to an allowed migration group."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_factory_migration_targets_allowed(
-                factory_methods,
-                factory_targets,
-            )
+        if args.enforce_producer_ir_surface and not producer_ir_factory_migration_targets_allowed(
+            factory_methods,
+            factory_targets,
         ):
             print(
                 "Producer IR factory method target check failed: every factory helper must map to a C++ LLVM API target."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_factory_migration_groups_allowed(
-                factory_methods,
-                factory_groups,
-            )
+        if args.enforce_producer_ir_surface and not producer_ir_factory_migration_groups_allowed(
+            factory_methods,
+            factory_groups,
         ):
             print(
                 "Producer IR factory method group check failed: every factory helper must map to an allowed migration group."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_provider_migration_targets_allowed(
-                provider_methods,
-                provider_targets,
-            )
+        if args.enforce_producer_ir_surface and not producer_ir_provider_migration_targets_allowed(
+            provider_methods,
+            provider_targets,
         ):
             print(
                 "Producer IR provider contract target check failed: every provider method must map to a C++ LLVM API target."
             )
             return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_provider_migration_groups_allowed(
-                provider_methods,
-                provider_groups,
-            )
+        if args.enforce_producer_ir_surface and not producer_ir_provider_migration_groups_allowed(
+            provider_methods,
+            provider_groups,
         ):
             print(
                 "Producer IR provider contract group check failed: every provider method must map to an allowed migration group."
@@ -295,9 +266,7 @@ def main(
         support_ir_hits = scan_support_ir_hot_path(args.root)
         if args.list_support_ir_hot_path:
             for hit in support_ir_hits:
-                print(
-                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.call}: {hit.text}"
-                )
+                print(f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.call}: {hit.text}")
         if args.support_ir_hot_path_json is not None:
             args.support_ir_hot_path_json.write_text(
                 json.dumps(
@@ -307,12 +276,8 @@ def main(
                 ),
                 encoding="utf-8",
             )
-        if args.enforce_no_support_ir_hot_path and not support_ir_hot_path_allowed(
-            support_ir_hits
-        ):
-            print(
-                "Support IR hot-path check failed: non-test code calls ensure_support_ir()."
-            )
+        if args.enforce_no_support_ir_hot_path and not support_ir_hot_path_allowed(support_ir_hits):
+            print("Support IR hot-path check failed: non-test code calls ensure_support_ir().")
             return 1
     if (
         args.list_support_ir_cache_api
@@ -322,9 +287,7 @@ def main(
         support_ir_api_hits = scan_support_ir_cache_api_definitions(args.root)
         if args.list_support_ir_cache_api:
             for hit in support_ir_api_hits:
-                print(
-                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.name}: {hit.text}"
-                )
+                print(f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.name}: {hit.text}")
         if args.support_ir_cache_api_json is not None:
             args.support_ir_cache_api_json.write_text(
                 json.dumps(
@@ -334,9 +297,8 @@ def main(
                 ),
                 encoding="utf-8",
             )
-        if (
-            args.enforce_no_support_ir_cache_api
-            and not support_ir_cache_api_definitions_allowed(support_ir_api_hits)
+        if args.enforce_no_support_ir_cache_api and not support_ir_cache_api_definitions_allowed(
+            support_ir_api_hits
         ):
             print(
                 "Support IR cache API check failed: non-test code defines removed support IR cache APIs."
@@ -362,9 +324,8 @@ def main(
                 ),
                 encoding="utf-8",
             )
-        if (
-            args.enforce_no_support_ir_file_references
-            and not support_ir_file_references_allowed(support_ir_file_hits)
+        if args.enforce_no_support_ir_file_references and not support_ir_file_references_allowed(
+            support_ir_file_hits
         ):
             print(
                 "Support IR file-reference check failed: non-test code directly references support/support.ll."
@@ -387,9 +348,7 @@ def main(
         print("Current inventory check failed: unexpected backend migration hit set.")
         return 1
     if args.enforce_no_external_build_tools and not external_build_tools_allowed(hits):
-        print(
-            "External build-tool check failed: compiler/linker/archive subprocess use remains."
-        )
+        print("External build-tool check failed: compiler/linker/archive subprocess use remains.")
         return 1
     if args.enforce_complete:
         assert migration_status is not None

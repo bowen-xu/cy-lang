@@ -40,9 +40,7 @@ from typeflow.model import (
 class CFGBuilderPart02:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _build_try(
-        self, stmt: Try, current: tuple[BlockId, ...]
-    ) -> tuple[BlockId, ...]:
+    def _build_try(self, stmt: Try, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
         try_entry = self._empty_successor(preheader)
         handlers = tuple(stmt.handlers)
@@ -52,9 +50,7 @@ class CFGBuilderPart02:
         if handler_entries or finally_body:
             self._exception_stack.append((handlers, handler_entries, finally_body))
         if finally_body:
-            self._control_finally_stack.append(
-                ControlFinally(finally_body, len(self._loop_stack))
-            )
+            self._control_finally_stack.append(ControlFinally(finally_body, len(self._loop_stack)))
         try:
             try_exits = self._build_sequence(stmt.try_body, (try_entry,))
         finally:
@@ -69,9 +65,7 @@ class CFGBuilderPart02:
             for current_handler_entry, handler in zip(handler_entries, handlers):
                 if handler.name:
                     self._blocks[current_handler_entry].statements.append(
-                        ExceptionBind(
-                            handler.name, handler.type_name, handler.binding_annotation
-                        )
+                        ExceptionBind(handler.name, handler.type_name, handler.binding_annotation)
                     )
                 if finally_body:
                     self._exception_stack.append(((), (), finally_body))
@@ -79,9 +73,7 @@ class CFGBuilderPart02:
                         ControlFinally(finally_body, len(self._loop_stack))
                     )
                 try:
-                    exits.extend(
-                        self._build_sequence(handler.body, (current_handler_entry,))
-                    )
+                    exits.extend(self._build_sequence(handler.body, (current_handler_entry,)))
                 finally:
                     if finally_body:
                         self._control_finally_stack.pop()
@@ -221,18 +213,14 @@ class CFGBuilderPart02:
         ]
         return self._build_sequence(lowered, current)
 
-    def _build_match(
-        self, stmt: Match, current: tuple[BlockId, ...]
-    ) -> tuple[BlockId, ...]:
+    def _build_match(self, stmt: Match, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
         if not isinstance(stmt.subject, Name):
             temp_name = self._new_temp_name("__typeflow_match_subject")
             lowered = [
                 VarDecl(temp_name, stmt.subject),
                 Match(Name(temp_name), stmt.cases),
             ]
-            match_exits = self._build_match_with_subject_cleanup(
-                lowered, current, (temp_name,)
-            )
+            match_exits = self._build_match_with_subject_cleanup(lowered, current, (temp_name,))
             if not match_exits:
                 return match_exits
             return self._build_sequence([MatchUnbind((temp_name,))], match_exits)
@@ -249,22 +237,16 @@ class CFGBuilderPart02:
                 self._add_edge(unmatched, case_entry)
                 self._blocks[case_entry].statements.extend(bindings)
                 exits.extend(
-                    self._match_case_body(
-                        case.body, (case_entry,), self._match_bound_names(case)
-                    )
+                    self._match_case_body(case.body, (case_entry,), self._match_bound_names(case))
                 )
                 return self._join_exits(exits)
 
             next_unmatched = self._new_block()
-            bind_block = (
-                self._new_block() if bindings or case.guard is not None else case_entry
-            )
+            bind_block = self._new_block() if bindings or case.guard is not None else case_entry
             if pattern_condition is None:
                 self._add_edge(unmatched, bind_block)
             else:
-                pattern_matched = (
-                    bind_block if (bindings or case.guard is not None) else case_entry
-                )
+                pattern_matched = bind_block if (bindings or case.guard is not None) else case_entry
                 pattern_source = unmatched
                 if self._condition_stop_iteration_expr(pattern_condition):
                     pattern_source = self._coalesce(
@@ -296,19 +278,13 @@ class CFGBuilderPart02:
                             (guard_source,), case.guard, condition=True
                         )
                     )
-                self._add_edge(
-                    guard_source, case_entry, condition=case.guard, truthy=True
-                )
-                self._add_edge(
-                    guard_source, next_unmatched, condition=case.guard, truthy=False
-                )
+                self._add_edge(guard_source, case_entry, condition=case.guard, truthy=True)
+                self._add_edge(guard_source, next_unmatched, condition=case.guard, truthy=False)
             elif pattern_condition is None or bindings:
                 self._add_edge(bind_block, case_entry)
 
             exits.extend(
-                self._match_case_body(
-                    case.body, (case_entry,), self._match_bound_names(case)
-                )
+                self._match_case_body(case.body, (case_entry,), self._match_bound_names(case))
             )
             unmatched = next_unmatched
 
@@ -339,9 +315,7 @@ class CFGBuilderPart02:
             return ClassPatternMatch(stmt.subject, case.class_pattern)
         return None
 
-    def _match_case_bindings(
-        self, stmt: Match, case: MatchCase
-    ) -> tuple[MatchBind, ...]:
+    def _match_case_bindings(self, stmt: Match, case: MatchCase) -> tuple[MatchBind, ...]:
         pattern = self._match_case_pattern(case)
         if pattern is None or not match_pattern_has_binding(pattern):
             return ()
@@ -349,17 +323,11 @@ class CFGBuilderPart02:
 
     def _match_case_pattern(self, case: MatchCase) -> MatchPattern | None:
         if case.type_name is not None:
-            return MatchPattern(
-                "type", type_name=case.type_name, bind_name=case.bind_name
-            )
+            return MatchPattern("type", type_name=case.type_name, bind_name=case.bind_name)
         if case.literal is not None:
-            return MatchPattern(
-                "literal", literal=case.literal, bind_name=case.bind_name
-            )
+            return MatchPattern("literal", literal=case.literal, bind_name=case.bind_name)
         if case.tuple_pattern is not None:
-            return MatchPattern(
-                "tuple", elements=case.tuple_pattern, bind_name=case.bind_name
-            )
+            return MatchPattern("tuple", elements=case.tuple_pattern, bind_name=case.bind_name)
         if case.class_pattern is not None:
             if case.bind_name is None:
                 return case.class_pattern

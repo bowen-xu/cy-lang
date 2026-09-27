@@ -208,9 +208,7 @@ def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, 
                 targets.add(str(terminator.callee.value))
         missing = sorted(expected - targets)
         if missing:
-            errors.append(
-                f"{name} missing grounded inline primitive call(s): {', '.join(missing)}"
-            )
+            errors.append(f"{name} missing grounded inline primitive call(s): {', '.join(missing)}")
         if leaked:
             numeric_opcode_leaks[name] = sorted(leaked)
             errors.append(
@@ -244,9 +242,7 @@ def primitive_operator_o0_inline_body_summary(*, root: Path = ROOT) -> dict[str,
     )
     with tempfile.TemporaryDirectory() as tmpdir:
         path = _write_primitive_operator_gate_source(tmpdir)
-        ir = compile_file(
-            str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=0
-        )
+        ir = compile_file(str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=0)
     body_checks = inline_primitive_o0_body_summary(ir)
     used_symbols = sorted(body_checks["used_inline_primitive_symbols"])
     missing = sorted(set(expected_symbols) - set(used_symbols))
@@ -383,20 +379,14 @@ def primitive_conversion_ir_summary(*, root: Path = ROOT) -> dict[str, object]:
     }
     with tempfile.TemporaryDirectory() as tmpdir:
         path = _write_primitive_conversion_gate_source(tmpdir)
-        ir_o0 = compile_file(
-            str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=0
-        )
-        ir_o3 = compile_file(
-            str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=3
-        )
+        ir_o0 = compile_file(str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=0)
+        ir_o3 = compile_file(str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=3)
     for check_name, (function_name, snippet) in expected_snippets.items():
         function_ir = extract_ir_function(ir_o0, function_name)
         passed = snippet in function_ir
         checks[check_name] = passed
         if not passed:
-            errors.append(
-                f"{function_name} O0 IR is missing expected conversion op: {snippet}"
-            )
+            errors.append(f"{function_name} O0 IR is missing expected conversion op: {snippet}")
     try:
         assert_no_inline_primitive_calls(ir_o3, 3)
     except compiler_gate_probe_errors() as exc:

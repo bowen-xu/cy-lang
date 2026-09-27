@@ -68,9 +68,7 @@ class ExpectedPredicateAnalysis:
             )
             if key_expected is None:
                 return None
-            return str(
-                TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type))
-            )
+            return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
         return None
 
     def _pop_dict_key_expected_annotation(
@@ -88,11 +86,7 @@ class ExpectedPredicateAnalysis:
         if key_expr is None:
             return None
         key_value = self._static_expected_binding_value_for_expr(key_expr, env)
-        if (
-            key_value is None
-            or key_value.type_set.is_top
-            or key_value.type_set.is_bottom
-        ):
+        if key_value is None or key_value.type_set.is_top or key_value.type_set.is_bottom:
             return None
         return key_value.type_set.to_storage_type()
 
@@ -110,23 +104,17 @@ class ExpectedPredicateAnalysis:
         keyword_names = tuple(name for name, _ in projected_kwargs)
         if len(set(keyword_names)) != len(keyword_names):
             return None
-        if len(projected_args) > 2 or any(
-            name not in {"key", "default"} for name in keyword_names
-        ):
+        if len(projected_args) > 2 or any(name not in {"key", "default"} for name in keyword_names):
             return None
         supplied_default = len(projected_args) >= 2 or any(
             name == "default" for name in keyword_names
         )
         if not supplied_default:
             return None
-        key_expected = self._pop_dict_key_expected_annotation(
-            projected_args, projected_kwargs, env
-        )
+        key_expected = self._pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
         if key_expected is None:
             return None
-        return str(
-            TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type))
-        )
+        return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
 
     def _str_method_receiver_expected_annotation(
         self, method_name: str, expected: str
@@ -159,9 +147,7 @@ class ExpectedPredicateAnalysis:
         }:
             return "str" if self._expected_accepts_type(expected, "str") else None
         if method_name in {"split", "rsplit", "splitlines"}:
-            element = self._expected_container_element_annotation(
-                expected, {TypeKind.LIST}
-            )
+            element = self._expected_container_element_annotation(expected, {TypeKind.LIST})
             return "str" if element == "str" else None
         if method_name in {"partition", "rpartition"}:
             elements = self._expected_tuple_element_annotations(expected, 3)
@@ -184,9 +170,9 @@ class ExpectedPredicateAnalysis:
         positional_expected: tuple[str | None, ...] | None,
         keyword_expected: dict[str, str | None] | None,
     ) -> bool:
-        return any(
-            expected is not None for expected in positional_expected or ()
-        ) or any(expected is not None for expected in (keyword_expected or {}).values())
+        return any(expected is not None for expected in positional_expected or ()) or any(
+            expected is not None for expected in (keyword_expected or {}).values()
+        )
 
     def _infer_binop_for_statement_with_expected(
         self,
@@ -241,9 +227,7 @@ class ExpectedPredicateAnalysis:
     ) -> tuple[AbstractValue, TypeEnv] | None:
         if not self._expected_accepts_bool(expected):
             return None
-        subject_expected = self._literal_pattern_subject_expected_annotation(
-            expr.literal, env
-        )
+        subject_expected = self._literal_pattern_subject_expected_annotation(expr.literal, env)
         if subject_expected is None:
             return None
         subject, current = self._infer_expr_for_statement_with_expected(
@@ -308,9 +292,7 @@ class ExpectedPredicateAnalysis:
                 reverse = True
         if subject is None:
             return None
-        subject_expected = self._typeof_comparison_subject_expected_annotation(
-            target_expr, env
-        )
+        subject_expected = self._typeof_comparison_subject_expected_annotation(target_expr, env)
         if subject_expected is None:
             return None
         subject_value, current = self._infer_expr_for_statement_with_expected(
@@ -318,9 +300,7 @@ class ExpectedPredicateAnalysis:
         )
         type_value = self._type_of_value(subject_value, current)
         other_value, current = self._infer_expr_for_statement(target_expr, current)
-        left, right = (
-            (other_value, type_value) if reverse else (type_value, other_value)
-        )
+        left, right = (other_value, type_value) if reverse else (type_value, other_value)
         value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
         current = self._apply_binop_effects(
             expr.op,
@@ -370,17 +350,13 @@ class ExpectedPredicateAnalysis:
     ) -> tuple[AbstractValue, TypeEnv] | None:
         if not self._expected_accepts_bool(expected):
             return None
-        subject_expected = self._tuple_pattern_subject_expected_annotation(
-            expr.elements, env
-        )
+        subject_expected = self._tuple_pattern_subject_expected_annotation(expr.elements, env)
         if subject_expected is None:
             return None
         subject, current = self._infer_expr_for_statement_with_expected(
             expr.subject, env, subject_expected
         )
-        current = self._infer_match_pattern_literals_for_statement(
-            expr.elements, current
-        )
+        current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
         return self._tuple_pattern_match_value(subject, expr.elements), current
 
     def _infer_class_pattern_match_for_statement_with_expected(
@@ -397,9 +373,7 @@ class ExpectedPredicateAnalysis:
         subject, current = self._infer_expr_for_statement_with_expected(
             expr.subject, env, subject_expected
         )
-        current = self._infer_match_pattern_literals_for_statement(
-            (expr.pattern,), current
-        )
+        current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
         return self._class_pattern_match_value(
             expr.subject, subject, expr.pattern, current
         ), current

@@ -115,9 +115,7 @@ def llvm_function_ir(ir: str, name: str) -> str:
         header = ir[define_start:line_end]
         if f'@"{name}"' in header or f"@{name}" in header:
             next_define = ir.find("\ndefine ", line_end)
-            return (
-                ir[define_start:] if next_define == -1 else ir[define_start:next_define]
-            )
+            return ir[define_start:] if next_define == -1 else ir[define_start:next_define]
         start = line_end + 1
 
 
@@ -130,9 +128,7 @@ def llvm_ir_has_call(ir: str, return_type: str, name: str) -> bool:
 def llvm_ir_has_invoke(ir: str, return_type: str, name: str) -> bool:
     """判断 IR 是否包含指定异常感知调用。"""
 
-    return (
-        f'invoke {return_type} @"{name}"' in ir or f"invoke {return_type} @{name}" in ir
-    )
+    return f'invoke {return_type} @"{name}"' in ir or f"invoke {return_type} @{name}" in ir
 
 
 def llvm_function_has_no_arg_signature(
@@ -146,8 +142,7 @@ def llvm_function_has_no_arg_signature(
         return False
     header = function_ir.splitlines()[0]
     return (
-        f'define {return_type} @"{name}"()' in header
-        or f"define {return_type} @{name}()" in header
+        f'define {return_type} @"{name}"()' in header or f"define {return_type} @{name}()" in header
     )
 
 

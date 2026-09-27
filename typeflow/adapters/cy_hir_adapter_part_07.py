@@ -90,9 +90,7 @@ class CyHIRAdapterPart07:
                 return ExprStmt(Literal(None))
             return VarDecl(
                 node.name,
-                self.adapt_expr(node.initializer)
-                if node.initializer is not None
-                else None,
+                self.adapt_expr(node.initializer) if node.initializer is not None else None,
                 self.adapt_type(node.type_annotation),
             )
         if isinstance(node, cy.HirFunction):
@@ -106,9 +104,7 @@ class CyHIRAdapterPart07:
         if isinstance(node, cy.HirNonlocal):
             return NonlocalDecl(tuple(node.names))
         if isinstance(node, cy.HirReturn):
-            return Return(
-                self.adapt_expr(node.value) if node.value is not None else None
-            )
+            return Return(self.adapt_expr(node.value) if node.value is not None else None)
         if isinstance(node, cy.HirExprStmt):
             return ExprStmt(self.adapt_expr(node.expr))
         if isinstance(node, cy.HirIf):
@@ -139,9 +135,7 @@ class CyHIRAdapterPart07:
                         as_name,
                         self._adapt_except_binding_annotation(node, index),
                     )
-                    for index, (exc_type, as_name, body) in enumerate(
-                        node.except_clauses
-                    )
+                    for index, (exc_type, as_name, body) in enumerate(node.except_clauses)
                 ],
                 finally_body=self.adapt_stmts(node.finally_body),
             )
@@ -176,8 +170,7 @@ class CyHIRAdapterPart07:
             return MatchCase(
                 self.adapt_stmts(case.body),
                 tuple_pattern=tuple(
-                    self._adapt_match_pattern(element)
-                    for element in case.pattern_elements
+                    self._adapt_match_pattern(element) for element in case.pattern_elements
                 ),
                 guard=guard,
                 bind_name=case.bind_name,
@@ -189,9 +182,7 @@ class CyHIRAdapterPart07:
                 guard=guard,
             )
         if case.kind == "wildcard":
-            return MatchCase(
-                self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name
-            )
+            return MatchCase(self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name)
         raise UnsupportedHIRNode(case)
 
     def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None:
@@ -233,8 +224,7 @@ class CyHIRAdapterPart07:
             return MatchPattern(
                 "tuple",
                 elements=tuple(
-                    self._adapt_match_pattern(element)
-                    for element in case.pattern_elements
+                    self._adapt_match_pattern(element) for element in case.pattern_elements
                 ),
                 bind_name=case.bind_name,
             )
@@ -247,8 +237,7 @@ class CyHIRAdapterPart07:
                 "class",
                 type_name=self.adapt_type(case.pattern_type),
                 elements=tuple(
-                    self._adapt_match_pattern(element)
-                    for element in case.pattern_elements
+                    self._adapt_match_pattern(element) for element in case.pattern_elements
                 ),
                 fields=tuple(
                     (field.field_name, self._adapt_match_pattern(field))
@@ -261,9 +250,7 @@ class CyHIRAdapterPart07:
 
     def adapt_stmts(self, nodes: list[object]) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_stmts 操作。"""
-        local_functions = frozenset(
-            node.name for node in nodes if isinstance(node, cy.HirFunction)
-        )
+        local_functions = frozenset(node.name for node in nodes if isinstance(node, cy.HirFunction))
         self._local_function_scopes.append(local_functions)
         self._push_alias_scope(nodes)
         try:

@@ -92,9 +92,7 @@ class NumericComparisons:
             return self._raw_const_equality_key(runtime_const)
         return self._raw_const_equality_key(value.const_value)
 
-    def _static_abstract_value_equality_keys(
-        self, values: tuple[AbstractValue, ...]
-    ) -> object:
+    def _static_abstract_value_equality_keys(self, values: tuple[AbstractValue, ...]) -> object:
         keys = tuple(self._static_equality_key(value, None) for value in values)
         if any(key is UNKNOWN_CONST for key in keys):
             return UNKNOWN_CONST
@@ -120,9 +118,9 @@ class NumericComparisons:
 
     def _const_value_fits_type(self, value: object, typ: TypeKey) -> bool:
         if typ in INTEGER_PRIMITIVES:
-            return self._is_static_int_const(
-                value
-            ) and self._integer_literal_fits_primitive(value, typ)
+            return self._is_static_int_const(value) and self._integer_literal_fits_primitive(
+                value, typ
+            )
         if typ in FLOAT_PRIMITIVES:
             return self._is_static_numeric_const(value)
         if typ == parse_type("bool"):
@@ -131,9 +129,7 @@ class NumericComparisons:
             return isinstance(value, str)
         return True
 
-    def _binop_result_type(
-        self, op: str, left_type: TypeKey, right_type: TypeKey
-    ) -> str | None:
+    def _binop_result_type(self, op: str, left_type: TypeKey, right_type: TypeKey) -> str | None:
         int64 = parse_type("int64")
         string = parse_type("str")
         if op in {"+", "-", "*", "/", "//", "%", "**"}:
@@ -182,20 +178,13 @@ class NumericComparisons:
             return "bool"
         return None
 
-    def _types_support_comparison(
-        self, op: str, left_type: TypeKey, right_type: TypeKey
-    ) -> bool:
+    def _types_support_comparison(self, op: str, left_type: TypeKey, right_type: TypeKey) -> bool:
         if op in {"==", "!="}:
-            if (
-                left_type.kind == TypeKind.TYPE_OBJECT
-                and right_type.kind == TypeKind.TYPE_OBJECT
-            ):
+            if left_type.kind == TypeKind.TYPE_OBJECT and right_type.kind == TypeKind.TYPE_OBJECT:
                 return True
             if left_type == right_type:
                 return True
-            return left_type == parse_type("NoneType") or right_type == parse_type(
-                "NoneType"
-            )
+            return left_type == parse_type("NoneType") or right_type == parse_type("NoneType")
         if left_type.kind == TypeKind.TUPLE or right_type.kind == TypeKind.TUPLE:
             if left_type.kind != TypeKind.TUPLE or right_type.kind != TypeKind.TUPLE:
                 return False
@@ -212,9 +201,7 @@ class NumericComparisons:
         }
         if left_type == right_type and left_type in ordered_primitives:
             return True
-        return self._primitive_is_numeric(left_type) and self._primitive_is_numeric(
-            right_type
-        )
+        return self._primitive_is_numeric(left_type) and self._primitive_is_numeric(right_type)
 
     def _primitive_is_numeric(self, typ: TypeKey) -> bool:
         return typ in INTEGER_LIKE_PRIMITIVES or typ in FLOAT_PRIMITIVES
@@ -227,23 +214,18 @@ class NumericComparisons:
         if left_type in FLOAT_PRIMITIVES or right_type in FLOAT_PRIMITIVES:
             if op not in {"+", "-", "*", "/", "//", "**"}:
                 return None
-            if not self._primitive_is_numeric(
-                left_type
-            ) or not self._primitive_is_numeric(right_type):
+            if not self._primitive_is_numeric(left_type) or not self._primitive_is_numeric(
+                right_type
+            ):
                 return None
             return self._promote_float_primitive(left_type, right_type)
-        if (
-            left_type in INTEGER_LIKE_PRIMITIVES
-            and right_type in INTEGER_LIKE_PRIMITIVES
-        ):
+        if left_type in INTEGER_LIKE_PRIMITIVES and right_type in INTEGER_LIKE_PRIMITIVES:
             if op == "/":
                 return "float64"
             return self._promote_integer_primitive(left_type, right_type)
         return None
 
-    def _modulo_result_type(
-        self, left_type: TypeKey, right_type: TypeKey
-    ) -> str | None:
+    def _modulo_result_type(self, left_type: TypeKey, right_type: TypeKey) -> str | None:
         if left_type not in INTEGER_PRIMITIVES or right_type not in INTEGER_PRIMITIVES:
             return None
         left_signed, left_bits = self._integer_primitive_shape(left_type)
@@ -258,9 +240,7 @@ class NumericComparisons:
             return "float64"
         return "float32"
 
-    def _promote_integer_primitive(
-        self, left_type: TypeKey, right_type: TypeKey
-    ) -> str:
+    def _promote_integer_primitive(self, left_type: TypeKey, right_type: TypeKey) -> str:
         if left_type == BOOL_PRIMITIVE and right_type == BOOL_PRIMITIVE:
             return "int8"
         if left_type == BOOL_PRIMITIVE:
@@ -336,9 +316,7 @@ class NumericComparisons:
         return value.type_set == TypeSet.of("NoneType") and value.const_value is None
 
     def _value_is_bool_storage(self, value: AbstractValue) -> bool:
-        return not value.type_set.is_top and self._type_set_assignable_to(
-            value.type_set, "bool"
-        )
+        return not value.type_set.is_top and self._type_set_assignable_to(value.type_set, "bool")
 
     def _list_sort_key_reverse_args(
         self,
@@ -381,9 +359,7 @@ class NumericComparisons:
         if value.type_set.is_top:
             return
         invalid = [
-            member
-            for member in value.type_set.members
-            if not self._primitive_is_numeric(member)
+            member for member in value.type_set.members if not self._primitive_is_numeric(member)
         ]
         if invalid:
             raise TypeFlowError(
@@ -393,9 +369,7 @@ class NumericComparisons:
     def _infer_class_bool_overload(
         self, value: AbstractValue, value_type: TypeKey
     ) -> AbstractValue | None:
-        receiver = value.with_type_set(
-            TypeSet.of(value_type), origin="bool-like receiver"
-        )
+        receiver = value.with_type_set(TypeSet.of(value_type), origin="bool-like receiver")
         result = AbstractValue.bottom()
         matched = False
         for class_def in self._dispatch_classes_for_type(value_type):

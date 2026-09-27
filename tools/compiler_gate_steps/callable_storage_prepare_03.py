@@ -20,10 +20,7 @@ def run(state: object) -> object:
         "slot_key: VrefInterfaceSlotKey | None = None" in state.vref_abi_source
         and "abi_identity_hash(repr(slot_key))" in state.vref_abi_source
         and ('"{prefix}_{actual}_as_{owner}_{method}{slot}"' in state.vref_abi_source)
-        and (
-            '"{prefix}_{actual}_as_{owner}_{source}_{method}{slot}"'
-            in state.vref_abi_source
-        )
+        and ('"{prefix}_{actual}_as_{owner}_{source}_{method}{slot}"' in state.vref_abi_source)
         and ("def _vref_symbol_slot_key(" in state.vref_wrappers_source)
         and (
             "matching_slots = ["
@@ -39,9 +36,7 @@ def run(state: object) -> object:
         )
         and (
             "slot_key=self._vref_symbol_slot_key(interface_method)"
-            in state.method_source(
-                state.vref_wrappers_source, "_vref_unimplemented_stub"
-            )
+            in state.method_source(state.vref_wrappers_source, "_vref_unimplemented_stub")
         )
     )
     owner_resolution_source = state.method_source(
@@ -57,29 +52,23 @@ def run(state: object) -> object:
         "_parameter_types_match",
     )
     state.method_dispatch_declared_type_resolved_type_fallback = (
-        "self._parameter_types_match(member_params, method_params)"
-        in owner_resolution_source
+        "self._parameter_types_match(member_params, method_params)" in owner_resolution_source
         and "param.type_annotation" in owner_param_source
         and "semantic_types_equal(" in owner_param_match_source
         and "self._canonical_type(left_type)" in owner_param_match_source
         and "self._canonical_type(right_type)" in owner_param_match_source
         and (
             "method.params[0].type_annotation"
-            in state.method_source(
-                state.mir_sequence_loops_source, "_mangle_method_name"
-            )
+            in state.method_source(state.mir_sequence_loops_source, "_mangle_method_name")
         )
     )
     state.runtime_vref_target_scanner_resolved_member_type_fallback = (
         "member.type_annotation or (member).resolved_type"
-        in state.method_source(
-            state.mir_functions_source, "_collect_runtime_vref_target_names"
-        )
+        in state.method_source(state.mir_functions_source, "_collect_runtime_vref_target_names")
     )
     state.type_object_static_param_resolved_type_fallback = (
         "def _param_declared_type(" in state.mir_variants_source
-        and "return param.type_annotation or param.resolved_type"
-        in state.mir_variants_source
+        and "return param.type_annotation or param.resolved_type" in state.mir_variants_source
         and (
             "_param_declared_type(required)"
             in state.method_source(
@@ -102,9 +91,7 @@ def run(state: object) -> object:
         )
         and (
             "_param_declared_type(param)"
-            in state.method_source(
-                state.mir_variants_source, "_emit_type_object_static_table_call"
-            )
+            in state.method_source(state.mir_variants_source, "_emit_type_object_static_table_call")
         )
         and (
             "_param_declared_type(param)"
@@ -130,8 +117,7 @@ def run(state: object) -> object:
     )
     state.type_object_constructor_param_resolved_type_fallback = (
         "def _param_declared_type(" in state.mir_variants_source
-        and "return param.type_annotation or param.resolved_type"
-        in state.mir_variants_source
+        and "return param.type_annotation or param.resolved_type" in state.mir_variants_source
         and (
             "_param_declared_type(params[param_index])"
             in state.method_source(
@@ -156,8 +142,7 @@ def run(state: object) -> object:
     )
     state.function_param_entry_resolved_type_fallback = (
         "def _param_declared_type(" in state.function_params_source
-        and "return param.type_annotation or param.resolved_type"
-        in state.function_params_source
+        and "return param.type_annotation or param.resolved_type" in state.function_params_source
         and state.function_params_source.count("_param_declared_type(param)") >= 2
         and (
             "_param_declared_type(param)"
@@ -172,11 +157,9 @@ def run(state: object) -> object:
     )
     state.vref_method_matching_resolved_type_fallback = (
         "def _vref_param_declared_type(" in state.mir_functions_source
-        and "return param.type_annotation or (param).resolved_type"
-        in state.mir_functions_source
+        and "return param.type_annotation or (param).resolved_type" in state.mir_functions_source
         and "def _vref_param_declared_type(" in state.vref_wrappers_source
-        and "return vref_parameter_declared_type(parameter)"
-        in state.vref_wrappers_source
+        and "return vref_parameter_declared_type(parameter)" in state.vref_wrappers_source
         and state.mir_functions_source.count("_vref_param_declared_type(") >= 4
         and state.vref_wrappers_source.count("_vref_param_declared_type(") >= 4
         and "vref_parameter_declared_type" in state.vref_wrappers_source
@@ -235,9 +218,7 @@ def run(state: object) -> object:
                     and "**self._clean_callable_context_from_var_map()" not in block
                     and ("**clean_context" not in block)
                 ):
-                    missing = [
-                        name for name in required_context_names if name not in block
-                    ]
+                    missing = [name for name in required_context_names if name not in block]
                     if missing:
                         omissions.append(
                             {
@@ -249,12 +230,8 @@ def run(state: object) -> object:
                 index = end or index + len(call_name)
         return omissions
 
-    state.exception_scanner_clean_context_omissions = (
-        exception_scanner_clean_context_omissions
-    )
-    state.lower_try_source = state.method_source(
-        state.mir_exceptions_source, "_lower_try"
-    )
+    state.exception_scanner_clean_context_omissions = exception_scanner_clean_context_omissions
+    state.lower_try_source = state.method_source(state.mir_exceptions_source, "_lower_try")
     state.try_finally_body_can_throw_source = state.method_source(
         state.mir_exceptions_source, "_try_finally_body_can_throw_user_exception"
     )
@@ -302,8 +279,7 @@ def run(state: object) -> object:
     state.variant_family_core_helper_raw_checks = {
         "cyc/mir/type_helpers.py": "HirUnionType"
         in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text()
-        or "normalize_variant_type"
-        in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text(),
+        or "normalize_variant_type" in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text(),
         "cyc/mir/exceptions.py": "isinstance(typ, HirVariantType)"
         in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py"),
         "cyc/codegen/vref_wrappers.py": "(HirUnionType, HirVariantType)"

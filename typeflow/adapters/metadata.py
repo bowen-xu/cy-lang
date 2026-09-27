@@ -5,9 +5,7 @@ from __future__ import annotations
 __all__: list[str] = ["optional_attribute"]
 
 
-def optional_attribute(
-    node: object, name: str, default: object | None = None
-) -> object | None:
+def optional_attribute(node: object, name: str, default: object | None = None) -> object | None:
     """读取外部 HIR 的可选字段。
 
     Args:

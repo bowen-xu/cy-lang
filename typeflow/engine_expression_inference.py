@@ -53,9 +53,7 @@ from typeflow.model import (
 class ExpressionInference:
     """推导语句上下文中的表达式、raise 和调用参数。"""
 
-    def _infer_expr_for_statement(
-        self, expr: Expr, env: TypeEnv
-    ) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
         if not env.reachable:
             return AbstractValue.bottom(), env
         if isinstance(expr, ConditionalExpr):
@@ -70,15 +68,13 @@ class ExpressionInference:
                 expr.kwarg_unpacks,
                 env,
             )
-            args, arg_exprs, kwargs, kwarg_exprs, current = (
-                self._infer_call_parts_for_statement(
-                    expr.args,
-                    expr.kwargs,
-                    expr.kwarg_unpacks,
-                    env,
-                    positional_expected=positional_expected,
-                    keyword_expected=keyword_expected,
-                )
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                env,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
             )
             value = self._infer_call_named(
                 expr.name,
@@ -91,9 +87,7 @@ class ExpressionInference:
             )
             if self._next_call_is_definitely_exhausted(expr, args, kwargs):
                 return value, TypeEnv.unreachable()
-            current = self._advance_static_next_iterator(
-                expr, current, arg_exprs, kwarg_exprs
-            )
+            current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
             current = self._advance_alloc_generations_for_call(
                 expr.name, args, current, call_site=f"call:{id(expr)}"
             )
@@ -109,23 +103,19 @@ class ExpressionInference:
         if isinstance(expr, MethodCall):
             current = env
             receiver, current = self._infer_expr_for_statement(expr.receiver, current)
-            call_receiver = self._method_call_surface_receiver(
-                receiver, current, expr.method_name
-            )
+            call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
             positional_expected, keyword_expected = self._method_expected_annotations(
                 expr,
                 call_receiver,
                 current,
             )
-            args, arg_exprs, kwargs, kwarg_exprs, current = (
-                self._infer_call_parts_for_statement(
-                    expr.args,
-                    expr.kwargs,
-                    expr.kwarg_unpacks,
-                    current,
-                    positional_expected=positional_expected,
-                    keyword_expected=keyword_expected,
-                )
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
             )
             if receiver.type_set.is_top:
                 value = AbstractValue.unknown(origin=f"method {expr.method_name}")
@@ -174,20 +164,14 @@ class ExpressionInference:
             current = env
             element_values: list[AbstractValue] = []
             for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(
-                    element, current
-                )
+                element_value, current = self._infer_expr_for_statement(element, current)
                 element_values.append(element_value)
-            return self._list_literal_from_values(
-                expr, element_values, env=current
-            ), current
+            return self._list_literal_from_values(expr, element_values, env=current), current
         if isinstance(expr, ArrayLiteral):
             current = env
             element_values: list[AbstractValue] = []
             for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(
-                    element, current
-                )
+                element_value, current = self._infer_expr_for_statement(element, current)
                 element_values.append(element_value)
             return self._array_literal_from_values(
                 expr, tuple(element_values), env=current
@@ -196,20 +180,14 @@ class ExpressionInference:
             current = env
             element_values: list[AbstractValue] = []
             for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(
-                    element, current
-                )
+                element_value, current = self._infer_expr_for_statement(element, current)
                 element_values.append(element_value)
-            return self._set_literal_from_values(
-                expr, element_values, env=current
-            ), current
+            return self._set_literal_from_values(expr, element_values, env=current), current
         if isinstance(expr, TupleLiteral):
             current = env
             element_values: list[AbstractValue] = []
             for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(
-                    element, current
-                )
+                element_value, current = self._infer_expr_for_statement(element, current)
                 element_values.append(element_value)
             return self._tuple_literal_from_values(element_values, env=current), current
         if isinstance(expr, DictLiteral):
@@ -217,9 +195,7 @@ class ExpressionInference:
             entries: list[tuple[AbstractValue, AbstractValue]] = []
             for key_expr, value_expr in expr.entries:
                 key_value, current = self._infer_expr_for_statement(key_expr, current)
-                item_value, current = self._infer_expr_for_statement(
-                    value_expr, current
-                )
+                item_value, current = self._infer_expr_for_statement(value_expr, current)
                 entries.append((key_value, item_value))
             return self._dict_literal_from_values(expr, entries, env=current), current
         if isinstance(expr, BinOp):
@@ -229,9 +205,7 @@ class ExpressionInference:
             right = self._read_cref_value(right, current)
             if expr.op in {"in", "not in"}:
                 right = self._read_ref_like_value(right, current)
-            value = self._infer_binop(
-                expr.op, left, right, site_key=f"binop:{id(expr)}"
-            )
+            value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
             current = self._apply_binop_effects(
                 expr.op,
                 expr.left,
@@ -272,9 +246,7 @@ class ExpressionInference:
             current = self._apply_sequence_getitem_effects(
                 expr.receiver, receiver, expr.index, index, current
             )
-            return self._reject_deallocated_region_value(
-                value, current, "index access"
-            ), current
+            return self._reject_deallocated_region_value(value, current, "index access"), current
         if isinstance(expr, SliceExpr):
             current = env
             for part_name, part in (
@@ -288,9 +260,7 @@ class ExpressionInference:
                 self._check_int_index(value, f"slice {part_name}")
             return AbstractValue.of_type(
                 "slice",
-                const_value=expr
-                if self._slice_has_constant_bounds(expr)
-                else UNKNOWN_CONST,
+                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
                 origin="slice",
             ), current
         if isinstance(expr, Deref):
@@ -302,9 +272,7 @@ class ExpressionInference:
                 receiver, current, receiver_name, lvalue_owner = (
                     self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
                 )
-                index, current = self._infer_expr_for_statement(
-                    expr.target.index, current
-                )
+                index, current = self._infer_expr_for_statement(expr.target.index, current)
                 value = self._infer_index_ref_of_with_lvalue(
                     expr,
                     receiver,
@@ -329,9 +297,7 @@ class ExpressionInference:
             if expr.kind in {"ref", "cref", "vref"}:
                 value, current = self._infer_expr_for_statement(expr.target, env)
                 return self._infer_rvalue_ref_of_with_value(expr, value), current
-            raise TypeFlowError(
-                "reference target must be a name, field, or index lvalue"
-            )
+            raise TypeFlowError("reference target must be a name, field, or index lvalue")
         if isinstance(expr, TypeOf):
             value, current = self._infer_expr_for_statement(expr.expr, env)
             return self._type_of_value(value, current), current
@@ -356,15 +322,11 @@ class ExpressionInference:
             return self._literal_pattern_match_value(subject, literal), current
         if isinstance(expr, TuplePatternMatch):
             value, current = self._infer_expr_for_statement(expr.subject, env)
-            current = self._infer_match_pattern_literals_for_statement(
-                expr.elements, current
-            )
+            current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
             return self._tuple_pattern_match_value(value, expr.elements), current
         if isinstance(expr, ClassPatternMatch):
             value, current = self._infer_expr_for_statement(expr.subject, env)
-            current = self._infer_match_pattern_literals_for_statement(
-                (expr.pattern,), current
-            )
+            current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
             return self._class_pattern_match_value(
                 expr.subject, value, expr.pattern, current
             ), current
@@ -384,9 +346,7 @@ class ExpressionInference:
         _, env = self._infer_expr_for_statement(expr, env)
         return env
 
-    def _infer_call_args(
-        self, arg_exprs: tuple[Expr, ...], env: TypeEnv
-    ) -> list[AbstractValue]:
+    def _infer_call_args(self, arg_exprs: tuple[Expr, ...], env: TypeEnv) -> list[AbstractValue]:
         args: list[AbstractValue] = []
         for arg_expr in arg_exprs:
             if isinstance(arg_expr, StarArg):
@@ -406,9 +366,7 @@ class ExpressionInference:
                 value = self.infer_expr(source_expr, env)
                 expanded = self._expand_star_arg(value)
                 args.extend(expanded)
-                expanded_exprs.extend(
-                    self._star_arg_source_exprs(source_expr, len(expanded))
-                )
+                expanded_exprs.extend(self._star_arg_source_exprs(source_expr, len(expanded)))
             else:
                 args.append(self.infer_expr(arg_expr, env))
                 expanded_exprs.append(arg_expr)
@@ -440,9 +398,7 @@ class ExpressionInference:
                 env,
             )
         if is_potential_lvalue_expression(arg_expr):
-            value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(
-                arg_expr, env
-            )
+            value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(arg_expr, env)
             stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return [value], [stable_expr or arg_expr], env
         value, env = (

@@ -28,9 +28,7 @@ def _stage_evidence_is_green(evidence: dict[str, object]) -> bool:
     )
 
 
-def _matrix_category_passed(
-    evidence: dict[str, object], *categories: str
-) -> dict[str, object]:
+def _matrix_category_passed(evidence: dict[str, object], *categories: str) -> dict[str, object]:
     matrix = evidence.get("completion_matrix")
     if not isinstance(matrix, dict):
         return {
@@ -39,8 +37,7 @@ def _matrix_category_passed(
             "categories_passed": False,
         }
     category_status = {
-        category: bool((matrix.get(category) or {}).get("passed"))
-        for category in categories
+        category: bool((matrix.get(category) or {}).get("passed")) for category in categories
     }
     return {
         "matrix_present": True,
@@ -66,19 +63,13 @@ def _blocker_stage_evidence(
             "check_count": track_evidence.get("check_count", 0),
         }
     if blocker_id == "legacy_storage_diagnostic_boundaries":
-        cy_totals = ((exception_summary or {}).get("cy_sources") or {}).get(
-            "totals"
-        ) or {}
-        adapter_inventory = (exception_summary or {}).get(
-            "legacy_callable_adapter_inventory"
-        ) or {}
+        cy_totals = ((exception_summary or {}).get("cy_sources") or {}).get("totals") or {}
+        adapter_inventory = (exception_summary or {}).get("legacy_callable_adapter_inventory") or {}
         boundary_policy = (exception_summary or {}).get(
             "legacy_exception_abi_boundary_policy"
         ) or {}
         return {
-            "legacy_callable_storage_targets": cy_totals.get(
-                "legacy_callable_storage_targets"
-            ),
+            "legacy_callable_storage_targets": cy_totals.get("legacy_callable_storage_targets"),
             "legacy_callable_adapter_inventory_total": adapter_inventory.get("total"),
             "allowed_legacy_boundary_reasons": boundary_policy.get("allowed_reasons"),
             "diagnostic_inventory_clean": (
@@ -102,9 +93,7 @@ def _blocker_stage_evidence(
             "local_alias_lifetime",
             "function_level_enforcement",
         )
-        result["missing_patterns_empty"] = (
-            track_evidence.get("missing_patterns_empty") is True
-        )
+        result["missing_patterns_empty"] = track_evidence.get("missing_patterns_empty") is True
         return result
     if blocker_id == "complete_destructor_exception_policy":
         return _matrix_category_passed(
@@ -222,9 +211,7 @@ def build_remaining_track_evidence(
     callable_evidence = callable_storage_stage_evidence(callable_summary)
     destructor_evidence = destructor_policy_stage_evidence(destructor_summary)
     external_evidence = external_lifecycle_stage_evidence(external_lifecycle_summary)
-    external_evidence["external_lifecycle_gate_present"] = (
-        "external_lifecycle" in result_by_name
-    )
+    external_evidence["external_lifecycle_gate_present"] = "external_lifecycle" in result_by_name
     external_evidence["external_lifecycle_gate_passed"] = command_passed.get(
         "external_lifecycle", False
     )
@@ -281,9 +268,7 @@ def build_remaining_track_evidence(
                 track_evidence=spec["evidence"],
                 exception_summary=exception_summary,
             )
-            blocker_detail["status"] = _blocker_status(
-                blocker_detail["id"], blocker_evidence
-            )
+            blocker_detail["status"] = _blocker_status(blocker_detail["id"], blocker_evidence)
             blocker_detail["stage_evidence"] = _blocker_stage_evidence_label(
                 blocker_id=blocker_detail["id"],
                 track_evidence=spec["evidence"],
@@ -291,9 +276,7 @@ def build_remaining_track_evidence(
             )
             blocker_detail["evidence"] = blocker_evidence
             completion_blocker_details.append(blocker_detail)
-        completion_blockers = [
-            blocker["description"] for blocker in completion_blocker_details
-        ]
+        completion_blockers = [blocker["description"] for blocker in completion_blocker_details]
         open_completion_blockers = [
             blocker["description"]
             for blocker in completion_blocker_details

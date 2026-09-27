@@ -67,38 +67,23 @@ class DictIndexValues:
                     else self._dynamic_slice_result_type(receiver, typ)
                 )
                 if sliced is None:
-                    sequence_value = self._infer_sequence_getitem(
-                        receiver, typ, index, env
-                    )
+                    sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
                     if sequence_value is None:
                         invalid.append(typ)
                     else:
-                        result = result.join(
-                            sequence_value, max_members=self.max_variant_members
-                        )
+                        result = result.join(sequence_value, max_members=self.max_variant_members)
                 else:
                     slice_value = (
-                        self._slice_access_value(
-                            expr, typ, receiver, slice_expr, sliced
-                        )
+                        self._slice_access_value(expr, typ, receiver, slice_expr, sliced)
                         if slice_expr is not None
-                        else self._dynamic_slice_access_value(
-                            expr, typ, receiver, sliced
-                        )
+                        else self._dynamic_slice_access_value(expr, typ, receiver, sliced)
                     )
-                    result = result.join(
-                        slice_value, max_members=self.max_variant_members
-                    )
+                    result = result.join(slice_value, max_members=self.max_variant_members)
                 if index_only_slice:
                     continue
-            if (
-                typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
-                and typ.args
-            ):
+            if typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and typ.args:
                 inner = self._read_ref_like_value(
-                    receiver.with_type_set(
-                        TypeSet.of(typ), origin="index ref-like receiver"
-                    )
+                    receiver.with_type_set(TypeSet.of(typ), origin="index ref-like receiver")
                 )
                 if self._value_may_support_index_access(inner):
                     result = result.join(
@@ -113,10 +98,7 @@ class DictIndexValues:
                             object_ids=receiver.contained_object_ids,
                             local_ref_targets=(
                                 receiver.local_ref_targets
-                                if any(
-                                    self._is_ref_like_type(member)
-                                    for member in storage_members
-                                )
+                                if any(self._is_ref_like_type(member) for member in storage_members)
                                 else frozenset()
                             ),
                             origin="index",
@@ -124,8 +106,7 @@ class DictIndexValues:
                         max_members=self.max_variant_members,
                     )
             elif (
-                typ.kind
-                in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY}
+                typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY}
                 and typ.args
             ):
                 precise = (
@@ -144,9 +125,7 @@ class DictIndexValues:
                     ) or str(typ.args[0])
                     result = result.join(
                         AbstractValue.from_type_set(
-                            TypeSet.from_iterable(
-                                type_members_from_storage_type(element_type)
-                            ),
+                            TypeSet.from_iterable(type_members_from_storage_type(element_type)),
                             object_ids=receiver.contained_object_ids,
                             local_ref_targets=receiver.local_ref_targets,
                             origin="index",
@@ -202,9 +181,7 @@ class DictIndexValues:
                         max_members=self.max_variant_members,
                     )
             elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(
-                    receiver, typ
-                )
+                key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
                 key_type = str(key_type_key)
                 value_type = str(value_type_key)
                 if not self._type_set_assignable_to(index.type_set, key_type):
@@ -220,9 +197,7 @@ class DictIndexValues:
                     )
                 else:
                     result = result.join(
-                        self._dict_possible_read_value(
-                            receiver, value_type, "index", index
-                        ),
+                        self._dict_possible_read_value(receiver, value_type, "index", index),
                         max_members=self.max_variant_members,
                     )
             else:
@@ -230,9 +205,7 @@ class DictIndexValues:
                 if sequence_value is None:
                     invalid.append(typ)
                 else:
-                    result = result.join(
-                        sequence_value, max_members=self.max_variant_members
-                    )
+                    result = result.join(sequence_value, max_members=self.max_variant_members)
         if invalid:
             raise TypeFlowError(
                 f"index access is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
@@ -245,10 +218,7 @@ class DictIndexValues:
             return True
         if value.type_set.is_bottom:
             return False
-        return any(
-            self._type_may_support_index_access(member)
-            for member in value.type_set.members
-        )
+        return any(self._type_may_support_index_access(member) for member in value.type_set.members)
 
     def _type_may_support_index_access(self, typ: TypeKey) -> bool:
         if self._is_ref_like_type(typ):
@@ -270,9 +240,7 @@ class DictIndexValues:
             for class_def in self._dispatch_classes_for_type(typ)
         )
 
-    def _index_slice_expr(
-        self, expr: IndexAccess, index: AbstractValue
-    ) -> SliceExpr | None:
+    def _index_slice_expr(self, expr: IndexAccess, index: AbstractValue) -> SliceExpr | None:
         if isinstance(expr.index, SliceExpr):
             return expr.index
         if isinstance(index.const_value, SliceExpr):
@@ -324,9 +292,7 @@ class DictIndexValues:
                     and marker_static_key != index.const_value
                 ):
                     continue
-                if not self._type_sets_may_overlap(
-                    dynamic_dict_key_type_set(key), index_type
-                ):
+                if not self._type_sets_may_overlap(dynamic_dict_key_type_set(key), index_type):
                     continue
                 if is_dynamic_dict_remove_key_marker(key):
                     if state is True or state is None:
@@ -368,9 +334,7 @@ class DictIndexValues:
                 return False
         return True
 
-    def _static_dict_entry_key_may_match(
-        self, key: object, key_value: AbstractValue
-    ) -> bool:
+    def _static_dict_entry_key_may_match(self, key: object, key_value: AbstractValue) -> bool:
         if key_value.const_value is not UNKNOWN_CONST:
             if not is_static_dict_key(key_value.const_value):
                 return False
@@ -414,9 +378,7 @@ class DictIndexValues:
                 possible = possible.join(value, max_members=self.max_variant_members)
         if possible.type_set.is_bottom:
             return entries
-        marker_value = possible.with_type_set(
-            possible.type_set, origin="dict dynamic remove value"
-        )
+        marker_value = possible.with_type_set(possible.type_set, origin="dict dynamic remove value")
         return normalize_static_dict_entries(
             (*entries, (dynamic_dict_remove_key_marker(key_value), marker_value))
         )
@@ -440,9 +402,7 @@ class DictIndexValues:
             for key, value in entries:
                 if not self._static_dict_entry_key_may_match(key, key_value):
                     continue
-                if key_value.const_value is UNKNOWN_CONST or is_dynamic_dict_key_marker(
-                    key
-                ):
+                if key_value.const_value is UNKNOWN_CONST or is_dynamic_dict_key_marker(key):
                     value = replace(value, const_value=UNKNOWN_CONST)
                 latest_by_key[key] = value
         else:
@@ -467,10 +427,8 @@ class DictIndexValues:
             if is_dynamic_dict_key_marker(key):
                 return AbstractValue.from_type_set(
                     TypeSet.from_iterable(type_members_from_storage_type(result_type)),
-                    local_ref_targets=receiver.local_ref_targets
-                    | value.local_ref_targets,
-                    contained_object_ids=receiver.contained_object_ids
-                    | value.contained_object_ids,
+                    local_ref_targets=receiver.local_ref_targets | value.local_ref_targets,
+                    contained_object_ids=receiver.contained_object_ids | value.contained_object_ids,
                     origin="dict.popitem",
                 )
             key_value = AbstractValue.of_type(

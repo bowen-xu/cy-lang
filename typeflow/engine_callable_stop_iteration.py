@@ -27,16 +27,12 @@ class CallableStopIteration:
     ) -> bool:
         current = env or TypeEnv()
         try:
-            receiver_value, current = self._infer_expr_for_statement(
-                expr.receiver, current
-            )
-            args, arg_exprs, kwargs, kwarg_exprs, current = (
-                self._infer_call_parts_for_statement(
-                    expr.args,
-                    expr.kwargs,
-                    expr.kwarg_unpacks,
-                    current,
-                )
+            receiver_value, current = self._infer_expr_for_statement(expr.receiver, current)
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
             )
         except TypeFlowError:
             return env is None
@@ -101,13 +97,11 @@ class CallableStopIteration:
                     )
                     if member_builtin is not None:
                         saw_applicable = True
-                        member_builtin_arg_exprs = (
-                            self._normalize_builtin_method_expr_kwargs(
-                                expr.method_name,
-                                member_receiver,
-                                tuple(arg_exprs),
-                                kwarg_exprs,
-                            )
+                        member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                            expr.method_name,
+                            member_receiver,
+                            tuple(arg_exprs),
+                            kwarg_exprs,
                         )
                         if self._builtin_readonly_method_may_raise_stop_iteration(
                             expr.method_name,
@@ -139,29 +133,21 @@ class CallableStopIteration:
                             method, typ, method_owner
                         )
                         if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(
-                                method.params, args, kwargs, current
-                            )
+                            ordered = self._complete_call_args(method.params, args, kwargs, current)
                             ordered_exprs = self._complete_call_exprs(
                                 method.params, tuple(arg_exprs), kwarg_exprs
                             )
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            for (
-                                narrowed_args
-                            ) in self._function_call_narrowed_candidates(
+                            for narrowed_args in self._function_call_narrowed_candidates(
                                 method, ordered, ordered_exprs, current
                             ):
                                 saw_applicable = True
-                                specialized = self._specialize_function(
-                                    method, narrowed_args
-                                )
+                                specialized = self._specialize_function(method, narrowed_args)
                                 if self._function_may_raise_stop_iteration(specialized):
                                     return True
                             continue
-                        ordered = self._complete_call_args(
-                            method.params[1:], args, kwargs, current
-                        )
+                        ordered = self._complete_call_args(method.params[1:], args, kwargs, current)
                         ordered_exprs = self._complete_call_exprs(
                             method.params[1:], tuple(arg_exprs), kwarg_exprs
                         )
@@ -205,9 +191,7 @@ class CallableStopIteration:
                 method_name, receiver_value, args, kwargs
             )
             if builtin_args is not None:
-                builtin = self._infer_builtin_method(
-                    method_name, receiver_value, builtin_args
-                )
+                builtin = self._infer_builtin_method(method_name, receiver_value, builtin_args)
                 if builtin is not None:
                     builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
                         method_name,
@@ -232,18 +216,14 @@ class CallableStopIteration:
                 continue
             target = typ.args[0]
             for class_def in self._type_object_dispatch_classes_for_target(target):
-                for method_owner, methods in self._lookup_method_layers(
-                    class_def, method_name
-                ):
+                for method_owner, methods in self._lookup_method_layers(class_def, method_name):
                     for method in methods:
                         method = self._substitute_method_for_receiver_type(
                             method, target, method_owner
                         )
                         if self._method_expects_receiver(method):
                             continue
-                        ordered = self._complete_call_args(
-                            method.params, args, kwargs, current
-                        )
+                        ordered = self._complete_call_args(method.params, args, kwargs, current)
                         ordered_exprs = self._complete_call_exprs(
                             method.params, positional_exprs, kwarg_exprs
                         )
@@ -253,28 +233,20 @@ class CallableStopIteration:
                             method, ordered, ordered_exprs, current
                         ):
                             saw_applicable = True
-                            specialized = self._specialize_function(
-                                method, narrowed_args
-                            )
+                            specialized = self._specialize_function(method, narrowed_args)
                             if self._function_may_raise_stop_iteration(specialized):
                                 return True
         return original_env is None and not saw_applicable
 
-    def _invoke_may_raise_stop_iteration(
-        self, expr: Invoke, env: TypeEnv | None = None
-    ) -> bool:
+    def _invoke_may_raise_stop_iteration(self, expr: Invoke, env: TypeEnv | None = None) -> bool:
         current = env or TypeEnv()
         try:
-            callable_value, current = self._infer_expr_for_statement(
-                expr.callable_expr, current
-            )
-            args, arg_exprs, kwargs, kwarg_exprs, current = (
-                self._infer_call_parts_for_statement(
-                    expr.args,
-                    expr.kwargs,
-                    expr.kwarg_unpacks,
-                    current,
-                )
+            callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
             )
         except TypeFlowError:
             return env is None
@@ -321,9 +293,7 @@ class CallableStopIteration:
                 if lambda_def is None:
                     return True
                 function, _ = lambda_def
-                ordered = self._complete_call_args(
-                    function.params, args, kwargs, current
-                )
+                ordered = self._complete_call_args(function.params, args, kwargs, current)
                 ordered_exprs = self._complete_call_exprs(
                     function.params, tuple(arg_exprs), kwarg_exprs
                 )
@@ -341,9 +311,7 @@ class CallableStopIteration:
         for typ in self._callable_signature_members(callable_value):
             if kwargs:
                 continue
-            prepared = self._prepare_callable_storage_args(
-                typ, args, tuple(arg_exprs), current
-            )
+            prepared = self._prepare_callable_storage_args(typ, args, tuple(arg_exprs), current)
             if prepared is None:
                 continue
             saw_applicable = True
@@ -378,21 +346,15 @@ class CallableStopIteration:
                 saw_applicable = True
                 continue
             canonical_name = self._canonical_class_value_name(class_name, class_def)
-            receiver = AbstractValue.of_type(
-                canonical_name, origin=f"new {canonical_name}"
-            )
-            class_type_bindings = self._class_type_arg_bindings(
-                canonical_name, class_def
-            )
+            receiver = AbstractValue.of_type(canonical_name, origin=f"new {canonical_name}")
+            class_type_bindings = self._class_type_arg_bindings(canonical_name, class_def)
             for init in methods:
                 candidate = (
                     self._substitute_function_annotations(init, class_type_bindings)
                     if class_type_bindings
                     else init
                 )
-                ordered = self._complete_call_args(
-                    candidate.params[1:], args, kwargs, env
-                )
+                ordered = self._complete_call_args(candidate.params[1:], args, kwargs, env)
                 ordered_exprs = self._complete_call_exprs(
                     candidate.params[1:], arg_exprs, kwarg_exprs
                 )

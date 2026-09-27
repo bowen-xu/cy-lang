@@ -155,9 +155,7 @@ class StaticMembershipEffects:
                 prefix_mode=prefix_mode,
             )
             if not branch.reachable:
-                branch = self._apply_lazy_iterator_next_effects(
-                    iterator_expr, iterator, env
-                )
+                branch = self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
             current = current.join(branch, max_members=self.max_variant_members)
         return current if current.reachable else env
 
@@ -175,9 +173,7 @@ class StaticMembershipEffects:
         batches = self._lazy_iterator_all_arg_group_batches(effect)
         if entries is None or not batches:
             return TypeEnv.unreachable()
-        plans = self._lazy_iterator_static_membership_consumption_plans(
-            item, entries, len(batches)
-        )
+        plans = self._lazy_iterator_static_membership_consumption_plans(item, entries, len(batches))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             current = env
@@ -226,9 +222,7 @@ class StaticMembershipEffects:
                 self._replace_iter_prefix_value(
                     iterator,
                     remaining,
-                    lazy_iterator_effects=lazy_iterator_effects
-                    if prefix_mode or remaining
-                    else (),
+                    lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
                 )
                 if prefix_mode
                 else replace(
@@ -239,9 +233,7 @@ class StaticMembershipEffects:
                     lazy_iterator_effects=lazy_iterator_effects if remaining else (),
                 )
             )
-            current = self._assign_static_iterator_expr(
-                iterator_expr, updated_iterator, current
-            )
+            current = self._assign_static_iterator_expr(iterator_expr, updated_iterator, current)
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 
@@ -267,10 +259,7 @@ class StaticMembershipEffects:
     def _static_membership_entry_match(
         self, item: AbstractValue, entry: AbstractValue
     ) -> bool | None:
-        if (
-            item.const_value is not UNKNOWN_CONST
-            and entry.const_value is not UNKNOWN_CONST
-        ):
+        if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
             return item.const_value == entry.const_value
         if not self._type_sets_may_overlap(item.type_set, entry.type_set):
             return False

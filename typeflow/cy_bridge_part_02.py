@@ -153,9 +153,7 @@ def apply_cy_typeflow_local_variant_bootstrap(
     for index, decl in enumerate(
         local_candidates or cy_typeflow_local_var_decls(function), start=1
     ):
-        binding = cy_typeflow_result_binding(
-            typeflow_result, optional_attribute(decl, "name", "")
-        )
+        binding = cy_typeflow_result_binding(typeflow_result, optional_attribute(decl, "name", ""))
         if binding is None:
             continue
         typeflow_type = optional_attribute(binding, "storage_type", None)
@@ -234,17 +232,11 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> object:
             )
         return HirPrimitiveType(kind=kind)
     if typ.kind == TypeKind.CLASS:
-        return cy_hir_class_type_from_type_key(
-            typ, HirGenericClassType, HirUnresolvedType
-        )
+        return cy_hir_class_type_from_type_key(typ, HirGenericClassType, HirUnresolvedType)
     if typ.kind == TypeKind.VARIANT:
-        return HirVariantType(
-            members=[cy_hir_type_from_type_key(arg) for arg in typ.args]
-        )
+        return HirVariantType(members=[cy_hir_type_from_type_key(arg) for arg in typ.args])
     if typ.kind == TypeKind.UNION_CONSTRAINT:
-        return HirUnionType(
-            members=[cy_hir_type_from_type_key(arg) for arg in typ.args]
-        )
+        return HirUnionType(members=[cy_hir_type_from_type_key(arg) for arg in typ.args])
     if typ.kind == TypeKind.REF:
         return HirRefType(inner=single_inner(typ))
     if typ.kind == TypeKind.CREF:
@@ -263,26 +255,20 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> object:
         return HirSetType(inner=single_inner(typ))
     if typ.kind == TypeKind.DICT:
         if len(typ.args) != 2:
-            raise CyTypeFlowBridgeError(
-                f"dict TypeFlow type expects 2 arguments: {typ}"
-            )
+            raise CyTypeFlowBridgeError(f"dict TypeFlow type expects 2 arguments: {typ}")
         return HirDictType(
             key=cy_hir_type_from_type_key(typ.args[0]),
             value=cy_hir_type_from_type_key(typ.args[1]),
         )
     if typ.kind == TypeKind.TUPLE:
-        return HirTupleType(
-            elements=[cy_hir_type_from_type_key(arg) for arg in typ.args]
-        )
+        return HirTupleType(elements=[cy_hir_type_from_type_key(arg) for arg in typ.args])
     if typ.kind == TypeKind.ARRAY:
         return HirArrayType(inner=single_inner(typ), size=typ.name or "...")
     if typ.kind == TypeKind.TYPE_OBJECT:
         return HirTypeObjectType(inner=single_inner(typ))
     if typ.kind == TypeKind.CALLABLE:
         if not typ.args:
-            raise CyTypeFlowBridgeError(
-                f"callable TypeFlow type expects return type: {typ}"
-            )
+            raise CyTypeFlowBridgeError(f"callable TypeFlow type expects return type: {typ}")
         return HirFuncType(
             params=[cy_hir_type_from_type_key(arg) for arg in typ.args[:-1]],
             return_type=cy_hir_type_from_type_key(typ.args[-1]),
@@ -293,9 +279,7 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> object:
 def single_inner(typ: TypeKey) -> object:
     """提供 Cy TypeFlow bridge 的 single_inner 操作。"""
     if len(typ.args) != 1:
-        raise CyTypeFlowBridgeError(
-            f"{typ.kind.value} TypeFlow type expects 1 argument: {typ}"
-        )
+        raise CyTypeFlowBridgeError(f"{typ.kind.value} TypeFlow type expects 1 argument: {typ}")
     return cy_hir_type_from_type_key(typ.args[0])
 
 

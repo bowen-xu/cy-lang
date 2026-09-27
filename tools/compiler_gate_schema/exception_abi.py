@@ -29,9 +29,7 @@ def validate(summary: dict[str, object]) -> str | None:
         return "exception_abi summary JSON is missing object field: compiler_source"
     source_total = compiler_source.get("total")
     if not isinstance(source_total, int):
-        return (
-            "exception_abi summary JSON is missing integer field: compiler_source.total"
-        )
+        return "exception_abi summary JSON is missing integer field: compiler_source.total"
     if source_total != 0:
         return f"exception_abi summary JSON reports compiler source residuals: total={source_total}"
     if not isinstance(compiler_source.get("by_category"), dict):
@@ -40,9 +38,7 @@ def validate(summary: dict[str, object]) -> str | None:
     if not isinstance(uncategorized, list):
         return "exception_abi summary JSON is missing array field: compiler_source.uncategorized"
     if uncategorized:
-        return (
-            "exception_abi summary JSON reports uncategorized compiler source residuals"
-        )
+        return "exception_abi summary JSON reports uncategorized compiler source residuals"
     legacy_api_usage = summary.get("legacy_exception_abi_api_usage")
     if not isinstance(legacy_api_usage, dict):
         return "exception_abi summary JSON is missing object field: legacy_exception_abi_api_usage"
@@ -65,9 +61,8 @@ def validate(summary: dict[str, object]) -> str | None:
         set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS) - set(removed_imports)
     )
     if missing_removed_imports:
-        return (
-            "exception_abi summary JSON missing required removed legacy imports: "
-            + ", ".join(missing_removed_imports)
+        return "exception_abi summary JSON missing required removed legacy imports: " + ", ".join(
+            missing_removed_imports
         )
     removed_function_defs = legacy_api_usage.get("removed_function_defs")
     if not isinstance(removed_function_defs, list) or not all(
@@ -75,8 +70,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_function_defs"
     missing_removed_defs = sorted(
-        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS)
-        - set(removed_function_defs)
+        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS) - set(removed_function_defs)
     )
     if missing_removed_defs:
         return (
@@ -89,8 +83,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_internal_symbols"
     missing_removed_internal = sorted(
-        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS)
-        - set(removed_internal_symbols)
+        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS) - set(removed_internal_symbols)
     )
     if missing_removed_internal:
         return (
@@ -113,15 +106,16 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     legacy_callable_adapter_inventory = summary.get("legacy_callable_adapter_inventory")
     if not isinstance(legacy_callable_adapter_inventory, dict):
-        return "exception_abi summary JSON is missing object field: legacy_callable_adapter_inventory"
+        return (
+            "exception_abi summary JSON is missing object field: legacy_callable_adapter_inventory"
+        )
     adapter_allowed_symbols = legacy_callable_adapter_inventory.get("allowed_symbols")
     if not isinstance(adapter_allowed_symbols, list) or not all(
         isinstance(item, str) for item in adapter_allowed_symbols
     ):
         return "exception_abi summary JSON is missing string array field: legacy_callable_adapter_inventory.allowed_symbols"
     missing_allowed_adapter_symbols = sorted(
-        set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
-        - set(adapter_allowed_symbols)
+        set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS) - set(adapter_allowed_symbols)
     )
     if missing_allowed_adapter_symbols:
         return (
@@ -129,8 +123,7 @@ def validate(summary: dict[str, object]) -> str | None:
             + ", ".join(missing_allowed_adapter_symbols)
         )
     unexpected_allowed_adapter_symbols = sorted(
-        set(adapter_allowed_symbols)
-        - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
+        set(adapter_allowed_symbols) - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
     )
     if unexpected_allowed_adapter_symbols:
         return (
@@ -167,12 +160,12 @@ def validate(summary: dict[str, object]) -> str | None:
     if adapter_total != sum(adapter_by_symbol.values()):
         return "exception_abi summary JSON legacy callable adapter inventory total does not match by_symbol"
     if not isinstance(summary.get("source_residual_budget"), dict):
-        return (
-            "exception_abi summary JSON is missing object field: source_residual_budget"
-        )
+        return "exception_abi summary JSON is missing object field: source_residual_budget"
     budget_violations = summary.get("source_residual_budget_violations")
     if not isinstance(budget_violations, list):
-        return "exception_abi summary JSON is missing array field: source_residual_budget_violations"
+        return (
+            "exception_abi summary JSON is missing array field: source_residual_budget_violations"
+        )
     if budget_violations:
         return "exception_abi summary JSON reports source residual budget violations"
     boundary_policy = summary.get("legacy_exception_abi_boundary_policy")
@@ -196,10 +189,7 @@ def validate(summary: dict[str, object]) -> str | None:
         return "exception_abi summary JSON reports incomplete user exception payload escape guard"
     payload_checks = payload_escape_guard.get("checks")
     if not isinstance(payload_checks, dict) or not all(
-        (
-            isinstance(key, str) and isinstance(value, bool)
-            for key, value in payload_checks.items()
-        )
+        (isinstance(key, str) and isinstance(value, bool) for key, value in payload_checks.items())
     ):
         return "exception_abi summary JSON is missing object field: user_exception_payload_escape_guard.checks"
     required_payload_checks = {

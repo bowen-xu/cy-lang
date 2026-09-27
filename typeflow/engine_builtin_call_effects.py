@@ -69,12 +69,8 @@ class BuiltinCallEffects:
                 function, ordered, ordered_exprs, env
             ):
                 specialized = self._specialize_function(function, narrowed_args)
-                self._record_generic_specialization(
-                    function, specialized, narrowed_args
-                )
-                if stop_iteration_only and not self._function_may_raise_stop_iteration(
-                    specialized
-                ):
+                self._record_generic_specialization(function, specialized, narrowed_args)
+                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
                     continue
                 key = self._function_key(specialized, narrowed_args)
                 summary = self._summaries.get(key)
@@ -147,13 +143,11 @@ class BuiltinCallEffects:
             if reverse is not None:
                 reverse_expr = self._arg_expr_for_value_slot(args, arg_exprs, reverse)
                 if stop_iteration_only:
-                    branch, current = (
-                        self._apply_bool_like_stop_prefix_and_normal_effects(
-                            reverse_expr,
-                            reverse,
-                            current,
-                            call_site="sorted:reverse",
-                        )
+                    branch, current = self._apply_bool_like_stop_prefix_and_normal_effects(
+                        reverse_expr,
+                        reverse,
+                        current,
+                        call_site="sorted:reverse",
                     )
                 else:
                     branch = TypeEnv.unreachable()
@@ -168,9 +162,7 @@ class BuiltinCallEffects:
             if arg_exprs:
                 iterable_value = self._read_ref_like_value(iterable, current)
                 if stop_iteration_only:
-                    if self._iterable_consumption_may_raise_stop_iteration(
-                        iterable_value, current
-                    ):
+                    if self._iterable_consumption_may_raise_stop_iteration(iterable_value, current):
                         branch = branch.join(
                             self._apply_iterable_consumption_effects(
                                 arg_exprs[0],
@@ -213,9 +205,7 @@ class BuiltinCallEffects:
             )
         if name in {"min", "max"}:
             try:
-                candidates, key, _, is_single_iterable = self._min_max_call_parts(
-                    name, args
-                )
+                candidates, key, _, is_single_iterable = self._min_max_call_parts(name, args)
             except TypeFlowError:
                 return env
             current = env
@@ -272,9 +262,7 @@ class BuiltinCallEffects:
                 for index in consumed_indices:
                     if index >= len(args):
                         continue
-                    iterable_expr = (
-                        arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                    )
+                    iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
                     stopped, current = (
                         self._apply_iterable_consumption_stop_prefix_and_normal_effects(
                             iterable_expr,
@@ -287,9 +275,7 @@ class BuiltinCallEffects:
             for index in consumed_indices:
                 if index >= len(args):
                     continue
-                iterable_expr = (
-                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                )
+                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
                 current = self._apply_iterable_consumption_effects(
                     iterable_expr,
                     self._read_ref_like_value(args[index], current),
@@ -323,9 +309,7 @@ class BuiltinCallEffects:
             for index, (arg_expr, arg) in enumerate(
                 zip(ordinary_exprs, ordinary_args, strict=True)
             ):
-                if self._dunder_backed_builtin_value_may_raise_stop_iteration(
-                    "str", arg, current
-                ):
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration("str", arg, current):
                     stopped = stopped.join(
                         self._apply_dunder_backed_builtin_call_effects(
                             "str",
@@ -346,9 +330,7 @@ class BuiltinCallEffects:
                 )
             return stopped if stopped.reachable else env
         current = env
-        for index, (arg_expr, arg) in enumerate(
-            zip(ordinary_exprs, ordinary_args, strict=True)
-        ):
+        for index, (arg_expr, arg) in enumerate(zip(ordinary_exprs, ordinary_args, strict=True)):
             current = self._apply_dunder_backed_builtin_call_effects(
                 "str",
                 (arg_expr,),

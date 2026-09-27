@@ -16,12 +16,7 @@ class CallableCaptures:
         object_ids: set[str] = set()
         for name in captures:
             binding = env.lookup(name)
-            if (
-                binding is None
-                or not binding.initialized
-                or binding.deleted
-                or binding.moved
-            ):
+            if binding is None or not binding.initialized or binding.deleted or binding.moved:
                 continue
             object_ids.update(env.value_contained_object_ids(binding.value))
         return frozenset(object_ids)

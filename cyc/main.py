@@ -76,6 +76,12 @@ _read_ir_inputs = read_ir_inputs
 _discover_import_source_paths = main_dependencies.discover_import_source_paths
 _discover_direct_import_source_paths = main_dependencies.discover_direct_import_source_paths
 
+
+def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
+    """保持旧 CLI facade 的参数解析入口。"""
+
+    return parse_common_args(args)
+
 if TYPE_CHECKING:
     from cyc.profiler import CompilerProfileConfig
 
@@ -101,6 +107,7 @@ def __getattr__(name: str) -> object:
         "_discover_direct_import_source_paths",
         "_discover_import_source_paths",
         "_read_ir_inputs",
+        "_parse_common_args",
     }:
         return globals()[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

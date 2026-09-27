@@ -82,14 +82,10 @@ class DifferentialReport:
             counts[entry.result.category] += 1
         return counts
 
-    def by_category(
-        self, category: DifferentialCategory
-    ) -> tuple[DifferentialEntry, ...]:
+    def by_category(self, category: DifferentialCategory) -> tuple[DifferentialEntry, ...]:
         """Return entries belonging to one differential category."""
 
-        return tuple(
-            entry for entry in self.entries if entry.result.category == category
-        )
+        return tuple(entry for entry in self.entries if entry.result.category == category)
 
 
 class TypeRelation:
@@ -122,9 +118,7 @@ def classify_type_difference(
 
     current = parse_type(current_type)
     typeflow = parse_type(typeflow_type)
-    expected = (
-        parse_type(expected_runtime_type) if expected_runtime_type is not None else None
-    )
+    expected = parse_type(expected_runtime_type) if expected_runtime_type is not None else None
     relation = type_relation or TypeRelation()
 
     if expected is not None:
@@ -365,9 +359,7 @@ _STRUCTURAL_SUBSET_KINDS = {
 }
 
 
-def _type_member_subset(
-    left: TypeKey, right: TypeKey, *, type_relation: TypeRelation
-) -> bool:
+def _type_member_subset(left: TypeKey, right: TypeKey, *, type_relation: TypeRelation) -> bool:
     if left == right:
         return True
     if left.kind == TypeKind.NEVER:

@@ -46,20 +46,16 @@ class CallArgumentProjection:
             )
         for index, element in enumerate(elements):
             if is_potential_lvalue_expression(element):
-                value, current, _, lvalue_target = (
-                    self._infer_lvalue_expr_for_statement(element, current)
+                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(
+                    element, current
                 )
                 stable_expr = lvalue_owner_expression_from_target(lvalue_target)
                 values.append(value)
                 exprs.append(stable_expr or element)
                 continue
-            element_expected = (
-                expected_elements[index] if expected_elements is not None else None
-            )
+            element_expected = expected_elements[index] if expected_elements is not None else None
             value, current = (
-                self._infer_expr_for_statement_with_expected(
-                    element, current, element_expected
-                )
+                self._infer_expr_for_statement_with_expected(element, current, element_expected)
                 if element_expected is not None
                 else self._infer_expr_for_statement(element, current)
             )
@@ -91,12 +87,10 @@ class CallArgumentProjection:
             expected = self._positional_expected_for_arg_expr(
                 arg_expr, positional_expected, expanded_position
             )
-            expanded, expanded_exprs, current = (
-                self._infer_call_arg_for_statement_with_expected(
-                    arg_expr,
-                    current,
-                    expected,
-                )
+            expanded, expanded_exprs, current = self._infer_call_arg_for_statement_with_expected(
+                arg_expr,
+                current,
+                expected,
             )
             expanded_position += len(expanded)
             positional_values.extend(expanded)
@@ -104,9 +98,7 @@ class CallArgumentProjection:
         keyword_values: list[tuple[str, AbstractValue]] = []
         keyword_exprs: list[tuple[str, Expr]] = []
         for name, value_expr in kwargs:
-            expected = (
-                keyword_expected.get(name) if keyword_expected is not None else None
-            )
+            expected = keyword_expected.get(name) if keyword_expected is not None else None
             name, value, stable_expr, current = self._infer_call_kwarg_for_statement(
                 name,
                 value_expr,
@@ -153,7 +145,9 @@ class CallArgumentProjection:
             return None
         if any(expected is None for expected in expected_slice):
             return expected_slice
-        return f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+        return (
+            f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+        )
 
     def _projected_positional_arg_count(self, args: tuple[Expr, ...]) -> int | None:
         count = 0
@@ -179,9 +173,7 @@ class CallArgumentProjection:
             if not isinstance(source_expr, DictLiteral):
                 return None
             for key_expr, value_expr in source_expr.entries:
-                if not isinstance(key_expr, Literal) or not isinstance(
-                    key_expr.value, str
-                ):
+                if not isinstance(key_expr, Literal) or not isinstance(key_expr.value, str):
                     return None
                 if key_expr.value in seen:
                     return None
@@ -189,9 +181,7 @@ class CallArgumentProjection:
                 projected.append((key_expr.value, value_expr))
         return tuple(projected)
 
-    def _projected_positional_arg_exprs(
-        self, args: tuple[Expr, ...]
-    ) -> tuple[Expr, ...] | None:
+    def _projected_positional_arg_exprs(self, args: tuple[Expr, ...]) -> tuple[Expr, ...] | None:
         projected: list[Expr] = []
         for arg in args:
             if not isinstance(arg, StarArg):
@@ -230,9 +220,7 @@ class CallArgumentProjection:
         if expr.name == "enumerate":
             return self._enumerate_call_expected_annotations(expr, expected_return)
         if expr.name in {"all", "any"}:
-            return self._iterable_bool_reduction_call_expected_annotations(
-                expr, expected_return
-            )
+            return self._iterable_bool_reduction_call_expected_annotations(expr, expected_return)
         if expr.name == "hasattr":
             return self._hasattr_call_expected_annotations(expr, expected_return)
         if expr.name == "print":
@@ -269,13 +257,9 @@ class CallArgumentProjection:
         if expr.name in {"range", "slice", "ord", "chr"}:
             return self._fixed_builtin_call_expected_annotations(expr, expected_return)
         if expr.name in {"list", "set", "tuple"}:
-            return self._container_constructor_call_expected_annotations(
-                expr, expected_return
-            )
+            return self._container_constructor_call_expected_annotations(expr, expected_return)
         if expr.name in {"sorted", "reversed"}:
-            return self._iterable_to_list_call_expected_annotations(
-                expr, expected_return
-            )
+            return self._iterable_to_list_call_expected_annotations(expr, expected_return)
         if expr.name == "dict":
             return self._dict_call_expected_annotations(expr, env, expected_return)
         if expr.name not in {
@@ -366,16 +350,11 @@ class CallArgumentProjection:
         )
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(
-            source_expr, expected_return
-        )
+        source_expected = self._iterable_source_expected_annotation(source_expr, expected_return)
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
-            positional_expected.append(
-                source_expected if index == 0 else expected_return
-            )
+            positional_expected.append(source_expected if index == 0 else expected_return)
         keyword_expected = {
-            name: source_expected if name == "iterable" else expected_return
-            for name in keyword_map
+            name: source_expected if name == "iterable" else expected_return for name in keyword_map
         }
         return tuple(positional_expected), keyword_expected

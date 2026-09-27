@@ -98,21 +98,14 @@ def audit_compiler_feature_ownership(
         findings.extend(_audit_host_bases(tree, relative, module, owners))
 
     # Imports are resolved only after all source owners are known.
-    findings = [
-        finding
-        for finding in findings
-        if finding.code != "concrete-cross-feature-import"
-    ]
+    findings = [finding for finding in findings if finding.code != "concrete-cross-feature-import"]
     findings.extend(_audit_all_imports(root, paths, owners, manifest))
     return tuple(sorted(findings, key=lambda item: (item.path, item.line, item.code)))
 
 
 def _load_manifest(root: Path) -> dict[str, object]:
     payload = cast(object, json.loads((root / "tools" / _MANIFEST_NAME).read_text()))
-    if (
-        not isinstance(payload, dict)
-        or payload.get("schema_version") != _SCHEMA_VERSION
-    ):
+    if not isinstance(payload, dict) or payload.get("schema_version") != _SCHEMA_VERSION:
         raise ValueError("invalid compiler feature ownership manifest")
     return cast(dict[str, object], payload)
 
@@ -127,9 +120,7 @@ def _stage_for_path(relative: str) -> str:
 def _feature_for_path(relative: str, manifest: dict[str, object]) -> str | None:
     raw_patterns = cast(dict[str, object], manifest["feature_patterns"])
     for feature, patterns in raw_patterns.items():
-        if any(
-            fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)
-        ):
+        if any(fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)):
             return feature
     return None
 
@@ -144,9 +135,7 @@ def _role_for_path(
         return _COMPOSITION_ROOT_ROLE
     raw_patterns = cast(dict[str, object], manifest["role_patterns"])
     for role, patterns in raw_patterns.items():
-        if any(
-            fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)
-        ):
+        if any(fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)):
             return role
     return _IMPLEMENTATION_ROLE
 
@@ -175,9 +164,7 @@ def _audit_module_imports(
             "cyc.codegen.llvm_gen",
         }:
             findings.append(
-                FeatureOwnershipFinding(
-                    "composition-root-import", relative, node.lineno, target
-                )
+                FeatureOwnershipFinding("composition-root-import", relative, node.lineno, target)
             )
     return tuple(findings)
 
@@ -275,10 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     if parsed.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
     else:
-        print(
-            "Compiler feature ownership audit: "
-            + ("passed" if not findings else "failed")
-        )
+        print("Compiler feature ownership audit: " + ("passed" if not findings else "failed"))
         for finding in findings:
             print(f"  {finding.path}:{finding.line}: {finding.code}: {finding.detail}")
     return 0 if not findings else 1

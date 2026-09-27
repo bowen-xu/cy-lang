@@ -60,17 +60,11 @@ __all__: list[str] = [
 ]
 
 TIME_RE = re.compile(r"执行时间\s+([0-9.]+)\s*秒")
-FUNCTION_HEADER_RE = re.compile(
-    r"^define\b.*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?\(", re.MULTILINE
-)
+FUNCTION_HEADER_RE = re.compile(r"^define\b.*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?\(", re.MULTILINE)
 DIRECT_FIBONACCI_CALL_RE = re.compile(r"\b(?:bl|callq?|jmpq?)\s+_?fibonacci\b")
 INDIRECT_CALL_RE = re.compile(r"\b(?:blr|br\s+x[0-9]+|callq?\s+\*|jmpq?\s+\*)")
-FIBONACCI_UNSIGNED_BASE_CASE_RE = re.compile(
-    r"\bicmp\s+(?:samesign\s+)?ult\s+i64\b[^\n]*,\s*2\b"
-)
-FIBONACCI_SIGNED_LOOP_BASE_CASE_RE = re.compile(
-    r"\bicmp\s+slt\s+i64\s+%n\.tr[^\n]*,\s*2\b"
-)
+FIBONACCI_UNSIGNED_BASE_CASE_RE = re.compile(r"\bicmp\s+(?:samesign\s+)?ult\s+i64\b[^\n]*,\s*2\b")
+FIBONACCI_SIGNED_LOOP_BASE_CASE_RE = re.compile(r"\bicmp\s+slt\s+i64\s+%n\.tr[^\n]*,\s*2\b")
 LLVM_CALL_REF_RE = re.compile(
     r'\b(?:call|invoke)\b[^@\n]*@(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
 )
@@ -186,9 +180,7 @@ def inline_primitive_reference_pattern(
     return llvm_global_name_reference_pattern(symbols)
 
 
-def inline_primitive_residual_symbols(
-    function_ir: str, symbols: frozenset[str]
-) -> list[str]:
+def inline_primitive_residual_symbols(function_ir: str, symbols: frozenset[str]) -> list[str]:
     """Return inline primitive symbols still referenced by a function body."""
 
     symbol_ref_re = inline_primitive_reference_pattern(symbols)
@@ -232,9 +224,7 @@ def inline_primitive_o0_body_summary(
                     invoked.add(symbol)
         define_match = LLVM_DEFINE_REF_RE.search(line)
         if define_match:
-            symbol = matched_llvm_global_name(
-                define_match, quoted_group=2, unquoted_group=3
-            )
+            symbol = matched_llvm_global_name(define_match, quoted_group=2, unquoted_group=3)
             if symbol in symbols:
                 definitions[symbol] = line
         declare_match = LLVM_DECLARE_REF_RE.search(line)
@@ -254,17 +244,13 @@ def inline_primitive_o0_body_summary(
     if declared:
         preview = ", ".join(sorted(declared)[:8])
         more = "" if len(declared) <= 8 else f", ... ({len(declared)} total)"
-        raise RuntimeError(
-            f"Inline primitive external declaration survived O0 IR: {preview}{more}"
-        )
+        raise RuntimeError(f"Inline primitive external declaration survived O0 IR: {preview}{more}")
 
     missing_defs = sorted(symbol for symbol in used if symbol not in definitions)
     if missing_defs:
         preview = ", ".join(missing_defs[:8])
         more = "" if len(missing_defs) <= 8 else f", ... ({len(missing_defs)} total)"
-        raise RuntimeError(
-            f"Inline primitive O0 call lacks a definition: {preview}{more}"
-        )
+        raise RuntimeError(f"Inline primitive O0 call lacks a definition: {preview}{more}")
 
     required_attrs = ("internal", "alwaysinline", "nounwind", "readnone")
 
@@ -280,9 +266,7 @@ def inline_primitive_o0_body_summary(
         symbol
         for symbol in used
         if any(
-            not re.search(
-                rf"\b{attr}\b", definition_with_attributes(definitions[symbol])
-            )
+            not re.search(rf"\b{attr}\b", definition_with_attributes(definitions[symbol]))
             for attr in required_attrs
         )
     )
@@ -310,9 +294,7 @@ def fibonacci_base_case_shape_violations(function_ir: str) -> list[str]:
     if not FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir):
         violations.append("fibonacci optimized base case is not an unsigned n < 2 exit")
     if FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(function_ir):
-        violations.append(
-            "fibonacci loop still contains signed n.tr < 2 base-case compare"
-        )
+        violations.append("fibonacci loop still contains signed n.tr < 2 base-case compare")
     return violations
 
 
@@ -334,17 +316,12 @@ def fibonacci_hot_path_check_summary(
         )
         is None,
         "has_no_invoke": re.search(r"\binvoke\b", function_ir) is None,
-        "has_no_throw_object_construction": re.search(
-            r"\bcy_throw\b|throw_exc_obj", function_ir
-        )
+        "has_no_throw_object_construction": re.search(r"\bcy_throw\b|throw_exc_obj", function_ir)
         is None,
         "has_no_inline_primitive_residuals": not residual_symbols,
         "inline_primitive_residual_symbols": residual_symbols,
-        "has_unsigned_base_case": FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir)
-        is not None,
-        "has_no_signed_loop_base_case": FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(
-            function_ir
-        )
+        "has_unsigned_base_case": FIBONACCI_UNSIGNED_BASE_CASE_RE.search(function_ir) is not None,
+        "has_no_signed_loop_base_case": FIBONACCI_SIGNED_LOOP_BASE_CASE_RE.search(function_ir)
         is None,
         "has_plain_recursive_call": re.search(
             r"\b(?:tail\s+)?call\b[^\n]*@\"?fibonacci\"?\(", function_ir
@@ -364,32 +341,22 @@ def fibonacci_hot_path_violations(
     if not checks["has_clean_signature"]:
         violations.append("fibonacci signature still contains __cy_legacy_exc_state")
     if not checks["has_no_explicit_exception_state_traffic"]:
-        violations.append(
-            "fibonacci body still contains explicit exception-state traffic"
-        )
+        violations.append("fibonacci body still contains explicit exception-state traffic")
     if not checks["has_no_invoke"]:
         violations.append("fibonacci hot path still contains invoke")
     if not checks["has_no_throw_object_construction"]:
-        violations.append(
-            "fibonacci hot path contains inlined throw object construction"
-        )
+        violations.append("fibonacci hot path contains inlined throw object construction")
     residual_symbols = checks["inline_primitive_residual_symbols"]
     if residual_symbols:
         preview = ", ".join(residual_symbols[:8])
-        more = (
-            ""
-            if len(residual_symbols) <= 8
-            else f", ... ({len(residual_symbols)} total)"
-        )
+        more = "" if len(residual_symbols) <= 8 else f", ... ({len(residual_symbols)} total)"
         violations.append(
             f"fibonacci hot path still references inline primitive residuals: {preview}{more}"
         )
     if not checks["has_unsigned_base_case"]:
         violations.append("fibonacci optimized base case is not an unsigned n < 2 exit")
     if not checks["has_no_signed_loop_base_case"]:
-        violations.append(
-            "fibonacci loop still contains signed n.tr < 2 base-case compare"
-        )
+        violations.append("fibonacci loop still contains signed n.tr < 2 base-case compare")
     if not checks["has_plain_recursive_call"]:
         violations.append("fibonacci recursive edge is not a plain call/tail call")
     return violations
@@ -412,9 +379,7 @@ def assert_clean_fibonacci_ir_module(ir: str, opt_level: str | int | None = 3) -
     assert_no_inline_primitive_calls(ir, opt_level)
 
 
-def fibonacci_ir_guard_summary(
-    ir: str, opt_level: str | int | None = 3
-) -> dict[str, object]:
+def fibonacci_ir_guard_summary(ir: str, opt_level: str | int | None = 3) -> dict[str, object]:
     """Validate Fibonacci IR and return the machine-readable guard summary."""
 
     function_ir = extract_ir_function(ir, "fibonacci")
@@ -476,9 +441,7 @@ def assert_direct_native_fibonacci_assembly(function_asm: str) -> None:
     """Validate direct and non-indirect recursive calls in native assembly."""
 
     if not DIRECT_FIBONACCI_CALL_RE.search(function_asm):
-        raise RuntimeError(
-            "Native fibonacci assembly does not contain direct recursive call"
-        )
+        raise RuntimeError("Native fibonacci assembly does not contain direct recursive call")
     indirect = INDIRECT_CALL_RE.search(function_asm)
     if indirect is not None:
         raise RuntimeError(
@@ -654,9 +617,7 @@ def main() -> int:
 
     if args.summary_json is not None:
         args.summary_json.parent.mkdir(parents=True, exist_ok=True)
-        args.summary_json.write_text(
-            json.dumps(summary, indent=2, sort_keys=True) + "\n"
-        )
+        args.summary_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
     print(f"C++ -O2 reported times: {cpp}")
     print(f"Cy {args.cy_opt} reported times: {cy}")

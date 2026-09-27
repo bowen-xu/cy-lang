@@ -44,9 +44,7 @@ def run_cy_typeflow_return_gate(
         include_imported=include_imported,
         continue_on_error=continue_on_error,
     )
-    result = CyTypeFlowReturnGateResult(
-        normalized, result.report, result.enforcement_plan
-    )
+    result = CyTypeFlowReturnGateResult(normalized, result.report, result.enforcement_plan)
     if normalized == "enforce" and result.has_blocking_issue:
         raise CyTypeFlowEnforcementError(result)
     if normalized == "apply":
@@ -99,8 +97,7 @@ def apply_cy_typeflow_return_gate_writes(
     )
     pending = tuple(decision for decision in plan.decisions if decision.can_apply)
     converted = tuple(
-        (decision, cy_hir_type_from_typeflow_type(decision.typeflow_type))
-        for decision in pending
+        (decision, cy_hir_type_from_typeflow_type(decision.typeflow_type)) for decision in pending
     )
     for decision, hir_type in converted:
         setattr(decision.target_node, decision.target_attribute, hir_type)

@@ -43,9 +43,9 @@ class StopIterationDetection:
                 and self._is_stop_iteration_expr(stmt.value)
             ):
                 return True
-            if isinstance(
-                stmt, IndexAssign
-            ) and self._index_assign_may_raise_stop_iteration(stmt, None):
+            if isinstance(stmt, IndexAssign) and self._index_assign_may_raise_stop_iteration(
+                stmt, None
+            ):
                 return True
             for expr in self._stmt_stop_iteration_effect_exprs(stmt):
                 if self._expr_may_raise_stop_iteration(expr, TypeEnv()):
@@ -69,8 +69,7 @@ class StopIterationDetection:
                 ):
                     return True
             elif isinstance(stmt, Match) and any(
-                self._stmts_contain_stop_iteration_raise(case.body)
-                for case in stmt.cases
+                self._stmts_contain_stop_iteration_raise(case.body) for case in stmt.cases
             ):
                 return True
         return False
@@ -112,9 +111,7 @@ class StopIterationDetection:
                 if case.tuple_pattern is not None:
                     exprs.extend(match_pattern_literal_expressions(case.tuple_pattern))
                 if case.class_pattern is not None:
-                    exprs.extend(
-                        match_pattern_literal_expressions((case.class_pattern,))
-                    )
+                    exprs.extend(match_pattern_literal_expressions((case.class_pattern,)))
                 if case.guard is not None:
                     exprs.append(case.guard)
             return tuple(exprs)

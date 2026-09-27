@@ -43,27 +43,19 @@ class CallExpectedTypes:
             )
             if element_expected is None:
                 return None
-            return self._iterable_source_expected_annotation(
-                source_expr, element_expected
-            )
+            return self._iterable_source_expected_annotation(source_expr, element_expected)
         if name == "set":
             element_expected = self._expected_container_element_annotation(
                 expected_return, {TypeKind.SET}
             )
             if element_expected is None:
                 return None
-            return self._iterable_source_expected_annotation(
-                source_expr, element_expected
-            )
+            return self._iterable_source_expected_annotation(source_expr, element_expected)
         if name == "tuple":
-            return self._tuple_constructor_source_expected_annotation(
-                expected_return, source_expr
-            )
+            return self._tuple_constructor_source_expected_annotation(expected_return, source_expr)
         return None
 
-    def _iterable_source_expected_annotation(
-        self, source_expr: Expr, element_expected: str
-    ) -> str:
+    def _iterable_source_expected_annotation(self, source_expr: Expr, element_expected: str) -> str:
         if isinstance(source_expr, TupleLiteral):
             return f"tuple[{', '.join(element_expected for _ in source_expr.elements)}]"
         if isinstance(source_expr, ListLiteral):
@@ -106,9 +98,7 @@ class CallExpectedTypes:
             if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
             else (expected_type,)
         )
-        if not candidates or any(
-            candidate.kind != TypeKind.TUPLE for candidate in candidates
-        ):
+        if not candidates or any(candidate.kind != TypeKind.TUPLE for candidate in candidates):
             return None
         return expected
 
@@ -136,9 +126,7 @@ class CallExpectedTypes:
             return None
         max_args = 3 if expr.name == "sorted" else 1
         allowed_keywords = (
-            {"obj", "iterable", "key", "reverse"}
-            if expr.name == "sorted"
-            else {"obj", "iterable"}
+            {"obj", "iterable", "key", "reverse"} if expr.name == "sorted" else {"obj", "iterable"}
         )
         if len(projected_args) > max_args:
             return None
@@ -157,23 +145,15 @@ class CallExpectedTypes:
             if source_expr is not None:
                 return None
             source_expr = next(
-                value
-                for _, normalized, value in normalized_keywords
-                if normalized == "obj"
+                value for _, normalized, value in normalized_keywords if normalized == "obj"
             )
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(
-            source_expr, element_expected
-        )
+        source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
         positional_expected = [None for _ in projected_args]
         if projected_args:
             positional_expected[0] = source_expected
-        key_expected = (
-            f"callable[[{element_expected}], unknown]"
-            if expr.name == "sorted"
-            else None
-        )
+        key_expected = f"callable[[{element_expected}], unknown]" if expr.name == "sorted" else None
         if expr.name == "sorted":
             if len(positional_expected) >= 2:
                 positional_expected[1] = key_expected
@@ -271,9 +251,7 @@ class CallExpectedTypes:
             return None, None
         new_expr = NewObject(class_names[0], args, kwargs)
         if expected_return is not None:
-            expected_expr = self._new_object_expr_with_expected_class(
-                new_expr, expected_return
-            )
+            expected_expr = self._new_object_expr_with_expected_class(new_expr, expected_return)
             if expected_expr is not None:
                 new_expr = expected_expr
         return self._constructor_expected_annotations(new_expr, env)
@@ -348,13 +326,9 @@ class CallExpectedTypes:
                 return None, None
             method_owner, methods = layers[0]
             for method in methods:
-                method = self._substitute_method_for_receiver_type(
-                    method, typ, method_owner
-                )
+                method = self._substitute_method_for_receiver_type(method, typ, method_owner)
                 params = (
-                    method.params[1:]
-                    if self._method_expects_receiver(method)
-                    else method.params
+                    method.params[1:] if self._method_expects_receiver(method) else method.params
                 )
                 expected = self._call_layout_expected_annotations(
                     method,
@@ -379,25 +353,13 @@ class CallExpectedTypes:
         *,
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        if expr.method_name == "update" and self._receiver_has_only_dict_types(
-            receiver_value
-        ):
-            return self._dict_update_method_expected_annotations(
-                expr, receiver_value, env
-            )
-        if expr.method_name == "fromkeys" and self._is_dict_type_object_value(
-            receiver_value
-        ):
-            return self._dict_fromkeys_method_expected_annotations(
-                expr, expected_return
-            )
-        if expr.method_name == "join" and self._receiver_has_only_str_types(
-            receiver_value
-        ):
+        if expr.method_name == "update" and self._receiver_has_only_dict_types(receiver_value):
+            return self._dict_update_method_expected_annotations(expr, receiver_value, env)
+        if expr.method_name == "fromkeys" and self._is_dict_type_object_value(receiver_value):
+            return self._dict_fromkeys_method_expected_annotations(expr, expected_return)
+        if expr.method_name == "join" and self._receiver_has_only_str_types(receiver_value):
             return self._single_iterable_source_method_expected_annotations(expr, "str")
-        if expr.method_name == "extend" and self._receiver_has_only_list_types(
-            receiver_value
-        ):
+        if expr.method_name == "extend" and self._receiver_has_only_list_types(receiver_value):
             return self._iterable_source_method_expected_annotations(
                 expr, receiver_value, TypeKind.LIST
             )
@@ -423,9 +385,7 @@ class CallExpectedTypes:
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
-        signature = self._builtin_method_keyword_signature(
-            receiver_value, expr.method_name
-        )
+        signature = self._builtin_method_keyword_signature(receiver_value, expr.method_name)
         if signature is None:
             return None
         param_names, _ = signature

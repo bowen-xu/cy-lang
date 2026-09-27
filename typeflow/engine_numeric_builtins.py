@@ -127,9 +127,7 @@ class NumericBuiltins:
         tuple_expected = self._expected_tuple_element_annotations(expected_return, 2)
         if tuple_expected is None:
             return None
-        left_expected, right_expected = self._divmod_operand_expected_annotations(
-            *tuple_expected
-        )
+        left_expected, right_expected = self._divmod_operand_expected_annotations(*tuple_expected)
         if left_expected is None or right_expected is None:
             return None
         return self._call_layout_expected_annotations_from_param_map(
@@ -198,9 +196,7 @@ class NumericBuiltins:
         for candidate in candidates:
             if candidate.kind != TypeKind.REF or not candidate.args:
                 return None
-            type_object_candidates.append(
-                TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],))
-            )
+            type_object_candidates.append(TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],)))
         return TypeSet.from_iterable(type_object_candidates).to_storage_type()
 
     def _dealloc_call_expected_annotations(
@@ -249,9 +245,7 @@ class NumericBuiltins:
         candidates.extend(self._abs_overload_class_expected_candidates(expected_return))
         return self._type_candidates_expected_annotation(candidates)
 
-    def _abs_overload_class_expected_candidates(
-        self, expected_return: str
-    ) -> tuple[TypeKey, ...]:
+    def _abs_overload_class_expected_candidates(self, expected_return: str) -> tuple[TypeKey, ...]:
         candidates: list[TypeKey] = []
         for class_def in self._class_defs():
             if self._is_soft_interface_class(class_def):
@@ -297,9 +291,9 @@ class NumericBuiltins:
         for class_def in self._class_defs():
             if self._is_soft_interface_class(class_def):
                 continue
-            if not self._class_has_hash_method(
+            if not self._class_has_hash_method(class_def) or not self._class_has_eq_method(
                 class_def
-            ) or not self._class_has_eq_method(class_def):
+            ):
                 continue
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return self._type_candidates_expected_annotation(candidates)

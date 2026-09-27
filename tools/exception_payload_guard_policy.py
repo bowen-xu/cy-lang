@@ -19,9 +19,7 @@ REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS: dict[str, tuple[str, ...]
         "def payload_ref_call_param_for_arg(",
         "def _function_uses_user_exception_payload_ref_param_read_only(",
     ),
-    "read_only_helper_borrowed_return": (
-        "def _expr_is_direct_borrowed_payload_ref_return(",
-    ),
+    "read_only_helper_borrowed_return": ("def _expr_is_direct_borrowed_payload_ref_return(",),
     "read_only_helper_borrowed_return_alias": (
         "def payload_ref_escape_alias_info(",
         "def expression_is_payload_ref_alias(",

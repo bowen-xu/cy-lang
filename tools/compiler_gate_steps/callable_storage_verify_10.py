@@ -49,8 +49,7 @@ def run(state: object) -> object:
             in state.constructor_result_variant_abis,
             "type_object_constructor_call_result_binds_recursive_abi": any(
                 (
-                    storage_abi
-                    == "variant(tuple(callable(clean)), list(callable(clean)))"
+                    storage_abi == "variant(tuple(callable(clean)), list(callable(clean)))"
                     and "{i32, [2 x i8]}" not in value_type
                     for storage_abi, value_type in state.type_object_constructor_result_bindings
                 )

@@ -17,8 +17,7 @@ def run(state: object) -> object:
         更新后的 gate 状态。"""
     try:
         state.check_top_level_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-ref-array-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-ref-array-callable-return-immediate-call",
             "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get(values: ref[array[tuple[callable[[int64], int64]], 1]]) -> ref[array[tuple[callable[[int64], int64]], 1]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get(values: ref[array[tuple[callable[[int64], int64]], 1]]) -> ref[array[tuple[callable[[int64], int64]], 1]]:\n                        return values\n\n                def run(t: type[Factory]) -> int64:\n                    values: array[tuple[callable[[int64], int64]], 1] = array[tuple[callable[[int64], int64]], 1]([(inc,)])\n                    return t.get(ref(values))()[0][0](41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
             callable_arg=41,
             target=state.type_object_static_ref_array_callable_return_immediate_call_ir_checks,
@@ -30,8 +29,7 @@ def run(state: object) -> object:
         )
     try:
         state.check_top_level_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-cref-array-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-cref-array-callable-return-immediate-call",
             "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get(values: cref[array[tuple[callable[[int64], int64]], 1]]) -> cref[array[tuple[callable[[int64], int64]], 1]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get(values: cref[array[tuple[callable[[int64], int64]], 1]]) -> cref[array[tuple[callable[[int64], int64]], 1]]:\n                        return values\n\n                def run(t: type[Factory]) -> int64:\n                    values: array[tuple[callable[[int64], int64]], 1] = array[tuple[callable[[int64], int64]], 1]([(inc,)])\n                    return t.get(values)()[0][0](41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
             callable_arg=41,
             target=state.type_object_static_cref_array_callable_return_immediate_call_ir_checks,
@@ -43,8 +41,7 @@ def run(state: object) -> object:
         )
     try:
         state.check_type_object_static_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-container-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-container-callable-return-immediate-call",
             "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                def add_twenty(x: int64) -> int64:\n                    return x + 20\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get_list() -> list[callable[[int64], int64]]: ...\n\n                    @staticmethod\n                    @interface\n                    def get_dict() -> dict[int64, callable[[int64], int64]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get_list() -> list[callable[[int64], int64]]:\n                        return [inc]\n\n                    @staticmethod\n                    def get_dict() -> dict[int64, callable[[int64], int64]]:\n                        return {1: add_twenty}\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = t.get_list()\n                    mapping = t.get_dict()\n                    return funcs[0](20) + mapping[1](1)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
             target=state.type_object_static_container_callable_return_immediate_call_ir_checks,
             detail_name="type_object_static_container_callable_return_immediate_call",
@@ -55,8 +52,7 @@ def run(state: object) -> object:
         )
     try:
         state.check_type_object_static_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-ref-container-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-ref-container-callable-return-immediate-call",
             "\n                def add20(x: int64) -> int64:\n                    return x + 20\n\n                def add1(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get_list(values: ref[list[callable[[int64], int64]]]) -> ref[list[callable[[int64], int64]]]: ...\n\n                    @staticmethod\n                    @interface\n                    def get_dict(values: cref[dict[int64, callable[[int64], int64]]]) -> cref[dict[int64, callable[[int64], int64]]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get_list(values: ref[list[callable[[int64], int64]]]) -> ref[list[callable[[int64], int64]]]:\n                        return values\n\n                    @staticmethod\n                    def get_dict(values: cref[dict[int64, callable[[int64], int64]]]) -> cref[dict[int64, callable[[int64], int64]]]:\n                        return values\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = [add20]\n                    mapping = {1: add1}\n                    return t.get_list(ref(funcs))()[0](20) + t.get_dict(cref(mapping))()[1](1)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
             target=state.type_object_static_ref_container_callable_return_immediate_call_ir_checks,
             detail_name="type_object_static_ref_container_callable_return_immediate_call",
@@ -67,8 +63,7 @@ def run(state: object) -> object:
         )
     try:
         state.check_type_object_static_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-cref-container-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-cref-container-callable-return-immediate-call",
             "\n                def add20(x: int64) -> int64:\n                    return x + 20\n\n                def add1(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get_list(values: cref[list[callable[[int64], int64]]]) -> cref[list[callable[[int64], int64]]]: ...\n\n                    @staticmethod\n                    @interface\n                    def get_dict(values: cref[dict[int64, callable[[int64], int64]]]) -> cref[dict[int64, callable[[int64], int64]]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get_list(values: cref[list[callable[[int64], int64]]]) -> cref[list[callable[[int64], int64]]]:\n                        return values\n\n                    @staticmethod\n                    def get_dict(values: cref[dict[int64, callable[[int64], int64]]]) -> cref[dict[int64, callable[[int64], int64]]]:\n                        return values\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = [add20]\n                    mapping = {1: add1}\n                    return t.get_list(cref(funcs))()[0](20) + t.get_dict(cref(mapping))()[1](1)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
             target=state.type_object_static_cref_container_callable_return_immediate_call_ir_checks,
             detail_name="type_object_static_cref_container_callable_return_immediate_call",

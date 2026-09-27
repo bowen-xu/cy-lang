@@ -50,9 +50,7 @@ def lower_cy_file_to_mir(
     return mir_module
 
 
-def compile_cy_file_to_ir(
-    path: Path, *, root: Path, search_paths: list[str] | None = None
-) -> str:
+def compile_cy_file_to_ir(path: Path, *, root: Path, search_paths: list[str] | None = None) -> str:
     """提供工具层的 compile_cy_file_to_ir 操作。"""
     root_path = str(root.resolve())
     if root_path not in sys.path:
@@ -74,13 +72,9 @@ def audit_cy_file_exception_abi(
     """提供工具层的 audit_cy_file_exception_abi 操作。"""
     mir_module = lower_cy_file_to_mir(path, root=root, search_paths=search_paths)
     functions = mir_exception_abi_functions(mir_module)
-    legacy_callable_storage_targets = tuple(
-        sorted(mir_module.legacy_callable_storage_target_names)
-    )
+    legacy_callable_storage_targets = tuple(sorted(mir_module.legacy_callable_storage_target_names))
     explicit = tuple(
-        item
-        for item in functions
-        if item.mode == "explicit_state" or item.uses_explicit_state
+        item for item in functions if item.mode == "explicit_state" or item.uses_explicit_state
     )
     ir = compile_cy_file_to_ir(path, root=root, search_paths=search_paths)
     markers = tuple(ir_legacy_exception_marker_functions(ir))
@@ -153,9 +147,7 @@ def format_cy_file_exception_abi_batch_summary(
             for function in audit.explicit_functions
             if function.mode == "explicit_state" and not function.uses_explicit_state
         )
-        marker_count = sum(
-            sum(function.counts.values()) for function in audit.marker_functions
-        )
+        marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
         legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
         legacy_shim_disabled_function_count += legacy_shim_disabled_count
@@ -165,9 +157,7 @@ def format_cy_file_exception_abi_batch_summary(
             explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
         for function in audit.marker_functions:
             marker_counts.update(function.counts)
-        legacy_callable_storage_target_counts.update(
-            audit.legacy_callable_storage_targets
-        )
+        legacy_callable_storage_target_counts.update(audit.legacy_callable_storage_targets)
         if explicit_count:
             explicit_files += 1
         if marker_count:
@@ -192,8 +182,7 @@ def format_cy_file_exception_abi_batch_summary(
                 lines.append(f"  explicit: {function.name}: {function.mode}{suffix}")
             for function in audit.marker_functions:
                 marker_text = ", ".join(
-                    f"{marker}={count}"
-                    for marker, count in sorted(function.counts.items())
+                    f"{marker}={count}" for marker, count in sorted(function.counts.items())
                 )
                 lines.append(f"  marker: {function.name}: {marker_text}")
 
@@ -248,9 +237,7 @@ def cy_file_exception_abi_batch_summary_dict(
             for function in audit.explicit_functions
             if function.mode == "explicit_state" and not function.uses_explicit_state
         )
-        marker_count = sum(
-            sum(function.counts.values()) for function in audit.marker_functions
-        )
+        marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
         legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
         legacy_shim_disabled_function_count += legacy_shim_disabled_count
@@ -266,9 +253,7 @@ def cy_file_exception_abi_batch_summary_dict(
             explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
         for function in audit.marker_functions:
             marker_counts.update(function.counts)
-        legacy_callable_storage_target_counts.update(
-            audit.legacy_callable_storage_targets
-        )
+        legacy_callable_storage_target_counts.update(audit.legacy_callable_storage_targets)
 
         files.append(
             {
@@ -298,9 +283,7 @@ def cy_file_exception_abi_batch_summary_dict(
                     }
                     for function in audit.marker_functions
                 ],
-                "legacy_callable_storage_targets": list(
-                    audit.legacy_callable_storage_targets
-                ),
+                "legacy_callable_storage_targets": list(audit.legacy_callable_storage_targets),
                 "error": audit.error,
             }
         )

@@ -69,8 +69,7 @@ def main() -> int:
         runs=args.runs,
         cy_opt=args.cy_opt,
         ir_guard_opt=args.ir_guard_opt,
-        extra_ir_guard_opts=args.extra_ir_guard_opt
-        or list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+        extra_ir_guard_opts=args.extra_ir_guard_opt or list(DEFAULT_EXTRA_IR_GUARD_OPTS),
         max_ratio=args.max_ratio,
         cy_globs=args.cy_glob or list(DEFAULT_CY_GLOBS),
         cpp_exe=args.cpp_exe,
@@ -81,15 +80,9 @@ def main() -> int:
             json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
 
-    exception_totals = (
-        (summary.get("exception_abi") or {}).get("cy_sources", {}).get("totals", {})
-    )
-    fibonacci_ratio = (
-        (summary.get("fibonacci") or {}).get("ratio", {}).get("cy_best_over_cpp_best")
-    )
-    print(
-        f"Compiler/runtime optimization gate: {'passed' if summary['passed'] else 'failed'}"
-    )
+    exception_totals = (summary.get("exception_abi") or {}).get("cy_sources", {}).get("totals", {})
+    fibonacci_ratio = (summary.get("fibonacci") or {}).get("ratio", {}).get("cy_best_over_cpp_best")
+    print(f"Compiler/runtime optimization gate: {'passed' if summary['passed'] else 'failed'}")
     if exception_totals:
         print(
             "Exception ABI audit: "

@@ -88,8 +88,7 @@ def run(state: object) -> object:
     state.errors: list[str] = []
     state.checks["external_dependency_value_type_origin_is_runtime_container_only"] = (
         "in_runtime_container" in state.collect_external_origin_source
-        and "origins.setdefault(typ.name, origin_module)"
-        in state.collect_external_origin_source
+        and "origins.setdefault(typ.name, origin_module)" in state.collect_external_origin_source
         and (
             "collect_type(typ.inner, origin_module=origin_module, in_runtime_container=in_runtime_container)"
             in state.collect_external_origin_source
@@ -107,27 +106,18 @@ def run(state: object) -> object:
             in state.collect_external_origin_source
         )
     )
-    state.checks[
-        "external_dependency_value_type_fast_path_is_container_element_only"
-    ] = (
+    state.checks["external_dependency_value_type_fast_path_is_container_element_only"] = (
         "_external_dependency_value_type_names" not in state.type_support_source
-        and "_external_dependency_value_type_names"
-        not in state.variant_member_support_source
-        and (
-            "_external_dependency_value_type_names"
-            in state.runtime_container_element_source
-        )
+        and "_external_dependency_value_type_names" not in state.variant_member_support_source
+        and ("_external_dependency_value_type_names" in state.runtime_container_element_source)
     )
     state.checks["external_dependency_value_type_origin_reaches_codegen_cleanup"] = (
         "external_dependency_value_type_origins=tuple(sorted(self._external_dependency_value_type_origins.items()))"
         in state.lower_module_source
-        and "self._external_dependency_value_type_origins = dict("
-        in state.generate_source
+        and "self._external_dependency_value_type_origins = dict(" in state.generate_source
         and ("_external_dependency_value_type_origins" in state.class_dtor_source)
         and ("dep__Box____del__" not in state.external_dtor_source)
-        and (
-            'symbol = f"{origin}__{class_name}____del__"' in state.external_dtor_source
-        )
+        and ('symbol = f"{origin}__{class_name}____del__"' in state.external_dtor_source)
     )
 
     def write_case(
@@ -168,9 +158,7 @@ def run(state: object) -> object:
             check=False,
         )
         if build_result.returncode != 0:
-            state.errors.append(
-                f"external lifecycle build failed: {build_result.stderr.strip()}"
-            )
+            state.errors.append(f"external lifecycle build failed: {build_result.stderr.strip()}")
             return None
         run_result = subprocess.run(
             [str(output)], cwd=state.root, capture_output=True, text=True, check=False
@@ -202,54 +190,32 @@ def run(state: object) -> object:
     def fill_common_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_common_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
-        target["has_external_make_declaration"] = (
-            'declare i8* @"dep__make_nested"' in ir
-        )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
-        target["does_not_define_external_make"] = (
-            'define i8* @"dep__make_nested"' not in ir
-        )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["has_external_make_declaration"] = 'declare i8* @"dep__make_nested"' in ir
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
+        target["does_not_define_external_make"] = 'define i8* @"dep__make_nested"' not in ir
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_uses_nested_dict_dtor"] = "__cy_dict_dtor_" in scope_ir
         target["scope_frees_outer_list"] = 'call void @"cy_list_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_dict"] = 'call void @"cy_dict_free"' in ir
 
     state.fill_common_ir_checks = fill_common_ir_checks
 
-    def fill_dict_list_ir_checks(
-        ir: str, scope_ir: str, target: dict[str, bool]
-    ) -> None:
+    def fill_dict_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_dict_list_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_dict_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_dict_list_make"] = (
             'define i8* @"dep__make_dict_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_outer_dict"] = 'call void @"cy_dict_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
 
     state.fill_dict_list_ir_checks = fill_dict_list_ir_checks
@@ -262,26 +228,16 @@ def run(state: object) -> object:
         target["has_external_dict_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_dict_list_make"] = (
             'define i8* @"dep__make_dict_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_outer_dict"] = 'call void @"cy_dict_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_dict_list_parameter_ir_checks = fill_dict_list_parameter_ir_checks
 
@@ -293,81 +249,51 @@ def run(state: object) -> object:
         target["has_external_list_tuple_make_declaration"] = (
             'declare i8* @"dep__make_list_tuple"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_list_tuple_make"] = (
             'define i8* @"dep__make_list_tuple"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_uses_tuple_dtor"] = "__cy_tuple_dtor_" in consume_ir
         target["consume_frees_outer_list"] = 'call void @"cy_list_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_list_tuple_parameter_ir_checks = fill_list_tuple_parameter_ir_checks
 
-    def fill_list_tuple_ir_checks(
-        ir: str, scope_ir: str, target: dict[str, bool]
-    ) -> None:
+    def fill_list_tuple_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_list_tuple_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_list_tuple_make_declaration"] = (
             'declare i8* @"dep__make_list_tuple"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_list_tuple_make"] = (
             'define i8* @"dep__make_list_tuple"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_uses_tuple_dtor"] = "__cy_tuple_dtor_" in scope_ir
         target["scope_frees_outer_list"] = 'call void @"cy_list_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
 
     state.fill_list_tuple_ir_checks = fill_list_tuple_ir_checks
 
-    def fill_dict_variant_list_ir_checks(
-        ir: str, scope_ir: str, target: dict[str, bool]
-    ) -> None:
+    def fill_dict_variant_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_dict_variant_list_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_dict_variant_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_variant_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_dict_variant_list_make"] = (
             'define i8* @"dep__make_dict_variant_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_outer_dict"] = 'call void @"cy_dict_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
 
     state.fill_dict_variant_list_ir_checks = fill_dict_variant_list_ir_checks
@@ -380,51 +306,31 @@ def run(state: object) -> object:
         target["has_external_dict_variant_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_variant_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_dict_variant_list_make"] = (
             'define i8* @"dep__make_dict_variant_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_outer_dict"] = 'call void @"cy_dict_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
-    state.fill_dict_variant_list_parameter_ir_checks = (
-        fill_dict_variant_list_parameter_ir_checks
-    )
+    state.fill_dict_variant_list_parameter_ir_checks = fill_dict_variant_list_parameter_ir_checks
 
-    def fill_tuple_set_ir_checks(
-        ir: str, scope_ir: str, target: dict[str, bool]
-    ) -> None:
+    def fill_tuple_set_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_tuple_set_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_tuple_set_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_set"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_tuple_set_make"] = (
             'define {i8*} @"dep__make_tuple_set"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_inner_set"] = 'call void @"cy_set_free"' in scope_ir
 
     state.fill_tuple_set_ir_checks = fill_tuple_set_ir_checks
@@ -437,21 +343,13 @@ def run(state: object) -> object:
         target["has_external_tuple_set_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_set"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_tuple_set_make"] = (
             'define {i8*} @"dep__make_tuple_set"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_inner_set"] = 'call void @"cy_set_free"' in consume_ir
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_tuple_set_parameter_ir_checks = fill_tuple_set_parameter_ir_checks

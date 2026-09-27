@@ -45,9 +45,7 @@ class IterableConsumptionEffects:
         element_type = self._iter_element_storage_type(
             iterable, self._iter_element_type_set(iterable)
         )
-        item = self._iter_element_value_from_storage(
-            iterable, f"{name} key item", element_type
-        )
+        item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
         return self._callable_value_may_raise_stop_iteration(
             key,
             [item],
@@ -132,9 +130,7 @@ class IterableConsumptionEffects:
             )
             if self._is_builtin_iterable_type(iterable_type):
                 if iterable_type.kind == TypeKind.ITER and not stop_iteration_only:
-                    current = self._exhaust_static_iterator_expr(
-                        iterable_expr, iterable, current
-                    )
+                    current = self._exhaust_static_iterator_expr(iterable_expr, iterable, current)
                 continue
             if self._is_ref_like_type(iterable_type):
                 inner = self._read_ref_like_value(member_iterable)
@@ -145,19 +141,12 @@ class IterableConsumptionEffects:
                     stop_iteration_only=stop_iteration_only,
                 )
                 continue
-            if (
-                self._sequence_protocol_element_type_set(member_iterable, iterable_type)
-                is not None
-            ):
-                index = AbstractValue.of_type(
-                    "int64", origin="iterable consumption sequence index"
-                )
+            if self._sequence_protocol_element_type_set(member_iterable, iterable_type) is not None:
+                index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
                 index_expr = Literal(0)
                 if stop_iteration_only:
                     branch = TypeEnv.unreachable()
-                    if self._sequence_len_may_raise_stop_iteration(
-                        member_iterable, current
-                    ):
+                    if self._sequence_len_may_raise_stop_iteration(member_iterable, current):
                         branch = branch.join(
                             self._apply_sequence_len_effects(
                                 iterable_expr,
@@ -187,9 +176,7 @@ class IterableConsumptionEffects:
                     if branch.reachable:
                         current = branch
                     continue
-                current = self._apply_sequence_len_effects(
-                    iterable_expr, member_iterable, current
-                )
+                current = self._apply_sequence_len_effects(iterable_expr, member_iterable, current)
                 current = self._apply_sequence_getitem_effects(
                     iterable_expr,
                     member_iterable,
@@ -198,9 +185,7 @@ class IterableConsumptionEffects:
                     current,
                 )
                 continue
-            iterator = self._iterator_protocol_iter_value(
-                member_iterable, iterable_type
-            )
+            iterator = self._iterator_protocol_iter_value(member_iterable, iterable_type)
             if iterator is None:
                 continue
             if stop_iteration_only:
@@ -233,12 +218,8 @@ class IterableConsumptionEffects:
                 if branch.reachable:
                     current = branch
                 continue
-            current = self._apply_iterator_iter_effects(
-                iterable_expr, member_iterable, current
-            )
-            current = self._apply_iterator_next_effects(
-                iterable_expr, iterator, current
-            )
+            current = self._apply_iterator_iter_effects(iterable_expr, member_iterable, current)
+            current = self._apply_iterator_next_effects(iterable_expr, iterator, current)
         return current
 
     def _apply_iterable_bool_reduction_effects(
@@ -307,9 +288,7 @@ class IterableConsumptionEffects:
                     ),
                     max_members=self.max_variant_members,
                 )
-            consumed = self._apply_iterable_consumption_effects(
-                iterable_expr, iterable, env
-            )
+            consumed = self._apply_iterable_consumption_effects(iterable_expr, iterable, env)
             for index, item in enumerate(items):
                 if self._dunder_backed_builtin_value_may_raise_stop_iteration(
                     "bool", item, consumed
@@ -356,30 +335,20 @@ class IterableConsumptionEffects:
                 )
                 continue
             if self._is_builtin_iterable_type(iterable_type):
-                items.append(
-                    self._iter_element_value_from_storage(
-                        member_iterable, f"{name} item"
-                    )
-                )
+                items.append(self._iter_element_value_from_storage(member_iterable, f"{name} item"))
                 continue
             index = AbstractValue.of_type("int64", origin=f"{name} sequence index")
-            item = self._infer_sequence_getitem(
-                member_iterable, iterable_type, index, env
-            )
+            item = self._infer_sequence_getitem(member_iterable, iterable_type, index, env)
             if item is not None:
                 items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
                 continue
-            iterator = self._iterator_protocol_iter_value(
-                member_iterable, iterable_type
-            )
+            iterator = self._iterator_protocol_iter_value(member_iterable, iterable_type)
             if iterator is None:
                 continue
             for iterator_type in iterator.type_set.members:
                 item = self._infer_iterator_next_value(iterator, iterator_type, env)
                 if item is not None:
-                    items.append(
-                        item.with_type_set(item.type_set, origin=f"{name} item")
-                    )
+                    items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
         if items:
             return tuple(items)
         try:

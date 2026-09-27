@@ -64,9 +64,7 @@ class CyHIRAdapterPart08:
             if call_fallback is not None:
                 return self.adapt_expr(call_fallback)
         if isinstance(node, cy.HirLiteral):
-            return (
-                BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
-            )
+            return BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
         if isinstance(node, cy.HirNameRef):
             function_value = self._function_value_expr(node)
             if function_value is not None:
@@ -95,23 +93,14 @@ class CyHIRAdapterPart08:
                 self.adapt_expr(node.false_val),
             )
         if isinstance(node, cy.HirListLiteral):
-            return ListLiteral(
-                tuple(self.adapt_expr(element) for element in node.elements)
-            )
+            return ListLiteral(tuple(self.adapt_expr(element) for element in node.elements))
         if isinstance(node, cy.HirSetLiteral):
-            return SetLiteral(
-                tuple(self.adapt_expr(element) for element in node.elements)
-            )
+            return SetLiteral(tuple(self.adapt_expr(element) for element in node.elements))
         if isinstance(node, cy.HirTupleLiteral):
-            return TupleLiteral(
-                tuple(self.adapt_expr(element) for element in node.elements)
-            )
+            return TupleLiteral(tuple(self.adapt_expr(element) for element in node.elements))
         if isinstance(node, cy.HirDictLiteral):
             return DictLiteral(
-                tuple(
-                    (self.adapt_expr(key), self.adapt_expr(value))
-                    for key, value in node.entries
-                )
+                tuple((self.adapt_expr(key), self.adapt_expr(value)) for key, value in node.entries)
             )
         if isinstance(node, cy.HirSubscript):
             return IndexAccess(self.adapt_expr(node.obj), self.adapt_expr(node.index))
@@ -140,9 +129,7 @@ class CyHIRAdapterPart08:
         if isinstance(node, cy.HirCrefLoadExpr):
             return Deref(self.adapt_expr(node.source))
         if isinstance(node, cy.HirVrefExpr):
-            return RefOf(
-                self.adapt_expr(node.target), "vref", self.adapt_type(node.target_type)
-            )
+            return RefOf(self.adapt_expr(node.target), "vref", self.adapt_type(node.target_type))
         if isinstance(node, cy.HirUnsafeCastExpr):
             return UnsafeCast(
                 self.adapt_type(node.target_type) or "unknown",
@@ -165,9 +152,7 @@ class CyHIRAdapterPart08:
             array_literal = self._adapt_array_new_expr(node)
             if array_literal is not None:
                 if node.placement is not None:
-                    return PlacementArray(
-                        self.adapt_expr(node.placement), array_literal
-                    )
+                    return PlacementArray(self.adapt_expr(node.placement), array_literal)
                 return array_literal
             if node.placement is not None:
                 return PlacementNew(
@@ -188,9 +173,7 @@ class CyHIRAdapterPart08:
                 return RefOf(new_object, ref_kind, self.adapt_type(node.target_type))
             return new_object
         if isinstance(node, cy.HirGenericClassConsExpr):
-            resolved_name = self.adapt_type(
-                optional_attribute(node, "resolved_type", None)
-            )
+            resolved_name = self.adapt_type(optional_attribute(node, "resolved_type", None))
             class_name = (
                 resolved_name
                 if resolved_name is not None and "Unresolved_" not in resolved_name
@@ -215,9 +198,7 @@ class CyHIRAdapterPart08:
                     self.adapt_type(resolved_type.inner)
                     or self._generic_class_name(node.class_name, node.type_args)
                 )
-            return TypeLiteral(
-                self._generic_class_name(node.class_name, node.type_args)
-            )
+            return TypeLiteral(self._generic_class_name(node.class_name, node.type_args))
         if isinstance(node, cy.HirVarDecl):
             return Name(node.name)
         raise UnsupportedHIRNode(node)
@@ -259,7 +240,9 @@ class CyHIRAdapterPart08:
         if isinstance(node, cy.HirArrayType):
             return f"array[{self._adapt_type_name(node.inner)}, {self._array_size(node.size)}]"
         if isinstance(node, cy.HirTupleType):
-            return f"tuple[{', '.join(self._adapt_type_name(element) for element in node.elements)}]"
+            return (
+                f"tuple[{', '.join(self._adapt_type_name(element) for element in node.elements)}]"
+            )
         if isinstance(node, cy.HirVariantType):
             return f"variant[{', '.join(self._adapt_type_name(member) for member in node.members)}]"
         if isinstance(node, cy.HirUnionType):
@@ -285,15 +268,11 @@ class CyHIRAdapterPart08:
         return self.adapt_type(node)
 
     def _adapt_array_new_expr(self, node: object) -> Expr | None:
-        if not isinstance(node, cy.HirNewExpr) or not isinstance(
-            node.target_type, cy.HirArrayType
-        ):
+        if not isinstance(node, cy.HirNewExpr) or not isinstance(node.target_type, cy.HirArrayType):
             return None
         elements: tuple[Expr, ...] = ()
         if len(node.args) == 1 and isinstance(node.args[0], cy.HirListLiteral):
-            elements = tuple(
-                self.adapt_expr(element) for element in node.args[0].elements
-            )
+            elements = tuple(self.adapt_expr(element) for element in node.args[0].elements)
         elif node.args:
             raise UnsupportedHIRNode(node)
         return ArrayLiteral(
@@ -316,9 +295,7 @@ class CyHIRAdapterPart08:
         if isinstance(target, cy.HirNameRef):
             return Assign(target.name, self.adapt_expr(value))
         if isinstance(target, cy.HirAttr):
-            return FieldAssign(
-                self.adapt_expr(target.obj), target.name, self.adapt_expr(value)
-            )
+            return FieldAssign(self.adapt_expr(target.obj), target.name, self.adapt_expr(value))
         if isinstance(target, cy.HirSubscript):
             return IndexAssign(
                 self.adapt_expr(target.obj),
@@ -326,13 +303,9 @@ class CyHIRAdapterPart08:
                 self.adapt_expr(value),
             )
         if isinstance(target, cy.HirCall):
-            return RefAssign(
-                self._adapt_call_lvalue_ref(target), self.adapt_expr(value)
-            )
+            return RefAssign(self._adapt_call_lvalue_ref(target), self.adapt_expr(value))
         if isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
-            return TupleAssign(
-                self._adapt_destructure_targets(target), self.adapt_expr(value)
-            )
+            return TupleAssign(self._adapt_destructure_targets(target), self.adapt_expr(value))
         raise UnsupportedHIRNode(target)
 
     def _adapt_destructure_targets(self, target: object) -> tuple[Expr, ...]:
@@ -348,9 +321,7 @@ class CyHIRAdapterPart08:
         if isinstance(target, cy.HirAttr):
             return FieldAccess(self.adapt_expr(target.obj), target.name)
         if isinstance(target, cy.HirSubscript):
-            return IndexAccess(
-                self.adapt_expr(target.obj), self.adapt_expr(target.index)
-            )
+            return IndexAccess(self.adapt_expr(target.obj), self.adapt_expr(target.index))
         if isinstance(target, cy.HirCall):
             return Deref(self._adapt_call_lvalue_ref(target))
         if isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
@@ -365,9 +336,7 @@ class CyHIRAdapterPart08:
             or target.kw_unpack_args
         ):
             raise UnsupportedHIRNode(target)
-        if not isinstance(
-            optional_attribute(target.callee, "resolved_type", None), cy.HirRefType
-        ):
+        if not isinstance(optional_attribute(target.callee, "resolved_type", None), cy.HirRefType):
             raise UnsupportedHIRNode(target)
         return self.adapt_expr(target.callee)
 
@@ -375,6 +344,4 @@ class CyHIRAdapterPart08:
         else_body = self.adapt_stmts(node.else_body or [])
         for cond, body in reversed(node.elif_clauses):
             else_body = [If(self.adapt_expr(cond), self.adapt_stmts(body), else_body)]
-        return If(
-            self.adapt_expr(node.cond), self.adapt_stmts(node.then_body), else_body
-        )
+        return If(self.adapt_expr(node.cond), self.adapt_stmts(node.then_body), else_body)

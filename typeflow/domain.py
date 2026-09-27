@@ -168,29 +168,25 @@ class TypeEnv(TypeEnvPart01, TypeEnvPart02, TypeEnvPart03, TypeEnvPart04):
 
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
 
-    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(
-        default_factory=dict
-    )
+    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
 
-    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(
-        default_factory=dict
-    )
+    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(default_factory=dict)
 
     maybe_param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(
         default_factory=dict
     )
 
-    param_field_index_write_facts: dict[
-        tuple[str, tuple[str, ...], object], AbstractValue
-    ] = field(default_factory=dict)
+    param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = field(
+        default_factory=dict
+    )
 
     maybe_param_field_index_write_facts: dict[
         tuple[str, tuple[str, ...], object], AbstractValue
     ] = field(default_factory=dict)
 
-    param_index_field_write_facts: dict[
-        tuple[str, object, tuple[str, ...]], AbstractValue
-    ] = field(default_factory=dict)
+    param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = field(
+        default_factory=dict
+    )
 
     maybe_param_index_field_write_facts: dict[
         tuple[str, object, tuple[str, ...]], AbstractValue

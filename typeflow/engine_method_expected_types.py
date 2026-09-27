@@ -39,11 +39,7 @@ class MethodExpectedTypes:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
-        if (
-            projected_args is None
-            or projected_kwargs is None
-            or len(projected_args) > 2
-        ):
+        if projected_args is None or projected_kwargs is None or len(projected_args) > 2:
             return None
         param_names = ("iterable", "value")
         supplied: dict[str, Expr] = {}
@@ -57,9 +53,7 @@ class MethodExpectedTypes:
         if iterable_expr is None:
             return None
         key_expected, value_expected = dict_expected
-        source_expected = self._iterable_source_expected_annotation(
-            iterable_expr, key_expected
-        )
+        source_expected = self._iterable_source_expected_annotation(iterable_expr, key_expected)
         return self._call_layout_expected_annotations_from_param_map(
             param_names,
             projected_args,
@@ -168,9 +162,7 @@ class MethodExpectedTypes:
         )
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(
-            source_expr, element_expected
-        )
+        source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
         positional_expected = (source_expected,) if projected_args else ()
         keyword_expected = {name: source_expected for name in keyword_map}
         return positional_expected, keyword_expected
@@ -184,14 +176,10 @@ class MethodExpectedTypes:
         for typ in receiver_value.type_set.members:
             if typ.kind != container_kind or not typ.args:
                 return None
-            storage_element = self._single_container_element_storage(
-                receiver_value, container_kind
-            )
+            storage_element = self._single_container_element_storage(receiver_value, container_kind)
             if storage_element is not None:
                 try:
-                    element_types.extend(
-                        type_members_from_storage_type(storage_element)
-                    )
+                    element_types.extend(type_members_from_storage_type(storage_element))
                 except ValueError:
                     return storage_element
                 continue
@@ -200,9 +188,7 @@ class MethodExpectedTypes:
             return None
         return TypeSet.from_iterable(element_types).to_storage_type()
 
-    def _dict_receiver_expected_value_annotation(
-        self, receiver_value: AbstractValue
-    ) -> str | None:
+    def _dict_receiver_expected_value_annotation(self, receiver_value: AbstractValue) -> str | None:
         entry_expected = self._dict_receiver_expected_entry_annotations(receiver_value)
         if entry_expected is None:
             return None
@@ -216,16 +202,14 @@ class MethodExpectedTypes:
         for typ in receiver_value.type_set.members:
             if typ.kind != TypeKind.DICT or len(typ.args) != 2:
                 return None
-            key_type, value_type = self._dict_receiver_key_value_types(
-                receiver_value, typ
-            )
+            key_type, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
             key_types.append(key_type)
             value_types.append(value_type)
         if not key_types or not value_types:
             return None
-        return TypeSet.from_iterable(
-            key_types
-        ).to_storage_type(), TypeSet.from_iterable(value_types).to_storage_type()
+        return TypeSet.from_iterable(key_types).to_storage_type(), TypeSet.from_iterable(
+            value_types
+        ).to_storage_type()
 
     def _call_layout_expected_annotations_from_param_map(
         self,
@@ -273,11 +257,7 @@ class MethodExpectedTypes:
                 return None
             for name, annotation in expected.items():
                 existing = merged.get(name)
-                if (
-                    existing is not None
-                    and annotation is not None
-                    and existing != annotation
-                ):
+                if existing is not None and annotation is not None and existing != annotation:
                     return None
                 if name in merged and merged[name] != annotation:
                     return None
@@ -293,9 +273,7 @@ class MethodExpectedTypes:
         *,
         expected_return: str | None = None,
     ) -> dict[str, str | None] | None:
-        contains_expected = self._builtin_contains_value_expected_annotation(
-            receiver_value, typ
-        )
+        contains_expected = self._builtin_contains_value_expected_annotation(receiver_value, typ)
         if method_name == "contains" and contains_expected is not None:
             return {"value": contains_expected}
         if typ == parse_type("str"):
@@ -344,9 +322,9 @@ class MethodExpectedTypes:
                 return {"start": "int64", "stop": "int64"}
             return {}
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
-            element = self._single_container_element_storage(
-                receiver_value, typ.kind
-            ) or str(typ.args[0])
+            element = self._single_container_element_storage(receiver_value, typ.kind) or str(
+                typ.args[0]
+            )
             if method_name in {"append", "remove", "index", "count"}:
                 return {"value": element}
             if method_name == "insert":
@@ -357,11 +335,7 @@ class MethodExpectedTypes:
                 return {"key": f"callable[[{element}], unknown]", "reverse": "bool"}
             return {}
         if typ.kind == TypeKind.TUPLE:
-            element = (
-                TypeSet.from_iterable(typ.args).to_storage_type()
-                if typ.args
-                else "never"
-            )
+            element = TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
             if method_name in {"index", "count"}:
                 return (
                     {"value": element, "start": "int64", "end": "int64"}
@@ -379,9 +353,7 @@ class MethodExpectedTypes:
         if typ == parse_type("range") and method_name in {"index", "count"}:
             return {"value": "int64"}
         if typ.kind == TypeKind.DICT and len(typ.args) == 2:
-            key_type, value_type = self._dict_receiver_key_value_types(
-                receiver_value, typ
-            )
+            key_type, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
             key = str(key_type)
             value = str(value_type)
             if method_name in {"get", "pop"}:
@@ -392,9 +364,9 @@ class MethodExpectedTypes:
                 return {"key": key}
             return {}
         if typ.kind == TypeKind.SET and typ.args:
-            element = self._single_container_element_storage(
-                receiver_value, TypeKind.SET
-            ) or str(typ.args[0])
+            element = self._single_container_element_storage(receiver_value, TypeKind.SET) or str(
+                typ.args[0]
+            )
             if method_name in {"add", "remove", "discard"}:
                 return {"value": element}
             return {}
@@ -419,16 +391,12 @@ class MethodExpectedTypes:
             and typ.args
         ):
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
-                return self._single_container_element_storage(
-                    receiver_value, typ.kind
-                ) or str(typ.args[0])
+                return self._single_container_element_storage(receiver_value, typ.kind) or str(
+                    typ.args[0]
+                )
             return str(typ.args[0])
         if typ.kind == TypeKind.TUPLE:
-            return (
-                TypeSet.from_iterable(typ.args).to_storage_type()
-                if typ.args
-                else "never"
-            )
+            return TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
         if typ.kind == TypeKind.DICT and len(typ.args) == 2:
             key_type, _ = self._dict_receiver_key_value_types(receiver_value, typ)
             return str(key_type)

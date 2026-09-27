@@ -87,9 +87,7 @@ def run(state: object) -> object:
     state.call_arg_container_abis = state.seen_container_retain_abis[
         state.call_arg_container_seen_offset :
     ]
-    state.call_arg_array_abis = state.seen_array_retain_abis[
-        state.call_arg_array_seen_offset :
-    ]
+    state.call_arg_array_abis = state.seen_array_retain_abis[state.call_arg_array_seen_offset :]
     state.invoke_arg_variant_seen_offset = len(state.seen_variant_copy_member_abis)
     state.invoke_arg_container_seen_offset = len(state.seen_container_retain_abis)
     state.invoke_arg_array_seen_offset = len(state.seen_array_retain_abis)
@@ -101,9 +99,7 @@ def run(state: object) -> object:
         )
         state.block = state.invoke_fn.append_basic_block("entry")
         state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
-        state.variant_arg = state.MirVar(
-            name="%invoke_variant", type=state.variant_type
-        )
+        state.variant_arg = state.MirVar(name="%invoke_variant", type=state.variant_type)
         state.variant_arg.callable_storage_abi = state.abis["variant"]
         state.layout_codegen._bind_mir_var(
             state.variant_arg,
@@ -120,9 +116,7 @@ def run(state: object) -> object:
         state.dict_arg.callable_storage_abi = state.abis["dict_tuple"]
         state.set_arg = state.MirVar(name="%invoke_set", type=state.set_tuple_type)
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
-        state.array_arg = state.MirVar(
-            name="%invoke_array", type=state.array_tuple_type
-        )
+        state.array_arg = state.MirVar(name="%invoke_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
         for arg in (state.list_arg, state.dict_arg, state.set_arg):
             state.layout_codegen._bind_mir_var(arg, state.container_ptr)
@@ -159,9 +153,7 @@ def run(state: object) -> object:
     state.invoke_arg_container_abis = state.seen_container_retain_abis[
         state.invoke_arg_container_seen_offset :
     ]
-    state.invoke_arg_array_abis = state.seen_array_retain_abis[
-        state.invoke_arg_array_seen_offset :
-    ]
+    state.invoke_arg_array_abis = state.seen_array_retain_abis[state.invoke_arg_array_seen_offset :]
     state.vref_call_arg_variant_seen_offset = len(state.seen_variant_copy_member_abis)
     state.vref_call_arg_container_seen_offset = len(state.seen_container_retain_abis)
     state.vref_call_arg_array_seen_offset = len(state.seen_array_retain_abis)
@@ -173,9 +165,7 @@ def run(state: object) -> object:
         )
         state.block = state.vref_fn.append_basic_block("entry")
         state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
-        state.variant_arg = state.MirVar(
-            name="%vref_call_variant", type=state.variant_type
-        )
+        state.variant_arg = state.MirVar(name="%vref_call_variant", type=state.variant_type)
         state.variant_arg.callable_storage_abi = state.abis["variant"]
         state.layout_codegen._bind_mir_var(
             state.variant_arg,
@@ -186,19 +176,13 @@ def run(state: object) -> object:
                 None,
             ),
         )
-        state.list_arg = state.MirVar(
-            name="%vref_call_list", type=state.list_tuple_type
-        )
+        state.list_arg = state.MirVar(name="%vref_call_list", type=state.list_tuple_type)
         state.list_arg.callable_storage_abi = state.abis["list_tuple"]
-        state.dict_arg = state.MirVar(
-            name="%vref_call_dict", type=state.dict_tuple_type
-        )
+        state.dict_arg = state.MirVar(name="%vref_call_dict", type=state.dict_tuple_type)
         state.dict_arg.callable_storage_abi = state.abis["dict_tuple"]
         state.set_arg = state.MirVar(name="%vref_call_set", type=state.set_tuple_type)
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
-        state.array_arg = state.MirVar(
-            name="%vref_call_array", type=state.array_tuple_type
-        )
+        state.array_arg = state.MirVar(name="%vref_call_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
         for arg in (state.list_arg, state.dict_arg, state.set_arg):
             state.layout_codegen._bind_mir_var(arg, state.container_ptr)
@@ -219,9 +203,7 @@ def run(state: object) -> object:
                 state.HirParam(name="items", type_annotation=state.list_tuple_type),
                 state.HirParam(name="mapping", type_annotation=state.dict_tuple_type),
                 state.HirParam(name="seen", type_annotation=state.set_tuple_type),
-                state.HirParam(
-                    name="array_items", type_annotation=state.array_tuple_type
-                ),
+                state.HirParam(name="array_items", type_annotation=state.array_tuple_type),
             ],
             return_type=None,
             body=[],
@@ -253,9 +235,7 @@ def run(state: object) -> object:
         state.vref_call_arg_array_seen_offset :
     ]
     state.vref_dynamic_return_seen_offset = len(state.seen_layout_variant_abis)
-    state.vref_dynamic_return_binding_seen_offset = len(
-        state.seen_vref_dynamic_return_bindings
-    )
+    state.vref_dynamic_return_binding_seen_offset = len(state.seen_vref_dynamic_return_bindings)
     if state.abis["variant"] is not None:
         state.vref_return_fn = state.ll.create_function(
             state.layout_codegen._llvm_module,
@@ -264,9 +244,7 @@ def run(state: object) -> object:
         )
         state.block = state.vref_return_fn.append_basic_block("entry")
         state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
-        state.result = state.MirVar(
-            name="%vref_dynamic_return_result", type=state.variant_type
-        )
+        state.result = state.MirVar(name="%vref_dynamic_return_result", type=state.variant_type)
         state.result.callable_storage_abi = state.abis["variant"]
         state.method = state.HirFunction(
             name="callable_storage_abi_gate_vref_return",
@@ -298,9 +276,7 @@ def run(state: object) -> object:
         )
         state.block = state.dispatch_fn.append_basic_block("entry")
         state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
-        state.variant_arg = state.MirVar(
-            name="%type_object_variant", type=state.variant_type
-        )
+        state.variant_arg = state.MirVar(name="%type_object_variant", type=state.variant_type)
         state.variant_arg.callable_storage_abi = state.abis["variant"]
         state.layout_codegen._bind_mir_var(
             state.variant_arg,
@@ -311,19 +287,13 @@ def run(state: object) -> object:
                 None,
             ),
         )
-        state.list_arg = state.MirVar(
-            name="%type_object_list", type=state.list_tuple_type
-        )
+        state.list_arg = state.MirVar(name="%type_object_list", type=state.list_tuple_type)
         state.list_arg.callable_storage_abi = state.abis["list_tuple"]
-        state.dict_arg = state.MirVar(
-            name="%type_object_dict", type=state.dict_tuple_type
-        )
+        state.dict_arg = state.MirVar(name="%type_object_dict", type=state.dict_tuple_type)
         state.dict_arg.callable_storage_abi = state.abis["dict_tuple"]
         state.set_arg = state.MirVar(name="%type_object_set", type=state.set_tuple_type)
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
-        state.array_arg = state.MirVar(
-            name="%type_object_array", type=state.array_tuple_type
-        )
+        state.array_arg = state.MirVar(name="%type_object_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
         for arg in (state.list_arg, state.dict_arg, state.set_arg):
             state.layout_codegen._bind_mir_var(arg, state.container_ptr)
@@ -354,12 +324,8 @@ def run(state: object) -> object:
     state.type_object_arg_array_abis = state.seen_array_retain_abis[
         state.type_object_arg_array_seen_offset :
     ]
-    state.object_lifecycle_arg_variant_seen_offset = len(
-        state.seen_variant_copy_member_abis
-    )
-    state.object_lifecycle_arg_container_seen_offset = len(
-        state.seen_container_retain_abis
-    )
+    state.object_lifecycle_arg_variant_seen_offset = len(state.seen_variant_copy_member_abis)
+    state.object_lifecycle_arg_container_seen_offset = len(state.seen_container_retain_abis)
     state.object_lifecycle_arg_array_seen_offset = len(state.seen_array_retain_abis)
     if state.abis["variant"] is not None:
         state.object_fn = state.ll.create_function(
@@ -369,9 +335,7 @@ def run(state: object) -> object:
         )
         state.block = state.object_fn.append_basic_block("entry")
         state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
-        state.variant_arg = state.MirVar(
-            name="%object_variant", type=state.variant_type
-        )
+        state.variant_arg = state.MirVar(name="%object_variant", type=state.variant_type)
         state.variant_arg.callable_storage_abi = state.abis["variant"]
         state.layout_codegen._bind_mir_var(
             state.variant_arg,
@@ -388,9 +352,7 @@ def run(state: object) -> object:
         state.dict_arg.callable_storage_abi = state.abis["dict_tuple"]
         state.set_arg = state.MirVar(name="%object_set", type=state.set_tuple_type)
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
-        state.array_arg = state.MirVar(
-            name="%object_array", type=state.array_tuple_type
-        )
+        state.array_arg = state.MirVar(name="%object_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
         for arg in (state.list_arg, state.dict_arg, state.set_arg):
             state.layout_codegen._bind_mir_var(arg, state.container_ptr)
@@ -412,20 +374,14 @@ def run(state: object) -> object:
         ):
             state.layout_codegen._object_lifecycle_arg_value(arg)
         state.layout_codegen._builder.ret_void()
-    state.object_lifecycle_arg_variant_member_abis = (
-        state.seen_variant_copy_member_abis[
-            state.object_lifecycle_arg_variant_seen_offset :
-        ]
-    )
+    state.object_lifecycle_arg_variant_member_abis = state.seen_variant_copy_member_abis[
+        state.object_lifecycle_arg_variant_seen_offset :
+    ]
     state.object_lifecycle_arg_container_abis = state.seen_container_retain_abis[
         state.object_lifecycle_arg_container_seen_offset :
     ]
     state.object_lifecycle_arg_array_abis = state.seen_array_retain_abis[
         state.object_lifecycle_arg_array_seen_offset :
     ]
-    state.array_initializer_variant_seen_offset = len(
-        state.seen_variant_copy_member_abis
-    )
-    state.array_initializer_container_seen_offset = len(
-        state.seen_container_retain_abis
-    )
+    state.array_initializer_variant_seen_offset = len(state.seen_variant_copy_member_abis)
+    state.array_initializer_container_seen_offset = len(state.seen_container_retain_abis)

@@ -73,9 +73,7 @@ class CyHIRAdapterPart01:
             import_aliases = self._adapt_import_aliases(body)
             import_symbols = self._adapt_import_symbols(body)
             import_wildcards = tuple(
-                item.module
-                for item in body
-                if isinstance(item, cy.HirImport) and item.is_wildcard
+                item.module for item in body if isinstance(item, cy.HirImport) and item.is_wildcard
             )
             type_aliases = {
                 item.name: self.adapt_type(item.target_type) or "unknown"
@@ -99,9 +97,7 @@ class CyHIRAdapterPart01:
         finally:
             self._pop_alias_scope()
 
-    def _module_function_items(
-        self, node: object, body: list[object]
-    ) -> tuple[object, ...]:
+    def _module_function_items(self, node: object, body: list[object]) -> tuple[object, ...]:
         result: list[object] = []
         seen: set[str] = set()
         for item in (*body, *optional_attribute(node, "declarations", ())):

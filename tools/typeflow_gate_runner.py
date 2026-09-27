@@ -61,9 +61,7 @@ def run_gates(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool)
     return status
 
 
-def run_gates_json(
-    gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool
-) -> int:
+def run_gates_json(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool) -> int:
     """提供工具层的 run_gates_json 操作。"""
     status = 0
     records: list[TypeFlowGateRunRecord] = []
@@ -82,9 +80,7 @@ def run_gates_json(
                 )
             )
             continue
-        result = subprocess.run(
-            gate.command, cwd=ROOT, check=False, capture_output=True, text=True
-        )
+        result = subprocess.run(gate.command, cwd=ROOT, check=False, capture_output=True, text=True)
         records.append(
             TypeFlowGateRunRecord(
                 gate.name,

@@ -40,37 +40,25 @@ class ReferenceValues:
         if not isinstance(expr.target, Name):
             if expr.kind in {"ref", "cref", "vref"}:
                 return self._infer_rvalue_ref_of(expr, env)
-            raise TypeFlowError(
-                "reference target must be a name, field, or index lvalue"
-            )
+            raise TypeFlowError("reference target must be a name, field, or index lvalue")
         binding = env.lookup(expr.target.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(
-                f"name '{expr.target.name}' is not definitely initialized"
-            )
+            raise TypeFlowError(f"name '{expr.target.name}' is not definitely initialized")
         if binding.deleted:
-            raise TypeFlowError(
-                f"ref variable {expr.target.name} has already been deleted"
-            )
+            raise TypeFlowError(f"ref variable {expr.target.name} has already been deleted")
         kind = expr.kind
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
         target_type = (
-            self._resolve_annotation(expr.target_type)
-            if expr.target_type is not None
-            else None
+            self._resolve_annotation(expr.target_type) if expr.target_type is not None else None
         )
         if target_type is not None and not (
             kind == "vref"
-            and self._vref_interface_target_allows_runtime_value(
-                target_type, binding.value
-            )
+            and self._vref_interface_target_allows_runtime_value(target_type, binding.value)
         ):
             self._check_assignable(target_type, binding.value)
         storage_target = (
-            target_type
-            or binding.storage_type
-            or binding.value.type_set.to_storage_type()
+            target_type or binding.storage_type or binding.value.type_set.to_storage_type()
         )
         storage = "uref" if kind == "uref" else f"{kind}[{storage_target}]"
         if kind == "vref":
@@ -90,9 +78,7 @@ class ReferenceValues:
         value = self.infer_expr(expr.target, env)
         return self._infer_rvalue_ref_of_with_value(expr, value)
 
-    def _infer_rvalue_ref_of_with_value(
-        self, expr: RefOf, value: AbstractValue
-    ) -> AbstractValue:
+    def _infer_rvalue_ref_of_with_value(self, expr: RefOf, value: AbstractValue) -> AbstractValue:
         target_type = (
             self._resolve_annotation(expr.target_type)
             if expr.target_type is not None
@@ -154,9 +140,7 @@ class ReferenceValues:
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{receiver_name}' is not definitely initialized")
         if binding.deleted:
-            raise TypeFlowError(
-                f"ref variable {receiver_name} has already been deleted"
-            )
+            raise TypeFlowError(f"ref variable {receiver_name} has already been deleted")
         field_type = self._field_storage_type(receiver_value, expr.target.field_name)
         return self._ref_value_for_lvalue(
             kind=expr.kind,
@@ -220,9 +204,7 @@ class ReferenceValues:
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{receiver_name}' is not definitely initialized")
         if binding.deleted:
-            raise TypeFlowError(
-                f"ref variable {receiver_name} has already been deleted"
-            )
+            raise TypeFlowError(f"ref variable {receiver_name} has already been deleted")
         if self._is_slice_value(index):
             raise TypeFlowError("slice reference targets are not supported")
         if not self._index_reference_target_is_addressable(receiver, index):
@@ -234,9 +216,7 @@ class ReferenceValues:
             actual_value=item_value,
             owner_name=receiver_name,
             owner_scope=binding.scope,
-            lvalue_target=self._index_lvalue_target(
-                lvalue_owner, index, expr.target.index
-            ),
+            lvalue_target=self._index_lvalue_target(lvalue_owner, index, expr.target.index),
             origin=f"{expr.kind} {receiver_name}[]",
         )
 
@@ -268,16 +248,12 @@ class ReferenceValues:
             current = self._apply_sequence_getitem_effects(
                 expr.receiver, receiver, expr.index, index, current
             )
-            value = self._reject_deallocated_region_value(
-                value, current, "index access"
-            )
+            value = self._reject_deallocated_region_value(value, current, "index access")
             return (
                 value,
                 current,
                 root_name,
-                self._index_lvalue_target(owner, index, expr.index)
-                if owner is not None
-                else None,
+                self._index_lvalue_target(owner, index, expr.index) if owner is not None else None,
             )
         value, current = self._infer_expr_for_statement(expr, env)
         return value, current, None, None
@@ -295,14 +271,10 @@ class ReferenceValues:
     ) -> AbstractValue:
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
-        resolved_target = (
-            self._resolve_annotation(target_type) if target_type is not None else None
-        )
+        resolved_target = self._resolve_annotation(target_type) if target_type is not None else None
         if resolved_target is not None and not (
             kind == "vref"
-            and self._vref_interface_target_allows_runtime_value(
-                resolved_target, actual_value
-            )
+            and self._vref_interface_target_allows_runtime_value(resolved_target, actual_value)
         ):
             self._check_assignable(resolved_target, actual_value)
         storage = (
@@ -331,11 +303,7 @@ class ReferenceValues:
         target_class = self._lookup_class_by_name(target_name)
         target_interface = self._lookup_interface_by_name(target_name)
         target_soft_interface = self._lookup_soft_interface_class_by_name(target_name)
-        if (
-            target_class is None
-            and target_interface is None
-            and target_soft_interface is None
-        ):
+        if target_class is None and target_interface is None and target_soft_interface is None:
             return False
         if value.type_set.is_top:
             return True
@@ -347,9 +315,7 @@ class ReferenceValues:
         if any(runtime_type is None for runtime_type in runtime_types):
             return False
         return all(
-            self._vref_runtime_type_assignable_to_target(
-                runtime_type, target_members[0]
-            )
+            self._vref_runtime_type_assignable_to_target(runtime_type, target_members[0])
             for runtime_type in runtime_types
             if runtime_type is not None
         )
@@ -439,9 +405,7 @@ class ReferenceValues:
                         f"reference target '{target}' is not definitely initialized"
                     )
                 if binding.deleted:
-                    raise TypeFlowError(
-                        f"ref variable {target} has already been deleted"
-                    )
+                    raise TypeFlowError(f"ref variable {target} has already been deleted")
                 if binding.moved:
                     raise TypeFlowError(f"binding '{target}' has been moved")
                 checked = self._reject_deallocated_region_value(

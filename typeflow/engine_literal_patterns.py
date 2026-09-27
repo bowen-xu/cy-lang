@@ -195,26 +195,18 @@ class LiteralPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         literal = self.infer_expr(expr.literal, env)
         if isinstance(expr.subject, Deref):
-            return self._refine_literal_pattern_deref_condition(
-                expr.subject, literal, env
-            )
+            return self._refine_literal_pattern_deref_condition(expr.subject, literal, env)
         if isinstance(expr.subject, FieldAccess):
-            return self._refine_literal_pattern_field_access_condition(
-                expr.subject, literal, env
-            )
+            return self._refine_literal_pattern_field_access_condition(expr.subject, literal, env)
         if isinstance(expr.subject, IndexAccess):
-            return self._refine_literal_pattern_index_access_condition(
-                expr.subject, literal, env
-            )
+            return self._refine_literal_pattern_index_access_condition(expr.subject, literal, env)
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(
-                f"name '{expr.subject.name}' is not definitely initialized"
-            )
-        true_set, false_set, true_const, false_const = (
-            self._literal_pattern_refined_type_sets(binding.value.type_set, literal)
+            raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            binding.value.type_set, literal
         )
         true_env = self._refine_binding(
             env, binding, true_set, "literal match true", const_value=true_const
@@ -234,8 +226,8 @@ class LiteralPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         ref_value = self.infer_expr(expr.ref, env)
         current = self._deref_value(ref_value, env)
-        true_set, false_set, true_const, false_const = (
-            self._literal_pattern_refined_type_sets(current.type_set, literal)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            current.type_set, literal
         )
         true_env = self._refine_deref_access_env(
             expr,
@@ -267,8 +259,8 @@ class LiteralPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         receiver = self.infer_expr(expr.receiver, env)
         current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set, true_const, false_const = (
-            self._literal_pattern_refined_type_sets(current.type_set, literal)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            current.type_set, literal
         )
         true_env = self._refine_field_access_env(
             expr,
@@ -303,8 +295,8 @@ class LiteralPatterns:
             return None
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set, true_const, false_const = (
-            self._literal_pattern_refined_type_sets(current.type_set, literal)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            current.type_set, literal
         )
         true_env = self._refine_static_index_access_env(
             receiver_expr,
@@ -336,11 +328,7 @@ class LiteralPatterns:
         literal: AbstractValue,
     ) -> tuple[TypeSet, TypeSet | None, object, object]:
         matching = self._literal_pattern_matching_type_set(subject, literal)
-        true_const = (
-            literal.const_value
-            if isinstance(literal.const_value, bool)
-            else UNKNOWN_CONST
-        )
+        true_const = literal.const_value if isinstance(literal.const_value, bool) else UNKNOWN_CONST
         false_set: TypeSet | None = None
         false_const = UNKNOWN_CONST
         if self._literal_pattern_excludes_whole_type_on_false(literal, matching):
@@ -357,9 +345,7 @@ class LiteralPatterns:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if isinstance(expr.subject, Deref):
-            return self._refine_tuple_pattern_deref_condition(
-                expr.subject, expr.elements, env
-            )
+            return self._refine_tuple_pattern_deref_condition(expr.subject, expr.elements, env)
         if isinstance(expr.subject, FieldAccess):
             return self._refine_tuple_pattern_field_access_condition(
                 expr.subject, expr.elements, env
@@ -372,9 +358,7 @@ class LiteralPatterns:
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(
-                f"name '{expr.subject.name}' is not definitely initialized"
-            )
+            raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
         true_set, false_set = self._tuple_pattern_refined_type_sets(
             binding.value.type_set, expr.elements
         )
@@ -390,9 +374,7 @@ class LiteralPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         ref_value = self.infer_expr(expr.ref, env)
         current = self._deref_value(ref_value, env)
-        true_set, false_set = self._tuple_pattern_refined_type_sets(
-            current.type_set, elements
-        )
+        true_set, false_set = self._tuple_pattern_refined_type_sets(current.type_set, elements)
         true_env = self._refine_deref_access_env(
             expr,
             ref_value,

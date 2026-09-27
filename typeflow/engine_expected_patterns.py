@@ -39,20 +39,14 @@ class ExpectedPatternAnalysis:
         if pattern.kind == "literal":
             if pattern.literal is None:
                 return None
-            return self._literal_pattern_subject_expected_annotation(
-                pattern.literal, env
-            )
+            return self._literal_pattern_subject_expected_annotation(pattern.literal, env)
         if pattern.kind == "tuple":
-            return self._tuple_pattern_subject_expected_annotation(
-                pattern.elements, env
-            )
+            return self._tuple_pattern_subject_expected_annotation(pattern.elements, env)
         if pattern.kind == "class":
             return self._class_pattern_subject_expected_annotation(pattern)
         return None
 
-    def _class_pattern_subject_expected_annotation(
-        self, pattern: MatchPattern
-    ) -> str | None:
+    def _class_pattern_subject_expected_annotation(self, pattern: MatchPattern) -> str | None:
         if pattern.kind != "class" or pattern.type_name is None:
             return None
         return self._resolve_annotation(pattern.type_name)

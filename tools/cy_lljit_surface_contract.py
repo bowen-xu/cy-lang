@@ -97,9 +97,7 @@ def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
                 or node.name not in PRODUCER_IR_FACTORY_CLASS_NAMES
             ):
                 continue
-            methods.update(
-                item.name for item in node.body if _is_factory_boundary_method(item)
-            )
+            methods.update(item.name for item in node.body if _is_factory_boundary_method(item))
     return tuple(sorted(methods))
 
 
@@ -217,9 +215,7 @@ def producer_ir_provider_migration_groups(root: Path) -> dict[str, str]:
     )
 
 
-def _module_string_mapping(
-    root: Path, relative_path: str, assignment_name: str
-) -> dict[str, str]:
+def _module_string_mapping(root: Path, relative_path: str, assignment_name: str) -> dict[str, str]:
     module_path = root.resolve() / relative_path
     if not module_path.exists():
         return {}
@@ -265,9 +261,7 @@ def _module_string_sequence(
             return ()
         values: list[str] = []
         for element in value.elts:
-            if not isinstance(element, ast.Constant) or not isinstance(
-                element.value, str
-            ):
+            if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
                 return ()
             values.append(element.value)
         return tuple(sorted(values))
@@ -277,8 +271,7 @@ def _module_string_sequence(
 def _named_assignment_value(node: ast.stmt, assignment_name: str) -> ast.expr | None:
     if isinstance(node, ast.Assign):
         if any(
-            isinstance(target, ast.Name) and target.id == assignment_name
-            for target in node.targets
+            isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets
         ):
             return node.value
         return None
@@ -321,9 +314,7 @@ def producer_ir_shim_migration_targets_allowed(
     """Return whether every exported shim symbol has an explicit C++ migration target."""
 
     export_set = frozenset(exports)
-    return frozenset(targets) == export_set and all(
-        target.strip() for target in targets.values()
-    )
+    return frozenset(targets) == export_set and all(target.strip() for target in targets.values())
 
 
 def producer_ir_shim_migration_groups_allowed(
@@ -343,9 +334,7 @@ def producer_ir_factory_migration_targets_allowed(
     """Return whether every transitional factory method has a C++ migration target."""
 
     method_set = frozenset(methods)
-    return frozenset(targets) == method_set and all(
-        target.strip() for target in targets.values()
-    )
+    return frozenset(targets) == method_set and all(target.strip() for target in targets.values())
 
 
 def producer_ir_factory_migration_groups_allowed(
@@ -365,9 +354,7 @@ def producer_ir_provider_migration_targets_allowed(
     """Return whether every provider contract method has a C++ migration target."""
 
     method_set = frozenset(methods)
-    return frozenset(targets) == method_set and all(
-        target.strip() for target in targets.values()
-    )
+    return frozenset(targets) == method_set and all(target.strip() for target in targets.values())
 
 
 def producer_ir_provider_migration_groups_allowed(

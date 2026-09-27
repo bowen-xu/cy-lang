@@ -29,18 +29,11 @@ __all__: list[str] = [
 
 
 _COMPILER_SOURCE_ROOTS: Final[tuple[str, ...]] = COMPILER_SOURCE_ROOTS
-_DYNAMIC_CALL_NAMES: Final[frozenset[str]] = frozenset(
-    {"getattr", "hasattr", "setattr"}
-)
-_BROAD_EXCEPTION_NAMES: Final[frozenset[str]] = frozenset(
-    {"BaseException", "Exception"}
-)
-_MUTABLE_DEFAULT_CONSTRUCTORS: Final[frozenset[str]] = frozenset(
-    {"dict", "list", "set"}
-)
+_DYNAMIC_CALL_NAMES: Final[frozenset[str]] = frozenset({"getattr", "hasattr", "setattr"})
+_BROAD_EXCEPTION_NAMES: Final[frozenset[str]] = frozenset({"BaseException", "Exception"})
+_MUTABLE_DEFAULT_CONSTRUCTORS: Final[frozenset[str]] = frozenset({"dict", "list", "set"})
 _TOOL_IGNORE_PATTERN: Final[re.Pattern[str]] = re.compile(
-    r"(?:type\s*:\s*ignore|pyright\s*:\s*(?:ignore|report\w+\s*=)|"
-    + r"ruff\s*:\s*noqa|noqa\b)",
+    r"(?:type\s*:\s*ignore|pyright\s*:\s*(?:ignore|report\w+\s*=)|" + r"ruff\s*:\s*noqa|noqa\b)",
     re.IGNORECASE,
 )
 _CHINESE_CHARACTER_PATTERN: Final[re.Pattern[str]] = re.compile(r"[\u3400-\u9fff]")
@@ -100,9 +93,7 @@ class CodingStandardAuditResult:
                 "finding_kind_count": len(ordered_findings),
                 "finding_count": sum(self.findings.values()),
             },
-            "findings": [
-                finding.as_json(count=count) for finding, count in ordered_findings
-            ],
+            "findings": [finding.as_json(count=count) for finding, count in ordered_findings],
             "violations": list(self.violations),
         }
 
@@ -126,9 +117,7 @@ def coding_standard_policy_from_json(payload: object) -> CodingStandardPolicy:
     policy_mapping = cast(Mapping[str, object], payload)
     schema_version = policy_mapping.get("schema_version")
     if schema_version != 1:
-        raise ValueError(
-            f"unsupported Python coding standard policy schema: {schema_version!r}"
-        )
+        raise ValueError(f"unsupported Python coding standard policy schema: {schema_version!r}")
     raw_findings = policy_mapping.get("findings")
     if not isinstance(raw_findings, list):
         raise TypeError("Python coding standard policy requires a findings list")
@@ -188,19 +177,13 @@ def _finding_from_json(payload: object) -> tuple[CodingStandardFinding, int]:
     if isinstance(payload, list):
         finding_values = cast(list[object], payload)
         if len(finding_values) != 5:
-            raise ValueError(
-                "compact Python coding standard findings require five values"
-            )
+            raise ValueError("compact Python coding standard findings require five values")
         code, module, scope, detail, count = finding_values
         return _validated_finding(code, module, scope, detail, count)
     if not isinstance(payload, dict):
-        raise TypeError(
-            "Python coding standard finding entries must be objects or lists"
-        )
+        raise TypeError("Python coding standard finding entries must be objects or lists")
     finding_mapping = cast(Mapping[str, object], payload)
-    fields = tuple(
-        finding_mapping.get(name) for name in ("code", "module", "scope", "detail")
-    )
+    fields = tuple(finding_mapping.get(name) for name in ("code", "module", "scope", "detail"))
     count = finding_mapping.get("count")
     code, module, scope, detail = fields
     return _validated_finding(code, module, scope, detail, count)
@@ -217,9 +200,7 @@ def _validated_finding(
     if not all(isinstance(value, str) for value in fields):
         raise ValueError("Python coding standard finding fields must be strings")
     if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-        raise ValueError(
-            "Python coding standard finding count must be a positive integer"
-        )
+        raise ValueError("Python coding standard finding count must be a positive integer")
     typed_fields = cast(tuple[str, str, str, str], fields)
     return CodingStandardFinding(*typed_fields), count
 
@@ -231,9 +212,7 @@ def _line_width_findings(
     count = sum(len(line) > 100 for line in source.splitlines())
     if not count:
         return Counter()
-    return Counter(
-        {CodingStandardFinding("line-too-long", module, "<module>", ">100"): count}
-    )
+    return Counter({CodingStandardFinding("line-too-long", module, "<module>", ">100"): count})
 
 
 def _policy_violations(
@@ -391,11 +370,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
     @override
     def visit_Raise(self, node: ast.Raise) -> None:
         """继续检查 raise 表达式中的动态访问。"""
-        if (
-            self._exception_handler_depth
-            and node.exc is not None
-            and node.cause is None
-        ):
+        if self._exception_handler_depth and node.exc is not None and node.cause is None:
             self._add("unlinked-exception-raise", "raise-without-from")
         self.generic_visit(node)
 
@@ -424,14 +399,9 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         _ = self._scope.pop()
 
     def _visit_body(self, body: Sequence[ast.stmt]) -> None:
-        docstring_statement = (
-            body[0] if body and _is_string_expression(body[0]) else None
-        )
+        docstring_statement = body[0] if body and _is_string_expression(body[0]) else None
         for statement in body:
-            if (
-                _is_string_expression(statement)
-                and statement is not docstring_statement
-            ):
+            if _is_string_expression(statement) and statement is not docstring_statement:
                 self._add("standalone-string-comment", "string-expression")
             self.visit(statement)
 
@@ -480,9 +450,7 @@ def _attribute_store_targets(target: ast.expr) -> tuple[ast.Attribute, ...]:
         return (target,)
     if isinstance(target, (ast.List, ast.Tuple)):
         return tuple(
-            attribute
-            for element in target.elts
-            for attribute in _attribute_store_targets(element)
+            attribute for element in target.elts for attribute in _attribute_store_targets(element)
         )
     return ()
 
@@ -497,8 +465,7 @@ def _attribute_root_name(attribute: ast.Attribute) -> str | None:
 def _is_all_assignment(statement: ast.stmt) -> bool:
     if isinstance(statement, ast.Assign):
         return any(
-            isinstance(target, ast.Name) and target.id == "__all__"
-            for target in statement.targets
+            isinstance(target, ast.Name) and target.id == "__all__" for target in statement.targets
         )
     return (
         isinstance(statement, ast.AnnAssign)
@@ -591,9 +558,7 @@ def _exception_type_names(expression: ast.expr) -> frozenset[str]:
         return frozenset({expression.attr})
     if isinstance(expression, ast.Tuple):
         return frozenset(
-            name
-            for element in expression.elts
-            for name in _exception_type_names(element)
+            name for element in expression.elts for name in _exception_type_names(element)
         )
     return frozenset()
 

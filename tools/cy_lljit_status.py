@@ -78,9 +78,7 @@ def cy_lljit_migration_status_dict(
     producer_ir_uses = scan_producer_ir_surface(root)
     producer_ir_imports = scan_producer_ir_shim_imports(root)
     producer_ir_exports = producer_ir_shim_exports(root)
-    producer_ir_factory_surface_only = producer_ir_shim_factory_surface_only(
-        producer_ir_exports
-    )
+    producer_ir_factory_surface_only = producer_ir_shim_factory_surface_only(producer_ir_exports)
     producer_ir_targets = producer_ir_shim_migration_targets(root)
     producer_ir_groups = producer_ir_shim_migration_groups(root)
     factory_methods = producer_ir_factory_methods(root)
@@ -115,16 +113,12 @@ def cy_lljit_migration_status_dict(
         provider_groups,
         producer_ir_imports,
     )
-    producer_ir_import_time_isolated = bool(
-        producer_ir_import_time_isolation.get("clean")
-    )
+    producer_ir_import_time_isolated = bool(producer_ir_import_time_isolation.get("clean"))
     support_ir_hot_path_clean = support_ir_hot_path_allowed(support_ir_hot_path_hits)
     support_ir_file_references_clean = support_ir_file_references_allowed(
         support_ir_file_reference_hits
     )
-    support_ir_cache_api_clean = support_ir_cache_api_definitions_allowed(
-        support_ir_cache_api_hits
-    )
+    support_ir_cache_api_clean = support_ir_cache_api_definitions_allowed(support_ir_cache_api_hits)
     support_ir_clean = (
         support_ir_hot_path_clean
         and support_ir_file_references_clean
@@ -132,8 +126,7 @@ def cy_lljit_migration_status_dict(
     )
 
     producer_ir_remaining = any(
-        hit.scope == "producer_codegen" and hit.kind == "llvmlite_ir_import"
-        for hit in hits
+        hit.scope == "producer_codegen" and hit.kind == "llvmlite_ir_import" for hit in hits
     )
     runtime_backend_ready = bool(runtime_backend.get("available"))
     eh_available = runtime_backend.get("eh_supported") is True
@@ -162,9 +155,9 @@ def cy_lljit_migration_status_dict(
     if not shared_library_linker_available:
         remaining_major_gaps.append("in_process_shared_library_linker")
 
-    blocked_by_lld = capability_missing_lld(
-        executable_linker
-    ) or capability_missing_lld(shared_library_linker)
+    blocked_by_lld = capability_missing_lld(executable_linker) or capability_missing_lld(
+        shared_library_linker
+    )
     blocker_details = migration_blocker_details(
         remaining_major_gaps,
         producer_backend=producer_backend,
@@ -201,22 +194,14 @@ def cy_lljit_migration_status_dict(
     return {
         "source_audit": migration_summary_dict(hits),
         "external_build_tools": external_build_tool_summary_dict(hits),
-        "producer_ir_surface": producer_ir_surface_summary_dict(
-            producer_ir_uses, root=root
-        ),
-        "producer_ir_shim_imports": producer_ir_shim_import_summary_dict(
-            producer_ir_imports
-        ),
+        "producer_ir_surface": producer_ir_surface_summary_dict(producer_ir_uses, root=root),
+        "producer_ir_shim_imports": producer_ir_shim_import_summary_dict(producer_ir_imports),
         "producer_ir_import_time_isolation": producer_ir_import_time_isolation,
-        "support_ir_hot_path": support_ir_hot_path_summary_dict(
-            support_ir_hot_path_hits
-        ),
+        "support_ir_hot_path": support_ir_hot_path_summary_dict(support_ir_hot_path_hits),
         "support_ir_file_references": support_ir_file_reference_summary_dict(
             support_ir_file_reference_hits
         ),
-        "support_ir_cache_api": support_ir_cache_api_summary_dict(
-            support_ir_cache_api_hits
-        ),
+        "support_ir_cache_api": support_ir_cache_api_summary_dict(support_ir_cache_api_hits),
         "capabilities": {
             "producer_backend": producer_backend,
             "runtime_backend": runtime_backend,
@@ -422,8 +407,6 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, object]:
                 )
             )
         except (ImportError, OSError, RuntimeError, ValueError) as capability_exc:
-            data["capability_probe_error"] = (
-                f"{type(capability_exc).__name__}: {capability_exc}"
-            )
+            data["capability_probe_error"] = f"{type(capability_exc).__name__}: {capability_exc}"
         data["planned_args_error"] = f"{type(exc).__name__}: {exc}"
         return data

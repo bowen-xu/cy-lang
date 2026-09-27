@@ -49,9 +49,7 @@ def run(state: object) -> object:
             "type_object_ctor_box_fn" in make_ir
             or "type_object_dispatch_entry_constructor" in make_ir
         )
-        target["does_not_fallback_to_case_dispatch"] = (
-            "interface_type_ctor_case" not in make_ir
-        )
+        target["does_not_fallback_to_case_dispatch"] = "interface_type_ctor_case" not in make_ir
         target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
             speak_ir, 20
         ) and state.has_clean_callable_invoke(speak_ir, 1)
@@ -89,17 +87,14 @@ def run(state: object) -> object:
             "type_object_static_call_fn" in run_ir
             or "type_object_dispatch_entry_function" in run_ir
         )
-        target["does_not_fallback_to_case_dispatch"] = (
-            "type_object_static_case" not in run_ir
-        )
+        target["does_not_fallback_to_case_dispatch"] = "type_object_static_case" not in run_ir
         target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
             run_ir, 20
         ) and state.has_clean_callable_invoke(run_ir, 1)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
     state.check_type_object_static_ref_container_callable_return_immediate_call = (
@@ -132,8 +127,7 @@ def run(state: object) -> object:
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
     state.check_variant_method_ref_container_callable_return_immediate_call = (
@@ -160,17 +154,14 @@ def run(state: object) -> object:
             state.errors.append(f"{detail_name} executable returned {return_value}")
         target["runs"] = return_value == 42
         target["uses_vref_dispatch"] = "vref_vtable" in run_ir and "vref_obj" in run_ir
-        target["has_clean_vref_wrapper"] = (
-            "__cy_vref_clean_wrap_Impl_as_Provider_" in ir
-        )
+        target["has_clean_vref_wrapper"] = "__cy_vref_clean_wrap_Impl_as_Provider_" in ir
         target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
             run_ir, 20
         ) and state.has_clean_callable_invoke(run_ir, 1)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
     state.check_vref_dynamic_ref_container_callable_return_immediate_call = (

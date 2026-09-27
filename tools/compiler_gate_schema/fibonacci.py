@@ -44,9 +44,7 @@ def validate(summary: dict[str, object]) -> str | None:
     if violation is not None and (not isinstance(violation, str)):
         return "fibonacci summary JSON ratio.violation must be null or a string"
     expected_ratio = summary["cy"]["best_seconds"] / summary["cpp"]["best_seconds"]
-    if not math.isclose(
-        float(ratio_value), expected_ratio, rel_tol=1e-09, abs_tol=1e-12
-    ):
+    if not math.isclose(float(ratio_value), expected_ratio, rel_tol=1e-09, abs_tol=1e-12):
         return "fibonacci summary JSON ratio does not match Cy/C++ best_seconds"
     if ratio.get("passed") is True and violation is not None:
         return "fibonacci summary JSON reports passed ratio with a violation"
@@ -58,9 +56,7 @@ def validate(summary: dict[str, object]) -> str | None:
     ir_error = validate_fibonacci_ir_guard(guards.get("ir"), "guards.ir")
     if ir_error is not None:
         return ir_error
-    o0_error = validate_fibonacci_o0_inline_body_guard(
-        guards.get("ir_o0"), "guards.ir_o0"
-    )
+    o0_error = validate_fibonacci_o0_inline_body_guard(guards.get("ir_o0"), "guards.ir_o0")
     if o0_error is not None:
         return o0_error
     extra_guards = guards.get("ir_extra")
@@ -76,19 +72,15 @@ def validate(summary: dict[str, object]) -> str | None:
             if opt in extra_by_opt:
                 return "fibonacci IR extra guard optimization levels must be unique"
             extra_by_opt[opt] = guard
-    missing_extra = [
-        opt for opt in DEFAULT_EXTRA_IR_GUARD_OPTS if opt not in extra_by_opt
-    ]
+    missing_extra = [opt for opt in DEFAULT_EXTRA_IR_GUARD_OPTS if opt not in extra_by_opt]
     if missing_extra:
-        return (
-            "fibonacci IR guard is missing required extra optimization levels: "
-            + ", ".join(missing_extra)
+        return "fibonacci IR guard is missing required extra optimization levels: " + ", ".join(
+            missing_extra
         )
     unexpected_extra = sorted(set(extra_by_opt) - set(DEFAULT_EXTRA_IR_GUARD_OPTS))
     if unexpected_extra:
-        return (
-            "fibonacci IR guard reports unexpected extra optimization levels: "
-            + ", ".join(unexpected_extra)
+        return "fibonacci IR guard reports unexpected extra optimization levels: " + ", ".join(
+            unexpected_extra
         )
     native_guard = guards.get("native")
     if not isinstance(native_guard, dict):

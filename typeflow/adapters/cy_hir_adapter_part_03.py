@@ -30,9 +30,7 @@ class CyHIRAdapterPart03:
         if isinstance(value, cy.HirNewExpr):
             return self.adapt_type(value.target_type)
         if isinstance(value, cy.HirGenericClassConsExpr):
-            resolved_name = self.adapt_type(
-                optional_attribute(value, "resolved_type", None)
-            )
+            resolved_name = self.adapt_type(optional_attribute(value, "resolved_type", None))
             if resolved_name is not None and "Unresolved_" not in resolved_name:
                 return resolved_name
             return self._generic_class_name(value.class_name, value.type_args)
@@ -43,9 +41,7 @@ class CyHIRAdapterPart03:
             raise UnsupportedHIRNode(node)
         return optional_attribute(node, "source_name", None) or node.name
 
-    def adapt_protocol(
-        self, node: object, *, module: str | None = None
-    ) -> InterfaceDef:
+    def adapt_protocol(self, node: object, *, module: str | None = None) -> InterfaceDef:
         """提供 TypeFlow 的 adapt_protocol 操作。"""
         if not isinstance(node, cy.HirProtocol):
             raise UnsupportedHIRNode(node)
@@ -78,16 +74,10 @@ class CyHIRAdapterPart03:
                     generic_bindings=self._adapt_generic_bindings(method),
                     declared_effects=self._adapt_declared_effects(method),
                     declared_return_param=self._adapt_return_param(method),
-                    declared_return_param_contained=self._adapt_return_param_contained(
-                        method
-                    ),
+                    declared_return_param_contained=self._adapt_return_param_contained(method),
                     declared_return_param_field=self._adapt_return_param_field(method),
-                    declared_return_param_field_path=self._adapt_return_param_field_path(
-                        method
-                    ),
-                    declared_return_param_field_index=self._adapt_return_param_field_index(
-                        method
-                    ),
+                    declared_return_param_field_path=self._adapt_return_param_field_path(method),
+                    declared_return_param_field_index=self._adapt_return_param_field_index(method),
                     declared_return_param_field_index_param=self._adapt_return_param_field_index_param(
                         method
                     ),
@@ -101,15 +91,11 @@ class CyHIRAdapterPart03:
                         method
                     ),
                     declared_return_param_index=self._adapt_return_param_index(method),
-                    declared_return_param_index_param=self._adapt_return_param_index_param(
-                        method
-                    ),
+                    declared_return_param_index_param=self._adapt_return_param_index_param(method),
                     declared_return_param_index_param_field=self._adapt_return_param_index_param_field(
                         method
                     ),
-                    declared_return_param_index_field=self._adapt_return_param_index_field(
-                        method
-                    ),
+                    declared_return_param_index_field=self._adapt_return_param_index_field(method),
                     declared_return_deref_param=self._adapt_return_deref_param(method),
                     declared_param_field_writes=self._adapt_param_field_writes(
                         method,
@@ -171,12 +157,8 @@ class CyHIRAdapterPart03:
                         "_typeflow_maybe_param_contained_field_writes",
                         "maybe_param_contained_field_writes",
                     ),
-                    declared_param_field_deletes=self._adapt_param_field_deletes(
-                        method
-                    ),
-                    declared_param_index_deletes=self._adapt_param_index_deletes(
-                        method
-                    ),
+                    declared_param_field_deletes=self._adapt_param_field_deletes(method),
+                    declared_param_index_deletes=self._adapt_param_index_deletes(method),
                     declared_param_field_index_deletes=self._adapt_param_field_index_deletes(
                         method
                     ),
@@ -275,14 +257,8 @@ class CyHIRAdapterPart03:
         try:
             typ = parse_type(annotation)
         except ValueError:
-            return (
-                f"{owner_ref}.{annotation}"
-                if annotation in associated_names
-                else annotation
-            )
-        return str(
-            self._qualify_owner_associated_type_key(typ, owner_ref, associated_names)
-        )
+            return f"{owner_ref}.{annotation}" if annotation in associated_names else annotation
+        return str(self._qualify_owner_associated_type_key(typ, owner_ref, associated_names))
 
     def _qualify_owner_associated_type_key(
         self,
@@ -298,9 +274,7 @@ class CyHIRAdapterPart03:
             typ.kind,
             name=typ.name,
             args=tuple(
-                self._qualify_owner_associated_type_key(
-                    arg, owner_ref, associated_names
-                )
+                self._qualify_owner_associated_type_key(arg, owner_ref, associated_names)
                 for arg in typ.args
             ),
             module=typ.module,

@@ -58,19 +58,14 @@ class CyHIRAdapterPart10:
         if not isinstance(obj, cy.HirNameRef):
             return None, None
         target = optional_attribute(obj, "resolved_def", None)
-        if (
-            not isinstance(target, cy.HirVarDecl)
-            or not target.is_synthetic_call_unpack_temp
-        ):
+        if not isinstance(target, cy.HirVarDecl) or not target.is_synthetic_call_unpack_temp:
             return None, None
         index = node.index
         if not isinstance(index, cy.HirLiteral) or not isinstance(index.value, int):
             return None, None
         return obj.name, int(index.value)
 
-    def _adapt_call_kwargs(
-        self, kwargs: dict[str, object]
-    ) -> tuple[tuple[str, Expr], ...]:
+    def _adapt_call_kwargs(self, kwargs: dict[str, object]) -> tuple[tuple[str, Expr], ...]:
         adapted: list[tuple[str, Expr]] = []
         seen: set[str] = set()
         for name, value in kwargs.items():
@@ -80,14 +75,10 @@ class CyHIRAdapterPart10:
             adapted.append((name, self.adapt_expr(value)))
         return tuple(adapted)
 
-    def _adapt_kwarg_unpacks(
-        self, kw_unpack_args: list[object]
-    ) -> tuple[KwStarArg, ...]:
+    def _adapt_kwarg_unpacks(self, kw_unpack_args: list[object]) -> tuple[KwStarArg, ...]:
         adapted: list[KwStarArg] = []
         for kw_unpack in kw_unpack_args:
-            value = (
-                kw_unpack.value if isinstance(kw_unpack, cy.HirKwStarArg) else kw_unpack
-            )
+            value = kw_unpack.value if isinstance(kw_unpack, cy.HirKwStarArg) else kw_unpack
             adapted.append(KwStarArg(self.adapt_expr(value)))
         return tuple(adapted)
 
@@ -111,9 +102,7 @@ class CyHIRAdapterPart10:
         if isinstance(size, cy.HirNameRef):
             resolved = optional_attribute(size, "resolved_def", None)
             initializer = optional_attribute(resolved, "initializer", None)
-            if isinstance(initializer, cy.HirLiteral) and isinstance(
-                initializer.value, int
-            ):
+            if isinstance(initializer, cy.HirLiteral) and isinstance(initializer.value, int):
                 return int(initializer.value)
             return size.name
         raise UnsupportedHIRNode(size)

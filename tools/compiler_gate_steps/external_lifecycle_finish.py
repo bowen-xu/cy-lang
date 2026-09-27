@@ -55,20 +55,14 @@ def run(state: object) -> object:
         and all(state.dependency_module_global_container_rollback_ir_checks.values())
         and all(state.dependency_module_global_dict_list_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_dict_list_rollback_ir_checks.values())
-        and all(
-            state.dependency_module_global_variant_list_lifecycle_ir_checks.values()
-        )
+        and all(state.dependency_module_global_variant_list_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_variant_list_rollback_ir_checks.values())
         and all(state.dependency_module_global_array_list_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_array_list_rollback_ir_checks.values())
         and all(state.dependency_module_global_tuple_set_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_tuple_set_rollback_ir_checks.values())
-        and all(
-            state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks.values()
-        )
-        and all(
-            state.dependency_module_global_tuple_dict_list_rollback_ir_checks.values()
-        )
+        and all(state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks.values())
+        and all(state.dependency_module_global_tuple_dict_list_rollback_ir_checks.values())
         and (not state.errors),
         "checks": state.checks,
         "normal_scope_exit_ir": state.normal_ir_checks,

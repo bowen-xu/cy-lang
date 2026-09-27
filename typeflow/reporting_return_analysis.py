@@ -54,17 +54,11 @@ def semantic_hir_typeflow_incremental_session(
         modules=tuple(typed_adapter.adapt_module(item) for item in modules),
         classes=(
             *builtin_classes,
-            *(
-                class_def
-                for item in modules
-                for class_def in typed_adapter.adapt_classes(item)
-            ),
+            *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
         ),
         functions=builtin_functions,
         interfaces=tuple(
-            interface
-            for item in modules
-            for interface in typed_adapter.adapt_protocols(item)
+            interface for item in modules for interface in typed_adapter.adapt_protocols(item)
         ),
     )
 
@@ -80,17 +74,9 @@ def _semantic_hir_type_relation(
     return SemanticHIRTypeRelation(
         (
             *tuple(builtin_classes),
-            *(
-                class_def
-                for item in modules
-                for class_def in typed_adapter.adapt_classes(item)
-            ),
+            *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
         ),
-        tuple(
-            interface
-            for item in modules
-            for interface in typed_adapter.adapt_protocols(item)
-        ),
+        tuple(interface for item in modules for interface in typed_adapter.adapt_protocols(item)),
     )
 
 
@@ -110,9 +96,7 @@ def semantic_hir_function_return_report(
     return_stmt = _selected_semantic_hir_returns(
         function, require_resolved=require_resolved_return
     )[-1]
-    adapted_statements = cast(HIRAdapterContract, adapter).adapt_stmts(
-        typed_function.body
-    )
+    adapted_statements = cast(HIRAdapterContract, adapter).adapt_stmts(typed_function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
         module,
         function,
@@ -155,9 +139,7 @@ def semantic_hir_function_return_reports(
     return_stmts = _selected_semantic_hir_returns(
         function, require_resolved=require_resolved_return
     )
-    adapted_statements = cast(HIRAdapterContract, adapter).adapt_stmts(
-        typed_function.body
-    )
+    adapted_statements = cast(HIRAdapterContract, adapter).adapt_stmts(typed_function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
         module,
         function,
@@ -176,9 +158,7 @@ def semantic_hir_function_return_reports(
     if len(return_stmts) == 1:
         labels = (report_label,)
     else:
-        labels = tuple(
-            f"{report_label}#return{index}" for index in range(1, len(return_stmts) + 1)
-        )
+        labels = tuple(f"{report_label}#return{index}" for index in range(1, len(return_stmts) + 1))
     return tuple(
         _semantic_hir_return_report_for_stmt(
             module,
@@ -209,9 +189,7 @@ def _selected_semantic_hir_returns(
         )
     if not returns:
         name = typed_function.name
-        suffix = (
-            " resolved return expressions" if require_resolved else " return statements"
-        )
+        suffix = " resolved return expressions" if require_resolved else " return statements"
         raise ValueError(f"function {name} has no{suffix}")
     return returns
 
@@ -250,9 +228,7 @@ def _semantic_hir_return_report_for_stmt(
         typeflow_types,
         type_relation=type_relation,
     )
-    return SemanticHIRFunctionReport(
-        label, current_node, typeflow_result, report.entries[0]
-    )
+    return SemanticHIRFunctionReport(label, current_node, typeflow_result, report.entries[0])
 
 
 def _semantic_hir_return_site_type(
@@ -264,9 +240,7 @@ def _semantic_hir_return_site_type(
     hir_returns = semantic_hir_return_statements(function.body)
     adapted_returns = _typeflow_return_statements(adapted_statements)
     try:
-        index = next(
-            index for index, item in enumerate(hir_returns) if item is return_stmt
-        )
+        index = next(index for index, item in enumerate(hir_returns) if item is return_stmt)
     except StopIteration:
         return typeflow_result.return_type or "never"
     if index >= len(adapted_returns):

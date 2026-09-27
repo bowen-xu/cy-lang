@@ -49,9 +49,7 @@ class ContainerConstructors:
             if not args[0].type_set.is_top and len(args[0].type_set.members) == 1:
                 typ = next(iter(args[0].type_set.members))
                 if typ.kind == TypeKind.TUPLE:
-                    return args[0].with_type_set(
-                        args[0].type_set, origin="tuple constructor"
-                    )
+                    return args[0].with_type_set(args[0].type_set, origin="tuple constructor")
             dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(args[0])
             if dynamic_entries is not None:
                 return self._tuple_literal_from_values(list(dynamic_entries))
@@ -69,9 +67,7 @@ class ContainerConstructors:
         )
         if name == "set":
             self._check_hashable_type_set(
-                TypeSet.from_iterable(
-                    type_members_from_storage_type(element_storage_type)
-                ),
+                TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
                 "set element",
             )
         result = AbstractValue.of_type(
@@ -90,12 +86,8 @@ class ContainerConstructors:
                 if dynamic_entries is not None:
                     return replace(
                         result,
-                        local_ref_targets=self._values_local_ref_targets(
-                            dynamic_entries
-                        ),
-                        contained_object_ids=self._values_contained_object_ids(
-                            dynamic_entries
-                        ),
+                        local_ref_targets=self._values_local_ref_targets(dynamic_entries),
+                        contained_object_ids=self._values_contained_object_ids(dynamic_entries),
                         const_value=dynamic_entries,
                     )
                 prefix = self._static_iterable_prefix_entries(args[0])
@@ -106,9 +98,7 @@ class ContainerConstructors:
                         | self._values_local_ref_targets(prefix),
                         contained_object_ids=args[0].contained_object_ids
                         | self._values_contained_object_ids(prefix),
-                        const_value=self._list_prefix_const_preserving_tail(
-                            args[0], prefix
-                        ),
+                        const_value=self._list_prefix_const_preserving_tail(args[0], prefix),
                     )
             if name == "set":
                 dynamic_entries = self._dynamic_entries_from_sized_iterable(
@@ -196,15 +186,9 @@ class ContainerConstructors:
         for member in source.type_set.members:
             if member.kind == TypeKind.TUPLE:
                 continue
-            if (
-                member.kind == TypeKind.ARRAY
-                and self._static_len_value(source, member) is not None
-            ):
+            if member.kind == TypeKind.ARRAY and self._static_len_value(source, member) is not None:
                 continue
-            if (
-                member.kind == TypeKind.ITER
-                and self._static_iter_len_value(source) is not None
-            ):
+            if member.kind == TypeKind.ITER and self._static_iter_len_value(source) is not None:
                 continue
             return False
         return True
@@ -271,17 +255,13 @@ class ContainerConstructors:
                 const_value: object = UNKNOWN_CONST
                 if entries is not None:
                     const_value = entries
-                    local_ref_targets = (
-                        local_ref_targets
-                        | self._values_local_ref_targets(value for _, value in entries)
+                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                        value for _, value in entries
                     )
                 contained_object_ids = source.contained_object_ids
                 if entries is not None:
-                    contained_object_ids = (
-                        contained_object_ids
-                        | self._values_contained_object_ids(
-                            value for _, value in entries
-                        )
+                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                        value for _, value in entries
                     )
                 result = result.join(
                     AbstractValue.of_type(
@@ -369,41 +349,27 @@ class ContainerConstructors:
                     source_key_set = TypeSet.of("unknown")
                     source_value_set = TypeSet.of("unknown")
                 else:
-                    raise TypeFlowError(
-                        "dict(...) expects a dict or iterable of key/value pairs"
-                    )
+                    raise TypeFlowError("dict(...) expects a dict or iterable of key/value pairs")
             key_set = key_set.join(source_key_set, max_members=self.max_variant_members)
-            value_set = value_set.join(
-                source_value_set, max_members=self.max_variant_members
-            )
+            value_set = value_set.join(source_value_set, max_members=self.max_variant_members)
             local_ref_targets = local_ref_targets | source.local_ref_targets
             contained_object_ids = contained_object_ids | source.contained_object_ids
             entries = self._static_dict_entries(source)
             if entries is None:
                 entries = self._static_dict_constructor_entries(source)
             if entries is None:
-                prefix_entries = self._static_dict_prefix_update_entries(
-                    static_entries, source
-                )
+                prefix_entries = self._static_dict_prefix_update_entries(static_entries, source)
                 if prefix_entries is not None:
-                    local_ref_targets = (
-                        local_ref_targets
-                        | self._values_local_ref_targets(
-                            value for _, value in prefix_entries
-                        )
+                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                        value for _, value in prefix_entries
                     )
-                    contained_object_ids = (
-                        contained_object_ids
-                        | self._values_contained_object_ids(
-                            value for _, value in prefix_entries
-                        )
+                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                        value for _, value in prefix_entries
                     )
                     static_entries = prefix_entries
                     continue
             if entries is None:
-                dynamic_entry = self._static_dict_dynamic_update_entry(
-                    static_entries, source
-                )
+                dynamic_entry = self._static_dict_dynamic_update_entry(static_entries, source)
                 if dynamic_entry is None:
                     static_known = False
                     continue
@@ -411,9 +377,8 @@ class ContainerConstructors:
             local_ref_targets = local_ref_targets | self._values_local_ref_targets(
                 value for _, value in entries
             )
-            contained_object_ids = (
-                contained_object_ids
-                | self._values_contained_object_ids(value for _, value in entries)
+            contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                value for _, value in entries
             )
             merged_entries: tuple[tuple[object, AbstractValue], ...] = static_entries
             merge_failed = False
@@ -423,14 +388,10 @@ class ContainerConstructors:
                         dynamic_dict_key_type_set(key),
                         origin="dict constructor dynamic key",
                     )
-                    if not self._static_dict_dynamic_key_cannot_match(
-                        merged_entries, key_value
-                    ):
+                    if not self._static_dict_dynamic_key_cannot_match(merged_entries, key_value):
                         merge_failed = True
                         break
-                    merged_entries = normalize_static_dict_entries(
-                        (*merged_entries, (key, value))
-                    )
+                    merged_entries = normalize_static_dict_entries((*merged_entries, (key, value)))
                     continue
                 merged_entries = tuple(
                     (existing_key, existing_value)
@@ -443,9 +404,7 @@ class ContainerConstructors:
                 continue
             static_entries = merged_entries
         key_type = key_set.to_storage_type() if not key_set.is_bottom else "unknown"
-        value_type = (
-            value_set.to_storage_type() if not value_set.is_bottom else "unknown"
-        )
+        value_type = value_set.to_storage_type() if not value_set.is_bottom else "unknown"
         return AbstractValue.of_type(
             f"dict[{key_type}, {value_type}]",
             object_ids=object_ids,

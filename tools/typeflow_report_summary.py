@@ -40,10 +40,7 @@ def _print_text_report(path: str, report: SemanticHIRBatchReport) -> None:
     counts = report.counts()
     print(f"{path}: ok={report.ok_count} failures={report.failure_count}")
     print(
-        "  "
-        + " ".join(
-            f"{category.value}={counts[category]}" for category in DifferentialCategory
-        )
+        "  " + " ".join(f"{category.value}={counts[category]}" for category in DifferentialCategory)
     )
     for entry in report.differential_report.entries:
         if entry.result.category == DifferentialCategory.SAME:
@@ -60,15 +57,12 @@ def _print_text_report(path: str, report: SemanticHIRBatchReport) -> None:
 def print_jsonable_text_report(report: dict[str, object]) -> None:
     """打印 JSON-compatible report 的文本摘要。"""
     suffix = " allowed-load-failure" if report.get("failure_allowed") else ""
-    print(
-        f"{report['path']}: ok={report['ok_count']} failures={report['failure_count']}{suffix}"
-    )
+    print(f"{report['path']}: ok={report['ok_count']} failures={report['failure_count']}{suffix}")
     counts = report.get("counts", {})
     print(
         "  "
         + " ".join(
-            f"{category.value}={counts.get(category.value, 0)}"
-            for category in DifferentialCategory
+            f"{category.value}={counts.get(category.value, 0)}" for category in DifferentialCategory
         )
     )
     for entry in report.get("entries", ()):
@@ -186,15 +180,11 @@ def new_summary_report() -> dict[str, object]:
     }
 
 
-def add_to_summary_report(
-    summary: dict[str, object], report: dict[str, object]
-) -> None:
+def add_to_summary_report(summary: dict[str, object], report: dict[str, object]) -> None:
     """将单路径 report 合并到汇总结构。"""
     summary["path_count"] = int(summary["path_count"]) + 1
     summary["ok_count"] = int(summary["ok_count"]) + int(report.get("ok_count", 0))
-    summary["failure_count"] = int(summary["failure_count"]) + int(
-        report.get("failure_count", 0)
-    )
+    summary["failure_count"] = int(summary["failure_count"]) + int(report.get("failure_count", 0))
     summary["diagnostic_count"] = int(summary["diagnostic_count"]) + int(
         report.get("diagnostic_count", 0)
     )
@@ -202,9 +192,7 @@ def add_to_summary_report(
         report.get("lowering_issue_count", 0)
     )
     if report.get("failure_allowed"):
-        summary["allowed_load_failure_count"] = (
-            int(summary["allowed_load_failure_count"]) + 1
-        )
+        summary["allowed_load_failure_count"] = int(summary["allowed_load_failure_count"]) + 1
     summary_counts = summary["counts"]
     if not isinstance(summary_counts, dict):
         raise TypeError("summary counts must be a dict")
@@ -213,9 +201,7 @@ def add_to_summary_report(
         report_counts = {}
     for category in DifferentialCategory:
         key = category.value
-        summary_counts[key] = int(summary_counts.get(key, 0)) + int(
-            report_counts.get(key, 0)
-        )
+        summary_counts[key] = int(summary_counts.get(key, 0)) + int(report_counts.get(key, 0))
     suggestion_counts = summary["annotation_suggestion_counts"]
     if not isinstance(suggestion_counts, dict):
         raise TypeError("summary annotation suggestion counts must be a dict")
@@ -250,15 +236,13 @@ def add_to_summary_report(
         report_enforcement_counts = report_enforcement.get("counts", {})
         if isinstance(report_enforcement_counts, dict):
             for status in _ENFORCEMENT_STATUSES:
-                enforcement_counts[status] = int(
-                    enforcement_counts.get(status, 0)
-                ) + int(report_enforcement_counts.get(status, 0))
+                enforcement_counts[status] = int(enforcement_counts.get(status, 0)) + int(
+                    report_enforcement_counts.get(status, 0)
+                )
             for status, count in report_enforcement_counts.items():
                 if status in _ENFORCEMENT_STATUSES:
                     continue
-                enforcement_counts[status] = int(
-                    enforcement_counts.get(status, 0)
-                ) + int(count)
+                enforcement_counts[status] = int(enforcement_counts.get(status, 0)) + int(count)
     entries = summary["entries"]
     diagnostics = summary["diagnostics"]
     lowering_issues = summary["lowering_issues"]
@@ -276,10 +260,7 @@ def add_to_summary_report(
         )
     path = str(report.get("path", ""))
     for entry in report.get("entries", ()):
-        if (
-            not isinstance(entry, dict)
-            or entry.get("category") == DifferentialCategory.SAME.value
-        ):
+        if not isinstance(entry, dict) or entry.get("category") == DifferentialCategory.SAME.value:
             pass
         else:
             entries.append({"path": path, **entry})
@@ -309,9 +290,7 @@ def add_to_summary_report(
     summary_validation = summary.get("annotation_apply_validation")
     report_validation = report.get("annotation_apply_validation")
     if isinstance(summary_validation, dict) and isinstance(report_validation, dict):
-        summary_validation["path_count"] = (
-            int(summary_validation.get("path_count", 0)) + 1
-        )
+        summary_validation["path_count"] = int(summary_validation.get("path_count", 0)) + 1
         if report_validation.get("valid"):
             summary_validation["valid_path_count"] = (
                 int(summary_validation.get("valid_path_count", 0)) + 1
@@ -336,9 +315,9 @@ def add_to_summary_report(
         summary_validation["before_pending_write_count"] = int(
             summary_validation.get("before_pending_write_count", 0)
         ) + int(report_validation.get("before_pending_write_count", 0))
-        summary_validation["failure_count"] = int(
-            summary_validation.get("failure_count", 0)
-        ) + int(report_validation.get("failure_count", 0))
+        summary_validation["failure_count"] = int(summary_validation.get("failure_count", 0)) + int(
+            report_validation.get("failure_count", 0)
+        )
         report_validation_enforcement = report_validation.get("enforcement", {})
         if isinstance(report_validation_enforcement, dict):
             summary_validation["violation_count"] = int(
@@ -352,13 +331,11 @@ def add_to_summary_report(
             ) + int(report_validation_enforcement.get("accepted_count", 0))
             validation_counts = summary_validation.get("counts")
             report_validation_counts = report_validation_enforcement.get("counts", {})
-            if isinstance(validation_counts, dict) and isinstance(
-                report_validation_counts, dict
-            ):
+            if isinstance(validation_counts, dict) and isinstance(report_validation_counts, dict):
                 for status in _ENFORCEMENT_STATUSES:
-                    validation_counts[status] = int(
-                        validation_counts.get(status, 0)
-                    ) + int(report_validation_counts.get(status, 0))
+                    validation_counts[status] = int(validation_counts.get(status, 0)) + int(
+                        report_validation_counts.get(status, 0)
+                    )
 
 
 def print_summary_report(summary: dict[str, object]) -> None:
@@ -377,8 +354,7 @@ def print_summary_report(summary: dict[str, object]) -> None:
     print(
         "  "
         + " ".join(
-            f"{category.value}={counts.get(category.value, 0)}"
-            for category in DifferentialCategory
+            f"{category.value}={counts.get(category.value, 0)}" for category in DifferentialCategory
         )
     )
     suggestion_counts = summary.get("annotation_suggestion_counts", {})
@@ -394,8 +370,7 @@ def print_summary_report(summary: dict[str, object]) -> None:
         )
     enforcement = summary.get("enforcement", {})
     if isinstance(enforcement, dict) and (
-        int(enforcement.get("violation_count", 0))
-        or int(enforcement.get("accepted_count", 0))
+        int(enforcement.get("violation_count", 0)) or int(enforcement.get("accepted_count", 0))
     ):
         counts = enforcement.get("counts", {})
         if not isinstance(counts, dict):
@@ -403,9 +378,7 @@ def print_summary_report(summary: dict[str, object]) -> None:
         print(
             "  enforcement "
             f"violations={enforcement.get('violation_count', 0)} "
-            + " ".join(
-                f"{status}={counts.get(status, 0)}" for status in _ENFORCEMENT_STATUSES
-            )
+            + " ".join(f"{status}={counts.get(status, 0)}" for status in _ENFORCEMENT_STATUSES)
         )
     validation = summary.get("annotation_apply_validation")
     if isinstance(validation, dict) and int(validation.get("path_count", 0)):
@@ -423,8 +396,7 @@ def print_summary_report(summary: dict[str, object]) -> None:
             f"before_pending={validation.get('before_pending_write_count', 0)} "
             f"after_violations={validation.get('violation_count', 0)} "
             + " ".join(
-                f"after_{status}={counts.get(status, 0)}"
-                for status in _ENFORCEMENT_STATUSES
+                f"after_{status}={counts.get(status, 0)}" for status in _ENFORCEMENT_STATUSES
             )
         )
     for entry in summary.get("entries", ()):
@@ -444,15 +416,11 @@ def print_summary_report(summary: dict[str, object]) -> None:
     for diagnostic in summary.get("diagnostics", ()):
         if not isinstance(diagnostic, dict):
             continue
-        print(
-            f"  diagnostic {diagnostic['path']} {diagnostic['label']}: {diagnostic['message']}"
-        )
+        print(f"  diagnostic {diagnostic['path']} {diagnostic['label']}: {diagnostic['message']}")
     for issue in summary.get("lowering_issues", ()):
         if not isinstance(issue, dict):
             continue
-        print(
-            f"  lowering {issue['path']} {issue['label']} {issue['subject']}: {issue['message']}"
-        )
+        print(f"  lowering {issue['path']} {issue['label']} {issue['subject']}: {issue['message']}")
     for suggestion in summary.get("annotation_suggestions", ()):
         if not isinstance(suggestion, dict):
             continue

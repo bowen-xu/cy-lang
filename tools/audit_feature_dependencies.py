@@ -82,9 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     """运行 feature-import 审计并输出 JSON。"""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    _ = parser.add_argument(
-        "--root", type=Path, default=Path(__file__).resolve().parents[1]
-    )
+    _ = parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     _ = parser.add_argument("--json", action="store_true")
     parsed = cast(dict[str, object], vars(parser.parse_args(argv)))
     root = parsed.get("root")

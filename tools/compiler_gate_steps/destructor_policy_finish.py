@@ -32,18 +32,12 @@ def run(state: object) -> object:
         and all(state.nested_self_field_method_call_ir_checks.values())
         and all(state.local_constructor_method_call_ir_checks.values())
         and all(state.nested_helper_local_constructor_method_call_ir_checks.values())
-        and all(
-            state.nested_helper_local_constructor_field_method_call_ir_checks.values()
-        )
-        and all(
-            state.nested_helper_local_constructor_field_alias_method_call_ir_checks.values()
-        )
+        and all(state.nested_helper_local_constructor_field_method_call_ir_checks.values())
+        and all(state.nested_helper_local_constructor_field_alias_method_call_ir_checks.values())
         and all(state.local_constructor_field_method_call_ir_checks.values())
         and all(state.local_constructor_field_alias_method_call_ir_checks.values())
         and all(state.local_constructor_alias_method_call_ir_checks.values())
-        and all(
-            state.nested_helper_local_constructor_alias_method_call_ir_checks.values()
-        )
+        and all(state.nested_helper_local_constructor_alias_method_call_ir_checks.values())
         and all(state.active_unwind_ir_checks.values())
         and all(state.clean_ir_checks.values())
         and (not state.errors),

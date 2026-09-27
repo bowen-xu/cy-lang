@@ -38,15 +38,11 @@ class BoolReductionEffects:
             if entries is None:
                 return None
             prefix_mode = True
-        plans = self._lazy_iterator_static_bool_reduction_plans(
-            name, entries, len(entries)
-        )
+        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             if stop_iteration_only:
-                stopped = self._apply_bool_like_value_prefix_stop_effects(
-                    entries[:count], env
-                )
+                stopped = self._apply_bool_like_value_prefix_stop_effects(entries[:count], env)
                 branch = branch.join(stopped, max_members=self.max_variant_members)
                 continue
             current = self._apply_bool_like_value_sequence_effects(entries[:count], env)
@@ -76,9 +72,7 @@ class BoolReductionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        plans = self._lazy_iterator_static_bool_reduction_plans(
-            name, entries, len(entries)
-        )
+        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, _ in plans:
             current = (
@@ -112,9 +106,7 @@ class BoolReductionEffects:
         branch = TypeEnv.unreachable()
         prefix = env
         for index, value in enumerate(values):
-            if self._dunder_backed_builtin_value_may_raise_stop_iteration(
-                "bool", value, prefix
-            ):
+            if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, prefix):
                 branch = branch.join(
                     self._apply_bool_like_value_effects(
                         Literal(index),
@@ -214,9 +206,7 @@ class BoolReductionEffects:
         batches = self._lazy_iterator_all_arg_group_batches(effect)
         if entries is None or not batches:
             return TypeEnv.unreachable()
-        plans = self._lazy_iterator_static_bool_reduction_plans(
-            name, entries, len(batches)
-        )
+        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(batches))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             if stop_iteration_only:
@@ -292,9 +282,7 @@ class BoolReductionEffects:
                 self._replace_iter_prefix_value(
                     iterator,
                     remaining,
-                    lazy_iterator_effects=lazy_iterator_effects
-                    if prefix_mode or remaining
-                    else (),
+                    lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
                 )
                 if prefix_mode
                 else replace(
@@ -305,9 +293,7 @@ class BoolReductionEffects:
                     lazy_iterator_effects=lazy_iterator_effects if remaining else (),
                 )
             )
-            current = self._assign_static_iterator_expr(
-                iterator_expr, updated_iterator, current
-            )
+            current = self._assign_static_iterator_expr(iterator_expr, updated_iterator, current)
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 

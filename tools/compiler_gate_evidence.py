@@ -28,9 +28,7 @@ def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object
         "guard_passed": (summary or {}).get("passed") is True,
         "check_count": len(checks) if isinstance(checks, dict) else 0,
         "failing_checks": failing_checks,
-        "checks_all_true": isinstance(checks, dict)
-        and bool(checks)
-        and not failing_checks,
+        "checks_all_true": isinstance(checks, dict) and bool(checks) and not failing_checks,
     }
 
 
@@ -49,13 +47,9 @@ def payload_guard_stage_evidence(
         }
         matrix: dict[str, object] = {}
         for category, check_names in PAYLOAD_OWNERSHIP_COMPLETION_MATRIX.items():
-            missing = sorted(
-                check_name for check_name in check_names if check_name not in checks
-            )
+            missing = sorted(check_name for check_name in check_names if check_name not in checks)
             failing = sorted(
-                check_name
-                for check_name in check_names
-                if checks.get(check_name) is not True
+                check_name for check_name in check_names if checks.get(check_name) is not True
             )
             matrix[category] = {
                 "check_count": len(check_names),
@@ -66,9 +60,7 @@ def payload_guard_stage_evidence(
             }
         evidence["completion_matrix"] = matrix
         evidence["matrix_missing_checks"] = sorted(categorized_checks - set(checks))
-        evidence["matrix_uncategorized_checks"] = sorted(
-            set(checks) - categorized_checks
-        )
+        evidence["matrix_uncategorized_checks"] = sorted(set(checks) - categorized_checks)
         evidence["matrix_complete"] = (
             not evidence["matrix_missing_checks"]
             and not evidence["matrix_uncategorized_checks"]
@@ -95,13 +87,9 @@ def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[
         }
         matrix: dict[str, object] = {}
         for category, check_names in DESTRUCTOR_POLICY_COMPLETION_MATRIX.items():
-            missing = sorted(
-                check_name for check_name in check_names if check_name not in checks
-            )
+            missing = sorted(check_name for check_name in check_names if check_name not in checks)
             failing = sorted(
-                check_name
-                for check_name in check_names
-                if checks.get(check_name) is not True
+                check_name for check_name in check_names if checks.get(check_name) is not True
             )
             matrix[category] = {
                 "check_count": len(check_names),
@@ -112,9 +100,7 @@ def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[
             }
         evidence["completion_matrix"] = matrix
         evidence["matrix_missing_checks"] = sorted(categorized_checks - set(checks))
-        evidence["matrix_uncategorized_checks"] = sorted(
-            set(checks) - categorized_checks
-        )
+        evidence["matrix_uncategorized_checks"] = sorted(set(checks) - categorized_checks)
         evidence["matrix_complete"] = (
             not evidence["matrix_missing_checks"]
             and not evidence["matrix_uncategorized_checks"]
@@ -157,9 +143,7 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
     ):
         return "array_ref_storage"
     if (
-        check_name.startswith(
-            ("variant_", "union_", "function_variant_", "function_union_")
-        )
+        check_name.startswith(("variant_", "union_", "function_variant_", "function_union_"))
         or "_variant_" in check_name
         or "_union_" in check_name
     ):
@@ -248,9 +232,7 @@ def callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[s
         matrix: dict[str, object] = {}
         for category, check_names in categories.items():
             failing = sorted(
-                check_name
-                for check_name in check_names
-                if checks.get(check_name) is not True
+                check_name for check_name in check_names if checks.get(check_name) is not True
             )
             matrix[category] = {
                 "check_count": len(check_names),
@@ -260,9 +242,9 @@ def callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[s
             }
         evidence["completion_matrix"] = matrix
         evidence["matrix_uncategorized_checks"] = sorted(uncategorized)
-        evidence["matrix_complete"] = not evidence[
-            "matrix_uncategorized_checks"
-        ] and all(category["passed"] for category in matrix.values())
+        evidence["matrix_complete"] = not evidence["matrix_uncategorized_checks"] and all(
+            category["passed"] for category in matrix.values()
+        )
     else:
         evidence["completion_matrix"] = {}
         evidence["matrix_uncategorized_checks"] = []
@@ -295,13 +277,9 @@ def external_lifecycle_stage_evidence(
             categories["normal_by_value_parameter"].append(field)
         elif field.startswith("unwind_") and field.endswith("_by_value_parameter_ir"):
             categories["unwind_by_value_parameter"].append(field)
-        elif field.startswith("dependency_module_global") and field.endswith(
-            "_lifecycle_ir"
-        ):
+        elif field.startswith("dependency_module_global") and field.endswith("_lifecycle_ir"):
             categories["module_global_lifecycle"].append(field)
-        elif field.startswith("dependency_module_global") and field.endswith(
-            "_rollback_ir"
-        ):
+        elif field.startswith("dependency_module_global") and field.endswith("_rollback_ir"):
             categories["module_global_rollback"].append(field)
         else:
             uncategorized_fields.append(field)

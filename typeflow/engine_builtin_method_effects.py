@@ -122,14 +122,10 @@ class BuiltinMethodEffects:
                     if member_builtin_arg_exprs is not None
                     else positional_exprs
                 )
-                if self._builtin_method_mutates_receiver(
-                    expr.method_name, member_receiver
-                ):
+                if self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
                     if stop_iteration_only:
                         if expr.method_name == "sort":
-                            key, reverse = self._list_sort_key_reverse_args(
-                                member_builtin_args
-                            )
+                            key, reverse = self._list_sort_key_reverse_args(member_builtin_args)
                             branch = TypeEnv.unreachable()
                             prefix = env
                             if reverse is not None:
@@ -162,19 +158,15 @@ class BuiltinMethodEffects:
                                     max_members=self.max_variant_members,
                                 )
                         else:
-                            branch = (
-                                self._apply_builtin_method_iterable_consumption_effects(
-                                    expr.method_name,
-                                    member_arg_exprs,
-                                    member_receiver,
-                                    member_builtin_args,
-                                    env,
-                                    stop_iteration_only=True,
-                                )
+                            branch = self._apply_builtin_method_iterable_consumption_effects(
+                                expr.method_name,
+                                member_arg_exprs,
+                                member_receiver,
+                                member_builtin_args,
+                                env,
+                                stop_iteration_only=True,
                             )
-                        current = current.join(
-                            branch, max_members=self.max_variant_members
-                        )
+                        current = current.join(branch, max_members=self.max_variant_members)
                         matched = True
                         continue
                     root_name = self._field_assignment_root_name(expr.receiver)
@@ -182,9 +174,7 @@ class BuiltinMethodEffects:
                         self._record_param_mutation(root_name)
                     branch = env
                     if expr.method_name == "sort":
-                        _, reverse = self._list_sort_key_reverse_args(
-                            member_builtin_args
-                        )
+                        _, reverse = self._list_sort_key_reverse_args(member_builtin_args)
                         if reverse is not None:
                             branch = self._apply_bool_like_value_effects(
                                 self._arg_expr_for_value_slot(
@@ -248,22 +238,16 @@ class BuiltinMethodEffects:
                             method, typ, method_owner
                         )
                         if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(
-                                method.params, args[1:], kwargs, env
-                            )
+                            ordered = self._complete_call_args(method.params, args[1:], kwargs, env)
                             ordered_exprs = self._complete_call_exprs(
                                 method.params, positional_exprs, kwarg_exprs
                             )
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            for (
-                                narrowed_args
-                            ) in self._function_call_narrowed_candidates(
+                            for narrowed_args in self._function_call_narrowed_candidates(
                                 method, ordered, ordered_exprs, env
                             ):
-                                specialized = self._specialize_function(
-                                    method, narrowed_args
-                                )
+                                specialized = self._specialize_function(method, narrowed_args)
                                 self._record_generic_specialization(
                                     method,
                                     specialized,
@@ -272,15 +256,11 @@ class BuiltinMethodEffects:
                                         method_owner, method
                                     ),
                                 )
-                                key = self._method_key(
-                                    method_owner, specialized, narrowed_args
-                                )
+                                key = self._method_key(method_owner, specialized, narrowed_args)
                                 summary = self._summaries.get(key)
                                 if (
                                     stop_iteration_only
-                                    and not self._function_may_raise_stop_iteration(
-                                        specialized
-                                    )
+                                    and not self._function_may_raise_stop_iteration(specialized)
                                 ):
                                     continue
                                 if summary is None:
@@ -335,20 +315,15 @@ class BuiltinMethodEffects:
                             call_exprs = (expr.receiver, *ordered_tail_exprs)
                             key = FunctionKey(
                                 name=f"{method_owner.name}.{specialized.name}",
-                                arg_storage_types=self._arg_storage_signature(
-                                    call_args
-                                ),
+                                arg_storage_types=self._arg_storage_signature(call_args),
                                 module=specialized.module,
                                 param_signature=tuple(
                                     param.annotation for param in specialized.params
                                 ),
                             )
                             summary = self._summaries.get(key)
-                            if (
-                                stop_iteration_only
-                                and not self._function_may_raise_stop_iteration(
-                                    specialized
-                                )
+                            if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                                specialized
                             ):
                                 continue
                             if summary is None:
@@ -367,18 +342,14 @@ class BuiltinMethodEffects:
                                     env,
                                     materialization_site=call_site,
                                 )
-                                current = current.join(
-                                    branch, max_members=self.max_variant_members
-                                )
+                                current = current.join(branch, max_members=self.max_variant_members)
                                 matched = True
                                 layer_matched = True
                     if layer_matched:
                         break
         return current if matched else env
 
-    def _builtin_method_mutates_receiver(
-        self, name: str, receiver: AbstractValue
-    ) -> bool:
+    def _builtin_method_mutates_receiver(self, name: str, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top:
             return False
         for typ in receiver.type_set.members:
@@ -419,10 +390,7 @@ class BuiltinMethodEffects:
     def _builtin_mutation_written_values(
         self, name: str, args: list[AbstractValue]
     ) -> tuple[AbstractValue, ...]:
-        if (
-            name in {"append", "extend", "add", "symmetric_difference_update"}
-            and len(args) == 1
-        ):
+        if name in {"append", "extend", "add", "symmetric_difference_update"} and len(args) == 1:
             return (args[0],)
         if name == "update":
             return tuple(args)

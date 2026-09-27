@@ -33,9 +33,7 @@ class WideningPolicy:
         widened = env
         for site_key, generation in env.allocation_generations.items():
             if 0 < generation < WIDENED_ALLOC_GENERATION:
-                widened = widened.with_allocation_generation(
-                    site_key, WIDENED_ALLOC_GENERATION
-                )
+                widened = widened.with_allocation_generation(site_key, WIDENED_ALLOC_GENERATION)
         for name, binding in env.bindings.items():
             if binding.version:
                 widened = widened.with_binding(replace(binding, version=0))
@@ -57,12 +55,10 @@ class WideningPolicy:
                 )
         return widened
 
-    def _widening_changes_user_visible_env(
-        self, before: TypeEnv, after: TypeEnv
-    ) -> bool:
-        return self._env_without_binding_versions(
-            before
-        ) != self._env_without_binding_versions(after)
+    def _widening_changes_user_visible_env(self, before: TypeEnv, after: TypeEnv) -> bool:
+        return self._env_without_binding_versions(before) != self._env_without_binding_versions(
+            after
+        )
 
     def _env_without_binding_versions(self, env: TypeEnv) -> TypeEnv:
         if not env.reachable:
@@ -119,9 +115,5 @@ class WideningPolicy:
             return
         messages = [f"{issue.subject}: {issue.message}" for issue in issues]
         if self.policy.validate_lowering_ready:
-            raise TypeFlowError(
-                "typeflow result is not ready for lowering: " + "; ".join(messages)
-            )
-        self.diagnostics.extend(
-            f"lowering validation: {message}" for message in messages
-        )
+            raise TypeFlowError("typeflow result is not ready for lowering: " + "; ".join(messages))
+        self.diagnostics.extend(f"lowering validation: {message}" for message in messages)

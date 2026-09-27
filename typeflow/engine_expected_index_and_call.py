@@ -38,9 +38,7 @@ class ExpectedIndexCallAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        value = self._infer_static_slice_access_for_statement_with_expected(
-            expr, env, expected
-        )
+        value = self._infer_static_slice_access_for_statement_with_expected(expr, env, expected)
         if value is not None:
             return value
         if isinstance(expr.receiver, DictLiteral):
@@ -64,22 +62,16 @@ class ExpectedIndexCallAnalysis:
                     element, current, expected
                 )
             else:
-                element_value, current = self._infer_expr_for_statement(
-                    element, current
-                )
+                element_value, current = self._infer_expr_for_statement(element, current)
             element_values.append(element_value)
         receiver = (
             self._tuple_literal_from_values(element_values, env=current)
             if isinstance(expr.receiver, TupleLiteral)
-            else self._list_literal_from_values(
-                expr.receiver, element_values, env=current
-            )
+            else self._list_literal_from_values(expr.receiver, element_values, env=current)
         )
         index_value, current = self._infer_expr_for_statement(expr.index, current)
         value = self._index_access_with_values(expr, receiver, index_value, current)
-        return self._reject_deallocated_region_value(
-            value, current, "index access"
-        ), current
+        return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _infer_static_slice_access_for_statement_with_expected(
         self,
@@ -92,9 +84,7 @@ class ExpectedIndexCallAnalysis:
         slice_expr = self._static_slice_expr_for_expected_context(expr.index, env)
         if slice_expr is None:
             return None
-        selected = self._static_slice_selected_indices(
-            len(expr.receiver.elements), slice_expr
-        )
+        selected = self._static_slice_selected_indices(len(expr.receiver.elements), slice_expr)
         if selected is None:
             return None
         expected_by_index = self._static_slice_receiver_expected_annotations(
@@ -109,9 +99,7 @@ class ExpectedIndexCallAnalysis:
         for index, element in enumerate(expr.receiver.elements):
             element_expected = expected_by_index.get(index)
             if element_expected is None:
-                element_value, current = self._infer_expr_for_statement(
-                    element, current
-                )
+                element_value, current = self._infer_expr_for_statement(element, current)
             else:
                 element_value, current = self._infer_expr_for_statement_with_expected(
                     element, current, element_expected
@@ -120,16 +108,12 @@ class ExpectedIndexCallAnalysis:
         receiver = (
             self._tuple_literal_from_values(element_values, env=current)
             if isinstance(expr.receiver, TupleLiteral)
-            else self._list_literal_from_values(
-                expr.receiver, element_values, env=current
-            )
+            else self._list_literal_from_values(expr.receiver, element_values, env=current)
         )
         index_value, current = self._infer_expr_for_statement(expr.index, current)
         value = self._index_access_with_values(expr, receiver, index_value, current)
         value = self._static_slice_result_with_expected(value, expected)
-        return self._reject_deallocated_region_value(
-            value, current, "index access"
-        ), current
+        return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _static_slice_result_with_expected(
         self, value: AbstractValue, expected: str
@@ -148,9 +132,7 @@ class ExpectedIndexCallAnalysis:
             value,
             type_set=expected_set,
             storage_type=expected_set.to_storage_type(),
-            current_type=next(iter(expected_set.members))
-            if expected_set.is_singleton
-            else None,
+            current_type=next(iter(expected_set.members)) if expected_set.is_singleton else None,
         )
 
     def _static_slice_expr_for_expected_context(
@@ -201,14 +183,11 @@ class ExpectedIndexCallAnalysis:
             if element_expected is None:
                 return None
             return {index: element_expected for index in selected}
-        element_expected = self._expected_tuple_element_annotations(
-            expected, len(selected)
-        )
+        element_expected = self._expected_tuple_element_annotations(expected, len(selected))
         if element_expected is None:
             return None
         return {
-            index: annotation
-            for index, annotation in zip(selected, element_expected, strict=True)
+            index: annotation for index, annotation in zip(selected, element_expected, strict=True)
         }
 
     def _infer_static_dict_index_access_for_statement_with_expected(
@@ -219,9 +198,7 @@ class ExpectedIndexCallAnalysis:
     ) -> tuple[AbstractValue, TypeEnv] | None:
         if not isinstance(expr.receiver, DictLiteral):
             return None
-        target = self._static_dict_literal_target_entry_index(
-            expr.receiver, expr.index, env
-        )
+        target = self._static_dict_literal_target_entry_index(expr.receiver, expr.index, env)
         if target is None:
             return None
         current = env
@@ -238,9 +215,7 @@ class ExpectedIndexCallAnalysis:
         receiver = self._dict_literal_from_values(expr.receiver, entries, env=current)
         index_value, current = self._infer_expr_for_statement(expr.index, current)
         value = self._index_access_with_values(expr, receiver, index_value, current)
-        return self._reject_deallocated_region_value(
-            value, current, "index access"
-        ), current
+        return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _static_dict_literal_target_entry_index(
         self,
@@ -277,18 +252,14 @@ class ExpectedIndexCallAnalysis:
         *,
         allocation_site_key: object | None = None,
     ) -> tuple[AbstractValue, TypeEnv]:
-        positional_expected, keyword_expected = self._constructor_expected_annotations(
-            expr, env
-        )
-        args, arg_exprs, kwargs, kwarg_exprs, current = (
-            self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                env,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
+        positional_expected, keyword_expected = self._constructor_expected_annotations(expr, env)
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            env,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
         )
         value = self._infer_new_object_with_values(
             expr,
@@ -331,9 +302,7 @@ class ExpectedIndexCallAnalysis:
                 expected_name, class_def
             ):
                 continue
-            candidates.append(
-                self._canonical_class_value_name(expected_name, class_def)
-            )
+            candidates.append(self._canonical_class_value_name(expected_name, class_def))
         candidates = list(dict.fromkeys(candidates))
         if len(candidates) != 1:
             return None
@@ -347,9 +316,7 @@ class ExpectedIndexCallAnalysis:
         env: TypeEnv,
         expected_return: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        builtin_expected = self._builtin_call_expected_annotations(
-            expr, env, expected_return
-        )
+        builtin_expected = self._builtin_call_expected_annotations(expr, env, expected_return)
         if builtin_expected is None:
             positional_expected, keyword_expected = self._call_expected_annotations(
                 expr.name,
@@ -361,19 +328,15 @@ class ExpectedIndexCallAnalysis:
             )
         else:
             positional_expected, keyword_expected = builtin_expected
-        if not self._has_any_call_expected_annotation(
-            positional_expected, keyword_expected
-        ):
+        if not self._has_any_call_expected_annotation(positional_expected, keyword_expected):
             return None
-        args, arg_exprs, kwargs, kwarg_exprs, current = (
-            self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                env,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            env,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
         )
         constructor_expr = self._type_object_constructor_expr_for_expected_call(
             expr.name, current, expected_return
@@ -414,9 +377,7 @@ class ExpectedIndexCallAnalysis:
         )
         if self._next_call_is_definitely_exhausted(expr, args, kwargs):
             return value, TypeEnv.unreachable()
-        current = self._advance_static_next_iterator(
-            expr, current, arg_exprs, kwarg_exprs
-        )
+        current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
         current = self._advance_alloc_generations_for_call(
             expr.name, args, current, call_site=f"call:{id(expr)}"
         )
@@ -452,6 +413,4 @@ class ExpectedIndexCallAnalysis:
         class_names = self._type_object_constructible_class_names(name, type_object)
         if len(class_names) != 1:
             return None
-        return self._new_object_expr_with_expected_class(
-            NewObject(class_names[0]), expected_return
-        )
+        return self._new_object_expr_with_expected_class(NewObject(class_names[0]), expected_return)

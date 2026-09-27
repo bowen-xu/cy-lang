@@ -16,9 +16,7 @@ from typeflow.types import parse_type
 class ClassInterfaceRelations:
     """计算 class/interface MRO、继承和实现关系。"""
 
-    def _class_mro(
-        self, class_def: ClassDef, stack: tuple[str, ...] = ()
-    ) -> tuple[ClassDef, ...]:
+    def _class_mro(self, class_def: ClassDef, stack: tuple[str, ...] = ()) -> tuple[ClassDef, ...]:
         class_key = self._qualified_class_name(class_def)
         if class_key in stack:
             cycle = " -> ".join((*stack, class_key))
@@ -27,9 +25,7 @@ class ClassInterfaceRelations:
         for base_name in class_def.bases:
             base = self._lookup_class_by_name(base_name, module=class_def.module)
             if base is None:
-                raise TypeFlowError(
-                    f"class '{class_def.name}' extends unknown base '{base_name}'"
-                )
+                raise TypeFlowError(f"class '{class_def.name}' extends unknown base '{base_name}'")
             result.extend(self._class_mro(base, (*stack, class_key)))
         deduped: list[ClassDef] = []
         seen: set[str] = set()
@@ -57,16 +53,12 @@ class ClassInterfaceRelations:
             return False
         bindings = self._class_type_arg_bindings(actual_surface, class_def)
         for base_name in class_def.bases:
-            substituted_base = (
-                self._substitute_annotation(base_name, bindings) or base_name
-            )
+            substituted_base = self._substitute_annotation(base_name, bindings) or base_name
             base = self._lookup_class_by_name(substituted_base, module=class_def.module)
             if base is None:
                 continue
             base_surface = self._class_type_surface_name(substituted_base, base)
-            if self._class_is_subclass(
-                base_surface, expected_name, (*stack, class_key)
-            ):
+            if self._class_is_subclass(base_surface, expected_name, (*stack, class_key)):
                 return True
         return False
 
@@ -76,9 +68,7 @@ class ClassInterfaceRelations:
         if actual_class is not None and actual_class is expected_class:
             if not actual_class.type_params:
                 return True
-            if not self._class_type_name_has_explicit_args(
-                expected_name, expected_class
-            ):
+            if not self._class_type_name_has_explicit_args(expected_name, expected_class):
                 return True
             if not self._class_type_name_has_explicit_args(actual_name, actual_class):
                 return False
@@ -86,9 +76,9 @@ class ClassInterfaceRelations:
                 actual_name, actual_class
             ) == self._class_type_surface_name(expected_name, expected_class)
         try:
-            return self._type_identity_key(
-                parse_type(actual_name)
-            ) == self._type_identity_key(parse_type(expected_name))
+            return self._type_identity_key(parse_type(actual_name)) == self._type_identity_key(
+                parse_type(expected_name)
+            )
         except ValueError:
             return actual_name == expected_name
 
@@ -97,9 +87,7 @@ class ClassInterfaceRelations:
         bindings = self._class_type_arg_bindings(canonical, class_def)
         return self._closed_class_value_name(canonical, class_def, bindings)
 
-    def _class_type_name_has_explicit_args(
-        self, class_name: str, class_def: ClassDef
-    ) -> bool:
+    def _class_type_name_has_explicit_args(self, class_name: str, class_def: ClassDef) -> bool:
         canonical = self._canonical_class_value_name(class_name, class_def)
         return ("[" in canonical and canonical.endswith("]")) or (
             "__" in canonical
@@ -162,21 +150,15 @@ class ClassInterfaceRelations:
     ) -> bool:
         actual_base, _ = self._interface_constraint(actual_name)
         expected_base, _ = self._interface_constraint(expected_name)
-        actual_interface = self._lookup_interface_by_name(
-            actual_base, module=actual_module
-        )
-        expected_interface = self._lookup_interface_by_name(
-            expected_base, module=expected_module
-        )
+        actual_interface = self._lookup_interface_by_name(actual_base, module=actual_module)
+        expected_interface = self._lookup_interface_by_name(expected_base, module=expected_module)
         if actual_interface is None or expected_interface is None:
             return False
         if actual_interface is expected_interface:
             return True
         return any(
             interface is expected_interface
-            for interface in self._interface_mro(
-                self._qualified_interface_name(actual_interface)
-            )
+            for interface in self._interface_mro(self._qualified_interface_name(actual_interface))
         )
 
     def _interface_associated_types(self, interface_name: str) -> dict[str, str | None]:
@@ -206,22 +188,16 @@ class ClassInterfaceRelations:
 
     def _is_soft_interface_class(self, class_def: ClassDef) -> bool:
         if any(
-            method.external and not method.name.startswith("__")
-            for method in class_def.methods
+            method.external and not method.name.startswith("__") for method in class_def.methods
         ):
             return True
         if class_def.fields:
             return False
         if any(not method.external for method in class_def.methods):
             return False
-        return any(
-            self._is_soft_interface_class(base)
-            for base in self._class_mro(class_def)[1:]
-        )
+        return any(self._is_soft_interface_class(base) for base in self._class_mro(class_def)[1:])
 
-    def _soft_interface_methods(
-        self, interface_class: ClassDef
-    ) -> tuple[FunctionDef, ...]:
+    def _soft_interface_methods(self, interface_class: ClassDef) -> tuple[FunctionDef, ...]:
         by_name: dict[str, FunctionDef] = {}
         order: list[str] = []
         for current in reversed(self._class_mro(interface_class)):
@@ -233,9 +209,7 @@ class ClassInterfaceRelations:
                 by_name[method.name] = method
         return tuple(by_name[name] for name in order)
 
-    def _soft_interface_slot_methods(
-        self, interface_class: ClassDef
-    ) -> tuple[FunctionDef, ...]:
+    def _soft_interface_slot_methods(self, interface_class: ClassDef) -> tuple[FunctionDef, ...]:
         methods: list[FunctionDef] = []
         seen: set[tuple[str, tuple[str | None, ...], str | None]] = set()
         for current in reversed(self._class_mro(interface_class)):
@@ -253,9 +227,7 @@ class ClassInterfaceRelations:
                 methods.append(method)
         return tuple(methods)
 
-    def _soft_interface_associated_types(
-        self, interface_class: ClassDef
-    ) -> dict[str, str | None]:
+    def _soft_interface_associated_types(self, interface_class: ClassDef) -> dict[str, str | None]:
         merged: dict[str, str | None] = {}
         for current in reversed(self._class_mro(interface_class)):
             if current.associated_types:
@@ -288,8 +260,7 @@ class ClassInterfaceRelations:
             class_name=class_name,
         )
         return all(
-            actual_bindings.get(name) == expected
-            for name, expected in required_bindings.items()
+            actual_bindings.get(name) == expected for name, expected in required_bindings.items()
         )
 
     def _class_satisfies_interface(
@@ -418,17 +389,13 @@ class ClassInterfaceRelations:
         if interface_name is not None:
             _, required_bindings = self._interface_constraint(interface_name)
             bindings.update(required_bindings)
-            bindings.update(
-                self._class_type_arg_bindings(interface_name, interface_class)
-            )
+            bindings.update(self._class_type_arg_bindings(interface_name, interface_class))
         result = annotation
         interface_refs = {
             interface_class.name,
             self._qualified_class_name(interface_class),
         }
-        for name, value in sorted(
-            bindings.items(), key=lambda item: len(item[0]), reverse=True
-        ):
+        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
             for interface_ref in sorted(interface_refs, key=len, reverse=True):
                 result = result.replace(f"{interface_ref}.{name}", value)
             result = result.replace(f"Self.{name}", value)

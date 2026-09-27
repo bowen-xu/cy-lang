@@ -49,14 +49,10 @@ class TypeEnvPart02:
                 version=binding.version,
             )
         field_facts = {
-            key: fact
-            for key, fact in self.field_facts.items()
-            if key[0] not in escaped_ids
+            key: fact for key, fact in self.field_facts.items() if key[0] not in escaped_ids
         }
         maybe_field_facts = {
-            key: fact
-            for key, fact in self.maybe_field_facts.items()
-            if key[0] not in escaped_ids
+            key: fact for key, fact in self.maybe_field_facts.items() if key[0] not in escaped_ids
         }
         for key, fact in self.possible_field_facts().items():
             if key[0] not in escaped_ids:
@@ -233,9 +229,7 @@ class TypeEnvPart02:
                 )
         return frozenset(contained)
 
-    def static_child_values(
-        self, value: AbstractValue
-    ) -> tuple[tuple[str, AbstractValue], ...]:
+    def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
         """返回值中由常量结构编码的静态子值。"""
         return tuple(static_child_values(value))
 
@@ -257,8 +251,7 @@ class TypeEnvPart02:
             initialized=binding.initialized,
             escaped=binding.escaped,
             value_escaped=True,
-            escaped_local_ref_targets=binding.escaped_local_ref_targets
-            | escaped_local_ref_targets,
+            escaped_local_ref_targets=binding.escaped_local_ref_targets | escaped_local_ref_targets,
             deleted=binding.deleted,
             moved=binding.moved,
             version=binding.version,
@@ -273,9 +266,7 @@ class TypeEnvPart02:
             return self
         invalidated_ids = value.object_ids
         field_facts = {
-            key: fact
-            for key, fact in self.field_facts.items()
-            if key[0] not in invalidated_ids
+            key: fact for key, fact in self.field_facts.items() if key[0] not in invalidated_ids
         }
         maybe_field_facts = {
             key: fact
@@ -287,9 +278,5 @@ class TypeEnvPart02:
                 if key[0] not in invalidated_ids:
                     continue
                 existing = maybe_field_facts.get(key)
-                maybe_field_facts[key] = (
-                    fact if existing is None else existing.join(fact)
-                )
-        return replace(
-            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
-        )
+                maybe_field_facts[key] = fact if existing is None else existing.join(fact)
+        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)

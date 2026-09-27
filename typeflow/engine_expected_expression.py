@@ -57,9 +57,7 @@ class ExpectedExpressionAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv]:
         if isinstance(expr, LambdaExpr):
-            return self._infer_lambda(
-                expr, env, self._expected_callable_type(expected)
-            ), env
+            return self._infer_lambda(expr, env, self._expected_callable_type(expected)), env
         if isinstance(expr, LocalFunctionExpr):
             return self._infer_local_function(
                 expr, env, self._expected_callable_type(expected)
@@ -116,21 +114,15 @@ class ExpectedExpressionAnalysis:
             if value is not None:
                 return value
         if isinstance(expr, MethodCall):
-            value = self._infer_method_call_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_method_call_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
         if isinstance(expr, FieldAccess):
-            value = self._infer_field_access_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_field_access_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
         if isinstance(expr, UnaryOp):
-            operand_expected = self._unary_operand_expected_annotation(
-                expr.op, expected
-            )
+            operand_expected = self._unary_operand_expected_annotation(expr.op, expected)
             if operand_expected is not None:
                 operand, current = self._infer_expr_for_statement_with_expected(
                     expr.operand, env, operand_expected
@@ -146,9 +138,7 @@ class ExpectedExpressionAnalysis:
                 )
                 return value, current
         if isinstance(expr, BinOp):
-            value = self._infer_typeof_comparison_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_typeof_comparison_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
             value = self._infer_binop_for_statement_with_expected(expr, env, expected)
@@ -169,9 +159,7 @@ class ExpectedExpressionAnalysis:
                 )
                 return self._infer_unsafe_cast(expr, value), current
         if isinstance(expr, IsInstance):
-            value = self._infer_isinstance_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_isinstance_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
         if isinstance(expr, TypeIs):
@@ -185,25 +173,17 @@ class ExpectedExpressionAnalysis:
             if value is not None:
                 return value
         if isinstance(expr, TuplePatternMatch):
-            value = self._infer_tuple_pattern_match_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_tuple_pattern_match_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
         if isinstance(expr, ClassPatternMatch):
-            value = self._infer_class_pattern_match_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_class_pattern_match_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
         if isinstance(expr, ConditionalExpr):
-            return self._infer_conditional_expr_for_statement_with_expected(
-                expr, env, expected
-            )
+            return self._infer_conditional_expr_for_statement_with_expected(expr, env, expected)
         if isinstance(expr, IndexAccess):
-            value = self._infer_static_index_access_for_statement_with_expected(
-                expr, env, expected
-            )
+            value = self._infer_static_index_access_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
         if isinstance(expr, TupleLiteral):
@@ -216,17 +196,13 @@ class ExpectedExpressionAnalysis:
                 for element, element_annotation in zip(
                     expr.elements, element_expected, strict=True
                 ):
-                    element_value, current = (
-                        self._infer_expr_for_statement_with_expected(
-                            element,
-                            current,
-                            element_annotation,
-                        )
+                    element_value, current = self._infer_expr_for_statement_with_expected(
+                        element,
+                        current,
+                        element_annotation,
                     )
                     element_values.append(element_value)
-                return self._tuple_literal_from_values(
-                    element_values, env=current
-                ), current
+                return self._tuple_literal_from_values(element_values, env=current), current
         if isinstance(expr, ListLiteral):
             element_expected = self._expected_container_element_annotation(
                 expected,
@@ -236,17 +212,13 @@ class ExpectedExpressionAnalysis:
                 current = env
                 element_values: list[AbstractValue] = []
                 for element in expr.elements:
-                    element_value, current = (
-                        self._infer_expr_for_statement_with_expected(
-                            element,
-                            current,
-                            element_expected,
-                        )
+                    element_value, current = self._infer_expr_for_statement_with_expected(
+                        element,
+                        current,
+                        element_expected,
                     )
                     element_values.append(element_value)
-                return self._list_literal_from_values(
-                    expr, element_values, env=current
-                ), current
+                return self._list_literal_from_values(expr, element_values, env=current), current
         if isinstance(expr, ArrayLiteral):
             element_expected = self._expected_container_element_annotation(
                 expected, {TypeKind.ARRAY}
@@ -255,36 +227,28 @@ class ExpectedExpressionAnalysis:
                 current = env
                 element_values: list[AbstractValue] = []
                 for element in expr.elements:
-                    element_value, current = (
-                        self._infer_expr_for_statement_with_expected(
-                            element,
-                            current,
-                            element_expected,
-                        )
+                    element_value, current = self._infer_expr_for_statement_with_expected(
+                        element,
+                        current,
+                        element_expected,
                     )
                     element_values.append(element_value)
                 return self._array_literal_from_values(
                     expr, tuple(element_values), env=current
                 ), current
         if isinstance(expr, SetLiteral):
-            element_expected = self._expected_container_element_annotation(
-                expected, {TypeKind.SET}
-            )
+            element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
             if element_expected is not None:
                 current = env
                 element_values: list[AbstractValue] = []
                 for element in expr.elements:
-                    element_value, current = (
-                        self._infer_expr_for_statement_with_expected(
-                            element,
-                            current,
-                            element_expected,
-                        )
+                    element_value, current = self._infer_expr_for_statement_with_expected(
+                        element,
+                        current,
+                        element_expected,
                     )
                     element_values.append(element_value)
-                return self._set_literal_from_values(
-                    expr, element_values, env=current
-                ), current
+                return self._set_literal_from_values(expr, element_values, env=current), current
         if isinstance(expr, DictLiteral):
             dict_expected = self._expected_dict_entry_annotations(expected)
             if dict_expected is not None:
@@ -303,9 +267,7 @@ class ExpectedExpressionAnalysis:
                         value_expected,
                     )
                     entries.append((key_value, value))
-                return self._dict_literal_from_values(
-                    expr, entries, env=current
-                ), current
+                return self._dict_literal_from_values(expr, entries, env=current), current
         return self._infer_expr_for_statement(expr, env)
 
     def _expected_callable_type(self, expected: str) -> TypeKey | None:
@@ -324,9 +286,7 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv]:
-        condition_value, condition_env = self._infer_expr_for_statement(
-            expr.condition, env
-        )
+        condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
         self._check_bool_like(condition_value, "conditional expression")
         true_env, false_env = self._refine_condition_after_statement(
             expr.condition, condition_value, condition_env
@@ -347,9 +307,7 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        receiver_expected = self._field_access_receiver_expected_annotation(
-            expr, env, expected
-        )
+        receiver_expected = self._field_access_receiver_expected_annotation(expr, env, expected)
         if receiver_expected is None:
             return None
         receiver, current = self._infer_expr_for_statement_with_expected(
@@ -392,9 +350,7 @@ class ExpectedExpressionAnalysis:
                 )
             )
             bindings: dict[str, TypeSet] = {}
-            if not self._bind_generic_annotation(
-                pattern, expected_members, type_params, bindings
-            ):
+            if not self._bind_generic_annotation(pattern, expected_members, type_params, bindings):
                 return None
         except (TypeFlowError, ValueError):
             return None
@@ -425,27 +381,19 @@ class ExpectedExpressionAnalysis:
         if isinstance(receiver, NewObject):
             return self._resolve_import_alias_name(receiver.class_name)
         if isinstance(receiver, Call):
-            if receiver.kwarg_unpacks or any(
-                isinstance(arg, StarArg) for arg in receiver.args
-            ):
+            if receiver.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in receiver.args):
                 return None
             type_object = self._type_object_call_target(receiver.name, env)
             if type_object is None:
                 return None
-            class_names = self._type_object_constructible_class_names(
-                receiver.name, type_object
-            )
+            class_names = self._type_object_constructible_class_names(receiver.name, type_object)
             if len(class_names) != 1:
                 return None
             return class_names[0]
         if isinstance(receiver, Invoke):
-            if receiver.kwarg_unpacks or any(
-                isinstance(arg, StarArg) for arg in receiver.args
-            ):
+            if receiver.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in receiver.args):
                 return None
-            type_object = self._static_expected_binding_value_for_expr(
-                receiver.callable_expr, env
-            )
+            type_object = self._static_expected_binding_value_for_expr(receiver.callable_expr, env)
             if type_object is None or not self._is_type_object_value(type_object):
                 return None
             class_names = self._type_object_constructible_class_names(

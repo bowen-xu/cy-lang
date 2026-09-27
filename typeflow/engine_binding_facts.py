@@ -51,24 +51,18 @@ class BindingFacts:
         not_equal_set = TypeSet.bottom()
         candidates = self._runtime_storage_candidate_members(value.type_set)
         for member in candidates:
-            reflected = self._type_of_storage_member_reflection_type_set(
-                value, member, env
-            )
+            reflected = self._type_of_storage_member_reflection_type_set(value, member, env)
             if reflected.is_top:
-                equal_set = equal_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
+                equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
                 not_equal_set = not_equal_set.join(
                     TypeSet.of(member), max_members=self.max_variant_members
                 )
                 continue
             if not reflected.meet(target).is_bottom:
-                equal_set = equal_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
-            if (
-                not exact_target_set and not target.is_singleton
-            ) or not reflected.subtract(target).is_bottom:
+                equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+            if (not exact_target_set and not target.is_singleton) or not reflected.subtract(
+                target
+            ).is_bottom:
                 not_equal_set = not_equal_set.join(
                     TypeSet.of(member), max_members=self.max_variant_members
                 )
@@ -92,25 +86,15 @@ class BindingFacts:
         false_set = TypeSet.bottom()
         candidates = self._runtime_storage_candidate_members(value.type_set)
         for member in candidates:
-            reflected = self._type_of_storage_member_reflection_type_set(
-                value, member, env
-            )
+            reflected = self._type_of_storage_member_reflection_type_set(value, member, env)
             if reflected.is_top:
-                true_set = true_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
-                false_set = false_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
+                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
                 continue
             if not reflected.meet(target).is_bottom:
-                true_set = true_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
+                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
             if not reflected.subtract(target).is_bottom:
-                false_set = false_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
+                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
         return true_set, false_set
 
     def _hasattr_refined_type_sets(
@@ -125,18 +109,12 @@ class BindingFacts:
         for member in self._runtime_storage_candidate_members(value.type_set):
             state = self._type_has_attr_state(member, attr_name)
             if state in {True, None}:
-                true_set = true_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
+                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
             if state in {False, None}:
-                false_set = false_set.join(
-                    TypeSet.of(member), max_members=self.max_variant_members
-                )
+                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
         return true_set, false_set
 
-    def _runtime_storage_candidate_members(
-        self, type_set: TypeSet
-    ) -> tuple[TypeKey, ...]:
+    def _runtime_storage_candidate_members(self, type_set: TypeSet) -> tuple[TypeKey, ...]:
         if type_set.is_top or type_set.is_bottom:
             return ()
         candidates: list[TypeKey] = []
@@ -158,9 +136,7 @@ class BindingFacts:
         if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
             return TypeSet.of(member.args[0])
         if member.kind == TypeKind.VREF and member.args:
-            return self._vref_runtime_target_type_set(value, env) or TypeSet.of(
-                member.args[0]
-            )
+            return self._vref_runtime_target_type_set(value, env) or TypeSet.of(member.args[0])
         return TypeSet.of(member)
 
     def _is_singleton_literal_type_set(self, type_set: TypeSet) -> bool:
@@ -230,11 +206,7 @@ class BindingFacts:
         if not self._effect_stack:
             return env
         root, field_path = self._field_access_path(receiver_expr)
-        if (
-            root is None
-            or not field_path
-            or root.name not in self._effect_stack[-1].param_indices
-        ):
+        if root is None or not field_path or root.name not in self._effect_stack[-1].param_indices:
             return env
         marker = self._param_index_write_marker(index_expr, index_value)
         if marker is None:
@@ -253,12 +225,7 @@ class BindingFacts:
         root, container_path, index_param_name, field_path = (
             self._field_index_param_field_access_path(receiver_expr)
         )
-        if (
-            root is not None
-            and container_path
-            and index_param_name is not None
-            and field_path
-        ):
+        if root is not None and container_path and index_param_name is not None and field_path:
             if root.name in self._effect_stack[-1].param_indices:
                 marker = self._param_child_delete_index_marker(index_param_name)
                 if marker is not None:
@@ -270,8 +237,8 @@ class BindingFacts:
                         value,
                     )
             return env
-        root, container_path, index_value, field_path = (
-            self._field_index_field_access_path(receiver_expr)
+        root, container_path, index_value, field_path = self._field_index_field_access_path(
+            receiver_expr
         )
         if root is not None and container_path and field_path:
             if root.name in self._effect_stack[-1].param_indices:
@@ -283,9 +250,7 @@ class BindingFacts:
                     value,
                 )
             return env
-        root, index_param_name, field_path = self._index_param_field_access_path(
-            receiver_expr
-        )
+        root, index_param_name, field_path = self._index_param_field_access_path(receiver_expr)
         if root is not None and index_param_name is not None and field_path:
             if root.name in self._effect_stack[-1].param_indices:
                 marker = self._param_child_delete_index_marker(index_param_name)
@@ -370,12 +335,7 @@ class BindingFacts:
             root, container_path, index_param_name, field_path = (
                 self._field_index_param_field_access_path(expr)
             )
-            if (
-                root is not None
-                and container_path
-                and index_param_name is not None
-                and field_path
-            ):
+            if root is not None and container_path and index_param_name is not None and field_path:
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
                     self._effect_stack[-1].record_field_index_field_delete(
@@ -385,8 +345,8 @@ class BindingFacts:
                         field_path,
                     )
                     return
-            root, container_path, index_value, field_path = (
-                self._field_index_field_access_path(expr)
+            root, container_path, index_value, field_path = self._field_index_field_access_path(
+                expr
             )
             if root is not None and container_path and field_path:
                 self._effect_stack[-1].record_field_index_field_delete(
@@ -396,9 +356,7 @@ class BindingFacts:
                     field_path,
                 )
                 return
-            root, index_param_name, field_path = self._index_param_field_access_path(
-                expr
-            )
+            root, index_param_name, field_path = self._index_param_field_access_path(expr)
             if root is not None and index_param_name is not None and field_path:
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
@@ -408,9 +366,7 @@ class BindingFacts:
                     return
             root, index_value, field_path = self._index_field_access_path(expr)
             if root is not None and field_path:
-                self._effect_stack[-1].record_index_field_delete(
-                    root.name, index_value, field_path
-                )
+                self._effect_stack[-1].record_index_field_delete(root.name, index_value, field_path)
                 return
             root, field_path = self._field_access_path(expr)
             if root is not None and field_path:
@@ -423,18 +379,14 @@ class BindingFacts:
         ):
             index_marker = self._param_child_delete_index_marker(expr.index.name)
             if index_marker is not None:
-                self._effect_stack[-1].record_index_delete(
-                    expr.receiver.name, index_marker
-                )
+                self._effect_stack[-1].record_index_delete(expr.receiver.name, index_marker)
             return
         if (
             isinstance(expr, IndexAccess)
             and isinstance(expr.receiver, Name)
             and isinstance(expr.index, Literal)
         ):
-            self._effect_stack[-1].record_index_delete(
-                expr.receiver.name, expr.index.value
-            )
+            self._effect_stack[-1].record_index_delete(expr.receiver.name, expr.index.value)
             return
         if isinstance(expr, IndexAccess) and isinstance(expr.index, Name):
             root, field_path = self._field_access_path(expr.receiver)

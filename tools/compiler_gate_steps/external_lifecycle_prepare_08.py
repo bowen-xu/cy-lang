@@ -18,30 +18,20 @@ def run(state: object) -> object:
     Returns:
         更新后的 gate 状态。"""
 
-    def fill_tuple_dict_list_ir_checks(
-        ir: str, scope_ir: str, target: dict[str, bool]
-    ) -> None:
+    def fill_tuple_dict_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_tuple_dict_list_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_tuple_dict_list_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_dict_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_tuple_dict_list_make"] = (
             'define {i8*} @"dep__make_tuple_dict_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_inner_dict"] = 'call void @"cy_dict_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
 
     state.fill_tuple_dict_list_ir_checks = fill_tuple_dict_list_ir_checks
@@ -54,53 +44,31 @@ def run(state: object) -> object:
         target["has_external_tuple_dict_list_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_dict_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_tuple_dict_list_make"] = (
             'define {i8*} @"dep__make_tuple_dict_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_inner_dict"] = 'call void @"cy_dict_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
-    state.fill_tuple_dict_list_parameter_ir_checks = (
-        fill_tuple_dict_list_parameter_ir_checks
-    )
+    state.fill_tuple_dict_list_parameter_ir_checks = fill_tuple_dict_list_parameter_ir_checks
 
     def fill_array_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_array_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
-        target["has_external_array_make_declaration"] = (
-            'declare [1 x i8*] @"dep__make_array"' in ir
-        )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_array_make_declaration"] = 'declare [1 x i8*] @"dep__make_array"' in ir
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_array_make"] = (
             'define [1 x i8*] @"dep__make_array"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_inner_list"] = 'call void @"cy_list_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
 
     state.fill_array_ir_checks = fill_array_ir_checks
 
@@ -109,28 +77,16 @@ def run(state: object) -> object:
     ) -> None:
         """提供工具层的 fill_array_parameter_ir_checks 操作。"""
         target["has_consume_function"] = bool(consume_ir)
-        target["has_external_array_make_declaration"] = (
-            'declare [1 x i8*] @"dep__make_array"' in ir
-        )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_array_make_declaration"] = 'declare [1 x i8*] @"dep__make_array"' in ir
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_array_make"] = (
             'define [1 x i8*] @"dep__make_array"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_inner_list"] = 'call void @"cy_list_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_array_parameter_ir_checks = fill_array_parameter_ir_checks
 
@@ -142,24 +98,14 @@ def run(state: object) -> object:
         target["has_external_variant_make_declaration"] = (
             'declare {i64, [8 x i8]} @"dep__make_variant"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_variant_make"] = (
             'define {i64, [8 x i8]} @"dep__make_variant"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
-        target["consume_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in consume_ir
-        )
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
+        target["consume_calls_external_destructor"] = 'call void @"dep__Box____del__"' in consume_ir
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_variant_parameter_ir_checks = fill_variant_parameter_ir_checks
 
@@ -171,45 +117,29 @@ def run(state: object) -> object:
         target["has_external_variant_list_make_declaration"] = (
             'declare {i64, [8 x i8]} @"dep__make_variant_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_variant_list_make"] = (
             'define {i64, [8 x i8]} @"dep__make_variant_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_inner_list"] = 'call void @"cy_list_free"' in consume_ir
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_variant_list_parameter_ir_checks = fill_variant_list_parameter_ir_checks
 
-    def fill_variant_list_ir_checks(
-        ir: str, scope_ir: str, target: dict[str, bool]
-    ) -> None:
+    def fill_variant_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
         """提供工具层的 fill_variant_list_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_variant_list_make_declaration"] = (
             'declare {i64, [8 x i8]} @"dep__make_variant_list"' in ir
         )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
         target["does_not_define_external_variant_list_make"] = (
             'define {i64, [8 x i8]} @"dep__make_variant_list"' not in ir
         )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_inner_list"] = 'call void @"cy_list_free"' in scope_ir
 
     state.fill_variant_list_ir_checks = fill_variant_list_ir_checks
@@ -219,30 +149,16 @@ def run(state: object) -> object:
     ) -> None:
         """提供工具层的 fill_parameter_ir_checks 操作。"""
         target["has_consume_function"] = bool(consume_ir)
-        target["has_external_make_declaration"] = (
-            'declare i8* @"dep__make_nested"' in ir
-        )
-        target["has_external_destructor_declaration"] = (
-            'declare void @"dep__Box____del__"' in ir
-        )
-        target["has_external_global_declaration"] = (
-            '@"dep__released" = external global i64' in ir
-        )
-        target["does_not_define_external_make"] = (
-            'define i8* @"dep__make_nested"' not in ir
-        )
-        target["does_not_define_external_destructor"] = (
-            'define void @"dep__Box____del__"' not in ir
-        )
+        target["has_external_make_declaration"] = 'declare i8* @"dep__make_nested"' in ir
+        target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
+        target["has_external_global_declaration"] = '@"dep__released" = external global i64' in ir
+        target["does_not_define_external_make"] = 'define i8* @"dep__make_nested"' not in ir
+        target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_uses_nested_dict_dtor"] = "__cy_dict_dtor_" in consume_ir
         target["consume_frees_outer_list"] = 'call void @"cy_list_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = (
-            'call void @"dep__Box____del__"' in ir
-        )
+        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["module_ir_frees_inner_dict"] = 'call void @"cy_dict_free"' in ir
-        target["caller_has_no_call_exception_cleanup"] = (
-            "call_exception_cleanup" not in main_ir
-        )
+        target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_parameter_ir_checks = fill_parameter_ir_checks
 
@@ -265,17 +181,13 @@ def run(state: object) -> object:
             _llvm_function_ir(ir, "__cy_module_fini"),
         )
 
-    state.compile_dependency_module_global_lifecycle = (
-        compile_dependency_module_global_lifecycle
-    )
+    state.compile_dependency_module_global_lifecycle = compile_dependency_module_global_lifecycle
 
     def compile_dependency_module_global_rollback(case_dir: Path) -> tuple[str, str]:
         """提供工具层的 compile_dependency_module_global_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_rollback_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_rollback_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -284,9 +196,7 @@ def run(state: object) -> object:
         )
         return (ir, _llvm_function_ir(ir, "__cy_module_init"))
 
-    state.compile_dependency_module_global_rollback = (
-        compile_dependency_module_global_rollback
-    )
+    state.compile_dependency_module_global_rollback = compile_dependency_module_global_rollback
 
     def compile_dependency_module_global_container_lifecycle(
         case_dir: Path,
@@ -294,9 +204,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_container_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_container_fini_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_container_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -319,9 +227,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_container_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_container_rollback_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_container_rollback_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -340,9 +246,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_dict_list_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_dict_list_fini_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_dict_list_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -365,9 +269,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_dict_list_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_dict_list_rollback_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_dict_list_rollback_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -386,9 +288,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_variant_list_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_variant_list_fini_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_variant_list_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -433,9 +333,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_array_list_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_array_list_fini_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_array_list_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -458,9 +356,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_array_list_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_array_list_rollback_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_array_list_rollback_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -479,9 +375,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_tuple_set_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_tuple_set_fini_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_tuple_set_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -504,9 +398,7 @@ def run(state: object) -> object:
         """提供工具层的 compile_dependency_module_global_tuple_set_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
-            state.dependency_module_global_tuple_set_rollback_source, encoding="utf-8"
-        )
+        path.write_text(state.dependency_module_global_tuple_set_rollback_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],

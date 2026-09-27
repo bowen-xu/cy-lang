@@ -131,9 +131,7 @@ class LazyIteratorEffects:
                 stop_iteration_only=True,
             )
             if effect_branch.reachable:
-                branch = branch.join(
-                    effect_branch, max_members=self.max_variant_members
-                )
+                branch = branch.join(effect_branch, max_members=self.max_variant_members)
         return branch if branch.reachable else env
 
     def _lazy_iterator_effect_after_pending_groups(
@@ -178,11 +176,7 @@ class LazyIteratorEffects:
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
-            if (
-                effect.arg_group_batches
-                or effect.arg_groups
-                or effect.pending_arg_groups
-            ):
+            if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
@@ -315,9 +309,7 @@ class LazyIteratorEffects:
                     stop_iteration_only=True,
                 )
                 if tail_stopped.reachable:
-                    branch = branch.join(
-                        tail_stopped, max_members=self.max_variant_members
-                    )
+                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
                 stopped = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,

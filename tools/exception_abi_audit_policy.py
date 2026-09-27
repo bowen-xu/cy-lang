@@ -122,13 +122,9 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
 CATEGORY_BY_PATH: dict[str, ResidualCategory] = {
     path: category for category in CATEGORIES for path in category.paths
 }
-CATEGORY_BY_NAME: dict[str, ResidualCategory] = {
-    category.name: category for category in CATEGORIES
-}
+CATEGORY_BY_NAME: dict[str, ResidualCategory] = {category.name: category for category in CATEGORIES}
 
-DEFAULT_SOURCE_RESIDUAL_BUDGET: dict[str, int] = {
-    category.name: 0 for category in CATEGORIES
-}
+DEFAULT_SOURCE_RESIDUAL_BUDGET: dict[str, int] = {category.name: 0 for category in CATEGORIES}
 
 REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS: frozenset[str] = frozenset(
     {

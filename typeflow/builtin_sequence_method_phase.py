@@ -63,9 +63,7 @@ class BuiltinSequenceMethodPhase:
                     if entries is not None:
                         const_value = entries
                     elif prefix is not None:
-                        const_value = self._list_prefix_const_preserving_tail(
-                            receiver, prefix
-                        )
+                        const_value = self._list_prefix_const_preserving_tail(receiver, prefix)
                 elif typ.kind == TypeKind.DICT:
                     entries = self._static_dict_entries(receiver)
                     if entries is not None:
@@ -150,13 +148,9 @@ class BuiltinSequenceMethodPhase:
                 elif name == "extend":
                     if len(args) != 1:
                         raise TypeFlowError("list.extend expects 1 argument")
-                    if not self._iterable_value_assignable_to_storage(
-                        args[0], element_type
-                    ):
+                    if not self._iterable_value_assignable_to_storage(args[0], element_type):
                         element_set = self._iter_element_type_set(args[0])
-                        element_storage = self._iter_element_storage_type(
-                            args[0], element_set
-                        )
+                        element_storage = self._iter_element_storage_type(args[0], element_set)
                         raise TypeFlowError(
                             f"list.extend cannot accept element type {element_storage} for list element type {typ.args[0]}"
                         )

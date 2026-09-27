@@ -53,9 +53,7 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name == "cyc.codegen.ir":
-                        module_aliases.add(
-                            alias.asname or alias.name.rsplit(".", 1)[-1]
-                        )
+                        module_aliases.add(alias.asname or alias.name.rsplit(".", 1)[-1])
             elif isinstance(node, ast.ImportFrom):
                 module = node.module or ""
                 if module == "cyc.codegen":
@@ -226,9 +224,7 @@ def scan_support_ir_hot_path(root: Path) -> tuple[SupportIRHotPathHit, ...]:
                         text=source_line(source_lines, node),
                     )
                 )
-    return tuple(
-        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.call))
-    )
+    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.call)))
 
 
 def scan_support_ir_cache_api_definitions(
@@ -262,9 +258,7 @@ def scan_support_ir_cache_api_definitions(
                     text=source_line(source_lines, node),
                 )
             )
-    return tuple(
-        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.name))
-    )
+    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.name)))
 
 
 def support_ir_cache_api_definitions_allowed(
@@ -318,9 +312,7 @@ def scan_support_ir_file_references(
                     text=source_line(source_lines, parent),
                 )
             )
-    return tuple(
-        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.literal))
-    )
+    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.literal)))
 
 
 def support_ir_file_references_allowed(

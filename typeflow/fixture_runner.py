@@ -118,9 +118,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
                 initial_env=initial_env,
             )
         else:
-            result = engine.analyze_cfg(
-                _stmts(spec.get("statements", ())), initial_env=initial_env
-            )
+            result = engine.analyze_cfg(_stmts(spec.get("statements", ())), initial_env=initial_env)
     except TypeFlowError as exc:
         if "error_contains" in spec:
             message = str(exc)
@@ -134,13 +132,9 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
         raise AssertionError(f"expected error containing {spec['error_contains']!r}")
     expected_return = spec.get("expect_return")
     if expected_return is not None and result.return_type != expected_return:
-        raise AssertionError(
-            f"expected return {expected_return!r}, got {result.return_type!r}"
-        )
+        raise AssertionError(f"expected return {expected_return!r}, got {result.return_type!r}")
     if "expect_return_const" in spec:
-        _assert_fixture_const(
-            "return", result.return_value, spec["expect_return_const"]
-        )
+        _assert_fixture_const("return", result.return_value, spec["expect_return_const"])
     bindings = {
         name: binding.storage_type or binding.value.type_set.to_storage_type()
         for name, binding in result.env.bindings.items()
@@ -148,9 +142,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
     for name, expected in spec.get("expect_bindings", {}).items():
         actual = bindings.get(name)
         if actual != expected:
-            raise AssertionError(
-                f"expected binding {name} storage {expected!r}, got {actual!r}"
-            )
+            raise AssertionError(f"expected binding {name} storage {expected!r}, got {actual!r}")
     for name, expected in spec.get("expect_unique_owned", {}).items():
         actual = bool(result.env.unique_owned_object_ids(name))
         if actual != bool(expected):
@@ -161,9 +153,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
         binding = result.env.lookup(name)
         actual = binding.moved if binding is not None else None
         if actual != bool(expected):
-            raise AssertionError(
-                f"expected binding {name} moved {expected!r}, got {actual!r}"
-            )
+            raise AssertionError(f"expected binding {name} moved {expected!r}, got {actual!r}")
     for expected in spec.get("expect_diagnostics_contains", ()):
         if not any(expected in diagnostic for diagnostic in result.diagnostics):
             raise AssertionError(
@@ -177,9 +167,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
             raise AssertionError(
                 f"expected lowering issue containing {expected!r}, got {lowering_issues!r}"
             )
-    return FixtureOutcome(
-        spec["name"], result.return_type, bindings, tuple(result.diagnostics)
-    )
+    return FixtureOutcome(spec["name"], result.return_type, bindings, tuple(result.diagnostics))
 
 
 def _function(item: dict[str, object]) -> FunctionDef:
@@ -200,9 +188,7 @@ def _function(item: dict[str, object]) -> FunctionDef:
         },
         declared_effects=_effects(item.get("effects"), param_names),
         external=bool(item.get("external", False)),
-        declared_return_param=_optional_param_index(
-            item.get("return_param"), param_names
-        ),
+        declared_return_param=_optional_param_index(item.get("return_param"), param_names),
         declared_return_param_contained=_optional_param_index(
             item.get("return_param_contained"), param_names
         ),
@@ -294,8 +280,7 @@ def _function(item: dict[str, object]) -> FunctionDef:
             item.get("param_field_index_field_deletes", ()), param_names
         ),
         declared_maybe_param_deletes=frozenset(
-            _param_index(param, param_names)
-            for param in item.get("maybe_param_deletes", ())
+            _param_index(param, param_names) for param in item.get("maybe_param_deletes", ())
         ),
         declared_maybe_param_field_deletes=_param_field_deletes(
             item.get("maybe_param_field_deletes", ()), param_names
@@ -312,15 +297,12 @@ def _function(item: dict[str, object]) -> FunctionDef:
         declared_maybe_param_field_index_field_deletes=_param_field_index_field_deletes(
             item.get("maybe_param_field_index_field_deletes", ()), param_names
         ),
-        declared_return_field_writes=_return_field_writes(
-            item.get("return_field_writes", {})
-        ),
+        declared_return_field_writes=_return_field_writes(item.get("return_field_writes", {})),
         declared_maybe_return_field_writes=_return_field_writes(
             item.get("maybe_return_field_writes", {})
         ),
         declared_global_writes={
-            str(name): str(annotation)
-            for name, annotation in item.get("global_writes", {}).items()
+            str(name): str(annotation) for name, annotation in item.get("global_writes", {}).items()
         },
         declared_maybe_global_writes={
             str(name): str(annotation)
@@ -350,8 +332,7 @@ def _class(item: dict[str, object]) -> ClassDef:
     return ClassDef(
         name=item["name"],
         fields=tuple(
-            FieldDef(field["name"], field["annotation"])
-            for field in item.get("fields", ())
+            FieldDef(field["name"], field["annotation"]) for field in item.get("fields", ())
         ),
         methods=tuple(_function(method) for method in item.get("methods", ())),
         bases=tuple(item.get("bases", ())),

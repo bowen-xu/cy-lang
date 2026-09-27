@@ -87,8 +87,7 @@ class TypeFlowMethodAuditResult:
             "recursive_sccs": [list(members) for members in self.recursive_sccs],
             "cross_owner_edges": [edge.as_json() for edge in self.cross_owner_edges],
             "unresolved_calls": [
-                {"source": source, "method": method}
-                for source, method in self.unresolved_calls
+                {"source": source, "method": method} for source, method in self.unresolved_calls
             ],
         }
 
@@ -104,9 +103,7 @@ def audit_typeflow_method_dependencies(root: Path) -> TypeFlowMethodAuditResult:
     """
 
     typeflow_root = root / "typeflow"
-    paths = {
-        path for pattern in _ENGINE_PART_GLOBS for path in typeflow_root.glob(pattern)
-    }
+    paths = {path for pattern in _ENGINE_PART_GLOBS for path in typeflow_root.glob(pattern)}
     parsed = tuple(_parsed_part(path, root) for path in sorted(paths))
     nodes = tuple(sorted(node for part in parsed for node, _method in part))
     nodes_by_method = _nodes_by_method(nodes)
@@ -123,9 +120,7 @@ def audit_typeflow_method_dependencies(root: Path) -> TypeFlowMethodAuditResult:
     sorted_edges = tuple(sorted(edges))
     owner_by_key = {node.key: node.owner for node in nodes}
     cross_owner_edges = tuple(
-        edge
-        for edge in sorted_edges
-        if owner_by_key[edge.source] != owner_by_key[edge.target]
+        edge for edge in sorted_edges if owner_by_key[edge.source] != owner_by_key[edge.target]
     )
     recursive_sccs = _recursive_sccs(tuple(node.key for node in nodes), sorted_edges)
     return TypeFlowMethodAuditResult(

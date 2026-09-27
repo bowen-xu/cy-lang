@@ -86,10 +86,7 @@ class TypeAssignability:
                 expected_type.args,
                 allow_storage_container_variance=allow_storage_container_variance,
             )
-        if (
-            actual_type.kind == TypeKind.TYPE_OBJECT
-            and expected_type.kind == TypeKind.TYPE_OBJECT
-        ):
+        if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
             return self._type_object_assignable_to(actual_type, expected_type)
         if (
             actual_type.kind == TypeKind.ARRAY
@@ -98,10 +95,7 @@ class TypeAssignability:
             and actual_type.name != expected_type.name
         ):
             return False
-        if (
-            actual_type.kind == TypeKind.CALLABLE
-            and expected_type.kind == TypeKind.CALLABLE
-        ):
+        if actual_type.kind == TypeKind.CALLABLE and expected_type.kind == TypeKind.CALLABLE:
             return self._callable_assignable_to(actual_type, expected_type)
         if (
             actual_type.kind == expected_type.kind
@@ -138,9 +132,7 @@ class TypeAssignability:
             return str(actual_type) == expected_name
         return False
 
-    def _type_object_assignable_to(
-        self, actual_type: TypeKey, expected_type: TypeKey
-    ) -> bool:
+    def _type_object_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
         if not actual_type.args or not expected_type.args:
             return False
         actual_target = actual_type.args[0]
@@ -201,15 +193,9 @@ class TypeAssignability:
         self, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
         identity_kinds = {TypeKind.CLASS, TypeKind.TYPE_OBJECT}
-        if (
-            actual_type.kind not in identity_kinds
-            or expected_type.kind not in identity_kinds
-        ):
+        if actual_type.kind not in identity_kinds or expected_type.kind not in identity_kinds:
             return False
-        if (
-            actual_type.kind == TypeKind.TYPE_OBJECT
-            and expected_type.kind == TypeKind.TYPE_OBJECT
-        ):
+        if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
             if actual_type.args and expected_type.args:
                 return self._types_have_equivalent_class_identity(
                     actual_type.args[0], expected_type.args[0]
@@ -221,20 +207,14 @@ class TypeAssignability:
             if actual_class is not None and actual_class is expected_class:
                 if not actual_class.type_params:
                     return True
-                if not self._class_type_name_has_explicit_args(
-                    str(expected_type), expected_class
-                ):
+                if not self._class_type_name_has_explicit_args(str(expected_type), expected_class):
                     return True
-                if not self._class_type_name_has_explicit_args(
-                    str(actual_type), actual_class
-                ):
+                if not self._class_type_name_has_explicit_args(str(actual_type), actual_class):
                     return False
                 return self._class_type_surface_name(
                     str(actual_type), actual_class
                 ) == self._class_type_surface_name(str(expected_type), expected_class)
-        return self._type_identity_key(actual_type) == self._type_identity_key(
-            expected_type
-        )
+        return self._type_identity_key(actual_type) == self._type_identity_key(expected_type)
 
     def _validate_interface_constraint_keys(
         self, interface_ref: str, module: str | None = None
@@ -243,9 +223,7 @@ class TypeAssignability:
         interface = self._lookup_interface_by_name(interface_name, module=module)
         if interface is None or not bindings:
             return
-        allowed = set(
-            self._interface_associated_types(self._qualified_interface_name(interface))
-        )
+        allowed = set(self._interface_associated_types(self._qualified_interface_name(interface)))
         unknown = sorted(name for name in bindings if name not in allowed)
         if unknown:
             raise TypeFlowError(
@@ -279,8 +257,7 @@ class TypeAssignability:
             allow_storage_container_variance
             and actual_type.kind in storage_checked_container_kinds
             and any(
-                type_key_contains_storage_sum(expected_arg)
-                for expected_arg in expected_type.args
+                type_key_contains_storage_sum(expected_arg) for expected_arg in expected_type.args
             )
         ):
             return all(
@@ -303,9 +280,7 @@ class TypeAssignability:
                 expected_arg,
                 allow_storage_container_variance=allow_storage_container_variance,
             )
-            for actual_arg, expected_arg in zip(
-                actual_type.args, expected_type.args, strict=True
-            )
+            for actual_arg, expected_arg in zip(actual_type.args, expected_type.args, strict=True)
         )
 
     def _type_args_equivalent_for_invariant_storage(
@@ -335,9 +310,7 @@ class TypeAssignability:
             )
         return False
 
-    def _callable_assignable_to(
-        self, actual_type: TypeKey, expected_type: TypeKey
-    ) -> bool:
+    def _callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
         actual_type = self._resolve_callable_signature_type(actual_type)
         expected_type = self._resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
@@ -350,9 +323,7 @@ class TypeAssignability:
         expected_params = expected_type.args[:-1]
         if not all(
             self._type_assignable_to(expected_param, actual_param)
-            for actual_param, expected_param in zip(
-                actual_params, expected_params, strict=True
-            )
+            for actual_param, expected_param in zip(actual_params, expected_params, strict=True)
         ):
             return False
         if not self._type_assignable_to(actual_type.args[-1], expected_type.args[-1]):
@@ -361,15 +332,11 @@ class TypeAssignability:
             self._callable_effects(actual_type), self._callable_effects(expected_type)
         )
 
-    def _generic_callable_assignable_to(
-        self, actual_type: TypeKey, expected_type: TypeKey
-    ) -> bool:
+    def _generic_callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
         bindings: dict[str, TypeSet] = {}
-        for actual_param, expected_param in zip(
-            actual_params, expected_params, strict=True
-        ):
+        for actual_param, expected_param in zip(actual_params, expected_params, strict=True):
             if not self._bind_callable_generic_member(
                 actual_param, expected_param, bindings, invariant_context=False
             ):
@@ -381,20 +348,13 @@ class TypeAssignability:
             expected_return = TypeSet.from_iterable(
                 type_members_from_storage_type(expected_type.args[-1])
             )
-            if not self._bind_callable_generic_annotation(
-                actual_return, expected_return, bindings
-            ):
+            if not self._bind_callable_generic_annotation(actual_return, expected_return, bindings):
                 return False
-        storage_bindings = {
-            name: binding.to_storage_type() for name, binding in bindings.items()
-        }
+        storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
         instantiated_params = tuple(
-            self._substitute_callable_type_key(param, storage_bindings)
-            for param in actual_params
+            self._substitute_callable_type_key(param, storage_bindings) for param in actual_params
         )
-        instantiated_return = self._substitute_callable_type_key(
-            actual_return, storage_bindings
-        )
+        instantiated_return = self._substitute_callable_type_key(actual_return, storage_bindings)
         if not all(
             self._type_assignable_to(expected_param, instantiated_param)
             for instantiated_param, expected_param in zip(

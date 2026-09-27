@@ -77,9 +77,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         policy = dependency_policy_from_json(payload)
     result = audit_compiler_dependencies(args.root.resolve(), policy=policy)
     if args.as_json:
-        print(
-            json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True)
-        )
+        print(json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True))
     else:
         print(f"Compiler dependency audit: {'passed' if result.passed else 'failed'}")
         print(f"  modules: {result.module_count}")
@@ -88,8 +86,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  stage residual: {edge.source} -> {edge.target}")
         for scc in result.sccs:
             print(
-                f"  {scc.stage}/{scc.category} SCC ({len(scc.members)}): "
-                + ", ".join(scc.members)
+                f"  {scc.stage}/{scc.category} SCC ({len(scc.members)}): " + ", ".join(scc.members)
             )
         for violation in result.violations:
             print(f"  violation: {violation}")

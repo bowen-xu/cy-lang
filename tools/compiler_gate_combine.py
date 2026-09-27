@@ -23,9 +23,7 @@ __all__: list[str] = []
 def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
     """提供工具层的 combine_gate_summary 操作。"""
     result_names = {result.name for result in results}
-    missing_commands = [
-        name for name in REQUIRED_GATE_COMMANDS if name not in result_names
-    ]
+    missing_commands = [name for name in REQUIRED_GATE_COMMANDS if name not in result_names]
     seen_names: set[str] = set()
     duplicate_commands: list[str] = []
     for result in results:
@@ -34,25 +32,17 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         seen_names.add(result.name)
     result_by_name = {result.name: result for result in results}
     schema_errors = {
-        result.name: summary_schema_error(result.name, result.summary)
-        for result in results
+        result.name: summary_schema_error(result.name, result.summary) for result in results
     }
     command_passed = {
-        result.name: result.passed and schema_errors[result.name] is None
-        for result in results
+        result.name: result.passed and schema_errors[result.name] is None for result in results
     }
-    passed = (
-        not missing_commands and not duplicate_commands and all(command_passed.values())
-    )
+    passed = not missing_commands and not duplicate_commands and all(command_passed.values())
     exception_summary = (
-        result_by_name.get("exception_abi").summary
-        if "exception_abi" in result_by_name
-        else None
+        result_by_name.get("exception_abi").summary if "exception_abi" in result_by_name else None
     )
     fibonacci_summary = (
-        result_by_name.get("fibonacci").summary
-        if "fibonacci" in result_by_name
-        else None
+        result_by_name.get("fibonacci").summary if "fibonacci" in result_by_name else None
     )
     primitive_summary = (
         result_by_name.get("primitive_support").summary
@@ -75,13 +65,9 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         else None
     )
     compiler_source = (exception_summary or {}).get("compiler_source") or {}
-    legacy_api_usage = (exception_summary or {}).get(
-        "legacy_exception_abi_api_usage"
-    ) or {}
+    legacy_api_usage = (exception_summary or {}).get("legacy_exception_abi_api_usage") or {}
     cy_totals = ((exception_summary or {}).get("cy_sources") or {}).get("totals") or {}
-    source_budget_violations = (exception_summary or {}).get(
-        "source_residual_budget_violations"
-    )
+    source_budget_violations = (exception_summary or {}).get("source_residual_budget_violations")
     fibonacci_ratio = (fibonacci_summary or {}).get("ratio") or {}
     fibonacci_guards = (fibonacci_summary or {}).get("guards") or {}
     exception_compiler_source_clean = (
@@ -112,14 +98,11 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
     )
     fibonacci_optimized_ir_guard_passed = (
         bool(fibonacci_summary)
-        and validate_fibonacci_ir_guard(fibonacci_guards.get("ir"), "guards.ir")
-        is None
+        and validate_fibonacci_ir_guard(fibonacci_guards.get("ir"), "guards.ir") is None
     )
     fibonacci_o0_inline_body_guard_passed = (
         bool(fibonacci_summary)
-        and validate_fibonacci_o0_inline_body_guard(
-            fibonacci_guards.get("ir_o0"), "guards.ir_o0"
-        )
+        and validate_fibonacci_o0_inline_body_guard(fibonacci_guards.get("ir_o0"), "guards.ir_o0")
         is None
     )
     fibonacci_extra_ir_guards = (
@@ -159,9 +142,7 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         "fibonacci_extra_ir_guards_passed": fibonacci_extra_ir_guards_passed,
         "primitive_support_passed": command_passed.get("primitive_support", False),
         "destructor_policy_passed": command_passed.get("destructor_policy", False),
-        "callable_storage_abi_passed": command_passed.get(
-            "callable_storage_abi", False
-        ),
+        "callable_storage_abi_passed": command_passed.get("callable_storage_abi", False),
     }
     if "external_lifecycle" in result_by_name:
         mainline_evidence["external_lifecycle_passed"] = command_passed.get(
@@ -173,21 +154,16 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         result_by_name=result_by_name,
     )
     remaining_tracks_fully_guarded = all(
-        item.get("stage_evidence_passed") is True
-        and item.get("open_completion_blocker_count") == 0
+        item.get("stage_evidence_passed") is True and item.get("open_completion_blocker_count") == 0
         for item in remaining_track_evidence
     )
     full_goal_complete = (
-        passed
-        and "external_lifecycle" in result_by_name
-        and remaining_tracks_fully_guarded
+        passed and "external_lifecycle" in result_by_name and remaining_tracks_fully_guarded
     )
     if full_goal_complete:
         for item in remaining_track_evidence:
             item["full_track_complete"] = True
-    full_goal_requirements = (
-        [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
-    )
+    full_goal_requirements = [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
     completion_reason = (
         "The compiler/runtime optimization goal is covered by the current audited gate: all required "
         "commands passed, Fibonacci performance/IR guards passed, primitive inline support passed, "

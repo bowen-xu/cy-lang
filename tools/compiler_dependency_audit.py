@@ -137,9 +137,7 @@ def dependency_policy_from_json(payload: object) -> DependencyPolicy:
     policy_mapping = cast(Mapping[str, object], payload)
     schema_version = policy_mapping.get("schema_version")
     if schema_version != 1:
-        raise ValueError(
-            f"unsupported compiler dependency policy schema: {schema_version!r}"
-        )
+        raise ValueError(f"unsupported compiler dependency policy schema: {schema_version!r}")
     raw_stage_edges = policy_mapping.get("stage_edges")
     raw_scc_edges = policy_mapping.get("scc_edges")
     raw_sccs = policy_mapping.get("sccs")
@@ -220,11 +218,7 @@ def _import_scc_from_json(payload: object) -> ImportScc:
     stage = scc_mapping.get("stage")
     category = scc_mapping.get("category")
     members = scc_mapping.get("members")
-    if (
-        not isinstance(stage, str)
-        or not isinstance(category, str)
-        or not isinstance(members, list)
-    ):
+    if not isinstance(stage, str) or not isinstance(category, str) or not isinstance(members, list):
         raise TypeError("SCC entries require stage, category, and members")
     if not members:
         raise ValueError("SCC members must be a non-empty string list")
@@ -233,15 +227,12 @@ def _import_scc_from_json(payload: object) -> ImportScc:
         if not isinstance(member, str):
             raise TypeError("SCC members must be a non-empty string list")
         member_names.add(member)
-    return ImportScc(
-        stage=stage, category=category, members=tuple(sorted(member_names))
-    )
+    return ImportScc(stage=stage, category=category, members=tuple(sorted(member_names)))
 
 
 def _compiler_module_paths(root: Path) -> dict[str, Path]:
     source_roots = tuple(
-        package_prefix.replace(".", "/")
-        for _stage, package_prefix in _STAGE_PACKAGE_PREFIXES
+        package_prefix.replace(".", "/") for _stage, package_prefix in _STAGE_PACKAGE_PREFIXES
     )
     return {
         module_name_for_path(root, path): path
@@ -394,10 +385,7 @@ def _edges_within_sccs(
     return {
         edge
         for edge in edges
-        if any(
-            edge.source in members and edge.target in members
-            for members in member_groups
-        )
+        if any(edge.source in members and edge.target in members for members in member_groups)
     }
 
 
@@ -422,9 +410,7 @@ def _policy_violations(
     violations: list[str] = []
     for edge in forbidden_stage_edges:
         if edge not in policy.stage_edges:
-            violations.append(
-                f"new forbidden stage edge: {edge.source} -> {edge.target}"
-            )
+            violations.append(f"new forbidden stage edge: {edge.source} -> {edge.target}")
     for edge in scc_edges:
         if edge not in policy.scc_edges:
             violations.append(
@@ -433,15 +419,11 @@ def _policy_violations(
     for current in sccs:
         if not _scc_is_within_policy(current, policy.sccs):
             members = ", ".join(current.members)
-            violations.append(
-                f"new or expanded {current.stage}/{current.category} SCC: {members}"
-            )
+            violations.append(f"new or expanded {current.stage}/{current.category} SCC: {members}")
     return tuple(violations)
 
 
-def _scc_is_within_policy(
-    current: ImportScc, allowed_sccs: Sequence[ImportScc]
-) -> bool:
+def _scc_is_within_policy(current: ImportScc, allowed_sccs: Sequence[ImportScc]) -> bool:
     current_members = frozenset(current.members)
     return any(
         current.stage == allowed.stage

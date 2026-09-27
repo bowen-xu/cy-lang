@@ -30,9 +30,7 @@ from typeflow.types import (
 class ConditionalBoolOps:
     """推导 conditional expression 与 short-circuit boolean effects。"""
 
-    def _expand_kwstar_arg(
-        self, value: AbstractValue
-    ) -> list[tuple[str, AbstractValue]]:
+    def _expand_kwstar_arg(self, value: AbstractValue) -> list[tuple[str, AbstractValue]]:
         if value.type_set.is_top:
             raise TypeFlowError(
                 "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
@@ -83,10 +81,7 @@ class ConditionalBoolOps:
             if not value.type_set.is_top and not value.type_set.is_bottom
             else None
         )
-        if (
-            value.storage_type not in {None, "unknown"}
-            and value.storage_type != current_storage
-        ):
+        if value.storage_type not in {None, "unknown"} and value.storage_type != current_storage:
             storage = parse_type(value.storage_type)
             if (
                 storage.kind != TypeKind.DICT
@@ -126,9 +121,7 @@ class ConditionalBoolOps:
             origin="dynamic **kwargs",
         )
 
-    def _infer_conditional_expr(
-        self, expr: ConditionalExpr, env: TypeEnv
-    ) -> AbstractValue:
+    def _infer_conditional_expr(self, expr: ConditionalExpr, env: TypeEnv) -> AbstractValue:
         true_env, false_env = self._refine_condition(expr.condition, env)
         true_value = self.infer_expr(expr.true_expr, true_env)
         false_value = self.infer_expr(expr.false_expr, false_env)
@@ -137,17 +130,13 @@ class ConditionalBoolOps:
     def _infer_conditional_expr_for_statement(
         self, expr: ConditionalExpr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        condition_value, condition_env = self._infer_expr_for_statement(
-            expr.condition, env
-        )
+        condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
         self._check_bool_like(condition_value, "conditional expression")
         true_env, false_env = self._refine_condition_after_statement(
             expr.condition, condition_value, condition_env
         )
         true_value, true_out = self._infer_expr_for_statement(expr.true_expr, true_env)
-        false_value, false_out = self._infer_expr_for_statement(
-            expr.false_expr, false_env
-        )
+        false_value, false_out = self._infer_expr_for_statement(expr.false_expr, false_env)
         value = true_value.join(false_value, max_members=self.max_variant_members)
         out = true_out.join(false_out, max_members=self.max_variant_members)
         return value, out

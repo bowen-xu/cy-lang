@@ -45,9 +45,7 @@ class FieldAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        storage_type = self._field_assignment_storage_type(
-            receiver_value, field_name, value
-        )
+        storage_type = self._field_assignment_storage_type(receiver_value, field_name, value)
         self._check_assignable(storage_type, value)
         root_name = self._field_assignment_root_name(receiver)
         if root_name is not None:
@@ -67,9 +65,7 @@ class FieldAssignment:
         )
         if value.const_value is not UNKNOWN_CONST:
             stored = replace(stored, const_value=value.const_value)
-        env = self._record_param_index_field_write_fact(
-            receiver, field_name, stored, env
-        )
+        env = self._record_param_index_field_write_fact(receiver, field_name, stored, env)
         if isinstance(receiver, Name):
             return env.with_field(receiver.name, field_name, stored)
         return env.with_value_field(receiver_value, field_name, stored)
@@ -104,9 +100,7 @@ class FieldAssignment:
             return expr.name
         if isinstance(expr, FieldAccess):
             receiver = self._lvalue_owner_target_for_expr(expr.receiver, env)
-            return (
-                ("field", receiver, expr.field_name) if receiver is not None else None
-            )
+            return ("field", receiver, expr.field_name) if receiver is not None else None
         if isinstance(expr, IndexAccess):
             receiver = self._lvalue_owner_target_for_expr(expr.receiver, env)
             if receiver is None:
@@ -172,15 +166,11 @@ class FieldAssignment:
                 self._check_int_index(index, f"{typ} index assignment")
                 storage = self._single_container_element_storage(receiver, typ.kind)
                 expected.extend(
-                    self._annotation_members(storage)
-                    if storage is not None
-                    else (typ.args[0],)
+                    self._annotation_members(storage) if storage is not None else (typ.args[0],)
                 )
                 continue
             if typ.kind == TypeKind.DICT and len(typ.args) == 2:
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(
-                    receiver, typ
-                )
+                key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
                 if not self._type_set_assignable_to(index.type_set, str(key_type_key)):
                     return None
                 expected.append(value_type_key)
@@ -202,9 +192,9 @@ class FieldAssignment:
         *,
         allow_tuple_index_assignment: bool = False,
     ) -> TypeEnv:
-        if isinstance(
-            index_value.const_value, SliceExpr
-        ) and self._static_slice_step_is_zero(index_value.const_value):
+        if isinstance(index_value.const_value, SliceExpr) and self._static_slice_step_is_zero(
+            index_value.const_value
+        ):
             raise TypeFlowError("slice step cannot be 0")
         self._check_index_assignable(
             self._index_assignment_check_receiver(receiver_expr, receiver_value, env),
@@ -218,11 +208,7 @@ class FieldAssignment:
             root_name = self._field_assignment_root_name(receiver_expr)
             if root_name is not None:
                 self._record_param_mutation(root_name)
-        current = (
-            env
-            if value_expr is not None
-            else env.invalidate_value_fields(receiver_value)
-        )
+        current = env if value_expr is not None else env.invalidate_value_fields(receiver_value)
         if value_expr is not None:
             current = self._apply_sequence_setitem_effects(
                 receiver_expr,
@@ -236,9 +222,7 @@ class FieldAssignment:
             if self._is_slice_value(index_value) and self._receiver_has_kind(
                 receiver_value, TypeKind.LIST
             ):
-                current = self._apply_iterable_consumption_effects(
-                    value_expr, value, current
-                )
+                current = self._apply_iterable_consumption_effects(value_expr, value, current)
         current = self._record_param_index_write_fact(
             receiver_expr, index_expr, index_value, value, current
         )
@@ -280,9 +264,7 @@ class FieldAssignment:
     ) -> TypeEnv:
         if self._is_slice_value(index):
             if isinstance(index.const_value, SliceExpr):
-                updated = self._static_list_slice_assignment(
-                    receiver, index.const_value, value
-                )
+                updated = self._static_list_slice_assignment(receiver, index.const_value, value)
                 if updated is not None:
                     return self._replace_static_container_facts(
                         receiver_expr, receiver, updated, env
@@ -296,9 +278,7 @@ class FieldAssignment:
                         return self._replace_static_container_facts(
                             receiver_expr,
                             receiver,
-                            self._list_prefix_const_preserving_tail(
-                                receiver, updated_prefix
-                            ),
+                            self._list_prefix_const_preserving_tail(receiver, updated_prefix),
                             env,
                         )
                     if self._list_prefix_tail_slice_assignment_preserves_prefix(
@@ -311,18 +291,14 @@ class FieldAssignment:
                             env,
                             extra_values=(value,),
                         )
-                    safe_prefix = (
-                        self._list_prefix_slice_assignment_safe_prefix_entries(
-                            prefix, index.const_value
-                        )
+                    safe_prefix = self._list_prefix_slice_assignment_safe_prefix_entries(
+                        prefix, index.const_value
                     )
                     if safe_prefix is not None:
                         return self._replace_static_container_facts(
                             receiver_expr,
                             receiver,
-                            self._list_prefix_const_preserving_tail(
-                                receiver, safe_prefix
-                            ),
+                            self._list_prefix_const_preserving_tail(receiver, safe_prefix),
                             env,
                             extra_values=(value,),
                         )
@@ -336,9 +312,7 @@ class FieldAssignment:
                 if position < 0:
                     position += len(tuple_entries)
                 if position < 0 or position >= len(tuple_entries):
-                    raise TypeFlowError(
-                        f"tuple index {index.const_value} is out of range"
-                    )
+                    raise TypeFlowError(f"tuple index {index.const_value} is out of range")
                 updated = list(tuple_entries)
                 updated[position] = value
                 return self._replace_static_container_facts(
@@ -350,9 +324,7 @@ class FieldAssignment:
                 if position < 0:
                     position += len(tuple_const)
                 if position < 0 or position >= len(tuple_const):
-                    raise TypeFlowError(
-                        f"tuple index {index.const_value} is out of range"
-                    )
+                    raise TypeFlowError(f"tuple index {index.const_value} is out of range")
                 if value.const_value is not UNKNOWN_CONST:
                     updated_const = list(tuple_const)
                     updated_const[position] = value.const_value
@@ -407,11 +379,7 @@ class FieldAssignment:
                 env,
                 extra_values=(value,),
             )
-        if (
-            list_prefix is not None
-            and isinstance(index.const_value, int)
-            and index.const_value < 0
-        ):
+        if list_prefix is not None and isinstance(index.const_value, int) and index.const_value < 0:
             keep = max(0, len(list_prefix) + index.const_value)
             return self._replace_static_container_facts(
                 receiver_expr,
@@ -422,9 +390,7 @@ class FieldAssignment:
             )
         dict_entries = self._static_dict_entries(receiver)
         if dict_entries is not None and is_static_dict_key(index.const_value):
-            updated_dict = [
-                (key, item) for key, item in dict_entries if key != index.const_value
-            ]
+            updated_dict = [(key, item) for key, item in dict_entries if key != index.const_value]
             updated_dict.append((index.const_value, value))
             return self._replace_static_container_facts(
                 receiver_expr, receiver, tuple(updated_dict), env
@@ -437,18 +403,14 @@ class FieldAssignment:
             updated_dict = normalize_static_dict_entries(
                 (*dict_entries, (dynamic_dict_key_marker(index), value))
             )
-            return self._replace_static_container_facts(
-                receiver_expr, receiver, updated_dict, env
-            )
+            return self._replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
         if dict_entries is not None and self._static_dict_dynamic_key_cannot_match(
             dict_entries, index
         ):
             updated_dict = normalize_static_dict_entries(
                 (*dict_entries, (dynamic_dict_key_marker(index), value))
             )
-            return self._replace_static_container_facts(
-                receiver_expr, receiver, updated_dict, env
-            )
+            return self._replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
         return self._clear_static_container_facts(
             receiver_expr, receiver, env, extra_values=(value,)
         )

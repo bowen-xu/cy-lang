@@ -92,9 +92,7 @@ class StopIterationCarriers:
             return self._apply_condition_stop_iteration_prefix_effects(carrier, env)
         return self._apply_stop_iteration_prefix_effects(carrier, env)
 
-    def _condition_may_raise_stop_iteration(
-        self, expr: Expr, env: TypeEnv | None = None
-    ) -> bool:
+    def _condition_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv | None = None) -> bool:
         if self._expr_may_raise_stop_iteration(expr, env):
             return True
         if env is None:
@@ -103,20 +101,13 @@ class StopIterationCarriers:
             value, current = self._infer_expr_for_statement(expr, env)
         except TypeFlowError:
             return False
-        return self._dunder_backed_builtin_value_may_raise_stop_iteration(
-            "bool", value, current
-        )
+        return self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, current)
 
-    def _expr_may_raise_stop_iteration(
-        self, expr: Expr, env: TypeEnv | None = None
-    ) -> bool:
+    def _expr_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv | None = None) -> bool:
         if isinstance(expr, Call):
             if any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
                 return True
-            if any(
-                self._expr_may_raise_stop_iteration(value, env)
-                for _, value in expr.kwargs
-            ):
+            if any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
                 return True
             if any(
                 self._expr_may_raise_stop_iteration(kwstar_value(value), env)
@@ -131,26 +122,17 @@ class StopIterationCarriers:
                 return True
             if self._print_call_may_raise_stop_iteration(expr, env):
                 return True
-            if self._builtin_iterable_consumption_call_may_raise_stop_iteration(
-                expr, env
-            ):
+            if self._builtin_iterable_consumption_call_may_raise_stop_iteration(expr, env):
                 return True
             lookup_name = self._resolve_function_lookup(expr.name)
             if lookup_name is not None:
-                return self._function_call_may_raise_stop_iteration(
-                    lookup_name, expr, env
-                )
+                return self._function_call_may_raise_stop_iteration(lookup_name, expr, env)
             return self._type_object_call_may_raise_stop_iteration(expr, env)
         if isinstance(expr, MethodCall):
             return (
                 self._expr_may_raise_stop_iteration(expr.receiver, env)
-                or any(
-                    self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args
-                )
-                or any(
-                    self._expr_may_raise_stop_iteration(value, env)
-                    for _, value in expr.kwargs
-                )
+                or any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args)
+                or any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs)
                 or any(
                     self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                     for value in expr.kwarg_unpacks
@@ -160,13 +142,8 @@ class StopIterationCarriers:
         if isinstance(expr, Invoke):
             return (
                 self._expr_may_raise_stop_iteration(expr.callable_expr, env)
-                or any(
-                    self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args
-                )
-                or any(
-                    self._expr_may_raise_stop_iteration(value, env)
-                    for _, value in expr.kwargs
-                )
+                or any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args)
+                or any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs)
                 or any(
                     self._expr_may_raise_stop_iteration(kwstar_value(value), env)
                     for value in expr.kwarg_unpacks
@@ -176,10 +153,7 @@ class StopIterationCarriers:
         if isinstance(expr, NewObject):
             if any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
                 return True
-            if any(
-                self._expr_may_raise_stop_iteration(value, env)
-                for _, value in expr.kwargs
-            ):
+            if any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
                 return True
             if any(
                 self._expr_may_raise_stop_iteration(kwstar_value(value), env)
@@ -190,10 +164,7 @@ class StopIterationCarriers:
         if isinstance(expr, PlacementNew):
             if any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
                 return True
-            if any(
-                self._expr_may_raise_stop_iteration(value, env)
-                for _, value in expr.kwargs
-            ):
+            if any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
                 return True
             if any(
                 self._expr_may_raise_stop_iteration(kwstar_value(value), env)
@@ -226,13 +197,11 @@ class StopIterationCarriers:
             ) or self._unaryop_may_raise_stop_iteration(expr, env)
         if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral)):
             return any(
-                self._expr_may_raise_stop_iteration(element, env)
-                for element in expr.elements
+                self._expr_may_raise_stop_iteration(element, env) for element in expr.elements
             )
         if isinstance(expr, ArrayLiteral):
             return any(
-                self._expr_may_raise_stop_iteration(element, env)
-                for element in expr.elements
+                self._expr_may_raise_stop_iteration(element, env) for element in expr.elements
             )
         if isinstance(expr, DictLiteral):
             return any(
@@ -263,30 +232,22 @@ class StopIterationCarriers:
             if self._expr_may_raise_stop_iteration(expr.subject, env):
                 return True
             if env is None:
-                return self._match_pattern_literals_may_raise_stop_iteration(
-                    expr.elements, None
-                )
+                return self._match_pattern_literals_may_raise_stop_iteration(expr.elements, None)
             try:
                 _, current = self._infer_expr_for_statement(expr.subject, env)
             except TypeFlowError:
                 return True
-            return self._match_pattern_literals_may_raise_stop_iteration(
-                expr.elements, current
-            )
+            return self._match_pattern_literals_may_raise_stop_iteration(expr.elements, current)
         if isinstance(expr, ClassPatternMatch):
             if self._expr_may_raise_stop_iteration(expr.subject, env):
                 return True
             if env is None:
-                return self._match_pattern_literals_may_raise_stop_iteration(
-                    (expr.pattern,), None
-                )
+                return self._match_pattern_literals_may_raise_stop_iteration((expr.pattern,), None)
             try:
                 _, current = self._infer_expr_for_statement(expr.subject, env)
             except TypeFlowError:
                 return True
-            return self._match_pattern_literals_may_raise_stop_iteration(
-                (expr.pattern,), current
-            )
+            return self._match_pattern_literals_may_raise_stop_iteration((expr.pattern,), current)
         if isinstance(expr, LiteralPatternMatch):
             return self._expr_may_raise_stop_iteration(
                 expr.subject, env
@@ -336,9 +297,7 @@ class StopIterationCarriers:
             value, current = self._infer_expr_for_statement(stmt.value, current)
         except TypeFlowError:
             return env is None
-        return self._sequence_setitem_may_raise_stop_iteration(
-            receiver, index, value, current
-        )
+        return self._sequence_setitem_may_raise_stop_iteration(receiver, index, value, current)
 
     def _field_assign_may_raise_stop_iteration(
         self, stmt: FieldAssign, env: TypeEnv | None
@@ -352,9 +311,7 @@ class StopIterationCarriers:
             return env is None
         return self._expr_may_raise_stop_iteration(stmt.value, current)
 
-    def _ref_assign_may_raise_stop_iteration(
-        self, stmt: RefAssign, env: TypeEnv | None
-    ) -> bool:
+    def _ref_assign_may_raise_stop_iteration(self, stmt: RefAssign, env: TypeEnv | None) -> bool:
         current = env or TypeEnv()
         if self._expr_may_raise_stop_iteration(stmt.ref, current):
             return True
@@ -364,9 +321,7 @@ class StopIterationCarriers:
             return env is None
         return self._expr_may_raise_stop_iteration(stmt.value, current)
 
-    def _len_call_may_raise_stop_iteration(
-        self, expr: Call, env: TypeEnv | None
-    ) -> bool:
+    def _len_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
         if expr.name != "len":
             return False
         current = env or TypeEnv()
@@ -377,11 +332,7 @@ class StopIterationCarriers:
                 expr.kwarg_unpacks,
                 current,
             )
-            ordered = (
-                self._normalize_builtin_call_kwargs("len", args, kwargs)
-                if kwargs
-                else args
-            )
+            ordered = self._normalize_builtin_call_kwargs("len", args, kwargs) if kwargs else args
         except TypeFlowError:
             return env is None
         if ordered is None or len(ordered) != 1:
@@ -442,9 +393,8 @@ class StopIterationCarriers:
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, _ = prepared
-                    if (
-                        stop_iteration_only
-                        and not self._function_may_raise_stop_iteration(specialized)
+                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                        specialized
                     ):
                         continue
                     call_args = [narrowed_receiver]
@@ -452,15 +402,11 @@ class StopIterationCarriers:
                         name=f"{class_def.name}.{specialized.name}",
                         arg_storage_types=self._arg_storage_signature(call_args),
                         module=specialized.module,
-                        param_signature=tuple(
-                            param.annotation for param in specialized.params
-                        ),
+                        param_signature=tuple(param.annotation for param in specialized.params),
                     )
                     summary = self._summaries.get(key)
                     if summary is None:
-                        self._solve_method_summary(
-                            class_def, specialized, narrowed_receiver, []
-                        )
+                        self._solve_method_summary(class_def, specialized, narrowed_receiver, [])
                         summary = self._summaries.get(key)
                     if summary is not None:
                         current = self._apply_summary_effects(
@@ -472,9 +418,7 @@ class StopIterationCarriers:
                         )
         return current
 
-    def _next_call_may_raise_stop_iteration(
-        self, expr: Call, env: TypeEnv | None
-    ) -> bool:
+    def _next_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
         if expr.name != "next":
             return False
         current = env or TypeEnv()
@@ -485,11 +429,7 @@ class StopIterationCarriers:
                 expr.kwarg_unpacks,
                 current,
             )
-            ordered = (
-                self._normalize_builtin_call_kwargs("next", args, kwargs)
-                if kwargs
-                else args
-            )
+            ordered = self._normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
         except TypeFlowError:
             return True
         if ordered is None or len(ordered) != 1:

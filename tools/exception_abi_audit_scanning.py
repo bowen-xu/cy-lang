@@ -124,10 +124,7 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
             tree = ast.parse(path.read_text())
 
         for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.ImportFrom)
-                and node.module == "cyc.mir.exception_abi"
-            ):
+            if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_abi":
                 for alias in node.names:
                     if alias.name in REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS:
                         hits.append(
@@ -218,8 +215,7 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
-                and node.attr
-                not in CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS
+                and node.attr not in CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS
                 and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
             ):
                 hits.append(
@@ -229,9 +225,7 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         column=node.col_offset + 1,
                         api=node.attr,
                         usage="centralized_attribute",
-                        allowed_paths=tuple(
-                            sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)
-                        ),
+                        allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
                     )
                 )
             if (
@@ -260,9 +254,7 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         column=node.col_offset + 1,
                         api=node.id,
                         usage="centralized_name",
-                        allowed_paths=tuple(
-                            sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)
-                        ),
+                        allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
                     )
                 )
             if (

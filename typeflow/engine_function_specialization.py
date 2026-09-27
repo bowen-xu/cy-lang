@@ -32,9 +32,7 @@ from typeflow.types import (
 class FunctionSpecialization:
     """绑定泛型参数并生成带声明 metadata 的特化函数。"""
 
-    def _effective_param_annotation(
-        self, param: FunctionParam, arg: AbstractValue
-    ) -> str | None:
+    def _effective_param_annotation(self, param: FunctionParam, arg: AbstractValue) -> str | None:
         if param.annotation is None:
             return None
         if param.is_args:
@@ -63,11 +61,7 @@ class FunctionSpecialization:
     ) -> AbstractValue | None:
         if arg.const_value != ():
             return None
-        if (
-            arg.type_set.is_top
-            or arg.type_set.is_bottom
-            or len(arg.type_set.members) != 1
-        ):
+        if arg.type_set.is_top or arg.type_set.is_bottom or len(arg.type_set.members) != 1:
             return None
         actual = next(iter(arg.type_set.members))
         if actual.kind != TypeKind.DICT or len(actual.args) != 2:
@@ -100,9 +94,7 @@ class FunctionSpecialization:
             const_value=(),
         )
 
-    def _coerce_ref_param_upcast(
-        self, arg: AbstractValue, expected: str
-    ) -> AbstractValue | None:
+    def _coerce_ref_param_upcast(self, arg: AbstractValue, expected: str) -> AbstractValue | None:
         expected_members = self._annotation_members(expected)
         if len(expected_members) != 1:
             return None
@@ -134,22 +126,14 @@ class FunctionSpecialization:
         )
         return replace(coerced, const_value=arg.const_value)
 
-    def _ref_type_param_upcastable(
-        self, actual_type: TypeKey, expected_type: TypeKey
-    ) -> bool:
-        if (
-            actual_type.kind != expected_type.kind
-            or not actual_type.args
-            or not expected_type.args
-        ):
+    def _ref_type_param_upcastable(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+        if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
         return self._type_assignable_to(actual_inner, expected_inner)
 
-    def _specialize_function(
-        self, function: FunctionDef, args: list[AbstractValue]
-    ) -> FunctionDef:
+    def _specialize_function(self, function: FunctionDef, args: list[AbstractValue]) -> FunctionDef:
         previous_module = self.current_module
         if function.module is not None:
             self.current_module = function.module
@@ -173,18 +157,14 @@ class FunctionSpecialization:
                 self.type_resolver.resolve(param_annotation, module=self.current_module)
             )
             self._bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
-        storage_bindings = self._generic_storage_bindings_with_defaults(
-            function, bindings
-        )
+        storage_bindings = self._generic_storage_bindings_with_defaults(function, bindings)
         if not storage_bindings:
             return function
         self._check_generic_default_bounds(function, storage_bindings)
         params = tuple(
             replace(
                 param,
-                annotation=self._substitute_annotation(
-                    param.annotation, storage_bindings
-                ),
+                annotation=self._substitute_annotation(param.annotation, storage_bindings),
             )
             for param in function.params
         )
@@ -192,8 +172,7 @@ class FunctionSpecialization:
             function.return_annotation, storage_bindings
         )
         body = tuple(
-            self._substitute_ir_type_annotations(stmt, storage_bindings)
-            for stmt in function.body
+            self._substitute_ir_type_annotations(stmt, storage_bindings) for stmt in function.body
         )
         return replace(
             function,
@@ -273,9 +252,7 @@ class FunctionSpecialization:
         function: FunctionDef,
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
-        storage_bindings = {
-            name: binding.to_storage_type() for name, binding in bindings.items()
-        }
+        storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
         for name in function.type_params:
             if name in storage_bindings:
                 continue
@@ -362,14 +339,10 @@ class FunctionSpecialization:
         for key in ("fields", "field_writes", "return_field_writes"):
             nested = result.get(key)
             if isinstance(nested, dict):
-                result[key] = self._substitute_declared_return_field_specs(
-                    nested, bindings
-                )
+                result[key] = self._substitute_declared_return_field_specs(nested, bindings)
         return result
 
-    def _substitute_ir_type_annotations(
-        self, value: object, bindings: dict[str, str]
-    ) -> object:
+    def _substitute_ir_type_annotations(self, value: object, bindings: dict[str, str]) -> object:
         type_fields = {
             "annotation",
             "binding_annotation",
@@ -383,31 +356,23 @@ class FunctionSpecialization:
         if isinstance(value, str):
             return value
         if isinstance(value, tuple):
-            return tuple(
-                self._substitute_ir_type_annotations(item, bindings) for item in value
-            )
+            return tuple(self._substitute_ir_type_annotations(item, bindings) for item in value)
         if isinstance(value, list):
-            return [
-                self._substitute_ir_type_annotations(item, bindings) for item in value
-            ]
+            return [self._substitute_ir_type_annotations(item, bindings) for item in value]
         if not is_dataclass(value):
             return value
         updates: dict[str, object] = {}
         for item in dataclass_fields(value):
             current = getattr(value, item.name)
             if item.name in type_fields and isinstance(current, str):
-                updates[item.name] = (
-                    self._substitute_annotation(current, bindings) or current
-                )
+                updates[item.name] = self._substitute_annotation(current, bindings) or current
             else:
                 updated = self._substitute_ir_type_annotations(current, bindings)
                 if updated is not current:
                     updates[item.name] = updated
         return replace(value, **updates) if updates else value
 
-    def _annotation_contains_generic(
-        self, annotation: str, type_params: set[str]
-    ) -> bool:
+    def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool:
         return type_key_contains_named_generic(
             self._resolve_import_alias_type(
                 self.type_resolver.resolve(annotation, module=self.current_module)

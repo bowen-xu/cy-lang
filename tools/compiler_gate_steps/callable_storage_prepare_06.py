@@ -152,22 +152,15 @@ def run(state: object) -> object:
             "type_object_static_call_fn" in run_ir
             or "type_object_dispatch_entry_function" in run_ir
         )
-        target["does_not_fallback_to_case_dispatch"] = (
-            "type_object_static_case" not in run_ir
-        )
-        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
-            run_ir, callable_arg
-        )
+        target["does_not_fallback_to_case_dispatch"] = "type_object_static_case" not in run_ir
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(run_ir, callable_arg)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
-    state.check_type_object_static_return_narrowing = (
-        check_type_object_static_return_narrowing
-    )
+    state.check_type_object_static_return_narrowing = check_type_object_static_return_narrowing
 
     def check_vref_dynamic_return_narrowing(
         case_dir: Path, source: str, *, callable_arg: int, target: dict[str, bool]
@@ -186,22 +179,15 @@ def run(state: object) -> object:
         linked = state.link_support_into_module(ir)
         return_value = state.jit_execute(linked, "vref_dynamic_return_narrowing")
         if return_value != 42:
-            state.errors.append(
-                f"vref dynamic return narrowing executable returned {return_value}"
-            )
+            state.errors.append(f"vref dynamic return narrowing executable returned {return_value}")
         target["runs"] = return_value == 42
         target["uses_vref_dispatch"] = "vref_vtable" in run_ir and "vref_obj" in run_ir
-        target["has_clean_vref_wrapper"] = (
-            "__cy_vref_clean_wrap_Impl_as_Provider_make" in ir
-        )
-        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
-            run_ir, callable_arg
-        )
+        target["has_clean_vref_wrapper"] = "__cy_vref_clean_wrap_Impl_as_Provider_make" in ir
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(run_ir, callable_arg)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
     state.check_vref_dynamic_return_narrowing = check_vref_dynamic_return_narrowing
@@ -223,19 +209,14 @@ def run(state: object) -> object:
         linked = state.link_support_into_module(ir)
         return_value = state.jit_execute(linked, "variant_method_return_binding")
         if return_value != 42:
-            state.errors.append(
-                f"variant method return binding executable returned {return_value}"
-            )
+            state.errors.append(f"variant method return binding executable returned {return_value}")
         target["runs"] = return_value == 42
         target["uses_variant_method_dispatch"] = "variant_method_case" in run_ir
-        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
-            run_ir, callable_arg
-        )
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(run_ir, callable_arg)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
     state.check_variant_method_return_binding = check_variant_method_return_binding
@@ -260,9 +241,7 @@ def run(state: object) -> object:
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
-        return_value = state.jit_execute(
-            linked, f"{dispatch_kind}_callable_return_immediate_call"
-        )
+        return_value = state.jit_execute(linked, f"{dispatch_kind}_callable_return_immediate_call")
         if return_value != 42:
             state.errors.append(
                 f"{dispatch_kind} callable return immediate call executable returned {return_value}"
@@ -273,30 +252,19 @@ def run(state: object) -> object:
                 "type_object_static_call_fn" in run_ir
                 or "type_object_dispatch_entry_function" in run_ir
             )
-            target["does_not_fallback_to_case_dispatch"] = (
-                "type_object_static_case" not in run_ir
-            )
+            target["does_not_fallback_to_case_dispatch"] = "type_object_static_case" not in run_ir
         elif dispatch_kind == "vref_dynamic":
-            target["uses_vref_dispatch"] = (
-                "vref_vtable" in run_ir and "vref_obj" in run_ir
-            )
-            target["has_clean_vref_wrapper"] = (
-                "__cy_vref_clean_wrap_Impl_as_Provider_" in ir
-            )
+            target["uses_vref_dispatch"] = "vref_vtable" in run_ir and "vref_obj" in run_ir
+            target["has_clean_vref_wrapper"] = "__cy_vref_clean_wrap_Impl_as_Provider_" in ir
         elif dispatch_kind == "variant_method":
             target["uses_variant_method_dispatch"] = "variant_method_case" in run_ir
         else:
-            state.errors.append(
-                f"unknown callable return dispatch kind: {dispatch_kind}"
-            )
-        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
-            run_ir, callable_arg
-        )
+            state.errors.append(f"unknown callable return dispatch kind: {dispatch_kind}")
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(run_ir, callable_arg)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
         target["has_no_legacy_callable_state"] = (
-            "legacy_call_exc_state" not in run_ir
-            and "legacy_callable_exc_state" not in run_ir
+            "legacy_call_exc_state" not in run_ir and "legacy_callable_exc_state" not in run_ir
         )
 
     state.check_top_level_callable_return_immediate_call = (
@@ -328,12 +296,8 @@ def run(state: object) -> object:
             "type_object_ctor_box_fn" in make_ir
             or "type_object_dispatch_entry_constructor" in make_ir
         )
-        target["does_not_fallback_to_case_dispatch"] = (
-            "interface_type_ctor_case" not in make_ir
-        )
-        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
-            speak_ir, 41
-        )
+        target["does_not_fallback_to_case_dispatch"] = "interface_type_ctor_case" not in make_ir
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(speak_ir, 41)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in combined_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in combined_ir
         target["has_no_legacy_callable_state"] = (
@@ -361,9 +325,7 @@ def run(state: object) -> object:
         make_ir = _llvm_function_ir(ir, "make")
         speak_ir = _llvm_function_ir(ir, "Dog__speak")
         linked = state.link_support_into_module(ir)
-        return_value = state.jit_execute(
-            linked, "type_object_constructor_callable_param"
-        )
+        return_value = state.jit_execute(linked, "type_object_constructor_callable_param")
         if return_value != 42:
             state.errors.append(
                 f"type-object constructor callable param executable returned {return_value}"
@@ -374,12 +336,8 @@ def run(state: object) -> object:
             "type_object_ctor_box_fn" in make_ir
             or "type_object_dispatch_entry_constructor" in make_ir
         )
-        target["does_not_fallback_to_case_dispatch"] = (
-            "interface_type_ctor_case" not in make_ir
-        )
-        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
-            speak_ir, 41
-        )
+        target["does_not_fallback_to_case_dispatch"] = "interface_type_ctor_case" not in make_ir
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(speak_ir, 41)
         target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in combined_ir
         target["has_no_call_exc_flag"] = "call_exc_flag" not in combined_ir
         target["has_no_legacy_callable_state"] = (

@@ -55,9 +55,7 @@ class SequenceAssignment:
                     inner, index, value, env
                 )
                 saw_applicable = (
-                    saw_applicable
-                    or inner_result
-                    or self._value_may_support_index_access(inner)
+                    saw_applicable or inner_result or self._value_may_support_index_access(inner)
                 )
                 if inner_result:
                     return True
@@ -262,18 +260,14 @@ class SequenceAssignment:
             return env
         kind = target[0]
         if kind == "field" and len(target) == 3 and isinstance(target[2], str):
-            receiver_expr = self._mapped_summary_lvalue_owner_expr(
-                target[1], param_exprs
-            )
+            receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
             return (
                 self._assign_field_value(receiver_expr, target[2], value, env)
                 if receiver_expr is not None
                 else env
             )
         if kind == "index" and len(target) == 3:
-            receiver_expr = self._mapped_summary_lvalue_owner_expr(
-                target[1], param_exprs
-            )
+            receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
             if receiver_expr is None:
                 return env
             return self._assign_index_value(
@@ -284,15 +278,11 @@ class SequenceAssignment:
                 allow_tuple_index_assignment=True,
             )
         if kind == "index_dynamic" and len(target) in {2, 3}:
-            receiver_expr = self._mapped_summary_lvalue_owner_expr(
-                target[1], param_exprs
-            )
+            receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
             if receiver_expr is None:
                 return env
             if len(target) == 3:
-                index_value = self._mapped_summary_dynamic_index_value(
-                    target[2], param_values
-                )
+                index_value = self._mapped_summary_dynamic_index_value(target[2], param_values)
                 if index_value is not None:
                     return self._assign_index_value(
                         receiver_expr,
@@ -347,11 +337,7 @@ class SequenceAssignment:
             return FieldAccess(receiver, owner[2]) if receiver is not None else None
         if kind == "index" and len(owner) == 3:
             receiver = self._mapped_summary_lvalue_owner_expr(owner[1], param_exprs)
-            return (
-                IndexAccess(receiver, Literal(owner[2]))
-                if receiver is not None
-                else None
-            )
+            return IndexAccess(receiver, Literal(owner[2])) if receiver is not None else None
         return None
 
     def _assign_lvalue_expr_value(
@@ -371,9 +357,7 @@ class SequenceAssignment:
                 initialized=True,
             )
         if isinstance(target, FieldAccess):
-            return self._assign_field_value(
-                target.receiver, target.field_name, value, env
-            )
+            return self._assign_field_value(target.receiver, target.field_name, value, env)
         if isinstance(target, IndexAccess):
             return self._assign_index_value(
                 target.receiver,

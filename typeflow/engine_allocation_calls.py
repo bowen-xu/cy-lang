@@ -52,9 +52,7 @@ class AllocationCalls:
             object_ids: tuple[str, ...] = ()
             if call_site is not None:
                 site_key = self._alloc_site_key(call_site, str(member.args[0]))
-                object_id = self._alloc_object_id(
-                    site_key, env.allocation_generation(site_key)
-                )
+                object_id = self._alloc_object_id(site_key, env.allocation_generation(site_key))
                 object_ids = (object_id,)
             result = result.join(
                 AbstractValue.of_type(
@@ -89,14 +87,10 @@ class AllocationCalls:
             current_generation = current.allocation_generation(site_key)
             if current_generation >= WIDENED_ALLOC_GENERATION:
                 continue
-            current = current.with_allocation_generation(
-                site_key, current_generation + 1
-            )
+            current = current.with_allocation_generation(site_key, current_generation + 1)
         return current
 
-    def _alloc_site_key(
-        self, call_site: str, storage_type: str
-    ) -> tuple[str, str, str]:
+    def _alloc_site_key(self, call_site: str, storage_type: str) -> tuple[str, str, str]:
         return ("alloc", call_site, storage_type)
 
     def _alloc_object_id(self, site_key: object, generation: int) -> str:
@@ -120,10 +114,7 @@ class AllocationCalls:
         invalid = [
             member
             for member in value.type_set.members
-            if not (
-                (member.kind == TypeKind.REF and member.args)
-                or member.kind == TypeKind.UREF
-            )
+            if not ((member.kind == TypeKind.REF and member.args) or member.kind == TypeKind.UREF)
         ]
         if invalid:
             raise TypeFlowError(
@@ -173,8 +164,7 @@ class AllocationCalls:
         if not receiver.local_ref_targets:
             return frozenset()
         if any(
-            self._type_may_carry_local_ref_target(element_type)
-            for element_type in element_types
+            self._type_may_carry_local_ref_target(element_type) for element_type in element_types
         ):
             return receiver.local_ref_targets
         return frozenset()
@@ -188,15 +178,12 @@ class AllocationCalls:
         if not contained:
             return frozenset()
         if any(
-            self._type_may_carry_local_ref_target(element_type)
-            for element_type in element_types
+            self._type_may_carry_local_ref_target(element_type) for element_type in element_types
         ):
             return contained
         return frozenset()
 
-    def _explicit_iterator_protocol_value(
-        self, value: AbstractValue
-    ) -> AbstractValue | None:
+    def _explicit_iterator_protocol_value(self, value: AbstractValue) -> AbstractValue | None:
         if value.type_set.is_top:
             return None
         result = AbstractValue.bottom()
@@ -213,12 +200,8 @@ class AllocationCalls:
 
     def _is_builtin_iterable_type(self, typ: TypeKey) -> bool:
         if self._is_ref_like_type(typ):
-            inner_types = TypeSet.from_iterable(
-                type_members_from_storage_type(typ.args[0])
-            )
-            return all(
-                self._is_builtin_iterable_type(inner) for inner in inner_types.members
-            )
+            inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
+            return all(self._is_builtin_iterable_type(inner) for inner in inner_types.members)
         return (
             typ == parse_type("str")
             or typ == parse_type("range")
@@ -271,9 +254,7 @@ class AllocationCalls:
                 kwarg_exprs,
                 call_site=call_site,
             )
-        builtin_args = (
-            self._normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
-        )
+        builtin_args = self._normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
         if builtin_args is not None:
             builtin_exprs = self._normalize_builtin_call_expr_kwargs(
                 name,
@@ -333,9 +314,7 @@ class AllocationCalls:
             return AbstractValue.unknown(origin=f"external call {name}")
         raise TypeFlowError(f"call target '{name}' does not accept keyword arguments")
 
-    def _builtin_call_keyword_signature(
-        self, name: str
-    ) -> tuple[tuple[str, ...], int] | None:
+    def _builtin_call_keyword_signature(self, name: str) -> tuple[tuple[str, ...], int] | None:
         if self._direct_primitive_constructor_type(name) is not None:
             return ("value",), 0
         if name in {"str", "bool", "list", "set", "tuple"}:
@@ -430,9 +409,7 @@ class AllocationCalls:
         if not kwargs:
             return list(positional)
         if name in {"range", "slice"}:
-            return self._normalize_start_stop_step_call_kwargs(
-                name, list(positional), kwargs
-            )
+            return self._normalize_start_stop_step_call_kwargs(name, list(positional), kwargs)
         if name == "dict":
             return self._normalize_dict_constructor_call_expr_kwargs(positional, kwargs)
         if name == "sorted":

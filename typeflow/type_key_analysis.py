@@ -50,9 +50,7 @@ def type_key_contains_named_generic(typ: TypeKey, type_params: Collection[str]) 
     return type_key_contains(
         typ,
         lambda item: (
-            item.kind == TypeKind.CLASS
-            and item.name is not None
-            and item.name in type_params
+            item.kind == TypeKind.CLASS and item.name is not None and item.name in type_params
         ),
     )
 
@@ -69,9 +67,7 @@ def type_key_contains_named_generic_in_invariant_position(
     return type_key_contains_in_invariant_position(
         typ,
         lambda item: (
-            item.kind == TypeKind.CLASS
-            and item.name is not None
-            and item.name in type_params
+            item.kind == TypeKind.CLASS and item.name is not None and item.name in type_params
         ),
         invariant_kinds,
         invariant_context=invariant_context,

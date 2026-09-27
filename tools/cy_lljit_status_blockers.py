@@ -105,18 +105,10 @@ def producer_ir_surface_current_or_complete(
         and producer_ir_shim_exports_allowed(exports)
         and producer_ir_shim_migration_targets_allowed(exports, targets)
         and producer_ir_shim_migration_groups_allowed(exports, groups)
-        and producer_ir_factory_migration_targets_allowed(
-            factory_methods, factory_targets
-        )
-        and producer_ir_factory_migration_groups_allowed(
-            factory_methods, factory_groups
-        )
-        and producer_ir_provider_migration_targets_allowed(
-            provider_methods, provider_targets
-        )
-        and producer_ir_provider_migration_groups_allowed(
-            provider_methods, provider_groups
-        )
+        and producer_ir_factory_migration_targets_allowed(factory_methods, factory_targets)
+        and producer_ir_factory_migration_groups_allowed(factory_methods, factory_groups)
+        and producer_ir_provider_migration_targets_allowed(provider_methods, provider_targets)
+        and producer_ir_provider_migration_groups_allowed(provider_methods, provider_groups)
     )
 
 
@@ -157,17 +149,11 @@ def migration_blocker_details(
                     "migration_targets": dict(producer_ir_targets),
                     "migration_groups": dict(producer_ir_groups),
                     "factory_methods": list(producer_ir_factory_methods),
-                    "factory_method_migration_targets": dict(
-                        producer_ir_factory_targets
-                    ),
+                    "factory_method_migration_targets": dict(producer_ir_factory_targets),
                     "factory_method_migration_groups": dict(producer_ir_factory_groups),
                     "provider_contract_methods": list(producer_ir_provider_methods),
-                    "provider_contract_migration_targets": dict(
-                        producer_ir_provider_targets
-                    ),
-                    "provider_contract_migration_groups": dict(
-                        producer_ir_provider_groups
-                    ),
+                    "provider_contract_migration_targets": dict(producer_ir_provider_targets),
+                    "provider_contract_migration_groups": dict(producer_ir_provider_groups),
                     "migration_plan": producer_summary,
                     "producer_backend": dict(producer_backend),
                 }
@@ -188,9 +174,7 @@ def migration_blocker_details(
                 {
                     "gap": gap,
                     "kind": "runtime_backend",
-                    "message": runtime_backend.get(
-                        "message", "Cy EH support is not validated"
-                    ),
+                    "message": runtime_backend.get("message", "Cy EH support is not validated"),
                     "missing": list(runtime_backend.get("missing") or ()),
                     "eh_runtime_symbols": runtime_backend.get("eh_runtime_symbols"),
                     "cy_runtime_eh": runtime_backend.get("cy_runtime_eh"),
@@ -208,19 +192,13 @@ def migration_blocker_details(
                     "failed_imports": list(
                         producer_ir_import_time_isolation.get("failed_imports") or ()
                     ),
-                    "targets": list(
-                        producer_ir_import_time_isolation.get("targets") or ()
-                    ),
+                    "targets": list(producer_ir_import_time_isolation.get("targets") or ()),
                 }
             )
         elif gap == "in_process_executable_linker":
-            blockers.append(
-                _linker_blocker_detail(gap, "executable", executable_linker)
-            )
+            blockers.append(_linker_blocker_detail(gap, "executable", executable_linker))
         elif gap == "in_process_shared_library_linker":
-            blockers.append(
-                _linker_blocker_detail(gap, "shared-library", shared_library_linker)
-            )
+            blockers.append(_linker_blocker_detail(gap, "shared-library", shared_library_linker))
         else:
             blockers.append(
                 {
@@ -262,13 +240,9 @@ def _linker_blocker_detail(
         "gap": gap,
         "kind": "build_linker",
         "artifact_kind": artifact_kind,
-        "message": report.get(
-            "message", f"in-process {artifact_kind} linking is unavailable"
-        ),
+        "message": report.get("message", f"in-process {artifact_kind} linking is unavailable"),
         "missing": list(report.get("missing") or ()),
         "diagnostic_hint": report.get("diagnostic_hint", ""),
-        "strict_no_external_linker": bool(
-            report.get("strict_no_external_linker", True)
-        ),
+        "strict_no_external_linker": bool(report.get("strict_no_external_linker", True)),
         "details": dict(report.get("details") or {}),
     }

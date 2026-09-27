@@ -115,8 +115,7 @@ def _policy_json(result: CodingStandardAuditResult) -> str:
         for finding, count in sorted(result.findings.items())
     )
     encoded_rows = ",\n".join(
-        "    " + json.dumps(row, ensure_ascii=False, separators=(",", ":"))
-        for row in rows
+        "    " + json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows
     )
     return f'{{\n  "schema_version": 1,\n  "findings": [\n{encoded_rows}\n  ]\n}}\n'
 
@@ -136,9 +135,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         _parser().error("--write-policy requires --no-policy")
     policy = None if arguments.no_policy else _load_policy(arguments.policy)
     source_roots = (
-        DEFAULT_SOURCE_ROOTS
-        if arguments.scope == "all"
-        else ("cyc/hir", "cyc/mir", "cyc/codegen")
+        DEFAULT_SOURCE_ROOTS if arguments.scope == "all" else ("cyc/hir", "cyc/mir", "cyc/codegen")
     )
     result = audit_python_coding_standard(
         _ROOT,

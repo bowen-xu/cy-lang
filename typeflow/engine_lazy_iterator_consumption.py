@@ -79,9 +79,7 @@ class LazyIteratorConsumption:
                     stop_iteration_only=True,
                 )
                 if tail_stopped.reachable:
-                    branch = branch.join(
-                        tail_stopped, max_members=self.max_variant_members
-                    )
+                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
                 stopped = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,
@@ -311,26 +309,18 @@ class LazyIteratorConsumption:
             ):
                 if index >= len(args):
                     continue
-                iterable_expr = (
-                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                )
-                stopped, current = (
-                    self._apply_iterable_consumption_stop_prefix_and_normal_effects(
-                        iterable_expr,
-                        self._read_ref_like_value(args[index], current),
-                        current,
-                    )
+                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                stopped, current = self._apply_iterable_consumption_stop_prefix_and_normal_effects(
+                    iterable_expr,
+                    self._read_ref_like_value(args[index], current),
+                    current,
                 )
                 branch = branch.join(stopped, max_members=self.max_variant_members)
             return branch if branch.reachable else env
-        for index in self._builtin_method_consumed_iterable_indices(
-            method_name, receiver, args
-        ):
+        for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
             if index >= len(args):
                 continue
-            iterable_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-            )
+            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
             current = self._apply_iterable_consumption_effects(
                 iterable_expr,
                 self._read_ref_like_value(args[index], current),
@@ -350,33 +340,22 @@ class LazyIteratorConsumption:
         current = env or TypeEnv()
         if method_name == "sort":
             key, reverse = self._list_sort_key_reverse_args(args)
-            if (
-                reverse is not None
-                and self._dunder_backed_builtin_value_may_raise_stop_iteration(
-                    "bool", reverse, current
-                )
+            if reverse is not None and self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                "bool", reverse, current
             ):
                 return True
             if reverse is not None:
-                current = self._apply_bool_like_value_effects(
-                    Literal(0), reverse, current
-                )
+                current = self._apply_bool_like_value_effects(Literal(0), reverse, current)
             if self._sort_key_callback_may_raise_stop_iteration(
                 "list.sort", key, receiver, current
             ):
                 return True
-        for index in self._builtin_method_consumed_iterable_indices(
-            method_name, receiver, args
-        ):
+        for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
             if index >= len(args):
                 continue
             iterable = self._read_ref_like_value(args[index], current)
             if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
-            iterable_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-            )
-            current = self._apply_iterable_consumption_effects(
-                iterable_expr, iterable, current
-            )
+            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            current = self._apply_iterable_consumption_effects(iterable_expr, iterable, current)
         return False

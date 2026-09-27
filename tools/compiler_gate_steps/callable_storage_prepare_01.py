@@ -101,9 +101,7 @@ def run(state: object) -> object:
     )
 
     state.clean_callable_storage_abi_for_type = clean_callable_storage_abi_for_type
-    state.project_callable_storage_fields_for_abi = (
-        project_callable_storage_fields_for_abi
-    )
+    state.project_callable_storage_fields_for_abi = project_callable_storage_fields_for_abi
     from cyc.mir.ir import (
         MirFunction,
         MirGlobalVar,
@@ -124,84 +122,60 @@ def run(state: object) -> object:
     state.MirLowerer = MirLowerer
     from cyc.vref_abi import TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION
 
-    state.TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION = (
-        TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION
-    )
+    state.TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION = TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION
     from cyc.support import jit_execute, link_support_into_module
 
     state.jit_execute = jit_execute
     state.link_support_into_module = link_support_into_module
-    state.codegen_types_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/types.py"
-    )
+    state.codegen_types_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/types.py")
     state.codegen_functions_source = read_gate_source(
         COMPILER_GATE_ROOT,
         "cyc/codegen/functions.py",
     )
-    state.codegen_calls_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/calls.py"
-    )
+    state.codegen_calls_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/calls.py")
     state.codegen_eh_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/eh.py")
-    state.codegen_memory_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/memory.py"
-    )
+    state.codegen_memory_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py")
     state.codegen_container_list_source = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"
     )
     state.codegen_container_cleanup_source = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
     )
-    state.mir_call_builtins_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/call_builtins.py"
-    ).read_text(encoding="utf-8")
-    state.mir_functions_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/functions.py"
+    state.mir_call_builtins_source = (COMPILER_GATE_ROOT / "cyc/mir/call_builtins.py").read_text(
+        encoding="utf-8"
     )
-    state.mir_constructors_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/constructors.py"
-    ).read_text(encoding="utf-8")
-    state.mir_call_attr_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/call_attr.py"
+    state.mir_functions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/functions.py")
+    state.mir_constructors_source = (COMPILER_GATE_ROOT / "cyc/mir/constructors.py").read_text(
+        encoding="utf-8"
     )
+    state.mir_call_attr_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/call_attr.py")
     state.mir_attr_vref_source = (
         COMPILER_GATE_ROOT / "cyc/mir/attribute_call_vref_primitive.py"
     ).read_text(encoding="utf-8")
-    state.mir_expressions_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/expressions.py"
+    state.mir_expressions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expressions.py")
+    state.mir_expr_utils_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
+    state.mir_variables_source = (COMPILER_GATE_ROOT / "cyc/mir/variables.py").read_text(
+        encoding="utf-8"
     )
-    state.mir_expr_utils_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py"
+    state.mir_lifetimes_source = (COMPILER_GATE_ROOT / "cyc/mir/lifetimes.py").read_text(
+        encoding="utf-8"
     )
-    state.mir_variables_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/variables.py"
-    ).read_text(encoding="utf-8")
-    state.mir_lifetimes_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/lifetimes.py"
-    ).read_text(encoding="utf-8")
-    state.mir_sequence_loops_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/sequence_loops.py"
-    ).read_text(encoding="utf-8")
-    state.mir_variants_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/variants.py"
+    state.mir_sequence_loops_source = (COMPILER_GATE_ROOT / "cyc/mir/sequence_loops.py").read_text(
+        encoding="utf-8"
     )
-    state.mir_exceptions_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/mir/exceptions.py"
+    state.mir_variants_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/variants.py")
+    state.mir_exceptions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py")
+    state.expression_calls_source = (COMPILER_GATE_ROOT / "cyc/mir/expression_calls.py").read_text(
+        encoding="utf-8"
     )
-    state.expression_calls_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/expression_calls.py"
-    ).read_text(encoding="utf-8")
-    state.function_params_source = (
-        COMPILER_GATE_ROOT / "cyc/mir/function_params.py"
-    ).read_text(encoding="utf-8")
-    state.vref_tables_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/vref_tables.py"
+    state.function_params_source = (COMPILER_GATE_ROOT / "cyc/mir/function_params.py").read_text(
+        encoding="utf-8"
     )
+    state.vref_tables_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/vref_tables.py")
     state.vref_wrappers_source = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/vref_wrappers.py"
     )
-    state.vref_abi_source = (COMPILER_GATE_ROOT / "cyc/vref_abi.py").read_text(
-        encoding="utf-8"
-    )
+    state.vref_abi_source = (COMPILER_GATE_ROOT / "cyc/vref_abi.py").read_text(encoding="utf-8")
 
     def method_source(source: str, name: str) -> str:
         """提供工具层的 method_source 操作。"""
@@ -212,9 +186,7 @@ def run(state: object) -> object:
         return source[start:] if end < 0 else source[start:end]
 
     state.method_source = method_source
-    state.llvm_type_source = state.method_source(
-        state.codegen_types_source, "_llvm_type"
-    )
+    state.llvm_type_source = state.method_source(state.codegen_types_source, "_llvm_type")
     state.llvm_clean_callable_type_source = state.method_source(
         state.codegen_types_source,
         "_llvm_clean_callable_type",
@@ -225,8 +197,7 @@ def run(state: object) -> object:
     )
     state.callable_type_helper_requires_explicit_clean_flag = (
         "hir_type: HirFuncType" in state.llvm_clean_callable_type_source
-        and "self._llvm_clean_function_type(hir_type)"
-        in state.llvm_clean_callable_type_source
+        and "self._llvm_clean_function_type(hir_type)" in state.llvm_clean_callable_type_source
         and "hir_type: HirFuncType" in state.llvm_legacy_callable_type_source
         and "self._llvm_legacy_callable_function_type(hir_type)"
         in state.llvm_legacy_callable_type_source
@@ -270,9 +241,7 @@ def run(state: object) -> object:
             )
         )
         and ("LegacyExplicitState" not in state.codegen_types_source)
-        and (
-            "def _legacy_exception_state_param_type(" not in state.codegen_types_source
-        )
+        and ("def _legacy_exception_state_param_type(" not in state.codegen_types_source)
     )
     state.codegen_clean_false_inventory_source = "\n".join(
         source_path.read_text(encoding="utf-8")
@@ -299,9 +268,7 @@ def run(state: object) -> object:
     state.direct_function_call_source = state.method_source(
         state.codegen_calls_source, "_emit_llvm_function_call"
     )
-    state.invoke_arg_source = state.method_source(
-        state.codegen_eh_source, "_get_invoke_arg"
-    )
+    state.invoke_arg_source = state.method_source(state.codegen_eh_source, "_get_invoke_arg")
     state.store_source = "\n".join(
         (
             state.method_source(state.codegen_memory_source, "_emit_store"),
@@ -326,26 +293,17 @@ def run(state: object) -> object:
     )
     state.legacy_callable_layout_clean_false_uses_are_isolated = (
         "def _legacy_callable_thunk(" not in state.codegen_calls_source
-        and "def _reject_legacy_callable_value_generation("
-        in state.codegen_calls_source
+        and "def _reject_legacy_callable_value_generation(" in state.codegen_calls_source
         and "_legacy_callable_thunk" not in state.function_ptr_value_source
         and "_legacy_callable_thunk" not in state.closure_value_source
-        and "_llvm_callable_type_for_abi("
-        not in state.codegen_clean_false_inventory_source
-        and "def _is_legacy_callable_layout_to_clean_vref_boundary("
-        in state.vref_wrappers_source
+        and "_llvm_callable_type_for_abi(" not in state.codegen_clean_false_inventory_source
+        and "def _is_legacy_callable_layout_to_clean_vref_boundary(" in state.vref_wrappers_source
         and all(
             "_is_legacy_callable_layout_to_clean_vref_boundary(" in source
             for source in (
-                state.method_source(
-                    state.vref_wrappers_source, "_coerce_vref_wrapper_return"
-                ),
-                state.method_source(
-                    state.vref_wrappers_source, "_coerce_vref_wrapper_arg"
-                ),
-                state.method_source(
-                    state.vref_wrappers_source, "_coerce_vref_tuple_wrapper_arg"
-                ),
+                state.method_source(state.vref_wrappers_source, "_coerce_vref_wrapper_return"),
+                state.method_source(state.vref_wrappers_source, "_coerce_vref_wrapper_arg"),
+                state.method_source(state.vref_wrappers_source, "_coerce_vref_tuple_wrapper_arg"),
             )
         )
         and "clean=False" not in state.codegen_clean_false_inventory_source
@@ -357,51 +315,33 @@ def run(state: object) -> object:
             for source in (
                 state.codegen_calls_source,
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_utils.py"),
-                read_gate_source(
-                    COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
-                ),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"),
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py"),
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py"),
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"),
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_set.py"),
-                (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(
-                    encoding="utf-8"
-                ),
+                (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8"),
             )
         )
         and (
             'clean=global_var.callable_abi == "clean"'
-            not in (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(
-                encoding="utf-8"
-            )
+            not in (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8")
         )
     )
     state.type_object_dispatch_param_consumes_recursive_storage_abi = (
         "arg_callable_storage_abis"
         in (COMPILER_GATE_ROOT / "cyc/mir/ir.py").read_text(encoding="utf-8")
-        and "def _type_object_clean_callable_storage_abis_for_args("
-        in state.mir_variants_source
+        and "def _type_object_clean_callable_storage_abis_for_args(" in state.mir_variants_source
         and ("arg_callable_storage_abis = (" in state.mir_variants_source)
         and ("callable_param_storage_abis = (" in state.mir_variants_source)
-        and (
-            "arg_callable_storage_abis=arg_callable_storage_abis"
-            in state.mir_variants_source
-        )
-        and (
-            "callable_param_storage_abis=callable_param_storage_abis"
-            in state.mir_variants_source
-        )
-        and (
-            "def _type_object_constructor_arg_key_items(" in state.mir_functions_source
-        )
+        and ("arg_callable_storage_abis=arg_callable_storage_abis" in state.mir_variants_source)
+        and ("callable_param_storage_abis=callable_param_storage_abis" in state.mir_variants_source)
+        and ("def _type_object_constructor_arg_key_items(" in state.mir_functions_source)
         and (
             "storage_abi.describe() if storage_abi is not None else abi_flag"
             in state.mir_functions_source
         )
-        and (
-            "self._type_object_constructor_arg_key_items(entry)"
-            in state.mir_functions_source
-        )
+        and ("self._type_object_constructor_arg_key_items(entry)" in state.mir_functions_source)
         and ("callable_param_storage_abis" in state.vref_tables_source)
         and ("arg_callable_storage_abis" in state.vref_tables_source)
         and all(

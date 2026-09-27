@@ -41,9 +41,7 @@ def run(state: object) -> object:
         )
         state.block = state.fn.append_basic_block("entry")
         state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
-        state.source = state.MirVar(
-            name="%vref_value", type=state.HirUnresolvedType(name="vref")
-        )
+        state.source = state.MirVar(name="%vref_value", type=state.HirUnresolvedType(name="vref"))
         state.layout_codegen._bind_mir_var(
             state.source,
             state.ll.create_constant(state.layout_codegen._vref_type, None),
@@ -80,9 +78,7 @@ def run(state: object) -> object:
                 dest=state.dest,
             )
         )
-    state.ptr_add_variant_abis = state.seen_layout_variant_abis[
-        state.ptr_add_seen_offset :
-    ]
+    state.ptr_add_variant_abis = state.seen_layout_variant_abis[state.ptr_add_seen_offset :]
     state.raw_alloc_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
         state.fn = state.ll.create_function(
@@ -102,9 +98,7 @@ def run(state: object) -> object:
                 dest=state.dest,
             )
         )
-    state.raw_alloc_variant_abis = state.seen_layout_variant_abis[
-        state.raw_alloc_seen_offset :
-    ]
+    state.raw_alloc_variant_abis = state.seen_layout_variant_abis[state.raw_alloc_seen_offset :]
     state.global_variant_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
         state.global_var = state.MirGlobalVar(
@@ -114,9 +108,7 @@ def run(state: object) -> object:
         )
         state.global_var.callable_storage_abi = state.abis["variant"]
         state.layout_codegen._declare_global_var(state.global_var)
-    state.global_variant_abis = state.seen_layout_variant_abis[
-        state.global_variant_seen_offset :
-    ]
+    state.global_variant_abis = state.seen_layout_variant_abis[state.global_variant_seen_offset :]
     state.global_array_seen_offset = len(state.seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         state.global_var = state.MirGlobalVar(
@@ -126,34 +118,26 @@ def run(state: object) -> object:
         )
         state.global_var.callable_storage_abi = state.abis["array_tuple"]
         state.layout_codegen._declare_global_var(state.global_var)
-    state.global_array_abis = state.seen_array_layout_abis[
-        state.global_array_seen_offset :
-    ]
+    state.global_array_abis = state.seen_array_layout_abis[state.global_array_seen_offset :]
     state.class_field_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        state.field_decl = state.HirVarDecl(
-            name="payload", type_annotation=state.variant_type
-        )
+        state.field_decl = state.HirVarDecl(name="payload", type_annotation=state.variant_type)
         state.field_decl.resolved_type = state.variant_type
-        state.cls = state.HirClass(
-            name="CallableStorageAbiGateBox", members=[state.field_decl]
-        )
+        state.cls = state.HirClass(name="CallableStorageAbiGateBox", members=[state.field_decl])
         state.cls.direct_field_types = {"payload": state.variant_type}
         state.cls.field_types = {"payload": state.variant_type}
-        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[
-            state.cls.name
-        ] = _field_storage_metadata(
-            "payload",
-            state.abis["variant"],
+        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[state.cls.name] = (
+            _field_storage_metadata(
+                "payload",
+                state.abis["variant"],
+            )
         )
         state.layout_codegen._hir_class_map = {
             **getattr(state.layout_codegen, "_hir_class_map", {}),
             state.cls.name: state.cls,
         }
         state.layout_codegen._declare_class_type(state.cls)
-    state.class_field_variant_abis = state.seen_layout_variant_abis[
-        state.class_field_seen_offset :
-    ]
+    state.class_field_variant_abis = state.seen_layout_variant_abis[state.class_field_seen_offset :]
     state.class_field_array_seen_offset = len(state.seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         state.field_decl = state.HirVarDecl(
@@ -165,11 +149,11 @@ def run(state: object) -> object:
         )
         state.cls.direct_field_types = {"array_payload": state.array_tuple_type}
         state.cls.field_types = {"array_payload": state.array_tuple_type}
-        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[
-            state.cls.name
-        ] = _field_storage_metadata(
-            "array_payload",
-            state.abis["array_tuple"],
+        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[state.cls.name] = (
+            _field_storage_metadata(
+                "array_payload",
+                state.abis["array_tuple"],
+            )
         )
         state.layout_codegen._hir_class_map = {
             **getattr(state.layout_codegen, "_hir_class_map", {}),
@@ -181,9 +165,7 @@ def run(state: object) -> object:
     ]
     state.inherited_field_offset_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        state.base_field = state.HirVarDecl(
-            name="payload", type_annotation=state.variant_type
-        )
+        state.base_field = state.HirVarDecl(name="payload", type_annotation=state.variant_type)
         state.base_field.resolved_type = state.variant_type
         state.base_cls = state.HirClass(
             name="CallableStorageAbiGateBase", members=[state.base_field]
@@ -196,9 +178,7 @@ def run(state: object) -> object:
             "payload",
             state.abis["variant"],
         )
-        state.child_field = state.HirVarDecl(
-            name="value", type_annotation=state.int64_type
-        )
+        state.child_field = state.HirVarDecl(name="value", type_annotation=state.int64_type)
         state.child_field.resolved_type = state.int64_type
         state.child_cls = state.HirClass(
             name="CallableStorageAbiGateChild", members=[state.child_field]
@@ -222,9 +202,7 @@ def run(state: object) -> object:
     if state.abis["variant"] is not None:
         state.source = state.MirVar(name="%capture_value", type=state.variant_type)
         state.source.callable_storage_abi = state.abis["variant"]
-        state.captured = state.HirVarDecl(
-            name="capture_value", type_annotation=state.variant_type
-        )
+        state.captured = state.HirVarDecl(name="capture_value", type_annotation=state.variant_type)
         state.captured.resolved_type = state.variant_type
         state.func = state.HirFunction(
             name="callable_storage_abi_gate_closure_variant",
@@ -242,9 +220,7 @@ def run(state: object) -> object:
             state.func,
             state.capture_metadata,
         )
-    state.closure_variant_abis = state.seen_layout_variant_abis[
-        state.closure_variant_seen_offset :
-    ]
+    state.closure_variant_abis = state.seen_layout_variant_abis[state.closure_variant_seen_offset :]
     state.closure_copy_seen_offset = len(state.seen_variant_copy_member_abis)
     state.closure_release_seen_offset = len(state.seen_variant_destroy_member_abis)
     if state.abis["variant"] is not None:
@@ -257,9 +233,7 @@ def run(state: object) -> object:
                 ),
                 "cy_alloc",
             )
-        state.source = state.MirVar(
-            name="%capture_value_for_lifecycle", type=state.variant_type
-        )
+        state.source = state.MirVar(name="%capture_value_for_lifecycle", type=state.variant_type)
         state.source.callable_storage_abi = state.abis["variant"]
         state.captured = state.HirVarDecl(
             name="capture_value_for_lifecycle", type_annotation=state.variant_type
@@ -299,13 +273,9 @@ def run(state: object) -> object:
     ]
     state.closure_by_ref_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None and state.abis["ref_variant"] is not None:
-        state.source = state.MirVar(
-            name="%capture_value_addr", type=state.ref_variant_type
-        )
+        state.source = state.MirVar(name="%capture_value_addr", type=state.ref_variant_type)
         state.source.ref_inner_callable_storage_abi = state.abis["variant"]
-        state.captured = state.HirVarDecl(
-            name="capture_value", type_annotation=state.variant_type
-        )
+        state.captured = state.HirVarDecl(name="capture_value", type_annotation=state.variant_type)
         state.captured.resolved_type = state.variant_type
         state.func = state.HirFunction(
             name="callable_storage_abi_gate_closure_by_ref_variant",

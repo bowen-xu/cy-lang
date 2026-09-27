@@ -47,20 +47,14 @@ def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
         if not category_name:
             raise ValueError(f"Invalid source residual budget category: {item}")
         if category_name not in CATEGORY_BY_NAME:
-            raise ValueError(
-                f"Unknown source residual budget category: {category_name}"
-            )
+            raise ValueError(f"Unknown source residual budget category: {category_name}")
         try:
             count = int(raw_count)
         except ValueError as exc:
-            message = (
-                f"Invalid source residual budget count for {category_name}: {raw_count}"
-            )
+            message = f"Invalid source residual budget count for {category_name}: {raw_count}"
             raise ValueError(message) from exc
         if count < 0:
-            raise ValueError(
-                f"Source residual budget for {category_name} must be non-negative"
-            )
+            raise ValueError(f"Source residual budget for {category_name} must be non-negative")
         budget[category_name] = count
     return budget
 
@@ -104,12 +98,8 @@ def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, ob
         "by_api": dict(sorted(Counter(hit.api for hit in hits).items())),
         "removed_imports": sorted(REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS),
         "removed_function_defs": sorted(REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS),
-        "removed_internal_symbols": sorted(
-            REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
-        ),
-        "centralized_eligibility_apis": sorted(
-            CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
-        ),
+        "removed_internal_symbols": sorted(REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS),
+        "centralized_eligibility_apis": sorted(CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS),
         "violations": [
             {
                 "path": hit.path,
@@ -218,9 +208,7 @@ def format_residual_details(hits: list[ResidualHit]) -> str:
         )
         lines.append(f"- {category_name}: {len(category_hits)} ({reason})")
         for hit in category_hits:
-            lines.append(
-                f"  {hit.path}:{hit.line}:{hit.column}: {hit.token}: {hit.text}"
-            )
+            lines.append(f"  {hit.path}:{hit.line}:{hit.column}: {hit.token}: {hit.text}")
     return "\n".join(lines)
 
 
@@ -233,8 +221,7 @@ def format_legacy_api_usage_violations(hits: list[LegacyApiUsageHit]) -> str:
     for hit in hits:
         allowed = ", ".join(hit.allowed_paths) if hit.allowed_paths else "<none>"
         lines.append(
-            f"- {hit.path}:{hit.line}:{hit.column}: {hit.api} "
-            f"({hit.usage}; allowed: {allowed})"
+            f"- {hit.path}:{hit.line}:{hit.column}: {hit.api} ({hit.usage}; allowed: {allowed})"
         )
     return "\n".join(lines)
 
@@ -270,9 +257,7 @@ def mir_exception_abi_functions(mir_module: MirModule) -> list[MirExceptionAbiFu
                 mode=mode,
                 uses_explicit_state=mode == "explicit_state" and has_hidden_state_param,
                 external=func.is_external_declaration,
-                fallback_reason=(
-                    None if fallback_reason is None else str(fallback_reason)
-                ),
+                fallback_reason=(None if fallback_reason is None else str(fallback_reason)),
             )
         )
     return sorted(functions, key=lambda item: item.name)
@@ -283,9 +268,7 @@ def format_mir_exception_abi_summary(mir_module: object) -> str:
     functions = mir_exception_abi_functions(mir_module)
     counts = Counter(item.mode for item in functions)
     explicit = [
-        item
-        for item in functions
-        if item.mode == "explicit_state" or item.uses_explicit_state
+        item for item in functions if item.mode == "explicit_state" or item.uses_explicit_state
     ]
     lines = ["MIR exception ABI summary:"]
     for mode, count in sorted(counts.items()):
@@ -312,14 +295,10 @@ def format_mir_exception_abi_summary(mir_module: object) -> str:
 
 def ir_legacy_exception_marker_counts(ir: str) -> Counter[str]:
     """统计 LLVM IR 中遗留 exception ABI marker 的出现次数。"""
-    return Counter(
-        {marker: ir.count(marker) for marker in IR_LEGACY_MARKERS if marker in ir}
-    )
+    return Counter({marker: ir.count(marker) for marker in IR_LEGACY_MARKERS if marker in ir})
 
 
-_LLVM_DEFINE_RE = re.compile(
-    r"^\s*define\b.*?@(?:(?:\"([^\"]+)\")|([^\(\s]+))", re.MULTILINE
-)
+_LLVM_DEFINE_RE = re.compile(r"^\s*define\b.*?@(?:(?:\"([^\"]+)\")|([^\(\s]+))", re.MULTILINE)
 
 
 def _llvm_function_segments(ir: str) -> list[tuple[str, str]]:

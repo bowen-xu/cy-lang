@@ -106,9 +106,7 @@ def semantic_hir_function_return_batch_report(
         ) as exc:
             if not continue_on_error:
                 raise
-            failures.append(
-                SemanticHIRBatchFailure(label, type(exc).__name__, str(exc))
-            )
+            failures.append(SemanticHIRBatchFailure(label, type(exc).__name__, str(exc)))
     return SemanticHIRBatchReport(tuple(reports), tuple(failures))
 
 
@@ -151,9 +149,7 @@ def semantic_hir_return_annotation_suggestions(
 ) -> tuple[SemanticHIRAnnotationSuggestion, ...]:
     """为批量报告生成全部返回注释建议。"""
     return tuple(
-        semantic_hir_annotation_suggestion_from_report(
-            item, target_attribute=target_attribute
-        )
+        semantic_hir_annotation_suggestion_from_report(item, target_attribute=target_attribute)
         for item in report.reports
     )
 

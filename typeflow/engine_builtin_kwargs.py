@@ -88,9 +88,7 @@ class BuiltinKwargs:
                 static_items.append((name, value))
         if static_items:
             result.append(
-                DictLiteral(
-                    tuple((Literal(name), value) for name, value in static_items)
-                )
+                DictLiteral(tuple((Literal(name), value) for name, value in static_items))
             )
         return result
 
@@ -100,9 +98,7 @@ class BuiltinKwargs:
         value_set = TypeSet.bottom()
         values: list[AbstractValue] = []
         for _, value in items:
-            value_set = value_set.join(
-                value.type_set, max_members=self.max_variant_members
-            )
+            value_set = value_set.join(value.type_set, max_members=self.max_variant_members)
             values.append(value)
         value_type = value_set.to_storage_type() if values else "NoneType"
         return AbstractValue.of_type(

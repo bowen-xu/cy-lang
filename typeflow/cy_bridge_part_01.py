@@ -121,9 +121,7 @@ def cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object],
         if marker in seen:
             return
         seen.add(marker)
-        function_name = (
-            typed_function.source_name or typed_function.name or "<function>"
-        )
+        function_name = typed_function.source_name or typed_function.name or "<function>"
         if function_name == "print":
             return
         if typed_function.is_ellipsis_body:
@@ -156,9 +154,7 @@ def cy_typeflow_has_value_return(function: object) -> bool:
 
 def cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
     """提供 Cy TypeFlow bridge 的 cy_typeflow_local_var_decls 操作。"""
-    return cy_typeflow_local_var_decls_from_statements(
-        cast(HIRFunctionContract, function).body
-    )
+    return cy_typeflow_local_var_decls_from_statements(cast(HIRFunctionContract, function).body)
 
 
 def cy_typeflow_local_var_decls_from_statements(
@@ -170,28 +166,19 @@ def cy_typeflow_local_var_decls_from_statements(
         kind = type(stmt).__name__
         if kind == "HirVarDecl":
             typed_decl = cast(HIRVarDeclContract, stmt)
-            if (
-                typed_decl.type_annotation is None
-                and typed_decl.initializer is not None
-            ):
+            if typed_decl.type_annotation is None and typed_decl.initializer is not None:
                 result.append(stmt)
             continue
         if kind == "HirIf":
             typed_stmt = cast(HIRIfContract, stmt)
-            result.extend(
-                cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body)
-            )
+            result.extend(cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body))
             for _cond, body in typed_stmt.elif_clauses:
                 result.extend(cy_typeflow_local_var_decls_from_statements(body or ()))
-            result.extend(
-                cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ())
-            )
+            result.extend(cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ()))
             continue
         if kind in {"HirWhile", "HirFor"}:
             result.extend(
-                cy_typeflow_local_var_decls_from_statements(
-                    cast(HIRLoopContract, stmt).body
-                )
+                cy_typeflow_local_var_decls_from_statements(cast(HIRLoopContract, stmt).body)
             )
             continue
         if kind == "HirMatch":
@@ -207,9 +194,7 @@ def cy_typeflow_local_var_decls_from_statements(
             result.extend(cy_typeflow_local_var_decls_from_statements(typed_stmt.body))
             for _exc_type, _as_name, body in typed_stmt.except_clauses:
                 result.extend(cy_typeflow_local_var_decls_from_statements(body or ()))
-            result.extend(
-                cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body)
-            )
+            result.extend(cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body))
     return tuple(result)
 
 
@@ -260,12 +245,8 @@ def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
             body=(FieldAssign(Name("self"), "message", Name("message")),),
             return_annotation="NoneType",
         )
-        result.append(
-            ClassDef(name, fields=record_fields, methods=(init,), bases=bases)
-        )
-    result.append(
-        ClassDef("ExceptionRecord", fields=record_fields, bases=("BaseException",))
-    )
+        result.append(ClassDef(name, fields=record_fields, methods=(init,), bases=bases))
+    result.append(ClassDef("ExceptionRecord", fields=record_fields, bases=("BaseException",)))
     return tuple(result)
 
 

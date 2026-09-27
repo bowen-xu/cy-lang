@@ -18,13 +18,9 @@ def validate(summary: dict[str, object]) -> str | None:
     checks = summary["checks"]
     dynamic_check_failures = failing_strict_true_checks(checks)
     if dynamic_check_failures:
-        return "external_lifecycle dynamic check did not pass: " + ", ".join(
-            dynamic_check_failures
-        )
+        return "external_lifecycle dynamic check did not pass: " + ", ".join(dynamic_check_failures)
     for summary_field, container in summary.items():
-        if summary_field in {"passed", "checks", "errors"} or not isinstance(
-            container, dict
-        ):
+        if summary_field in {"passed", "checks", "errors"} or not isinstance(container, dict):
             continue
         dynamic_ir_failures = failing_strict_true_checks(container)
         if dynamic_ir_failures:
@@ -33,9 +29,7 @@ def validate(summary: dict[str, object]) -> str | None:
                 + ", ".join(dynamic_ir_failures)
             )
     errors = summary.get("errors")
-    if not isinstance(errors, list) or not all(
-        isinstance(error, str) for error in errors
-    ):
+    if not isinstance(errors, list) or not all(isinstance(error, str) for error in errors):
         return "external_lifecycle summary JSON is missing string array field: errors"
     if errors:
         return "external_lifecycle summary JSON reports errors"

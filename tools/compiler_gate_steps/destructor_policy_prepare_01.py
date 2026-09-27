@@ -249,9 +249,9 @@ def run(state: object) -> object:
         COMPILER_GATE_ROOT,
         "cyc/hir/semantic_analysis/call_destructor_statements.py",
     )
-    state.loops_source = (
-        COMPILER_GATE_ROOT / "cyc/hir/semantic_analysis/loops.py"
-    ).read_text(encoding="utf-8")
+    state.loops_source = (COMPILER_GATE_ROOT / "cyc/hir/semantic_analysis/loops.py").read_text(
+        encoding="utf-8"
+    )
     state.match_flow_source = (
         COMPILER_GATE_ROOT / "cyc/hir/semantic_analysis/match_flow.py"
     ).read_text(encoding="utf-8")
@@ -300,14 +300,10 @@ def run(state: object) -> object:
         and ("self._destructor_local_constructor_receivers" in state.infer_for_source)
         and "prev_destructor_local_receivers - target_names" in state.infer_for_source
         and ("self._destructor_self_ref_receivers" in state.infer_for_source)
-        and "prev_destructor_self_ref_receivers - target_names"
-        in state.infer_for_source
+        and "prev_destructor_self_ref_receivers - target_names" in state.infer_for_source
         and ("body_local_receivers" in state.for_stmt_source)
         and ("body_self_ref_receivers" in state.for_stmt_source)
-        and (
-            "_destructor_assigned_names_in_for_target(stmt)"
-            in state.assigned_stmt_source
-        )
+        and ("_destructor_assigned_names_in_for_target(stmt)" in state.assigned_stmt_source)
         and ("names = set(stmt.targets)" in state.for_target_source)
         and ("stmt.target" in state.for_target_source)
         and ("isinstance(target, str)" in state.assigned_target_source)

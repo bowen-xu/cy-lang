@@ -97,14 +97,12 @@ def analyze_path_to_jsonable(
             )
         else:
             reached_iteration_limit = True
-        payload["annotation_apply_validation"] = (
-            annotation_apply_validation_to_jsonable(
-                report,
-                applied_report,
-                applied_write_count=applied_total,
-                iteration_count=iteration_count,
-                reached_iteration_limit=reached_iteration_limit,
-            )
+        payload["annotation_apply_validation"] = annotation_apply_validation_to_jsonable(
+            report,
+            applied_report,
+            applied_write_count=applied_total,
+            iteration_count=iteration_count,
+            reached_iteration_limit=reached_iteration_limit,
         )
     return payload
 

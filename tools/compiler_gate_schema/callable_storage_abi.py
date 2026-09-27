@@ -203,26 +203,19 @@ def validate(summary: dict[str, object]) -> str | None:
     shapes = summary.get("representative_shapes")
     if not isinstance(shapes, dict) or not shapes:
         return "callable_storage_abi summary JSON is missing object field: representative_shapes"
-    if not all(
-        (
-            isinstance(key, str) and isinstance(value, str)
-            for key, value in shapes.items()
-        )
-    ):
+    if not all((isinstance(key, str) and isinstance(value, str) for key, value in shapes.items())):
         return "callable_storage_abi representative_shapes must map strings to strings"
-    child_accessor_violations = summary.get(
-        "recursive_child_accessor_external_violations"
-    )
+    child_accessor_violations = summary.get("recursive_child_accessor_external_violations")
     if not isinstance(child_accessor_violations, list) or not all(
         isinstance(item, str) for item in child_accessor_violations
     ):
         return "callable_storage_abi summary JSON is missing string array field: recursive_child_accessor_external_violations"
     if child_accessor_violations:
-        return "callable_storage_abi summary JSON reports recursive child accessor external violations"
+        return (
+            "callable_storage_abi summary JSON reports recursive child accessor external violations"
+        )
     errors = summary.get("errors")
-    if not isinstance(errors, list) or not all(
-        isinstance(error, str) for error in errors
-    ):
+    if not isinstance(errors, list) or not all(isinstance(error, str) for error in errors):
         return "callable_storage_abi summary JSON is missing array field: errors"
     if errors:
         return "callable_storage_abi summary JSON reports errors"

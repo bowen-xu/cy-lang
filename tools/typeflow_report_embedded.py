@@ -66,11 +66,7 @@ def _string_expr_value(node: ast.AST, string_vars: Mapping[str, str]) -> str | N
         ):
             value = _string_expr_value(node.func.value, string_vars)
             return value.lstrip() if value is not None else None
-        if (
-            _call_name(node.func) == "dedent"
-            and len(node.args) == 1
-            and not node.keywords
-        ):
+        if _call_name(node.func) == "dedent" and len(node.args) == 1 and not node.keywords:
             value = _string_expr_value(node.args[0], string_vars)
             return textwrap.dedent(value) if value is not None else None
     return None
@@ -145,11 +141,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """访问函数定义并按策略跳过不安全测试。"""
-        if (
-            self._skip_unsafe_tests
-            and node.name.startswith("test_")
-            and "unsafe" in node.name
-        ):
+        if self._skip_unsafe_tests and node.name.startswith("test_") and "unsafe" in node.name:
             self._unsafe_test_depth += 1
             try:
                 for stmt in node.body:
@@ -226,11 +218,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
             and node.args
         ):
             source_value = _string_expr_value(node.args[0], self._string_vars)
-            source = (
-                textwrap.dedent(source_value).lstrip()
-                if source_value is not None
-                else ""
-            )
+            source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
             if source:
                 self.sources.append(EmbeddedCySourceCase(node.lineno, source))
         if (
@@ -259,11 +247,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
         ):
             path_key = _path_expr_key(node.args[0])
             source_value = self._path_sources.get(path_key or "")
-            source = (
-                textwrap.dedent(source_value).lstrip()
-                if source_value is not None
-                else ""
-            )
+            source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
             companions = self._companion_sources_for(path_key)
             root_relpath = self._path_vars.get(path_key or "")
             if (
@@ -337,9 +321,7 @@ def expand_python_test_corpus_paths(paths: Iterable[str]) -> tuple[str, ...]:
         abs_path = os.path.abspath(path)
         if os.path.isdir(abs_path):
             for root, dirs, filenames in os.walk(abs_path):
-                dirs[:] = sorted(
-                    dirname for dirname in dirs if dirname != "__pycache__"
-                )
+                dirs[:] = sorted(dirname for dirname in dirs if dirname != "__pycache__")
                 for filename in sorted(filenames):
                     if filename.endswith(".py"):
                         result.append(os.path.join(root, filename))

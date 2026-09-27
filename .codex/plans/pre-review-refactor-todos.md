@@ -625,3 +625,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保留 LLJIT/native artifact、dependency sidecar、profiling JSON schema 和旧 patch/import seam；共享 library linker capability 参数补齐并通过既有行为测试。
 - 本批验证：compileall、目标 Ruff、build backend/build emit/build CLI 42 passed、profile/exception/dependency 精准测试 49 passed；全量规范快照为 873 个模块、1,053 条发现。
 - 剩余主要为长行、动态访问、宽异常、外部私有状态写入、少量生成代码排除项，以及 composition-root 解耦和最终全量 gate；不将本批误报为整体完成。
+
+### 2026-09-28 typeflow/tools 规范收口批次
+
+- 已恢复处理此前暂缓的 `typeflow/` 与 `tools/`：对 259 个手写 Python 模块执行 Ruff 100 列机械格式化，并补回 `cyc.main._parse_common_args` 旧兼容入口。
+- 验证：`compileall typeflow tools`、Ruff 全目录通过；筛选的 TypeFlow/compiler-gate/exception-ABI/LLJIT 单测 `2467 passed, 2086 deselected, 616 subtests passed`。
+- 当前全量规范快照为 873 个模块、1,035 条 finding；其中 `typeflow/` 仍有 122 条（119 长行、2 宽异常、1 动态 setattr），`tools/` 仍有 743 条（673 长行、34 外部私有状态写入、30 动态 getattr、4 宽异常、2 宽泛工具忽略）。这些属于后续特殊清理，不在本批次伪装为已完成。
+- 仍不修改生成代码、`lljit/` 子模块；复杂 gate 私有状态、动态 AST 兼容访问和宽异常边界保留为人工 review 前的专项项。

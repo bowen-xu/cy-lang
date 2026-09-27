@@ -90,9 +90,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, object]:
         }
     )
     failed_imports = [
-        target_report["module"]
-        for target_report in targets
-        if not target_report.get("imported")
+        target_report["module"] for target_report in targets if not target_report.get("imported")
     ]
     clean = all(bool(target_report.get("clean")) for target_report in targets)
     return {
@@ -115,8 +113,7 @@ def migration_summary_dict(hits: Iterable[BackendMigrationHit]) -> dict[str, obj
         "by_kind": dict(sorted(by_kind.items())),
         "by_scope": dict(sorted(by_scope.items())),
         "by_scope_kind": {
-            f"{scope}:{kind}": count
-            for (scope, kind), count in sorted(by_scope_kind.items())
+            f"{scope}:{kind}": count for (scope, kind), count in sorted(by_scope_kind.items())
         },
         "hits": [asdict(hit) for hit in hit_tuple],
     }
@@ -126,8 +123,7 @@ def current_allowed_inventory(hits: Iterable[BackendMigrationHit]) -> bool:
     """Return whether hits match the current transitional migration inventory."""
 
     return (
-        tuple((hit.path, hit.kind, hit.symbol, hit.scope) for hit in hits)
-        == CURRENT_ALLOWED_HITS
+        tuple((hit.path, hit.kind, hit.symbol, hit.scope) for hit in hits) == CURRENT_ALLOWED_HITS
     )
 
 
