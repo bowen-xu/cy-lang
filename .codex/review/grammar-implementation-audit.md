@@ -431,3 +431,8 @@ coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 A
 - **未实现或尚未形成纵向能力**：语言级并发/异步、完整 package namespace、跨对象未知布局的 interface/type-object ABI、完整 TypeFlow 高阶与生命周期关系。
 
 因此，下一阶段工作的重点不应继续扩张 ANTLR 表面，而应把已经能工作的特化路径收敛成显式阶段契约，并让设计文档准确地区分“目标语义”“当前支持子集”和“迁移历史”。
+
+2026-09-28 重构收口记录：CLI 入口的 dependency-source、option、status 与共享模型已按职责单元拆为公开模块，
+旧私有路径仅作为兼容转口保留；该结构变化不涉及语法树、HIR/MIR/LLVM ABI 或生成代码。compileall、目标 Ruff 及
+相关 integration 3 passed。当前审计仍将剩余 composition-root mixin、长函数、动态兼容访问和最终全量门禁标为未完成，
+因此本记录不把“公开模块边界”误报为整体解耦完成。

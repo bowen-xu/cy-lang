@@ -609,3 +609,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 不改变语言行为、公共 API、MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界。
 - 容器、class value、引用、variant 和 callable 的任何结构修改，都必须覆盖 copy、destroy、assignment、return 和异常 cleanup。
 - 不用兼容 property、动态属性、宽 `Any`、service locator 或 suppression 掩盖未完成的边界迁移。
+
+### 2026-09-28 收口批次补充
+
+- 已完成 CLI 私有模块边界收口：`main_dependencies`、`main_models`、`main_options`、`main_status` 提升为公开职责模块。
+- 旧 `_main_*` 路径保留为显式兼容转口；主 CLI 改用公开 contract，未改变 dependency-source sidecar、profile 或 build/IR 行为。
+- 本批验证：compileall、目标 Ruff、dependency-source/profile 精准集成测试 3 passed。
+- 全量规范快照：869 个模块、1,131 条发现；相对本批前 1,144 条减少 13 条。跨模块私有模块导入由 11 条降至 5 条，私有符号导入由 33 条降至 25 条。
+- 按用户要求，剩余大拆分、composition-root mixin、长函数和最终全量 ABI/LLJIT 门禁暂不在本次快速收口中处理，继续作为未完成项记录；`typeflow/` 与 `tools/` 已允许处理，但仍以低风险 contract/边界修复为主。
