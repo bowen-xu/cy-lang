@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     return {
         "passed": all(state.checks.values()) and (not state.errors),

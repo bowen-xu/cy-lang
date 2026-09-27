@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import importlib
+import subprocess as _subprocess
 import sys
 import tempfile
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import Any
+from typing import cast
 
 from cyc.mir import exception_abi as _exception_abi
 
@@ -15,15 +16,73 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import _compiler_gate_blockers as _blockers
 from tools import _compiler_gate_cli as _cli
 from tools import _compiler_gate_combine as _combine
-from tools import _compiler_gate_evidence as _evidence
 from tools import _compiler_gate_policy as _policy
 from tools import _compiler_gate_primitive_support as _primitive_support
 from tools import _compiler_gate_primitives as _primitives
 from tools import _compiler_gate_schema_runtime as _schema_runtime
 from tools._compiler_gate_sources import read_gate_source
+
+# Keep the historical patch seam while all execution remains in schema_runtime.
+subprocess = _subprocess
+
+__all__: list[str] = [
+    "ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS",
+    "DEFAULT_CY_GLOBS",
+    "DEFAULT_EXTRA_IR_GUARD_OPTS",
+    "MAINLINE_COMPLETION_STATEMENT",
+    "REMAINING_MAINLINE_TRACKS",
+    "REMAINING_WORK_BANDS",
+    "REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS",
+    "REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS",
+    "REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS",
+    "REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS",
+    "REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS",
+    "REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS",
+    "GateCommandResult",
+    "build_exception_audit_command",
+    "build_fibonacci_command",
+    "callable_storage_abi_guard_summary",
+    "combine_gate_summary",
+    "destructor_policy_guard_summary",
+    "external_lifecycle_guard_summary",
+    "generated_primitive_registry_summary",
+    "main",
+    "primitive_conversion_ir_summary",
+    "primitive_grounding_lookup_index_summary",
+    "primitive_numeric_opcode_fallback_guard_summary",
+    "primitive_operator_gate_expected_targets",
+    "primitive_operator_mir_grounding_summary",
+    "primitive_operator_o0_inline_body_summary",
+    "primitive_operator_optimized_residual_summary",
+    "primitive_support_guard_summary",
+    "run_gate",
+]
+
+DEFAULT_CY_GLOBS = _policy.DEFAULT_CY_GLOBS
+DEFAULT_EXTRA_IR_GUARD_OPTS = _policy.DEFAULT_EXTRA_IR_GUARD_OPTS
+MAINLINE_COMPLETION_STATEMENT = _policy.MAINLINE_COMPLETION_STATEMENT
+REMAINING_MAINLINE_TRACKS = _policy.REMAINING_MAINLINE_TRACKS
+REMAINING_WORK_BANDS = _policy.REMAINING_WORK_BANDS
+REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS = (
+    _policy.REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+)
+REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS = (
+    _policy.REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS
+)
+REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS = (
+    _policy.REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS
+)
+REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS = (
+    _policy.REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS
+)
+REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS = (
+    _policy.REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS
+)
+REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS = (
+    _policy.REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+)
 
 GateCommandResult = _schema_runtime.GateCommandResult
 _run_command = _schema_runtime._run_command
@@ -31,6 +90,20 @@ build_exception_audit_command = _schema_runtime.build_exception_audit_command
 build_fibonacci_command = _schema_runtime.build_fibonacci_command
 combine_gate_summary = _combine.combine_gate_summary
 primitive_support_guard_summary = _primitive_support.primitive_support_guard_summary
+generated_primitive_registry_summary = _primitive_support.generated_primitive_registry_summary
+primitive_grounding_lookup_index_summary = (
+    _primitive_support.primitive_grounding_lookup_index_summary
+)
+primitive_numeric_opcode_fallback_guard_summary = (
+    _primitive_support.primitive_numeric_opcode_fallback_guard_summary
+)
+primitive_conversion_ir_summary = _primitives.primitive_conversion_ir_summary
+primitive_operator_gate_expected_targets = _primitives.primitive_operator_gate_expected_targets
+primitive_operator_mir_grounding_summary = _primitives.primitive_operator_mir_grounding_summary
+primitive_operator_o0_inline_body_summary = _primitives.primitive_operator_o0_inline_body_summary
+primitive_operator_optimized_residual_summary = (
+    _primitives.primitive_operator_optimized_residual_summary
+)
 ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS = (
     _exception_abi.ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 )
@@ -39,19 +112,6 @@ _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = (
     r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']"
 )
 
-for _implementation in (
-    _policy,
-    _combine,
-    _schema_runtime,
-    _evidence,
-    _blockers,
-    _primitives,
-    _primitive_support,
-):
-    for _name, _value in vars(_implementation).items():
-        if not _name.startswith("__"):
-            globals().setdefault(_name, _value)
-
 
 def _compiler_gate_step_module(name: str) -> ModuleType:
     """Load one phased guard implementation with explicit module dependencies."""
@@ -59,7 +119,7 @@ def _compiler_gate_step_module(name: str) -> ModuleType:
     return importlib.import_module(f"tools._compiler_gate_steps.{name}")
 
 
-def _run_compiler_gate_step(state: SimpleNamespace, name: str) -> Any:
+def _run_compiler_gate_step(state: SimpleNamespace, name: str) -> object:
     """Run one guard phase against the shared explicit state object."""
 
     return _compiler_gate_step_module(name).run(state)
@@ -72,13 +132,19 @@ def _run_compiler_gate_steps(state: SimpleNamespace, names: tuple[str, ...]) -> 
         _run_compiler_gate_step(state, name)
 
 
+def _run_compiler_gate_summary(state: SimpleNamespace, name: str) -> dict[str, object]:
+    """Return one guard phase with the stable summary shape exposed by the facade."""
+
+    return cast(dict[str, object], _run_compiler_gate_step(state, name))
+
+
 def _read_gate_source(root: Path, relative_path: str) -> str:
     """读取 gate 权威源码，并聚合已模块化的 MIR lowering 家族。"""
 
     return read_gate_source(root, relative_path)
 
 
-def callable_storage_abi_guard_summary() -> dict[str, Any]:
+def callable_storage_abi_guard_summary() -> dict[str, object]:
     """Run the callable storage guard in reviewable phases."""
 
     state = SimpleNamespace()
@@ -126,10 +192,10 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             "callable_storage_verify_11",
         ),
     )
-    return _run_compiler_gate_step(state, "callable_storage_finish")
+    return _run_compiler_gate_summary(state, "callable_storage_finish")
 
 
-def destructor_policy_guard_summary() -> dict[str, Any]:
+def destructor_policy_guard_summary() -> dict[str, object]:
     """Run the destructor policy guard in reviewable phases."""
 
     state = SimpleNamespace()
@@ -152,10 +218,10 @@ def destructor_policy_guard_summary() -> dict[str, Any]:
             ),
         )
     _run_compiler_gate_steps(state, ())
-    return _run_compiler_gate_step(state, "destructor_policy_finish")
+    return _run_compiler_gate_summary(state, "destructor_policy_finish")
 
 
-def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, Any]:
+def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, object]:
     """Run the external lifecycle guard in reviewable phases."""
 
     state = SimpleNamespace(root=root)
@@ -189,7 +255,7 @@ def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, Any]:
             ),
         )
     _run_compiler_gate_steps(state, ())
-    return _run_compiler_gate_step(state, "external_lifecycle_finish")
+    return _run_compiler_gate_summary(state, "external_lifecycle_finish")
 
 
 def run_gate(
@@ -202,7 +268,7 @@ def run_gate(
     max_ratio: float | None,
     cy_globs: list[str],
     cpp_exe: Path | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="cy-compiler-runtime-gate-") as tmp:
         tmp_path = Path(tmp)
         exception_summary = tmp_path / "exception_abi.json"
@@ -273,11 +339,7 @@ def run_gate(
 
 
 def main() -> int:
-    """Run the CLI while preserving facade-level patches and constants."""
-
-    for name, value in tuple(globals().items()):
-        if name != "main" and not name.startswith("__"):
-            setattr(_cli, name, value)
+    """Run the compiler runtime optimization CLI."""
     return _cli.main()
 
 
