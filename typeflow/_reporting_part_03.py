@@ -43,6 +43,7 @@ def semantic_hir_function_return_batch_report(
     incremental_session: TypeFlowIncrementalSession | None = None,
     include_all_return_sites: bool = False,
 ) -> SemanticHIRBatchReport:
+    """批量分析函数返回类型并汇总失败项。"""
     builtin_classes = tuple(builtin_classes)
     builtin_functions = tuple(builtin_functions)
     sessions: dict[tuple[int, ...], TypeFlowIncrementalSession] = {}
@@ -104,6 +105,7 @@ def semantic_hir_annotation_suggestion_from_report(
     *,
     target_attribute: str = "resolved_type",
 ) -> SemanticHIRAnnotationSuggestion:
+    """根据差异报告生成一个注释更新建议。"""
     result = report.entry.result
     if result.category == DifferentialCategory.TYPEFLOW_MORE_PRECISE:
         if result.typeflow_type.kind == TypeKind.NEVER:
@@ -134,6 +136,7 @@ def semantic_hir_return_annotation_suggestions(
     *,
     target_attribute: str = "resolved_type",
 ) -> tuple[SemanticHIRAnnotationSuggestion, ...]:
+    """为批量报告生成全部返回注释建议。"""
     return tuple(
         semantic_hir_annotation_suggestion_from_report(item, target_attribute=target_attribute)
         for item in report.reports
@@ -142,8 +145,9 @@ def semantic_hir_return_annotation_suggestions(
 def apply_semantic_hir_annotation_suggestions(
     suggestions: Iterable[SemanticHIRAnnotationSuggestion],
     *,
-    type_factory,
+    type_factory: callable,
 ) -> int:
+    """应用可自动执行的返回注释建议。"""
     applied = 0
     for suggestion in suggestions:
         if not suggestion.should_apply:
@@ -159,6 +163,7 @@ def apply_semantic_hir_annotation_suggestions(
 def semantic_hir_enforcement_decision_from_suggestion(
     suggestion: SemanticHIRAnnotationSuggestion,
 ) -> SemanticHIREnforcementDecision:
+    """将注释建议转换为强制执行决策。"""
     if suggestion.action == "unchanged":
         status = "accepted"
     elif suggestion.action == "write_typeflow_type":
@@ -186,6 +191,7 @@ def semantic_hir_return_enforcement_plan(
     *,
     target_attribute: str = "resolved_type",
 ) -> SemanticHIREnforcementPlan:
+    """为批量报告生成注释强制执行计划。"""
     return SemanticHIREnforcementPlan(
         tuple(
             semantic_hir_enforcement_decision_from_suggestion(suggestion)
@@ -196,8 +202,9 @@ def semantic_hir_return_enforcement_plan(
 def apply_semantic_hir_enforcement_plan(
     plan: SemanticHIREnforcementPlan,
     *,
-    type_factory,
+    type_factory: callable,
 ) -> int:
+    """应用强制执行计划中的可执行决策。"""
     applied = 0
     for decision in plan.decisions:
         if not decision.can_apply:
@@ -222,6 +229,7 @@ def semantic_hir_module_return_batch_report(
     incremental_session: TypeFlowIncrementalSession | None = None,
     include_all_return_sites: bool = False,
 ) -> SemanticHIRBatchReport:
+    """分析单个语义 HIR 模块中的函数返回类型。"""
     return semantic_hir_function_return_batch_report(
         semantic_hir_module_functions(module, names=function_names),
         adapter=adapter,
@@ -246,6 +254,7 @@ def semantic_hir_report_return_batch_report(
     incremental_session: TypeFlowIncrementalSession | None = None,
     include_all_return_sites: bool = False,
 ) -> SemanticHIRBatchReport:
+    """分析语义 HIR 报告模块集合中的函数返回类型。"""
     return semantic_hir_function_return_batch_report(
         semantic_hir_report_functions(
             module,

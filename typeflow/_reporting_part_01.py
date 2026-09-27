@@ -16,6 +16,7 @@ from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_stor
 
 
 def semantic_hir_report_modules(module: object) -> tuple[object, ...]:
+    """返回用于报告的语义 HIR 模块集合。"""
     report_modules = module.module_metadata.typeflow_report_modules
     return report_modules or (module,)
 
@@ -24,6 +25,7 @@ def semantic_hir_module_functions(
     *,
     names: Iterable[str] | None = None,
 ) -> dict[str, tuple[object, object]]:
+    """按名称收集单个语义 HIR 模块中的函数。"""
     wanted = set(names) if names is not None else None
     found: dict[str, tuple[object, object]] = {}
     matched: set[str] = set()
@@ -52,6 +54,7 @@ def semantic_hir_report_functions(
     names: Iterable[str] | None = None,
     include_imported: bool = True,
 ) -> dict[str, tuple[object, object]]:
+    """收集当前模块及其导入模块中的报告函数。"""
     wanted = set(names) if names is not None else None
     modules = semantic_hir_report_modules(module) if include_imported else (module,)
     found: dict[str, tuple[object, object]] = {}
@@ -95,6 +98,7 @@ def _is_default_semantic_hir_report_function(function_name: str, actual_name: st
     )
 
 def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object, ...]:
+    """递归提取语义 HIR 控制流中的返回语句。"""
     returns: list[object] = []
     for stmt in statements:
         kind = type(stmt).__name__
@@ -118,6 +122,7 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
     return tuple(returns)
 
 def last_semantic_hir_return(function: object, *, require_resolved: bool = False) -> object:
+    """返回函数最后一个可用的语义 HIR 返回语句。"""
     returns = semantic_hir_return_statements(function.body)
     if require_resolved:
         returns = tuple(
@@ -244,6 +249,7 @@ def analyze_semantic_hir_function_with_typeflow(
     incremental_session: TypeFlowIncrementalSession | None = None,
     adapted_statements: list[object] | None = None,
 ) -> TypeFlowResult:
+    """使用 TypeFlow 分析一个语义 HIR 函数并返回结果。"""
     initial_env = _semantic_hir_function_initial_env(
         function,
         adapter=adapter,

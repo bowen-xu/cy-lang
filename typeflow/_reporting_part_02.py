@@ -37,6 +37,7 @@ def semantic_hir_typeflow_incremental_session(
     builtin_classes: Iterable[ClassDef] = (),
     builtin_functions: Iterable[FunctionDef] = (),
 ) -> TypeFlowIncrementalSession:
+    """为语义 HIR 报告创建增量 TypeFlow 会话。"""
     modules = semantic_hir_report_modules(module)
     builtin_classes = tuple(builtin_classes)
     builtin_functions = tuple(builtin_functions)
@@ -65,7 +66,9 @@ def _semantic_hir_type_relation(
         tuple(interface for item in modules for interface in adapter.adapt_protocols(item)),
     )
 
-def _unique_by_short_name(items: Iterable[object], *, key) -> dict[str, object]:
+def _unique_by_short_name(
+    items: Iterable[object], *, key: callable
+) -> dict[str, object]:
     buckets: dict[str, list[object]] = {}
     for item in items:
         buckets.setdefault(_short_type_name(key(item)), []).append(item)
@@ -89,6 +92,7 @@ def semantic_hir_function_return_report(
     require_resolved_return: bool = True,
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> SemanticHIRFunctionReport:
+    """生成函数最后一个返回点的类型差异报告。"""
     return_stmt = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)[-1]
     adapted_statements = adapter.adapt_stmts(function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
@@ -127,6 +131,7 @@ def semantic_hir_function_return_reports(
     require_resolved_return: bool = True,
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> tuple[SemanticHIRFunctionReport, ...]:
+    """生成函数所有返回点的类型差异报告。"""
     return_stmts = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)
     adapted_statements = adapter.adapt_stmts(function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
