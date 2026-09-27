@@ -375,6 +375,11 @@ exception 仍未完成。
 coding-standard 快照为 865 个模块、1,276 findings。私有 artifact facade 导入、动态 runtime capability、宽异常和
 后续 composition-root 解耦仍未完成。
 
+2026-09-28 LLJIT adapter contract 收口补充：Cy-facing options/result/report、profiler seam 与 native module capability
+已建立 Protocol；runtime source metadata/EH probe 已改用显式字段，同时保留缺失 capability 的 fail-closed 行为。
+LLJIT capability/EH 精准回归 75 passed / 37 subtests；全仓手写 coding-standard 快照为 865 个模块、1,252 findings。
+loader `hasattr` 兼容边界、宽异常、工具 ignore 和 composition-root 解耦仍未完成。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

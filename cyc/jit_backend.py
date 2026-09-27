@@ -8,9 +8,10 @@ to the native backend package.
 from __future__ import annotations
 
 import hashlib
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Protocol, cast
 
 from cyc.grounding.grounding_space import support_sources
 from cyc.lljit_loader import load_lljit
@@ -39,6 +40,8 @@ _REQUIRED_LLJIT_ATTRIBUTES = (
 
 @dataclass(frozen=True)
 class CyJITOptions:
+    """描述一次 Cy LLJIT 执行所需的优化级别和 EH 约束。"""
+
     opt_level: int = 0
     require_eh: bool = False
     module_name: str = "<jit>"
@@ -46,6 +49,8 @@ class CyJITOptions:
 
 @dataclass(frozen=True)
 class CyJITResult:
+    """保存一次 LLJIT 执行的退出码和后端状态。"""
+
     exit_code: int
     backend: str
     used_eh: bool
@@ -54,6 +59,8 @@ class CyJITResult:
 
 @dataclass(frozen=True)
 class CyJITEHReport:
+    """描述 native LLJIT 对 Cy zero-cost EH 的探测结果。"""
+
     supported: bool
     jitlink: bool
     eh_frame_registration: bool
@@ -66,6 +73,8 @@ class CyJITEHReport:
 
 @dataclass(frozen=True)
 class CyJITCapabilityReport:
+    """描述 Cy-facing LLJIT backend 的完整能力检查结果。"""
+
     available: bool
     runtime_symbols: bool
     runtime_metadata: bool
@@ -76,14 +85,69 @@ class CyJITCapabilityReport:
     message: str
 
 
-def _load_lljit() -> Any:
+class _JITProfiler(Protocol):
+    """描述 LLJIT adapter 所需的最小 profiler 协议。"""
+
+    def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
+        """返回 LLJIT 阶段上下文。"""
+
+    def event(self, name: str, **meta: object) -> None:
+        """记录 LLJIT 事件。"""
+
+
+class _RuntimeInfo(Protocol):
+    """描述 native runtime capability metadata。"""
+
+    available: bool
+    sources: tuple[str, ...]
+    source_hash: str
+
+
+class _EHProbe(Protocol):
+    """描述 native EH probe 返回的结构化字段。"""
+
+    supported: bool
+    jitlink: bool
+    eh_frame_registration: bool
+    platform_unwind: bool
+    safe_entry: bool
+    message: str
+    runtime_symbols: bool
+    cy_runtime_eh: bool
+
+
+class _LLJITModule(Protocol):
+    """描述 Cy LLJIT loader 暴露给 adapter 的最小模块接口。"""
+
+    def run_ir(self, ir: str, **kwargs: object) -> int:
+        """执行 LLVM IR 并返回 entrypoint 退出码。"""
+
+    def link_ir_modules(self, main_ir: str, modules: list[str], **kwargs: object) -> str:
+        """链接主模块与依赖 LLVM IR。"""
+
+    def cy_support_runtime_symbols(self) -> object:
+        """返回 native Cy runtime symbol table。"""
+
+    def cy_support_runtime_info(self) -> _RuntimeInfo:
+        """返回 native Cy runtime source metadata。"""
+
+    def probe_cy_eh_support(self) -> _EHProbe:
+        """返回 native zero-cost EH capability probe。"""
+
+
+def _load_lljit() -> _LLJITModule:
     module = load_lljit()
     if not hasattr(module, "run_ir"):
-        raise RuntimeError("lljit package is importable but does not expose the Cy run_ir backend")
-    return module
+        raise RuntimeError(
+            "lljit package is importable but does not expose "
+            "the Cy run_ir backend"
+        )
+    return cast(_LLJITModule, module)
 
 
-def _emit_capability_event(profiler, report: CyJITCapabilityReport) -> CyJITCapabilityReport:
+def _emit_capability_event(
+    profiler: _JITProfiler, report: CyJITCapabilityReport
+) -> CyJITCapabilityReport:
     profiler.event(
         "support.lljit.capabilities",
         available=report.available,
@@ -99,10 +163,14 @@ def _emit_capability_event(profiler, report: CyJITCapabilityReport) -> CyJITCapa
 
 
 def lljit_available() -> bool:
+    """判断当前环境是否具备可用的 Cy LLJIT backend。"""
+
     return check_lljit_backend_capabilities().available
 
 
-def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None) -> CyJITCapabilityReport:
+def check_lljit_backend_capabilities(
+    *, require_eh: bool = False, profiler: _JITProfiler | None = None
+) -> CyJITCapabilityReport:
     """Return the Cy-facing readiness state for the LLJIT backend."""
 
     profiler = profiler or NULL_COMPILER_PROFILER
@@ -135,7 +203,10 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
                 eh_runtime_symbols=None,
                 cy_runtime_eh=None,
                 missing=missing,
-                message=f"lljit package is missing Cy backend attribute(s): {', '.join(missing)}",
+                message=(
+                    "lljit package is missing Cy backend attribute(s): "
+                    f"{', '.join(missing)}"
+                ),
             ),
         )
 
@@ -187,8 +258,8 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
             ),
         )
     expected_sources = _expected_cy_support_runtime_sources()
-    runtime_sources = frozenset(str(source) for source in getattr(runtime_info, "sources", ()))
-    if not bool(getattr(runtime_info, "available", False)):
+    runtime_sources = frozenset(str(source) for source in runtime_info.sources)
+    if not runtime_info.available:
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -225,7 +296,7 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
             ),
         )
     expected_source_hash = _expected_cy_support_runtime_source_hash()
-    runtime_source_hash = str(getattr(runtime_info, "source_hash", ""))
+    runtime_source_hash = runtime_info.source_hash
     if runtime_source_hash != expected_source_hash:
         return _emit_capability_event(
             profiler,
@@ -249,7 +320,9 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
     if require_eh:
         report = probe_cy_eh_support(profiler=profiler)
         eh_supported = report.supported
-        message = report.message or ("ok" if report.supported else "EH support probe failed")
+        message = report.message or (
+            "ok" if report.supported else "EH support probe failed"
+        )
         if not report.supported:
             return _emit_capability_event(
                 profiler,
@@ -280,7 +353,9 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
     )
 
 
-def probe_cy_eh_support(*, profiler=None) -> CyJITEHReport:
+def probe_cy_eh_support(*, profiler: _JITProfiler | None = None) -> CyJITEHReport:
+    """探测 Cy zero-cost EH 所需的 native LLJIT 能力。"""
+
     profiler = profiler or NULL_COMPILER_PROFILER
     with profiler.stage("support.lljit.probe_eh"):
         try:
@@ -298,14 +373,14 @@ def probe_cy_eh_support(*, profiler=None) -> CyJITEHReport:
                 cy_runtime_eh=False,
             )
     return CyJITEHReport(
-        supported=bool(getattr(report, "supported", False)),
-        jitlink=bool(getattr(report, "jitlink", False)),
-        eh_frame_registration=bool(getattr(report, "eh_frame_registration", False)),
-        platform_unwind=bool(getattr(report, "platform_unwind", False)),
-        safe_entry=bool(getattr(report, "safe_entry", False)),
-        message=str(getattr(report, "message", "")),
-        runtime_symbols=bool(getattr(report, "runtime_symbols", False)),
-        cy_runtime_eh=bool(getattr(report, "cy_runtime_eh", False)),
+        supported=report.supported,
+        jitlink=report.jitlink,
+        eh_frame_registration=report.eh_frame_registration,
+        platform_unwind=report.platform_unwind,
+        safe_entry=report.safe_entry,
+        message=report.message,
+        runtime_symbols=report.runtime_symbols,
+        cy_runtime_eh=report.cy_runtime_eh,
     )
 
 
@@ -313,13 +388,15 @@ def execute_linked_ir_with_lljit(
     ir: str,
     *,
     options: CyJITOptions,
-    profiler=None,
+    profiler: _JITProfiler | None = None,
 ) -> CyJITResult:
     """Execute linked Cy LLVM IR through the native LLJIT backend."""
 
     profiler = profiler or NULL_COMPILER_PROFILER
     opt_level = parse_optimization_level(options.opt_level)
-    capabilities = check_lljit_backend_capabilities(require_eh=options.require_eh, profiler=profiler)
+    capabilities = check_lljit_backend_capabilities(
+        require_eh=options.require_eh, profiler=profiler
+    )
     if not capabilities.available:
         raise RuntimeError(f"LLJIT backend unavailable: {capabilities.message}")
     with profiler.stage(

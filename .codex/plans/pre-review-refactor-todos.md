@@ -558,6 +558,12 @@ snapshot/artifact 文件布局。compileall、目标 Ruff、profile JSON snapsho
 coding-standard 快照由 865 个模块、1,326 findings 降至 865 个模块、1,301 findings。snapshot helper 私有模块边界、
 `typing.Any` 及 broad exception 仍登记为后续项。
 
+随后完成 LLJIT adapter contract 批次：为 Cy-facing options/result/report、profiler seam 和 native module capability
+定义结构化 Protocol；runtime source metadata 与 EH probe 改用显式字段，保留缺失 capability 的 fail-closed 行为，
+不改变 LLJIT/native ABI 或 EH 结果。compileall、目标 Ruff、LLJIT capability/EH 精准回归 75 passed / 37 subtests；
+全仓手写 coding-standard 快照由 865 个模块、1,276 findings 降至 865 个模块、1,252 findings。loader capability
+hasattr 边界、宽异常和工具 ignore 仍登记为后续项。
+
 随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
 artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
 runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归
