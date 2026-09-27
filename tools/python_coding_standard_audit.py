@@ -268,6 +268,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
     # ast.NodeVisitor 依赖固定方法名执行类型分派，不能改成普通 snake_case。
     @override
     def visit_Module(self, node: ast.Module) -> None:
+        """审计模块级导出、文档和子节点。"""
         all_assignments = tuple(
             statement for statement in node.body if _is_all_assignment(statement)
         )
@@ -288,6 +289,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """审计类文档并在类作用域内继续遍历。"""
         self._scope.append(node.name)
         self._scope_kinds.append("class")
         if _is_public_name(node.name) and ast.get_docstring(node, clean=False) is None:
@@ -302,14 +304,17 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """审计同步函数的签名、文档和函数体。"""
         self._visit_function(node)
 
     @override
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        """审计异步函数的签名、文档和函数体。"""
         self._visit_function(node)
 
     @override
     def visit_Call(self, node: ast.Call) -> None:
+        """记录动态属性调用并继续检查调用参数。"""
         if (
             isinstance(node.func, ast.Name)
             and node.func.id in _DYNAMIC_CALL_NAMES
@@ -321,34 +326,40 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_Attribute(self, node: ast.Attribute) -> None:
+        """记录对动态对象字典的直接访问。"""
         if node.attr == "__dict__":
             self._add("dynamic-dunder-dict", "__dict__")
         self.generic_visit(node)
 
     @override
     def visit_Assign(self, node: ast.Assign) -> None:
+        """检查普通赋值是否写入外部对象私有字段。"""
         for target in node.targets:
             self._check_external_private_attribute_write(target)
         self.generic_visit(node)
 
     @override
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        """检查带注解赋值是否写入外部对象私有字段。"""
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
     @override
     def visit_AugAssign(self, node: ast.AugAssign) -> None:
+        """检查增强赋值是否写入外部对象私有字段。"""
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
     @override
     def visit_Import(self, node: ast.Import) -> None:
+        """记录导入私有模块路径的跨模块依赖。"""
         for alias in node.names:
             if _module_path_has_private_segment(alias.name):
                 self._add("cross-module-private-module-import", alias.name)
 
     @override
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        """检查 from-import 的私有模块、星号和 Any 边界。"""
         imported_module = node.module or "." * node.level
         if node.module is not None and _module_path_has_private_segment(node.module):
             self._add("cross-module-private-module-import", node.module)
@@ -366,6 +377,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        """检查异常捕获类型并遍历受控异常处理体。"""
         if node.type is None:
             self._add("bare-except", "except:")
         elif _exception_type_names(node.type) & _BROAD_EXCEPTION_NAMES:
@@ -378,6 +390,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_Raise(self, node: ast.Raise) -> None:
+        """继续检查 raise 表达式中的动态访问。"""
         if (
             self._exception_handler_depth
             and node.exc is not None
