@@ -317,6 +317,12 @@ exception ABI 和 LLJIT/native IR 行为保持不变。compileall、tools Ruff�
 57 subtests 通过；全仓手写 coding-standard 快照为 865 模块、1,511 findings。其他工具 family 私有模块/符号导入、
 动态访问、外部私有写入、composition-root 解耦和最终全量门禁仍未完成。
 
+2026-09-28 tools LLJIT audit 模块边界收口补充：`_cy_lljit_*` audit、migration、producer、status 模块已提升为
+`cy_lljit_*` 公开路径，facade、CLI、测试和 status 导入统一；migration inventory、producer IR surface、capability
+blocker 与 native/LLJIT 输出保持不变。compileall、模块导入探针以及 LLJIT audit/status 69 passed / 2 subtests 通过；
+全仓手写 coding-standard 快照为 865 模块、1,481 findings。exception ABI、TypeFlow report/gate 和其他 tools family
+私有模块/符号边界、动态访问、composition-root 解耦及最终全量门禁仍未完成。
+
 ### 5.2 验证限制
 
 - `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。

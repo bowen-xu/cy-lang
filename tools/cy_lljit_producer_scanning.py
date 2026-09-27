@@ -6,7 +6,7 @@ import ast
 from collections.abc import Iterable
 from pathlib import Path
 
-from tools._cy_lljit_audit_models import (
+from tools.cy_lljit_audit_models import (
     CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS,
     ProducerIRShimImport,
     ProducerIRSurfaceUse,
@@ -14,7 +14,7 @@ from tools._cy_lljit_audit_models import (
     SupportIRFileReferenceHit,
     SupportIRHotPathHit,
 )
-from tools._cy_lljit_audit_scanning import (
+from tools.cy_lljit_audit_scanning import (
     _call_name,
     _enclosing_function_name,
     _is_file_path_call,

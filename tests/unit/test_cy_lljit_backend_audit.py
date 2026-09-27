@@ -202,8 +202,8 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             )
         )
         for relative_path in (
-            "tools/_cy_lljit_status.py",
-            "tools/_cy_lljit_audit_cli.py",
+            "tools/cy_lljit_status.py",
+            "tools/cy_lljit_audit_cli.py",
         ):
             with self.subTest(module=relative_path):
                 result = subprocess.run(

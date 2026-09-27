@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
 
-from tools._cy_lljit_audit_models import (
+from tools.cy_lljit_audit_models import (
     CURRENT_ALLOWED_HITS,
     PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES,
     PRODUCER_IR_IMPORT_TIME_TARGETS,

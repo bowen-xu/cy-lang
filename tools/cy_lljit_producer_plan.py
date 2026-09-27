@@ -7,13 +7,13 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
 
-from tools._cy_lljit_audit_models import (
+from tools.cy_lljit_audit_models import (
     PRODUCER_IR_MIGRATION_GROUP_ORDER,
     ProducerIRShimImport,
     ProducerIRSurfaceUse,
 )
-from tools._cy_lljit_audit_scanning import _scope_for_path
-from tools._cy_lljit_surface_contract import (
+from tools.cy_lljit_audit_scanning import _scope_for_path
+from tools.cy_lljit_surface_contract import (
     producer_ir_factory_methods,
     producer_ir_factory_migration_groups,
     producer_ir_factory_migration_targets,

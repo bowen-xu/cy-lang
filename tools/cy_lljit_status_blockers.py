@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from tools._cy_lljit_audit_models import ProducerIRShimImport, ProducerIRSurfaceUse
-from tools._cy_lljit_surface_contract import (
+from tools.cy_lljit_audit_models import ProducerIRShimImport, ProducerIRSurfaceUse
+from tools.cy_lljit_surface_contract import (
     producer_ir_factory_migration_groups_allowed,
     producer_ir_factory_migration_targets_allowed,
     producer_ir_provider_migration_groups_allowed,

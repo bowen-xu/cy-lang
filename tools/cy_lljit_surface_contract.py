@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
 
-from tools._cy_lljit_audit_models import (
+from tools.cy_lljit_audit_models import (
     CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_IMPORTS,
     CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS,
     CURRENT_ALLOWED_PRODUCER_IR_GROUPS,

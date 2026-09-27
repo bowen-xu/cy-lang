@@ -7,7 +7,7 @@ import shlex
 from collections.abc import Iterable
 from pathlib import Path
 
-from tools._cy_lljit_audit_models import (
+from tools.cy_lljit_audit_models import (
     COMPILER_TOOL_WRAPPERS,
     EXTERNAL_BUILD_TOOLS,
     SCAN_ROOTS,

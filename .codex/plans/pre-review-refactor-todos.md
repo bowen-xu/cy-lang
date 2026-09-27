@@ -500,6 +500,12 @@ tools 私有模块/符号导入、动态访问、外部私有写入、长行和 
 （3 passed / 57 subtests）通过。全仓快照由 1,546 降至 1,511；剩余私有符号导入、其他工具 family 的私有模块导入、
 动态访问和最终全量门禁仍未完成。
 
+同日 tools LLJIT audit 模块边界批次：将 `_cy_lljit_*` audit、migration、producer、status 职责模块提升为
+`cy_lljit_*` 公开路径，统一 audit facade、CLI、测试和 status 导入；不改变 migration inventory、producer IR
+surface、capability blocker 或 native/LLJIT 输出。compileall、模块导入探针和 `test_cy_lljit_backend_audit.py`
+与 `test_main_lljit_status.py`（69 passed / 2 subtests）通过；全仓快照由 1,511 降至 1,481。剩余 exception ABI、
+TypeFlow report/gate 及其他 tools family 的私有模块/符号边界仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有
