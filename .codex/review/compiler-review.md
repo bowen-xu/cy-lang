@@ -349,6 +349,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow control/CFG model 规范批次 | 为 `AbruptFlow`、`FlowResult`、CFG edge/block/graph 模型及查询属性补齐中文 docstring，并统一 CFG 格式 | 只改善控制流 contract 的文档和可读性，不改变 flow join、异常路由、终止判定或 CFG 构造行为 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 coding-standard findings 5,464 → 5,446 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow engine result contract 批次 | 为 `TypeFlowResult`、`BlockResult`、`EffectContext` 及异常类型补齐中文 docstring；明确 lowering 校验、block join 和参数 effect 记录职责 | 只改善 engine result/state contract 的文档和可读性，不改变返回点合并、lowering validation 或 effect ownership | compileall；目标 Ruff；TypeFlow result/effect 精准测试 330 passed / 13 subtests；全仓 coding-standard findings 5,446 → 5,422 | 待提交 |
 | 2026-09-27 | PRE-002 tools Fibonacci gate 规范批次 | 为性能摘要、LLVM/native guard、inline primitive residual 和 CLI 公共函数补齐中文 docstring，并统一宽行格式 | 只改善 gate 工具 API 的文档和可读性，不改变 Fibonacci、zero-cost EH、inline primitive 或 native ABI 检查逻辑 | compileall；目标 Ruff；`tests/unit/test_compare_fibonacci_perf.py`：29 passed；全仓 coding-standard findings 5,422 → 5,391 | 待提交 |
+| 2026-09-27 | PRE-002 TypeFlow model contract 批次 | 为 69 个 TypeFlow 表达式/语句/模式节点补齐中文 docstring，并将 `Literal.value` 从 `Any` 收窄为 `object`；移除无效空 `pass` | 仅改善独立 TypeFlow IR model 的公共 contract 与静态边界，不改变节点字段、构造和匹配语义 | compileall；目标 Ruff；TypeFlow model/adapter 精准测试 171 passed / 3 subtests；全仓 coding-standard findings 5,391 → 5,321 | 待提交 |
 
 ## 8. 例子程序规划与索引
 
