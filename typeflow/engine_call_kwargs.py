@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 5 个有界实现分片。"""
+"""TypeFlow builtin call keyword layout responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallKwargs"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import AbstractValue
@@ -20,8 +20,8 @@ from typeflow.model import (
 )
 
 
-class _EngineBuiltinsPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallKwargs:
+    """规范化 dict/sorted/zip/print/min-max 的 builtin call kwargs。"""
 
     def _normalize_builtin_call_keyword_aliases(self, name: str, kwargs):
         aliases = self._builtin_call_keyword_aliases(name)
@@ -45,7 +45,9 @@ class _EngineBuiltinsPart05:
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if len(positional) > len(names):
-            raise TypeFlowError(f"{call_name} does not accept keyword argument layout with {len(positional)} positional arguments")
+            raise TypeFlowError(
+                f"{call_name} does not accept keyword argument layout with {len(positional)} positional arguments"
+            )
         ordered = [None] * len(names)
         for index, value in enumerate(positional):
             ordered[index] = value
@@ -66,7 +68,9 @@ class _EngineBuiltinsPart05:
                 last_value_index = index
         for index, value in enumerate(ordered[:last_value_index]):
             if value is None:
-                raise TypeFlowError(f"{call_name} missing argument '{names[index]}' before later keyword")
+                raise TypeFlowError(
+                    f"{call_name} missing argument '{names[index]}' before later keyword"
+                )
         return [value for value in ordered[: last_value_index + 1] if value is not None]
 
     def _normalize_dict_constructor_call_kwargs(
@@ -106,14 +110,18 @@ class _EngineBuiltinsPart05:
             else:
                 static_items.append((name, value))
         if static_items:
-            result.append(DictLiteral(tuple((Literal(name), value) for name, value in static_items)))
+            result.append(
+                DictLiteral(tuple((Literal(name), value) for name, value in static_items))
+            )
         return result
 
     def _normalize_start_stop_step_call_kwargs(self, call_name: str, positional, kwargs):
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if positional:
-            raise TypeFlowError(f"{call_name} keyword arguments cannot be mixed with positional arguments")
+            raise TypeFlowError(
+                f"{call_name} keyword arguments cannot be mixed with positional arguments"
+            )
         values: dict[str, object] = {}
         for name, value in kwargs:
             if name not in {"start", "stop", "step"}:
@@ -139,7 +147,9 @@ class _EngineBuiltinsPart05:
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sorted does not accept dynamic **kwargs")
         if len(positional) > 1:
-            raise TypeFlowError(f"sorted does not accept keyword argument layout with {len(positional)} positional arguments")
+            raise TypeFlowError(
+                f"sorted does not accept keyword argument layout with {len(positional)} positional arguments"
+            )
         values: dict[str, AbstractValue] = {}
         for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
             if name not in {"obj", "key", "reverse"}:
@@ -171,7 +181,9 @@ class _EngineBuiltinsPart05:
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sorted does not accept dynamic **kwargs")
         if len(positional) > 1:
-            raise TypeFlowError(f"sorted does not accept keyword argument layout with {len(positional)} positional arguments")
+            raise TypeFlowError(
+                f"sorted does not accept keyword argument layout with {len(positional)} positional arguments"
+            )
         values: dict[str, Expr] = {}
         for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
             if name not in {"obj", "key", "reverse"}:
@@ -299,7 +311,9 @@ class _EngineBuiltinsPart05:
         result = [*positional]
         if "iterable" in values:
             if len(positional) > 1:
-                raise TypeFlowError(f"{name} does not accept keyword argument layout with {len(positional)} positional arguments")
+                raise TypeFlowError(
+                    f"{name} does not accept keyword argument layout with {len(positional)} positional arguments"
+                )
             if positional:
                 raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
             result.append(values["iterable"])
@@ -329,7 +343,9 @@ class _EngineBuiltinsPart05:
         result = [*positional]
         if "iterable" in values:
             if len(positional) > 1:
-                raise TypeFlowError(f"{name} does not accept keyword argument layout with {len(positional)} positional arguments")
+                raise TypeFlowError(
+                    f"{name} does not accept keyword argument layout with {len(positional)} positional arguments"
+                )
             if positional:
                 raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
             result.append(values["iterable"])

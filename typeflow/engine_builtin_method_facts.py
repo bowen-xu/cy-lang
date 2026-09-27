@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 19 个有界实现分片。"""
+"""TypeFlow builtin method static fact responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BuiltinMethodFacts"]
 
 from typeflow._engine_helpers import (
     _dynamic_dict_key_marker,
@@ -19,8 +19,8 @@ from typeflow.model import MethodCall
 from typeflow.types import TypeKind
 
 
-class _EngineBuiltinsPart19:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BuiltinMethodFacts:
+    """更新 builtin method 的静态 container facts。"""
 
     def _update_static_builtin_method_fact(
         self,

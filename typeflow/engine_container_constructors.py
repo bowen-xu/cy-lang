@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 10 个有界实现分片。"""
+"""TypeFlow container constructor responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ContainerConstructors"]
 
 from dataclasses import replace
 
@@ -26,8 +26,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart10:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ContainerConstructors:
+    """推导 list/set/tuple/dict constructor 和 iterable source。"""
 
     def _infer_container_constructor_call(
         self,
@@ -62,9 +62,14 @@ class _EngineBuiltinsPart10:
                 origin=f"{name} constructor",
             )
         element_set = self._iter_element_type_set(args[0])
-        element_storage_type = self._container_constructor_element_storage(name, args[0], element_set)
+        element_storage_type = self._container_constructor_element_storage(
+            name, args[0], element_set
+        )
         if name == "set":
-            self._check_hashable_type_set(TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)), "set element")
+            self._check_hashable_type_set(
+                TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
+                "set element",
+            )
         result = AbstractValue.of_type(
             f"{name}[{element_storage_type}]",
             object_ids=(call_site,) if call_site is not None else (),
@@ -75,7 +80,9 @@ class _EngineBuiltinsPart10:
         entries = self._static_iterable_entries(args[0])
         if entries is None:
             if name == "list":
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(args[0], "list constructor")
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(
+                    args[0], "list constructor"
+                )
                 if dynamic_entries is not None:
                     return replace(
                         result,
@@ -87,12 +94,16 @@ class _EngineBuiltinsPart10:
                 if prefix is not None:
                     return replace(
                         result,
-                        local_ref_targets=args[0].local_ref_targets | self._values_local_ref_targets(prefix),
-                        contained_object_ids=args[0].contained_object_ids | self._values_contained_object_ids(prefix),
+                        local_ref_targets=args[0].local_ref_targets
+                        | self._values_local_ref_targets(prefix),
+                        contained_object_ids=args[0].contained_object_ids
+                        | self._values_contained_object_ids(prefix),
                         const_value=self._list_prefix_const_preserving_tail(args[0], prefix),
                     )
             if name == "set":
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(args[0], "set constructor")
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(
+                    args[0], "set constructor"
+                )
                 if dynamic_entries is not None:
                     set_entries = _join_static_set_entries(
                         (),
@@ -105,8 +116,10 @@ class _EngineBuiltinsPart10:
                     )
                     return replace(
                         result,
-                        local_ref_targets=args[0].local_ref_targets | self._values_local_ref_targets(set_entries),
-                        contained_object_ids=args[0].contained_object_ids | self._values_contained_object_ids(set_entries),
+                        local_ref_targets=args[0].local_ref_targets
+                        | self._values_local_ref_targets(set_entries),
+                        contained_object_ids=args[0].contained_object_ids
+                        | self._values_contained_object_ids(set_entries),
                         const_value=set_entries,
                     )
                 set_prefix_entries = self._static_set_prefix_update_entries((), args[0])
@@ -114,8 +127,10 @@ class _EngineBuiltinsPart10:
                     return result
                 return replace(
                     result,
-                    local_ref_targets=args[0].local_ref_targets | self._values_local_ref_targets(set_prefix_entries),
-                    contained_object_ids=args[0].contained_object_ids | self._values_contained_object_ids(set_prefix_entries),
+                    local_ref_targets=args[0].local_ref_targets
+                    | self._values_local_ref_targets(set_prefix_entries),
+                    contained_object_ids=args[0].contained_object_ids
+                    | self._values_contained_object_ids(set_prefix_entries),
                     const_value=set_prefix_entries,
                 )
             return result
@@ -187,7 +202,19 @@ class _EngineBuiltinsPart10:
         if source.storage_type is None:
             return fallback.to_storage_type()
         storage = parse_type(source.storage_type)
-        if storage.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.ITER, TypeKind.DICT_KEYS, TypeKind.DICT_VALUES} and storage.args:
+        if (
+            storage.kind
+            in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.ITER,
+                TypeKind.DICT_KEYS,
+                TypeKind.DICT_VALUES,
+            }
+            and storage.args
+        ):
             return str(storage.args[0])
         if storage.kind == TypeKind.DICT and len(storage.args) == 2:
             return str(storage.args[0])
@@ -219,17 +246,23 @@ class _EngineBuiltinsPart10:
         for typ in source.type_set.members:
             if typ.kind == TypeKind.DICT and len(typ.args) == 2:
                 handled = True
-                key_type, value_type = self._dict_constructor_storage_types(source, typ.args[0], typ.args[1])
+                key_type, value_type = self._dict_constructor_storage_types(
+                    source, typ.args[0], typ.args[1]
+                )
                 self._check_hashable_type(key_type, "dict key")
                 entries = self._static_dict_entries(source)
                 local_ref_targets = source.local_ref_targets
                 const_value: object = UNKNOWN_CONST
                 if entries is not None:
                     const_value = entries
-                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(value for _, value in entries)
+                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                        value for _, value in entries
+                    )
                 contained_object_ids = source.contained_object_ids
                 if entries is not None:
-                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(value for _, value in entries)
+                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                        value for _, value in entries
+                    )
                 result = result.join(
                     AbstractValue.of_type(
                         f"dict[{key_type}, {value_type}]",
@@ -247,7 +280,9 @@ class _EngineBuiltinsPart10:
                 continue
             handled = True
             key_type, value_type = pair_type
-            key_type, value_type = self._dict_constructor_storage_types(source, key_type, value_type)
+            key_type, value_type = self._dict_constructor_storage_types(
+                source, key_type, value_type
+            )
             self._check_hashable_type(key_type, "dict key")
             value = AbstractValue.of_type(
                 f"dict[{key_type}, {value_type}]",
@@ -263,8 +298,10 @@ class _EngineBuiltinsPart10:
                 value = replace(
                     value,
                     const_value=entries,
-                    local_ref_targets=source.local_ref_targets | self._values_local_ref_targets(item for _, item in entries),
-                    contained_object_ids=source.contained_object_ids | self._values_contained_object_ids(item for _, item in entries),
+                    local_ref_targets=source.local_ref_targets
+                    | self._values_local_ref_targets(item for _, item in entries),
+                    contained_object_ids=source.contained_object_ids
+                    | self._values_contained_object_ids(item for _, item in entries),
                 )
             result = result.join(value, max_members=self.max_variant_members)
         if handled:
@@ -301,8 +338,12 @@ class _EngineBuiltinsPart10:
                 source_handled = True
                 key_type, value_type = update_types
                 self._check_hashable_type(key_type, "dict key")
-                source_key_set = source_key_set.join(TypeSet.of(key_type), max_members=self.max_variant_members)
-                source_value_set = source_value_set.join(TypeSet.of(value_type), max_members=self.max_variant_members)
+                source_key_set = source_key_set.join(
+                    TypeSet.of(key_type), max_members=self.max_variant_members
+                )
+                source_value_set = source_value_set.join(
+                    TypeSet.of(value_type), max_members=self.max_variant_members
+                )
             if not source_handled:
                 if source.type_set.is_top:
                     source_key_set = TypeSet.of("unknown")
@@ -319,8 +360,12 @@ class _EngineBuiltinsPart10:
             if entries is None:
                 prefix_entries = self._static_dict_prefix_update_entries(static_entries, source)
                 if prefix_entries is not None:
-                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(value for _, value in prefix_entries)
-                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(value for _, value in prefix_entries)
+                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                        value for _, value in prefix_entries
+                    )
+                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                        value for _, value in prefix_entries
+                    )
                     static_entries = prefix_entries
                     continue
             if entries is None:
@@ -329,19 +374,29 @@ class _EngineBuiltinsPart10:
                     static_known = False
                     continue
                 entries = (dynamic_entry,)
-            local_ref_targets = local_ref_targets | self._values_local_ref_targets(value for _, value in entries)
-            contained_object_ids = contained_object_ids | self._values_contained_object_ids(value for _, value in entries)
+            local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                value for _, value in entries
+            )
+            contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                value for _, value in entries
+            )
             merged_entries: tuple[tuple[object, AbstractValue], ...] = static_entries
             merge_failed = False
             for key, value in entries:
                 if _is_dynamic_dict_key_marker(key):
-                    key_value = AbstractValue.from_type_set(_dynamic_dict_key_type_set(key), origin="dict constructor dynamic key")
+                    key_value = AbstractValue.from_type_set(
+                        _dynamic_dict_key_type_set(key), origin="dict constructor dynamic key"
+                    )
                     if not self._static_dict_dynamic_key_cannot_match(merged_entries, key_value):
                         merge_failed = True
                         break
                     merged_entries = _normalize_static_dict_entries((*merged_entries, (key, value)))
                     continue
-                merged_entries = tuple((existing_key, existing_value) for existing_key, existing_value in merged_entries if existing_key != key)
+                merged_entries = tuple(
+                    (existing_key, existing_value)
+                    for existing_key, existing_value in merged_entries
+                    if existing_key != key
+                )
                 merged_entries = (*merged_entries, (key, value))
             if merge_failed:
                 static_known = False

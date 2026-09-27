@@ -1,10 +1,10 @@
-"""EngineBuiltins 职责的第 2 个有界实现分片。"""
+"""TypeFlow sequence builtin method responsibilities."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 
-__all__: list[str] = []
+__all__ = ["SequenceMethods"]
 
 from typeflow._builtin_sequence_method_phase import (
     _BUILTIN_METHOD_UNHANDLED,
@@ -20,8 +20,8 @@ from typeflow.model import MethodCall
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
 
-class _EngineBuiltinsPart02(_BuiltinSequenceMethodPhase):
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SequenceMethods(_BuiltinSequenceMethodPhase):
+    """推导 sequence builtin method 的返回值和 effects。"""
 
     def _infer_builtin_method(
         self,

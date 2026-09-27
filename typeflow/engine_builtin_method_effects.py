@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 17 个有界实现分片。"""
+"""TypeFlow builtin method mutation effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BuiltinMethodEffects"]
 
 from typeflow.domain import (
     AbstractValue,
@@ -21,8 +21,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart17:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BuiltinMethodEffects:
+    """应用 builtin method receiver mutation 和 dictionary effects。"""
 
     def _apply_method_call_effects_named(
         self,

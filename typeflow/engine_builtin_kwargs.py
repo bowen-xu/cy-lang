@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 1 个有界实现分片。"""
+"""TypeFlow builtin keyword normalization responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BuiltinKwargs"]
 
 from collections.abc import Sequence
 
@@ -19,8 +19,8 @@ from typeflow.model import (
 )
 
 
-class _EngineBuiltinsPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BuiltinKwargs:
+    """规范化 list.sort 和 dict.update 的 keyword 参数。"""
 
     def _normalize_list_sort_method_expr_kwargs(
         self,
@@ -30,7 +30,9 @@ class _EngineBuiltinsPart01:
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
-            raise TypeFlowError(f"sort does not accept keyword argument layout with {len(positional)} positional arguments")
+            raise TypeFlowError(
+                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
+            )
         values: dict[str, Expr] = {}
         for name, value in kwargs:
             if name not in {"key", "reverse"}:
@@ -85,10 +87,14 @@ class _EngineBuiltinsPart01:
             else:
                 static_items.append((name, value))
         if static_items:
-            result.append(DictLiteral(tuple((Literal(name), value) for name, value in static_items)))
+            result.append(
+                DictLiteral(tuple((Literal(name), value) for name, value in static_items))
+            )
         return result
 
-    def _dict_update_static_kwargs_source(self, items: Sequence[tuple[str, AbstractValue]]) -> AbstractValue:
+    def _dict_update_static_kwargs_source(
+        self, items: Sequence[tuple[str, AbstractValue]]
+    ) -> AbstractValue:
         value_set = TypeSet.bottom()
         values: list[AbstractValue] = []
         for _, value in items:

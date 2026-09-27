@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 15 个有界实现分片。"""
+"""TypeFlow named call and type-object effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["NamedCallEffects"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -19,8 +19,8 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineBuiltinsPart15:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class NamedCallEffects:
+    """应用 named、external 和 type-object call effects。"""
 
     def _apply_sort_key_callback_effects(
         self,
@@ -47,7 +47,9 @@ class _EngineBuiltinsPart15:
                     stop_iteration_only=stop_iteration_only,
                 )
             return current
-        element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
+        element_type = self._iter_element_storage_type(
+            iterable, self._iter_element_type_set(iterable)
+        )
         item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
         return self._apply_invoke_effects(
             key,
@@ -77,8 +79,14 @@ class _EngineBuiltinsPart15:
             if entries is not None:
                 callback_values = list(entries)
             else:
-                element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
-                callback_values = [self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)]
+                element_type = self._iter_element_storage_type(
+                    iterable, self._iter_element_type_set(iterable)
+                )
+                callback_values = [
+                    self._iter_element_value_from_storage(
+                        iterable, f"{name} key item", element_type
+                    )
+                ]
         else:
             callback_values = candidates
         current = env
@@ -141,7 +149,9 @@ class _EngineBuiltinsPart15:
             )
         builtin_args = self._normalize_builtin_call_kwargs(name, args, kwargs)
         if builtin_args is not None:
-            builtin_exprs = self._normalize_builtin_call_expr_kwargs(name, positional_exprs, kwarg_exprs)
+            builtin_exprs = self._normalize_builtin_call_expr_kwargs(
+                name, positional_exprs, kwarg_exprs
+            )
             if builtin_exprs is not None:
                 return self._apply_call_effects(
                     name,
@@ -179,10 +189,14 @@ class _EngineBuiltinsPart15:
         matched = False
         for function in self.functions[lookup_name]:
             ordered = self._complete_call_args(function.params, args, kwargs, env)
-            ordered_exprs = self._complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
+            ordered_exprs = self._complete_call_exprs(
+                function.params, positional_exprs, kwarg_exprs
+            )
             if ordered is None or ordered_exprs is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+            for narrowed_args in self._function_call_narrowed_candidates(
+                function, ordered, ordered_exprs, env
+            ):
                 specialized = self._specialize_function(function, narrowed_args)
                 self._record_generic_specialization(function, specialized, narrowed_args)
                 if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
@@ -278,7 +292,9 @@ class _EngineBuiltinsPart15:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         try:
-            builtin_args = self._normalize_builtin_method_kwargs(method_name, receiver, args, kwargs)
+            builtin_args = self._normalize_builtin_method_kwargs(
+                method_name, receiver, args, kwargs
+            )
             if builtin_args is not None:
                 builtin = self._infer_builtin_method(method_name, receiver, builtin_args)
                 if builtin is not None:
@@ -290,7 +306,9 @@ class _EngineBuiltinsPart15:
                     )
                     return self._apply_builtin_method_iterable_consumption_effects(
                         method_name,
-                        tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else positional_exprs,
+                        tuple(builtin_arg_exprs)
+                        if builtin_arg_exprs is not None
+                        else positional_exprs,
                         receiver,
                         builtin_args,
                         env,
@@ -308,14 +326,20 @@ class _EngineBuiltinsPart15:
                 for method_owner, methods in self._lookup_method_layers(class_def, method_name):
                     layer_matched = False
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(method, target, method_owner)
+                        method = self._substitute_method_for_receiver_type(
+                            method, target, method_owner
+                        )
                         if self._method_expects_receiver(method):
                             continue
                         ordered = self._complete_call_args(method.params, args, kwargs, env)
-                        ordered_exprs = self._complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
+                        ordered_exprs = self._complete_call_exprs(
+                            method.params, positional_exprs, kwarg_exprs
+                        )
                         if ordered is None or ordered_exprs is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                        for narrowed_args in self._function_call_narrowed_candidates(
+                            method, ordered, ordered_exprs, env
+                        ):
                             specialized = self._specialize_function(method, narrowed_args)
                             self._record_generic_specialization(
                                 method,
@@ -325,10 +349,14 @@ class _EngineBuiltinsPart15:
                             )
                             key = self._method_key(method_owner, specialized, narrowed_args)
                             summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                            if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                                specialized
+                            ):
                                 continue
                             if summary is None:
-                                self._solve_static_method_summary(method_owner, specialized, narrowed_args)
+                                self._solve_static_method_summary(
+                                    method_owner, specialized, narrowed_args
+                                )
                                 summary = self._summaries.get(key)
                             if summary is None:
                                 continue

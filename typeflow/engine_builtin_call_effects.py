@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 14 个有界实现分片。"""
+"""TypeFlow builtin call effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BuiltinCallEffects"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -15,8 +15,8 @@ from typeflow.model import (
 )
 
 
-class _EngineBuiltinsPart14:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BuiltinCallEffects:
+    """应用普通和 builtin call 的 ownership/effect 变化。"""
 
     def _apply_call_effects(
         self,
@@ -65,7 +65,9 @@ class _EngineBuiltinsPart14:
             ordered_exprs = self._complete_call_exprs(function.params, arg_exprs, ())
             if ordered is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+            for narrowed_args in self._function_call_narrowed_candidates(
+                function, ordered, ordered_exprs, env
+            ):
                 specialized = self._specialize_function(function, narrowed_args)
                 self._record_generic_specialization(function, specialized, narrowed_args)
                 if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
@@ -113,7 +115,7 @@ class _EngineBuiltinsPart14:
                     args[0],
                     env,
                     stop_iteration_only=stop_iteration_only,
-            )
+                )
             return env
         if name == "print":
             return self._apply_print_call_effects(
@@ -170,12 +172,18 @@ class _EngineBuiltinsPart14:
                             ),
                             max_members=self.max_variant_members,
                         )
-                    current = self._apply_iterable_consumption_effects(arg_exprs[0], iterable_value, current)
+                    current = self._apply_iterable_consumption_effects(
+                        arg_exprs[0], iterable_value, current
+                    )
                 else:
-                    current = self._apply_iterable_consumption_effects(arg_exprs[0], iterable_value, current)
+                    current = self._apply_iterable_consumption_effects(
+                        arg_exprs[0], iterable_value, current
+                    )
             if stop_iteration_only:
                 iterable_value = self._read_ref_like_value(iterable, current)
-                if self._sort_key_callback_may_raise_stop_iteration("sorted", key, iterable_value, current):
+                if self._sort_key_callback_may_raise_stop_iteration(
+                    "sorted", key, iterable_value, current
+                ):
                     branch = branch.join(
                         self._apply_sort_key_callback_effects(
                             "sorted",
@@ -255,10 +263,12 @@ class _EngineBuiltinsPart14:
                     if index >= len(args):
                         continue
                     iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                    stopped, current = self._apply_iterable_consumption_stop_prefix_and_normal_effects(
-                        iterable_expr,
-                        self._read_ref_like_value(args[index], current),
-                        current,
+                    stopped, current = (
+                        self._apply_iterable_consumption_stop_prefix_and_normal_effects(
+                            iterable_expr,
+                            self._read_ref_like_value(args[index], current),
+                            current,
+                        )
                     )
                     branch = branch.join(stopped, max_members=self.max_variant_members)
                 return branch if branch.reachable else env
@@ -296,7 +306,9 @@ class _EngineBuiltinsPart14:
         if stop_iteration_only:
             stopped = TypeEnv.unreachable()
             current = env
-            for index, (arg_expr, arg) in enumerate(zip(ordinary_exprs, ordinary_args, strict=True)):
+            for index, (arg_expr, arg) in enumerate(
+                zip(ordinary_exprs, ordinary_args, strict=True)
+            ):
                 if self._dunder_backed_builtin_value_may_raise_stop_iteration("str", arg, current):
                     stopped = stopped.join(
                         self._apply_dunder_backed_builtin_call_effects(

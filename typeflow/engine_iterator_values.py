@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 12 个有界实现分片。"""
+"""TypeFlow static iterator value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["IteratorValues"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -15,14 +15,21 @@ from typeflow.domain import (
 )
 
 
-class _EngineBuiltinsPart12:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class IteratorValues:
+    """物化 enumerate/zip/iter prefix entries 和 lazy iterator facts。"""
 
     def _static_enumerate_iter_const(self, value: AbstractValue, start: AbstractValue) -> object:
-        static_start = start.const_value if isinstance(start.const_value, int) and not isinstance(start.const_value, bool) else None
+        static_start = (
+            start.const_value
+            if isinstance(start.const_value, int) and not isinstance(start.const_value, bool)
+            else None
+        )
         entries = self._static_iterable_entries(value)
         if entries is not None:
-            enumerated = tuple(self._static_enumerate_entry(index, entry, static_start) for index, entry in enumerate(entries))
+            enumerated = tuple(
+                self._static_enumerate_entry(index, entry, static_start)
+                for index, entry in enumerate(entries)
+            )
             return ("iter_static", enumerated)
         prefix_entries = self._static_iterable_prefix_entries(value)
         if prefix_entries is not None:
@@ -102,7 +109,9 @@ class _EngineBuiltinsPart12:
             known_lengths = [length for length in lengths if length is not None]
             if known_lengths and min(known_lengths) <= min_prefix:
                 return ("iter_static", self._static_zip_entries(prefix_sets, min(known_lengths)))
-            tail_local_refs, tail_object_ids = self._static_zip_tail_child_facts(values, prefix_sets, min_prefix, env)
+            tail_local_refs, tail_object_ids = self._static_zip_tail_child_facts(
+                values, prefix_sets, min_prefix, env
+            )
             return self._iter_prefix_const(
                 self._static_zip_entries(prefix_sets, min_prefix),
                 tail_local_ref_targets=tail_local_refs,
@@ -140,7 +149,9 @@ class _EngineBuiltinsPart12:
         if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
             tag, entries = const_value[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return self._values_local_ref_targets(entries, env), self._values_contained_object_ids(entries, env)
+                return self._values_local_ref_targets(
+                    entries, env
+                ), self._values_contained_object_ids(entries, env)
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 tail_facts = self._iter_prefix_tail_child_facts_from_const(const_value)
                 if tail_facts is not None:
@@ -151,7 +162,11 @@ class _EngineBuiltinsPart12:
                     )
                 return (
                     self._values_local_ref_targets(entries, env)
-                    | frozenset(target for value in values for target in self._iter_element_local_ref_targets(value)),
+                    | frozenset(
+                        target
+                        for value in values
+                        for target in self._iter_element_local_ref_targets(value)
+                    ),
                     self._values_contained_object_ids(entries, env)
                     | frozenset(
                         object_id
@@ -160,7 +175,9 @@ class _EngineBuiltinsPart12:
                     ),
                 )
         return (
-            frozenset(target for value in values for target in self._iter_element_local_ref_targets(value)),
+            frozenset(
+                target for value in values for target in self._iter_element_local_ref_targets(value)
+            ),
             frozenset(
                 object_id
                 for value in values
@@ -177,7 +194,9 @@ class _EngineBuiltinsPart12:
         zipped_entries = tuple(
             AbstractValue.of_type(
                 f"tuple[{', '.join(entry.type_set.to_storage_type() for entry in group)}]",
-                local_ref_targets=frozenset(target for entry in group for target in entry.local_ref_targets),
+                local_ref_targets=frozenset(
+                    target for entry in group for target in entry.local_ref_targets
+                ),
                 contained_object_ids=self._values_contained_object_ids(group),
                 const_value=self._tuple_const_from_values(group),
                 origin="zip item",
@@ -186,7 +205,9 @@ class _EngineBuiltinsPart12:
         )
         return zipped_entries
 
-    def _zip_lazy_iterator_effects(self, values: list[AbstractValue]) -> tuple[LazyIteratorEffect, ...]:
+    def _zip_lazy_iterator_effects(
+        self, values: list[AbstractValue]
+    ) -> tuple[LazyIteratorEffect, ...]:
         if not values:
             return ()
         lengths = [self._static_iterable_len(value) for value in values]
@@ -200,7 +221,9 @@ class _EngineBuiltinsPart12:
             prefix = self._static_iterable_prefix_entries(value)
             if prefix is None or len(prefix) < output_len:
                 return ()
-        first_stop_index = next(index for index, length in enumerate(lengths) if length == output_len)
+        first_stop_index = next(
+            index for index, length in enumerate(lengths) if length == output_len
+        )
         effects: list[LazyIteratorEffect] = []
         for index, value in enumerate(values):
             effects.extend(
@@ -260,7 +283,11 @@ class _EngineBuiltinsPart12:
                 continue
             if include_next_batch_as_stop:
                 pending_arg_groups = effect.pending_arg_groups
-            limited.append(replace(effect, pending_arg_groups=pending_arg_groups, stop_arg_groups=stop_arg_groups))
+            limited.append(
+                replace(
+                    effect, pending_arg_groups=pending_arg_groups, stop_arg_groups=stop_arg_groups
+                )
+            )
         return tuple(limited)
 
     def _static_iter_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
@@ -290,7 +317,10 @@ class _EngineBuiltinsPart12:
         tail_local_ref_targets: frozenset[str] = frozenset(),
         tail_contained_object_ids: frozenset[str] = frozenset(),
         tail_child_facts_known: bool = False,
-    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+    ) -> (
+        tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
+    ):
         prefix = tuple(entries)
         if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
             return ("iter_prefix", prefix, tail_local_ref_targets, tail_contained_object_ids)
@@ -311,7 +341,9 @@ class _EngineBuiltinsPart12:
         marker, entries, local_ref_targets, contained_object_ids = const_value
         if marker != "iter_prefix" or not isinstance(entries, tuple):
             return None
-        if not isinstance(local_ref_targets, frozenset) or not isinstance(contained_object_ids, frozenset):
+        if not isinstance(local_ref_targets, frozenset) or not isinstance(
+            contained_object_ids, frozenset
+        ):
             return None
         return local_ref_targets, contained_object_ids
 
@@ -339,11 +371,16 @@ class _EngineBuiltinsPart12:
                 tail_child_facts_known=True,
             ),
             local_ref_targets=self._values_local_ref_targets(prefix) | tail_local_ref_targets,
-            contained_object_ids=self._values_contained_object_ids(prefix) | tail_contained_object_ids,
-            lazy_iterator_effects=iterator.lazy_iterator_effects if lazy_iterator_effects is None else lazy_iterator_effects,
+            contained_object_ids=self._values_contained_object_ids(prefix)
+            | tail_contained_object_ids,
+            lazy_iterator_effects=iterator.lazy_iterator_effects
+            if lazy_iterator_effects is None
+            else lazy_iterator_effects,
         )
 
-    def _static_iterable_prefix_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_iterable_prefix_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_iterable_entries(value)
         if entries is not None:
             return entries
@@ -356,4 +393,6 @@ class _EngineBuiltinsPart12:
         self,
         value: AbstractValue,
     ) -> tuple[frozenset[str], frozenset[str]] | None:
-        return self._static_iter_prefix_tail_child_facts(value) or self._static_list_prefix_tail_child_facts(value)
+        return self._static_iter_prefix_tail_child_facts(
+            value
+        ) or self._static_list_prefix_tail_child_facts(value)

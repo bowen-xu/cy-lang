@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 7 个有界实现分片。"""
+"""TypeFlow map and filter builtin responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["MapFilter"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -15,8 +15,8 @@ from typeflow.model import Expr
 from typeflow.types import type_members_from_storage_type
 
 
-class _EngineBuiltinsPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class MapFilter:
+    """推导 map/filter 的 lazy iterator、entries 和 child facts。"""
 
     def _infer_map_call(
         self,
@@ -30,7 +30,9 @@ class _EngineBuiltinsPart07:
             raise TypeFlowError("map(...) expects callable and at least 1 iterable")
         callback = args[0]
         iterables = args[1:]
-        item_args = [self._iter_element_value_from_storage(value, "map item") for value in iterables]
+        item_args = [
+            self._iter_element_value_from_storage(value, "map item") for value in iterables
+        ]
         self._check_higher_order_callable_accepts_all("map", callback, item_args, env)
         item = self._infer_invoke_with_values(
             callback,
@@ -73,7 +75,9 @@ class _EngineBuiltinsPart07:
         if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
             tag, entries = const_value[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return self._values_local_ref_targets(entries, env), self._values_contained_object_ids(entries, env)
+                return self._values_local_ref_targets(
+                    entries, env
+                ), self._values_contained_object_ids(entries, env)
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 tail_facts = self._iter_prefix_tail_child_facts_from_const(const_value)
                 if tail_facts is not None:
@@ -83,10 +87,14 @@ class _EngineBuiltinsPart07:
                         self._values_contained_object_ids(entries, env) | tail_object_ids,
                     )
                 return (
-                    self._values_local_ref_targets(entries, env) | env.value_local_ref_targets(dynamic_item),
-                    self._values_contained_object_ids(entries, env) | env.value_contained_object_ids(dynamic_item),
+                    self._values_local_ref_targets(entries, env)
+                    | env.value_local_ref_targets(dynamic_item),
+                    self._values_contained_object_ids(entries, env)
+                    | env.value_contained_object_ids(dynamic_item),
                 )
-        return env.value_local_ref_targets(dynamic_item), env.value_contained_object_ids(dynamic_item)
+        return env.value_local_ref_targets(dynamic_item), env.value_contained_object_ids(
+            dynamic_item
+        )
 
     def _static_map_iter_const(
         self,
@@ -125,8 +133,14 @@ class _EngineBuiltinsPart07:
                     return ("iter_len", min(lengths))
                 return UNKNOWN_CONST
             known_lengths = [length for length in lengths if length is not None]
-            limit = min(known_lengths) if known_lengths and min(known_lengths) <= min_prefix else min_prefix
-            mapped = self._static_map_entries(callback, prefix_sets, env, call_site=call_site, limit=limit)
+            limit = (
+                min(known_lengths)
+                if known_lengths and min(known_lengths) <= min_prefix
+                else min_prefix
+            )
+            mapped = self._static_map_entries(
+                callback, prefix_sets, env, call_site=call_site, limit=limit
+            )
             if known_lengths and min(known_lengths) <= min_prefix:
                 return ("iter_static", mapped)
             tail_local_refs, tail_object_ids = self._static_map_tail_child_facts(
@@ -143,7 +157,10 @@ class _EngineBuiltinsPart07:
                 tail_contained_object_ids=tail_object_ids,
                 tail_child_facts_known=True,
             )
-        return ("iter_static", self._static_map_entries(callback, entry_sets, env, call_site=call_site, limit=None))
+        return (
+            "iter_static",
+            self._static_map_entries(callback, entry_sets, env, call_site=call_site, limit=None),
+        )
 
     def _static_map_tail_child_facts(
         self,
@@ -203,7 +220,9 @@ class _EngineBuiltinsPart07:
             mapped.append(item.with_type_set(item.type_set, origin="map item"))
         return tuple(mapped)
 
-    def _static_lazy_map_arg_groups(self, iterables: list[AbstractValue]) -> tuple[tuple[AbstractValue, ...], ...]:
+    def _static_lazy_map_arg_groups(
+        self, iterables: list[AbstractValue]
+    ) -> tuple[tuple[AbstractValue, ...], ...]:
         entry_sets: list[tuple[AbstractValue, ...]] = []
         for value in iterables:
             entries = self._static_iterable_entries(value)
@@ -245,13 +264,17 @@ class _EngineBuiltinsPart07:
             if self._filter_predicate_is_none(predicate)
             else self._static_lazy_filter_arg_groups(iterable)
         )
-        filter_arg_group_batches, filter_pending_arg_groups, filter_stop_arg_groups = self._static_lazy_filter_arg_group_batches(
-            predicate,
-            iterable,
-            env,
-            call_site=call_site,
+        filter_arg_group_batches, filter_pending_arg_groups, filter_stop_arg_groups = (
+            self._static_lazy_filter_arg_group_batches(
+                predicate,
+                iterable,
+                env,
+                call_site=call_site,
+            )
         )
-        local_ref_targets, contained_object_ids = self._filter_result_child_facts(iterable, const_value, env)
+        local_ref_targets, contained_object_ids = self._filter_result_child_facts(
+            iterable, const_value, env
+        )
         return AbstractValue.of_type(
             f"iter[{element_type}]",
             local_ref_targets=local_ref_targets,
@@ -282,7 +305,9 @@ class _EngineBuiltinsPart07:
         if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
             tag, entries = const_value[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return self._values_local_ref_targets(entries, env), self._values_contained_object_ids(entries, env)
+                return self._values_local_ref_targets(
+                    entries, env
+                ), self._values_contained_object_ids(entries, env)
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 tail_facts = self._iter_prefix_tail_child_facts_from_const(const_value)
                 if tail_facts is None:
@@ -297,9 +322,13 @@ class _EngineBuiltinsPart07:
                     self._values_local_ref_targets(entries, env) | tail_local_refs,
                     self._values_contained_object_ids(entries, env) | tail_object_ids,
                 )
-        return self._iter_element_local_ref_targets(iterable), self._iter_element_contained_object_ids(iterable)
+        return self._iter_element_local_ref_targets(
+            iterable
+        ), self._iter_element_contained_object_ids(iterable)
 
-    def _static_lazy_filter_arg_groups(self, iterable: AbstractValue) -> tuple[tuple[AbstractValue, ...], ...]:
+    def _static_lazy_filter_arg_groups(
+        self, iterable: AbstractValue
+    ) -> tuple[tuple[AbstractValue, ...], ...]:
         entries = self._static_iterable_entries(iterable)
         if entries is None:
             entries = self._static_iterable_prefix_entries(iterable)
@@ -339,7 +368,11 @@ class _EngineBuiltinsPart07:
                 if truth:
                     batches.append(tuple(current))
                     current = []
-            return tuple(batches), () if exact_entries else tuple(current), tuple(current) if exact_entries else ()
+            return (
+                tuple(batches),
+                () if exact_entries else tuple(current),
+                tuple(current) if exact_entries else (),
+            )
         batches: list[tuple[tuple[AbstractValue, ...], ...]] = []
         current: list[tuple[AbstractValue, ...]] = []
         for index, entry in enumerate(entries):
@@ -357,4 +390,8 @@ class _EngineBuiltinsPart07:
             if result.const_value:
                 batches.append(tuple(current))
                 current = []
-        return tuple(batches), () if exact_entries else tuple(current), tuple(current) if exact_entries else ()
+        return (
+            tuple(batches),
+            () if exact_entries else tuple(current),
+            tuple(current) if exact_entries else (),
+        )

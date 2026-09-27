@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 4 个有界实现分片。"""
+"""TypeFlow allocation, slice, iterable, and named-call responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["AllocationCalls"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -28,15 +28,19 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class AllocationCalls:
+    """处理 alloc/dealloc/slice、iterator 和 named builtin calls。"""
 
-    def _infer_alloc_call(self, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue:
+    def _infer_alloc_call(
+        self, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None
+    ) -> AbstractValue:
         if len(args) != 2:
             raise TypeFlowError("alloc(...) expects type object and count")
         type_arg, count = args
         if not self._type_set_assignable_to(count.type_set, "int64"):
-            raise TypeFlowError(f"alloc(...) expects int64 count, got {count.type_set.to_storage_type()}")
+            raise TypeFlowError(
+                f"alloc(...) expects int64 count, got {count.type_set.to_storage_type()}"
+            )
         if type_arg.type_set.is_top:
             return AbstractValue.unknown(origin="alloc")
         result = AbstractValue.bottom()
@@ -51,11 +55,15 @@ class _EngineBuiltinsPart04:
                 object_id = self._alloc_object_id(site_key, env.allocation_generation(site_key))
                 object_ids = (object_id,)
             result = result.join(
-                AbstractValue.of_type(f"ref[{member.args[0]}]", object_ids=object_ids, origin="alloc"),
+                AbstractValue.of_type(
+                    f"ref[{member.args[0]}]", object_ids=object_ids, origin="alloc"
+                ),
                 max_members=self.max_variant_members,
             )
         if invalid:
-            raise TypeFlowError(f"alloc(...) expects type object, got {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"alloc(...) expects type object, got {', '.join(str(item) for item in sorted(invalid))}"
+            )
         return result
 
     def _advance_alloc_generations_for_call(
@@ -106,13 +114,12 @@ class _EngineBuiltinsPart04:
         invalid = [
             member
             for member in value.type_set.members
-            if not (
-                (member.kind == TypeKind.REF and member.args)
-                or member.kind == TypeKind.UREF
-            )
+            if not ((member.kind == TypeKind.REF and member.args) or member.kind == TypeKind.UREF)
         ]
         if invalid:
-            raise TypeFlowError(f"dealloc(...) expects ref or uref, got {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"dealloc(...) expects ref or uref, got {', '.join(str(item) for item in sorted(invalid))}"
+            )
         return AbstractValue.of_type("NoneType", origin="dealloc")
 
     def _infer_slice_call(self, args: list[AbstractValue]) -> AbstractValue:
@@ -138,7 +145,9 @@ class _EngineBuiltinsPart04:
             return
         allowed = TypeSet.of("int64", "NoneType")
         if not arg.type_set.is_subset_of(allowed):
-            raise TypeFlowError(f"{context} expects int64 or NoneType, got {arg.type_set.to_storage_type()}")
+            raise TypeFlowError(
+                f"{context} expects int64 or NoneType, got {arg.type_set.to_storage_type()}"
+            )
 
     def _slice_call_const_expr(self, arg: AbstractValue) -> Expr | None | object:
         if isinstance(arg.const_value, int):
@@ -154,7 +163,9 @@ class _EngineBuiltinsPart04:
     ) -> frozenset[str]:
         if not receiver.local_ref_targets:
             return frozenset()
-        if any(self._type_may_carry_local_ref_target(element_type) for element_type in element_types):
+        if any(
+            self._type_may_carry_local_ref_target(element_type) for element_type in element_types
+        ):
             return receiver.local_ref_targets
         return frozenset()
 
@@ -166,7 +177,9 @@ class _EngineBuiltinsPart04:
         contained = receiver.object_ids | receiver.contained_object_ids
         if not contained:
             return frozenset()
-        if any(self._type_may_carry_local_ref_target(element_type) for element_type in element_types):
+        if any(
+            self._type_may_carry_local_ref_target(element_type) for element_type in element_types
+        ):
             return contained
         return frozenset()
 
@@ -189,18 +202,23 @@ class _EngineBuiltinsPart04:
         if self._is_ref_like_type(typ):
             inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
             return all(self._is_builtin_iterable_type(inner) for inner in inner_types.members)
-        return typ == parse_type("str") or typ == parse_type("range") or typ.kind in {
-            TypeKind.LIST,
-            TypeKind.ILIST,
-            TypeKind.SET,
-            TypeKind.ARRAY,
-            TypeKind.ITER,
-            TypeKind.DICT_KEYS,
-            TypeKind.DICT_VALUES,
-            TypeKind.DICT_ITEMS,
-            TypeKind.DICT,
-            TypeKind.TUPLE,
-        }
+        return (
+            typ == parse_type("str")
+            or typ == parse_type("range")
+            or typ.kind
+            in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.ITER,
+                TypeKind.DICT_KEYS,
+                TypeKind.DICT_VALUES,
+                TypeKind.DICT_ITEMS,
+                TypeKind.DICT,
+                TypeKind.TUPLE,
+            }
+        )
 
     def _infer_call_named(
         self,
@@ -215,7 +233,9 @@ class _EngineBuiltinsPart04:
         lookup_name = self._resolve_function_lookup(name)
         if lookup_name is not None:
             self._check_function_visible(lookup_name)
-            return self._infer_user_call_named(lookup_name, args, kwargs, env, positional_exprs, kwarg_exprs, call_site=call_site)
+            return self._infer_user_call_named(
+                lookup_name, args, kwargs, env, positional_exprs, kwarg_exprs, call_site=call_site
+            )
         type_object = self._type_object_call_target(name, env)
         if type_object is not None:
             return self._infer_type_object_call_named(
@@ -254,7 +274,9 @@ class _EngineBuiltinsPart04:
                     raise TypeFlowError("hasattr(...) expects value and attribute name")
                 attr_name = args[1].const_value
                 if not isinstance(attr_name, str):
-                    raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+                    raise TypeFlowError(
+                        "hasattr(...) expects a statically known string attribute name"
+                    )
                 return self._has_attr_value(args[0], attr_name)
             if name == "isinstance":
                 return self._infer_isinstance_call(args, env)
@@ -267,11 +289,17 @@ class _EngineBuiltinsPart04:
             if name in {"repr", "ascii"}:
                 return self._infer_repr_call(name, args)
             if name == "len" and len(args) == 1:
-                return self._infer_call(name, [self._read_ref_like_value(args[0], env)], env, call_site=call_site)
+                return self._infer_call(
+                    name, [self._read_ref_like_value(args[0], env)], env, call_site=call_site
+                )
             if name == "map":
-                return self._infer_map_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+                return self._infer_map_call(
+                    args, env, arg_exprs=positional_exprs, call_site=call_site
+                )
             if name == "filter":
-                return self._infer_filter_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+                return self._infer_filter_call(
+                    args, env, arg_exprs=positional_exprs, call_site=call_site
+                )
             return self._infer_call(name, args, env, call_site=call_site)
         if self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin=f"external call {name}")
@@ -292,7 +320,21 @@ class _EngineBuiltinsPart04:
             return ("ptr",), 1
         if name == "sorted":
             return ("obj", "key", "reverse"), 1
-        if name in {"type", "callable", "hash", "len", "iter", "reversed", "all", "any", "abs", "ord", "chr", "repr", "ascii"}:
+        if name in {
+            "type",
+            "callable",
+            "hash",
+            "len",
+            "iter",
+            "reversed",
+            "all",
+            "any",
+            "abs",
+            "ord",
+            "chr",
+            "repr",
+            "ascii",
+        }:
             return ("obj",), 1
         if name == "hasattr":
             return ("obj", "name"), 2
@@ -345,7 +387,9 @@ class _EngineBuiltinsPart04:
             return None
         names, required_count = signature
         kwargs = self._normalize_builtin_call_keyword_aliases(name, kwargs)
-        return self._normalize_keyword_argument_layout(name, names, required_count, positional, kwargs)
+        return self._normalize_keyword_argument_layout(
+            name, names, required_count, positional, kwargs
+        )
 
     def _normalize_builtin_call_expr_kwargs(
         self,
@@ -372,4 +416,6 @@ class _EngineBuiltinsPart04:
             return None
         names, required_count = signature
         kwargs = self._normalize_builtin_call_keyword_aliases(name, kwargs)
-        return self._normalize_keyword_argument_layout(name, names, required_count, list(positional), kwargs)
+        return self._normalize_keyword_argument_layout(
+            name, names, required_count, list(positional), kwargs
+        )

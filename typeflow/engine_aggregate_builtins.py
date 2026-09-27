@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 8 个有界实现分片。"""
+"""TypeFlow aggregate builtin result responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["AggregateBuiltins"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -32,8 +32,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class AggregateBuiltins:
+    """推导 filter/abs/round/min-max 等 aggregate builtin 结果。"""
 
     def _lazy_iterator_effect(
         self,
@@ -111,11 +111,13 @@ class _EngineBuiltinsPart08:
                 if truth is None:
                     if exact_entries:
                         return UNKNOWN_CONST
-                    tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
-                        iterable,
-                        entries,
-                        index,
-                        env,
+                    tail_local_refs, tail_object_ids = (
+                        self._static_iterable_child_facts_after_prefix(
+                            iterable,
+                            entries,
+                            index,
+                            env,
+                        )
                     )
                     return self._iter_prefix_const(
                         filtered,
@@ -135,11 +137,13 @@ class _EngineBuiltinsPart08:
                 if not isinstance(result.const_value, bool):
                     if exact_entries:
                         return UNKNOWN_CONST
-                    tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
-                        iterable,
-                        entries,
-                        index,
-                        env,
+                    tail_local_refs, tail_object_ids = (
+                        self._static_iterable_child_facts_after_prefix(
+                            iterable,
+                            entries,
+                            index,
+                            env,
+                        )
                     )
                     return self._iter_prefix_const(
                         filtered,
@@ -199,7 +203,9 @@ class _EngineBuiltinsPart08:
         for member in value.type_set.members:
             for operand_type in self._binop_candidate_types(member):
                 if self._primitive_is_numeric(operand_type):
-                    const_value = self._static_unary_const("abs", value, operand_type, str(operand_type))
+                    const_value = self._static_unary_const(
+                        "abs", value, operand_type, str(operand_type)
+                    )
                     result = result.join(
                         AbstractValue.of_type(operand_type, const_value=const_value, origin="abs"),
                         max_members=self.max_variant_members,
@@ -211,7 +217,9 @@ class _EngineBuiltinsPart08:
                 else:
                     result = result.join(overloaded, max_members=self.max_variant_members)
         if invalid:
-            raise TypeFlowError(f"abs(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"abs(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _infer_round_call(self, args: list[AbstractValue]) -> AbstractValue:
@@ -220,7 +228,9 @@ class _EngineBuiltinsPart08:
         value = args[0]
         ndigits = args[1] if len(args) == 2 else None
         if ndigits is not None and not self._type_set_assignable_to(ndigits.type_set, "int64"):
-            raise TypeFlowError(f"round(...) ndigits expects int64, got {ndigits.type_set.to_storage_type()}")
+            raise TypeFlowError(
+                f"round(...) ndigits expects int64, got {ndigits.type_set.to_storage_type()}"
+            )
         if value.type_set.is_top:
             return AbstractValue.unknown(origin="round")
         if value.type_set.is_bottom:
@@ -241,7 +251,9 @@ class _EngineBuiltinsPart08:
                 max_members=self.max_variant_members,
             )
         if invalid:
-            raise TypeFlowError(f"round(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"round(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _round_result_type(self, value_type: TypeKey, *, has_ndigits: bool) -> str:
@@ -264,14 +276,22 @@ class _EngineBuiltinsPart08:
         if ndigits is not None and not self._is_static_int_const(ndigits.const_value):
             return UNKNOWN_CONST
         try:
-            rounded = round(value.const_value) if ndigits is None else round(value.const_value, ndigits.const_value)
+            rounded = (
+                round(value.const_value)
+                if ndigits is None
+                else round(value.const_value, ndigits.const_value)
+            )
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
         result_key = parse_type(result_type)
         if result_key in _INTEGER_PRIMITIVES:
             return rounded if self._const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
         if result_key in _FLOAT_PRIMITIVES:
-            return float(rounded) if self._const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
+            return (
+                float(rounded)
+                if self._const_value_fits_type(rounded, result_key)
+                else UNKNOWN_CONST
+            )
         return UNKNOWN_CONST
 
     def _infer_min_max_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
@@ -305,7 +325,9 @@ class _EngineBuiltinsPart08:
                             )
                             for index, candidate in enumerate(prefix_entries)
                         )
-                        self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+                        self._check_higher_order_callable_accepts_all(
+                            f"{name} key", key, [item], TypeEnv()
+                        )
                         key_value = self._infer_invoke_with_values(
                             key,
                             [item],
@@ -313,11 +335,15 @@ class _EngineBuiltinsPart08:
                             TypeEnv(),
                             call_site=f"{name}:key",
                         )
-                        self._check_orderable_candidates(f"{name} key", (*prefix_key_values, key_value))
+                        self._check_orderable_candidates(
+                            f"{name} key", (*prefix_key_values, key_value)
+                        )
                     else:
                         self._check_orderable_candidates(name, (*prefix_entries, item))
                     tail_result = item.with_type_set(item.type_set, origin=name)
-                return self._static_min_max_value(name, prefix_entries, key=key, env=TypeEnv()).join(
+                return self._static_min_max_value(
+                    name, prefix_entries, key=key, env=TypeEnv()
+                ).join(
                     tail_result,
                     max_members=self.max_variant_members,
                 )
@@ -343,7 +369,10 @@ class _EngineBuiltinsPart08:
                 self._check_orderable_candidates(name, (item,))
             result = item.with_type_set(item.type_set, origin=name)
             if default is not None and length is None:
-                result = result.join(default.with_type_set(default.type_set, origin=f"{name} default"), max_members=self.max_variant_members)
+                result = result.join(
+                    default.with_type_set(default.type_set, origin=f"{name} default"),
+                    max_members=self.max_variant_members,
+                )
             return result
         return self._static_min_max_value(name, tuple(candidates), key=key, env=TypeEnv())
 

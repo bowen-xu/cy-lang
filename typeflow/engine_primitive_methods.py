@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 3 个有界实现分片。"""
+"""TypeFlow primitive and dict type-object method responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["PrimitiveMethods"]
 
 from dataclasses import replace
 
@@ -34,8 +34,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class PrimitiveMethods:
+    """推导 primitive operator、dict type-object 和 generic calls。"""
 
     def _infer_primitive_operator_method(
         self,
@@ -49,7 +49,10 @@ class _EngineBuiltinsPart03:
             return None
         unary_op = _operator_method_unary_op(name)
         if unary_op is not None:
-            if not all(self._primitive_supports_unary_operator(member, unary_op) for member in receiver.type_set.members):
+            if not all(
+                self._primitive_supports_unary_operator(member, unary_op)
+                for member in receiver.type_set.members
+            ):
                 return None
             if args:
                 raise TypeFlowError(f"{name} expects 0 arguments")
@@ -58,14 +61,20 @@ class _EngineBuiltinsPart03:
             return self._infer_unaryop(unary_op, receiver)
         binary_op = _operator_method_binary_op(name)
         if binary_op is not None:
-            if not all(self._primitive_supports_binary_operator(member, binary_op) for member in receiver.type_set.members):
+            if not all(
+                self._primitive_supports_binary_operator(member, binary_op)
+                for member in receiver.type_set.members
+            ):
                 return None
             if len(args) != 1:
                 raise TypeFlowError(f"{name} expects 1 argument")
             return self._infer_binop(binary_op, receiver, args[0])
         reflected_binary_op = _operator_method_reflected_binary_op(name)
         if reflected_binary_op is not None:
-            if not all(self._primitive_supports_binary_operator(member, reflected_binary_op) for member in receiver.type_set.members):
+            if not all(
+                self._primitive_supports_binary_operator(member, reflected_binary_op)
+                for member in receiver.type_set.members
+            ):
                 return None
             if len(args) != 1:
                 raise TypeFlowError(f"{name} expects 1 argument")
@@ -80,7 +89,9 @@ class _EngineBuiltinsPart03:
         if binary_op is not None:
             return self._primitive_supports_binary_operator(typ, binary_op)
         reflected_binary_op = _operator_method_reflected_binary_op(name)
-        return reflected_binary_op is not None and self._primitive_supports_binary_operator(typ, reflected_binary_op)
+        return reflected_binary_op is not None and self._primitive_supports_binary_operator(
+            typ, reflected_binary_op
+        )
 
     def _primitive_supports_unary_operator(self, typ: TypeKey, op: str) -> bool:
         if op == "+":
@@ -112,22 +123,34 @@ class _EngineBuiltinsPart03:
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.fromkeys expects 1 or 2 arguments")
         keys = args[0]
-        default = args[1] if len(args) == 2 else AbstractValue.of_type("NoneType", const_value=None, origin="dict.fromkeys default")
+        default = (
+            args[1]
+            if len(args) == 2
+            else AbstractValue.of_type("NoneType", const_value=None, origin="dict.fromkeys default")
+        )
         key_set = self._iter_element_type_set(keys)
         key_storage_type = self._iter_element_storage_type(keys, key_set)
-        self._check_hashable_type_set(TypeSet.from_iterable(type_members_from_storage_type(key_storage_type)), "dict key")
+        self._check_hashable_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(key_storage_type)), "dict key"
+        )
         value_type = default.type_set.to_storage_type()
         result = AbstractValue.of_type(
             f"dict[{key_storage_type}, {value_type}]",
-            object_ids=(self._container_site_id(call_expr, "dict"),) if call_expr is not None else (),
+            object_ids=(self._container_site_id(call_expr, "dict"),)
+            if call_expr is not None
+            else (),
             local_ref_targets=keys.local_ref_targets | default.local_ref_targets,
-            contained_object_ids=keys.contained_object_ids | default.object_ids | default.contained_object_ids,
+            contained_object_ids=keys.contained_object_ids
+            | default.object_ids
+            | default.contained_object_ids,
             origin="dict.fromkeys",
         )
         entries = self._static_dict_fromkeys_entries(keys, default)
         if entries is None:
             return result
-        local_ref_targets, contained_object_ids = self._dict_fromkeys_result_child_facts(keys, default, entries)
+        local_ref_targets, contained_object_ids = self._dict_fromkeys_result_child_facts(
+            keys, default, entries
+        )
         return replace(
             result,
             const_value=entries,
@@ -151,7 +174,9 @@ class _EngineBuiltinsPart03:
         return name == "fromkeys" and self._is_dict_type_object_target(target)
 
     def _is_dict_type_object_target(self, target: TypeKey) -> bool:
-        return target.kind == TypeKind.DICT or (target.kind == TypeKind.CLASS and target.name == "dict" and not target.args)
+        return target.kind == TypeKind.DICT or (
+            target.kind == TypeKind.CLASS and target.name == "dict" and not target.args
+        )
 
     def _dict_fromkeys_result_child_facts(
         self,
@@ -163,7 +188,9 @@ class _EngineBuiltinsPart03:
             return frozenset(), frozenset()
         values = tuple(value for _, value in entries)
         return (
-            keys.local_ref_targets | default.local_ref_targets | self._values_local_ref_targets(values),
+            keys.local_ref_targets
+            | default.local_ref_targets
+            | self._values_local_ref_targets(values),
             keys.contained_object_ids
             | default.object_ids
             | default.contained_object_ids
@@ -217,7 +244,9 @@ class _EngineBuiltinsPart03:
         entries.append((_dynamic_dict_key_marker(key_value), value))
         return _normalize_static_dict_entries(tuple(entries))
 
-    def _infer_call(self, name: str, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue:
+    def _infer_call(
+        self, name: str, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None
+    ) -> AbstractValue:
         primitive_constructor = self._direct_primitive_constructor_type(name)
         if primitive_constructor is not None:
             return self._infer_direct_primitive_constructor_call(primitive_constructor, args)
@@ -242,7 +271,9 @@ class _EngineBuiltinsPart03:
             element_set = self._iter_element_type_set(args[0])
             item_type = self._iter_element_storage_type(args[0], element_set)
             const_value = self._static_iter_const(args[0])
-            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(args[0], const_value)
+            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
+                args[0], const_value
+            )
             return AbstractValue.of_type(
                 f"iter[{item_type}]",
                 local_ref_targets=local_ref_targets,
@@ -254,13 +285,21 @@ class _EngineBuiltinsPart03:
         if name == "enumerate":
             if len(args) not in {1, 2}:
                 raise TypeFlowError("enumerate(...) expects 1 or 2 arguments")
-            start = args[1] if len(args) == 2 else AbstractValue.of_type("int64", const_value=0, origin="enumerate default start")
+            start = (
+                args[1]
+                if len(args) == 2
+                else AbstractValue.of_type("int64", const_value=0, origin="enumerate default start")
+            )
             if not self._type_set_assignable_to(start.type_set, "int64"):
-                raise TypeFlowError(f"enumerate(...) start expects int64, got {start.type_set.to_storage_type()}")
+                raise TypeFlowError(
+                    f"enumerate(...) start expects int64, got {start.type_set.to_storage_type()}"
+                )
             element_set = self._iter_element_type_set(args[0])
             item_type = self._iter_element_storage_type(args[0], element_set)
             const_value = self._static_enumerate_iter_const(args[0], start)
-            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(args[0], const_value)
+            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
+                args[0], const_value
+            )
             return AbstractValue.of_type(
                 f"iter[tuple[int64, {item_type}]]",
                 local_ref_targets=local_ref_targets,
@@ -278,9 +317,14 @@ class _EngineBuiltinsPart03:
                     known_lengths = [length for length in lengths if length is not None]
                     if len(known_lengths) == len(lengths) and len(set(known_lengths)) > 1:
                         raise TypeFlowError("zip(strict=True) static iterable lengths differ")
-            item_types = tuple(self._iter_element_storage_type(arg, self._iter_element_type_set(arg)) for arg in args)
+            item_types = tuple(
+                self._iter_element_storage_type(arg, self._iter_element_type_set(arg))
+                for arg in args
+            )
             const_value = self._static_zip_iter_const(args, env)
-            local_ref_targets, contained_object_ids = self._zip_result_child_facts(args, const_value, env)
+            local_ref_targets, contained_object_ids = self._zip_result_child_facts(
+                args, const_value, env
+            )
             return AbstractValue.of_type(
                 f"iter[tuple[{', '.join(item_types)}]]",
                 local_ref_targets=local_ref_targets,
@@ -322,10 +366,14 @@ class _EngineBuiltinsPart03:
                 if not self._type_set_assignable_to(arg.type_set, "int64")
             ]
             if invalid:
-                raise TypeFlowError(f"range(...) expects int64 argument(s), got {', '.join(invalid)}")
+                raise TypeFlowError(
+                    f"range(...) expects int64 argument(s), got {', '.join(invalid)}"
+                )
             if len(args) == 3 and args[2].const_value == 0:
                 raise TypeFlowError("range(...) step cannot be 0")
-            return AbstractValue.of_type("range", const_value=self._static_range_const(args), origin="range")
+            return AbstractValue.of_type(
+                "range", const_value=self._static_range_const(args), origin="range"
+            )
         if name == "len" and len(args) == 1:
             arg = args[0]
             if arg.type_set.is_top:
@@ -343,16 +391,24 @@ class _EngineBuiltinsPart03:
                 if sequence_len is None:
                     invalid.append(member)
                 else:
-                    protocol_result = protocol_result.join(sequence_len, max_members=self.max_variant_members)
+                    protocol_result = protocol_result.join(
+                        sequence_len, max_members=self.max_variant_members
+                    )
             if invalid:
                 raise TypeFlowError(
                     f"len(...) is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
                 )
             if not protocol_result.type_set.is_bottom:
                 if len(const_lengths) == 1 and len(arg.type_set.members) == 1:
-                    return AbstractValue.of_type("int64", const_value=const_lengths[0], origin="len")
+                    return AbstractValue.of_type(
+                        "int64", const_value=const_lengths[0], origin="len"
+                    )
                 return AbstractValue.of_type("int64", origin="len")
-            if const_lengths and len(set(const_lengths)) == 1 and len(const_lengths) == len(arg.type_set.members):
+            if (
+                const_lengths
+                and len(set(const_lengths)) == 1
+                and len(const_lengths) == len(arg.type_set.members)
+            ):
                 return AbstractValue.of_type("int64", const_value=const_lengths[0], origin="len")
             return AbstractValue.of_type("int64", origin="len")
         if self.policy.unknown_external_calls == "allow":

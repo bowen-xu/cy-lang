@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 11 个有界实现分片。"""
+"""TypeFlow type-object builtin responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["TypeObjectBuiltins"]
 
 from typeflow._engine_helpers import (
     _dynamic_dict_key_marker,
@@ -35,8 +35,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart11:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class TypeObjectBuiltins:
+    """推导 type-object constructors、len 和 iterator metadata。"""
 
     def _dict_constructor_storage_types(
         self,
@@ -49,7 +49,11 @@ class _EngineBuiltinsPart11:
         storage = parse_type(source.storage_type)
         if storage.kind in {TypeKind.DICT, TypeKind.DICT_ITEMS} and len(storage.args) == 2:
             return storage.args[0], storage.args[1]
-        if storage.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.ITER} and storage.args:
+        if (
+            storage.kind
+            in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.ITER}
+            and storage.args
+        ):
             pair_type = self._dict_constructor_pair_type(storage)
             if pair_type is not None:
                 return pair_type
@@ -67,13 +71,17 @@ class _EngineBuiltinsPart11:
             return self._dict_constructor_pair_type(next(iter(inner.members)))
         if typ.kind == TypeKind.DICT_ITEMS and len(typ.args) == 2:
             return typ.args[0], typ.args[1]
-        if typ.kind in {
-            TypeKind.LIST,
-            TypeKind.ILIST,
-            TypeKind.SET,
-            TypeKind.ARRAY,
-            TypeKind.ITER,
-        } and typ.args:
+        if (
+            typ.kind
+            in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.ITER,
+            }
+            and typ.args
+        ):
             element_members = type_members_from_storage_type(typ.args[0])
         elif typ.kind == TypeKind.TUPLE:
             element_members = typ.args
@@ -84,13 +92,19 @@ class _EngineBuiltinsPart11:
         for element_type in element_members:
             if element_type.kind != TypeKind.TUPLE or len(element_type.args) != 2:
                 return None
-            key_set = key_set.join(TypeSet.of(element_type.args[0]), max_members=self.max_variant_members)
-            value_set = value_set.join(TypeSet.of(element_type.args[1]), max_members=self.max_variant_members)
+            key_set = key_set.join(
+                TypeSet.of(element_type.args[0]), max_members=self.max_variant_members
+            )
+            value_set = value_set.join(
+                TypeSet.of(element_type.args[1]), max_members=self.max_variant_members
+            )
         if key_set.is_bottom or value_set.is_bottom:
             return None
         return parse_type(key_set.to_storage_type()), parse_type(value_set.to_storage_type())
 
-    def _static_dict_constructor_entries(self, source: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None:
+    def _static_dict_constructor_entries(
+        self, source: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
         entries = self._static_or_dynamic_sized_iterable_entries(source, "dict constructor")
         if entries is None:
             return None
@@ -108,13 +122,19 @@ class _EngineBuiltinsPart11:
             dict_entries.append((key_value.const_value, item_value))
         return _normalize_static_dict_entries(tuple(dict_entries))
 
-    def _static_pair_values(self, value: AbstractValue) -> tuple[AbstractValue, AbstractValue] | None:
+    def _static_pair_values(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, AbstractValue] | None:
         entries = self._static_tuple_entries(value)
         if entries is not None:
             if len(entries) != 2:
                 return None
             return entries[0], entries[1]
-        if value.const_value is UNKNOWN_CONST and not value.type_set.is_top and len(value.type_set.members) == 1:
+        if (
+            value.const_value is UNKNOWN_CONST
+            and not value.type_set.is_top
+            and len(value.type_set.members) == 1
+        ):
             typ = next(iter(value.type_set.members))
             if typ.kind == TypeKind.TUPLE and len(typ.args) == 2:
                 return (
@@ -136,11 +156,17 @@ class _EngineBuiltinsPart11:
             key_type = str(typ.args[0])
             value_type = str(typ.args[1])
         return (
-            AbstractValue.of_type(key_type, const_value=runtime_const[0], origin="dict constructor key"),
-            AbstractValue.of_type(value_type, const_value=runtime_const[1], origin="dict constructor value"),
+            AbstractValue.of_type(
+                key_type, const_value=runtime_const[0], origin="dict constructor key"
+            ),
+            AbstractValue.of_type(
+                value_type, const_value=runtime_const[1], origin="dict constructor value"
+            ),
         )
 
-    def _infer_class_str_overload(self, value: AbstractValue, value_type: TypeKey) -> AbstractValue | None:
+    def _infer_class_str_overload(
+        self, value: AbstractValue, value_type: TypeKey
+    ) -> AbstractValue | None:
         return self._infer_class_str_like_overload("str", "__str__", value, value_type)
 
     def _infer_class_str_like_overload(
@@ -164,7 +190,9 @@ class _EngineBuiltinsPart11:
                 matched = True
                 str_value = self._solve_method_summary(class_def, method, narrowed[0], [])
                 if not self._type_set_assignable_to(str_value.type_set, "str"):
-                    raise TypeFlowError(f"{builtin_name}(...) method '{method_name}' must return str, got {str_value.type_set.to_storage_type()}")
+                    raise TypeFlowError(
+                        f"{builtin_name}(...) method '{method_name}' must return str, got {str_value.type_set.to_storage_type()}"
+                    )
                 result = result.join(str_value, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -214,14 +242,18 @@ class _EngineBuiltinsPart11:
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> AbstractValue:
         if kwargs:
-            raise TypeFlowError(f"type-object call target '{typ}' does not accept keyword arguments")
+            raise TypeFlowError(
+                f"type-object call target '{typ}' does not accept keyword arguments"
+            )
         if typ == parse_type("str"):
             return self._infer_str_constructor_call(args)
         if typ == parse_type("NoneType"):
             return self._infer_none_type_constructor_call(args)
         return self._infer_direct_primitive_constructor_call(typ, args)
 
-    def _type_object_constructible_primitive_types(self, name: str, type_object: AbstractValue) -> tuple[TypeKey, ...]:
+    def _type_object_constructible_primitive_types(
+        self, name: str, type_object: AbstractValue
+    ) -> tuple[TypeKey, ...]:
         result: list[TypeKey] = []
         for member in sorted(self._type_object_value_members(type_object), key=str):
             if member.kind != TypeKind.TYPE_OBJECT or not member.args:
@@ -232,7 +264,9 @@ class _EngineBuiltinsPart11:
         return tuple(result)
 
     def _primitive_zero_value(self, typ: TypeKey) -> AbstractValue:
-        return AbstractValue.of_type(typ, const_value=self._primitive_zero_const(typ), origin=f"type object zero {typ}")
+        return AbstractValue.of_type(
+            typ, const_value=self._primitive_zero_const(typ), origin=f"type object zero {typ}"
+        )
 
     def _primitive_zero_const(self, typ: TypeKey) -> object:
         if typ in _INTEGER_PRIMITIVES:
@@ -247,7 +281,9 @@ class _EngineBuiltinsPart11:
             return None
         return UNKNOWN_CONST
 
-    def _type_object_constructible_class_names(self, name: str, type_object: AbstractValue) -> tuple[str, ...]:
+    def _type_object_constructible_class_names(
+        self, name: str, type_object: AbstractValue
+    ) -> tuple[str, ...]:
         class_names: list[str] = []
         invalid: list[str] = []
         for member in sorted(self._type_object_value_members(type_object), key=str):
@@ -273,10 +309,14 @@ class _EngineBuiltinsPart11:
                 continue
             invalid.append(str(member))
         if invalid:
-            raise TypeFlowError(f"type-object call target '{name}' contains non-constructible type object(s): {', '.join(invalid)}")
+            raise TypeFlowError(
+                f"type-object call target '{name}' contains non-constructible type object(s): {', '.join(invalid)}"
+            )
         return tuple(dict.fromkeys(class_names))
 
-    def _constructible_class_name_for_type_object_target(self, target: TypeKey, class_def: ClassDef) -> str:
+    def _constructible_class_name_for_type_object_target(
+        self, target: TypeKey, class_def: ClassDef
+    ) -> str:
         if target.kind == TypeKind.CLASS and self._lookup_class_by_name(str(target)) is class_def:
             return str(target)
         return self._qualified_class_name(class_def)
@@ -285,18 +325,23 @@ class _EngineBuiltinsPart11:
         if self._is_ref_like_type(typ):
             inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
             return all(self._supports_len(inner) for inner in inner_types.members)
-        return typ == parse_type("str") or typ == parse_type("range") or typ.kind in {
-            TypeKind.LIST,
-            TypeKind.ILIST,
-            TypeKind.SET,
-            TypeKind.TUPLE,
-            TypeKind.DICT,
-            TypeKind.ARRAY,
-            TypeKind.ITER,
-            TypeKind.DICT_KEYS,
-            TypeKind.DICT_VALUES,
-            TypeKind.DICT_ITEMS,
-        }
+        return (
+            typ == parse_type("str")
+            or typ == parse_type("range")
+            or typ.kind
+            in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.SET,
+                TypeKind.TUPLE,
+                TypeKind.DICT,
+                TypeKind.ARRAY,
+                TypeKind.ITER,
+                TypeKind.DICT_KEYS,
+                TypeKind.DICT_VALUES,
+                TypeKind.DICT_ITEMS,
+            }
+        )
 
     def _static_len_value(self, value: AbstractValue, typ: TypeKey) -> int | None:
         if typ.kind == TypeKind.TUPLE:
@@ -306,7 +351,9 @@ class _EngineBuiltinsPart11:
             return None if entries is None else len(entries)
         if typ.kind == TypeKind.SET:
             entries = self._static_list_entries(value)
-            if entries is None or any(self._static_set_entry_maybe_present(entry) for entry in entries):
+            if entries is None or any(
+                self._static_set_entry_maybe_present(entry) for entry in entries
+            ):
                 return None
             return len(entries)
         if typ.kind == TypeKind.ARRAY:

@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 18 个有界实现分片。"""
+"""TypeFlow container and higher-order callable helpers."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ContainerHelpers"]
 
 from collections.abc import Sequence
 
@@ -28,8 +28,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart18:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ContainerHelpers:
+    """处理 container storage、copy 和高阶 callable compatibility。"""
 
     def _static_dict_dynamic_update_entry(
         self,
@@ -83,24 +83,27 @@ class _EngineBuiltinsPart18:
                 return None
             key_value, item_value = pair
             if _is_static_dict_key(key_value.const_value):
-                updated = tuple((key, value) for key, value in updated if key != key_value.const_value)
+                updated = tuple(
+                    (key, value) for key, value in updated if key != key_value.const_value
+                )
                 updated = (*updated, (key_value.const_value, item_value))
                 continue
             if key_value.const_value is UNKNOWN_CONST:
-                updated = _normalize_static_dict_entries((*updated, (_dynamic_dict_key_marker(key_value), item_value)))
+                updated = _normalize_static_dict_entries(
+                    (*updated, (_dynamic_dict_key_marker(key_value), item_value))
+                )
                 continue
             return None
-        dynamic_tail = self._static_dict_dynamic_update_entry(updated, source, require_disjoint=False)
+        dynamic_tail = self._static_dict_dynamic_update_entry(
+            updated, source, require_disjoint=False
+        )
         if dynamic_tail is None:
             return None
         return _normalize_static_dict_entries((*updated, dynamic_tail))
 
     def _dict_update_has_keyword_source(self, args: Sequence[AbstractValue]) -> bool:
         keyword_origins = {"dict.update keyword arguments", "dict.update dynamic keyword arguments"}
-        return any(
-            any(origin.reason in keyword_origins for origin in arg.origins)
-            for arg in args
-        )
+        return any(any(origin.reason in keyword_origins for origin in arg.origins) for arg in args)
 
     def _set_binary_result_local_ref_targets(
         self,
@@ -143,7 +146,9 @@ class _EngineBuiltinsPart18:
             return TypeKey(TypeKind.LIST, args=source.args)
         return storage if storage is not None else typ
 
-    def _single_container_element_storage(self, receiver: AbstractValue, kind: TypeKind) -> str | None:
+    def _single_container_element_storage(
+        self, receiver: AbstractValue, kind: TypeKind
+    ) -> str | None:
         if receiver.storage_type is not None:
             storage = parse_type(receiver.storage_type)
             if storage.kind == kind and storage.args:
@@ -159,18 +164,24 @@ class _EngineBuiltinsPart18:
             return None
         return next(iter(element_types))
 
-    def _iter_element_storage_type(self, value: AbstractValue, fallback: TypeSet | None = None) -> str:
+    def _iter_element_storage_type(
+        self, value: AbstractValue, fallback: TypeSet | None = None
+    ) -> str:
         if value.storage_type is not None:
             storage = parse_type(value.storage_type)
-            if storage.kind in {
-                TypeKind.LIST,
-                TypeKind.ILIST,
-                TypeKind.SET,
-                TypeKind.ARRAY,
-                TypeKind.ITER,
-                TypeKind.DICT_KEYS,
-                TypeKind.DICT_VALUES,
-            } and storage.args:
+            if (
+                storage.kind
+                in {
+                    TypeKind.LIST,
+                    TypeKind.ILIST,
+                    TypeKind.SET,
+                    TypeKind.ARRAY,
+                    TypeKind.ITER,
+                    TypeKind.DICT_KEYS,
+                    TypeKind.DICT_VALUES,
+                }
+                and storage.args
+            ):
                 return str(storage.args[0])
             if storage.kind == TypeKind.DICT_ITEMS and len(storage.args) == 2:
                 return str(TypeKey(TypeKind.TUPLE, args=(storage.args[0], storage.args[1])))
@@ -186,7 +197,9 @@ class _EngineBuiltinsPart18:
         origin: str,
         storage_type: str | None = None,
     ) -> AbstractValue:
-        element_type = storage_type or self._iter_element_storage_type(value, self._iter_element_type_set(value))
+        element_type = storage_type or self._iter_element_storage_type(
+            value, self._iter_element_type_set(value)
+        )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_type)),
             storage_type=element_type,
@@ -215,9 +228,16 @@ class _EngineBuiltinsPart18:
             self._check_function_params_accept_all(name, function, ordered)
         if not callback.callable_ids or missing_definition:
             signatures = self._callable_signature_members(callback)
-            if signatures and not any(self._callable_signature_accepts_all_args(signature, args) for signature in signatures):
-                arg_types = ", ".join(arg.storage_type or arg.type_set.to_storage_type() for arg in args)
-                raise TypeFlowError(f"{name}(...) callback may receive argument type(s): {arg_types}")
+            if signatures and not any(
+                self._callable_signature_accepts_all_args(signature, args)
+                for signature in signatures
+            ):
+                arg_types = ", ".join(
+                    arg.storage_type or arg.type_set.to_storage_type() for arg in args
+                )
+                raise TypeFlowError(
+                    f"{name}(...) callback may receive argument type(s): {arg_types}"
+                )
 
     def _check_function_params_accept_all(
         self,
@@ -237,7 +257,9 @@ class _EngineBuiltinsPart18:
                 if param_annotation is None:
                     continue
                 if type_params and self._annotation_contains_generic(param_annotation, type_params):
-                    pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+                    pattern = self._resolve_import_alias_type(
+                        self.type_resolver.resolve(param_annotation, module=self.current_module)
+                    )
                     if self._bind_generic_annotation(
                         pattern,
                         self._accept_all_arg_type_set(arg),
@@ -264,7 +286,9 @@ class _EngineBuiltinsPart18:
         generic_bindings: dict[str, TypeSet] = {}
         invariant_generic_bindings: set[str] = set()
         for param_type, arg in zip(params, args, strict=True):
-            if type_key_contains(param_type, lambda item: self._callable_generic_name(item) is not None):
+            if type_key_contains(
+                param_type, lambda item: self._callable_generic_name(item) is not None
+            ):
                 if self._bind_callable_generic_annotation(
                     param_type,
                     self._accept_all_arg_type_set(arg),

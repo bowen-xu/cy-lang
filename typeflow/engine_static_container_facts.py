@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 13 个有界实现分片。"""
+"""TypeFlow static container fact responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StaticContainerFacts"]
 
 from dataclasses import replace
 
@@ -33,8 +33,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart13:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StaticContainerFacts:
+    """计算静态 iterable/dict/range/sequence facts。"""
 
     def _static_iterable_child_facts_after_prefix(
         self,
@@ -108,7 +108,10 @@ class _EngineBuiltinsPart13:
                 and self._static_entries_within_limit(entries)
             ):
                 key_type = str(typ.args[0])
-                return tuple(self._static_dict_entry_key_value(key, key_type, origin="dict iter key") for key, _ in entries)
+                return tuple(
+                    self._static_dict_entry_key_value(key, key_type, origin="dict iter key")
+                    for key, _ in entries
+                )
         if typ.kind == TypeKind.DICT_KEYS:
             entries = self._static_dict_view_entries(value)
             if (
@@ -117,7 +120,10 @@ class _EngineBuiltinsPart13:
                 and self._static_entries_within_limit(entries)
             ):
                 key_type = str(typ.args[0])
-                return tuple(self._static_dict_entry_key_value(key, key_type, origin="dict keys iter item") for key, _ in entries)
+                return tuple(
+                    self._static_dict_entry_key_value(key, key_type, origin="dict keys iter item")
+                    for key, _ in entries
+                )
         if typ.kind == TypeKind.DICT_VALUES:
             entries = self._static_dict_view_entries(value)
             if (
@@ -140,7 +146,14 @@ class _EngineBuiltinsPart13:
                         f"tuple[{key_type}, {value_type}]",
                         local_ref_targets=item.local_ref_targets,
                         contained_object_ids=item.object_ids | item.contained_object_ids,
-                        const_value=self._tuple_const_from_values((self._static_dict_entry_key_value(key, key_type, origin="dict item key"), item)),
+                        const_value=self._tuple_const_from_values(
+                            (
+                                self._static_dict_entry_key_value(
+                                    key, key_type, origin="dict item key"
+                                ),
+                                item,
+                            )
+                        ),
                         origin="dict items iter item",
                     )
                     for key, item in entries
@@ -151,30 +164,47 @@ class _EngineBuiltinsPart13:
                 length = len(range(*bounds))
                 if length > self.max_static_iter_entries:
                     return None
-                return tuple(AbstractValue.of_type("int64", const_value=item, origin="range iter item") for item in range(*bounds))
+                return tuple(
+                    AbstractValue.of_type("int64", const_value=item, origin="range iter item")
+                    for item in range(*bounds)
+                )
         return None
 
-    def _static_dict_entry_key_value(self, key: object, key_storage_type: str, *, origin: str) -> AbstractValue:
+    def _static_dict_entry_key_value(
+        self, key: object, key_storage_type: str, *, origin: str
+    ) -> AbstractValue:
         if _is_dynamic_dict_key_marker(key):
             key_set = _dynamic_dict_key_type_set(key)
             if key_set.is_top or key_set.is_bottom:
                 key_set = TypeSet.from_iterable(type_members_from_storage_type(key_storage_type))
-            return AbstractValue.from_type_set(key_set, storage_type=key_storage_type, origin=origin)
+            return AbstractValue.from_type_set(
+                key_set, storage_type=key_storage_type, origin=origin
+            )
         return AbstractValue.of_type(key_storage_type, const_value=key, origin=origin)
 
-    def _static_dict_entries_have_dynamic_remove_marker(self, entries: tuple[tuple[object, AbstractValue], ...]) -> bool:
+    def _static_dict_entries_have_dynamic_remove_marker(
+        self, entries: tuple[tuple[object, AbstractValue], ...]
+    ) -> bool:
         return any(_is_dynamic_dict_remove_key_marker(key) for key, _ in entries)
 
-    def _static_dict_remove_marker_may_affect_entry(self, marker_key: object, entry_key: object) -> bool:
+    def _static_dict_remove_marker_may_affect_entry(
+        self, marker_key: object, entry_key: object
+    ) -> bool:
         if not _is_dynamic_dict_remove_key_marker(marker_key):
             return False
         marker_static_key = _dynamic_dict_marker_static_key(marker_key)
         if marker_static_key is not UNKNOWN_CONST:
             marker_type = TypeSet.of(literal_type(marker_static_key))
             if _is_dynamic_dict_key_marker(entry_key):
-                return self._type_sets_may_overlap(_dynamic_dict_key_type_set(entry_key), marker_type)
+                return self._type_sets_may_overlap(
+                    _dynamic_dict_key_type_set(entry_key), marker_type
+                )
             return entry_key == marker_static_key
-        entry_type = _dynamic_dict_key_type_set(entry_key) if _is_dynamic_dict_key_marker(entry_key) else TypeSet.of(literal_type(entry_key))
+        entry_type = (
+            _dynamic_dict_key_type_set(entry_key)
+            if _is_dynamic_dict_key_marker(entry_key)
+            else TypeSet.of(literal_type(entry_key))
+        )
         return self._type_sets_may_overlap(_dynamic_dict_key_type_set(marker_key), entry_type)
 
     def _static_dict_remove_marker_may_affect_any_entry(
@@ -193,7 +223,10 @@ class _EngineBuiltinsPart13:
         entry_key: object,
         remove_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
-        return any(self._static_dict_remove_marker_may_affect_entry(marker_key, entry_key) for marker_key, _ in remove_entries)
+        return any(
+            self._static_dict_remove_marker_may_affect_entry(marker_key, entry_key)
+            for marker_key, _ in remove_entries
+        )
 
     def _static_dict_popitem_updated_entries(
         self,
@@ -202,7 +235,9 @@ class _EngineBuiltinsPart13:
         if not entries:
             return entries
         trailing_start = len(entries)
-        while trailing_start > 0 and _is_dynamic_dict_remove_key_marker(entries[trailing_start - 1][0]):
+        while trailing_start > 0 and _is_dynamic_dict_remove_key_marker(
+            entries[trailing_start - 1][0]
+        ):
             trailing_start -= 1
         if trailing_start == len(entries):
             return entries[:-1]
@@ -227,13 +262,17 @@ class _EngineBuiltinsPart13:
             if not later_entries_may_be_absent:
                 break
             if not _is_dynamic_dict_key_marker(entry_key) and _is_static_dict_key(entry_key):
-                maybe_popped_entries.append((_dynamic_dict_remove_key_marker(entry_value, entry_key), entry_value))
+                maybe_popped_entries.append(
+                    (_dynamic_dict_remove_key_marker(entry_value, entry_key), entry_value)
+                )
             later_entries_may_be_absent = self._static_dict_entry_may_be_absent_from_remove_markers(
                 entry_key,
                 trailing_remove_entries,
             )
 
-        return _normalize_static_dict_entries((*updated_base, *retained_remove_entries, *reversed(maybe_popped_entries)))
+        return _normalize_static_dict_entries(
+            (*updated_base, *retained_remove_entries, *reversed(maybe_popped_entries))
+        )
 
     def _apply_static_dict_update_entries(
         self,
@@ -264,7 +303,10 @@ class _EngineBuiltinsPart13:
                 updated = _normalize_static_dict_entries((*updated, (update_key, update_value)))
                 continue
             update_key_type = TypeSet.of(literal_type(update_key))
-            maybe_absent = any(self._type_sets_may_overlap(update_key_type, remove_type) for remove_type in remove_types)
+            maybe_absent = any(
+                self._type_sets_may_overlap(update_key_type, remove_type)
+                for remove_type in remove_types
+            )
             if not maybe_absent:
                 updated = tuple((key, item) for key, item in updated if key != update_key)
                 updated = (*updated, (update_key, update_value))
@@ -277,7 +319,15 @@ class _EngineBuiltinsPart13:
             if existing_value is not None:
                 joined = existing_value.join(update_value, max_members=self.max_variant_members)
                 updated = tuple((key, item) for key, item in updated if key != update_key)
-                updated = (*updated, (update_key, joined.with_type_set(joined.type_set, origin="dict.update maybe overwrite value")))
+                updated = (
+                    *updated,
+                    (
+                        update_key,
+                        joined.with_type_set(
+                            joined.type_set, origin="dict.update maybe overwrite value"
+                        ),
+                    ),
+                )
             else:
                 updated = (*updated, (update_key, update_value))
                 updated = _normalize_static_dict_entries(
@@ -285,7 +335,9 @@ class _EngineBuiltinsPart13:
                         *updated,
                         (
                             _dynamic_dict_remove_key_marker(
-                                AbstractValue.of_type(literal_type(update_key), origin="dict.update maybe source key"),
+                                AbstractValue.of_type(
+                                    literal_type(update_key), origin="dict.update maybe source key"
+                                ),
                                 static_key=update_key,
                             ),
                             update_value,
@@ -300,7 +352,10 @@ class _EngineBuiltinsPart13:
         return entries is not None and len(entries) <= self.max_static_iter_entries
 
     def _static_range_const(self, args: list[AbstractValue]) -> object:
-        if not all(isinstance(arg.const_value, int) and not isinstance(arg.const_value, bool) for arg in args):
+        if not all(
+            isinstance(arg.const_value, int) and not isinstance(arg.const_value, bool)
+            for arg in args
+        ):
             return UNKNOWN_CONST
         if len(args) == 1:
             bounds = (0, args[0].const_value, 1)
@@ -318,13 +373,17 @@ class _EngineBuiltinsPart13:
         marker, start, stop, step = value.const_value
         if marker != "range":
             return None
-        if not all(isinstance(item, int) and not isinstance(item, bool) for item in (start, stop, step)):
+        if not all(
+            isinstance(item, int) and not isinstance(item, bool) for item in (start, stop, step)
+        ):
             return None
         if step == 0:
             return None
         return start, stop, step
 
-    def _static_range_search_result(self, name: str, receiver: AbstractValue, target: AbstractValue) -> int | object | None:
+    def _static_range_search_result(
+        self, name: str, receiver: AbstractValue, target: AbstractValue
+    ) -> int | object | None:
         bounds = self._static_range_bounds(receiver)
         if bounds is None:
             return None
@@ -347,7 +406,9 @@ class _EngineBuiltinsPart13:
             return (value - start) // step
         return None
 
-    def _static_dict_view_entries(self, value: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None:
+    def _static_dict_view_entries(
+        self, value: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
         if not isinstance(value.const_value, tuple) or len(value.const_value) != 3:
             return None
         marker, _, entries = value.const_value
@@ -356,10 +417,14 @@ class _EngineBuiltinsPart13:
         pseudo_dict = replace(value, const_value=entries)
         return self._static_dict_entries(pseudo_dict)
 
-    def _infer_sequence_len(self, receiver: AbstractValue, receiver_type: TypeKey) -> AbstractValue | None:
+    def _infer_sequence_len(
+        self, receiver: AbstractValue, receiver_type: TypeKey
+    ) -> AbstractValue | None:
         result = AbstractValue.bottom()
         matched = False
-        narrowed_receiver = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __len__ receiver")
+        narrowed_receiver = receiver.with_type_set(
+            TypeSet.of(receiver_type), origin="sequence __len__ receiver"
+        )
         for class_def in self._dispatch_classes_for_type(receiver_type):
             method = self._lookup_method(class_def, "__len__")
             if method is None:
@@ -370,6 +435,8 @@ class _EngineBuiltinsPart13:
             matched = True
             length = self._solve_method_summary(class_def, method, narrowed[0], [])
             if not self._type_set_assignable_to(length.type_set, "int64"):
-                raise TypeFlowError(f"sequence __len__ must return int64, got {length.type_set.to_storage_type()}")
+                raise TypeFlowError(
+                    f"sequence __len__ must return int64, got {length.type_set.to_storage_type()}"
+                )
             result = result.join(length, max_members=self.max_variant_members)
         return result if matched else None

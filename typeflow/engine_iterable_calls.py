@@ -1,8 +1,8 @@
-"""EngineBuiltins 职责的第 6 个有界实现分片。"""
+"""TypeFlow iterable aggregate builtin responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["IterableCalls"]
 
 from dataclasses import replace
 
@@ -25,8 +25,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBuiltinsPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class IterableCalls:
+    """推导 iterable-to-list、next、bool reduction 和 sum。"""
 
     def _min_max_marker_value(self, value: AbstractValue, marker: object) -> AbstractValue | None:
         if (
@@ -58,14 +58,18 @@ class _EngineBuiltinsPart06:
             return value.const_value[1]
         return None
 
-    def _zip_call_parts(self, args: list[AbstractValue]) -> tuple[list[AbstractValue], AbstractValue | None]:
+    def _zip_call_parts(
+        self, args: list[AbstractValue]
+    ) -> tuple[list[AbstractValue], AbstractValue | None]:
         if args:
             strict = self._zip_strict_marker_value(args[-1])
             if strict is not None:
                 return args[:-1], strict
         return args, None
 
-    def _print_keyword_marker(self, marker: object, value: AbstractValue, origin: str) -> AbstractValue:
+    def _print_keyword_marker(
+        self, marker: object, value: AbstractValue, origin: str
+    ) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
             const_value=(marker, value),
@@ -75,7 +79,9 @@ class _EngineBuiltinsPart06:
             origin=origin,
         )
 
-    def _print_keyword_marker_value(self, value: AbstractValue, marker: object) -> AbstractValue | None:
+    def _print_keyword_marker_value(
+        self, value: AbstractValue, marker: object
+    ) -> AbstractValue | None:
         if (
             isinstance(value.const_value, tuple)
             and len(value.const_value) == 2
@@ -85,7 +91,9 @@ class _EngineBuiltinsPart06:
             return value.const_value[1]
         return None
 
-    def _print_call_parts(self, args: list[AbstractValue]) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]:
+    def _print_call_parts(
+        self, args: list[AbstractValue]
+    ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]:
         values = [*args]
         sep = None
         end = None
@@ -201,7 +209,14 @@ class _EngineBuiltinsPart06:
         default = args[1] if len(args) == 2 else None
         if iterator.type_set.is_top:
             value = AbstractValue.unknown(origin="next")
-            return value.join(default.with_type_set(default.type_set, origin="next default"), max_members=self.max_variant_members) if default is not None else value
+            return (
+                value.join(
+                    default.with_type_set(default.type_set, origin="next default"),
+                    max_members=self.max_variant_members,
+                )
+                if default is not None
+                else value
+            )
         invalid: list[TypeKey] = []
         result = AbstractValue.bottom()
         for typ in iterator.type_set.members:
@@ -228,7 +243,9 @@ class _EngineBuiltinsPart06:
                 max_members=self.max_variant_members,
             )
         if invalid:
-            raise TypeFlowError(f"next(...) expects iterator, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"next(...) expects iterator, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
         entries = self._static_iter_entries(iterator)
         if entries is not None:
             if entries:
@@ -247,7 +264,10 @@ class _EngineBuiltinsPart06:
         if length is not None and length > 0:
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         if default is not None:
-            result = result.join(default.with_type_set(default.type_set, origin="next default"), max_members=self.max_variant_members)
+            result = result.join(
+                default.with_type_set(default.type_set, origin="next default"),
+                max_members=self.max_variant_members,
+            )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _iterator_result_child_facts(
@@ -258,9 +278,15 @@ class _EngineBuiltinsPart06:
         if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
             tag, entries = const_value[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return self._values_local_ref_targets(entries), self._values_contained_object_ids(entries)
+                return self._values_local_ref_targets(entries), self._values_contained_object_ids(
+                    entries
+                )
             if tag == "iter_prefix" and isinstance(entries, tuple):
-                if len(const_value) == 4 and isinstance(const_value[2], frozenset) and isinstance(const_value[3], frozenset):
+                if (
+                    len(const_value) == 4
+                    and isinstance(const_value[2], frozenset)
+                    and isinstance(const_value[3], frozenset)
+                ):
                     tail_facts = (const_value[2], const_value[3])
                 else:
                     tail_facts = self._static_iterable_prefix_tail_child_facts(source) or (
@@ -272,7 +298,9 @@ class _EngineBuiltinsPart06:
                     self._values_local_ref_targets(entries) | tail_local_refs,
                     self._values_contained_object_ids(entries) | tail_object_ids,
                 )
-        return self._iter_element_local_ref_targets(source), self._iter_element_contained_object_ids(source)
+        return self._iter_element_local_ref_targets(
+            source
+        ), self._iter_element_contained_object_ids(source)
 
     def _infer_iterable_bool_reduction_call(
         self,
@@ -327,7 +355,11 @@ class _EngineBuiltinsPart06:
     def _infer_iterable_sum_call(self, args: list[AbstractValue]) -> AbstractValue:
         if len(args) not in {1, 2}:
             raise TypeFlowError("sum(...) expects 1 or 2 arguments")
-        start = args[1] if len(args) == 2 else AbstractValue.of_type("int64", const_value=0, origin="sum start")
+        start = (
+            args[1]
+            if len(args) == 2
+            else AbstractValue.of_type("int64", const_value=0, origin="sum start")
+        )
         self._check_numeric_like(start, "sum(...) start")
         entries = self._static_iterable_entries(args[0])
         if entries is not None:
