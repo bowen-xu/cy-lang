@@ -35,6 +35,8 @@ BUILTINS_DIR = PROJECT_ROOT / "builtins"
 
 @dataclass(frozen=True)
 class HighlightError:
+    """保存高亮解析产生的单条语法错误。"""
+
     line: int
     column: int
     message: str
@@ -42,6 +44,8 @@ class HighlightError:
 
 @dataclass(frozen=True)
 class Symbol:
+    """保存解析器识别出的声明符号及其源码位置。"""
+
     name: str
     kind: str
     line: int
@@ -50,6 +54,8 @@ class Symbol:
 
 @dataclass(frozen=True)
 class HighlightToken:
+    """保存供编辑器消费的语义 token 与修饰符。"""
+
     line: int
     column: int
     length: int
@@ -69,11 +75,23 @@ SEMANTIC_TYPE_BY_SYMBOL_KIND = {
 
 
 class CollectingErrorListener(ErrorListener):
+    """收集 lexer/parser 错误而不直接写入标准错误流。"""
+
     def __init__(self) -> None:
         super().__init__()
         self.errors: list[HighlightError] = []
 
-    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
+    def syntaxError(
+        self,
+        recognizer: object,
+        offendingSymbol: object,
+        line: int,
+        column: int,
+        msg: object,
+        e: object,
+    ) -> None:
+        """记录 ANTLR 报告的单条语法错误。"""
+
         self.errors.append(HighlightError(line=line, column=column, message=str(msg)))
 
 
@@ -123,7 +141,9 @@ def _first_name_token(node: Any) -> Token | None:
     return None
 
 
-def _token_payload(token: Token, token_type: str, modifiers: list[str] | None = None) -> HighlightToken:
+def _token_payload(
+    token: Token, token_type: str, modifiers: list[str] | None = None
+) -> HighlightToken:
     text = token.text or ""
     return HighlightToken(
         line=token.line,
@@ -145,7 +165,11 @@ def _name_tokens(node: Any) -> list[Token]:
     names = node.NAME()
     if not isinstance(names, list):
         names = [names]
-    return [token for token in (_terminal_token(name) for name in names) if token is not None and token.text]
+    return [
+        token
+        for token in (_terminal_token(name) for name in names)
+        if token is not None and token.text
+    ]
 
 
 def _module_names_for_path(path: str) -> set[str]:
@@ -239,22 +263,38 @@ class SymbolDeclarationListener(CyListener):
         self.tokens[(payload.line, payload.column, payload.text)] = payload
 
     def enterClass_def(self, ctx: CyParser.Class_defContext) -> None:
+        """记录 class 声明及其名称 token。"""
+
         self._add_declaration(ctx, "class", "class")
 
     def enterFunc_def(self, ctx: CyParser.Func_defContext) -> None:
+        """记录函数声明及其名称 token。"""
+
         self._add_declaration(ctx, "function", "function")
 
-    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:
+    def enterDecorated_top_level_target(
+        self, ctx: CyParser.Decorated_top_level_targetContext
+    ) -> None:
+        """记录带 decorator 的顶层函数声明。"""
+
         if ctx.DEF() is not None:
             self._add_declaration(ctx, "function", "function")
 
-    def enterTop_level_type_alias_decl(self, ctx: CyParser.Top_level_type_alias_declContext) -> None:
+    def enterTop_level_type_alias_decl(
+        self, ctx: CyParser.Top_level_type_alias_declContext
+    ) -> None:
+        """记录顶层 type alias 声明。"""
+
         self._add_declaration(ctx, "typeAlias", "type")
 
     def enterType_alias_decl(self, ctx: CyParser.Type_alias_declContext) -> None:
+        """记录局部 type alias 声明。"""
+
         self._add_declaration(ctx, "typeAlias", "type")
 
     def enterAssociated_type_decl(self, ctx: CyParser.Associated_type_declContext) -> None:
+        """记录协议 associated type 声明。"""
+
         self._add_declaration(ctx, "associatedType", "typeParameter")
 
 
@@ -302,7 +342,12 @@ class SymbolUseListener(CyListener):
     def _add_import_binding(self, token: Token | None, symbol: Symbol | None) -> None:
         if token is None or not token.text or symbol is None:
             return
-        self.symbols[token.text] = Symbol(name=token.text, kind=symbol.kind, line=token.line, column=token.column)
+        self.symbols[token.text] = Symbol(
+            name=token.text,
+            kind=symbol.kind,
+            line=token.line,
+            column=token.column,
+        )
         token_type = SEMANTIC_TYPE_BY_SYMBOL_KIND.get(symbol.kind, "variable")
         payload = _token_payload(token, token_type, ["import"])
         self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
@@ -325,7 +370,9 @@ class SymbolUseListener(CyListener):
             return None
         return module.get(imported_name)
 
-    def _import_item_pairs(self, ctx: CyParser.Import_itemsContext | None) -> list[tuple[Token, Token | None]]:
+    def _import_item_pairs(
+        self, ctx: CyParser.Import_itemsContext | None
+    ) -> list[tuple[Token, Token | None]]:
         if ctx is None:
             return []
         pairs: list[tuple[Token, Token | None]] = []
@@ -338,8 +385,16 @@ class SymbolUseListener(CyListener):
                 continue
             alias: Token | None = None
             next_token = _terminal_token(children[index + 1]) if index + 1 < len(children) else None
-            next_next_token = _terminal_token(children[index + 2]) if index + 2 < len(children) else None
-            if next_token is not None and next_token.type == CyParser.AS and next_next_token is not None:
+            next_next_token = (
+                _terminal_token(children[index + 2])
+                if index + 2 < len(children)
+                else None
+            )
+            if (
+                next_token is not None
+                and next_token.type == CyParser.AS
+                and next_next_token is not None
+            ):
                 alias = next_next_token
                 index += 3
             else:
@@ -364,7 +419,9 @@ class SymbolUseListener(CyListener):
         module_name = ".".join(token.text or "" for token in module_tokens)
         if is_from_import:
             for imported_token, alias_token in self._import_item_pairs(import_items):
-                imported_symbol = self._resolve_imported_symbol(module_name, imported_token.text or "")
+                imported_symbol = self._resolve_imported_symbol(
+                    module_name, imported_token.text or ""
+                )
                 self._add_import_binding(imported_token, imported_symbol)
                 self._add_import_binding(alias_token, imported_symbol)
             return
@@ -381,6 +438,8 @@ class SymbolUseListener(CyListener):
             self._add_module_token(alias_token)
 
     def enterImport_stmt(self, ctx: CyParser.Import_stmtContext) -> None:
+        """标记普通 import 语句的模块与别名使用。"""
+
         self._handle_import(
             ctx.dotted_name(),
             ctx.import_items(),
@@ -388,7 +447,11 @@ class SymbolUseListener(CyListener):
             alias_node=ctx.NAME(),
         )
 
-    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:
+    def enterDecorated_top_level_target(
+        self, ctx: CyParser.Decorated_top_level_targetContext
+    ) -> None:
+        """标记 decorated import 目标中的模块与绑定。"""
+
         if ctx.FROM() is not None or ctx.IMPORT() is not None:
             self._handle_import(
                 ctx.dotted_name(),
@@ -398,52 +461,79 @@ class SymbolUseListener(CyListener):
             )
 
     def enterType_primary(self, ctx: CyParser.Type_primaryContext) -> None:
+        """标记类型主表达式中的符号或内建类型。"""
+
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
     def enterType_alias_type_primary(self, ctx: CyParser.Type_alias_type_primaryContext) -> None:
+        """标记 type alias 主表达式中的符号或内建类型。"""
+
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
     def enterClass_match_pattern(self, ctx: CyParser.Class_match_patternContext) -> None:
+        """标记 class match pattern 的类型名称。"""
+
         token = getattr(ctx, "type_name", None)
         self._add_symbol_use(token)
         self._add_builtin_use(token, {"class", "type"})
 
     def enterDecorator_name(self, ctx: CyParser.Decorator_nameContext) -> None:
+        """标记 decorator 名称 token。"""
+
         token = _first_terminal_token(ctx)
         self._add_decorator_token(token)
         self._add_symbol_use(token)
 
     def enterExcept_clause(self, ctx: CyParser.Except_clauseContext) -> None:
+        """标记 except 子句中的异常类型。"""
+
         names = _name_tokens(ctx)
         self._add_builtin_use(names[0] if names else None, {"class"})
 
     def enterSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> None:
+        """标记简单 raise 语句中的异常类型。"""
+
         if not ctx.children or ctx.children[0].getText() != "raise":
             return
         expr = ctx.expr() if hasattr(ctx, "expr") else None
         self._add_builtin_use(_first_name_token(expr), {"class"})
 
     def enterTop_level_simple_stmt(self, ctx: CyParser.Top_level_simple_stmtContext) -> None:
+        """标记顶层 raise 语句中的异常类型。"""
+
         if not ctx.children or ctx.children[0].getText() != "raise":
             return
         expr = ctx.expr() if hasattr(ctx, "expr") else None
         self._add_builtin_use(_first_name_token(expr), {"class"})
 
     def enterAtom(self, ctx: CyParser.AtomContext) -> None:
-        # Constructor calls, generic constructors, and explicit name expressions share NAME terminals.
+        """标记 atom 中由符号表确认的名称使用。"""
+
+        # Constructor calls, generic constructors, and explicit name expressions
+        # share NAME terminals.
         # Only names found in the parser-derived symbol table are highlighted.
         self._add_first_name_use(ctx)
 
     def enterNameExpr(self, ctx: CyParser.NameExprContext) -> None:
+        """标记普通名称表达式中的符号使用。"""
+
         self._add_first_name_use(ctx)
 
     def enterGenericClassConsExpr(self, ctx: CyParser.GenericClassConsExprContext) -> None:
+        """标记 generic class constructor 中的类型名称。"""
+
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
-    def enterGenericClassTypeObjectExpr(self, ctx: CyParser.GenericClassTypeObjectExprContext) -> None:
+    def enterGenericClassTypeObjectExpr(
+        self, ctx: CyParser.GenericClassTypeObjectExprContext
+    ) -> None:
+        """标记 generic type-object 表达式中的类型名称。"""
+
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
     def enterPrimary(self, ctx: CyParser.PrimaryContext) -> None:
+        """标记调用主表达式中的函数、class 或 type 名称。"""
+
         atom = ctx.atom()
         if atom is None:
             return
@@ -457,7 +547,13 @@ class SymbolUseListener(CyListener):
         self._add_builtin_use(token, {"function", "class", "type"})
 
 
-def analyze_source(source: str, filename: str = "snippet.cy", files: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def analyze_source(
+    source: str,
+    filename: str = "snippet.cy",
+    files: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """解析源码并返回语义高亮 token、声明符号和错误列表。"""
+
     tree, errors = _parse_source(source)
     module_files = files or []
     if not module_files:
@@ -469,18 +565,51 @@ def analyze_source(source: str, filename: str = "snippet.cy", files: list[dict[s
     if tree is not None:
         walker = ParseTreeWalker()
         walker.walk(declaration_listener, tree)
-        use_listener = SymbolUseListener(declaration_listener.symbols, declaration_listener.tokens, module_symbols)
+        use_listener = SymbolUseListener(
+            declaration_listener.symbols,
+            declaration_listener.tokens,
+            module_symbols,
+        )
         walker.walk(use_listener, tree)
 
     return {
         "status": "partial" if errors else "ok",
-        "tokens": [token.__dict__ for token in sorted(use_listener.tokens.values(), key=lambda item: (item.line, item.column, item.text))],
-        "symbols": [symbol.__dict__ for symbol in sorted(declaration_listener.symbols.values(), key=lambda item: (item.line, item.column, item.name))],
-        "errors": [error.__dict__ for error in errors],
+        "tokens": [
+            {
+                "line": token.line,
+                "column": token.column,
+                "length": token.length,
+                "type": token.type,
+                "modifiers": token.modifiers,
+                "text": token.text,
+            }
+            for token in sorted(
+                use_listener.tokens.values(),
+                key=lambda item: (item.line, item.column, item.text),
+            )
+        ],
+        "symbols": [
+            {
+                "name": symbol.name,
+                "kind": symbol.kind,
+                "line": symbol.line,
+                "column": symbol.column,
+            }
+            for symbol in sorted(
+                declaration_listener.symbols.values(),
+                key=lambda item: (item.line, item.column, item.name),
+            )
+        ],
+        "errors": [
+            {"line": error.line, "column": error.column, "message": error.message}
+            for error in errors
+        ],
     }
 
 
 def main() -> int:
+    """从 stdin 读取高亮请求并输出稳定 JSON 响应。"""
+
     try:
         payload = json.loads(sys.stdin.read() or "{}")
         source = str(payload.get("source", ""))
@@ -491,7 +620,8 @@ def main() -> int:
         result = analyze_source(source, filename, files)
         sys.stdout.write(json.dumps(result, ensure_ascii=False))
         return 0
-    except Exception as exc:  # noqa: BLE001  # pragma: no cover - CLI 必须返回可解析结果。
+    # CLI 必须返回可解析结果，即使输入或 parser 出现未预期错误。
+    except Exception as exc:  # noqa: BLE001  # pragma: no cover
         sys.stdout.write(json.dumps({
             "status": "partial",
             "tokens": [],

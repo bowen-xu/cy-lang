@@ -384,6 +384,10 @@ loader `hasattr` 兼容边界、宽异常、工具 ignore 和 composition-root �
 workspace/site-package 选择、native C ABI 所有权解码和模块清理行为；`test_lljit_loader.py` 6 passed。全仓手写
 coding-standard 快照为 865 个模块、1,248 findings，包版本/文件路径 capability 检测仍登记为兼容边界。
 
+2026-09-28 syntax/highlight 收口补充：高亮错误/token/symbol 模型、ANTLR listener 回调和 CLI 入口已补齐中文文档，
+拆分 15 条超长行，JSON 输出改为显式字段序列化；`test_highlight.py` 1 passed。全仓手写 coding-standard 快照为
+865 个模块、1,200 findings。ANTLR 动态 visitor、`typing.Any` 与 CLI 宽异常仍未完成。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

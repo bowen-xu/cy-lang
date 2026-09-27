@@ -569,6 +569,12 @@ hasattr 边界、宽异常和工具 ignore 仍登记为后续项。
 passed；全仓手写 coding-standard 快照由 865 个模块、1,252 findings 降至 865 个模块、1,248 findings。loader
 包版本/文件路径 capability 检测仍作为显式兼容边界登记。
 
+随后完成 syntax/highlight contract 批次：为高亮错误/token/symbol 模型、ANTLR declaration/use listener 回调及 CLI
+入口补齐中文文档，拆分 15 条超长行，并把 JSON 输出从动态 `__dict__` 改为显式字段序列化；未改变 parser walker、
+模块符号索引或错误响应 schema。compileall、目标 Ruff、`test_highlight.py` 1 passed；全仓手写 coding-standard 快照
+由 865 个模块、1,248 findings 降至 865 个模块、1,200 findings。ANTLR 动态 visitor 边界、`typing.Any` 和 CLI 宽异常
+仍登记为后续项。
+
 随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
 artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
 runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归
