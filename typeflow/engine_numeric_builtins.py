@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 5 个有界实现分片。"""
+"""TypeFlow numeric and allocation builtin call responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["NumericBuiltins"]
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -17,8 +17,8 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class NumericBuiltins:
+    """推导 round/pow/abs/hash/len/alloc 等 builtin 参数。"""
 
     def _round_call_expected_annotations(
         self,
@@ -30,7 +30,9 @@ class _EngineExpressionPart05:
         if projected_args is None or projected_kwargs is None:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
-        if len(keyword_map) != len(projected_kwargs) or any(name not in {"number", "ndigits"} for name in keyword_map):
+        if len(keyword_map) != len(projected_kwargs) or any(
+            name not in {"number", "ndigits"} for name in keyword_map
+        ):
             return None
         if len(projected_args) > 2:
             return None
@@ -41,7 +43,9 @@ class _EngineExpressionPart05:
         if not projected_args and "number" not in keyword_map:
             return None
         has_ndigits = len(projected_args) == 2 or "ndigits" in keyword_map
-        number_expected = self._round_number_expected_annotation(expected_return, has_ndigits=has_ndigits)
+        number_expected = self._round_number_expected_annotation(
+            expected_return, has_ndigits=has_ndigits
+        )
         if number_expected is None:
             return None
         return self._call_layout_expected_annotations_from_param_map(
@@ -51,7 +55,9 @@ class _EngineExpressionPart05:
             {"number": number_expected, "ndigits": "int64" if has_ndigits else None},
         )
 
-    def _round_number_expected_annotation(self, expected_return: str, *, has_ndigits: bool) -> str | None:
+    def _round_number_expected_annotation(
+        self, expected_return: str, *, has_ndigits: bool
+    ) -> str | None:
         candidates = [
             typ
             for typ in self._numeric_primitive_expected_candidates()
@@ -84,7 +90,9 @@ class _EngineExpressionPart05:
             {"base": base_expected, "exp": exp_expected, "mod": mod_expected},
         )
 
-    def _pow_mod_operand_expected_annotations(self, expected_return: str) -> tuple[str, str, str] | None:
+    def _pow_mod_operand_expected_annotations(
+        self, expected_return: str
+    ) -> tuple[str, str, str] | None:
         integer_types = self._integer_primitive_expected_candidates()
         exp_expected = self._type_candidates_expected_annotation(integer_types)
         base_candidates: set[TypeKey] = set()
@@ -93,7 +101,9 @@ class _EngineExpressionPart05:
         for base_type in integer_types:
             for mod_type in integer_types:
                 result_type = self._pow_mod_result_type(base_type, exp_type, mod_type)
-                if result_type is None or not self._expected_accepts_type(expected_return, result_type):
+                if result_type is None or not self._expected_accepts_type(
+                    expected_return, result_type
+                ):
                     continue
                 base_candidates.add(base_type)
                 mod_candidates.add(mod_type)
@@ -175,7 +185,11 @@ class _EngineExpressionPart05:
             expected_type = parse_type(expected_return)
         except ValueError:
             return None
-        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         if not candidates:
             return None
         type_object_candidates: list[TypeKey] = []
@@ -239,7 +253,10 @@ class _EngineExpressionPart05:
             methods = self._lookup_methods(class_def, "__abs__")
             if not methods:
                 continue
-            if not any(self._method_return_annotation_accepts_expected(method, expected_return) for method in methods):
+            if not any(
+                self._method_return_annotation_accepts_expected(method, expected_return)
+                for method in methods
+            ):
                 continue
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return tuple(candidates)
@@ -274,7 +291,9 @@ class _EngineExpressionPart05:
         for class_def in self._class_defs():
             if self._is_soft_interface_class(class_def):
                 continue
-            if not self._class_has_hash_method(class_def) or not self._class_has_eq_method(class_def):
+            if not self._class_has_hash_method(class_def) or not self._class_has_eq_method(
+                class_def
+            ):
                 continue
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return self._type_candidates_expected_annotation(candidates)
@@ -323,9 +342,13 @@ class _EngineExpressionPart05:
         return self._type_candidates_expected_annotation(candidates)
 
     def _class_has_len_method(self, class_def: ClassDef) -> bool:
-        receiver = AbstractValue.of_type(self._qualified_class_name(class_def), origin=f"{class_def.name} len receiver")
+        receiver = AbstractValue.of_type(
+            self._qualified_class_name(class_def), origin=f"{class_def.name} len receiver"
+        )
         for method in self._lookup_methods(class_def, "__len__"):
-            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "int64"):
+            if method.return_annotation is None or not self._type_set_assignable_to(
+                TypeSet.of(method.return_annotation), "int64"
+            ):
                 continue
             if self._narrow_args_for_params(method, [receiver]) is not None:
                 return True

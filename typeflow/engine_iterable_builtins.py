@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 4 个有界实现分片。"""
+"""TypeFlow iterable builtin call responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["IterableBuiltins"]
 
 from typeflow.domain import (
     TypeEnv,
@@ -19,8 +19,8 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class IterableBuiltins:
+    """推导 min/max/map/filter/zip 等 iterable builtin 参数。"""
 
     def _min_max_call_expected_annotations(
         self,
@@ -38,7 +38,9 @@ class _EngineExpressionPart04:
             return None
         if "default" in keyword_map and len(projected_args) > 1:
             return None
-        source_expr: Expr | None = projected_args[0] if len(projected_args) == 1 else keyword_map.get("iterable")
+        source_expr: Expr | None = (
+            projected_args[0] if len(projected_args) == 1 else keyword_map.get("iterable")
+        )
         source_expected = (
             self._iterable_source_expected_annotation(source_expr, expected_return)
             if source_expr is not None
@@ -62,7 +64,11 @@ class _EngineExpressionPart04:
             name: (
                 source_expected
                 if name == "iterable"
-                else expected_return if name == "default" else key_param_expected if name == "key" else None
+                else expected_return
+                if name == "default"
+                else key_param_expected
+                if name == "key"
+                else None
             )
             for name in keyword_map
         }
@@ -74,7 +80,9 @@ class _EngineExpressionPart04:
         env: TypeEnv,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        item_expected = self._expected_container_element_annotation(
+            expected_return, {TypeKind.ITER}
+        )
         if item_expected is None:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
@@ -105,9 +113,13 @@ class _EngineExpressionPart04:
         if len(projected_args) > 2:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
-        if len(keyword_map) != len(projected_kwargs) or any(name not in {"function", "iterable"} for name in keyword_map):
+        if len(keyword_map) != len(projected_kwargs) or any(
+            name not in {"function", "iterable"} for name in keyword_map
+        ):
             return None
-        callback_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("function")
+        callback_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("function")
+        )
         iterable_expr: Expr | None = None
         if len(projected_args) == 2:
             iterable_expr = projected_args[1]
@@ -123,7 +135,9 @@ class _EngineExpressionPart04:
         if param_expected is None:
             return None
         callback_expected = self._callable_expected_annotation(param_expected, item_expected)
-        iterable_expected = self._iterable_source_expected_annotation(iterable_expr, param_expected[0])
+        iterable_expected = self._iterable_source_expected_annotation(
+            iterable_expr, param_expected[0]
+        )
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
             positional_expected.append(callback_expected if index == 0 else iterable_expected)
@@ -138,7 +152,9 @@ class _EngineExpressionPart04:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        item_expected = self._expected_container_element_annotation(
+            expected_return, {TypeKind.ITER}
+        )
         if item_expected is None:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
@@ -148,9 +164,13 @@ class _EngineExpressionPart04:
         if len(projected_args) > 2:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
-        if len(keyword_map) != len(projected_kwargs) or any(name not in {"predicate", "iterable"} for name in keyword_map):
+        if len(keyword_map) != len(projected_kwargs) or any(
+            name not in {"predicate", "iterable"} for name in keyword_map
+        ):
             return None
-        predicate_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("predicate")
+        predicate_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("predicate")
+        )
         iterable_expr: Expr | None = None
         if len(projected_args) == 2:
             iterable_expr = projected_args[1]
@@ -182,7 +202,9 @@ class _EngineExpressionPart04:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        item_expected = self._expected_container_element_annotation(
+            expected_return, {TypeKind.ITER}
+        )
         if item_expected is None:
             return None
         try:
@@ -228,7 +250,9 @@ class _EngineExpressionPart04:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        item_expected = self._expected_container_element_annotation(
+            expected_return, {TypeKind.ITER}
+        )
         if item_expected is None:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
@@ -262,7 +286,9 @@ class _EngineExpressionPart04:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        item_expected = self._expected_container_element_annotation(
+            expected_return, {TypeKind.ITER}
+        )
         if item_expected is None:
             return None
         try:
@@ -281,7 +307,9 @@ class _EngineExpressionPart04:
         if len(projected_args) > 2:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
-        if len(keyword_map) != len(projected_kwargs) or any(name not in {"iterable", "start"} for name in keyword_map):
+        if len(keyword_map) != len(projected_kwargs) or any(
+            name not in {"iterable", "start"} for name in keyword_map
+        ):
             return None
         if "iterable" in keyword_map and projected_args:
             return None
@@ -295,7 +323,9 @@ class _EngineExpressionPart04:
             projected_args,
             projected_kwargs,
             {
-                "iterable": self._iterable_source_expected_annotation(source_expr, source_item_expected),
+                "iterable": self._iterable_source_expected_annotation(
+                    source_expr, source_item_expected
+                ),
                 "start": "int64",
             },
         )

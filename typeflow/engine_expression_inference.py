@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 2 个有界实现分片。"""
+"""TypeFlow statement expression inference responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpressionInference"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -50,8 +50,8 @@ from typeflow.model import (
 )
 
 
-class _EngineExpressionPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpressionInference:
+    """推导语句上下文中的表达式、raise 和调用参数。"""
 
     def _infer_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
         if not env.reachable:
@@ -88,7 +88,9 @@ class _EngineExpressionPart02:
             if self._next_call_is_definitely_exhausted(expr, args, kwargs):
                 return value, TypeEnv.unreachable()
             current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
-            current = self._advance_alloc_generations_for_call(expr.name, args, current, call_site=f"call:{id(expr)}")
+            current = self._advance_alloc_generations_for_call(
+                expr.name, args, current, call_site=f"call:{id(expr)}"
+            )
             return value, self._apply_call_effects_named(
                 expr.name,
                 arg_exprs,
@@ -171,7 +173,9 @@ class _EngineExpressionPart02:
             for element in expr.elements:
                 element_value, current = self._infer_expr_for_statement(element, current)
                 element_values.append(element_value)
-            return self._array_literal_from_values(expr, tuple(element_values), env=current), current
+            return self._array_literal_from_values(
+                expr, tuple(element_values), env=current
+            ), current
         if isinstance(expr, SetLiteral):
             current = env
             element_values: list[AbstractValue] = []
@@ -228,7 +232,9 @@ class _EngineExpressionPart02:
             if isinstance(expr.receiver, Name):
                 binding = env.lookup(expr.receiver.name)
                 if binding is None or not binding.initialized:
-                    module_attr = self._module_namespace_attr_value(expr.receiver.name, expr.field_name)
+                    module_attr = self._module_namespace_attr_value(
+                        expr.receiver.name, expr.field_name
+                    )
                     if module_attr is not None:
                         return module_attr, env
             receiver, current = self._infer_expr_for_statement(expr.receiver, env)
@@ -237,23 +243,35 @@ class _EngineExpressionPart02:
             receiver, current = self._infer_expr_for_statement(expr.receiver, env)
             index, current = self._infer_expr_for_statement(expr.index, current)
             value = self._index_access_with_values(expr, receiver, index, current)
-            current = self._apply_sequence_getitem_effects(expr.receiver, receiver, expr.index, index, current)
+            current = self._apply_sequence_getitem_effects(
+                expr.receiver, receiver, expr.index, index, current
+            )
             return self._reject_deallocated_region_value(value, current, "index access"), current
         if isinstance(expr, SliceExpr):
             current = env
-            for part_name, part in (("start", expr.start), ("stop", expr.stop), ("step", expr.step)):
+            for part_name, part in (
+                ("start", expr.start),
+                ("stop", expr.stop),
+                ("step", expr.step),
+            ):
                 if part is None:
                     continue
                 value, current = self._infer_expr_for_statement(part, current)
                 self._check_int_index(value, f"slice {part_name}")
-            return AbstractValue.of_type("slice", const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST, origin="slice"), current
+            return AbstractValue.of_type(
+                "slice",
+                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
+                origin="slice",
+            ), current
         if isinstance(expr, Deref):
             ref_value, current = self._infer_expr_for_statement(expr.ref, env)
             return self._deref_value(ref_value, current), current
         if isinstance(expr, RefOf):
             if isinstance(expr.target, IndexAccess):
                 current = env
-                receiver, current, receiver_name, lvalue_owner = self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
+                receiver, current, receiver_name, lvalue_owner = (
+                    self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
+                )
                 index, current = self._infer_expr_for_statement(expr.target.index, current)
                 value = self._infer_index_ref_of_with_lvalue(
                     expr,
@@ -263,11 +281,17 @@ class _EngineExpressionPart02:
                     lvalue_owner,
                     current,
                 )
-                current = self._apply_sequence_getitem_effects(expr.target.receiver, receiver, expr.target.index, index, current)
+                current = self._apply_sequence_getitem_effects(
+                    expr.target.receiver, receiver, expr.target.index, index, current
+                )
                 return value, current
             if isinstance(expr.target, FieldAccess):
-                receiver, current, receiver_name, lvalue_owner = self._infer_lvalue_expr_for_statement(expr.target.receiver, env)
-                return self._infer_field_ref_of_with_lvalue(expr, receiver, receiver_name, lvalue_owner, current), current
+                receiver, current, receiver_name, lvalue_owner = (
+                    self._infer_lvalue_expr_for_statement(expr.target.receiver, env)
+                )
+                return self._infer_field_ref_of_with_lvalue(
+                    expr, receiver, receiver_name, lvalue_owner, current
+                ), current
             if isinstance(expr.target, Name):
                 return self._infer_ref_of(expr, env), env
             if expr.kind in {"ref", "cref", "vref"}:
@@ -303,7 +327,9 @@ class _EngineExpressionPart02:
         if isinstance(expr, ClassPatternMatch):
             value, current = self._infer_expr_for_statement(expr.subject, env)
             current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
-            return self._class_pattern_match_value(expr.subject, value, expr.pattern, current), current
+            return self._class_pattern_match_value(
+                expr.subject, value, expr.pattern, current
+            ), current
         value = self.infer_expr(expr, env)
         return value, env
 
@@ -329,7 +355,9 @@ class _EngineExpressionPart02:
                 args.append(self.infer_expr(arg_expr, env))
         return args
 
-    def _infer_call_args_and_exprs(self, arg_exprs: tuple[Expr, ...], env: TypeEnv) -> tuple[list[AbstractValue], list[Expr]]:
+    def _infer_call_args_and_exprs(
+        self, arg_exprs: tuple[Expr, ...], env: TypeEnv
+    ) -> tuple[list[AbstractValue], list[Expr]]:
         args: list[AbstractValue] = []
         expanded_exprs: list[Expr] = []
         for arg_expr in arg_exprs:
@@ -344,7 +372,9 @@ class _EngineExpressionPart02:
                 expanded_exprs.append(arg_expr)
         return args, expanded_exprs
 
-    def _infer_call_arg_for_statement(self, arg_expr: Expr, env: TypeEnv) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
+    def _infer_call_arg_for_statement(
+        self, arg_expr: Expr, env: TypeEnv
+    ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
         return self._infer_call_arg_for_statement_with_expected(arg_expr, env, None)
 
     def _infer_call_arg_for_statement_with_expected(
@@ -356,7 +386,9 @@ class _EngineExpressionPart02:
         if isinstance(arg_expr, StarArg):
             literal_elements = self._star_arg_literal_elements(arg_expr.value)
             if literal_elements is not None:
-                return self._infer_static_star_arg_literal_for_statement(literal_elements, env, expected)
+                return self._infer_static_star_arg_literal_for_statement(
+                    literal_elements, env, expected
+                )
             value, env = self._infer_expr_for_statement(arg_expr.value, env)
             expanded = self._expand_star_arg(value)
             env = self._apply_iterable_consumption_effects(arg_expr.value, value, env)

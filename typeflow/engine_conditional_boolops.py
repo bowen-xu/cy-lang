@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 11 个有界实现分片。"""
+"""TypeFlow conditional and short-circuit boolean responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ConditionalBoolOps"]
 
 from typeflow._engine_helpers import (
     _dynamic_dict_key_type_set,
@@ -27,18 +27,24 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart11:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ConditionalBoolOps:
+    """推导 conditional expression 与 short-circuit boolean effects。"""
 
     def _expand_kwstar_arg(self, value: AbstractValue) -> list[tuple[str, AbstractValue]]:
         if value.type_set.is_top:
-            raise TypeFlowError("dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal")
+            raise TypeFlowError(
+                "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
+            )
         if any(member.kind != TypeKind.DICT for member in value.type_set.members):
-            raise TypeFlowError(f"**kwargs expects dict value, got {value.type_set.to_storage_type()}")
+            raise TypeFlowError(
+                f"**kwargs expects dict value, got {value.type_set.to_storage_type()}"
+            )
         if value.const_value is UNKNOWN_CONST:
             return [(_DYNAMIC_KWARGS_NAME, self._dynamic_kwstar_value(value))]
         if not isinstance(value.const_value, tuple):
-            raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
+            raise TypeFlowError(
+                "dynamic **kwargs requires a statically known string-key dict literal"
+            )
         kwargs: list[tuple[str, AbstractValue]] = []
         seen: set[str] = set()
         for item in value.const_value:
@@ -47,16 +53,22 @@ class _EngineExpressionPart11:
                 or len(item) != 2
                 or not isinstance(item[1], AbstractValue)
             ):
-                raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
+                raise TypeFlowError(
+                    "dynamic **kwargs requires a statically known string-key dict literal"
+                )
             name, arg = item
             if _is_dynamic_dict_key_marker(name):
                 key_set = _dynamic_dict_key_type_set(name)
                 if not self._type_set_assignable_to(key_set, "str"):
-                    raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
+                    raise TypeFlowError(
+                        "dynamic **kwargs requires a statically known string-key dict literal"
+                    )
                 kwargs.append((_DYNAMIC_KWARGS_NAME, arg))
                 continue
             if not isinstance(name, str):
-                raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
+                raise TypeFlowError(
+                    "dynamic **kwargs requires a statically known string-key dict literal"
+                )
             if name in seen:
                 raise TypeFlowError(f"duplicate **kwargs key '{name}'")
             seen.add(name)
@@ -64,11 +76,21 @@ class _EngineExpressionPart11:
         return kwargs
 
     def _dynamic_kwstar_value(self, value: AbstractValue) -> AbstractValue:
-        current_storage = value.type_set.to_storage_type() if not value.type_set.is_top and not value.type_set.is_bottom else None
+        current_storage = (
+            value.type_set.to_storage_type()
+            if not value.type_set.is_top and not value.type_set.is_bottom
+            else None
+        )
         if value.storage_type not in {None, "unknown"} and value.storage_type != current_storage:
             storage = parse_type(value.storage_type)
-            if storage.kind != TypeKind.DICT or len(storage.args) != 2 or storage.args[0] != parse_type("str"):
-                raise TypeFlowError("dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal")
+            if (
+                storage.kind != TypeKind.DICT
+                or len(storage.args) != 2
+                or storage.args[0] != parse_type("str")
+            ):
+                raise TypeFlowError(
+                    "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
+                )
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(storage.args[1])),
                 storage_type=str(storage.args[1]),
@@ -79,8 +101,14 @@ class _EngineExpressionPart11:
             )
         result = TypeSet.bottom()
         for member in value.type_set.members:
-            if member.kind != TypeKind.DICT or len(member.args) != 2 or member.args[0] != parse_type("str"):
-                raise TypeFlowError("dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal")
+            if (
+                member.kind != TypeKind.DICT
+                or len(member.args) != 2
+                or member.args[0] != parse_type("str")
+            ):
+                raise TypeFlowError(
+                    "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
+                )
             result = result.join(
                 TypeSet.from_iterable(type_members_from_storage_type(member.args[1])),
                 max_members=self.max_variant_members,
@@ -99,10 +127,14 @@ class _EngineExpressionPart11:
         false_value = self.infer_expr(expr.false_expr, false_env)
         return true_value.join(false_value, max_members=self.max_variant_members)
 
-    def _infer_conditional_expr_for_statement(self, expr: ConditionalExpr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_conditional_expr_for_statement(
+        self, expr: ConditionalExpr, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
         self._check_bool_like(condition_value, "conditional expression")
-        true_env, false_env = self._refine_condition_after_statement(expr.condition, condition_value, condition_env)
+        true_env, false_env = self._refine_condition_after_statement(
+            expr.condition, condition_value, condition_env
+        )
         true_value, true_out = self._infer_expr_for_statement(expr.true_expr, true_env)
         false_value, false_out = self._infer_expr_for_statement(expr.false_expr, false_env)
         value = true_value.join(false_value, max_members=self.max_variant_members)
@@ -137,15 +169,23 @@ class _EngineExpressionPart11:
                 const_value = True
         if not skipped_env.reachable and right.const_value is not UNKNOWN_CONST:
             const_value = right.const_value
-        return AbstractValue.of_type("bool", const_value=const_value, origin=f"short-circuit {expr.op}")
+        return AbstractValue.of_type(
+            "bool", const_value=const_value, origin=f"short-circuit {expr.op}"
+        )
 
-    def _infer_short_circuit_boolop_for_statement(self, expr: BinOp, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_short_circuit_boolop_for_statement(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         left, left_out = self._infer_expr_for_statement(expr.left, env)
         self._check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":
-            right_env, skipped_env = self._refine_condition_after_statement(expr.left, left, left_out)
+            right_env, skipped_env = self._refine_condition_after_statement(
+                expr.left, left, left_out
+            )
         else:
-            skipped_env, right_env = self._refine_condition_after_statement(expr.left, left, left_out)
+            skipped_env, right_env = self._refine_condition_after_statement(
+                expr.left, left, left_out
+            )
         right = AbstractValue.bottom()
         right_out = TypeEnv.unreachable()
         if right_env.reachable:
@@ -169,4 +209,6 @@ class _EngineExpressionPart11:
                 const_value = True
         if not skipped_env.reachable and right.const_value is not UNKNOWN_CONST:
             const_value = right.const_value
-        return AbstractValue.of_type("bool", const_value=const_value, origin=f"short-circuit {expr.op}"), out
+        return AbstractValue.of_type(
+            "bool", const_value=const_value, origin=f"short-circuit {expr.op}"
+        ), out

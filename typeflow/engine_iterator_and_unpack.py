@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 10 个有界实现分片。"""
+"""TypeFlow iterator and argument-unpack responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["IteratorAndUnpack"]
 
 from dataclasses import replace
 
@@ -41,8 +41,8 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart10:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class IteratorAndUnpack:
+    """处理静态 iterator cursor、star/kwstar 展开和 lazy effects。"""
 
     def _function_param_expected_annotation(
         self,
@@ -58,7 +58,9 @@ class _EngineExpressionPart10:
         try:
             annotation = param.annotation
             if generic_bindings:
-                storage_bindings = {name: binding.to_storage_type() for name, binding in generic_bindings.items()}
+                storage_bindings = {
+                    name: binding.to_storage_type() for name, binding in generic_bindings.items()
+                }
                 annotation = self._substitute_annotation(annotation, storage_bindings) or annotation
             return self._resolve_annotation(annotation)
         finally:
@@ -92,12 +94,19 @@ class _EngineExpressionPart10:
         if declared_tuple_members is not None:
             tuple_members = declared_tuple_members
         else:
-            tuple_members = tuple(member for member in value.type_set.members if member.kind == TypeKind.TUPLE)
+            tuple_members = tuple(
+                member for member in value.type_set.members if member.kind == TypeKind.TUPLE
+            )
             if len(tuple_members) != len(value.type_set.members):
                 dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(value)
                 if dynamic_entries is not None:
-                    return [entry.with_type_set(entry.type_set, origin="*args") for entry in dynamic_entries]
-                raise TypeFlowError(f"*args expects tuple value, got {value.type_set.to_storage_type()}")
+                    return [
+                        entry.with_type_set(entry.type_set, origin="*args")
+                        for entry in dynamic_entries
+                    ]
+                raise TypeFlowError(
+                    f"*args expects tuple value, got {value.type_set.to_storage_type()}"
+                )
         arities = {len(member.args) for member in tuple_members}
         if len(arities) != 1:
             raise TypeFlowError("*args tuple arity must be statically known")
@@ -109,10 +118,19 @@ class _EngineExpressionPart10:
                     TypeSet.from_iterable(type_members_from_storage_type(element_type)),
                     max_members=self.max_variant_members,
                 )
-        return [AbstractValue.from_type_set(arg_set, storage_type=arg_set.to_storage_type(), origin="*args") for arg_set in args]
+        return [
+            AbstractValue.from_type_set(
+                arg_set, storage_type=arg_set.to_storage_type(), origin="*args"
+            )
+            for arg_set in args
+        ]
 
     def _declared_star_arg_tuple_members(self, value: AbstractValue) -> tuple[TypeKey, ...] | None:
-        current_storage = value.type_set.to_storage_type() if not value.type_set.is_top and not value.type_set.is_bottom else None
+        current_storage = (
+            value.type_set.to_storage_type()
+            if not value.type_set.is_top and not value.type_set.is_bottom
+            else None
+        )
         if value.storage_type in {None, "unknown"} or value.storage_type == current_storage:
             return None
         members = type_members_from_storage_type(value.storage_type)
@@ -153,7 +171,9 @@ class _EngineExpressionPart10:
     ) -> TypeEnv:
         if expr.name != "next":
             return env
-        ordered_exprs = self._normalize_builtin_call_expr_kwargs("next", positional_exprs, kwarg_exprs)
+        ordered_exprs = self._normalize_builtin_call_expr_kwargs(
+            "next", positional_exprs, kwarg_exprs
+        )
         if ordered_exprs is None or len(ordered_exprs) not in {1, 2}:
             return env
         iterator_expr = ordered_exprs[0]
@@ -208,7 +228,9 @@ class _EngineExpressionPart10:
                 const_value=("iter_static", remaining),
                 local_ref_targets=self._values_local_ref_targets(remaining),
                 contained_object_ids=self._values_contained_object_ids(remaining),
-                lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+                lazy_iterator_effects=self._advance_lazy_iterator_effects(
+                    iterator_value.lazy_iterator_effects
+                ),
             )
             return self._assign_static_iterator_expr(iterator_expr, advanced, env)
         prefix_entries = self._static_iter_prefix_entries(iterator_value)
@@ -219,7 +241,9 @@ class _EngineExpressionPart10:
             advanced = self._replace_iter_prefix_value(
                 iterator_value,
                 remaining_prefix,
-                lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+                lazy_iterator_effects=self._advance_lazy_iterator_effects(
+                    iterator_value.lazy_iterator_effects
+                ),
             )
             return self._assign_static_iterator_expr(iterator_expr, advanced, env)
         length = self._static_iter_len_value(iterator_value)
@@ -231,7 +255,9 @@ class _EngineExpressionPart10:
             const_value=("iter_len", remaining_len),
             local_ref_targets=frozenset(),
             contained_object_ids=frozenset(),
-            lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+            lazy_iterator_effects=self._advance_lazy_iterator_effects(
+                iterator_value.lazy_iterator_effects
+            ),
         )
         return self._assign_static_iterator_expr(iterator_expr, advanced, env)
 
@@ -265,7 +291,9 @@ class _EngineExpressionPart10:
                 scope=binding.scope,
             )
         if isinstance(iterator_expr, FieldAccess):
-            return self._assign_field_value(iterator_expr.receiver, iterator_expr.field_name, value, env)
+            return self._assign_field_value(
+                iterator_expr.receiver, iterator_expr.field_name, value, env
+            )
         if isinstance(iterator_expr, Deref):
             return self._assign_ref_value(iterator_expr.ref, value, env)
         if isinstance(iterator_expr, IndexAccess):
@@ -286,7 +314,10 @@ class _EngineExpressionPart10:
         ordered_args = self._normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
         if ordered_args is None or len(ordered_args) != 1:
             return False
-        return self._static_iter_entries(ordered_args[0]) == () or self._static_iter_len_value(ordered_args[0]) == 0
+        return (
+            self._static_iter_entries(ordered_args[0]) == ()
+            or self._static_iter_len_value(ordered_args[0]) == 0
+        )
 
     def _advance_lazy_iterator_effects(
         self,
@@ -307,13 +338,19 @@ class _EngineExpressionPart10:
             advanced.append(replace(effect, **updates) if updates else effect)
         return tuple(advanced)
 
-    def _infer_kwarg_unpacks(self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv) -> tuple[tuple[str, AbstractValue], ...]:
+    def _infer_kwarg_unpacks(
+        self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv
+    ) -> tuple[tuple[str, AbstractValue], ...]:
         kwargs: list[tuple[str, AbstractValue]] = []
         for kwarg_unpack in kwarg_unpacks:
-            kwargs.extend(self._expand_kwstar_arg(self.infer_expr(_kwstar_value(kwarg_unpack), env)))
+            kwargs.extend(
+                self._expand_kwstar_arg(self.infer_expr(_kwstar_value(kwarg_unpack), env))
+            )
         return tuple(kwargs)
 
-    def _kwarg_unpack_exprs(self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv) -> tuple[tuple[str, Expr], ...]:
+    def _kwarg_unpack_exprs(
+        self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv
+    ) -> tuple[tuple[str, Expr], ...]:
         exprs: list[tuple[str, Expr]] = []
         for kwarg_unpack in kwarg_unpacks:
             source_expr = _kwstar_value(kwarg_unpack)
@@ -331,7 +368,9 @@ class _EngineExpressionPart10:
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
         source_expr = _kwstar_value(kwarg_unpack)
         if isinstance(source_expr, DictLiteral):
-            return self._infer_static_kwarg_unpack_literal_for_statement(source_expr, env, keyword_expected)
+            return self._infer_static_kwarg_unpack_literal_for_statement(
+                source_expr, env, keyword_expected
+            )
         value, env = self._infer_expr_for_statement(source_expr, env)
         expanded = self._expand_kwstar_arg(value)
         literal_exprs = self._kwstar_literal_value_exprs(source_expr)
@@ -349,7 +388,9 @@ class _EngineExpressionPart10:
         for key_expr, value_expr in source_expr.entries:
             key_value, current = self._infer_expr_for_statement(key_expr, current)
             if is_potential_lvalue_expression(value_expr):
-                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, current)
+                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(
+                    value_expr, current
+                )
                 stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             else:
                 expected = (
@@ -368,7 +409,11 @@ class _EngineExpressionPart10:
                 literal_exprs[key_value.const_value] = stable_expr or value_expr
         value = self._dict_literal_from_values(source_expr, entries, env=current)
         expanded = self._expand_kwstar_arg(value)
-        return expanded, [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded], current
+        return (
+            expanded,
+            [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded],
+            current,
+        )
 
     def _kwstar_literal_value_exprs(self, source_expr: Expr) -> dict[str, Expr]:
         if not isinstance(source_expr, DictLiteral):

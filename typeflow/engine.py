@@ -21,17 +21,6 @@ from typeflow._engine_builtins_part_16 import _EngineBuiltinsPart16
 from typeflow._engine_builtins_part_17 import _EngineBuiltinsPart17
 from typeflow._engine_builtins_part_18 import _EngineBuiltinsPart18
 from typeflow._engine_builtins_part_19 import _EngineBuiltinsPart19
-from typeflow._engine_expression_part_01 import _EngineExpressionPart01
-from typeflow._engine_expression_part_02 import _EngineExpressionPart02
-from typeflow._engine_expression_part_03 import _EngineExpressionPart03
-from typeflow._engine_expression_part_04 import _EngineExpressionPart04
-from typeflow._engine_expression_part_05 import _EngineExpressionPart05
-from typeflow._engine_expression_part_06 import _EngineExpressionPart06
-from typeflow._engine_expression_part_07 import _EngineExpressionPart07
-from typeflow._engine_expression_part_08 import _EngineExpressionPart08
-from typeflow._engine_expression_part_09 import _EngineExpressionPart09
-from typeflow._engine_expression_part_10 import _EngineExpressionPart10
-from typeflow._engine_expression_part_11 import _EngineExpressionPart11
 from typeflow._engine_model import (
     TypeFlowError,
     TypeFlowResult,
@@ -82,11 +71,15 @@ from typeflow._engine_values_part_15 import _EngineValuesPart15
 from typeflow.engine_analysis import AnalysisOrchestration
 from typeflow.engine_assignability import Assignability
 from typeflow.engine_assignment_and_expected import AssignmentExpectedTypes
+from typeflow.engine_builtin_calls import BuiltinCalls
+from typeflow.engine_call_argument_projection import CallArgumentProjection
 from typeflow.engine_call_completion import CallCompletion
 from typeflow.engine_call_effects import CallEffectAnalysis
+from typeflow.engine_call_expected_types import CallExpectedTypes
 from typeflow.engine_callable_captures import CallableCaptures
 from typeflow.engine_callable_literals import CallableLiterals
 from typeflow.engine_class_interface_relations import ClassInterfaceRelations
+from typeflow.engine_conditional_boolops import ConditionalBoolOps
 from typeflow.engine_control_flow import ControlFlowAnalysis
 from typeflow.engine_declared_effects import DeclaredEffects
 from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
@@ -94,15 +87,22 @@ from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
 from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
 from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
 from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
+from typeflow.engine_expression_dispatch import ExpressionDispatch
+from typeflow.engine_expression_inference import ExpressionInference
 from typeflow.engine_field_assignment import FieldAssignment
 from typeflow.engine_function_candidates import FunctionCandidates
 from typeflow.engine_function_keys import FunctionKeyAnalysis
 from typeflow.engine_function_specialization import FunctionSpecialization
+from typeflow.engine_generic_expected_types import GenericExpectedTypes
 from typeflow.engine_initialization import EngineInitialization
 from typeflow.engine_interface_validation import InterfaceValidation
 from typeflow.engine_invoke import InvokeAnalysis
+from typeflow.engine_iterable_builtins import IterableBuiltins
+from typeflow.engine_iterator_and_unpack import IteratorAndUnpack
 from typeflow.engine_literals_and_patterns import LiteralPatternAnalysis
 from typeflow.engine_lvalue_cleanup import LvalueCleanup
+from typeflow.engine_method_expected_types import MethodExpectedTypes
+from typeflow.engine_numeric_builtins import NumericBuiltins
 from typeflow.engine_reference_assignment import ReferenceAssignment
 from typeflow.engine_sequence_mutation import SequenceMutation
 from typeflow.engine_set_mutation import SetMutation
@@ -164,17 +164,17 @@ class TypeFlowEngine(
     ExpectedMethodCallAnalysis,
     ExpectedPredicateAnalysis,
     ExpectedPatternAnalysis,
-    _EngineExpressionPart01,
-    _EngineExpressionPart02,
-    _EngineExpressionPart03,
-    _EngineExpressionPart04,
-    _EngineExpressionPart05,
-    _EngineExpressionPart06,
-    _EngineExpressionPart07,
-    _EngineExpressionPart08,
-    _EngineExpressionPart09,
-    _EngineExpressionPart10,
-    _EngineExpressionPart11,
+    ExpressionDispatch,
+    ExpressionInference,
+    CallArgumentProjection,
+    IterableBuiltins,
+    NumericBuiltins,
+    BuiltinCalls,
+    CallExpectedTypes,
+    MethodExpectedTypes,
+    GenericExpectedTypes,
+    IteratorAndUnpack,
+    ConditionalBoolOps,
     _EngineRefinementPart01,
     _EngineRefinementPart02,
     _EngineRefinementPart03,

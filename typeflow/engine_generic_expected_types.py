@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 9 个有界实现分片。"""
+"""TypeFlow generic expected-type binding responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["GenericExpectedTypes"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -47,8 +47,8 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart09:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class GenericExpectedTypes:
+    """从返回值和静态参数绑定 generic expected annotations。"""
 
     def _call_layout_expected_annotations(
         self,

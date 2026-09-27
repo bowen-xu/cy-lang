@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 1 个有界实现分片。"""
+"""TypeFlow expression dispatch responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpressionDispatch"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -51,8 +51,8 @@ from typeflow.model import (
 from typeflow.types import parse_type
 
 
-class _EngineExpressionPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpressionDispatch:
+    """分派通用表达式推导入口。"""
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
         if not env.reachable:
@@ -80,14 +80,18 @@ class _EngineExpressionPart01:
         if isinstance(expr, LocalFunctionExpr):
             return self._infer_local_function(expr, env)
         if isinstance(expr, Literal):
-            return AbstractValue.of_type(literal_type(expr.value), const_value=expr.value, origin=str(expr))
+            return AbstractValue.of_type(
+                literal_type(expr.value), const_value=expr.value, origin=str(expr)
+            )
         if isinstance(expr, NewObject):
             args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
             kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
             kwarg_exprs = tuple(expr.kwargs)
             kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
             kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
-            return self._infer_new_object_with_values(expr, args, kwargs, env, tuple(arg_exprs), kwarg_exprs)
+            return self._infer_new_object_with_values(
+                expr, args, kwargs, env, tuple(arg_exprs), kwarg_exprs
+            )
         if isinstance(expr, PlacementNew):
             return self._infer_placement_new(expr, env)
         if isinstance(expr, PlacementArray):
@@ -126,7 +130,9 @@ class _EngineExpressionPart01:
             resolved = self._resolve_annotation(expr.type_name)
             self._check_type_visible(parse_type(resolved))
             resolved = self._closed_type_literal_name(resolved)
-            return AbstractValue.of_type(f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}")
+            return AbstractValue.of_type(
+                f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}"
+            )
         if isinstance(expr, VariantCons):
             return self._infer_variant_cons(expr, self.infer_expr(expr.value, env))
         if isinstance(expr, UnsafeCast):
@@ -159,5 +165,13 @@ class _EngineExpressionPart01:
             kwarg_exprs = tuple(expr.kwargs)
             kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
             kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
-            return self._infer_call_named(expr.name, args, kwargs, env, tuple(arg_exprs), kwarg_exprs, call_site=f"call:{id(expr)}")
+            return self._infer_call_named(
+                expr.name,
+                args,
+                kwargs,
+                env,
+                tuple(arg_exprs),
+                kwarg_exprs,
+                call_site=f"call:{id(expr)}",
+            )
         raise TypeFlowError(f"unsupported expression: {expr!r}")

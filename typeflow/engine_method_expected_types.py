@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 8 个有界实现分片。"""
+"""TypeFlow builtin method expected-type responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["MethodExpectedTypes"]
 
 from typeflow.domain import (
     AbstractValue,
@@ -22,15 +22,19 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class MethodExpectedTypes:
+    """推导 dict/container builtin method 的参数和 receiver 类型。"""
 
     def _dict_fromkeys_method_expected_annotations(
         self,
         expr: MethodCall,
         expected_return: str | None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        dict_expected = self._expected_dict_entry_annotations(expected_return) if expected_return is not None else None
+        dict_expected = (
+            self._expected_dict_entry_annotations(expected_return)
+            if expected_return is not None
+            else None
+        )
         if dict_expected is None:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
@@ -74,20 +78,28 @@ class _EngineExpressionPart08:
             return None
         key_expected, value_expected = entry_expected
         source_expected = (
-            self._dict_constructor_source_expected_annotation(projected_args[0], env, key_expected, value_expected)
+            self._dict_constructor_source_expected_annotation(
+                projected_args[0], env, key_expected, value_expected
+            )
             if projected_args
             else None
         )
         positional_expected = tuple(source_expected for _ in projected_args)
         keyword_expected: dict[str, str | None] = {}
         for name, value in projected_kwargs:
-            is_source_keyword = name == "source" and not projected_args and len(projected_kwargs) == 1
+            is_source_keyword = (
+                name == "source" and not projected_args and len(projected_kwargs) == 1
+            )
             keyword_expected[name] = (
-                self._dict_constructor_source_expected_annotation(value, env, key_expected, value_expected)
+                self._dict_constructor_source_expected_annotation(
+                    value, env, key_expected, value_expected
+                )
                 if is_source_keyword
                 else value_expected
             )
-        if not positional_expected and not any(expected is not None for expected in keyword_expected.values()):
+        if not positional_expected and not any(
+            expected is not None for expected in keyword_expected.values()
+        ):
             return None
         return positional_expected, keyword_expected
 
@@ -101,11 +113,15 @@ class _EngineExpressionPart08:
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
-        element_expected = self._receiver_single_container_element_annotation(receiver_value, container_kind)
+        element_expected = self._receiver_single_container_element_annotation(
+            receiver_value, container_kind
+        )
         if element_expected is None:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
-        if len(keyword_map) != len(projected_kwargs) or any(name != "iterable" for name in keyword_map):
+        if len(keyword_map) != len(projected_kwargs) or any(
+            name != "iterable" for name in keyword_map
+        ):
             return None
         if "iterable" in keyword_map and projected_args:
             return None
@@ -135,19 +151,20 @@ class _EngineExpressionPart08:
         if len(projected_args) > 1:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
-        if len(keyword_map) != len(projected_kwargs) or any(name != "iterable" for name in keyword_map):
+        if len(keyword_map) != len(projected_kwargs) or any(
+            name != "iterable" for name in keyword_map
+        ):
             return None
         if "iterable" in keyword_map and projected_args:
             return None
-        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("iterable")
+        source_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("iterable")
+        )
         if source_expr is None:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
         positional_expected = (source_expected,) if projected_args else ()
-        keyword_expected = {
-            name: source_expected
-            for name in keyword_map
-        }
+        keyword_expected = {name: source_expected for name in keyword_map}
         return positional_expected, keyword_expected
 
     def _receiver_single_container_element_annotation(
@@ -177,7 +194,9 @@ class _EngineExpressionPart08:
             return None
         return entry_expected[1]
 
-    def _dict_receiver_expected_entry_annotations(self, receiver_value: AbstractValue) -> tuple[str, str] | None:
+    def _dict_receiver_expected_entry_annotations(
+        self, receiver_value: AbstractValue
+    ) -> tuple[str, str] | None:
         key_types: list[TypeKey] = []
         value_types: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
@@ -188,7 +207,9 @@ class _EngineExpressionPart08:
             value_types.append(value_type)
         if not key_types or not value_types:
             return None
-        return TypeSet.from_iterable(key_types).to_storage_type(), TypeSet.from_iterable(value_types).to_storage_type()
+        return TypeSet.from_iterable(key_types).to_storage_type(), TypeSet.from_iterable(
+            value_types
+        ).to_storage_type()
 
     def _call_layout_expected_annotations_from_param_map(
         self,
@@ -301,7 +322,9 @@ class _EngineExpressionPart08:
                 return {"start": "int64", "stop": "int64"}
             return {}
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
-            element = self._single_container_element_storage(receiver_value, typ.kind) or str(typ.args[0])
+            element = self._single_container_element_storage(receiver_value, typ.kind) or str(
+                typ.args[0]
+            )
             if method_name in {"append", "remove", "index", "count"}:
                 return {"value": element}
             if method_name == "insert":
@@ -314,7 +337,11 @@ class _EngineExpressionPart08:
         if typ.kind == TypeKind.TUPLE:
             element = TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
             if method_name in {"index", "count"}:
-                return {"value": element, "start": "int64", "end": "int64"} if method_name == "index" else {"value": element}
+                return (
+                    {"value": element, "start": "int64", "end": "int64"}
+                    if method_name == "index"
+                    else {"value": element}
+                )
             return {}
         if typ.kind == TypeKind.ARRAY and typ.args:
             element = str(typ.args[0])
@@ -337,20 +364,29 @@ class _EngineExpressionPart08:
                 return {"key": key}
             return {}
         if typ.kind == TypeKind.SET and typ.args:
-            element = self._single_container_element_storage(receiver_value, TypeKind.SET) or str(typ.args[0])
+            element = self._single_container_element_storage(receiver_value, TypeKind.SET) or str(
+                typ.args[0]
+            )
             if method_name in {"add", "remove", "discard"}:
                 return {"value": element}
             return {}
         return {}
 
-    def _builtin_contains_value_expected_annotation(self, receiver_value: AbstractValue, typ: TypeKey) -> str | None:
+    def _builtin_contains_value_expected_annotation(
+        self, receiver_value: AbstractValue, typ: TypeKey
+    ) -> str | None:
         if typ == parse_type("str"):
             return "str"
         if typ == parse_type("range"):
             return "int64"
-        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ITER, TypeKind.ARRAY} and typ.args:
+        if (
+            typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ITER, TypeKind.ARRAY}
+            and typ.args
+        ):
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
-                return self._single_container_element_storage(receiver_value, typ.kind) or str(typ.args[0])
+                return self._single_container_element_storage(receiver_value, typ.kind) or str(
+                    typ.args[0]
+                )
             return str(typ.args[0])
         if typ.kind == TypeKind.TUPLE:
             return TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"

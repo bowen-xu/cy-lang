@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 7 个有界实现分片。"""
+"""TypeFlow constructor and method expected-type responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallExpectedTypes"]
 
 from collections.abc import Iterable
 
@@ -28,8 +28,8 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallExpectedTypes:
+    """合并 constructor、method 和 iterable source 的期望类型。"""
 
     def _container_constructor_source_expected_annotation(
         self,
@@ -38,12 +38,16 @@ class _EngineExpressionPart07:
         source_expr: Expr,
     ) -> str | None:
         if name == "list":
-            element_expected = self._expected_container_element_annotation(expected_return, {TypeKind.LIST})
+            element_expected = self._expected_container_element_annotation(
+                expected_return, {TypeKind.LIST}
+            )
             if element_expected is None:
                 return None
             return self._iterable_source_expected_annotation(source_expr, element_expected)
         if name == "set":
-            element_expected = self._expected_container_element_annotation(expected_return, {TypeKind.SET})
+            element_expected = self._expected_container_element_annotation(
+                expected_return, {TypeKind.SET}
+            )
             if element_expected is None:
                 return None
             return self._iterable_source_expected_annotation(source_expr, element_expected)
@@ -62,13 +66,17 @@ class _EngineExpressionPart07:
             return f"dict[{element_expected}, unknown]"
         return f"iter[{element_expected}]"
 
-    def _tuple_constructor_source_expected_annotation(self, expected_return: str, source_expr: Expr) -> str | None:
+    def _tuple_constructor_source_expected_annotation(
+        self, expected_return: str, source_expr: Expr
+    ) -> str | None:
         literal_elements: tuple[Expr, ...] | None = None
         if isinstance(source_expr, (TupleLiteral, ListLiteral, SetLiteral)):
             literal_elements = source_expr.elements
         if literal_elements is None:
             return self._expected_tuple_storage_annotation(expected_return)
-        element_expected = self._expected_tuple_element_annotations(expected_return, len(literal_elements))
+        element_expected = self._expected_tuple_element_annotations(
+            expected_return, len(literal_elements)
+        )
         if element_expected is None:
             return None
         if isinstance(source_expr, TupleLiteral):
@@ -85,14 +93,20 @@ class _EngineExpressionPart07:
             expected_type = parse_type(expected)
         except ValueError:
             return None
-        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         if not candidates or any(candidate.kind != TypeKind.TUPLE for candidate in candidates):
             return None
         return expected
 
     def _join_expected_annotations(self, annotations: Iterable[str]) -> str | None:
         try:
-            return TypeSet.from_iterable(parse_type(annotation) for annotation in annotations).to_storage_type()
+            return TypeSet.from_iterable(
+                parse_type(annotation) for annotation in annotations
+            ).to_storage_type()
         except ValueError:
             return None
 
@@ -101,7 +115,9 @@ class _EngineExpressionPart07:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        element_expected = self._expected_container_element_annotation(expected_return, {TypeKind.LIST})
+        element_expected = self._expected_container_element_annotation(
+            expected_return, {TypeKind.LIST}
+        )
         if element_expected is None:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
@@ -109,7 +125,9 @@ class _EngineExpressionPart07:
         if projected_args is None or projected_kwargs is None:
             return None
         max_args = 3 if expr.name == "sorted" else 1
-        allowed_keywords = {"obj", "iterable", "key", "reverse"} if expr.name == "sorted" else {"obj", "iterable"}
+        allowed_keywords = (
+            {"obj", "iterable", "key", "reverse"} if expr.name == "sorted" else {"obj", "iterable"}
+        )
         if len(projected_args) > max_args:
             return None
         normalized_keywords: list[tuple[str, str, Expr]] = []
@@ -126,7 +144,9 @@ class _EngineExpressionPart07:
         if any(normalized == "obj" for _, normalized, _ in normalized_keywords):
             if source_expr is not None:
                 return None
-            source_expr = next(value for _, normalized, value in normalized_keywords if normalized == "obj")
+            source_expr = next(
+                value for _, normalized, value in normalized_keywords if normalized == "obj"
+            )
         if source_expr is None:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
@@ -140,7 +160,13 @@ class _EngineExpressionPart07:
             if len(positional_expected) >= 3:
                 positional_expected[2] = "bool"
         keyword_expected = {
-            name: source_expected if normalized == "obj" else "bool" if normalized == "reverse" else key_expected if normalized == "key" else None
+            name: source_expected
+            if normalized == "obj"
+            else "bool"
+            if normalized == "reverse"
+            else key_expected
+            if normalized == "key"
+            else None
             for name, normalized, _ in normalized_keywords
         }
         return tuple(positional_expected), keyword_expected
@@ -248,7 +274,11 @@ class _EngineExpressionPart07:
         inits = self._lookup_methods(class_def, "__init__")
         candidates: list[tuple[tuple[str | None, ...], dict[str, str | None]]] = []
         for init in inits:
-            candidate = self._substitute_function_annotations(init, class_type_bindings) if class_type_bindings else init
+            candidate = (
+                self._substitute_function_annotations(init, class_type_bindings)
+                if class_type_bindings
+                else init
+            )
             expected = self._call_layout_expected_annotations(
                 candidate,
                 candidate.params[1:],
@@ -297,7 +327,9 @@ class _EngineExpressionPart07:
             method_owner, methods = layers[0]
             for method in methods:
                 method = self._substitute_method_for_receiver_type(method, typ, method_owner)
-                params = method.params[1:] if self._method_expects_receiver(method) else method.params
+                params = (
+                    method.params[1:] if self._method_expects_receiver(method) else method.params
+                )
                 expected = self._call_layout_expected_annotations(
                     method,
                     params,
@@ -328,7 +360,9 @@ class _EngineExpressionPart07:
         if expr.method_name == "join" and self._receiver_has_only_str_types(receiver_value):
             return self._single_iterable_source_method_expected_annotations(expr, "str")
         if expr.method_name == "extend" and self._receiver_has_only_list_types(receiver_value):
-            return self._iterable_source_method_expected_annotations(expr, receiver_value, TypeKind.LIST)
+            return self._iterable_source_method_expected_annotations(
+                expr, receiver_value, TypeKind.LIST
+            )
         if expr.method_name in {
             "update",
             "intersection_update",
@@ -342,7 +376,9 @@ class _EngineExpressionPart07:
             "issuperset",
             "isdisjoint",
         } and self._receiver_has_only_set_types(receiver_value):
-            return self._iterable_source_method_expected_annotations(expr, receiver_value, TypeKind.SET)
+            return self._iterable_source_method_expected_annotations(
+                expr, receiver_value, TypeKind.SET
+            )
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)

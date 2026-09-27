@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 6 个有界实现分片。"""
+"""TypeFlow fixed builtin and constructor call responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BuiltinCalls"]
 
 from collections.abc import Iterable
 
@@ -34,22 +34,30 @@ from typeflow.types import (
 )
 
 
-class _EngineExpressionPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BuiltinCalls:
+    """推导 primitive、type、print、dict 和 container constructor calls。"""
 
     def _class_has_str_method(self, class_def: ClassDef) -> bool:
-        receiver = AbstractValue.of_type(self._qualified_class_name(class_def), origin=f"{class_def.name} str receiver")
+        receiver = AbstractValue.of_type(
+            self._qualified_class_name(class_def), origin=f"{class_def.name} str receiver"
+        )
         for method in self._lookup_methods(class_def, "__str__"):
-            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "str"):
+            if method.return_annotation is None or not self._type_set_assignable_to(
+                TypeSet.of(method.return_annotation), "str"
+            ):
                 continue
             if self._narrow_args_for_params(method, [receiver]) is not None:
                 return True
         return False
 
-    def _method_return_annotation_accepts_expected(self, method: FunctionDef, expected_return: str) -> bool:
+    def _method_return_annotation_accepts_expected(
+        self, method: FunctionDef, expected_return: str
+    ) -> bool:
         if method.return_annotation is None:
             return False
-        if method.type_params and self._annotation_contains_generic(method.return_annotation, set(method.type_params)):
+        if method.type_params and self._annotation_contains_generic(
+            method.return_annotation, set(method.type_params)
+        ):
             return False
         try:
             resolved = self._resolve_annotation(method.return_annotation)
@@ -60,7 +68,9 @@ class _EngineExpressionPart06:
         if resolved is None:
             return False
         try:
-            return self._type_set_assignable_to(TypeSet.from_iterable(self._annotation_members(resolved)), expected_return)
+            return self._type_set_assignable_to(
+                TypeSet.from_iterable(self._annotation_members(resolved)), expected_return
+            )
         except (TypeFlowError, ValueError):
             return False
 
@@ -96,7 +106,9 @@ class _EngineExpressionPart06:
             ]
             return self._type_candidates_expected_annotation(candidates)
         if typ in _INTEGER_PRIMITIVES or typ in _FLOAT_PRIMITIVES:
-            return self._type_candidates_expected_annotation(self._numeric_primitive_expected_candidates())
+            return self._type_candidates_expected_annotation(
+                self._numeric_primitive_expected_candidates()
+            )
         return None
 
     def _bool_overload_class_expected_candidates(self) -> tuple[TypeKey, ...]:
@@ -107,7 +119,10 @@ class _EngineExpressionPart06:
             methods = self._lookup_methods(class_def, "__bool__")
             if not methods:
                 continue
-            if not any(self._method_return_annotation_accepts_expected(method, "bool") for method in methods):
+            if not any(
+                self._method_return_annotation_accepts_expected(method, "bool")
+                for method in methods
+            ):
                 continue
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return tuple(candidates)
@@ -136,7 +151,11 @@ class _EngineExpressionPart06:
             expected_type = parse_type(expected_return)
         except ValueError:
             return None
-        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
         if not candidates:
             return None
         subject_candidates: list[TypeKey] = []
@@ -219,7 +238,9 @@ class _EngineExpressionPart06:
             for name, _ in projected_kwargs
         }
         positional_expected = tuple(value_expected for _ in projected_args)
-        if not any(expected is not None for expected in positional_expected) and not any(expected is not None for expected in keyword_expected.values()):
+        if not any(expected is not None for expected in positional_expected) and not any(
+            expected is not None for expected in keyword_expected.values()
+        ):
             return None
         return positional_expected, keyword_expected
 
@@ -310,20 +331,28 @@ class _EngineExpressionPart06:
         except (TypeFlowError, ValueError):
             return None
         source_expected = (
-            self._dict_constructor_source_expected_annotation(projected_args[0], env, key_expected, value_expected)
+            self._dict_constructor_source_expected_annotation(
+                projected_args[0], env, key_expected, value_expected
+            )
             if projected_args
             else None
         )
         positional_expected = tuple(source_expected for _ in projected_args)
         keyword_expected: dict[str, str | None] = {}
         for name, value in projected_kwargs:
-            is_source_keyword = name == "source" and not projected_args and len(projected_kwargs) == 1
+            is_source_keyword = (
+                name == "source" and not projected_args and len(projected_kwargs) == 1
+            )
             keyword_expected[name] = (
-                self._dict_constructor_source_expected_annotation(value, env, key_expected, value_expected)
+                self._dict_constructor_source_expected_annotation(
+                    value, env, key_expected, value_expected
+                )
                 if is_source_keyword
                 else value_expected
             )
-        if not positional_expected and not any(expected is not None for expected in keyword_expected.values()):
+        if not positional_expected and not any(
+            expected is not None for expected in keyword_expected.values()
+        ):
             return None
         return positional_expected, keyword_expected
 
@@ -343,7 +372,11 @@ class _EngineExpressionPart06:
                 source_type = parse_type(source_storage)
             except ValueError:
                 source_type = None
-            if source_type is not None and source_type.kind == TypeKind.DICT and len(source_type.args) == 2:
+            if (
+                source_type is not None
+                and source_type.kind == TypeKind.DICT
+                and len(source_type.args) == 2
+            ):
                 return f"dict[{key_expected}, {value_expected}]"
         pair_expected = f"tuple[{key_expected}, {value_expected}]"
         return self._iterable_source_expected_annotation(source_expr, pair_expected)

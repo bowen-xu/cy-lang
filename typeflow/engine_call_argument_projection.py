@@ -1,8 +1,8 @@
-"""EngineExpression 职责的第 3 个有界实现分片。"""
+"""TypeFlow call argument projection responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallArgumentProjection"]
 
 from typeflow._engine_helpers import (
     _kwstar_value,
@@ -24,8 +24,8 @@ from typeflow.model import (
 )
 
 
-class _EngineExpressionPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallArgumentProjection:
+    """投影 positional/keyword/star 参数及其期望类型。"""
 
     def _infer_static_star_arg_literal_for_statement(
         self,
@@ -39,10 +39,16 @@ class _EngineExpressionPart03:
         if isinstance(expected, tuple):
             expected_elements = expected if len(expected) == len(elements) else None
         else:
-            expected_elements = self._expected_tuple_element_annotations(expected, len(elements)) if expected is not None else None
+            expected_elements = (
+                self._expected_tuple_element_annotations(expected, len(elements))
+                if expected is not None
+                else None
+            )
         for index, element in enumerate(elements):
             if is_potential_lvalue_expression(element):
-                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(element, current)
+                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(
+                    element, current
+                )
                 stable_expr = lvalue_owner_expression_from_target(lvalue_target)
                 values.append(value)
                 exprs.append(stable_expr or element)
@@ -66,13 +72,21 @@ class _EngineExpressionPart03:
         *,
         positional_expected: tuple[str | None, ...] | None = None,
         keyword_expected: dict[str, str | None] | None = None,
-    ) -> tuple[list[AbstractValue], tuple[Expr, ...], tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]:
+    ) -> tuple[
+        list[AbstractValue],
+        tuple[Expr, ...],
+        tuple[tuple[str, AbstractValue], ...],
+        tuple[tuple[str, Expr], ...],
+        TypeEnv,
+    ]:
         current = env
         positional_values: list[AbstractValue] = []
         positional_exprs: list[Expr] = []
         expanded_position = 0
         for arg_expr in args:
-            expected = self._positional_expected_for_arg_expr(arg_expr, positional_expected, expanded_position)
+            expected = self._positional_expected_for_arg_expr(
+                arg_expr, positional_expected, expanded_position
+            )
             expanded, expanded_exprs, current = self._infer_call_arg_for_statement_with_expected(
                 arg_expr,
                 current,
@@ -101,7 +115,13 @@ class _EngineExpressionPart03:
             )
             keyword_values.extend(expanded)
             keyword_exprs.extend(expanded_exprs)
-        return positional_values, tuple(positional_exprs), tuple(keyword_values), tuple(keyword_exprs), current
+        return (
+            positional_values,
+            tuple(positional_exprs),
+            tuple(keyword_values),
+            tuple(keyword_exprs),
+            current,
+        )
 
     def _positional_expected_for_arg_expr(
         self,
@@ -116,12 +136,18 @@ class _EngineExpressionPart03:
         literal_elements = self._star_arg_literal_elements(arg_expr.value)
         if literal_elements is None:
             return None
-        expected_slice = positional_expected[expanded_position : expanded_position + len(literal_elements)]
-        if len(expected_slice) != len(literal_elements) or all(expected is None for expected in expected_slice):
+        expected_slice = positional_expected[
+            expanded_position : expanded_position + len(literal_elements)
+        ]
+        if len(expected_slice) != len(literal_elements) or all(
+            expected is None for expected in expected_slice
+        ):
             return None
         if any(expected is None for expected in expected_slice):
             return expected_slice
-        return f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+        return (
+            f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+        )
 
     def _projected_positional_arg_count(self, args: tuple[Expr, ...]) -> int | None:
         count = 0
@@ -174,7 +200,9 @@ class _EngineExpressionPart03:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         if self._direct_primitive_constructor_type(expr.name) is not None:
-            return self._direct_primitive_constructor_call_expected_annotations(expr, expected_return)
+            return self._direct_primitive_constructor_call_expected_annotations(
+                expr, expected_return
+            )
         if expr.name == "next":
             return self._next_call_expected_annotations(expr, expected_return)
         if expr.name == "sum":
@@ -234,7 +262,9 @@ class _EngineExpressionPart03:
             return self._iterable_to_list_call_expected_annotations(expr, expected_return)
         if expr.name == "dict":
             return self._dict_call_expected_annotations(expr, env, expected_return)
-        if expr.name not in {"isinstance", "issubclass"} or not self._expected_accepts_bool(expected_return):
+        if expr.name not in {"isinstance", "issubclass"} or not self._expected_accepts_bool(
+            expected_return
+        ):
             return None
         projected_args = self._projected_positional_arg_exprs(expr.args)
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
@@ -263,9 +293,13 @@ class _EngineExpressionPart03:
         if subject_expr is None or type_expr is None:
             return None
         if expr.name == "isinstance":
-            subject_expected = self._isinstance_subject_expected_annotation_from_expr(type_expr, env)
+            subject_expected = self._isinstance_subject_expected_annotation_from_expr(
+                type_expr, env
+            )
         else:
-            subject_expected = self._issubclass_subject_expected_annotation_from_expr(type_expr, env)
+            subject_expected = self._issubclass_subject_expected_annotation_from_expr(
+                type_expr, env
+            )
         if subject_expected is None:
             return None
         positional_expected = [None for _ in projected_args]
@@ -310,7 +344,9 @@ class _EngineExpressionPart03:
             return None
         if "start" in keyword_map and len(projected_args) >= 2:
             return None
-        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("iterable")
+        source_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("iterable")
+        )
         if source_expr is None:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, expected_return)
@@ -318,7 +354,6 @@ class _EngineExpressionPart03:
         for index, _ in enumerate(projected_args):
             positional_expected.append(source_expected if index == 0 else expected_return)
         keyword_expected = {
-            name: source_expected if name == "iterable" else expected_return
-            for name in keyword_map
+            name: source_expected if name == "iterable" else expected_return for name in keyword_map
         }
         return tuple(positional_expected), keyword_expected
