@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable
+from typing import Protocol, cast
 
 import typeflow.cy_bridge as _cy_bridge
 
@@ -26,16 +27,35 @@ from typeflow.reporting import (
     semantic_hir_return_enforcement_plan,
     semantic_hir_return_statements,
 )
+from typeflow.reporting_hir_contract import (
+    HIRClassContract,
+    HIRFunctionContract,
+    HIRIfContract,
+    HIRLoopContract,
+    HIRMatchCaseContract,
+    HIRMatchContract,
+    HIRModuleContract,
+    HIRReturnContract,
+    HIRTryContract,
+    HIRVarDeclContract,
+)
 from typeflow.types import TypeKind, parse_type
 
 
+class _TypeFlowResultLike(Protocol):
+    return_env: object | None
+
+
 def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:
+    """规范化 Cy TypeFlow 返回门禁模式。"""
     if mode is None:
         mode = os.environ.get(CY_TYPEFLOW_RETURN_GATE_ENV, "off")
     normalized = str(mode).strip().lower()
     if normalized not in CY_TYPEFLOW_RETURN_GATE_MODES:
         known = ", ".join(CY_TYPEFLOW_RETURN_GATE_MODES)
-        raise CyTypeFlowBridgeError(f"unknown Cy TypeFlow return gate mode {mode!r}; expected one of: {known}")
+        raise CyTypeFlowBridgeError(
+            f"unknown Cy TypeFlow return gate mode {mode!r}; expected one of: {known}"
+        )
     return normalized
 
 def audit_cy_semantic_hir_returns(
@@ -45,6 +65,7 @@ def audit_cy_semantic_hir_returns(
     include_imported: bool = True,
     continue_on_error: bool = True,
 ) -> CyTypeFlowReturnGateResult:
+    """审计语义 HIR 返回类型并生成 enforcement 结果。"""
     adapter = CyHIRAdapter()
     builtin_classes = cy_typeflow_builtin_exception_classes()
     builtin_functions = cy_typeflow_runtime_intrinsic_functions()
@@ -73,75 +94,95 @@ def audit_cy_semantic_hir_returns(
     )
 
 def _cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object], ...]:
+    typed_module = cast(HIRModuleContract, module)
     result: list[tuple[str, object]] = []
     seen: set[int] = set()
-    module_name = getattr(module, "name", "<module>")
+    module_name = typed_module.name
 
     def add_function(function: object, *, owner: str | None = None) -> None:
+        typed_function = cast(HIRFunctionContract, function)
         marker = id(function)
         if marker in seen:
             return
         seen.add(marker)
-        function_name = getattr(function, "source_name", None) or getattr(function, "name", "<function>")
+        function_name = typed_function.source_name or typed_function.name or "<function>"
         if function_name == "print":
             return
-        if getattr(function, "is_ellipsis_body", False):
+        if typed_function.is_ellipsis_body:
             return
-        if getattr(function, "is_interface_abi", False):
+        if typed_function.is_interface_abi:
             return
         prefix = f"{module_name}.{owner}." if owner else f"{module_name}."
         result.append((prefix + function_name, function))
 
-    for decl in getattr(module, "declarations", ()):
+    for decl in typed_module.declarations:
         if type(decl).__name__ == "HirFunction":
             add_function(decl)
         elif type(decl).__name__ == "HirClass":
-            owner = getattr(decl, "name", None)
-            for member in getattr(decl, "members", ()):
+            typed_class = cast(HIRClassContract, decl)
+            owner = typed_class.name
+            for member in typed_class.members:
                 if type(member).__name__ == "HirFunction":
                     add_function(member, owner=owner)
     return tuple(result)
 
 def _cy_typeflow_has_value_return(function: object) -> bool:
-    return any(getattr(stmt, "value", None) is not None for stmt in semantic_hir_return_statements(getattr(function, "body", ())))
+    typed_function = cast(HIRFunctionContract, function)
+    return any(
+        cast(HIRReturnContract, stmt).value is not None
+        for stmt in semantic_hir_return_statements(typed_function.body)
+    )
 
 def _cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
-    return _cy_typeflow_local_var_decls_from_statements(getattr(function, "body", ()) or ())
+    return _cy_typeflow_local_var_decls_from_statements(
+        cast(HIRFunctionContract, function).body
+    )
 
-def _cy_typeflow_local_var_decls_from_statements(statements: Iterable[object]) -> tuple[object, ...]:
+def _cy_typeflow_local_var_decls_from_statements(
+    statements: Iterable[object],
+) -> tuple[object, ...]:
     result: list[object] = []
     for stmt in statements:
         kind = type(stmt).__name__
         if kind == "HirVarDecl":
-            if getattr(stmt, "type_annotation", None) is None and getattr(stmt, "initializer", None) is not None:
+            typed_decl = cast(HIRVarDeclContract, stmt)
+            if typed_decl.type_annotation is None and typed_decl.initializer is not None:
                 result.append(stmt)
             continue
         if kind == "HirIf":
-            result.extend(_cy_typeflow_local_var_decls_from_statements(getattr(stmt, "then_body", ()) or ()))
-            for _cond, body in getattr(stmt, "elif_clauses", ()) or ():
+            typed_stmt = cast(HIRIfContract, stmt)
+            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body))
+            for _cond, body in typed_stmt.elif_clauses:
                 result.extend(_cy_typeflow_local_var_decls_from_statements(body or ()))
-            result.extend(_cy_typeflow_local_var_decls_from_statements(getattr(stmt, "else_body", ()) or ()))
+            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ()))
             continue
         if kind in {"HirWhile", "HirFor"}:
-            result.extend(_cy_typeflow_local_var_decls_from_statements(getattr(stmt, "body", ()) or ()))
+            result.extend(
+                _cy_typeflow_local_var_decls_from_statements(
+                    cast(HIRLoopContract, stmt).body
+                )
+            )
             continue
         if kind == "HirMatch":
-            for case in getattr(stmt, "cases", ()) or ():
-                result.extend(_cy_typeflow_local_var_decls_from_statements(getattr(case, "body", ()) or ()))
+            for case in cast(HIRMatchContract, stmt).cases:
+                result.extend(
+                    _cy_typeflow_local_var_decls_from_statements(
+                        cast(HIRMatchCaseContract, case).body
+                    )
+                )
             continue
         if kind == "HirTry":
-            result.extend(_cy_typeflow_local_var_decls_from_statements(getattr(stmt, "body", ()) or ()))
-            for _exc_type, _as_name, body in getattr(stmt, "except_clauses", ()) or ():
+            typed_stmt = cast(HIRTryContract, stmt)
+            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.body))
+            for _exc_type, _as_name, body in typed_stmt.except_clauses:
                 result.extend(_cy_typeflow_local_var_decls_from_statements(body or ()))
-            result.extend(_cy_typeflow_local_var_decls_from_statements(getattr(stmt, "finally_body", ()) or ()))
+            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body))
     return tuple(result)
 
 def _cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | None:
-    for env_name in ("return_env", "env"):
-        env = getattr(typeflow_result, env_name, None)
-        if env is None:
-            continue
-        binding = env.lookup(name)
+    return_env = cast(_TypeFlowResultLike, typeflow_result).return_env
+    if return_env is not None:
+        binding = return_env.lookup(name)
         if binding is not None:
             return binding
     return None
@@ -156,6 +197,7 @@ def _cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool
     return parsed.kind == TypeKind.VARIANT and len(parsed.args) > 1
 
 def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
+    """构造 TypeFlow 返回门禁使用的内置异常类模型。"""
     result: list[ClassDef] = []
     record_fields = (
         FieldDef("message", "str"),
@@ -185,6 +227,7 @@ def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
     return tuple(result)
 
 def cy_typeflow_runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
+    """构造 TypeFlow 运行时 intrinsic 函数模型。"""
     return (
         FunctionDef(
             "_print",

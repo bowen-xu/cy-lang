@@ -22,6 +22,7 @@ __all__ = [
     "HIRResolvedValueContract",
     "HIRReturnContract",
     "HIRTryContract",
+    "HIRVarDeclContract",
     "has_resolved_type",
 ]
 
@@ -57,6 +58,7 @@ class HIRFunctionContract(Protocol):
     params: Iterable[object]
     captured_vars: Iterable[object]
     is_interface_abi: bool
+    is_ellipsis_body: bool
     provenance: HIRProvenanceContract
 
 
@@ -113,6 +115,13 @@ class HIRTryContract(Protocol):
     body: Iterable[object]
     except_clauses: Iterable[tuple[str, str | None, Iterable[object]]]
     finally_body: Iterable[object]
+
+
+class HIRVarDeclContract(Protocol):
+    """描述 HIR 局部变量声明的筛选字段。"""
+
+    type_annotation: object | None
+    initializer: object | None
 
 
 class HIRAdapterContract(Protocol):
