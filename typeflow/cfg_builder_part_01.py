@@ -14,8 +14,8 @@ from typeflow.cfg import (
     ControlFlowGraph,
     Edge,
     ExceptionRoute,
-    _conservative_exception_route,
-    _is_stop_iteration_raise,
+    conservative_exception_route,
+    is_stop_iteration_raise,
 )
 from typeflow.model import (
     Assign,
@@ -79,7 +79,7 @@ class CFGBuilderPart01:
         self._condition_stop_iteration_expr = (
             condition_stop_iteration_expr or self._stop_iteration_expr
         )
-        self._exception_route = exception_route or _conservative_exception_route
+        self._exception_route = exception_route or conservative_exception_route
 
     def build(self, statements: Iterable[Stmt]) -> ControlFlowGraph:
         """提供 TypeFlow 的 build 操作。"""
@@ -181,7 +181,7 @@ class CFGBuilderPart01:
                 raise_entries = current
                 if (
                     stmt.value is not None
-                    and not _is_stop_iteration_raise(stmt)
+                    and not is_stop_iteration_raise(stmt)
                     and self._stop_iteration_expr(stmt.value)
                 ):
                     raise_entries = self._build_stop_iteration_split(
@@ -189,7 +189,7 @@ class CFGBuilderPart01:
                     )
                 raise_entries = self._build_active_case_cleanup(raise_entries)
                 for block_id in raise_entries:
-                    if self._for_break_stack and _is_stop_iteration_raise(stmt):
+                    if self._for_break_stack and is_stop_iteration_raise(stmt):
                         self._add_for_break_edges((block_id,), mark_sources=True)
                     elif self._exception_stack:
                         self._add_exception_edges(block_id, stmt.value)

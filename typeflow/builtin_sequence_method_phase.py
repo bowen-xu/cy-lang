@@ -14,11 +14,14 @@ from typeflow.types import (
     parse_type,
 )
 
-__all__: list[str] = []
-_BUILTIN_METHOD_UNHANDLED = object()
+__all__: list[str] = [
+    "BUILTIN_METHOD_UNHANDLED",
+    "BuiltinSequenceMethodPhase",
+]
+BUILTIN_METHOD_UNHANDLED = object()
 
 
-class _BuiltinSequenceMethodPhase:
+class BuiltinSequenceMethodPhase:
     """处理无需进入集合与字典分派的早期内建方法。"""
 
     def _infer_builtin_sequence_method(
@@ -166,4 +169,4 @@ class _BuiltinSequenceMethodPhase:
                             f"list.insert cannot accept {args[1].type_set.to_storage_type()} for list element type {typ.args[0]}"
                         )
             return AbstractValue.of_type("NoneType", origin=f"list.{name}")
-        return _BUILTIN_METHOD_UNHANDLED
+        return BUILTIN_METHOD_UNHANDLED

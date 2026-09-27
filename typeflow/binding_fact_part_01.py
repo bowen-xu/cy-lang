@@ -10,13 +10,15 @@ import typeflow.domain as _domain
 if TYPE_CHECKING:
     from typeflow.domain import BindingFact
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "BindingFactPart01",
+]
 
 from typeflow.domain import AbstractValue, TypeCertainty, TypeSet
 from typeflow.domain_operations import join_storage_type, top_bound_from_storage_type
 
 
-class _BindingFactPart01:
+class BindingFactPart01:
     """保留原值对象方法契约的内部实现。"""
 
     def join(

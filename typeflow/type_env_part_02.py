@@ -8,13 +8,15 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from typeflow.domain import TypeEnv
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeEnvPart02",
+]
 
 from typeflow.domain import AbstractValue, BindingFact
 from typeflow.domain_operations import static_child_values
 
 
-class _TypeEnvPart02:
+class TypeEnvPart02:
     """保留原值对象方法契约的内部实现。"""
 
     def escape_value(self, value: AbstractValue) -> TypeEnv:

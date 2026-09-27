@@ -11,7 +11,9 @@ import typeflow.domain as _domain
 if TYPE_CHECKING:
     from typeflow.domain import TypeEnv
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeEnvPart01",
+]
 
 from typeflow.domain import (
     AbstractValue,
@@ -20,7 +22,7 @@ from typeflow.domain import (
 )
 
 
-class _TypeEnvPart01:
+class TypeEnvPart01:
     """保留原值对象方法契约的内部实现。"""
 
     @classmethod

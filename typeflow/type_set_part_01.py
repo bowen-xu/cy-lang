@@ -11,12 +11,14 @@ from typeflow.domain_operations import join_top_bounds
 if TYPE_CHECKING:
     from typeflow.domain import TypeSet
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeSetPart01",
+]
 
 from typeflow.types import TypeKey, parse_type, storage_type_from_members
 
 
-class _TypeSetPart01:
+class TypeSetPart01:
     """保留原值对象方法契约的内部实现。"""
 
     def __post_init__(self) -> None:

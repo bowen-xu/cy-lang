@@ -5,15 +5,17 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeFlowIncrementalSessionPart03",
+]
 
 from typeflow.functions import ModuleDef, module_import_dependencies
 from typeflow.incremental import (
-    _hashable,
+    hashable,
 )
 
 
-class _TypeFlowIncrementalSessionPart03:
+class TypeFlowIncrementalSessionPart03:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _function_summary_signature(self, summary: Any) -> object:
@@ -100,7 +102,7 @@ class _TypeFlowIncrementalSessionPart03:
             self._stable_set_signature(value.callable_ids),
             value.lazy_iterator_effects,
             value.const_value
-            if _hashable(value.const_value)
+            if hashable(value.const_value)
             else repr(value.const_value),
             value.variant,
             value.certainty,

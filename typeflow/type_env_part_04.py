@@ -9,12 +9,14 @@ import typeflow.domain as _domain
 if TYPE_CHECKING:
     from typeflow.domain import TypeEnv
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeEnvPart04",
+]
 
 from typeflow.domain_operations import join_allocation_generations
 
 
-class _TypeEnvPart04:
+class TypeEnvPart04:
     """保留原值对象方法契约的内部实现。"""
 
     def overlay(self, other: TypeEnv) -> TypeEnv:

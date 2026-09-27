@@ -10,7 +10,9 @@ import typeflow.domain as _domain
 if TYPE_CHECKING:
     from typeflow.domain import AbstractValue
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "AbstractValuePart01",
+]
 
 from typeflow.diagnostics import Origin
 from typeflow.domain import UNKNOWN_CONST, LazyIteratorEffect, TypeCertainty, TypeSet
@@ -27,7 +29,7 @@ from typeflow.domain_operations import (
 from typeflow.types import TypeKey, parse_type
 
 
-class _AbstractValuePart01:
+class AbstractValuePart01:
     """保留原值对象方法契约的内部实现。"""
 
     @classmethod

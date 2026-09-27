@@ -6,9 +6,9 @@ from dataclasses import replace
 
 __all__ = ["SequenceMethods"]
 
-from typeflow._builtin_sequence_method_phase import (
-    _BUILTIN_METHOD_UNHANDLED,
-    _BuiltinSequenceMethodPhase,
+from typeflow.builtin_sequence_method_phase import (
+    BUILTIN_METHOD_UNHANDLED,
+    BuiltinSequenceMethodPhase,
 )
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine_constants import STATIC_SEARCH_MISSING
@@ -20,7 +20,7 @@ from typeflow.model import MethodCall
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
 
-class SequenceMethods(_BuiltinSequenceMethodPhase):
+class SequenceMethods(BuiltinSequenceMethodPhase):
     """推导 sequence builtin method 的返回值和 effects。"""
 
     def _infer_builtin_method(
@@ -52,7 +52,7 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
         sequence_result = self._infer_builtin_sequence_method(
             name, receiver, args, call_expr
         )
-        if sequence_result is not _BUILTIN_METHOD_UNHANDLED:
+        if sequence_result is not BUILTIN_METHOD_UNHANDLED:
             return sequence_result
         if name in {"index", "count"}:
             result = AbstractValue.bottom()

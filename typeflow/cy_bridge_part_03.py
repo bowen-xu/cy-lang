@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "apply_cy_typeflow_return_gate_writes",
+    "format_failure",
+    "run_cy_typeflow_return_gate",
+]
 
 from typeflow.cy_bridge import (
     CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS,
@@ -13,11 +17,11 @@ from typeflow.cy_bridge import (
 )
 from typeflow.reporting import SemanticHIRBatchFailure, SemanticHIREnforcementPlan
 
-from ._cy_bridge_part_01 import (
+from .cy_bridge_part_01 import (
     audit_cy_semantic_hir_returns,
     normalize_cy_typeflow_return_gate_mode,
 )
-from ._cy_bridge_part_02 import (
+from .cy_bridge_part_02 import (
     cy_hir_type_from_typeflow_type,
 )
 
@@ -103,5 +107,6 @@ def apply_cy_typeflow_return_gate_writes(
     return len(converted)
 
 
-def _format_failure(failure: SemanticHIRBatchFailure) -> str:
+def format_failure(failure: SemanticHIRBatchFailure) -> str:
+    """提供 Cy TypeFlow bridge 的 format_failure 操作。"""
     return f"{failure.label}: {failure.error_type}: {failure.message}"

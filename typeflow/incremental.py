@@ -16,14 +16,18 @@ from typeflow.functions import (
 )
 
 __all__: list[str] = [
+    "NO_STATIC_CONST",
+    "UNSET_OPTION",
+    "UNSUPPORTED_STATIC_SIGNATURE",
     "IncrementalAnalysisResult",
     "IncrementalModuleSummary",
     "TypeFlowIncrementalSession",
+    "hashable",
 ]
 
-_UNSUPPORTED_STATIC_SIGNATURE = object()
-_NO_STATIC_CONST = object()
-_UNSET_OPTION = object()
+UNSUPPORTED_STATIC_SIGNATURE = object()
+NO_STATIC_CONST = object()
+UNSET_OPTION = object()
 
 
 @dataclass(frozen=True)
@@ -49,7 +53,9 @@ class IncrementalAnalysisResult:
     revisions: dict[str, int]
 
 
-def _hashable(value: object) -> bool:
+def hashable(value: object) -> bool:
+    """判断值是否可用于增量 summary 的稳定键。"""
+
     try:
         hash(value)
     except TypeError:
@@ -57,14 +63,14 @@ def _hashable(value: object) -> bool:
     return True
 
 
-from ._incremental_session_part_01 import _TypeFlowIncrementalSessionPart01
-from ._incremental_session_part_02 import _TypeFlowIncrementalSessionPart02
-from ._incremental_session_part_03 import _TypeFlowIncrementalSessionPart03
+from .incremental_session_part_01 import TypeFlowIncrementalSessionPart01
+from .incremental_session_part_02 import TypeFlowIncrementalSessionPart02
+from .incremental_session_part_03 import TypeFlowIncrementalSessionPart03
 
 
 class TypeFlowIncrementalSession(
-    _TypeFlowIncrementalSessionPart01,
-    _TypeFlowIncrementalSessionPart02,
-    _TypeFlowIncrementalSessionPart03,
+    TypeFlowIncrementalSessionPart01,
+    TypeFlowIncrementalSessionPart02,
+    TypeFlowIncrementalSessionPart03,
 ):
     """通过有界职责分片组合原有 TypeFlowIncrementalSession 行为。"""

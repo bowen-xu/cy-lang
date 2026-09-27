@@ -18,7 +18,6 @@ class UnsupportedHIRNode(TypeError):
     """表示 TypeFlow 的 UnsupportedHIRNode 领域对象或协作职责。"""
 
 
-
 @runtime_checkable
 class HIRAdapter(Protocol):
     """表示 TypeFlow 的 HIRAdapter 领域对象或协作职责。"""

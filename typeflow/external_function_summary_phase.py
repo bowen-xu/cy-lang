@@ -10,10 +10,12 @@ from typeflow.functions import (
     SummaryStatus,
 )
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "ExternalFunctionSummaryPhase",
+]
 
 
-class _ExternalFunctionSummaryPhase:
+class ExternalFunctionSummaryPhase:
     """把外部声明中的 ABI effect 复制到可消费摘要。"""
 
     def _solve_external_function_summary(

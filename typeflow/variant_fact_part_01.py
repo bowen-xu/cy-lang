@@ -10,12 +10,14 @@ import typeflow.domain as _domain
 if TYPE_CHECKING:
     from typeflow.domain import VariantFact
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "VariantFactPart01",
+]
 
 from typeflow.types import TypeKey, parse_type
 
 
-class _VariantFactPart01:
+class VariantFactPart01:
     """保留原值对象方法契约的内部实现。"""
 
     @classmethod

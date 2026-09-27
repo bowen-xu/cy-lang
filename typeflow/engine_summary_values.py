@@ -12,10 +12,10 @@ from typeflow.domain import (
     TypeEnv,
 )
 from typeflow.engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_local_ref_id,
-    _summary_param_object_id,
-    _summary_return_object_id,
+    summary_param_contained_object_id,
+    summary_param_local_ref_id,
+    summary_param_object_id,
+    summary_return_object_id,
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey
@@ -157,44 +157,44 @@ class SummaryValues:
         for object_id in value.object_ids:
             mapped = False
             for index, arg in enumerate(args):
-                if object_id == _summary_param_object_id(key, index):
+                if object_id == summary_param_object_id(key, index):
                     mapped_ids.update(arg.object_ids)
                     mapped = True
                     changed = True
                     break
-                if object_id == _summary_param_contained_object_id(key, index):
+                if object_id == summary_param_contained_object_id(key, index):
                     mapped_ids.update(arg.contained_object_ids)
                     mapped = True
                     changed = True
                     break
             if not mapped:
                 mapped_ids.add(
-                    _summary_return_object_id(key, materialization_site, object_id)
+                    summary_return_object_id(key, materialization_site, object_id)
                 )
                 changed = True
         for object_id in value.contained_object_ids:
             mapped = False
             for index, arg in enumerate(args):
-                if object_id == _summary_param_object_id(key, index):
+                if object_id == summary_param_object_id(key, index):
                     mapped_contained_object_ids.update(arg.object_ids)
                     mapped = True
                     changed = True
                     break
-                if object_id == _summary_param_contained_object_id(key, index):
+                if object_id == summary_param_contained_object_id(key, index):
                     mapped_contained_object_ids.update(arg.contained_object_ids)
                     mapped = True
                     changed = True
                     break
             if not mapped:
                 mapped_contained_object_ids.add(
-                    _summary_return_object_id(key, materialization_site, object_id)
+                    summary_return_object_id(key, materialization_site, object_id)
                 )
                 changed = True
         mapped_local_ref_targets: set[str] = set()
         for target in value.local_ref_targets:
             mapped = False
             for index, arg in enumerate(args):
-                if target == _summary_param_local_ref_id(key, index):
+                if target == summary_param_local_ref_id(key, index):
                     mapped_local_ref_targets.update(arg.local_ref_targets)
                     mapped = True
                     changed = True

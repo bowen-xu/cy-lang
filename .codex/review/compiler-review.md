@@ -393,6 +393,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-008 TypeFlow shared contract 批次 | 将 `engine_constants` 的 19 个共享 marker/primitive 集合提升为显式公共导出；将 19 个跨 feature helper 从 `_engine_helpers.py` 迁入 `engine_helpers.py` 并补齐中文 Docstring | 保留动态字典 marker、运算符映射、切片和 escape 诊断语义；仅收敛导入边界，不改变 TypeFlow 行为 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,131 passed / 383 subtests；全仓 findings 2,212 → 2,057 | 待提交 |
 | 2026-09-28 | PRE-002 tools gate Docstring 批次 | 为 86 个工具模块补齐模块职责 Docstring，并为重复的 gate `run`/`validate`/`main` 入口补齐中文参数和返回契约 | 仅补充规范文档，不改变 gate 状态、CLI、ABI 或审计行为 | compileall；目标 Ruff；规范审计相关单测 39 passed；全仓 findings 2,057 → 1,850 | 待提交 |
 | 2026-09-28 | PRE-008 TypeFlow CFG/adapter contract 批次 | 将 3 个 CFG builder 与 10 个 Cy HIR adapter 编号分片改为公开职责模块和 collaborator 名称，并补齐 fragment `__all__` | 保留 CFG 构造、HIR 适配、MRO 和方法分派顺序；仅收敛模块/类导入边界 | compileall；目标 Ruff；TypeFlow/adapter/bridge 相关单测 2,343 passed / 383 subtests；全仓 findings 1,798 → 1,772 | 待提交 |
+| 2026-09-28 | PRE-008 TypeFlow bridge/domain/session contract 批次 | 将 Cy bridge、incremental session、domain fragments、builtin/summary phases 改为公开职责模块和 collaborator 名称；共享 identity、sentinel、CFG route 与 adapter primitive helper 提升为显式 contract | 保留 TypeFlow bridge、incremental、domain、builtin/summary 行为及 facade MRO；TypeFlow cross-module-private findings 清零 | compileall；目标 Ruff；TypeFlow/bridge/module 相关单测 2,171 passed / 383 subtests；全仓 findings 1,772 → 1,701 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

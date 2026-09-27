@@ -8,7 +8,19 @@ from typing import Protocol, cast
 
 import typeflow.cy_bridge as _cy_bridge
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "audit_cy_semantic_hir_returns",
+    "cy_typeflow_bootstrap_functions",
+    "cy_typeflow_bootstrap_local_storage_type",
+    "cy_typeflow_builtin_exception_classes",
+    "cy_typeflow_has_value_return",
+    "cy_typeflow_local_var_decls",
+    "cy_typeflow_local_var_decls_from_statements",
+    "cy_typeflow_result_binding",
+    "cy_typeflow_runtime_intrinsic_functions",
+    "normalize_cy_typeflow_return_gate_mode",
+    "split_type_args",
+]
 
 from typeflow.adapters import CyHIRAdapter
 from typeflow.classes import ClassDef, FieldDef
@@ -95,13 +107,15 @@ def audit_cy_semantic_hir_returns(
     )
 
 
-def _cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object], ...]:
+def cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object], ...]:
+    """提供 Cy TypeFlow bridge 的 cy_typeflow_bootstrap_functions 操作。"""
     typed_module = cast(HIRModuleContract, module)
     result: list[tuple[str, object]] = []
     seen: set[int] = set()
     module_name = typed_module.name
 
     def add_function(function: object, *, owner: str | None = None) -> None:
+        """提供 Cy TypeFlow bridge 的 add_function 操作。"""
         typed_function = cast(HIRFunctionContract, function)
         marker = id(function)
         if marker in seen:
@@ -131,7 +145,8 @@ def _cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object]
     return tuple(result)
 
 
-def _cy_typeflow_has_value_return(function: object) -> bool:
+def cy_typeflow_has_value_return(function: object) -> bool:
+    """提供 Cy TypeFlow bridge 的 cy_typeflow_has_value_return 操作。"""
     typed_function = cast(HIRFunctionContract, function)
     return any(
         cast(HIRReturnContract, stmt).value is not None
@@ -139,15 +154,17 @@ def _cy_typeflow_has_value_return(function: object) -> bool:
     )
 
 
-def _cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
-    return _cy_typeflow_local_var_decls_from_statements(
+def cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
+    """提供 Cy TypeFlow bridge 的 cy_typeflow_local_var_decls 操作。"""
+    return cy_typeflow_local_var_decls_from_statements(
         cast(HIRFunctionContract, function).body
     )
 
 
-def _cy_typeflow_local_var_decls_from_statements(
+def cy_typeflow_local_var_decls_from_statements(
     statements: Iterable[object],
 ) -> tuple[object, ...]:
+    """提供 Cy TypeFlow bridge 的 cy_typeflow_local_var_decls_from_statements 操作。"""
     result: list[object] = []
     for stmt in statements:
         kind = type(stmt).__name__
@@ -162,17 +179,17 @@ def _cy_typeflow_local_var_decls_from_statements(
         if kind == "HirIf":
             typed_stmt = cast(HIRIfContract, stmt)
             result.extend(
-                _cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body)
+                cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body)
             )
             for _cond, body in typed_stmt.elif_clauses:
-                result.extend(_cy_typeflow_local_var_decls_from_statements(body or ()))
+                result.extend(cy_typeflow_local_var_decls_from_statements(body or ()))
             result.extend(
-                _cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ())
+                cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ())
             )
             continue
         if kind in {"HirWhile", "HirFor"}:
             result.extend(
-                _cy_typeflow_local_var_decls_from_statements(
+                cy_typeflow_local_var_decls_from_statements(
                     cast(HIRLoopContract, stmt).body
                 )
             )
@@ -180,23 +197,24 @@ def _cy_typeflow_local_var_decls_from_statements(
         if kind == "HirMatch":
             for case in cast(HIRMatchContract, stmt).cases:
                 result.extend(
-                    _cy_typeflow_local_var_decls_from_statements(
+                    cy_typeflow_local_var_decls_from_statements(
                         cast(HIRMatchCaseContract, case).body
                     )
                 )
             continue
         if kind == "HirTry":
             typed_stmt = cast(HIRTryContract, stmt)
-            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.body))
+            result.extend(cy_typeflow_local_var_decls_from_statements(typed_stmt.body))
             for _exc_type, _as_name, body in typed_stmt.except_clauses:
-                result.extend(_cy_typeflow_local_var_decls_from_statements(body or ()))
+                result.extend(cy_typeflow_local_var_decls_from_statements(body or ()))
             result.extend(
-                _cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body)
+                cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body)
             )
     return tuple(result)
 
 
-def _cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | None:
+def cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | None:
+    """提供 Cy TypeFlow bridge 的 cy_typeflow_result_binding 操作。"""
     return_env = cast(_TypeFlowResultLike, typeflow_result).return_env
     if return_env is not None:
         binding = return_env.lookup(name)
@@ -205,7 +223,8 @@ def _cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | 
     return None
 
 
-def _cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool:
+def cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool:
+    """提供 Cy TypeFlow bridge 的 cy_typeflow_bootstrap_local_storage_type 操作。"""
     if not typeflow_type or typeflow_type in {"unknown", "never"}:
         return False
     try:
@@ -270,7 +289,8 @@ def cy_typeflow_runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
     )
 
 
-def _split_type_args(text: str) -> list[str]:
+def split_type_args(text: str) -> list[str]:
+    """提供 Cy TypeFlow bridge 的 split_type_args 操作。"""
     if not text.strip():
         return []
     result: list[str] = []

@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__: list[str] = ["CyHIRAdapterPart01"]
 
 from typeflow.adapters.cy_hir import (
-    _IMPORT_ERROR,
+    IMPORT_ERROR,
     cy,
 )
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -19,7 +19,7 @@ class CyHIRAdapterPart01:
 
     def __init__(self) -> None:
         if cy is None:
-            raise RuntimeError("cyc.hir.nodes is not importable") from _IMPORT_ERROR
+            raise RuntimeError("cyc.hir.nodes is not importable") from IMPORT_ERROR
         self._local_function_scopes: list[frozenset[str]] = []
         self._class_alias_scopes: list[dict[str, str]] = []
         self._type_alias_scopes: list[dict[str, str]] = []

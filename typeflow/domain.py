@@ -23,11 +23,11 @@ class TypeCertainty(str, Enum):
     UNKNOWN = "unknown"
 
 
-from ._type_set_part_01 import _TypeSetPart01
+from .type_set_part_01 import TypeSetPart01
 
 
 @dataclass(frozen=True)
-class TypeSet(_TypeSetPart01):
+class TypeSet(TypeSetPart01):
     """Finite set of possible runtime types plus bottom/top sentinels."""
 
     members: frozenset[TypeKey] = field(default_factory=frozenset)
@@ -39,11 +39,11 @@ class TypeSet(_TypeSetPart01):
     top_bound: TypeKey | None = None
 
 
-from ._variant_fact_part_01 import _VariantFactPart01
+from .variant_fact_part_01 import VariantFactPart01
 
 
 @dataclass(frozen=True)
-class VariantFact(_VariantFactPart01):
+class VariantFact(VariantFactPart01):
     """Runtime-tag knowledge for a variant-like abstract value."""
 
     storage_members: tuple[TypeKey, ...]
@@ -69,11 +69,11 @@ class LazyIteratorEffect:
     source_exprs: tuple[Any, ...] = ()
 
 
-from ._abstract_value_part_01 import _AbstractValuePart01
+from .abstract_value_part_01 import AbstractValuePart01
 
 
 @dataclass(frozen=True)
-class AbstractValue(_AbstractValuePart01):
+class AbstractValue(AbstractValuePart01):
     """Abstract runtime value tracked by the typeflow engine."""
 
     type_set: TypeSet
@@ -109,11 +109,11 @@ class AbstractValue(_AbstractValuePart01):
     origins: tuple[Origin, ...] = ()
 
 
-from ._binding_fact_part_01 import _BindingFactPart01
+from .binding_fact_part_01 import BindingFactPart01
 
 
 @dataclass(frozen=True)
-class BindingFact(_BindingFactPart01):
+class BindingFact(BindingFactPart01):
     """表示 TypeFlow 的 BindingFact 领域对象或协作职责。"""
 
     name: str
@@ -155,14 +155,14 @@ class OwnershipFact:
         return len(self.owners) == 1 and not self.escaped
 
 
-from ._type_env_part_01 import _TypeEnvPart01
-from ._type_env_part_02 import _TypeEnvPart02
-from ._type_env_part_03 import _TypeEnvPart03
-from ._type_env_part_04 import _TypeEnvPart04
+from .type_env_part_01 import TypeEnvPart01
+from .type_env_part_02 import TypeEnvPart02
+from .type_env_part_03 import TypeEnvPart03
+from .type_env_part_04 import TypeEnvPart04
 
 
 @dataclass(frozen=True)
-class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):
+class TypeEnv(TypeEnvPart01, TypeEnvPart02, TypeEnvPart03, TypeEnvPart04):
     """表示 TypeFlow 的 TypeEnv 领域对象或协作职责。"""
 
     bindings: dict[str, BindingFact] = field(default_factory=dict)

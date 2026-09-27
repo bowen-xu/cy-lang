@@ -6,21 +6,21 @@ __all__ = ["SummarySolver"]
 
 from dataclasses import replace
 
-from typeflow._external_function_summary_phase import _ExternalFunctionSummaryPhase
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
 from typeflow.engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_local_ref_id,
-    _summary_param_object_id,
+    summary_param_contained_object_id,
+    summary_param_local_ref_id,
+    summary_param_object_id,
 )
 from typeflow.engine_model import (
     EffectContext,
     TypeFlowError,
 )
+from typeflow.external_function_summary_phase import ExternalFunctionSummaryPhase
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
@@ -29,7 +29,7 @@ from typeflow.functions import (
 )
 
 
-class SummarySolver(_ExternalFunctionSummaryPhase):
+class SummarySolver(ExternalFunctionSummaryPhase):
     """求解函数 summary 并合并返回值、effects 与递归状态。"""
 
     def _solve_function_summary(
@@ -174,12 +174,12 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                                 param_annotation, arg
                             )
                         object_placeholder_ids = (
-                            frozenset({_summary_param_object_id(key, index)})
+                            frozenset({summary_param_object_id(key, index)})
                             if arg.object_ids
                             else frozenset()
                         )
                         contained_placeholder_ids = (
-                            frozenset({_summary_param_contained_object_id(key, index)})
+                            frozenset({summary_param_contained_object_id(key, index)})
                             if arg.contained_object_ids
                             else frozenset()
                         )
@@ -203,7 +203,7 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                             borrow_targets=frozenset(),
                             lvalue_targets=frozenset(),
                             local_ref_targets=frozenset(
-                                {_summary_param_local_ref_id(key, index)}
+                                {summary_param_local_ref_id(key, index)}
                             ),
                             param_ref_targets=param_ref_targets,
                         )

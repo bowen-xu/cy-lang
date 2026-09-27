@@ -11,7 +11,9 @@ import typeflow.domain as _domain
 if TYPE_CHECKING:
     from typeflow.domain import TypeEnv
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeEnvPart03",
+]
 
 from typeflow.domain import UNKNOWN_CONST, AbstractValue, BindingFact
 from typeflow.domain_operations import (
@@ -25,7 +27,7 @@ from typeflow.domain_operations import (
 )
 
 
-class _TypeEnvPart03:
+class TypeEnvPart03:
     """保留原值对象方法契约的内部实现。"""
 
     def assign(

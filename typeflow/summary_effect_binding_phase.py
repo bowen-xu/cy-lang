@@ -11,10 +11,12 @@ from typeflow.domain import (
 from typeflow.functions import FunctionSummary
 from typeflow.model import Expr, Literal
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "SummaryEffectBindingPhase",
+]
 
 
-class _SummaryEffectBindingPhase:
+class SummaryEffectBindingPhase:
     """先物化直接写入，再交由后续阶段处理容器 effect。"""
 
     def _apply_summary_binding_effects(

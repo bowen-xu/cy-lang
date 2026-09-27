@@ -6,7 +6,6 @@ __all__ = ["SummaryEffectApplication"]
 
 from dataclasses import replace
 
-from typeflow._summary_effect_binding_phase import _SummaryEffectBindingPhase
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -16,9 +15,10 @@ from typeflow.model import (
     Expr,
     Literal,
 )
+from typeflow.summary_effect_binding_phase import SummaryEffectBindingPhase
 
 
-class SummaryEffectApplication(_SummaryEffectBindingPhase):
+class SummaryEffectApplication(SummaryEffectBindingPhase):
     """物化函数 summary 的 binding、mutation 和 cleanup effects。"""
 
     def _apply_summary_effects(

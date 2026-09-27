@@ -13,8 +13,8 @@ from typeflow.domain import (
     TypeEnv,
 )
 from typeflow.engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_object_id,
+    summary_param_contained_object_id,
+    summary_param_object_id,
 )
 from typeflow.functions import FunctionKey
 
@@ -295,7 +295,7 @@ class SummaryWrites:
         deletes: set[int] = set()
         if include_maybe:
             for index in range(len(key.arg_storage_types)):
-                object_id = _summary_param_object_id(key, index)
+                object_id = summary_param_object_id(key, index)
                 if (
                     object_id in result_env.maybe_deleted_object_ids
                     and object_id not in result_env.deleted_object_ids
@@ -427,7 +427,7 @@ class SummaryWrites:
         self, key: FunctionKey, object_id: str
     ) -> int | None:
         for index in range(len(key.arg_storage_types)):
-            if object_id == _summary_param_object_id(key, index):
+            if object_id == summary_param_object_id(key, index):
                 return index
         return None
 
@@ -435,7 +435,7 @@ class SummaryWrites:
         self, key: FunctionKey, object_id: str
     ) -> int | None:
         for index in range(len(key.arg_storage_types)):
-            if object_id == _summary_param_contained_object_id(key, index):
+            if object_id == summary_param_contained_object_id(key, index):
                 return index
         return None
 

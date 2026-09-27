@@ -104,7 +104,7 @@ class CyTypeFlowReturnGateResult:
         ]
         details = []
         for failure in self.report.failures[:3]:
-            details.append(_format_failure(failure))
+            details.append(format_failure(failure))
         for decision in self.enforcement_plan.decisions:
             if not decision.is_violation:
                 continue
@@ -171,30 +171,30 @@ class CyTypeFlowReturnBootstrapResult:
         return result
 
 
-from ._cy_bridge_part_01 import (
-    _cy_typeflow_bootstrap_functions,
-    _cy_typeflow_bootstrap_local_storage_type,
-    _cy_typeflow_has_value_return,
-    _cy_typeflow_local_var_decls,
-    _cy_typeflow_local_var_decls_from_statements,
-    _cy_typeflow_result_binding,
-    _split_type_args,
+from .cy_bridge_part_01 import (
     audit_cy_semantic_hir_returns,
+    cy_typeflow_bootstrap_functions,
+    cy_typeflow_bootstrap_local_storage_type,
     cy_typeflow_builtin_exception_classes,
+    cy_typeflow_has_value_return,
+    cy_typeflow_local_var_decls,
+    cy_typeflow_local_var_decls_from_statements,
+    cy_typeflow_result_binding,
     cy_typeflow_runtime_intrinsic_functions,
     normalize_cy_typeflow_return_gate_mode,
+    split_type_args,
 )
-from ._cy_bridge_part_02 import (
-    _apply_cy_typeflow_local_variant_bootstrap,
-    _cy_hir_class_type_from_type_key,
-    _cy_hir_type_from_type_key,
-    _single_inner,
+from .cy_bridge_part_02 import (
+    apply_cy_typeflow_local_variant_bootstrap,
     apply_cy_typeflow_missing_return_type_bootstrap,
+    cy_hir_class_type_from_type_key,
+    cy_hir_type_from_type_key,
     cy_hir_type_from_typeflow_type,
+    single_inner,
 )
-from ._cy_bridge_part_03 import (
-    _format_failure,
+from .cy_bridge_part_03 import (
     apply_cy_typeflow_return_gate_writes,
+    format_failure,
     run_cy_typeflow_return_gate,
 )
 
@@ -215,17 +215,17 @@ __all__: list[str] = [
 ]
 
 _PRIVATE_FRAGMENT_FUNCTIONS = (
-    _cy_typeflow_bootstrap_functions,
-    _cy_typeflow_bootstrap_local_storage_type,
-    _cy_typeflow_has_value_return,
-    _cy_typeflow_local_var_decls,
-    _cy_typeflow_local_var_decls_from_statements,
-    _cy_typeflow_result_binding,
-    _split_type_args,
-    _apply_cy_typeflow_local_variant_bootstrap,
-    _cy_hir_class_type_from_type_key,
-    _cy_hir_type_from_type_key,
-    _single_inner,
+    cy_typeflow_bootstrap_functions,
+    cy_typeflow_bootstrap_local_storage_type,
+    cy_typeflow_has_value_return,
+    cy_typeflow_local_var_decls,
+    cy_typeflow_local_var_decls_from_statements,
+    cy_typeflow_result_binding,
+    split_type_args,
+    apply_cy_typeflow_local_variant_bootstrap,
+    cy_hir_class_type_from_type_key,
+    cy_hir_type_from_type_key,
+    single_inner,
 )
 _PATCH_POINTS = (semantic_hir_typeflow_incremental_session,)
 
@@ -235,21 +235,21 @@ for _function_name in [
     "audit_cy_semantic_hir_returns",
     "apply_cy_typeflow_missing_return_type_bootstrap",
     "run_cy_typeflow_return_gate",
-    "_cy_typeflow_bootstrap_functions",
-    "_cy_typeflow_has_value_return",
-    "_apply_cy_typeflow_local_variant_bootstrap",
-    "_cy_typeflow_local_var_decls",
-    "_cy_typeflow_local_var_decls_from_statements",
-    "_cy_typeflow_result_binding",
-    "_cy_typeflow_bootstrap_local_storage_type",
+    "cy_typeflow_bootstrap_functions",
+    "cy_typeflow_has_value_return",
+    "apply_cy_typeflow_local_variant_bootstrap",
+    "cy_typeflow_local_var_decls",
+    "cy_typeflow_local_var_decls_from_statements",
+    "cy_typeflow_result_binding",
+    "cy_typeflow_bootstrap_local_storage_type",
     "apply_cy_typeflow_return_gate_writes",
     "cy_hir_type_from_typeflow_type",
     "cy_typeflow_builtin_exception_classes",
     "cy_typeflow_runtime_intrinsic_functions",
-    "_format_failure",
-    "_cy_hir_type_from_type_key",
-    "_single_inner",
-    "_cy_hir_class_type_from_type_key",
-    "_split_type_args",
+    "format_failure",
+    "cy_hir_type_from_type_key",
+    "single_inner",
+    "cy_hir_class_type_from_type_key",
+    "split_type_args",
 ]:
     globals()[_function_name].__module__ = __name__

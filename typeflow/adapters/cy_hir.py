@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+IMPORT_ERROR: ImportError | None
+
 try:
     from cyc.exceptions import BUILTIN_EXCEPTIONS
     from cyc.hir import nodes as cy
 except ImportError as exc:  # pragma: no cover - exercised only outside Cy repo.
     cy = None
     BUILTIN_EXCEPTIONS = frozenset()
-    _IMPORT_ERROR = exc
+    IMPORT_ERROR = exc
 else:
-    _IMPORT_ERROR = None
+    IMPORT_ERROR = None
 CY_HIR_DIRECT_STATEMENT_NODES = frozenset(
     {
         "HirAssign",
@@ -125,7 +127,7 @@ CY_HIR_METADATA_NODES = frozenset(
 def cy_hir_node_coverage() -> dict[str, tuple[str, ...]]:
     """Return the adapter's declared coverage over concrete Cy HIR node classes."""
     if cy is None:
-        raise RuntimeError("cyc.hir.nodes is not importable") from _IMPORT_ERROR
+        raise RuntimeError("cyc.hir.nodes is not importable") from IMPORT_ERROR
     all_nodes = frozenset(
         name
         for name, value in vars(cy).items()
@@ -152,7 +154,9 @@ def cy_hir_node_coverage() -> dict[str, tuple[str, ...]]:
     }
 
 
-def _primitive_name(kind: object) -> str:
+def primitive_name(kind: object) -> str:
+    """将 Cy primitive kind 转换为 TypeFlow 类型名称。"""
+
     if kind is cy.PrimitiveKind.NONETYPE or kind is cy.PrimitiveKind.VOID:
         return "NoneType"
     return kind.name.lower()
@@ -185,4 +189,9 @@ class CyHIRAdapter(
     """通过有界职责分片组合原有 CyHIRAdapter 行为。"""
 
 
-__all__: list[str] = ["CyHIRAdapter", "cy_hir_node_coverage"]
+__all__: list[str] = [
+    "IMPORT_ERROR",
+    "CyHIRAdapter",
+    "cy_hir_node_coverage",
+    "primitive_name",
+]

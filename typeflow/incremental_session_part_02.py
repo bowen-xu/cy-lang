@@ -7,21 +7,23 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeFlowIncrementalSessionPart02",
+]
 
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary, ModuleSummary
 from typeflow.incremental import (
-    _NO_STATIC_CONST,
-    _UNSUPPORTED_STATIC_SIGNATURE,
+    NO_STATIC_CONST,
+    UNSUPPORTED_STATIC_SIGNATURE,
     IncrementalModuleSummary,
 )
 from typeflow.types import type_members_from_storage_type
 
 
-class _TypeFlowIncrementalSessionPart02:
+class TypeFlowIncrementalSessionPart02:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _replay_previous_function_summaries(
@@ -92,7 +94,7 @@ class _TypeFlowIncrementalSessionPart02:
             if index >= len(args):
                 return None
             const_value = self._const_value_from_static_signature(static_value)
-            if const_value is _UNSUPPORTED_STATIC_SIGNATURE:
+            if const_value is UNSUPPORTED_STATIC_SIGNATURE:
                 return None
             args[index] = self._abstract_arg_from_storage_type(
                 key.arg_storage_types[index],
@@ -104,14 +106,14 @@ class _TypeFlowIncrementalSessionPart02:
         self,
         storage_type: str,
         *,
-        const_value: object = _NO_STATIC_CONST,
+        const_value: object = NO_STATIC_CONST,
     ) -> AbstractValue:
         value = AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(storage_type)),
             storage_type=storage_type,
             origin=f"incremental replay arg {storage_type}",
         )
-        if const_value is not _NO_STATIC_CONST:
+        if const_value is not NO_STATIC_CONST:
             return replace(value, const_value=const_value)
         return value
 
@@ -122,33 +124,33 @@ class _TypeFlowIncrementalSessionPart02:
         if storage_signature is not None:
             storage_type, inner_signature = storage_signature
             inner = self._const_value_from_static_signature(inner_signature)
-            if inner is _UNSUPPORTED_STATIC_SIGNATURE:
-                return _UNSUPPORTED_STATIC_SIGNATURE
+            if inner is UNSUPPORTED_STATIC_SIGNATURE:
+                return UNSUPPORTED_STATIC_SIGNATURE
             return self._abstract_arg_from_storage_type(storage_type, const_value=inner)
         try:
             return ast.literal_eval(signature)
         except (SyntaxError, ValueError):
-            return _UNSUPPORTED_STATIC_SIGNATURE
+            return UNSUPPORTED_STATIC_SIGNATURE
 
     def _tuple_const_value_from_static_signature(self, signature: str) -> object:
         try:
             value = ast.literal_eval(signature)
         except (SyntaxError, ValueError):
-            value = _UNSUPPORTED_STATIC_SIGNATURE
+            value = UNSUPPORTED_STATIC_SIGNATURE
         if isinstance(value, tuple):
             return value
-        if value is not _UNSUPPORTED_STATIC_SIGNATURE:
-            return _UNSUPPORTED_STATIC_SIGNATURE
+        if value is not UNSUPPORTED_STATIC_SIGNATURE:
+            return UNSUPPORTED_STATIC_SIGNATURE
         if not signature.endswith(")"):
-            return _UNSUPPORTED_STATIC_SIGNATURE
+            return UNSUPPORTED_STATIC_SIGNATURE
         body = signature[1:-1]
         if not body:
             return ()
         entries: list[object] = []
         for item in self._split_top_level_static_items(body):
             const_value = self._const_value_from_static_signature(item)
-            if const_value is _UNSUPPORTED_STATIC_SIGNATURE:
-                return _UNSUPPORTED_STATIC_SIGNATURE
+            if const_value is UNSUPPORTED_STATIC_SIGNATURE:
+                return UNSUPPORTED_STATIC_SIGNATURE
             entries.append(const_value)
         return tuple(entries)
 

@@ -13,6 +13,7 @@ __all__: list[str] = [
     "is_dynamic_dict_key_marker",
     "is_dynamic_dict_remove_key_marker",
     "is_static_dict_key",
+    "is_variant_candidate",
     "join_static_set_entries",
     "kwstar_value",
     "normalize_static_dict_entries",
@@ -22,6 +23,10 @@ __all__: list[str] = [
     "operator_method_unary_op",
     "reflected_operator_method_names",
     "slice_const",
+    "summary_param_contained_object_id",
+    "summary_param_local_ref_id",
+    "summary_param_object_id",
+    "summary_return_object_id",
     "target_label",
     "unary_operator_method_name",
 ]
@@ -45,7 +50,9 @@ from typeflow.model import (
 from typeflow.types import TypeKey
 
 
-def _is_variant_candidate(value: AbstractValue) -> bool:
+def is_variant_candidate(value: AbstractValue) -> bool:
+    """判断值是否包含可收敛为 variant 的多个具体类型。"""
+
     return (
         not value.type_set.is_top
         and not value.type_set.is_bottom
@@ -167,7 +174,9 @@ def dynamic_dict_marker_static_key(value: object) -> object:
     return value[2]
 
 
-def _summary_param_object_id(key: FunctionKey, index: int) -> str:
+def summary_param_object_id(key: FunctionKey, index: int) -> str:
+    """生成函数参数对应的稳定对象身份。"""
+
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
     args = ",".join(key.arg_storage_types)
@@ -175,7 +184,9 @@ def _summary_param_object_id(key: FunctionKey, index: int) -> str:
     return f"summary-param:{module}:{key.name}:{signature}:{args}:{static}:{index}"
 
 
-def _summary_param_contained_object_id(key: FunctionKey, index: int) -> str:
+def summary_param_contained_object_id(key: FunctionKey, index: int) -> str:
+    """生成函数参数所包含对象的稳定身份。"""
+
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
     args = ",".join(key.arg_storage_types)
@@ -183,7 +194,9 @@ def _summary_param_contained_object_id(key: FunctionKey, index: int) -> str:
     return f"summary-param-contained:{module}:{key.name}:{signature}:{args}:{static}:{index}"
 
 
-def _summary_param_local_ref_id(key: FunctionKey, index: int) -> str:
+def summary_param_local_ref_id(key: FunctionKey, index: int) -> str:
+    """生成函数参数局部引用的稳定身份。"""
+
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
     args = ",".join(key.arg_storage_types)
@@ -191,9 +204,11 @@ def _summary_param_local_ref_id(key: FunctionKey, index: int) -> str:
     return f"summary-param-local-ref:{module}:{key.name}:{signature}:{args}:{static}:{index}"
 
 
-def _summary_return_object_id(
+def summary_return_object_id(
     key: FunctionKey, materialization_site: str | None, object_id: str
 ) -> str:
+    """生成 summary 返回对象的稳定身份。"""
+
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
     args = ",".join(key.arg_storage_types)

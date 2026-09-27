@@ -22,6 +22,8 @@ __all__: list[str] = [
     "ControlFlowGraph",
     "Edge",
     "ExceptionRoute",
+    "conservative_exception_route",
+    "is_stop_iteration_raise",
 ]
 
 BlockId = int
@@ -101,9 +103,11 @@ class ControlFlowGraph:
         return tuple(edge for edge in self.edges if edge.target == block_id)
 
 
-def _conservative_exception_route(
+def conservative_exception_route(
     value: Expr | None, handlers: tuple[ExceptHandler, ...]
 ) -> ExceptionRoute:
+    """为无法静态收窄的异常值生成保守路由。"""
+
     del value
     candidates: list[int] = []
     for index, handler in enumerate(handlers):
@@ -113,7 +117,9 @@ def _conservative_exception_route(
     return ExceptionRoute(tuple(candidates), may_unhandled=True)
 
 
-def _is_stop_iteration_raise(stmt: Raise) -> bool:
+def is_stop_iteration_raise(stmt: Raise) -> bool:
+    """判断 raise 语句是否显式抛出 StopIteration。"""
+
     if isinstance(stmt.value, Name):
         return stmt.value.name == "StopIteration"
     if isinstance(stmt.value, Call):

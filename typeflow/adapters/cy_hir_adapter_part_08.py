@@ -6,8 +6,8 @@ __all__: list[str] = ["CyHIRAdapterPart08"]
 
 from typeflow.adapters.cy_hir import (
     BUILTIN_EXCEPTIONS,
-    _primitive_name,
     cy,
+    primitive_name,
 )
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.model import (
@@ -226,7 +226,7 @@ class CyHIRAdapterPart08:
         if isinstance(node, str):
             return node
         if isinstance(node, cy.HirPrimitiveType):
-            return _primitive_name(node.kind)
+            return primitive_name(node.kind)
         if isinstance(node, cy.HirUnresolvedType):
             return self._resolve_local_type_name(node.name)
         if isinstance(node, cy.HirRefType):

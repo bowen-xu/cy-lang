@@ -13,7 +13,7 @@ from typeflow.domain import (
 )
 from typeflow.engine_constants import WIDENED_ALLOC_GENERATION
 from typeflow.engine_helpers import (
-    _is_variant_candidate,
+    is_variant_candidate,
 )
 from typeflow.engine_model import (
     TypeFlowError,
@@ -86,13 +86,13 @@ class WideningPolicy:
         for name, binding in sorted(result.env.bindings.items()):
             if binding.declared_type is not None:
                 continue
-            if not _is_variant_candidate(binding.value):
+            if not is_variant_candidate(binding.value):
                 continue
             self._handle_variant_policy(
                 self.policy.implicit_local_variant,
                 f"implicit local variant inferred for '{name}': {binding.value.type_set.to_storage_type()}",
             )
-        if _is_variant_candidate(result.return_value):
+        if is_variant_candidate(result.return_value):
             self._handle_variant_policy(
                 self.policy.implicit_return_variant,
                 f"implicit return variant inferred: {result.return_value.type_set.to_storage_type()}",

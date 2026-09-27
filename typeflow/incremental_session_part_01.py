@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "TypeFlowIncrementalSessionPart01",
+]
 
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import TypeEnv
 from typeflow.engine import TypeFlowEngine
 from typeflow.functions import FunctionDef, ModuleDef, ModuleSummary
 from typeflow.incremental import (
-    _UNSET_OPTION,
+    UNSET_OPTION,
     IncrementalAnalysisResult,
     IncrementalModuleSummary,
 )
@@ -19,7 +21,7 @@ from typeflow.model import Stmt
 from typeflow.policy import TypeFlowPolicy
 
 
-class _TypeFlowIncrementalSessionPart01:
+class TypeFlowIncrementalSessionPart01:
     """保留原协作类方法契约的内部实现分片。"""
 
     def __init__(
@@ -113,13 +115,13 @@ class _TypeFlowIncrementalSessionPart01:
     def update_options(
         self,
         *,
-        policy: TypeFlowPolicy | None | object = _UNSET_OPTION,
+        policy: TypeFlowPolicy | None | object = UNSET_OPTION,
         max_summary_iterations: int | None = None,
     ) -> None:
         """Replace analysis options and invalidate cached summaries."""
 
         changed = False
-        if policy is not _UNSET_OPTION and policy != self._policy:
+        if policy is not UNSET_OPTION and policy != self._policy:
             self._policy = policy
             changed = True
         if (
