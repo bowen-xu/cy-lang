@@ -29,14 +29,6 @@ __all__: list[str] = [
     "probe_cy_eh_support",
 ]
 
-_REQUIRED_LLJIT_ATTRIBUTES = (
-    "run_ir",
-    "link_ir_modules",
-    "cy_support_runtime_symbols",
-    "cy_support_runtime_info",
-    "probe_cy_eh_support",
-)
-
 
 @dataclass(frozen=True)
 class CyJITOptions:
@@ -91,8 +83,12 @@ class _JITProfiler(Protocol):
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
         """返回 LLJIT 阶段上下文。"""
 
+        ...
+
     def event(self, name: str, **meta: object) -> None:
         """记录 LLJIT 事件。"""
+
+        ...
 
 
 class _RuntimeInfo(Protocol):
@@ -122,27 +118,61 @@ class _LLJITModule(Protocol):
     def run_ir(self, ir: str, **kwargs: object) -> int:
         """执行 LLVM IR 并返回 entrypoint 退出码。"""
 
-    def link_ir_modules(self, main_ir: str, modules: list[str], **kwargs: object) -> str:
+        ...
+
+    def link_ir_modules(
+        self, main_ir: str, modules: list[str], **kwargs: object
+    ) -> str:
         """链接主模块与依赖 LLVM IR。"""
+
+        ...
 
     def cy_support_runtime_symbols(self) -> object:
         """返回 native Cy runtime symbol table。"""
 
+        ...
+
     def cy_support_runtime_info(self) -> _RuntimeInfo:
         """返回 native Cy runtime source metadata。"""
+
+        ...
 
     def probe_cy_eh_support(self) -> _EHProbe:
         """返回 native zero-cost EH capability probe。"""
 
+        ...
+
 
 def _load_lljit() -> _LLJITModule:
     module = load_lljit()
-    if not hasattr(module, "run_ir"):
+    typed_module = cast(_LLJITModule, cast(object, module))
+    try:
+        _ = typed_module.run_ir
+    except AttributeError:
         raise RuntimeError(
-            "lljit package is importable but does not expose "
-            "the Cy run_ir backend"
-        )
-    return cast(_LLJITModule, module)
+            "lljit package is importable but does not expose the Cy run_ir backend"
+        ) from None
+    return typed_module
+
+
+def _missing_lljit_attributes(module: object) -> tuple[str, ...]:
+    """返回 LLJIT facade 缺失的 Cy-facing 方法名。"""
+
+    typed_module = cast(_LLJITModule, cast(object, module))
+    accessors = (
+        ("run_ir", lambda: typed_module.run_ir),
+        ("link_ir_modules", lambda: typed_module.link_ir_modules),
+        ("cy_support_runtime_symbols", lambda: typed_module.cy_support_runtime_symbols),
+        ("cy_support_runtime_info", lambda: typed_module.cy_support_runtime_info),
+        ("probe_cy_eh_support", lambda: typed_module.probe_cy_eh_support),
+    )
+    missing: list[str] = []
+    for name, accessor in accessors:
+        try:
+            _ = accessor()
+        except AttributeError:
+            missing.append(name)
+    return tuple(missing)
 
 
 def _emit_capability_event(
@@ -191,7 +221,7 @@ def check_lljit_backend_capabilities(
             ),
         )
 
-    missing = tuple(name for name in _REQUIRED_LLJIT_ATTRIBUTES if not hasattr(module, name))
+    missing = _missing_lljit_attributes(module)
     if missing:
         return _emit_capability_event(
             profiler,
@@ -316,10 +346,14 @@ def check_lljit_backend_capabilities(
         )
 
     eh_supported: bool | None = None
+    eh_runtime_symbols: bool | None = None
+    cy_runtime_eh: bool | None = None
     message = "ok"
     if require_eh:
         report = probe_cy_eh_support(profiler=profiler)
         eh_supported = report.supported
+        eh_runtime_symbols = report.runtime_symbols
+        cy_runtime_eh = report.cy_runtime_eh
         message = report.message or (
             "ok" if report.supported else "EH support probe failed"
         )
@@ -345,8 +379,8 @@ def check_lljit_backend_capabilities(
             runtime_symbols=True,
             runtime_metadata=True,
             eh_supported=eh_supported,
-            eh_runtime_symbols=None if not require_eh else report.runtime_symbols,
-            cy_runtime_eh=None if not require_eh else report.cy_runtime_eh,
+            eh_runtime_symbols=eh_runtime_symbols,
+            cy_runtime_eh=cy_runtime_eh,
             missing=(),
             message=message,
         ),
@@ -426,11 +460,7 @@ def execute_linked_ir_with_lljit(
 
 
 def _expected_cy_support_runtime_sources() -> frozenset[str]:
-    return frozenset(
-        source
-        for source in support_sources()
-        if source.endswith(".cpp")
-    )
+    return frozenset(source for source in support_sources() if source.endswith(".cpp"))
 
 
 def _expected_cy_support_runtime_source_hash() -> str:

@@ -352,6 +352,11 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 单测通过；全量规范快照由 1,004 降至 976 条 finding。一次 scope integration 中的 const-eval 失败与本批 lexer 仅文档/状态
 初始化改动无关，未纳入通过项。
 
+2026-09-28 capability/AST optional-access 增量：将 `jit_backend` 的 LLJIT 方法存在性探测、profile snapshot 的可选
+`params`/`members` 字段和 highlight parser context 的可选 `NAME`/`expr` 方法改为显式 try/Protocol 分支；动态
+`hasattr` 已清零。目标 Ruff、compileall、JIT 58 passed / 40 subtests、profile/highlight 精准 5 passed；全量规范快照
+降至 964 条 finding。highlight 的既存 parser-stub BasedPyright 属性错误仍登记为类型债务，未用 suppression 掩盖。
+
 ### PRE-011：清理宽异常捕获和动态访问边界
 
 - [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；当前全量审计仍有 17 条 broad exception catch（其中工具/TypeFlow 6 条）。

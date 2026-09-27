@@ -463,3 +463,7 @@ session/collaborator 解耦仍未完成。
 
 另完成手写 `CyLexerBase` 的规范增量：补齐公共 API 文档/返回标注，显式化 lexer 状态初始化并保留 token、缩进、括号
 行为；未修改 `cyc/grammar/antlr/` 生成目录。highlight 单测通过，全量规范审计降至 873 个模块、976 条 finding。
+
+随后将 LLJIT capability、profile snapshot 可选字段和 highlight parser context 的可选方法改为显式 try/Protocol
+分支，动态 `hasattr` 已清零。JIT 与 profile/highlight 精准回归通过，全量审计降至 964 条；highlight 的 parser-stub
+BasedPyright 属性错误仍作为专项类型债务登记。

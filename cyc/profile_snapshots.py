@@ -160,7 +160,11 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
         "decorators": _simple_names(getattr(decl, "decorators", []) or []),
         "generic_params": _json_safe(getattr(decl, "generic_params", []) or []),
     }
-    if hasattr(decl, "params"):
+    try:
+        params = decl.params
+    except AttributeError:
+        params = None
+    if params is not None:
         node["params"] = [
             {
                 "name": getattr(param, "name", None),
@@ -169,20 +173,24 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
                     or getattr(param, "type_annotation", None)
                 ),
             }
-            for param in getattr(decl, "params", []) or []
+            for param in params or []
         ]
         node["return_type"] = _type_text(getattr(decl, "return_type", None))
         node["is_overload"] = bool(getattr(decl, "is_overload", False))
-    if hasattr(decl, "members"):
-        node["member_count"] = len(getattr(decl, "members", []) or [])
+    try:
+        members = decl.members
+    except AttributeError:
+        members = None
+    if members is not None:
+        node["member_count"] = len(members or [])
         node["fields"] = [
             getattr(member, "name", None)
-            for member in getattr(decl, "members", []) or []
+            for member in members or []
             if _hir_decl_kind(member) == "var"
         ]
         node["methods"] = [
             getattr(member, "source_name", None) or getattr(member, "name", None)
-            for member in getattr(decl, "members", []) or []
+            for member in members or []
             if _hir_decl_kind(member) == "function"
         ]
     import_metadata = getattr(decl, "import_metadata", None)
