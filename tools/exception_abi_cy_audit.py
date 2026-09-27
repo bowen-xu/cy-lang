@@ -6,8 +6,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from tools._exception_abi_audit_models import CyFileExceptionAbiAudit
-from tools._exception_abi_audit_summary import (
+from tools.exception_abi_audit_models import CyFileExceptionAbiAudit
+from tools.exception_abi_audit_summary import (
     ir_legacy_exception_marker_functions,
     mir_exception_abi_functions,
 )

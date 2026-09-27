@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools._exception_abi_audit_models import ResidualCategory
+from tools.exception_abi_audit_models import ResidualCategory
 
 __all__: list[str] = []
 

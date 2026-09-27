@@ -6,15 +6,15 @@ import argparse
 import json
 from pathlib import Path
 
-from tools._exception_abi_audit_models import CyFileExceptionAbiAudit
-from tools._exception_abi_audit_scanning import (
+from tools.exception_abi_audit_models import CyFileExceptionAbiAudit
+from tools.exception_abi_audit_scanning import (
     scan_exception_abi_residuals,
     scan_legacy_exception_abi_api_usage,
     scan_remaining_legacy_callable_adapter_inventory,
     source_residual_budget_violations,
     uncategorized_residuals,
 )
-from tools._exception_abi_audit_summary import (
+from tools.exception_abi_audit_summary import (
     format_ir_legacy_exception_marker_summary,
     format_legacy_api_usage_violations,
     format_legacy_callable_adapter_inventory,
@@ -29,7 +29,7 @@ from tools._exception_abi_audit_summary import (
     residual_summary_dict,
     user_exception_payload_escape_guard_summary,
 )
-from tools._exception_abi_cy_audit import (
+from tools.exception_abi_cy_audit import (
     _dedupe_paths,
     _expand_cy_globs,
     audit_cy_file_exception_abi,

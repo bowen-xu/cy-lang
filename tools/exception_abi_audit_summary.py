@@ -7,14 +7,15 @@ from collections import Counter
 from pathlib import Path
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
-from tools._exception_abi_audit_models import (
+from tools.compiler_gate_sources import read_gate_source
+from tools.exception_abi_audit_models import (
     IrLegacyMarkerFunction,
     LegacyApiUsageHit,
     LegacyCallableAdapterInventoryHit,
     MirExceptionAbiFunction,
     ResidualHit,
 )
-from tools._exception_abi_audit_policy import (
+from tools.exception_abi_audit_policy import (
     CATEGORIES,
     CATEGORY_BY_NAME,
     CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
@@ -26,11 +27,10 @@ from tools._exception_abi_audit_policy import (
     REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS,
     REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
 )
-from tools._exception_abi_audit_scanning import category_counts, uncategorized_residuals
-from tools._exception_payload_guard_policy import (
+from tools.exception_abi_audit_scanning import category_counts, uncategorized_residuals
+from tools.exception_payload_guard_policy import (
     REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS,
 )
-from tools.compiler_gate_sources import read_gate_source
 
 __all__: list[str] = []
 

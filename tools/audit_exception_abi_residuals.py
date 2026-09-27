@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import _exception_abi_audit_cli as _cli
-from tools._exception_abi_audit_models import (
+from tools import exception_abi_audit_cli as _cli
+from tools.exception_abi_audit_models import (
     CyFileExceptionAbiAudit,
     IrLegacyMarkerFunction,
     LegacyApiUsageHit,
@@ -22,11 +22,11 @@ from tools._exception_abi_audit_models import (
     MirExceptionAbiFunction,
     ResidualHit,
 )
-from tools._exception_abi_audit_policy import (
+from tools.exception_abi_audit_policy import (
     CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
     REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS,
 )
-from tools._exception_abi_audit_scanning import (
+from tools.exception_abi_audit_scanning import (
     category_counts,
     scan_exception_abi_residuals,
     scan_legacy_exception_abi_api_usage,
@@ -34,7 +34,7 @@ from tools._exception_abi_audit_scanning import (
     source_residual_budget_violations,
     uncategorized_residuals,
 )
-from tools._exception_abi_audit_summary import (
+from tools.exception_abi_audit_summary import (
     format_ir_legacy_exception_marker_summary,
     format_legacy_api_usage_violations,
     format_legacy_callable_adapter_inventory,
@@ -51,7 +51,7 @@ from tools._exception_abi_audit_summary import (
     residual_summary_dict,
     user_exception_payload_escape_guard_summary,
 )
-from tools._exception_abi_cy_audit import (
+from tools.exception_abi_cy_audit import (
     audit_cy_file_exception_abi,
     cy_file_exception_abi_batch_summary_dict,
     format_cy_file_exception_abi_batch_summary,

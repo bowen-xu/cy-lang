@@ -323,6 +323,12 @@ blocker 与 native/LLJIT 输出保持不变。compileall、模块导入探针以
 全仓手写 coding-standard 快照为 865 模块、1,481 findings。exception ABI、TypeFlow report/gate 和其他 tools family
 私有模块/符号边界、动态访问、composition-root 解耦及最终全量门禁仍未完成。
 
+2026-09-28 tools exception-ABI 模块边界收口补充：exception residual/Cy ABI audit、policy/model/scanning/summary
+和 payload guard policy 已从 `_exception_*` 私有路径提升为公开职责模块，residual 分类、legacy boundary policy、
+payload escape guard 与 zero-cost EH 判定保持不变。compileall、目标 Ruff、exception residual audit 47 passed 通过；
+全仓手写 coding-standard 快照为 865 模块、1,461 findings。TypeFlow report/gate、其他 tools family 私有符号导入、
+动态访问、composition-root 解耦和最终全量门禁仍未完成。
+
 ### 5.2 验证限制
 
 - `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。

@@ -506,6 +506,12 @@ surface、capability blocker 或 native/LLJIT 输出。compileall、模块导入
 与 `test_main_lljit_status.py`（69 passed / 2 subtests）通过；全仓快照由 1,511 降至 1,481。剩余 exception ABI、
 TypeFlow report/gate 及其他 tools family 的私有模块/符号边界仍未完成。
 
+同日 tools exception-ABI 模块边界批次：将 exception residual audit、Cy ABI audit、policy/model/scanning/summary
+以及 payload guard policy 从 `_exception_*` 私有路径提升为公开职责模块，统一 residual CLI、测试和 gate 导入。
+保留 residual 分类、legacy boundary policy、payload escape guard 和 zero-cost EH 判定；compileall、目标 Ruff、
+`test_exception_abi_residual_audit.py`（47 passed）通过；全仓快照由 1,481 降至 1,461。剩余 TypeFlow report/gate、
+其他 tools family 私有模块/符号导入、动态访问和最终全量门禁仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

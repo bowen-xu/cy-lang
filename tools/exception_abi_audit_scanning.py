@@ -7,12 +7,12 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from tools._exception_abi_audit_models import (
+from tools.exception_abi_audit_models import (
     LegacyApiUsageHit,
     LegacyCallableAdapterInventoryHit,
     ResidualHit,
 )
-from tools._exception_abi_audit_policy import (
+from tools.exception_abi_audit_policy import (
     CATEGORY_BY_PATH,
     CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS,
     CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
@@ -23,7 +23,7 @@ from tools._exception_abi_audit_policy import (
     REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
     TOKENS,
 )
-from tools._exception_payload_guard_policy import (
+from tools.exception_payload_guard_policy import (
     LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS,
 )
 
