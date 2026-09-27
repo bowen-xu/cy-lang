@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 13 个有界实现分片。"""
+"""TypeFlow static membership result responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StaticMembership"]
 
 from dataclasses import replace
 
@@ -27,8 +27,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart13:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StaticMembership:
+    """计算 tuple/dict/static-entry membership 的确定性结果。"""
 
     def _static_membership_result(
         self,
@@ -61,10 +61,14 @@ class _EngineRefinementPart13:
                 if not isinstance(runtime_const, tuple):
                     return None
                 entries = tuple(
-                    AbstractValue.of_type(str(element_type), const_value=value, origin="tuple membership item")
+                    AbstractValue.of_type(
+                        str(element_type), const_value=value, origin="tuple membership item"
+                    )
                     for element_type, value in zip(container_type.args, runtime_const, strict=True)
                 )
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(entries):
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                entries
+            ):
                 return None
             return self._static_entries_membership_result(item, entries)
         if container_type.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
@@ -73,17 +77,25 @@ class _EngineRefinementPart13:
                 prefix = self._static_list_prefix_entries(container)
                 if prefix is None:
                     return None
-                if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(prefix):
+                if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                    prefix
+                ):
                     return None
-                return True if self._static_entries_membership_result(item, prefix) is True else None
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(entries):
+                return (
+                    True if self._static_entries_membership_result(item, prefix) is True else None
+                )
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                entries
+            ):
                 return None
             return self._static_entries_membership_result(item, entries)
         if container_type.kind == TypeKind.SET:
             entries = self._static_list_entries(container)
             if entries is None:
                 return None
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(entries):
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                entries
+            ):
                 return None
             return self._static_set_entries_value_present(entries, item)
         if container_type.kind == TypeKind.DICT:
@@ -105,7 +117,9 @@ class _EngineRefinementPart13:
             if entries is None:
                 return None
             if item.const_value is UNKNOWN_CONST:
-                return False if self._static_dict_dynamic_value_cannot_match(entries, item) else None
+                return (
+                    False if self._static_dict_dynamic_value_cannot_match(entries, item) else None
+                )
             return self._static_dict_values_membership_result(item, entries)
         if container_type.kind == TypeKind.DICT_ITEMS:
             entries = self._static_dict_view_entries(container)
@@ -116,7 +130,11 @@ class _EngineRefinementPart13:
             if item.const_value is UNKNOWN_CONST:
                 return None
             bounds = self._static_range_bounds(container)
-            if bounds is None or not isinstance(item.const_value, int) or isinstance(item.const_value, bool):
+            if (
+                bounds is None
+                or not isinstance(item.const_value, int)
+                or isinstance(item.const_value, bool)
+            ):
                 return None
             return item.const_value in range(*bounds)
         if container_type.kind == TypeKind.ITER:
@@ -125,7 +143,9 @@ class _EngineRefinementPart13:
                 return self._static_entries_membership_result(item, entries)
             prefix_entries = self._static_iter_prefix_entries(container)
             if prefix_entries is None:
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(container, "membership iterator")
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(
+                    container, "membership iterator"
+                )
                 if dynamic_entries is None:
                     return None
                 return self._static_entries_membership_result(item, dynamic_entries)
@@ -168,35 +188,46 @@ class _EngineRefinementPart13:
         else:
             pair = self._tuple_runtime_const(item)
             if isinstance(pair, tuple) and len(pair) == 2:
-                key_value = AbstractValue.of_type(literal_type(pair[0]), const_value=pair[0], origin="dict items membership key")
-                value_value = AbstractValue.of_type(literal_type(pair[1]), const_value=pair[1], origin="dict items membership value")
+                key_value = AbstractValue.of_type(
+                    literal_type(pair[0]), const_value=pair[0], origin="dict items membership key"
+                )
+                value_value = AbstractValue.of_type(
+                    literal_type(pair[1]), const_value=pair[1], origin="dict items membership value"
+                )
             else:
                 dynamic_parts = self._dynamic_tuple_pair_membership_parts(item)
                 if dynamic_parts is None:
                     return None
                 key_value, value_value = dynamic_parts
         if key_value.const_value is not UNKNOWN_CONST:
-            return self._static_dict_static_key_item_membership_result(entries, key_value, value_value)
+            return self._static_dict_static_key_item_membership_result(
+                entries, key_value, value_value
+            )
         possible_unknown_match = False
         for key, value in entries:
             key_exact = key_value.const_value is not UNKNOWN_CONST and key == key_value.const_value
             if not key_exact:
-                entry_key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+                entry_key_type = (
+                    _dynamic_dict_key_type_set(key)
+                    if _is_dynamic_dict_key_marker(key)
+                    else TypeSet.of(literal_type(key))
+                )
                 key_possible = (
-                    (
-                        key_value.const_value is UNKNOWN_CONST
-                        and self._type_sets_may_overlap(entry_key_type, key_value.type_set)
-                    )
-                    or (
-                        _is_dynamic_dict_key_marker(key)
-                        and
-                        key_value.const_value is not UNKNOWN_CONST
-                        and self._type_sets_may_overlap(entry_key_type, TypeSet.of(literal_type(key_value.const_value)))
+                    key_value.const_value is UNKNOWN_CONST
+                    and self._type_sets_may_overlap(entry_key_type, key_value.type_set)
+                ) or (
+                    _is_dynamic_dict_key_marker(key)
+                    and key_value.const_value is not UNKNOWN_CONST
+                    and self._type_sets_may_overlap(
+                        entry_key_type, TypeSet.of(literal_type(key_value.const_value))
                     )
                 )
                 if not key_possible:
                     continue
-            if value_value.const_value is not UNKNOWN_CONST and value.const_value is not UNKNOWN_CONST:
+            if (
+                value_value.const_value is not UNKNOWN_CONST
+                and value.const_value is not UNKNOWN_CONST
+            ):
                 if value.const_value != value_value.const_value:
                     continue
                 if key_exact:
@@ -209,9 +240,15 @@ class _EngineRefinementPart13:
                 and not self._type_sets_may_overlap(value.type_set, value_value.type_set)
             ):
                 continue
-            if value_value.const_value is UNKNOWN_CONST and not self._type_sets_may_overlap(value.type_set, value_value.type_set):
+            if value_value.const_value is UNKNOWN_CONST and not self._type_sets_may_overlap(
+                value.type_set, value_value.type_set
+            ):
                 continue
-            if key_exact and value_value.const_value is not UNKNOWN_CONST and value.const_value == value_value.const_value:
+            if (
+                key_exact
+                and value_value.const_value is not UNKNOWN_CONST
+                and value.const_value == value_value.const_value
+            ):
                 return True
             if self._type_sets_may_overlap(value.type_set, value_value.type_set):
                 possible_unknown_match = True
@@ -235,13 +272,20 @@ class _EngineRefinementPart13:
                     marker_static_key = _dynamic_dict_marker_static_key(key)
                     if marker_static_key is not UNKNOWN_CONST and marker_static_key != static_key:
                         continue
-                    if not self._type_sets_may_overlap(TypeSet.of(literal_type(static_key)), key_set):
+                    if not self._type_sets_may_overlap(
+                        TypeSet.of(literal_type(static_key)), key_set
+                    ):
                         continue
                     if _is_dynamic_dict_remove_key_marker(key):
                         if state is True or state is None:
                             static_key_states[static_key] = None
                         continue
-                    if state is True and not marker_definitely_matches or state is False and marker_may_match:
+                    if (
+                        state is True
+                        and not marker_definitely_matches
+                        or state is False
+                        and marker_may_match
+                    ):
                         static_key_states[static_key] = None
                 if not _is_dynamic_dict_remove_key_marker(key) and marker_may_match:
                     possible_dynamic_match = True
@@ -271,7 +315,10 @@ class _EngineRefinementPart13:
         for key, value in entries:
             if _is_dynamic_dict_key_marker(key):
                 marker_static_key = _dynamic_dict_marker_static_key(key)
-                if marker_static_key is not UNKNOWN_CONST and marker_static_key != key_value.const_value:
+                if (
+                    marker_static_key is not UNKNOWN_CONST
+                    and marker_static_key != key_value.const_value
+                ):
                     continue
                 if not self._type_sets_may_overlap(_dynamic_dict_key_type_set(key), key_type):
                     continue
@@ -279,7 +326,11 @@ class _EngineRefinementPart13:
                     if state is True or state is None:
                         state = None
                     continue
-                if state is True or state is False and self._dict_item_value_may_match(value, value_value):
+                if (
+                    state is True
+                    or state is False
+                    and self._dict_item_value_may_match(value, value_value)
+                ):
                     state = None
                 continue
             if key != key_value.const_value:
@@ -292,7 +343,9 @@ class _EngineRefinementPart13:
                 state = False
         return state
 
-    def _dict_item_value_definitely_matches(self, value: AbstractValue, value_value: AbstractValue) -> bool:
+    def _dict_item_value_definitely_matches(
+        self, value: AbstractValue, value_value: AbstractValue
+    ) -> bool:
         return (
             value.const_value is not UNKNOWN_CONST
             and value_value.const_value is not UNKNOWN_CONST
@@ -308,7 +361,9 @@ class _EngineRefinementPart13:
             return self._type_sets_may_overlap(value.type_set, value_value.type_set)
         return False
 
-    def _dynamic_tuple_pair_membership_parts(self, item: AbstractValue) -> tuple[AbstractValue, AbstractValue] | None:
+    def _dynamic_tuple_pair_membership_parts(
+        self, item: AbstractValue
+    ) -> tuple[AbstractValue, AbstractValue] | None:
         if item.const_value is not UNKNOWN_CONST or item.type_set.is_top or item.type_set.is_bottom:
             return None
         key_set = TypeSet.bottom()
@@ -317,8 +372,14 @@ class _EngineRefinementPart13:
         for member in item.type_set.members:
             if member.kind != TypeKind.TUPLE or len(member.args) != 2:
                 return None
-            key_set = key_set.join(TypeSet.from_iterable(type_members_from_storage_type(member.args[0])), max_members=self.max_variant_members)
-            value_set = value_set.join(TypeSet.from_iterable(type_members_from_storage_type(member.args[1])), max_members=self.max_variant_members)
+            key_set = key_set.join(
+                TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                max_members=self.max_variant_members,
+            )
+            value_set = value_set.join(
+                TypeSet.from_iterable(type_members_from_storage_type(member.args[1])),
+                max_members=self.max_variant_members,
+            )
             matched = True
         if not matched:
             return None

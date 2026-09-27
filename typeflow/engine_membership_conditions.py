@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 5 个有界实现分片。"""
+"""TypeFlow membership and type-object condition refinement responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["MembershipConditions"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -29,8 +29,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class MembershipConditions:
+    """处理 membership、issubclass 和 type-object identity refinement。"""
 
     def _refine_bool_subject_condition(
         self, expr: Expr, env: TypeEnv

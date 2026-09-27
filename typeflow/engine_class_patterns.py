@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 8 个有界实现分片。"""
+"""TypeFlow class-pattern and typeof refinement responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ClassPatterns"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -25,8 +25,8 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineRefinementPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ClassPatterns:
+    """处理 class pattern、typeof 和 type-object target refinement。"""
 
     def _refine_tuple_pattern_field_access_condition(
         self,
@@ -108,15 +108,21 @@ class _EngineRefinementPart08:
         if isinstance(expr.subject, Deref):
             return self._refine_class_pattern_deref_condition(expr.subject, expr.pattern, env)
         if isinstance(expr.subject, FieldAccess):
-            return self._refine_class_pattern_field_access_condition(expr.subject, expr.pattern, env)
+            return self._refine_class_pattern_field_access_condition(
+                expr.subject, expr.pattern, env
+            )
         if isinstance(expr.subject, IndexAccess):
-            return self._refine_class_pattern_index_access_condition(expr.subject, expr.pattern, env)
+            return self._refine_class_pattern_index_access_condition(
+                expr.subject, expr.pattern, env
+            )
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set = self._class_pattern_refined_type_sets(binding.value.type_set, expr.pattern)
+        true_set, false_set = self._class_pattern_refined_type_sets(
+            binding.value.type_set, expr.pattern
+        )
         true_env = self._refine_binding(env, binding, true_set, "class match true")
         false_env = self._refine_binding(env, binding, false_set, "class match false")
         return true_env, false_env
@@ -220,7 +226,9 @@ class _EngineRefinementPart08:
         matching = self._class_pattern_matching_type_set(candidates, pattern)
         return matching, candidates.subtract(matching)
 
-    def _refine_typeof_equality_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_typeof_equality_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         subject: Expr | None = None
         target_expr: Expr | None = None
         left_type_subject = self._type_reflection_subject_expr(expr.left)
@@ -251,11 +259,17 @@ class _EngineRefinementPart08:
         exact_target_set: bool = False,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if isinstance(subject, Deref):
-            return self._refine_typeof_deref_condition(subject, target, env, op, exact_target_set=exact_target_set)
+            return self._refine_typeof_deref_condition(
+                subject, target, env, op, exact_target_set=exact_target_set
+            )
         if isinstance(subject, FieldAccess):
-            return self._refine_typeof_field_access_condition(subject, target, env, op, exact_target_set=exact_target_set)
+            return self._refine_typeof_field_access_condition(
+                subject, target, env, op, exact_target_set=exact_target_set
+            )
         if isinstance(subject, IndexAccess):
-            return self._refine_typeof_index_access_condition(subject, target, env, op, exact_target_set=exact_target_set)
+            return self._refine_typeof_index_access_condition(
+                subject, target, env, op, exact_target_set=exact_target_set
+            )
         if not isinstance(subject, Name):
             return None
 
@@ -268,20 +282,34 @@ class _EngineRefinementPart08:
             env,
             exact_target_set=exact_target_set,
         )
-        equal_env = self._refine_binding(env, binding, equal_set, f"type equality true {subject.name}")
-        not_equal_env = self._refine_binding(env, binding, not_equal_set, f"type equality false {subject.name}")
+        equal_env = self._refine_binding(
+            env, binding, equal_set, f"type equality true {subject.name}"
+        )
+        not_equal_env = self._refine_binding(
+            env, binding, not_equal_set, f"type equality false {subject.name}"
+        )
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
-    def _refine_typeof_identity_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_typeof_identity_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.op not in {"is", "is not"}:
             return None
         equality_op = "==" if expr.op == "is" else "!="
-        return self._refine_typeof_equality_condition(BinOp(equality_op, expr.left, expr.right), env)
+        return self._refine_typeof_equality_condition(
+            BinOp(equality_op, expr.left, expr.right), env
+        )
 
     def _type_reflection_subject_expr(self, expr: Expr) -> Expr | None:
         if isinstance(expr, TypeOf):
             return expr.expr
-        if isinstance(expr, Call) and expr.name == "type" and not expr.kwargs and not expr.kwarg_unpacks and len(expr.args) == 1:
+        if (
+            isinstance(expr, Call)
+            and expr.name == "type"
+            and not expr.kwargs
+            and not expr.kwarg_unpacks
+            and len(expr.args) == 1
+        ):
             return expr.args[0]
         return None
 
@@ -299,8 +327,12 @@ class _EngineRefinementPart08:
             return None
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
-        equal_set, not_equal_set = self._typeof_equality_refined_type_sets(current, target, env, exact_target_set=exact_target_set)
-        equal_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, equal_set, env, "type index equality true")
+        equal_set, not_equal_set = self._typeof_equality_refined_type_sets(
+            current, target, env, exact_target_set=exact_target_set
+        )
+        equal_env = self._refine_static_index_access_env(
+            receiver_expr, receiver, index, current, equal_set, env, "type index equality true"
+        )
         not_equal_env = self._refine_static_index_access_env(
             receiver_expr,
             receiver,
@@ -323,9 +355,15 @@ class _EngineRefinementPart08:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         receiver = self.infer_expr(expr.receiver, env)
         current = self._field_access_with_value(expr, receiver, env)
-        equal_set, not_equal_set = self._typeof_equality_refined_type_sets(current, target, env, exact_target_set=exact_target_set)
-        equal_env = self._refine_field_access_env(expr, receiver, current, equal_set, env, "type field equality true")
-        not_equal_env = self._refine_field_access_env(expr, receiver, current, not_equal_set, env, "type field equality false")
+        equal_set, not_equal_set = self._typeof_equality_refined_type_sets(
+            current, target, env, exact_target_set=exact_target_set
+        )
+        equal_env = self._refine_field_access_env(
+            expr, receiver, current, equal_set, env, "type field equality true"
+        )
+        not_equal_env = self._refine_field_access_env(
+            expr, receiver, current, not_equal_set, env, "type field equality false"
+        )
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_typeof_deref_condition(
@@ -339,8 +377,12 @@ class _EngineRefinementPart08:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         ref_value = self.infer_expr(expr.ref, env)
         current = self._deref_value(ref_value, env)
-        equal_set, not_equal_set = self._typeof_equality_refined_type_sets(current, target, env, exact_target_set=exact_target_set)
-        equal_env = self._refine_deref_access_env(expr, ref_value, current, equal_set, env, "type deref equality true")
+        equal_set, not_equal_set = self._typeof_equality_refined_type_sets(
+            current, target, env, exact_target_set=exact_target_set
+        )
+        equal_env = self._refine_deref_access_env(
+            expr, ref_value, current, equal_set, env, "type deref equality true"
+        )
         not_equal_env = self._refine_deref_access_env(
             expr,
             ref_value,
@@ -356,6 +398,9 @@ class _EngineRefinementPart08:
             return None
         if value.type_set.is_bottom:
             return TypeSet.bottom()
-        if any(member.kind != TypeKind.TYPE_OBJECT or not member.args for member in value.type_set.members):
+        if any(
+            member.kind != TypeKind.TYPE_OBJECT or not member.args
+            for member in value.type_set.members
+        ):
             return None
         return TypeSet.from_iterable(member.args[0] for member in value.type_set.members)

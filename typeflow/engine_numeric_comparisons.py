@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 15 个有界实现分片。"""
+"""TypeFlow numeric comparison and builtin keyword responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["NumericComparisons"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -23,8 +23,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart15:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class NumericComparisons:
+    """处理 numeric promotion、comparison、bool-like 和 builtin kwargs。"""
 
     def _static_equality_key(self, value: AbstractValue, typ: TypeKey | None) -> object:
         if typ is None and value.type_set.is_singleton:
@@ -118,7 +118,9 @@ class _EngineRefinementPart15:
 
     def _const_value_fits_type(self, value: object, typ: TypeKey) -> bool:
         if typ in _INTEGER_PRIMITIVES:
-            return self._is_static_int_const(value) and self._integer_literal_fits_primitive(value, typ)
+            return self._is_static_int_const(value) and self._integer_literal_fits_primitive(
+                value, typ
+            )
         if typ in _FLOAT_PRIMITIVES:
             return self._is_static_numeric_const(value)
         if typ == parse_type("bool"):
@@ -134,21 +136,45 @@ class _EngineRefinementPart15:
             numeric = self._numeric_binop_result_type(op, left_type, right_type)
             if numeric is not None:
                 return numeric
-        if op in {"&", "|", "^"} and left_type in _INTEGER_LIKE_PRIMITIVES and right_type in _INTEGER_LIKE_PRIMITIVES:
+        if (
+            op in {"&", "|", "^"}
+            and left_type in _INTEGER_LIKE_PRIMITIVES
+            and right_type in _INTEGER_LIKE_PRIMITIVES
+        ):
             if left_type == _BOOL_PRIMITIVE and right_type == _BOOL_PRIMITIVE:
                 return "bool"
             return self._promote_integer_primitive(left_type, right_type)
-        if op in {"<<", ">>"} and left_type in _INTEGER_LIKE_PRIMITIVES and right_type in _INTEGER_LIKE_PRIMITIVES:
+        if (
+            op in {"<<", ">>"}
+            and left_type in _INTEGER_LIKE_PRIMITIVES
+            and right_type in _INTEGER_LIKE_PRIMITIVES
+        ):
             return str(left_type)
-        if op == "-" and left_type.kind == TypeKind.REF and right_type.kind == TypeKind.REF and left_type.args == right_type.args:
+        if (
+            op == "-"
+            and left_type.kind == TypeKind.REF
+            and right_type.kind == TypeKind.REF
+            and left_type.args == right_type.args
+        ):
             return "int64"
-        if op in {"+", "-"} and left_type.kind == TypeKind.REF and left_type.args and right_type == int64:
+        if (
+            op in {"+", "-"}
+            and left_type.kind == TypeKind.REF
+            and left_type.args
+            and right_type == int64
+        ):
             return str(left_type)
         if op == "+" and left_type == string and right_type == string:
             return "str"
-        if op in {"and", "or"} and left_type == parse_type("bool") and right_type == parse_type("bool"):
+        if (
+            op in {"and", "or"}
+            and left_type == parse_type("bool")
+            and right_type == parse_type("bool")
+        ):
             return "bool"
-        if op in {"==", "!=", "<", "<=", ">", ">="} and self._types_support_comparison(op, left_type, right_type):
+        if op in {"==", "!=", "<", "<=", ">", ">="} and self._types_support_comparison(
+            op, left_type, right_type
+        ):
             return "bool"
         return None
 
@@ -164,7 +190,10 @@ class _EngineRefinementPart15:
                 return False
             if len(left_type.args) != len(right_type.args):
                 return False
-            return all(self._types_support_comparison(op, left, right) for left, right in zip(left_type.args, right_type.args, strict=True))
+            return all(
+                self._types_support_comparison(op, left, right)
+                for left, right in zip(left_type.args, right_type.args, strict=True)
+            )
         ordered_primitives = {*_INTEGER_PRIMITIVES, *_FLOAT_PRIMITIVES, parse_type("str")}
         if left_type == right_type and left_type in ordered_primitives:
             return True
@@ -173,13 +202,17 @@ class _EngineRefinementPart15:
     def _primitive_is_numeric(self, typ: TypeKey) -> bool:
         return typ in _INTEGER_LIKE_PRIMITIVES or typ in _FLOAT_PRIMITIVES
 
-    def _numeric_binop_result_type(self, op: str, left_type: TypeKey, right_type: TypeKey) -> str | None:
+    def _numeric_binop_result_type(
+        self, op: str, left_type: TypeKey, right_type: TypeKey
+    ) -> str | None:
         if op == "%":
             return self._modulo_result_type(left_type, right_type)
         if left_type in _FLOAT_PRIMITIVES or right_type in _FLOAT_PRIMITIVES:
             if op not in {"+", "-", "*", "/", "//", "**"}:
                 return None
-            if not self._primitive_is_numeric(left_type) or not self._primitive_is_numeric(right_type):
+            if not self._primitive_is_numeric(left_type) or not self._primitive_is_numeric(
+                right_type
+            ):
                 return None
             return self._promote_float_primitive(left_type, right_type)
         if left_type in _INTEGER_LIKE_PRIMITIVES and right_type in _INTEGER_LIKE_PRIMITIVES:
@@ -238,7 +271,7 @@ class _EngineRefinementPart15:
         signed, bits = self._integer_primitive_shape(typ)
         if signed:
             return -(2 ** (bits - 1)) <= value <= 2 ** (bits - 1) - 1
-        return 0 <= value <= 2 ** bits - 1
+        return 0 <= value <= 2**bits - 1
 
     def _check_bool_like(self, value: AbstractValue, context: str) -> None:
         if value.type_set.is_top:
@@ -256,7 +289,9 @@ class _EngineRefinementPart15:
                     f"{context} method '__bool__' must return bool, got {bool_result.type_set.to_storage_type()}"
                 )
         if invalid:
-            raise TypeFlowError(f"{context} expects bool, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"{context} expects bool, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
 
     def _static_bool_like_value_truth(self, value: AbstractValue) -> bool | None:
         if isinstance(value.const_value, bool):
@@ -320,14 +355,16 @@ class _EngineRefinementPart15:
         if value.type_set.is_top:
             return
         invalid = [
-            member
-            for member in value.type_set.members
-            if not self._primitive_is_numeric(member)
+            member for member in value.type_set.members if not self._primitive_is_numeric(member)
         ]
         if invalid:
-            raise TypeFlowError(f"{context} expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"{context} expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
 
-    def _infer_class_bool_overload(self, value: AbstractValue, value_type: TypeKey) -> AbstractValue | None:
+    def _infer_class_bool_overload(
+        self, value: AbstractValue, value_type: TypeKey
+    ) -> AbstractValue | None:
         receiver = value.with_type_set(TypeSet.of(value_type), origin="bool-like receiver")
         result = AbstractValue.bottom()
         matched = False
@@ -344,7 +381,9 @@ class _EngineRefinementPart15:
                 result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
 
-    def _builtin_method_keyword_signature(self, receiver: AbstractValue, name: str) -> tuple[tuple[str, ...], int] | None:
+    def _builtin_method_keyword_signature(
+        self, receiver: AbstractValue, name: str
+    ) -> tuple[tuple[str, ...], int] | None:
         signatures: set[tuple[tuple[str, ...], int]] = set()
         for typ in receiver.type_set.members:
             signature = self._builtin_method_keyword_signature_for_type(typ, name)

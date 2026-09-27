@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 2 个有界实现分片。"""
+"""TypeFlow method receiver and attribute surface responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["MethodSurface"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.classes import ClassDef
@@ -26,10 +26,12 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class MethodSurface:
+    """解析 receiver surface、属性存在性和 method summary。"""
 
-    def _method_call_surface_receiver(self, receiver: AbstractValue, env: TypeEnv, method_name: str) -> AbstractValue:
+    def _method_call_surface_receiver(
+        self, receiver: AbstractValue, env: TypeEnv, method_name: str
+    ) -> AbstractValue:
         receiver = self._read_vref_surface_value(receiver)
         if self._has_cref_receiver(receiver):
             return self._read_cref_value(receiver, env)
@@ -66,7 +68,9 @@ class _EngineRefinementPart02:
         call_args: list[AbstractValue],
     ) -> None:
         if self._readonly_receiver_method_mutates(readonly_receiver, class_def, method, call_args):
-            raise TypeFlowError(f"cannot call mutating method '{method_name}' through cref receiver")
+            raise TypeFlowError(
+                f"cannot call mutating method '{method_name}' through cref receiver"
+            )
 
     def _readonly_receiver_method_mutates(
         self,
@@ -78,8 +82,16 @@ class _EngineRefinementPart02:
         if not readonly_receiver:
             return False
         summary = self._summaries.get(self._method_key(class_def, method, call_args))
-        effects = summary.effects if summary is not None else (method.declared_effects or EffectSet.empty())
-        return 0 in effects.mutates_params or 0 in effects.consumes_params or 0 in effects.deletes_params
+        effects = (
+            summary.effects
+            if summary is not None
+            else (method.declared_effects or EffectSet.empty())
+        )
+        return (
+            0 in effects.mutates_params
+            or 0 in effects.consumes_params
+            or 0 in effects.deletes_params
+        )
 
     def _is_interface_type(self, typ: TypeKey) -> bool:
         interface_name, _ = self._interface_constraint(str(typ))
@@ -92,28 +104,42 @@ class _EngineRefinementPart02:
         interface_name, _ = self._interface_constraint(str(typ))
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
-            return any(method.name == method_name for method in self._interface_methods(interface_name))
+            return any(
+                method.name == method_name for method in self._interface_methods(interface_name)
+            )
         soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
-            return any(method.name == method_name for method in self._soft_interface_methods(soft_interface))
+            return any(
+                method.name == method_name
+                for method in self._soft_interface_methods(soft_interface)
+            )
         return False
 
     def _type_has_attr(self, typ: TypeKey, attr_name: str) -> bool:
         class_def = self._lookup_class_by_name(str(typ))
         if class_def is not None:
-            return self._lookup_field(class_def, attr_name) is not None or self._lookup_method(class_def, attr_name) is not None
+            return (
+                self._lookup_field(class_def, attr_name) is not None
+                or self._lookup_method(class_def, attr_name) is not None
+            )
         interface_name, _ = self._interface_constraint(str(typ))
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
-            return any(method.name == attr_name for method in self._interface_methods(interface_name))
+            return any(
+                method.name == attr_name for method in self._interface_methods(interface_name)
+            )
         soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
-            return any(method.name == attr_name for method in self._soft_interface_methods(soft_interface))
+            return any(
+                method.name == attr_name for method in self._soft_interface_methods(soft_interface)
+            )
         if typ.kind == TypeKind.TYPE_OBJECT:
             return self._type_object_has_attr(typ, attr_name)
         if typ.kind == TypeKind.PRIMITIVE and attr_name == "__str__":
             return True
-        if typ.kind == TypeKind.PRIMITIVE and self._primitive_operator_method_exists(typ, attr_name):
+        if typ.kind == TypeKind.PRIMITIVE and self._primitive_operator_method_exists(
+            typ, attr_name
+        ):
             return True
         if typ == parse_type("slice"):
             return attr_name in {"start", "stop", "step", "has_start", "has_stop", "has_step"}
@@ -176,7 +202,12 @@ class _EngineRefinementPart02:
             return attr_name in {"contains", "index", "count"}
         if typ.kind == TypeKind.ARRAY:
             return attr_name in {"contains", "index", "count"}
-        if typ.kind in {TypeKind.ITER, TypeKind.DICT_KEYS, TypeKind.DICT_VALUES, TypeKind.DICT_ITEMS}:
+        if typ.kind in {
+            TypeKind.ITER,
+            TypeKind.DICT_KEYS,
+            TypeKind.DICT_VALUES,
+            TypeKind.DICT_ITEMS,
+        }:
             return attr_name == "contains"
         if typ == parse_type("str"):
             return attr_name in {

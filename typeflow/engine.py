@@ -25,22 +25,6 @@ from typeflow._engine_model import (
     TypeFlowError,
     TypeFlowResult,
 )
-from typeflow._engine_refinement_part_01 import _EngineRefinementPart01
-from typeflow._engine_refinement_part_02 import _EngineRefinementPart02
-from typeflow._engine_refinement_part_03 import _EngineRefinementPart03
-from typeflow._engine_refinement_part_04 import _EngineRefinementPart04
-from typeflow._engine_refinement_part_05 import _EngineRefinementPart05
-from typeflow._engine_refinement_part_06 import _EngineRefinementPart06
-from typeflow._engine_refinement_part_07 import _EngineRefinementPart07
-from typeflow._engine_refinement_part_08 import _EngineRefinementPart08
-from typeflow._engine_refinement_part_09 import _EngineRefinementPart09
-from typeflow._engine_refinement_part_10 import _EngineRefinementPart10
-from typeflow._engine_refinement_part_11 import _EngineRefinementPart11
-from typeflow._engine_refinement_part_12 import _EngineRefinementPart12
-from typeflow._engine_refinement_part_13 import _EngineRefinementPart13
-from typeflow._engine_refinement_part_14 import _EngineRefinementPart14
-from typeflow._engine_refinement_part_15 import _EngineRefinementPart15
-from typeflow._engine_refinement_part_16 import _EngineRefinementPart16
 from typeflow._engine_stop_iteration_part_01 import _EngineStopIterationPart01
 from typeflow._engine_stop_iteration_part_02 import _EngineStopIterationPart02
 from typeflow._engine_stop_iteration_part_03 import _EngineStopIterationPart03
@@ -68,10 +52,14 @@ from typeflow._engine_values_part_12 import _EngineValuesPart12
 from typeflow._engine_values_part_13 import _EngineValuesPart13
 from typeflow._engine_values_part_14 import _EngineValuesPart14
 from typeflow._engine_values_part_15 import _EngineValuesPart15
+from typeflow.engine_access_conditions import AccessConditions
 from typeflow.engine_analysis import AnalysisOrchestration
 from typeflow.engine_assignability import Assignability
 from typeflow.engine_assignment_and_expected import AssignmentExpectedTypes
+from typeflow.engine_binary_effects import BinaryEffects
+from typeflow.engine_binding_facts import BindingFacts
 from typeflow.engine_builtin_calls import BuiltinCalls
+from typeflow.engine_builtin_method_kwargs import BuiltinMethodKwargs
 from typeflow.engine_call_argument_projection import CallArgumentProjection
 from typeflow.engine_call_completion import CallCompletion
 from typeflow.engine_call_effects import CallEffectAnalysis
@@ -79,6 +67,9 @@ from typeflow.engine_call_expected_types import CallExpectedTypes
 from typeflow.engine_callable_captures import CallableCaptures
 from typeflow.engine_callable_literals import CallableLiterals
 from typeflow.engine_class_interface_relations import ClassInterfaceRelations
+from typeflow.engine_class_patterns import ClassPatterns
+from typeflow.engine_condition_effects import ConditionEffects
+from typeflow.engine_condition_flow import ConditionFlow
 from typeflow.engine_conditional_boolops import ConditionalBoolOps
 from typeflow.engine_control_flow import ControlFlowAnalysis
 from typeflow.engine_declared_effects import DeclaredEffects
@@ -99,14 +90,22 @@ from typeflow.engine_interface_validation import InterfaceValidation
 from typeflow.engine_invoke import InvokeAnalysis
 from typeflow.engine_iterable_builtins import IterableBuiltins
 from typeflow.engine_iterator_and_unpack import IteratorAndUnpack
+from typeflow.engine_literal_patterns import LiteralPatterns
 from typeflow.engine_literals_and_patterns import LiteralPatternAnalysis
 from typeflow.engine_lvalue_cleanup import LvalueCleanup
+from typeflow.engine_membership_conditions import MembershipConditions
 from typeflow.engine_method_expected_types import MethodExpectedTypes
+from typeflow.engine_method_surface import MethodSurface
 from typeflow.engine_numeric_builtins import NumericBuiltins
+from typeflow.engine_numeric_comparisons import NumericComparisons
+from typeflow.engine_operators import Operators
 from typeflow.engine_reference_assignment import ReferenceAssignment
+from typeflow.engine_refine_method_dispatch import MethodDispatch
 from typeflow.engine_sequence_mutation import SequenceMutation
 from typeflow.engine_set_mutation import SetMutation
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
+from typeflow.engine_static_membership import StaticMembership
+from typeflow.engine_static_operators import StaticOperators
 from typeflow.engine_string_methods import StringMethods
 from typeflow.engine_summary_effects import SummaryEffectApplication
 from typeflow.engine_summary_joins import SummaryJoins
@@ -117,6 +116,7 @@ from typeflow.engine_summary_writes import SummaryWrites
 from typeflow.engine_symbol_resolution import SymbolResolution
 from typeflow.engine_type_assignability import TypeAssignability
 from typeflow.engine_type_object_invoke import TypeObjectInvoke
+from typeflow.engine_unary_membership import UnaryMembership
 from typeflow.engine_value_coercion import ValueCoercion
 from typeflow.engine_widening_policy import WideningPolicy
 
@@ -175,22 +175,22 @@ class TypeFlowEngine(
     GenericExpectedTypes,
     IteratorAndUnpack,
     ConditionalBoolOps,
-    _EngineRefinementPart01,
-    _EngineRefinementPart02,
-    _EngineRefinementPart03,
-    _EngineRefinementPart04,
-    _EngineRefinementPart05,
-    _EngineRefinementPart06,
-    _EngineRefinementPart07,
-    _EngineRefinementPart08,
-    _EngineRefinementPart09,
-    _EngineRefinementPart10,
-    _EngineRefinementPart11,
-    _EngineRefinementPart12,
-    _EngineRefinementPart13,
-    _EngineRefinementPart14,
-    _EngineRefinementPart15,
-    _EngineRefinementPart16,
+    MethodDispatch,
+    MethodSurface,
+    ConditionFlow,
+    AccessConditions,
+    MembershipConditions,
+    ConditionEffects,
+    LiteralPatterns,
+    ClassPatterns,
+    BindingFacts,
+    Operators,
+    BinaryEffects,
+    UnaryMembership,
+    StaticMembership,
+    StaticOperators,
+    NumericComparisons,
+    BuiltinMethodKwargs,
     _EngineStopIterationPart01,
     _EngineStopIterationPart02,
     _EngineStopIterationPart03,

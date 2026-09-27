@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 12 个有界实现分片。"""
+"""TypeFlow unary and dunder-backed membership responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["UnaryMembership"]
 
 from typeflow._engine_helpers import (
     _unary_operator_method_name,
@@ -22,8 +22,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart12:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class UnaryMembership:
+    """处理 unary、dunder-backed builtin 和 membership operator effects。"""
 
     def _apply_unaryop_effects(
         self,
@@ -175,7 +175,9 @@ class _EngineRefinementPart12:
         arg_exprs = (receiver_expr,) if argument_expr is None else (receiver_expr, argument_expr)
         current = TypeEnv.unreachable()
         matched = False
-        receiver_type = next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+        receiver_type = (
+            next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+        )
         if receiver_type is None:
             return None
         for class_def in self._dispatch_classes_for_type(receiver_type):
@@ -194,12 +196,16 @@ class _EngineRefinementPart12:
                         narrowed,
                         owner_name=self._method_specialization_owner(class_def, method),
                     )
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                        specialized
+                    ):
                         continue
                     key = self._method_key(class_def, specialized, narrowed)
                     summary = self._summaries.get(key)
                     if summary is None:
-                        self._solve_method_summary(class_def, specialized, narrowed[0], narrowed[1:])
+                        self._solve_method_summary(
+                            class_def, specialized, narrowed[0], narrowed[1:]
+                        )
                         summary = self._summaries.get(key)
                     if summary is None:
                         continue
@@ -214,7 +220,9 @@ class _EngineRefinementPart12:
                     matched = True
         return current if matched else None
 
-    def _infer_membership_op(self, op: str, item: AbstractValue, container: AbstractValue) -> AbstractValue:
+    def _infer_membership_op(
+        self, op: str, item: AbstractValue, container: AbstractValue
+    ) -> AbstractValue:
         if item.type_set.is_top or container.type_set.is_top:
             return AbstractValue.unknown(origin=f"membership {op}")
         invalid: list[str] = []
@@ -242,9 +250,13 @@ class _EngineRefinementPart12:
                 if const_result is not None:
                     const_results.append(const_result if op == "in" else not const_result)
                 continue
-            if self._type_object_target_type_set_if_known(item) is not None and self._type_object_target_type_set_if_known(
-                AbstractValue.from_type_set(expected)
-            ) is not None:
+            if (
+                self._type_object_target_type_set_if_known(item) is not None
+                and self._type_object_target_type_set_if_known(
+                    AbstractValue.from_type_set(expected)
+                )
+                is not None
+            ):
                 const_results.append(op != "in")
                 continue
             if item.const_value is UNKNOWN_CONST:
@@ -257,9 +269,17 @@ class _EngineRefinementPart12:
                     continue
             invalid.append(f"{item.type_set.to_storage_type()} {op} {container_type}")
         if invalid:
-            raise TypeFlowError(f"operator '{op}' is not valid for membership: {', '.join(invalid)}")
-        if const_results and len(const_results) == len(container.type_set.members) and len(set(const_results)) == 1:
-            return AbstractValue.of_type("bool", const_value=const_results[0], origin=f"membership {op}")
+            raise TypeFlowError(
+                f"operator '{op}' is not valid for membership: {', '.join(invalid)}"
+            )
+        if (
+            const_results
+            and len(const_results) == len(container.type_set.members)
+            and len(set(const_results)) == 1
+        ):
+            return AbstractValue.of_type(
+                "bool", const_value=const_results[0], origin=f"membership {op}"
+            )
         return AbstractValue.of_type("bool", origin=f"membership {op}")
 
     def _membership_hash_context(self, container_type: TypeKey) -> str | None:

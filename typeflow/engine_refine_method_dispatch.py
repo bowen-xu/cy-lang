@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 1 个有界实现分片。"""
+"""TypeFlow method dispatch and field lookup responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["MethodDispatch"]
 
 from dataclasses import replace
 
@@ -32,8 +32,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class MethodDispatch:
+    """处理接口 slot、字段 storage 和方法 lookup。"""
 
     def _infer_interface_slot_method_call(
         self,
@@ -50,7 +50,11 @@ class _EngineRefinementPart01:
         result = AbstractValue.bottom()
         matched = False
         for requirement in self._interface_slot_methods_for_type(receiver_type, method_name):
-            params = requirement.params[1:] if self._method_expects_receiver(requirement) else requirement.params
+            params = (
+                requirement.params[1:]
+                if self._method_expects_receiver(requirement)
+                else requirement.params
+            )
             ordered = self._complete_call_args(params, args, kwargs, env)
             if ordered is None:
                 continue
@@ -60,7 +64,9 @@ class _EngineRefinementPart01:
                 else None
             )
             check = replace(requirement, params=params)
-            for narrowed in self._function_call_narrowed_candidates(check, ordered, ordered_exprs, env):
+            for narrowed in self._function_call_narrowed_candidates(
+                check, ordered, ordered_exprs, env
+            ):
                 specialized = self._specialize_function(check, narrowed)
                 self._record_generic_specialization(check, specialized, narrowed)
                 return_annotation = specialized.return_annotation or "NoneType"
@@ -76,7 +82,9 @@ class _EngineRefinementPart01:
                 )
         return result if matched else None
 
-    def _interface_slot_methods_for_type(self, receiver_type: TypeKey, method_name: str) -> tuple[FunctionDef, ...]:
+    def _interface_slot_methods_for_type(
+        self, receiver_type: TypeKey, method_name: str
+    ) -> tuple[FunctionDef, ...]:
         interface_name, _ = self._interface_constraint(str(receiver_type))
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
@@ -88,7 +96,9 @@ class _EngineRefinementPart01:
         soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
             return tuple(
-                self._substitute_soft_interface_slot_method(method, str(receiver_type), soft_interface)
+                self._substitute_soft_interface_slot_method(
+                    method, str(receiver_type), soft_interface
+                )
                 for method in self._soft_interface_slot_methods(soft_interface)
                 if method.name == method_name
             )
@@ -159,7 +169,9 @@ class _EngineRefinementPart01:
         base_name, required_bindings = self._interface_constraint(interface_name)
         bindings = {
             name: self._resolve_annotation(default) or default
-            for name, default in self._interface_associated_types(self._qualified_interface_name(interface)).items()
+            for name, default in self._interface_associated_types(
+                self._qualified_interface_name(interface)
+            ).items()
             if default is not None
         }
         bindings.update(required_bindings)
@@ -187,7 +199,11 @@ class _EngineRefinementPart01:
         field_types: TypeSet = TypeSet.bottom()
         invalid: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
-            candidate_types = type_members_from_storage_type(typ.args[0]) if self._is_ref_like_type(typ) else (typ,)
+            candidate_types = (
+                type_members_from_storage_type(typ.args[0])
+                if self._is_ref_like_type(typ)
+                else (typ,)
+            )
             matched = False
             for candidate_type in candidate_types:
                 if self._is_interface_type(candidate_type):
@@ -196,10 +212,13 @@ class _EngineRefinementPart01:
                         if field is None:
                             continue
                         matched = True
-                        annotation = self._substitute_annotation(
-                            field.annotation,
-                            self._class_type_arg_bindings(str(candidate_type), class_def),
-                        ) or field.annotation
+                        annotation = (
+                            self._substitute_annotation(
+                                field.annotation,
+                                self._class_type_arg_bindings(str(candidate_type), class_def),
+                            )
+                            or field.annotation
+                        )
                         field_types = field_types.join(
                             TypeSet.from_iterable(self._annotation_members(annotation)),
                             max_members=self.max_variant_members,
@@ -213,10 +232,13 @@ class _EngineRefinementPart01:
                 matched = True
                 annotation = field.annotation
                 if class_def is not None:
-                    annotation = self._substitute_annotation(
-                        annotation,
-                        self._class_type_arg_bindings(str(candidate_type), class_def),
-                    ) or annotation
+                    annotation = (
+                        self._substitute_annotation(
+                            annotation,
+                            self._class_type_arg_bindings(str(candidate_type), class_def),
+                        )
+                        or annotation
+                    )
                 field_types = field_types.join(
                     TypeSet.from_iterable(self._annotation_members(annotation)),
                     max_members=self.max_variant_members,
@@ -265,18 +287,26 @@ class _EngineRefinementPart01:
                 "step": receiver_value.const_value.step,
             }
             if field_name.startswith("has_"):
-                const_value = parts[field_name[len("has_"):]] is not None
+                const_value = parts[field_name[len("has_") :]] is not None
             else:
                 part = parts[field_name]
                 if part is None:
                     default_value = 1 if field_name == "step" else 0
                     return replace(
-                        AbstractValue.of_type("int64", const_value=default_value, origin=f"slice field {field_name}"),
+                        AbstractValue.of_type(
+                            "int64", const_value=default_value, origin=f"slice field {field_name}"
+                        ),
                         storage_type=storage_type,
                     )
-                if isinstance(part, Literal) and isinstance(part.value, int) and not isinstance(part.value, bool):
+                if (
+                    isinstance(part, Literal)
+                    and isinstance(part.value, int)
+                    and not isinstance(part.value, bool)
+                ):
                     return replace(
-                        AbstractValue.of_type("int64", const_value=part.value, origin=f"slice field {field_name}"),
+                        AbstractValue.of_type(
+                            "int64", const_value=part.value, origin=f"slice field {field_name}"
+                        ),
                         storage_type=storage_type,
                     )
         value = AbstractValue.from_type_set(
@@ -306,7 +336,9 @@ class _EngineRefinementPart01:
                 return methods
         return ()
 
-    def _lookup_method_layers(self, class_def: ClassDef, method_name: str) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]:
+    def _lookup_method_layers(
+        self, class_def: ClassDef, method_name: str
+    ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]:
         layers: list[tuple[ClassDef, tuple[FunctionDef, ...]]] = []
         for current in self._class_mro(class_def):
             methods = tuple(method for method in current.methods if method.name == method_name)

@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 7 个有界实现分片。"""
+"""TypeFlow literal and tuple-pattern refinement responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["LiteralPatterns"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -23,8 +23,8 @@ from typeflow.model import (
 )
 
 
-class _EngineRefinementPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class LiteralPatterns:
+    """处理 literal、tuple pattern 及其 access refinement。"""
 
     def _refine_equality_deref_condition(
         self,
@@ -34,7 +34,11 @@ class _EngineRefinementPart07:
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         literal_value = self.infer_expr(literal_expr, env)
-        if literal_value.const_value is UNKNOWN_CONST or literal_value.type_set.is_top or literal_value.type_set.is_bottom:
+        if (
+            literal_value.const_value is UNKNOWN_CONST
+            or literal_value.type_set.is_top
+            or literal_value.type_set.is_bottom
+        ):
             return None
         ref_value = self.infer_expr(expr.ref, env)
         current = self._deref_value(ref_value, env)
@@ -82,7 +86,11 @@ class _EngineRefinementPart07:
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         literal_value = self.infer_expr(literal_expr, env)
-        if literal_value.const_value is UNKNOWN_CONST or literal_value.type_set.is_top or literal_value.type_set.is_bottom:
+        if (
+            literal_value.const_value is UNKNOWN_CONST
+            or literal_value.type_set.is_top
+            or literal_value.type_set.is_bottom
+        ):
             return None
         receiver = self.infer_expr(expr.receiver, env)
         current = self._field_access_with_value(expr, receiver, env)
@@ -133,7 +141,11 @@ class _EngineRefinementPart07:
         if receiver_expr is None or receiver is None:
             return None
         literal_value = self.infer_expr(literal_expr, env)
-        if literal_value.const_value is UNKNOWN_CONST or literal_value.type_set.is_top or literal_value.type_set.is_bottom:
+        if (
+            literal_value.const_value is UNKNOWN_CONST
+            or literal_value.type_set.is_top
+            or literal_value.type_set.is_bottom
+        ):
             return None
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
@@ -193,11 +205,17 @@ class _EngineRefinementPart07:
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(binding.value.type_set, literal)
-        true_env = self._refine_binding(env, binding, true_set, "literal match true", const_value=true_const)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            binding.value.type_set, literal
+        )
+        true_env = self._refine_binding(
+            env, binding, true_set, "literal match true", const_value=true_const
+        )
         false_env = env
         if false_set is not None:
-            false_env = self._refine_binding(env, binding, false_set, "literal match false", const_value=false_const)
+            false_env = self._refine_binding(
+                env, binding, false_set, "literal match false", const_value=false_const
+            )
         return true_env, false_env
 
     def _refine_literal_pattern_deref_condition(
@@ -208,7 +226,9 @@ class _EngineRefinementPart07:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         ref_value = self.infer_expr(expr.ref, env)
         current = self._deref_value(ref_value, env)
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(current.type_set, literal)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            current.type_set, literal
+        )
         true_env = self._refine_deref_access_env(
             expr,
             ref_value,
@@ -239,7 +259,9 @@ class _EngineRefinementPart07:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         receiver = self.infer_expr(expr.receiver, env)
         current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(current.type_set, literal)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            current.type_set, literal
+        )
         true_env = self._refine_field_access_env(
             expr,
             receiver,
@@ -273,7 +295,9 @@ class _EngineRefinementPart07:
             return None
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(current.type_set, literal)
+        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+            current.type_set, literal
+        )
         true_env = self._refine_static_index_access_env(
             receiver_expr,
             receiver,
@@ -323,15 +347,21 @@ class _EngineRefinementPart07:
         if isinstance(expr.subject, Deref):
             return self._refine_tuple_pattern_deref_condition(expr.subject, expr.elements, env)
         if isinstance(expr.subject, FieldAccess):
-            return self._refine_tuple_pattern_field_access_condition(expr.subject, expr.elements, env)
+            return self._refine_tuple_pattern_field_access_condition(
+                expr.subject, expr.elements, env
+            )
         if isinstance(expr.subject, IndexAccess):
-            return self._refine_tuple_pattern_index_access_condition(expr.subject, expr.elements, env)
+            return self._refine_tuple_pattern_index_access_condition(
+                expr.subject, expr.elements, env
+            )
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set = self._tuple_pattern_refined_type_sets(binding.value.type_set, expr.elements)
+        true_set, false_set = self._tuple_pattern_refined_type_sets(
+            binding.value.type_set, expr.elements
+        )
         true_env = self._refine_binding(env, binding, true_set, "tuple match true")
         false_env = self._refine_binding(env, binding, false_set, "tuple match false")
         return true_env, false_env

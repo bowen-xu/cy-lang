@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 16 个有界实现分片。"""
+"""TypeFlow builtin method keyword normalization responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BuiltinMethodKwargs"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import AbstractValue
@@ -18,11 +18,17 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart16:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BuiltinMethodKwargs:
+    """规范化 builtin method 的 keyword signature 与表达式参数。"""
 
-    def _builtin_method_keyword_signature_for_type(self, typ: TypeKey, name: str) -> tuple[tuple[str, ...], int] | None:
-        if typ.kind == TypeKind.TYPE_OBJECT and typ.args and self._dict_type_object_has_builtin_method(typ.args[0], name):
+    def _builtin_method_keyword_signature_for_type(
+        self, typ: TypeKey, name: str
+    ) -> tuple[tuple[str, ...], int] | None:
+        if (
+            typ.kind == TypeKind.TYPE_OBJECT
+            and typ.args
+            and self._dict_type_object_has_builtin_method(typ.args[0], name)
+        ):
             return ("iterable", "value"), 1
         if name == "contains" and (
             typ == parse_type("range")
@@ -42,7 +48,12 @@ class _EngineRefinementPart16:
             }
         ):
             return ("value",), 1
-        if name == "copy" and typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.DICT, TypeKind.SET}:
+        if name == "copy" and typ.kind in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.DICT,
+            TypeKind.SET,
+        }:
             return (), 0
         if typ == parse_type("str"):
             if name in {
@@ -131,9 +142,22 @@ class _EngineRefinementPart16:
         if typ.kind == TypeKind.SET and typ.args:
             if name in {"add", "remove", "discard"}:
                 return ("value",), 1
-            if name in {"update", "intersection_update", "difference_update", "union", "intersection", "difference"}:
+            if name in {
+                "update",
+                "intersection_update",
+                "difference_update",
+                "union",
+                "intersection",
+                "difference",
+            }:
                 return ("iterable",), 0
-            if name in {"symmetric_difference_update", "symmetric_difference", "issubset", "issuperset", "isdisjoint"}:
+            if name in {
+                "symmetric_difference_update",
+                "symmetric_difference",
+                "issubset",
+                "issuperset",
+                "isdisjoint",
+            }:
                 return ("iterable",), 1
             if name in {"pop", "clear"}:
                 return (), 0
@@ -180,7 +204,9 @@ class _EngineRefinementPart16:
                 last_value_index = index
         for index, value in enumerate(ordered[:last_value_index]):
             if value is None:
-                raise TypeFlowError(f"{method_name} missing argument '{names[index]}' before later keyword")
+                raise TypeFlowError(
+                    f"{method_name} missing argument '{names[index]}' before later keyword"
+                )
         return [value for value in ordered[: last_value_index + 1] if value is not None]
 
     def _normalize_builtin_method_expr_kwargs(
@@ -224,13 +250,18 @@ class _EngineRefinementPart16:
                 last_value_index = index
         for index, value in enumerate(ordered[:last_value_index]):
             if value is None:
-                raise TypeFlowError(f"{method_name} missing argument '{names[index]}' before later keyword")
+                raise TypeFlowError(
+                    f"{method_name} missing argument '{names[index]}' before later keyword"
+                )
         return [value for value in ordered[: last_value_index + 1] if value is not None]
 
     def _receiver_has_only_dict_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
-        return all(member.kind == TypeKind.DICT and len(member.args) == 2 for member in receiver.type_set.members)
+        return all(
+            member.kind == TypeKind.DICT and len(member.args) == 2
+            for member in receiver.type_set.members
+        )
 
     def _receiver_has_only_str_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
@@ -240,12 +271,16 @@ class _EngineRefinementPart16:
     def _receiver_has_only_list_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
-        return all(member.kind == TypeKind.LIST and member.args for member in receiver.type_set.members)
+        return all(
+            member.kind == TypeKind.LIST and member.args for member in receiver.type_set.members
+        )
 
     def _receiver_has_only_set_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
-        return all(member.kind == TypeKind.SET and member.args for member in receiver.type_set.members)
+        return all(
+            member.kind == TypeKind.SET and member.args for member in receiver.type_set.members
+        )
 
     def _normalize_list_sort_method_kwargs(
         self,
@@ -255,7 +290,9 @@ class _EngineRefinementPart16:
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
-            raise TypeFlowError(f"sort does not accept keyword argument layout with {len(positional)} positional arguments")
+            raise TypeFlowError(
+                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
+            )
         values: dict[str, AbstractValue] = {}
         for name, value in kwargs:
             if name not in {"key", "reverse"}:
@@ -270,5 +307,7 @@ class _EngineRefinementPart16:
         if reverse is None:
             return [] if key is None else [key]
         if key is None:
-            key = AbstractValue.of_type("NoneType", const_value=None, origin="list.sort default key")
+            key = AbstractValue.of_type(
+                "NoneType", const_value=None, origin="list.sort default key"
+            )
         return [key, reverse]

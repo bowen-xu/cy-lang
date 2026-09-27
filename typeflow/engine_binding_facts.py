@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 9 个有界实现分片。"""
+"""TypeFlow binding refinement and parameter-effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BindingFacts"]
 
 from dataclasses import replace
 
@@ -28,8 +28,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart09:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BindingFacts:
+    """收窄 binding 并记录 parameter mutation/escape/delete facts。"""
 
     def _typeof_equality_refined_type_sets(
         self,
@@ -54,12 +54,18 @@ class _EngineRefinementPart09:
             reflected = self._type_of_storage_member_reflection_type_set(value, member, env)
             if reflected.is_top:
                 equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-                not_equal_set = not_equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                not_equal_set = not_equal_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
                 continue
             if not reflected.meet(target).is_bottom:
                 equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-            if (not exact_target_set and not target.is_singleton) or not reflected.subtract(target).is_bottom:
-                not_equal_set = not_equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+            if (not exact_target_set and not target.is_singleton) or not reflected.subtract(
+                target
+            ).is_bottom:
+                not_equal_set = not_equal_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         return equal_set, not_equal_set
 
     def _type_is_refined_type_sets(
@@ -91,7 +97,9 @@ class _EngineRefinementPart09:
                 false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
         return true_set, false_set
 
-    def _hasattr_refined_type_sets(self, value: AbstractValue, attr_name: str) -> tuple[TypeSet, TypeSet]:
+    def _hasattr_refined_type_sets(
+        self, value: AbstractValue, attr_name: str
+    ) -> tuple[TypeSet, TypeSet]:
         if value.type_set.is_top:
             return value.type_set, value.type_set
         if value.type_set.is_bottom:
@@ -177,7 +185,9 @@ class _EngineRefinementPart09:
         env: TypeEnv,
     ) -> TypeEnv:
         if not self._effect_stack or not isinstance(receiver_expr, Name):
-            return self._record_param_field_index_write_fact(receiver_expr, index_expr, index_value, value, env)
+            return self._record_param_field_index_write_fact(
+                receiver_expr, index_expr, index_value, value, env
+            )
         if receiver_expr.name not in self._effect_stack[-1].param_indices:
             return env
         marker = self._param_index_write_marker(index_expr, index_value)
@@ -212,7 +222,9 @@ class _EngineRefinementPart09:
     ) -> TypeEnv:
         if not self._effect_stack:
             return env
-        root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(receiver_expr)
+        root, container_path, index_param_name, field_path = (
+            self._field_index_param_field_access_path(receiver_expr)
+        )
         if root is not None and container_path and index_param_name is not None and field_path:
             if root.name in self._effect_stack[-1].param_indices:
                 marker = self._param_child_delete_index_marker(index_param_name)
@@ -225,7 +237,9 @@ class _EngineRefinementPart09:
                         value,
                     )
             return env
-        root, container_path, index_value, field_path = self._field_index_field_access_path(receiver_expr)
+        root, container_path, index_value, field_path = self._field_index_field_access_path(
+            receiver_expr
+        )
         if root is not None and container_path and field_path:
             if root.name in self._effect_stack[-1].param_indices:
                 return env.with_param_field_index_field_write(
@@ -241,17 +255,25 @@ class _EngineRefinementPart09:
             if root.name in self._effect_stack[-1].param_indices:
                 marker = self._param_child_delete_index_marker(index_param_name)
                 if marker is not None:
-                    return env.with_param_index_field_write(root.name, marker, (*field_path, field_name), value)
+                    return env.with_param_index_field_write(
+                        root.name, marker, (*field_path, field_name), value
+                    )
             return env
         root, index_value, field_path = self._index_field_access_path(receiver_expr)
         if root is not None and field_path:
             if root.name in self._effect_stack[-1].param_indices:
-                return env.with_param_index_field_write(root.name, index_value, (*field_path, field_name), value)
+                return env.with_param_index_field_write(
+                    root.name, index_value, (*field_path, field_name), value
+                )
             return env
         if not isinstance(receiver_expr, IndexAccess):
             return env
         field_root, container_path = self._field_access_path(receiver_expr.receiver)
-        if field_root is not None and container_path and field_root.name in self._effect_stack[-1].param_indices:
+        if (
+            field_root is not None
+            and container_path
+            and field_root.name in self._effect_stack[-1].param_indices
+        ):
             index_value = self.infer_expr(receiver_expr.index, env)
             marker = self._param_index_write_marker(receiver_expr.index, index_value)
             if marker is None:
@@ -271,10 +293,18 @@ class _EngineRefinementPart09:
         marker = self._param_index_write_marker(receiver_expr.index, index_value)
         if marker is None:
             return env
-        return env.with_param_index_field_write(receiver_expr.receiver.name, marker, (field_name,), value)
+        return env.with_param_index_field_write(
+            receiver_expr.receiver.name, marker, (field_name,), value
+        )
 
-    def _param_index_write_marker(self, index_expr: Expr, index_value: AbstractValue) -> object | None:
-        if isinstance(index_expr, Name) and self._effect_stack and index_expr.name in self._effect_stack[-1].param_indices:
+    def _param_index_write_marker(
+        self, index_expr: Expr, index_value: AbstractValue
+    ) -> object | None:
+        if (
+            isinstance(index_expr, Name)
+            and self._effect_stack
+            and index_expr.name in self._effect_stack[-1].param_indices
+        ):
             return Name(index_expr.name)
         if isinstance(index_expr, Literal):
             return index_expr.value
@@ -302,7 +332,9 @@ class _EngineRefinementPart09:
         if not self._effect_stack:
             return
         if isinstance(expr, FieldAccess):
-            root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(expr)
+            root, container_path, index_param_name, field_path = (
+                self._field_index_param_field_access_path(expr)
+            )
             if root is not None and container_path and index_param_name is not None and field_path:
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
@@ -313,7 +345,9 @@ class _EngineRefinementPart09:
                         field_path,
                     )
                     return
-            root, container_path, index_value, field_path = self._field_index_field_access_path(expr)
+            root, container_path, index_value, field_path = self._field_index_field_access_path(
+                expr
+            )
             if root is not None and container_path and field_path:
                 self._effect_stack[-1].record_field_index_field_delete(
                     root.name,
@@ -326,7 +360,9 @@ class _EngineRefinementPart09:
             if root is not None and index_param_name is not None and field_path:
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
-                    self._effect_stack[-1].record_index_field_delete(root.name, index_marker, field_path)
+                    self._effect_stack[-1].record_index_field_delete(
+                        root.name, index_marker, field_path
+                    )
                     return
             root, index_value, field_path = self._index_field_access_path(expr)
             if root is not None and field_path:
@@ -356,12 +392,16 @@ class _EngineRefinementPart09:
             root, field_path = self._field_access_path(expr.receiver)
             index_marker = self._param_child_delete_index_marker(expr.index.name)
             if root is not None and field_path and index_marker is not None:
-                self._effect_stack[-1].record_field_index_delete(root.name, field_path, index_marker)
+                self._effect_stack[-1].record_field_index_delete(
+                    root.name, field_path, index_marker
+                )
             return
         if isinstance(expr, IndexAccess) and isinstance(expr.index, Literal):
             root, field_path = self._field_access_path(expr.receiver)
             if root is not None and field_path:
-                self._effect_stack[-1].record_field_index_delete(root.name, field_path, expr.index.value)
+                self._effect_stack[-1].record_field_index_delete(
+                    root.name, field_path, expr.index.value
+                )
 
     def _param_child_delete_index_marker(self, name: str) -> Name | None:
         if not self._effect_stack:

@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 10 个有界实现分片。"""
+"""TypeFlow operator inference responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["Operators"]
 
 from dataclasses import replace
 
@@ -27,17 +27,27 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart10:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class Operators:
+    """推导 identity、reference、list/tuple concat 和 binary operators。"""
 
     def _param_child_delete_path(self, expr: Expr) -> tuple[object, ...] | None:
         if isinstance(expr, FieldAccess):
-            root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(expr)
+            root, container_path, index_param_name, field_path = (
+                self._field_index_param_field_access_path(expr)
+            )
             if root is not None and container_path and index_param_name is not None and field_path:
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
-                    return ("field_index_field", root.name, container_path, index_marker, field_path)
-            root, container_path, index_value, field_path = self._field_index_field_access_path(expr)
+                    return (
+                        "field_index_field",
+                        root.name,
+                        container_path,
+                        index_marker,
+                        field_path,
+                    )
+            root, container_path, index_value, field_path = self._field_index_field_access_path(
+                expr
+            )
             if root is not None and container_path and field_path:
                 return ("field_index_field", root.name, container_path, index_value, field_path)
             root, index_param_name, field_path = self._index_param_field_access_path(expr)
@@ -151,9 +161,13 @@ class _EngineRefinementPart10:
             for expanded_left_type in self._binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in self._binop_candidate_types(right_type):
-                        resolved = self._binop_result_type(op, expanded_left_type, expanded_right_type)
+                        resolved = self._binop_result_type(
+                            op, expanded_left_type, expanded_right_type
+                        )
                         if resolved is not None:
-                            const_value = self._static_binop_const(op, left, expanded_left_type, right, expanded_right_type, resolved)
+                            const_value = self._static_binop_const(
+                                op, left, expanded_left_type, right, expanded_right_type, resolved
+                            )
                             pointer_arithmetic = self._ref_pointer_arithmetic_value(
                                 op,
                                 left,
@@ -163,14 +177,20 @@ class _EngineRefinementPart10:
                                 resolved,
                             )
                             if pointer_arithmetic is not None:
-                                result = result.join(pointer_arithmetic, max_members=self.max_variant_members)
+                                result = result.join(
+                                    pointer_arithmetic, max_members=self.max_variant_members
+                                )
                                 continue
                             result = result.join(
-                                AbstractValue.of_type(resolved, const_value=const_value, origin=f"binop {op}"),
+                                AbstractValue.of_type(
+                                    resolved, const_value=const_value, origin=f"binop {op}"
+                                ),
                                 max_members=self.max_variant_members,
                             )
                             continue
-                        overloaded = self._infer_class_binop_overload(op, left, expanded_left_type, right, expanded_right_type)
+                        overloaded = self._infer_class_binop_overload(
+                            op, left, expanded_left_type, right, expanded_right_type
+                        )
                         if overloaded is None:
                             overloaded = self._infer_class_reflected_binop_overload(
                                 op,
@@ -189,7 +209,11 @@ class _EngineRefinementPart10:
         if op in {"==", "!="}:
             compared = self._static_equality_result(left, None, right, None)
             if compared is not UNKNOWN_CONST:
-                return AbstractValue.of_type("bool", const_value=compared if op == "==" else not compared, origin=f"binop {op}")
+                return AbstractValue.of_type(
+                    "bool",
+                    const_value=compared if op == "==" else not compared,
+                    origin=f"binop {op}",
+                )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _ref_pointer_arithmetic_value(
@@ -219,7 +243,9 @@ class _EngineRefinementPart10:
             origin=f"ref pointer {op}",
         )
 
-    def _infer_identity_op(self, op: str, left: AbstractValue, right: AbstractValue) -> AbstractValue:
+    def _infer_identity_op(
+        self, op: str, left: AbstractValue, right: AbstractValue
+    ) -> AbstractValue:
         const_value = self._static_identity_result(left, right)
         if const_value is not UNKNOWN_CONST and op == "is not":
             const_value = not const_value
@@ -236,7 +262,12 @@ class _EngineRefinementPart10:
             right_type = right.type_set.singleton
             if left_type == none_type or right_type == none_type:
                 return left_type == right_type
-            if left_type is not None and right_type is not None and left_type.kind == TypeKind.TYPE_OBJECT and right_type.kind == TypeKind.TYPE_OBJECT:
+            if (
+                left_type is not None
+                and right_type is not None
+                and left_type.kind == TypeKind.TYPE_OBJECT
+                and right_type.kind == TypeKind.TYPE_OBJECT
+            ):
                 return left_type == right_type
         left_identity = self._static_reference_identity(left)
         right_identity = self._static_reference_identity(right)
@@ -274,19 +305,36 @@ class _EngineRefinementPart10:
             for expanded_left_type in self._binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in self._binop_candidate_types(right_type):
-                        if expanded_left_type.kind != TypeKind.LIST or expanded_right_type.kind != TypeKind.LIST:
+                        if (
+                            expanded_left_type.kind != TypeKind.LIST
+                            or expanded_right_type.kind != TypeKind.LIST
+                        ):
                             return None
                         if not expanded_left_type.args or not expanded_right_type.args:
                             return None
                         saw_pair = True
-                        element_set = element_set.join(TypeSet.of(expanded_left_type.args[0]), max_members=self.max_variant_members)
-                        element_set = element_set.join(TypeSet.of(expanded_right_type.args[0]), max_members=self.max_variant_members)
+                        element_set = element_set.join(
+                            TypeSet.of(expanded_left_type.args[0]),
+                            max_members=self.max_variant_members,
+                        )
+                        element_set = element_set.join(
+                            TypeSet.of(expanded_right_type.args[0]),
+                            max_members=self.max_variant_members,
+                        )
         if not saw_pair:
             return None
-        element_storage = "unknown" if element_set.is_bottom or element_set.is_top else element_set.to_storage_type()
+        element_storage = (
+            "unknown"
+            if element_set.is_bottom or element_set.is_top
+            else element_set.to_storage_type()
+        )
         left_entries = self._static_list_entries(left)
         right_entries = self._static_list_entries(right)
-        entries = None if left_entries is None or right_entries is None else (*left_entries, *right_entries)
+        entries = (
+            None
+            if left_entries is None or right_entries is None
+            else (*left_entries, *right_entries)
+        )
         if site_key is None:
             object_id = f"list_concat{self._next_container_site}"
             self._next_container_site += 1
@@ -295,13 +343,19 @@ class _EngineRefinementPart10:
         return AbstractValue.of_type(
             f"list[{element_storage}]",
             object_ids=(object_id,),
-            local_ref_targets=self._values_local_ref_targets(entries if entries is not None else (left, right)),
-            contained_object_ids=self._values_contained_object_ids(entries if entries is not None else (left, right)),
+            local_ref_targets=self._values_local_ref_targets(
+                entries if entries is not None else (left, right)
+            ),
+            contained_object_ids=self._values_contained_object_ids(
+                entries if entries is not None else (left, right)
+            ),
             const_value=entries if entries is not None else UNKNOWN_CONST,
             origin="list concat",
         )
 
-    def _infer_tuple_concat_op(self, left: AbstractValue, right: AbstractValue) -> AbstractValue | None:
+    def _infer_tuple_concat_op(
+        self, left: AbstractValue, right: AbstractValue
+    ) -> AbstractValue | None:
         if left.type_set.is_top or right.type_set.is_top:
             return None
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -312,27 +366,50 @@ class _EngineRefinementPart10:
             for expanded_left_type in self._binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in self._binop_candidate_types(right_type):
-                        if expanded_left_type.kind != TypeKind.TUPLE or expanded_right_type.kind != TypeKind.TUPLE:
+                        if (
+                            expanded_left_type.kind != TypeKind.TUPLE
+                            or expanded_right_type.kind != TypeKind.TUPLE
+                        ):
                             return None
                         saw_pair = True
                         result_set = result_set.join(
-                            TypeSet.of(TypeKey(TypeKind.TUPLE, args=(*expanded_left_type.args, *expanded_right_type.args))),
+                            TypeSet.of(
+                                TypeKey(
+                                    TypeKind.TUPLE,
+                                    args=(*expanded_left_type.args, *expanded_right_type.args),
+                                )
+                            ),
                             max_members=self.max_variant_members,
                         )
         if not saw_pair:
             return None
         left_entries = self._static_tuple_search_entries_for_value(left)
         right_entries = self._static_tuple_search_entries_for_value(right)
-        entries = None if left_entries is None or right_entries is None else (*left_entries, *right_entries)
+        entries = (
+            None
+            if left_entries is None or right_entries is None
+            else (*left_entries, *right_entries)
+        )
         value = AbstractValue.from_type_set(
             result_set,
-            local_ref_targets=self._values_local_ref_targets(entries if entries is not None else (left, right)),
-            contained_object_ids=self._values_contained_object_ids(entries if entries is not None else (left, right)),
+            local_ref_targets=self._values_local_ref_targets(
+                entries if entries is not None else (left, right)
+            ),
+            contained_object_ids=self._values_contained_object_ids(
+                entries if entries is not None else (left, right)
+            ),
             origin="tuple concat",
         )
-        return replace(value, const_value=self._tuple_const_from_values(entries) if entries is not None else UNKNOWN_CONST)
+        return replace(
+            value,
+            const_value=self._tuple_const_from_values(entries)
+            if entries is not None
+            else UNKNOWN_CONST,
+        )
 
-    def _static_tuple_search_entries_for_value(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_tuple_search_entries_for_value(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         if not value.type_set.is_singleton:
             return None
         typ = value.type_set.singleton

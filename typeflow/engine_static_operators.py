@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 14 个有界实现分片。"""
+"""TypeFlow static operator result responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StaticOperators"]
 
 import math
 
@@ -29,19 +29,25 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart14:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StaticOperators:
+    """计算 unary/binary、tuple ordering 和 equality 的静态结果。"""
 
-    def _membership_item_type_set(self, container: AbstractValue, container_type: TypeKey) -> TypeSet | None:
-        if container_type.kind in {
-            TypeKind.LIST,
-            TypeKind.ILIST,
-            TypeKind.SET,
-            TypeKind.ARRAY,
-            TypeKind.ITER,
-            TypeKind.DICT_KEYS,
-            TypeKind.DICT_VALUES,
-        } and container_type.args:
+    def _membership_item_type_set(
+        self, container: AbstractValue, container_type: TypeKey
+    ) -> TypeSet | None:
+        if (
+            container_type.kind
+            in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.ITER,
+                TypeKind.DICT_KEYS,
+                TypeKind.DICT_VALUES,
+            }
+            and container_type.args
+        ):
             storage_element = self._single_container_element_storage(container, container_type.kind)
             if storage_element is not None:
                 return TypeSet.from_iterable(type_members_from_storage_type(storage_element))
@@ -61,12 +67,18 @@ class _EngineRefinementPart14:
                 result = result.join(item_set, max_members=self.max_variant_members)
             return result if matched else None
         if container_type.kind == TypeKind.DICT_ITEMS and len(container_type.args) == 2:
-            return TypeSet.of(TypeKey(TypeKind.TUPLE, args=(container_type.args[0], container_type.args[1])))
+            return TypeSet.of(
+                TypeKey(TypeKind.TUPLE, args=(container_type.args[0], container_type.args[1]))
+            )
         if container_type.kind == TypeKind.DICT and len(container_type.args) == 2:
             key_type, _ = self._dict_receiver_key_value_types(container, container_type)
             return TypeSet.from_iterable(type_members_from_storage_type(key_type))
         if container_type.kind == TypeKind.TUPLE:
-            return TypeSet.from_iterable(container_type.args) if container_type.args else TypeSet.bottom()
+            return (
+                TypeSet.from_iterable(container_type.args)
+                if container_type.args
+                else TypeSet.bottom()
+            )
         if container_type == parse_type("str"):
             return TypeSet.of("str")
         if container_type == parse_type("range"):
@@ -79,7 +91,9 @@ class _EngineRefinementPart14:
     def _infer_unaryop(self, op: str, operand: AbstractValue) -> AbstractValue:
         if op == "not":
             self._check_bool_like(operand, f"unary {op}")
-            const_value = not operand.const_value if isinstance(operand.const_value, bool) else UNKNOWN_CONST
+            const_value = (
+                not operand.const_value if isinstance(operand.const_value, bool) else UNKNOWN_CONST
+            )
             return AbstractValue.of_type("bool", const_value=const_value, origin=f"unary {op}")
         if op in {"+", "-"}:
             if operand.type_set.is_top:
@@ -89,9 +103,13 @@ class _EngineRefinementPart14:
             for member in operand.type_set.members:
                 for operand_type in self._binop_candidate_types(member):
                     if self._primitive_supports_unary_operator(operand_type, op):
-                        const_value = self._static_unary_const(op, operand, operand_type, str(operand_type))
+                        const_value = self._static_unary_const(
+                            op, operand, operand_type, str(operand_type)
+                        )
                         result = result.join(
-                            AbstractValue.of_type(operand_type, const_value=const_value, origin=f"unary {op}"),
+                            AbstractValue.of_type(
+                                operand_type, const_value=const_value, origin=f"unary {op}"
+                            ),
                             max_members=self.max_variant_members,
                         )
                         continue
@@ -101,7 +119,9 @@ class _EngineRefinementPart14:
                     else:
                         result = result.join(overloaded, max_members=self.max_variant_members)
             if invalid:
-                raise TypeFlowError(f"unary '{op}' is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+                raise TypeFlowError(
+                    f"unary '{op}' is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                )
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         if op == "~":
             if operand.type_set.is_top:
@@ -111,9 +131,13 @@ class _EngineRefinementPart14:
             for member in operand.type_set.members:
                 for operand_type in self._binop_candidate_types(member):
                     if operand_type in _INTEGER_LIKE_PRIMITIVES:
-                        const_value = self._static_unary_const(op, operand, operand_type, str(operand_type))
+                        const_value = self._static_unary_const(
+                            op, operand, operand_type, str(operand_type)
+                        )
                         result = result.join(
-                            AbstractValue.of_type(operand_type, const_value=const_value, origin=f"unary {op}"),
+                            AbstractValue.of_type(
+                                operand_type, const_value=const_value, origin=f"unary {op}"
+                            ),
                             max_members=self.max_variant_members,
                         )
                         continue
@@ -123,7 +147,9 @@ class _EngineRefinementPart14:
                     else:
                         result = result.join(overloaded, max_members=self.max_variant_members)
             if invalid:
-                raise TypeFlowError(f"unary '~' is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+                raise TypeFlowError(
+                    f"unary '~' is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                )
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         raise TypeFlowError(f"unsupported unary operator '{op}'")
 
@@ -171,7 +197,9 @@ class _EngineRefinementPart14:
                     value = compared if op == "==" else not compared
                     return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
                 if left_type.kind == TypeKind.TUPLE and right_type.kind == TypeKind.TUPLE:
-                    value = self._static_tuple_ordering_result(op, left, left_type, right, right_type)
+                    value = self._static_tuple_ordering_result(
+                        op, left, left_type, right, right_type
+                    )
                     if value is not UNKNOWN_CONST:
                         return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
                 if left.const_value is UNKNOWN_CONST or right.const_value is UNKNOWN_CONST:
@@ -190,14 +218,18 @@ class _EngineRefinementPart14:
                     return left.const_value + right.const_value
                 return UNKNOWN_CONST
             if resolved_key in _INTEGER_PRIMITIVES:
-                if not self._is_static_int_const(left.const_value) or not self._is_static_int_const(right.const_value):
+                if not self._is_static_int_const(left.const_value) or not self._is_static_int_const(
+                    right.const_value
+                ):
                     return UNKNOWN_CONST
                 value = self._static_integer_binop_const(op, left.const_value, right.const_value)
                 if value is UNKNOWN_CONST:
                     return UNKNOWN_CONST
                 return value if self._const_value_fits_type(value, resolved_key) else UNKNOWN_CONST
             if resolved_key in _FLOAT_PRIMITIVES:
-                if not self._is_static_numeric_const(left.const_value) or not self._is_static_numeric_const(right.const_value):
+                if not self._is_static_numeric_const(
+                    left.const_value
+                ) or not self._is_static_numeric_const(right.const_value):
                     return UNKNOWN_CONST
                 if (
                     op == "/"
@@ -266,7 +298,9 @@ class _EngineRefinementPart14:
             return float(left**right)
         return UNKNOWN_CONST
 
-    def _static_unary_const(self, op: str, operand: AbstractValue, operand_type: TypeKey, resolved_type: str) -> object:
+    def _static_unary_const(
+        self, op: str, operand: AbstractValue, operand_type: TypeKey, resolved_type: str
+    ) -> object:
         if operand.const_value is UNKNOWN_CONST:
             return UNKNOWN_CONST
         resolved_key = parse_type(resolved_type)
@@ -294,7 +328,11 @@ class _EngineRefinementPart14:
                     return UNKNOWN_CONST
                 return value if self._const_value_fits_type(value, resolved_key) else UNKNOWN_CONST
             if resolved_key in _FLOAT_PRIMITIVES:
-                if not self._is_static_numeric_const(operand.const_value) or op not in {"+", "-", "abs"}:
+                if not self._is_static_numeric_const(operand.const_value) or op not in {
+                    "+",
+                    "-",
+                    "abs",
+                }:
                     return UNKNOWN_CONST
                 if op == "+":
                     value = +operand.const_value

@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 6 个有界实现分片。"""
+"""TypeFlow condition truthiness and equality-effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ConditionEffects"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -29,8 +29,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ConditionEffects:
+    """应用条件 truthiness、stop-iteration 和 equality refinement effects。"""
 
     def _refine_condition_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]:
         if not env.reachable:
@@ -193,18 +193,18 @@ class _EngineRefinementPart06:
         true_set: TypeSet,
         false_set: TypeSet,
     ) -> tuple[TypeSet, TypeSet]:
-            assignable_to_target = (
-                False if target.is_top else self._type_assignable_to_any(member, tuple(target.members))
-            )
-            if assignable_to_target:
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-                return true_set, false_set
-            reflected = self._isinstance_reflection_type_set(value, member, env)
-            if reflected.meet(target).is_bottom:
-                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-            else:
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+        assignable_to_target = (
+            False if target.is_top else self._type_assignable_to_any(member, tuple(target.members))
+        )
+        if assignable_to_target:
+            true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
             return true_set, false_set
+        reflected = self._isinstance_reflection_type_set(value, member, env)
+        if reflected.meet(target).is_bottom:
+            false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+        else:
+            true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+        return true_set, false_set
 
     def _isinstance_reflection_type_set(
         self,
@@ -213,15 +213,21 @@ class _EngineRefinementPart06:
         env: TypeEnv | None,
     ) -> TypeSet:
         if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
-            return self._expand_target_type_set(TypeSet.from_iterable(type_members_from_storage_type(member.args[0])))
+            return self._expand_target_type_set(
+                TypeSet.from_iterable(type_members_from_storage_type(member.args[0]))
+            )
         if member.kind == TypeKind.VREF and member.args:
             target_set = self._vref_runtime_target_type_set(value, env)
             if target_set is not None:
                 return self._expand_target_type_set(target_set)
-            return self._expand_target_type_set(TypeSet.from_iterable(type_members_from_storage_type(member.args[0])))
+            return self._expand_target_type_set(
+                TypeSet.from_iterable(type_members_from_storage_type(member.args[0]))
+            )
         return self._expand_target_type_set(TypeSet.of(member))
 
-    def _refine_equality_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_equality_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.op not in {"==", "!="}:
             return None
         refined_typeof = self._refine_typeof_equality_condition(expr, env)
@@ -260,9 +266,13 @@ class _EngineRefinementPart06:
             return None
 
         if field_expr is not None:
-            return self._refine_equality_field_access_condition(field_expr, literal_expr, env, expr.op)
+            return self._refine_equality_field_access_condition(
+                field_expr, literal_expr, env, expr.op
+            )
         if index_expr is not None:
-            return self._refine_equality_index_access_condition(index_expr, literal_expr, env, expr.op)
+            return self._refine_equality_index_access_condition(
+                index_expr, literal_expr, env, expr.op
+            )
         if deref_expr is not None:
             return self._refine_equality_deref_condition(deref_expr, literal_expr, env, expr.op)
         if name_expr is None:
@@ -271,7 +281,11 @@ class _EngineRefinementPart06:
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{name_expr.name}' is not definitely initialized")
         literal_value = self.infer_expr(literal_expr, env)
-        if literal_value.const_value is UNKNOWN_CONST or literal_value.type_set.is_top or literal_value.type_set.is_bottom:
+        if (
+            literal_value.const_value is UNKNOWN_CONST
+            or literal_value.type_set.is_top
+            or literal_value.type_set.is_bottom
+        ):
             return None
 
         literal_type_set = literal_value.type_set
@@ -285,7 +299,9 @@ class _EngineRefinementPart06:
         )
         if self._is_singleton_literal_type_set(literal_type_set):
             not_equal_set = binding.value.type_set.subtract(literal_type_set)
-            not_equal_env = self._refine_binding(env, binding, not_equal_set, f"equality false {name_expr.name}")
+            not_equal_env = self._refine_binding(
+                env, binding, not_equal_set, f"equality false {name_expr.name}"
+            )
         elif bool_const is not None:
             not_equal_env = self._refine_binding(
                 env,
@@ -298,7 +314,9 @@ class _EngineRefinementPart06:
             not_equal_env = env
         return (equal_env, not_equal_env) if expr.op == "==" else (not_equal_env, equal_env)
 
-    def _refine_identity_none_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_identity_none_condition(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         subject: Expr | None = None
         literal_expr: Expr | None = None
         if self._expr_is_static_none_literal(expr.left, env):
@@ -311,9 +329,13 @@ class _EngineRefinementPart06:
             return None
         equality_op = "==" if expr.op == "is" else "!="
         if isinstance(subject, FieldAccess):
-            return self._refine_equality_field_access_condition(subject, literal_expr, env, equality_op)
+            return self._refine_equality_field_access_condition(
+                subject, literal_expr, env, equality_op
+            )
         if isinstance(subject, IndexAccess):
-            return self._refine_equality_index_access_condition(subject, literal_expr, env, equality_op)
+            return self._refine_equality_index_access_condition(
+                subject, literal_expr, env, equality_op
+            )
         if isinstance(subject, Deref):
             return self._refine_equality_deref_condition(subject, literal_expr, env, equality_op)
         if isinstance(subject, Name):
@@ -324,7 +346,9 @@ class _EngineRefinementPart06:
         value = self.infer_expr(expr, env)
         return value.const_value is None and value.type_set == TypeSet.of("NoneType")
 
-    def _bool_literal_equality_const(self, current: AbstractValue, literal: AbstractValue) -> bool | None:
+    def _bool_literal_equality_const(
+        self, current: AbstractValue, literal: AbstractValue
+    ) -> bool | None:
         if current.type_set != TypeSet.of("bool"):
             return None
         if literal.type_set != TypeSet.of("bool") or not isinstance(literal.const_value, bool):

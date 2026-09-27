@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 4 个有界实现分片。"""
+"""TypeFlow access-based condition refinement responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["AccessConditions"]
 
 from dataclasses import replace
 
@@ -25,8 +25,8 @@ from typeflow.model import (
 )
 
 
-class _EngineRefinementPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class AccessConditions:
+    """根据 field/index/deref/hasattr access 做条件 refinement。"""
 
     def _refine_field_access_isinstance_condition(
         self,

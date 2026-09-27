@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 11 个有界实现分片。"""
+"""TypeFlow binary operator and membership effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BinaryEffects"]
 
 from dataclasses import replace
 
@@ -26,8 +26,8 @@ from typeflow.types import (
 )
 
 
-class _EngineRefinementPart11:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BinaryEffects:
+    """处理 binary overload、membership 和 iterator cursor effects。"""
 
     def _infer_class_binop_overload(
         self,
@@ -50,13 +50,24 @@ class _EngineRefinementPart11:
                 if not methods:
                     continue
                 for method in methods:
-                    narrowed = self._narrow_args_for_params(method, [receiver, argument], allow_owned_to_ref=True)
+                    narrowed = self._narrow_args_for_params(
+                        method, [receiver, argument], allow_owned_to_ref=True
+                    )
                     if narrowed is None:
                         continue
                     matched = True
                     value = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
-                    if op in {"==", "!=", "<", "<=", ">", ">="} and not self._type_set_assignable_to(value.type_set, "bool"):
-                        raise TypeFlowError(f"operator '{op}' method '{method_name}' must return bool, got {value.type_set.to_storage_type()}")
+                    if op in {
+                        "==",
+                        "!=",
+                        "<",
+                        "<=",
+                        ">",
+                        ">=",
+                    } and not self._type_set_assignable_to(value.type_set, "bool"):
+                        raise TypeFlowError(
+                            f"operator '{op}' method '{method_name}' must return bool, got {value.type_set.to_storage_type()}"
+                        )
                     result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -71,8 +82,12 @@ class _EngineRefinementPart11:
         method_names = _reflected_operator_method_names(op)
         if not method_names:
             return None
-        receiver = right.with_type_set(TypeSet.of(right_type), origin=f"operator {op} reflected receiver")
-        argument = left.with_type_set(TypeSet.of(left_type), origin=f"operator {op} reflected argument")
+        receiver = right.with_type_set(
+            TypeSet.of(right_type), origin=f"operator {op} reflected receiver"
+        )
+        argument = left.with_type_set(
+            TypeSet.of(left_type), origin=f"operator {op} reflected argument"
+        )
         result = AbstractValue.bottom()
         matched = False
         for class_def in self._dispatch_classes_for_type(right_type):
@@ -81,13 +96,24 @@ class _EngineRefinementPart11:
                 if not methods:
                     continue
                 for method in methods:
-                    narrowed = self._narrow_args_for_params(method, [receiver, argument], allow_owned_to_ref=True)
+                    narrowed = self._narrow_args_for_params(
+                        method, [receiver, argument], allow_owned_to_ref=True
+                    )
                     if narrowed is None:
                         continue
                     matched = True
                     value = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
-                    if op in {"==", "!=", "<", "<=", ">", ">="} and not self._type_set_assignable_to(value.type_set, "bool"):
-                        raise TypeFlowError(f"operator '{op}' method '{method_name}' must return bool, got {value.type_set.to_storage_type()}")
+                    if op in {
+                        "==",
+                        "!=",
+                        "<",
+                        "<=",
+                        ">",
+                        ">=",
+                    } and not self._type_set_assignable_to(value.type_set, "bool"):
+                        raise TypeFlowError(
+                            f"operator '{op}' method '{method_name}' must return bool, got {value.type_set.to_storage_type()}"
+                        )
                     result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -117,14 +143,18 @@ class _EngineRefinementPart11:
         if left.type_set.is_top or right.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return self._apply_unknown_external_call_effects((left_expr, right_expr), [left, right], env)
+            return self._apply_unknown_external_call_effects(
+                (left_expr, right_expr), [left, right], env
+            )
         current = TypeEnv.unreachable()
         matched = False
         for left_type in left.type_set.members:
             for expanded_left_type in self._binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in self._binop_candidate_types(right_type):
-                        primitive = self._binop_result_type(op, expanded_left_type, expanded_right_type)
+                        primitive = self._binop_result_type(
+                            op, expanded_left_type, expanded_right_type
+                        )
                         if primitive is not None:
                             if not stop_iteration_only:
                                 current = current.join(env, max_members=self.max_variant_members)
@@ -133,9 +163,13 @@ class _EngineRefinementPart11:
                         branch = self._apply_class_operator_method_effects(
                             _operator_method_names(op),
                             left_expr,
-                            left.with_type_set(TypeSet.of(expanded_left_type), origin=f"operator {op} receiver"),
+                            left.with_type_set(
+                                TypeSet.of(expanded_left_type), origin=f"operator {op} receiver"
+                            ),
                             right_expr,
-                            right.with_type_set(TypeSet.of(expanded_right_type), origin=f"operator {op} argument"),
+                            right.with_type_set(
+                                TypeSet.of(expanded_right_type), origin=f"operator {op} argument"
+                            ),
                             env,
                             call_site=call_site,
                             stop_iteration_only=stop_iteration_only,
@@ -147,9 +181,15 @@ class _EngineRefinementPart11:
                         branch = self._apply_class_operator_method_effects(
                             _reflected_operator_method_names(op),
                             right_expr,
-                            right.with_type_set(TypeSet.of(expanded_right_type), origin=f"operator {op} reflected receiver"),
+                            right.with_type_set(
+                                TypeSet.of(expanded_right_type),
+                                origin=f"operator {op} reflected receiver",
+                            ),
                             left_expr,
-                            left.with_type_set(TypeSet.of(expanded_left_type), origin=f"operator {op} reflected argument"),
+                            left.with_type_set(
+                                TypeSet.of(expanded_left_type),
+                                origin=f"operator {op} reflected argument",
+                            ),
                             env,
                             call_site=call_site,
                             stop_iteration_only=stop_iteration_only,
@@ -173,10 +213,14 @@ class _EngineRefinementPart11:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
             current = env.invalidate_value_fields(container, preserve_possible=True)
-            return self._apply_unknown_external_call_effects((item_expr, container_expr), [item, container], current)
+            return self._apply_unknown_external_call_effects(
+                (item_expr, container_expr), [item, container], current
+            )
         current = env
         for container_type in container.type_set.members:
-            member_container = container.with_type_set(TypeSet.of(container_type), origin="membership container")
+            member_container = container.with_type_set(
+                TypeSet.of(container_type), origin="membership container"
+            )
             if member_container.lazy_iterator_effects:
                 current = self._apply_lazy_iterator_membership_effects(
                     item,
@@ -208,7 +252,10 @@ class _EngineRefinementPart11:
                     stop_iteration_only=stop_iteration_only,
                 )
                 continue
-            if self._sequence_protocol_element_type_set(member_container, container_type) is not None:
+            if (
+                self._sequence_protocol_element_type_set(member_container, container_type)
+                is not None
+            ):
                 index = AbstractValue.of_type("int64", origin="membership sequence index")
                 index_expr = Literal(0)
                 if stop_iteration_only:
@@ -223,8 +270,12 @@ class _EngineRefinementPart11:
                             ),
                             max_members=self.max_variant_members,
                         )
-                    len_current = self._apply_sequence_len_effects(container_expr, member_container, current)
-                    if self._sequence_getitem_may_raise_stop_iteration(member_container, index, len_current):
+                    len_current = self._apply_sequence_len_effects(
+                        container_expr, member_container, current
+                    )
+                    if self._sequence_getitem_may_raise_stop_iteration(
+                        member_container, index, len_current
+                    ):
                         branch = branch.join(
                             self._apply_sequence_getitem_effects(
                                 container_expr,
@@ -239,7 +290,9 @@ class _EngineRefinementPart11:
                     if branch.reachable:
                         current = branch
                     continue
-                current = self._apply_sequence_len_effects(container_expr, member_container, current)
+                current = self._apply_sequence_len_effects(
+                    container_expr, member_container, current
+                )
                 current = self._apply_sequence_getitem_effects(
                     container_expr,
                     member_container,
@@ -253,7 +306,9 @@ class _EngineRefinementPart11:
                 continue
             if stop_iteration_only:
                 branch = TypeEnv.unreachable()
-                if self._iterator_iter_may_raise_stop_iteration(member_container, container_type, current):
+                if self._iterator_iter_may_raise_stop_iteration(
+                    member_container, container_type, current
+                ):
                     branch = branch.join(
                         self._apply_iterator_iter_effects(
                             container_expr,
@@ -263,7 +318,9 @@ class _EngineRefinementPart11:
                         ),
                         max_members=self.max_variant_members,
                     )
-                iter_current = self._apply_iterator_iter_effects(container_expr, member_container, current)
+                iter_current = self._apply_iterator_iter_effects(
+                    container_expr, member_container, current
+                )
                 if self._iterator_next_may_raise_stop_iteration(iterator, iter_current):
                     branch = branch.join(
                         self._apply_iterator_next_effects(

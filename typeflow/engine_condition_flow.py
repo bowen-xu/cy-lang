@@ -1,8 +1,8 @@
-"""EngineRefinement 职责的第 3 个有界实现分片。"""
+"""TypeFlow condition and loop refinement responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ConditionFlow"]
 
 from typeflow._engine_model import (
     BlockResult,
@@ -48,8 +48,8 @@ from typeflow.model import (
 )
 
 
-class _EngineRefinementPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ConditionFlow:
+    """处理 if/while 控制流、method preparation 和条件 refinement。"""
 
     def _solve_prepared_method_summary(
         self,
@@ -74,12 +74,16 @@ class _EngineRefinementPart03:
         if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
             return self._materialize_summary_return_for_call(summary, key, call_args)
         value = self._solve_function_summary(specialized, key, call_args)
-        return self._materialize_summary_return_for_call(summary, key, call_args, fallback_value=value)
+        return self._materialize_summary_return_for_call(
+            summary, key, call_args, fallback_value=value
+        )
 
     def _method_expects_receiver(self, method: FunctionDef) -> bool:
         return bool(method.params and method.params[0].name == "self")
 
-    def _method_key(self, class_def: ClassDef, method: FunctionDef, args: list[AbstractValue]) -> FunctionKey:
+    def _method_key(
+        self, class_def: ClassDef, method: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionKey:
         return FunctionKey(
             name=f"{class_def.name}.{method.name}",
             arg_storage_types=self._arg_storage_signature(args),
@@ -112,7 +116,9 @@ class _EngineRefinementPart03:
             method,
             specialized,
             narrowed,
-            owner_name=self._method_specialization_owner(class_def, method) if class_def is not None else None,
+            owner_name=self._method_specialization_owner(class_def, method)
+            if class_def is not None
+            else None,
         )
         return specialized, narrowed[0], narrowed[1:]
 
@@ -129,7 +135,9 @@ class _EngineRefinementPart03:
         call_args = [receiver, *args]
         branch_arg_lists = self._generic_invariant_variant_branch_args(method, call_args)
         if not branch_arg_lists:
-            prepared = self._prepare_method_call(method, receiver, args, arg_exprs, env, class_def=class_def)
+            prepared = self._prepare_method_call(
+                method, receiver, args, arg_exprs, env, class_def=class_def
+            )
             return (prepared,) if prepared is not None else ()
         prepared_candidates: list[tuple[FunctionDef, AbstractValue, list[AbstractValue]]] = []
         for branch_args in branch_arg_lists:
@@ -150,7 +158,9 @@ class _EngineRefinementPart03:
     def _transfer_if(self, stmt: If, env: TypeEnv) -> BlockResult:
         cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, env)
         self._check_bool_like(cond_value, "if condition")
-        true_env, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+        true_env, false_env = self._refine_condition_after_statement(
+            stmt.condition, cond_value, condition_env
+        )
         if cond_value.const_value is True:
             return self._analyze_block(stmt.then_body, true_env)
         if cond_value.const_value is False:
@@ -170,7 +180,9 @@ class _EngineRefinementPart03:
         for _ in range(self.max_loop_iterations):
             cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, header)
             self._check_bool_like(cond_value, "while condition")
-            true_env, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+            true_env, false_env = self._refine_condition_after_statement(
+                stmt.condition, cond_value, condition_env
+            )
             if cond_value.const_value is True:
                 false_env = TypeEnv.unreachable()
             exit_env = exit_env.join(false_env, max_members=self.max_variant_members)
@@ -185,7 +197,9 @@ class _EngineRefinementPart03:
                 )
             body_result = self._analyze_block(stmt.body, true_env)
             returns = returns.join(body_result.returns, max_members=self.max_variant_members)
-            effect_env = effect_env.join(body_result.effect_env, max_members=self.max_variant_members)
+            effect_env = effect_env.join(
+                body_result.effect_env, max_members=self.max_variant_members
+            )
             return_sites = join_return_site_values(
                 return_sites,
                 body_result.return_sites,
@@ -215,7 +229,9 @@ class _EngineRefinementPart03:
         widened = self._widen_env(header)
         cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, widened)
         self._check_bool_like(cond_value, "while condition")
-        _, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+        _, false_env = self._refine_condition_after_statement(
+            stmt.condition, cond_value, condition_env
+        )
         self.diagnostics.append("loop typeflow reached widening limit")
         return BlockResult(
             env=exit_env.join(false_env, max_members=self.max_variant_members),
@@ -345,7 +361,9 @@ class _EngineRefinementPart03:
                 return refined
         return env, env
 
-    def _refine_isinstance_call_condition(self, expr: Call, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+    def _refine_isinstance_call_condition(
+        self, expr: Call, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
             return None
         subject, type_expr = expr.args
@@ -365,8 +383,12 @@ class _EngineRefinementPart03:
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
         true_set, false_set = self._isinstance_refined_type_sets(binding.value, target, env)
-        true_env = self._refine_binding(env, binding, true_set, f"isinstance true {target.to_storage_type()}")
-        false_env = self._refine_binding(env, binding, false_set, f"isinstance false {target.to_storage_type()}")
+        true_env = self._refine_binding(
+            env, binding, true_set, f"isinstance true {target.to_storage_type()}"
+        )
+        false_env = self._refine_binding(
+            env, binding, false_set, f"isinstance false {target.to_storage_type()}"
+        )
         return true_env, false_env
 
     def _refine_index_access_isinstance_condition(
@@ -381,6 +403,10 @@ class _EngineRefinementPart03:
         index = self.infer_expr(expr.index, env)
         current = self._index_access_with_values(expr, receiver, index)
         true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
-        true_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, true_set, env, "isinstance index true")
-        false_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, false_set, env, "isinstance index false")
+        true_env = self._refine_static_index_access_env(
+            receiver_expr, receiver, index, current, true_set, env, "isinstance index true"
+        )
+        false_env = self._refine_static_index_access_env(
+            receiver_expr, receiver, index, current, false_set, env, "isinstance index false"
+        )
         return true_env, false_env
