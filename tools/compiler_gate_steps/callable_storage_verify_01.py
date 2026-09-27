@@ -62,7 +62,11 @@ def run(state: object) -> object:
         state.callable_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
             state.callable_int
         )
-        state.lowerer._var_map = {"f": state.callable_slot}
+        state.lowerer.set_probe_function_state(
+            None,
+            None,
+            {"f": state.callable_slot},
+        )
         state.ref_target = state.HirNameRef(name="f")
         state.ref_target.resolved_type = state.callable_int
         state.ref_expr = state.HirRefExpr(target=state.ref_target)
@@ -173,15 +177,21 @@ def run(state: object) -> object:
         state.cleanup_func = state.MirFunction(name="callable_storage_abi_gate_iterator_cleanup")
         state.cleanup_block = state.cleanup_func.new_block("entry")
         state.cleanup_func.entry_block = state.cleanup_block
-        state.lowerer._current_func = state.cleanup_func
-        state.lowerer._current_block = state.cleanup_block
+        state.lowerer.set_probe_function_state(
+            state.cleanup_func,
+            state.cleanup_block,
+        )
         state.list_iterator_type = state.HirUnresolvedType(name="list.iterator")
         state.list_iterator_type.inner = state.callable_int
         state.iterator_slot = state.MirVar(name="%it_addr", type=state.list_iterator_type)
         state.iterator_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
             state.HirListType(inner=state.callable_int)
         )
-        state.lowerer._var_map = {"it": state.iterator_slot}
+        state.lowerer.set_probe_function_state(
+            None,
+            None,
+            {"it": state.iterator_slot},
+        )
         state.lowerer._emit_iterator_free("it", state.list_iterator_type)
         state.iterator_free = next(
             instr

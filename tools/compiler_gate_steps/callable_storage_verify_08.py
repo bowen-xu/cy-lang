@@ -80,14 +80,15 @@ def run(state: object) -> object:
     )
     state.original_thunk_llvm_type = state.thunk_codegen._llvm_type
 
-    def fail_thunk_llvm_type(_: object) -> object:
+    def fail_thunk_llvm_type(hir_type: object) -> object:
+        _ = hir_type
         raise AssertionError(
             "callable thunk variant member selection must not use LLVM layout"
         )
 
     state.fail_thunk_llvm_type = fail_thunk_llvm_type
     try:
-        state.thunk_codegen._llvm_type = state.fail_thunk_llvm_type
+        state.thunk_codegen.set_llvm_type_probe(state.fail_thunk_llvm_type)
         state.thunk_member_selection_uses_hir_key = (
             state.thunk_codegen._variant_return_member_index(
                 state.variant_type, state.variant_type.members[0]
@@ -97,7 +98,7 @@ def run(state: object) -> object:
     except AssertionError as exc:
         state.errors.append(str(exc))
     finally:
-        state.thunk_codegen._llvm_type = state.original_thunk_llvm_type
+        state.thunk_codegen.set_llvm_type_probe(state.original_thunk_llvm_type)
     state.union_type = state.HirUnionType(members=list(state.variant_type.members))
     state.union_extract_abis: list[str | None] = []
 

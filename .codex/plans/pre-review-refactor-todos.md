@@ -665,3 +665,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `LLVMCodeGen` 增加公开 `set_codegen_builder()`，将 callable-storage gate 中 codegen builder 私有状态写入改为显式 probe contract；保留 IR builder 生命周期与生成行为。
 - 验证：目标 compileall、Ruff、BasedPyright 均通过；compiler runtime optimization gate 结构测试 `2 passed / 46 subtests`。
 - 全量规范快照由 964 降至 939 条 finding；外部私有状态写入由 34 降至 9。剩余执行状态、HIR class map、LLVM type probe 注入，以及宽异常、长行和最终全量门禁仍登记为未完成。
+
+### 2026-09-28 callable-storage state injection boundary 批次
+
+- 为 `MirLowerer` 增加 `set_probe_function_state()`，为 `LLVMCodeGen` 增加 `register_hir_classes()` 与 `set_llvm_type_probe()`；callable-storage gate 不再跨对象写入 `_current_func`、`_current_block`、`_var_map`、`_hir_class_map` 或 `_llvm_type`。
+- 验证：目标 compileall、Ruff、BasedPyright 通过；结构 gate `2 passed / 46 subtests`；callable-storage ABI `202 passed / 3 subtests`。
+- 全量规范快照由 939 降至 927 条 finding，`external-private-attribute-write` 已清零。剩余动态 getattr、长行、宽异常、工具 ignore 与最终全量门禁继续登记为未完成。

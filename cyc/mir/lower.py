@@ -234,6 +234,19 @@ class MirLowerer(
         self._zero_cost_eh_region_stack = state.zero_cost_regions
         self._grounding = state.grounding
 
+    def set_probe_function_state(
+        self,
+        current_func: MirFunction | None,
+        current_block: MirBasicBlock | None,
+        variables: dict[str, MirVar] | None = None,
+    ) -> None:
+        """为结构/ABI probe 安装最小函数执行状态。"""
+
+        self._current_func = cast(MirFunction, current_func)
+        self._current_block = cast(MirBasicBlock, current_block)
+        if variables is not None:
+            self._var_map = variables
+
     def capture_function_module_state(self) -> FunctionModuleState:
         """返回模块函数 lowering 状态快照。"""
 

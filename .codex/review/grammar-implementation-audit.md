@@ -471,3 +471,7 @@ BasedPyright 属性错误仍作为专项类型债务登记。
 随后完成 callable-storage probe boundary 收口：`LLVMCodeGen` 新增公开 `set_codegen_builder()`，gate 脚本不再直接
 写入 `_builder`。目标 compileall、Ruff、BasedPyright 均通过，结构 gate `2 passed / 46 subtests`；全量规范审计降至
 939 条，剩余私有状态注入（MirLowerer 执行状态、HIR class map、LLVM type probe）与宽异常/长行仍明确列为未完成项。
+
+随后完成 callable-storage state injection boundary：通过 `MirLowerer.set_probe_function_state()`、`LLVMCodeGen.register_hir_classes()`
+和 `set_llvm_type_probe()` 收敛 gate 的最小装配需求，`external-private-attribute-write` 已清零。结构 gate 与 callable-storage
+ABI 回归通过，全量规范审计降至 927 条；动态兼容访问、宽异常、长行和最终全量验证仍未完成。

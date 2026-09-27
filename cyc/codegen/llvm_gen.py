@@ -6,6 +6,7 @@ LLVM. Codegen may use HIR class/interface surfaces for layout and ABI tables,
 but it should not re-run semantic resolution.
 """
 
+from collections.abc import Callable
 from typing import cast
 
 from cyc.codegen.call_codegen_host import CallCodegenHost
@@ -300,6 +301,28 @@ class LLVMCodeGen(
         self._declaration_context.set_classes(classes)
         self._hir_classes = self._declaration_context.classes
         self._hir_class_map = self._declaration_context.class_map
+
+    def register_hir_classes(self, classes: list[HirClass]) -> None:
+        """为外部 probe 登记额外的 HIR class，并刷新名称索引。"""
+
+        merged = list(self._hir_classes)
+        positions = {hir_class.name: index for index, hir_class in enumerate(merged)}
+        for hir_class in classes:
+            index = positions.get(hir_class.name)
+            if index is None:
+                positions[hir_class.name] = len(merged)
+                merged.append(hir_class)
+            else:
+                merged[index] = hir_class
+        self.set_hir_classes(merged)
+
+    def set_llvm_type_probe(
+        self,
+        probe: Callable[[HirType | None], object],
+    ) -> None:
+        """为布局隔离 probe 注入临时 LLVM type 映射。"""
+
+        object.__setattr__(self, "_llvm_type", probe)
 
     def set_hir_protocols(self, protocols: list[HirProtocol]) -> None:
         """设置 vref interface 生成所需的 HIR protocol。"""

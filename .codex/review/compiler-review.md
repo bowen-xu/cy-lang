@@ -427,6 +427,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-009 typeflow/tools 规范收口批次 | 对 259 个手写模块执行 Ruff 100 列机械格式化；恢复 `cyc.main._parse_common_args` 兼容入口；运行 TypeFlow/compiler-gate/exception-ABI/LLJIT 窄回归 | 全量规范 1,035 findings；typeflow 122、tools 743，残留以长行、动态访问和 gate 私有状态为主 | 批次完成；专项残留待处理 |
 | 2026-09-28 | PRE-011 capability/dynamic-boundary 专项批次 | build/support/LLJIT capability 与 TypeFlow 写回改用显式 Protocol/字段分支；AST 审计位置读取不再使用动态 getattr | 保留旧 LLJIT report 缺省字段、loader fallback、support runtime 与 ABI 行为；动态边界仍有 profile/ANTLR/gate 兼容库存 | compileall；目标 Ruff；BasedPyright 相关模块 0 errors；窄回归 142 passed / 13 subtests；全量 findings 1,035 → 1,004 | 批次完成；专项残留待处理 |
 | 2026-09-28 | PRE-011 callable-storage probe boundary | `LLVMCodeGen.set_codegen_builder()` 取代 gate 对 `_builder` 的跨对象写入，明确外部 probe 装配边界 | 保留 builder 生命周期、callable-storage ABI 与 LLVM IR 生成行为 | compileall、Ruff、BasedPyright 0 errors；结构 gate 2 passed / 46 subtests；全量 findings 964 → 939 | 已完成；剩余 9 处非 builder 私有状态写入待专项处理 |
+| 2026-09-28 | PRE-011 callable-storage state injection boundary | 以 `MirLowerer.set_probe_function_state()`、`LLVMCodeGen.register_hir_classes()` 与 `set_llvm_type_probe()` 暴露窄 probe contract，清零 gate 跨对象私有状态写入 | 保留 MIR lowering、class layout、variant member selection 与 callable-storage ABI 行为 | compileall、Ruff、BasedPyright 0 errors；结构 gate 2 passed / 46 subtests；callable-storage ABI 202 passed / 3 subtests；全量 findings 939 → 927 | 已完成；其余规范与 composition-root 解耦仍待处理 |
 
 ## 8. 例子程序规划与索引
 

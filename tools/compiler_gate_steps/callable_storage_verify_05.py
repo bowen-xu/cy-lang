@@ -152,10 +152,7 @@ def run(state: object) -> object:
             "payload",
             state.abis["variant"],
         )
-        state.layout_codegen._hir_class_map = {
-            **getattr(state.layout_codegen, "_hir_class_map", {}),
-            state.cls.name: state.cls,
-        }
+        state.layout_codegen.register_hir_classes([state.cls])
         state.layout_codegen._declare_class_type(state.cls)
     state.class_field_variant_abis = state.seen_layout_variant_abis[
         state.class_field_seen_offset :
@@ -177,10 +174,7 @@ def run(state: object) -> object:
             "array_payload",
             state.abis["array_tuple"],
         )
-        state.layout_codegen._hir_class_map = {
-            **getattr(state.layout_codegen, "_hir_class_map", {}),
-            state.cls.name: state.cls,
-        }
+        state.layout_codegen.register_hir_classes([state.cls])
         state.layout_codegen._declare_class_type(state.cls)
     state.class_field_array_abis = state.seen_array_layout_abis[
         state.class_field_array_seen_offset :
@@ -215,11 +209,7 @@ def run(state: object) -> object:
             "payload": state.variant_type,
             "value": state.int64_type,
         }
-        state.layout_codegen._hir_class_map = {
-            **getattr(state.layout_codegen, "_hir_class_map", {}),
-            state.base_cls.name: state.base_cls,
-            state.child_cls.name: state.child_cls,
-        }
+        state.layout_codegen.register_hir_classes([state.base_cls, state.child_cls])
         state.layout_codegen._class_field_byte_offset(state.child_cls.name, 1)
     state.inherited_field_offset_variant_abis = state.seen_layout_variant_abis[
         state.inherited_field_offset_seen_offset :
