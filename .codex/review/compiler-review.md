@@ -355,6 +355,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow environment mutation fragment 批次 | 为 `_TypeEnvPart03` 的 assign、move/delete、allocation generation 和 join 方法补齐中文 docstring，并统一格式 | 只改善 TypeEnv mutation contract 的可读性，不改变绑定版本、删除/移动、allocation 或环境 join 语义 | compileall；目标 Ruff；环境/删除/分配精准测试 288 passed；全仓 coding-standard findings 5,275 → 5,259 | 待提交 |
 | 2026-09-27 | PRE-002 tools TypeFlow report core 规范批次 | 为 report loader、JSON 序列化、失败/超时和路径展开公共函数补齐中文 docstring，并统一宽行格式 | 只改善 report 工具 API 的文档和输出 contract 可读性，不改变 HIR 加载、失败关闭或 JSON 字段语义 | compileall；目标 Ruff；TypeFlow Cy bridge/adapter 206 passed；全仓 coding-standard findings 5,259 → 5,245 | 已提交 `25f11d26` |
 | 2026-09-27 | PRE-002 TypeFlow reporting fragment 规范批次 | 为 `_reporting_part_01/02/03` 的公共报告、批量分析、建议和 enforcement API 补齐中文 docstring，补全回调参数类型并统一格式 | 只改善 reporting fragment 的公共 contract 文档与签名，不改变返回点选择、差异分类或建议写回语义 | compileall；目标 Ruff；TypeFlow Cy bridge/adapter 206 passed；全仓 coding-standard findings 5,245 → 5,224 | 已提交 `bf9781fb` |
+| 2026-09-27 | PRE-002 tools embedded TypeFlow report 规范批次 | 为嵌入式 Cy 源码提取器、AST visitor 和 materializer 补齐中文 docstring | 只改善工具 helper 的公共 contract 文档，不改变测试源码提取、路径作用域或伴随模块写入语义 | compileall；目标 Ruff；全仓 coding-standard findings 5,224 → 5,215 | 已提交 `dc8e5132` |
 
 ## 8. 例子程序规划与索引
 
