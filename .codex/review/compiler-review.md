@@ -346,6 +346,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow function summary 规范批次 | 为 `EffectSet`、函数/模块定义、summary key/status/summary 等公共模型补齐中文 docstring，并将返回字段写入从 `Any` 收窄为 `object` | 只改善 TypeFlow summary contract 的文档与静态边界，不改变函数 key、effect join 或 summary 生命周期 | compileall；目标 Ruff；TypeFlow model/adapter 精准测试 5 passed；全仓 coding-standard findings 5,533 → 5,503 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow type identity 规范批次 | 为 `TypeKind`、`TypeKey` 工厂、解析/成员转换函数和 `TypeAliasResolver` 公共方法补齐中文 docstring，并统一格式 | 只改善类型身份 contract 的文档和可读性，不改变 alias 循环检测、variant 展开、storage type 或类型字符串解析语义 | compileall；目标 Ruff；TypeKey/alias 精准测试 21 passed；全仓 coding-standard findings 5,503 → 5,478 | 待提交 |
 | 2026-09-27 | PRE-011 TypeFlow differential adapter 边界批次 | 将 HIR primitive、literal size 和 resolved type 读取从 `getattr` 改为显式 Protocol/cast contract；补齐差异模型、关系接口和 map 比较函数文档 | 保留结构化 HIR 适配、缺失字段的 ValueError 行为和类型差异分类；不改变 TypeFlow 独立核心或 Cy HIR ABI | compileall；目标 Ruff；差异/解析精准测试 13 passed；全仓 coding-standard findings 5,478 → 5,464 | 待提交 |
+| 2026-09-27 | PRE-002 TypeFlow control/CFG model 规范批次 | 为 `AbruptFlow`、`FlowResult`、CFG edge/block/graph 模型及查询属性补齐中文 docstring，并统一 CFG 格式 | 只改善控制流 contract 的文档和可读性，不改变 flow join、异常路由、终止判定或 CFG 构造行为 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 coding-standard findings 5,464 → 5,446 | 待提交 |
 
 ## 8. 例子程序规划与索引
 
