@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
 
 __all__: list[str] = []
 

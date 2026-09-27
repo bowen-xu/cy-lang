@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_sources import read_gate_source
 from tools.compiler_runtime_optimization_gate import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     DEFAULT_CY_GLOBS,
@@ -4847,7 +4847,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         type_source = read_gate_source(Path.cwd(), "cyc/codegen/types.py")
         memory_source = read_gate_source(Path.cwd(), "cyc/codegen/memory.py")
         cleanup_source = read_gate_source(Path.cwd(), "cyc/mir/cleanup.py")
-        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
+        public_reader = Path("tools/compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
@@ -4906,7 +4906,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             Path.cwd(),
             "cyc/hir/semantic_analysis/call_expressions.py",
         )
-        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
+        public_reader = Path("tools/compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
@@ -4930,7 +4930,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         """验证 runtime gate 聚合公开 function 实现并排除静态契约。"""
 
         function_source = read_gate_source(Path.cwd(), "cyc/mir/functions.py")
-        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
+        public_reader = Path("tools/compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
@@ -4953,7 +4953,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         """验证 runtime gate 聚合公开 exception unwind 实现模块。"""
 
         exception_source = read_gate_source(Path.cwd(), "cyc/mir/exceptions.py")
-        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
+        public_reader = Path("tools/compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
@@ -8042,7 +8042,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         )
 
     def test_destructor_policy_workspaces_use_explicit_probe_contracts(self) -> None:
-        steps_dir = Path(__file__).resolve().parents[2] / "tools/_compiler_gate_steps"
+        steps_dir = Path(__file__).resolve().parents[2] / "tools/compiler_gate_steps"
         for workspace_path in sorted(
             steps_dir.glob("destructor_policy_workspace_*.py")
         ):
@@ -8085,7 +8085,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 )
 
     def test_callable_storage_steps_do_not_depend_on_facade_globals(self) -> None:
-        steps_dir = Path(__file__).resolve().parents[2] / "tools/_compiler_gate_steps"
+        steps_dir = Path(__file__).resolve().parents[2] / "tools/compiler_gate_steps"
         for step_path in sorted(steps_dir.glob("callable_storage_*.py")):
             with self.subTest(step=step_path.name):
                 tree = ast.parse(step_path.read_text(encoding="utf-8"))
@@ -8124,7 +8124,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     )
                 )
 
-    def test_compiler_gate_steps_use_explicit_module_dependencies(self) -> None:
+    def testcompiler_gate_steps_use_explicit_module_dependencies(self) -> None:
         root = Path(__file__).resolve().parents[2]
         facade_tree = ast.parse(
             (root / "tools/compiler_runtime_optimization_gate.py").read_text(
@@ -8142,7 +8142,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 for node in ast.walk(facade_tree)
             )
         )
-        steps_dir = root / "tools/_compiler_gate_steps"
+        steps_dir = root / "tools/compiler_gate_steps"
         for step_path in sorted(steps_dir.glob("external_lifecycle_*.py")):
             with self.subTest(step=step_path.name):
                 tree = ast.parse(step_path.read_text(encoding="utf-8"))
@@ -8158,8 +8158,8 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
     def test_primitive_gate_probes_only_catch_expected_failures(self) -> None:
         root = Path(__file__).resolve().parents[2]
         for relative_path in (
-            "tools/_compiler_gate_primitive_support.py",
-            "tools/_compiler_gate_primitives.py",
+            "tools/compiler_gate_primitive_support.py",
+            "tools/compiler_gate_primitives.py",
         ):
             with self.subTest(module=relative_path):
                 tree = ast.parse((root / relative_path).read_text(encoding="utf-8"))
@@ -8176,10 +8176,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     )
                 )
 
-    def test_compiler_gate_schema_modules_use_explicit_dependencies(self) -> None:
+    def testcompiler_gate_schema_modules_use_explicit_dependencies(self) -> None:
         root = Path(__file__).resolve().parents[2]
         runtime_tree = ast.parse(
-            (root / "tools/_compiler_gate_schema_runtime.py").read_text(
+            (root / "tools/compiler_gate_schema_runtime.py").read_text(
                 encoding="utf-8"
             )
         )
@@ -8191,7 +8191,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 for node in ast.walk(runtime_tree)
             )
         )
-        for schema_path in sorted((root / "tools/_compiler_gate_schema").glob("*.py")):
+        for schema_path in sorted((root / "tools/compiler_gate_schema").glob("*.py")):
             with self.subTest(schema=schema_path.name):
                 result = subprocess.run(
                     [

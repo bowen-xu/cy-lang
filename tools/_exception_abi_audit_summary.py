@@ -7,7 +7,6 @@ from collections import Counter
 from pathlib import Path
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
-from tools._compiler_gate_sources import read_gate_source
 from tools._exception_abi_audit_models import (
     IrLegacyMarkerFunction,
     LegacyApiUsageHit,
@@ -31,6 +30,7 @@ from tools._exception_abi_audit_scanning import category_counts, uncategorized_r
 from tools._exception_payload_guard_policy import (
     REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS,
 )
+from tools.compiler_gate_sources import read_gate_source
 
 __all__: list[str] = []
 

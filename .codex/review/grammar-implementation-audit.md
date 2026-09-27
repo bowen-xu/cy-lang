@@ -311,6 +311,12 @@ errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型�
 
 2026-09-28 tools deferred 类型边界收口补充：tools 中 79 个 `typing.Any` 标注已统一收窄为 `object`，未改变 gate、exception ABI、LLJIT/native IR 或审计报告运行逻辑；compileall、tools Ruff 和规范/依赖/feature 相关 39 个单测通过。全仓手写 coding-standard 快照更新为 865 模块、1,546 findings。仍未完成的是 tools 的私有模块/符号导入、动态访问/外部私有写入、长行，以及 composition-root 解耦和最终全量门禁；该批次不将这些库存误报为已完成。
 
+2026-09-28 tools compiler-gate 模块边界收口补充：compiler gate 顶层模块及 `schema`、`steps` 职责包已从 `_compiler_gate_*`
+私有路径提升为 `compiler_gate_*` 公开路径，生产代码、测试和动态 loader 已统一；gate facade、summary schema、CLI、
+exception ABI 和 LLJIT/native IR 行为保持不变。compileall、tools Ruff、模块导入探针和 gate 边界结构测试 3 passed /
+57 subtests 通过；全仓手写 coding-standard 快照为 865 模块、1,511 findings。其他工具 family 私有模块/符号导入、
+动态访问、外部私有写入、composition-root 解耦和最终全量门禁仍未完成。
+
 ### 5.2 验证限制
 
 - `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。

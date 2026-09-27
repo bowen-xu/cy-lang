@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from tools._compiler_gate_policy import (
+from tools.compiler_gate_policy import (
     DEFAULT_CY_GLOBS,
     DEFAULT_EXTRA_IR_GUARD_OPTS,
     ROOT,

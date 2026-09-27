@@ -494,6 +494,12 @@ gate、exception ABI、LLJIT/native IR 或报告运行逻辑；`compileall`、to
 全仓手写 coding-standard 快照由 865 个模块、1,625 findings 降至 865 个模块、1,546 findings。剩余 4 个 `cyc/` Any、
 tools 私有模块/符号导入、动态访问、外部私有写入、长行和 composition-root/最终全量门禁继续登记为未完成。
 
+同日 tools compiler-gate 模块边界批次：将 compiler gate 的顶层模块以及 `schema`、`steps` 两个职责包从私有
+`_compiler_gate_*` 路径提升为 `compiler_gate_*` 公开职责模块，统一生产代码、测试和动态 step/schema loader 的导入路径。
+保留 gate facade、summary schema、CLI 和测试 patch seam；compileall、tools Ruff、模块导入探针和 gate 边界结构测试
+（3 passed / 57 subtests）通过。全仓快照由 1,546 降至 1,511；剩余私有符号导入、其他工具 family 的私有模块导入、
+动态访问和最终全量门禁仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

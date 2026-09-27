@@ -161,7 +161,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
     def test_compiler_gates_scan_public_fragments(self) -> None:
         """验证编译器 gate 在重命名后仍扫描公开 memory fragments。"""
 
-        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
+        gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         self.assertIn('"cyc/codegen/memory.py": "memory_*.py"', gate_sources)

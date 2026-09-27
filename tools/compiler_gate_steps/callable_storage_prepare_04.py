@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+from tools.compiler_gate_sources import read_gate_source
 
 __all__: list[str] = []
 

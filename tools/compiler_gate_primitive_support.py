@@ -7,15 +7,15 @@ import runpy
 import tempfile
 from pathlib import Path
 
-from tools._compiler_gate_policy import ROOT
-from tools._compiler_gate_primitives import (
+from tools.compiler_gate_policy import ROOT
+from tools.compiler_gate_primitives import (
     primitive_conversion_ir_summary,
     primitive_operator_mir_grounding_summary,
     primitive_operator_o0_inline_body_summary,
     primitive_operator_optimized_residual_summary,
 )
-from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+from tools.compiler_gate_sources import read_gate_source
 
 __all__: list[str] = []
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
-from tools._compiler_gate_policy import (
+from tools.compiler_gate_policy import (
     REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
     REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS,

@@ -16,13 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import _compiler_gate_cli as _cli
-from tools import _compiler_gate_combine as _combine
-from tools import _compiler_gate_policy as _policy
-from tools import _compiler_gate_primitive_support as _primitive_support
-from tools import _compiler_gate_primitives as _primitives
-from tools import _compiler_gate_schema_runtime as _schema_runtime
-from tools._compiler_gate_sources import read_gate_source
+from tools import compiler_gate_cli as _cli
+from tools import compiler_gate_combine as _combine
+from tools import compiler_gate_policy as _policy
+from tools import compiler_gate_primitive_support as _primitive_support
+from tools import compiler_gate_primitives as _primitives
+from tools import compiler_gate_schema_runtime as _schema_runtime
+from tools.compiler_gate_sources import read_gate_source
 
 # Keep the historical patch seam while all execution remains in schema_runtime.
 subprocess = _subprocess
@@ -124,7 +124,7 @@ _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = (
 def _compiler_gate_step_module(name: str) -> ModuleType:
     """Load one phased guard implementation with explicit module dependencies."""
 
-    return importlib.import_module(f"tools._compiler_gate_steps.{name}")
+    return importlib.import_module(f"tools.compiler_gate_steps.{name}")
 
 
 def _run_compiler_gate_step(state: SimpleNamespace, name: str) -> object:

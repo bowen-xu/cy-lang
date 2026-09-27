@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from tools._compiler_gate_policy import DEFAULT_EXTRA_IR_GUARD_OPTS
-from tools._compiler_gate_schema_runtime import (
+from tools.compiler_gate_policy import DEFAULT_EXTRA_IR_GUARD_OPTS
+from tools.compiler_gate_schema_runtime import (
     _is_positive_finite_number,
     _validate_fibonacci_ir_guard,
     _validate_fibonacci_o0_inline_body_guard,

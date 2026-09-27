@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from tools._compiler_gate_blockers import _remaining_track_evidence
-from tools._compiler_gate_policy import (
+from tools.compiler_gate_blockers import _remaining_track_evidence
+from tools.compiler_gate_policy import (
     MAINLINE_COMPLETION_STATEMENT,
     REMAINING_MAINLINE_TRACKS,
     REMAINING_WORK_BANDS,
     REQUIRED_GATE_COMMANDS,
     UNPROVEN_FULL_GOAL_REQUIREMENTS,
 )
-from tools._compiler_gate_schema_runtime import (
+from tools.compiler_gate_schema_runtime import (
     GateCommandResult,
     _summary_schema_error,
     _validate_fibonacci_ir_guard,

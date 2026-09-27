@@ -9,8 +9,8 @@ from typing import Final
 
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
-from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_gate_sources import read_gate_source
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
@@ -185,14 +185,14 @@ class ContainerCleanupStructureTests(unittest.TestCase):
         """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
 
         source = read_gate_source(_ROOT, "cyc/codegen/container_cleanup.py")
-        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
+        gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         cleanup_prepare_source = (
-            _ROOT / "tools" / "_compiler_gate_steps" / "callable_storage_prepare_02.py"
+            _ROOT / "tools" / "compiler_gate_steps" / "callable_storage_prepare_02.py"
         ).read_text(encoding="utf-8")
         iterator_prepare_source = (
-            _ROOT / "tools" / "_compiler_gate_steps" / "callable_storage_prepare_04.py"
+            _ROOT / "tools" / "compiler_gate_steps" / "callable_storage_prepare_04.py"
         ).read_text(encoding="utf-8")
 
         self.assertIn("def _cleanup_fn_for_type(", source)

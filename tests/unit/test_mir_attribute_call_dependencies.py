@@ -204,7 +204,7 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
         self.assertEqual(set(), marker_modules)
 
     def test_runtime_and_exception_gates_scan_public_fragments(self) -> None:
-        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
+        gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         runtime_gate = (

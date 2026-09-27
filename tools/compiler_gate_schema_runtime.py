@@ -37,7 +37,7 @@ def _run_compiler_gate_schema_validator(
 ) -> str | None:
     """Validate one independently reviewable summary-schema section."""
 
-    module = importlib.import_module(f"tools._compiler_gate_schema.{name}")
+    module = importlib.import_module(f"tools.compiler_gate_schema.{name}")
     return module.validate(summary)
 
 

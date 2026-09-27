@@ -9,8 +9,8 @@ from typing import Final
 
 from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.calls import CallCodegenMixin
-from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_gate_sources import read_gate_source
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
@@ -182,7 +182,7 @@ class CallCodegenStructureTests(unittest.TestCase):
         """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
 
         source = read_gate_source(_ROOT, "cyc/codegen/calls.py")
-        readers = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
+        readers = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("def _emit_callable_copy_value(", source)

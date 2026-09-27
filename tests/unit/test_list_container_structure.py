@@ -9,8 +9,8 @@ from typing import Final
 
 from cyc.codegen.container_list import ListContainerCodegenMixin
 from cyc.codegen.list_container_host import ListContainerHost
-from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_gate_sources import read_gate_source
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
@@ -177,7 +177,7 @@ class ListContainerStructureTests(unittest.TestCase):
         """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
 
         source = read_gate_source(_ROOT, "cyc/codegen/container_list.py")
-        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
+        gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("def _emit_list_copy_value(", source)

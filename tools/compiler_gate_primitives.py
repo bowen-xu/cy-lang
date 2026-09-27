@@ -6,7 +6,7 @@ import tempfile
 import textwrap
 from pathlib import Path
 
-from tools._compiler_gate_policy import (
+from tools.compiler_gate_policy import (
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
     ROOT,
 )

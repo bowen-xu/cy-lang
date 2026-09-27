@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from tools._compiler_gate_policy import (
+from tools.compiler_gate_policy import (
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
 )
-from tools._compiler_gate_primitives import primitive_operator_gate_expected_targets
-from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_primitives import primitive_operator_gate_expected_targets
+from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
 
 __all__: list[str] = []
 

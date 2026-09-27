@@ -9,8 +9,8 @@ from typing import Final
 
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
 from cyc.codegen.container_utils import ContainerRuntimeUtilsMixin
-from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_gate_sources import read_gate_source
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
@@ -177,7 +177,7 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
         """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
 
         source = read_gate_source(_ROOT, "cyc/codegen/container_utils.py")
-        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
+        gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("def _hash_lifecycle_callbacks_for_type(", source)

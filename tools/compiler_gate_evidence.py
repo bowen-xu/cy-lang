@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from tools._compiler_gate_policy import (
+from tools.compiler_gate_policy import (
     DESTRUCTOR_POLICY_COMPLETION_MATRIX,
     PAYLOAD_OWNERSHIP_COMPLETION_MATRIX,
 )
-from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import _failing_strict_true_checks
 
 __all__: list[str] = []
 
