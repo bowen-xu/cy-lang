@@ -294,6 +294,7 @@ errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型�
 2026-09-28 TypeFlow control family 收口补充：7 个 `_engine_control_part_*` 分片已按 CFG、statement transfer、expected expression/index-call/method/predicate/pattern 职责重命名，`TypeFlowEngine` 改为公开职责类组合，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、3,895 findings。开放式 mixin self 的 BasedPyright 354 errors / 1,061 warnings、其余 engine 私有分片与最终全量 gate 仍未完成。
 2026-09-28 TypeFlow core family 收口补充：2 个 core 编号分片已按 initialization 与 analysis orchestration 职责重命名，`TypeFlowEngine` 保持原 MRO 与公开入口。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、3,868 findings。engine 剩余私有 family、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
 2026-09-28 TypeFlow types family 收口补充：9 个 types 编号分片已按 symbol resolution、class/interface relations、interface validation、function keys/specialization、assignability、coercion、widening policy 职责重命名，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、3,754 findings。engine 剩余私有 family、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
+2026-09-28 TypeFlow bindings family 收口补充：13 个 bindings 编号分片已按 assignment、field/sequence/string/set mutation、reference/lvalue cleanup、literal/pattern、callable 和 invoke 职责重命名，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、3,649 findings。engine 剩余私有 family、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
 
 ### 5.2 验证限制
 
