@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 2 个有界实现分片。"""
+"""TypeFlow callable generic and index-access responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallableAndIndex"]
 
 from dataclasses import replace
 
@@ -29,8 +29,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallableAndIndex:
+    """绑定 callable generic 并推导 index/slice access。"""
 
     def _autobind_cref_type_arg(
         self,
@@ -47,7 +47,9 @@ class _EngineValuesPart02:
             return None
         target_type = (
             None
-            if type_key_contains(param_type.args[0], lambda item: self._callable_generic_name(item) is not None)
+            if type_key_contains(
+                param_type.args[0], lambda item: self._callable_generic_name(item) is not None
+            )
             else str(param_type.args[0])
         )
         try:
@@ -177,7 +179,10 @@ class _EngineValuesPart02:
         if generic_name is not None:
             value = TypeSet.of(actual)
             if (
-                (invariant_context or (invariant_bindings is not None and generic_name in invariant_bindings))
+                (
+                    invariant_context
+                    or (invariant_bindings is not None and generic_name in invariant_bindings)
+                )
                 and generic_name in bindings
                 and bindings[generic_name] != value
             ):
@@ -233,7 +238,11 @@ class _EngineValuesPart02:
     def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey:
         generic_name = self._callable_generic_name(typ)
         if generic_name is not None:
-            return parse_type(bindings[generic_name]) if generic_name in bindings else parse_type("unknown")
+            return (
+                parse_type(bindings[generic_name])
+                if generic_name in bindings
+                else parse_type("unknown")
+            )
         if not typ.args:
             return typ
         return TypeKey(
@@ -249,7 +258,11 @@ class _EngineValuesPart02:
                 continue
             value = self.infer_expr(part, env)
             self._check_int_index(value, f"slice {part_name}")
-        return AbstractValue.of_type("slice", const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST, origin="slice")
+        return AbstractValue.of_type(
+            "slice",
+            const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
+            origin="slice",
+        )
 
     def _infer_index_access(self, expr: IndexAccess, env: TypeEnv) -> AbstractValue:
         receiver = self.infer_expr(expr.receiver, env)

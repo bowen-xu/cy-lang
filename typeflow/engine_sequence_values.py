@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 4 个有界实现分片。"""
+"""TypeFlow sequence static-value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SequenceValues"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -29,8 +29,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SequenceValues:
+    """推导 tuple/list/set 静态 index、pop 和 entries values。"""
 
     def _dict_possible_read_value(
         self,
@@ -59,7 +59,9 @@ class _EngineValuesPart04:
             )
         return possible.with_type_set(possible.type_set, origin=origin)
 
-    def _static_tuple_index_value(self, receiver: AbstractValue, position: int) -> AbstractValue | None:
+    def _static_tuple_index_value(
+        self, receiver: AbstractValue, position: int
+    ) -> AbstractValue | None:
         entries = self._static_tuple_entries(receiver)
         if entries is not None:
             if position < 0 or position >= len(entries):
@@ -67,7 +69,11 @@ class _EngineValuesPart04:
             return entries[position]
         const_tuple = self._tuple_runtime_const(receiver)
         if isinstance(const_tuple, tuple) and 0 <= position < len(const_tuple):
-            return AbstractValue.of_type(literal_type(const_tuple[position]), const_value=const_tuple[position], origin="tuple index")
+            return AbstractValue.of_type(
+                literal_type(const_tuple[position]),
+                const_value=const_tuple[position],
+                origin="tuple index",
+            )
         if position < 0:
             return None
         return None
@@ -82,7 +88,9 @@ class _EngineValuesPart04:
             return None
         return entries
 
-    def _static_tuple_search_entries(self, receiver: AbstractValue, typ: TypeKey) -> tuple[AbstractValue, ...] | None:
+    def _static_tuple_search_entries(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_tuple_entries(receiver)
         if entries is not None:
             return entries
@@ -101,7 +109,9 @@ class _EngineValuesPart04:
             return receiver.const_value[1]
         return receiver.const_value
 
-    def _static_list_index_value(self, receiver: AbstractValue, index: AbstractValue) -> AbstractValue | None:
+    def _static_list_index_value(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> AbstractValue | None:
         entries = self._static_list_entries(receiver)
         if not isinstance(index.const_value, int):
             return None
@@ -133,7 +143,9 @@ class _EngineValuesPart04:
                     position += len(entries)
                 if position < 0 or position >= len(entries):
                     raise TypeFlowError(f"list index {args[0].const_value} is out of range")
-                return entries[position].with_type_set(entries[position].type_set, origin="list.pop")
+                return entries[position].with_type_set(
+                    entries[position].type_set, origin="list.pop"
+                )
             if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
                 value = AbstractValue.bottom()
                 for entry in entries:
@@ -186,13 +198,18 @@ class _EngineValuesPart04:
         tail_local_ref_targets: frozenset[str] = frozenset(),
         tail_contained_object_ids: frozenset[str] = frozenset(),
         tail_child_facts_known: bool = False,
-    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+    ) -> (
+        tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
+    ):
         prefix = tuple(entries)
         if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
             return ("list_prefix", prefix, tail_local_ref_targets, tail_contained_object_ids)
         return ("list_prefix", prefix)
 
-    def _static_list_prefix_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_list_prefix_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) not in {2, 4}:
             return None
         marker, entries = receiver.const_value[:2]
@@ -212,7 +229,9 @@ class _EngineValuesPart04:
         marker, entries, local_ref_targets, contained_object_ids = receiver.const_value
         if marker != "list_prefix" or not isinstance(entries, tuple):
             return None
-        if not isinstance(local_ref_targets, frozenset) or not isinstance(contained_object_ids, frozenset):
+        if not isinstance(local_ref_targets, frozenset) or not isinstance(
+            contained_object_ids, frozenset
+        ):
             return None
         return local_ref_targets, contained_object_ids
 
@@ -220,7 +239,10 @@ class _EngineValuesPart04:
         self,
         receiver: AbstractValue,
         entries: Iterable[AbstractValue],
-    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+    ) -> (
+        tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
+    ):
         tail_facts = self._static_list_prefix_tail_child_facts(receiver)
         if tail_facts is None:
             return self._list_prefix_const(entries)
@@ -235,7 +257,9 @@ class _EngineValuesPart04:
     def _receiver_has_kind(self, receiver: AbstractValue, kind: TypeKind) -> bool:
         return any(member.kind == kind for member in receiver.type_set.members)
 
-    def _static_dict_entries(self, receiver: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None:
+    def _static_dict_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
         if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
             return None
         entries: list[tuple[object, AbstractValue]] = []
@@ -243,7 +267,9 @@ class _EngineValuesPart04:
             if not isinstance(item, tuple) or len(item) != 2:
                 return None
             key, value = item
-            if not (_is_static_dict_key(key) or _is_dynamic_dict_key_marker(key)) or not isinstance(value, AbstractValue):
+            if not (_is_static_dict_key(key) or _is_dynamic_dict_key_marker(key)) or not isinstance(
+                value, AbstractValue
+            ):
                 return None
             entries.append((key, value))
         return _normalize_static_dict_entries(tuple(entries))
@@ -266,7 +292,11 @@ class _EngineValuesPart04:
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
         if self._is_ref_like_type(receiver_type):
-            inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"))
+            inner = self._read_ref_like_value(
+                receiver.with_type_set(
+                    TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"
+                )
+            )
             result = AbstractValue.bottom()
             matched = False
             for inner_type in inner.type_set.members:
@@ -278,7 +308,9 @@ class _EngineValuesPart04:
             return result if matched else None
         result = AbstractValue.bottom()
         matched = False
-        narrowed_receiver = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ receiver")
+        narrowed_receiver = receiver.with_type_set(
+            TypeSet.of(receiver_type), origin="sequence __getitem__ receiver"
+        )
         for class_def in self._dispatch_classes_for_type(receiver_type):
             method = self._lookup_method(class_def, "__getitem__")
             if method is None:
@@ -291,7 +323,9 @@ class _EngineValuesPart04:
             result = result.join(item, max_members=self.max_variant_members)
         return result if matched else None
 
-    def _sequence_getitem_may_raise_stop_iteration(self, receiver: AbstractValue, index: AbstractValue, env: TypeEnv | None) -> bool:
+    def _sequence_getitem_may_raise_stop_iteration(
+        self, receiver: AbstractValue, index: AbstractValue, env: TypeEnv | None
+    ) -> bool:
         if receiver.type_set.is_top:
             return True
         current = env or TypeEnv()
@@ -301,16 +335,26 @@ class _EngineValuesPart04:
                 saw_applicable = True
                 continue
             if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"))
+                inner = self._read_ref_like_value(
+                    receiver.with_type_set(
+                        TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"
+                    )
+                )
                 inner_result = self._sequence_getitem_may_raise_stop_iteration(inner, index, env)
-                saw_applicable = saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                saw_applicable = (
+                    saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                )
                 if inner_result:
                     return True
                 continue
-            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ receiver")
+            receiver_value = receiver.with_type_set(
+                TypeSet.of(receiver_type), origin="sequence __getitem__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(receiver_type):
                 for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [index], (None,), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [index], (None,), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, _, _ = prepared
@@ -339,7 +383,11 @@ class _EngineValuesPart04:
             if self._is_builtin_indexable_type(receiver_type):
                 continue
             if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"))
+                inner = self._read_ref_like_value(
+                    receiver.with_type_set(
+                        TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"
+                    )
+                )
                 current = self._apply_sequence_getitem_effects(
                     receiver_expr,
                     inner,
@@ -349,14 +397,20 @@ class _EngineValuesPart04:
                     stop_iteration_only=stop_iteration_only,
                 )
                 continue
-            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ receiver")
+            receiver_value = receiver.with_type_set(
+                TypeSet.of(receiver_type), origin="sequence __getitem__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(receiver_type):
                 for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [index], (index_expr,), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [index], (index_expr,), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                        specialized
+                    ):
                         continue
                     call_args = [narrowed_receiver, *narrowed_tail]
                     key = FunctionKey(
@@ -367,7 +421,9 @@ class _EngineValuesPart04:
                     )
                     summary = self._summaries.get(key)
                     if summary is None:
-                        self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+                        self._solve_method_summary(
+                            class_def, specialized, narrowed_receiver, narrowed_tail
+                        )
                         summary = self._summaries.get(key)
                     if summary is not None:
                         current = self._apply_summary_effects(

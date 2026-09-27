@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 6 个有界实现分片。"""
+"""TypeFlow slice and protocol value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SliceValues"]
 
 from typeflow._engine_helpers import (
     _slice_const,
@@ -31,8 +31,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SliceValues:
+    """推导 slice access、sequence protocol 和静态 slice values。"""
 
     def _apply_sequence_setitem_stop_iteration_prefix_effects(
         self,
@@ -47,14 +47,20 @@ class _EngineValuesPart06:
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
-                current = self._apply_unknown_external_call_effects((index_expr, value_expr), [index, value], current)
+                current = self._apply_unknown_external_call_effects(
+                    (index_expr, value_expr), [index, value], current
+                )
             return current
         current = env
         for receiver_type in receiver.type_set.members:
             if self._is_builtin_indexable_type(receiver_type):
                 continue
             if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"))
+                inner = self._read_ref_like_value(
+                    receiver.with_type_set(
+                        TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"
+                    )
+                )
                 current = self._apply_sequence_setitem_stop_iteration_prefix_effects(
                     receiver_expr,
                     inner,
@@ -65,7 +71,9 @@ class _EngineValuesPart06:
                     current,
                 )
                 continue
-            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ receiver")
+            receiver_value = receiver.with_type_set(
+                TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(receiver_type):
                 matched_setitem = False
                 for method in self._lookup_methods(class_def, "__setitem__"):
@@ -94,7 +102,9 @@ class _EngineValuesPart06:
                 if matched_setitem:
                     continue
                 for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [index], (index_expr,), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [index], (index_expr,), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
@@ -141,7 +151,14 @@ class _EngineValuesPart06:
         )
 
     def _is_builtin_indexable_type(self, typ: TypeKey) -> bool:
-        return typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.TUPLE, TypeKind.DICT}
+        return typ.kind in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.SET,
+            TypeKind.ARRAY,
+            TypeKind.TUPLE,
+            TypeKind.DICT,
+        }
 
     def _read_sequence_item_value(self, value: AbstractValue) -> AbstractValue:
         if value.type_set.is_top:
@@ -149,23 +166,42 @@ class _EngineValuesPart06:
         read_set = TypeSet.bottom()
         saw_ref_like = False
         for member in value.type_set.members:
-            if member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and member.args:
+            if (
+                member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+                and member.args
+            ):
                 saw_ref_like = True
-                read_set = read_set.join(TypeSet.from_iterable(type_members_from_storage_type(member.args[0])), max_members=self.max_variant_members)
+                read_set = read_set.join(
+                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                    max_members=self.max_variant_members,
+                )
             else:
                 read_set = read_set.join(TypeSet.of(member), max_members=self.max_variant_members)
         if not saw_ref_like:
             return value.with_type_set(read_set, origin="sequence __getitem__")
         return AbstractValue.from_type_set(read_set, origin="sequence __getitem__")
 
-    def _slice_result_type(self, receiver: AbstractValue, typ: TypeKey, expr: SliceExpr) -> str | None:
+    def _slice_result_type(
+        self, receiver: AbstractValue, typ: TypeKey, expr: SliceExpr
+    ) -> str | None:
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
             return self._list_like_result_storage_from_receiver(receiver, typ)
         if typ.kind == TypeKind.ARRAY and typ.args:
             return self._list_like_result_storage_from_receiver(receiver, typ)
         if typ.kind == TypeKind.TUPLE:
             if self._slice_has_constant_bounds(expr):
-                return str(TypeKey(TypeKind.TUPLE, args=typ.args[slice(_slice_const(expr.start), _slice_const(expr.stop), _slice_const(expr.step))]))
+                return str(
+                    TypeKey(
+                        TypeKind.TUPLE,
+                        args=typ.args[
+                            slice(
+                                _slice_const(expr.start),
+                                _slice_const(expr.stop),
+                                _slice_const(expr.step),
+                            )
+                        ],
+                    )
+                )
             return str(TypeKey(TypeKind.TUPLE, args=typ.args))
         return None
 
@@ -216,7 +252,11 @@ class _EngineValuesPart06:
     ) -> AbstractValue:
         type_set = TypeSet.from_iterable(type_members_from_storage_type(storage_type))
         if self._slice_has_constant_bounds(slice_expr):
-            selection = slice(_slice_const(slice_expr.start), _slice_const(slice_expr.stop), _slice_const(slice_expr.step))
+            selection = slice(
+                _slice_const(slice_expr.start),
+                _slice_const(slice_expr.stop),
+                _slice_const(slice_expr.step),
+            )
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
                 entries = self._static_list_entries(receiver)
                 if entries is not None:
@@ -225,7 +265,9 @@ class _EngineValuesPart06:
                     if receiver.storage_type is None:
                         sliced_element_set = TypeSet.bottom()
                         for entry in sliced_entries:
-                            sliced_element_set = sliced_element_set.join(entry.type_set, max_members=self.max_variant_members)
+                            sliced_element_set = sliced_element_set.join(
+                                entry.type_set, max_members=self.max_variant_members
+                            )
                         sliced_element_storage = (
                             "unknown"
                             if sliced_element_set.is_bottom or sliced_element_set.is_top
@@ -248,7 +290,9 @@ class _EngineValuesPart06:
                         if receiver.storage_type is None:
                             sliced_element_set = TypeSet.bottom()
                             for entry in selected:
-                                sliced_element_set = sliced_element_set.join(entry.type_set, max_members=self.max_variant_members)
+                                sliced_element_set = sliced_element_set.join(
+                                    entry.type_set, max_members=self.max_variant_members
+                                )
                             sliced_element_storage = (
                                 "unknown"
                                 if sliced_element_set.is_bottom or sliced_element_set.is_top
@@ -263,14 +307,20 @@ class _EngineValuesPart06:
                             const_value=selected,
                             origin="index",
                         )
-                    selected_prefix = self._list_prefix_static_slice_prefix_entries(prefix, slice_expr)
+                    selected_prefix = self._list_prefix_static_slice_prefix_entries(
+                        prefix, slice_expr
+                    )
                     if selected_prefix is not None:
                         return AbstractValue.of_type(
                             storage_type,
                             object_ids=(self._container_site_id(access_expr, "list"),),
-                            local_ref_targets=receiver.local_ref_targets | self._values_local_ref_targets(selected_prefix),
-                            contained_object_ids=receiver.contained_object_ids | self._values_contained_object_ids(selected_prefix),
-                            const_value=self._list_prefix_const_preserving_tail(receiver, selected_prefix),
+                            local_ref_targets=receiver.local_ref_targets
+                            | self._values_local_ref_targets(selected_prefix),
+                            contained_object_ids=receiver.contained_object_ids
+                            | self._values_contained_object_ids(selected_prefix),
+                            const_value=self._list_prefix_const_preserving_tail(
+                                receiver, selected_prefix
+                            ),
                             origin="index",
                         )
             if typ.kind == TypeKind.TUPLE:
@@ -304,7 +354,10 @@ class _EngineValuesPart06:
         )
 
     def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool:
-        return all(part is None or isinstance(part, Literal) and isinstance(part.value, int) for part in (expr.start, expr.stop, expr.step))
+        return all(
+            part is None or isinstance(part, Literal) and isinstance(part.value, int)
+            for part in (expr.start, expr.stop, expr.step)
+        )
 
     def _list_prefix_static_slice_entries(
         self,
@@ -339,17 +392,18 @@ class _EngineValuesPart06:
         start = _slice_const(slice_expr.start)
         stop = _slice_const(slice_expr.stop)
         step = _slice_const(slice_expr.step)
-        if (
-            (isinstance(start, int) and start < 0)
-            or (step is not None and step <= 0)
-        ):
+        if (isinstance(start, int) and start < 0) or (step is not None and step <= 0):
             return None
         safe_stop = stop
         if isinstance(stop, int) and stop < 0:
             safe_stop = max(0, len(prefix) + stop)
         if isinstance(start, int) and start >= len(prefix):
             return None
-        if isinstance(safe_stop, int) and safe_stop <= len(prefix) and not (isinstance(stop, int) and stop < 0):
+        if (
+            isinstance(safe_stop, int)
+            and safe_stop <= len(prefix)
+            and not (isinstance(stop, int) and stop < 0)
+        ):
             return None
         selected_indices = tuple(range(len(prefix))[slice(start, safe_stop, step)])
         if not selected_indices:

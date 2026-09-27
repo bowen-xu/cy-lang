@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 7 个有界实现分片。"""
+"""TypeFlow reference and lvalue value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ReferenceValues"]
 
 from dataclasses import replace
 
@@ -29,8 +29,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ReferenceValues:
+    """推导 ref/cref/vref、deref 和 addressable lvalue values。"""
 
     def _infer_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue:
         if isinstance(expr.target, FieldAccess):
@@ -49,12 +49,17 @@ class _EngineValuesPart07:
         kind = expr.kind
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
-        target_type = self._resolve_annotation(expr.target_type) if expr.target_type is not None else None
+        target_type = (
+            self._resolve_annotation(expr.target_type) if expr.target_type is not None else None
+        )
         if target_type is not None and not (
-            kind == "vref" and self._vref_interface_target_allows_runtime_value(target_type, binding.value)
+            kind == "vref"
+            and self._vref_interface_target_allows_runtime_value(target_type, binding.value)
         ):
             self._check_assignable(target_type, binding.value)
-        storage_target = target_type or binding.storage_type or binding.value.type_set.to_storage_type()
+        storage_target = (
+            target_type or binding.storage_type or binding.value.type_set.to_storage_type()
+        )
         storage = "uref" if kind == "uref" else f"{kind}[{storage_target}]"
         if kind == "vref":
             self._validate_vref_annotation(storage)
@@ -74,8 +79,15 @@ class _EngineValuesPart07:
         return self._infer_rvalue_ref_of_with_value(expr, value)
 
     def _infer_rvalue_ref_of_with_value(self, expr: RefOf, value: AbstractValue) -> AbstractValue:
-        target_type = self._resolve_annotation(expr.target_type) if expr.target_type is not None else value.type_set.to_storage_type()
-        if not (expr.kind == "vref" and self._vref_interface_target_allows_runtime_value(target_type, value)):
+        target_type = (
+            self._resolve_annotation(expr.target_type)
+            if expr.target_type is not None
+            else value.type_set.to_storage_type()
+        )
+        if not (
+            expr.kind == "vref"
+            and self._vref_interface_target_allows_runtime_value(target_type, value)
+        ):
             self._check_assignable(target_type, value)
         storage = f"{expr.kind}[{target_type}]"
         if expr.kind == "vref":
@@ -108,7 +120,9 @@ class _EngineValuesPart07:
             raise TypeFlowError("field reference target requires a named receiver")
         receiver_name = lvalue_expression_root_name(expr.target.receiver)
         lvalue_owner = self._lvalue_owner_target_for_expr(expr.target.receiver, env)
-        return self._infer_field_ref_of_with_lvalue(expr, receiver_value, receiver_name, lvalue_owner, env)
+        return self._infer_field_ref_of_with_lvalue(
+            expr, receiver_value, receiver_name, lvalue_owner, env
+        )
 
     def _infer_field_ref_of_with_lvalue(
         self,
@@ -148,7 +162,9 @@ class _EngineValuesPart07:
         index = self.infer_expr(expr.target.index, env)
         return self._infer_index_ref_of_with_index(expr, index, env)
 
-    def _infer_index_ref_of_with_index(self, expr: RefOf, index: AbstractValue, env: TypeEnv) -> AbstractValue:
+    def _infer_index_ref_of_with_index(
+        self, expr: RefOf, index: AbstractValue, env: TypeEnv
+    ) -> AbstractValue:
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         receiver_expr = expr.target.receiver
@@ -167,7 +183,9 @@ class _EngineValuesPart07:
         receiver_expr = expr.target.receiver
         receiver_name = lvalue_expression_root_name(receiver_expr)
         lvalue_owner = self._lvalue_owner_target_for_expr(receiver_expr, env)
-        return self._infer_index_ref_of_with_lvalue(expr, receiver, index, receiver_name, lvalue_owner, env)
+        return self._infer_index_ref_of_with_lvalue(
+            expr, receiver, index, receiver_name, lvalue_owner, env
+        )
 
     def _infer_index_ref_of_with_lvalue(
         self,
@@ -211,16 +229,32 @@ class _EngineValuesPart07:
             value, current = self._infer_expr_for_statement(expr, env)
             return value, current, expr.name, expr.name
         if isinstance(expr, FieldAccess):
-            receiver, current, root_name, owner = self._infer_lvalue_expr_for_statement(expr.receiver, env)
+            receiver, current, root_name, owner = self._infer_lvalue_expr_for_statement(
+                expr.receiver, env
+            )
             value = self._field_access_with_value(expr, receiver, current)
-            return value, current, root_name, ("field", owner, expr.field_name) if owner is not None else None
+            return (
+                value,
+                current,
+                root_name,
+                ("field", owner, expr.field_name) if owner is not None else None,
+            )
         if isinstance(expr, IndexAccess):
-            receiver, current, root_name, owner = self._infer_lvalue_expr_for_statement(expr.receiver, env)
+            receiver, current, root_name, owner = self._infer_lvalue_expr_for_statement(
+                expr.receiver, env
+            )
             index, current = self._infer_expr_for_statement(expr.index, current)
             value = self._index_access_with_values(expr, receiver, index)
-            current = self._apply_sequence_getitem_effects(expr.receiver, receiver, expr.index, index, current)
+            current = self._apply_sequence_getitem_effects(
+                expr.receiver, receiver, expr.index, index, current
+            )
             value = self._reject_deallocated_region_value(value, current, "index access")
-            return value, current, root_name, self._index_lvalue_target(owner, index, expr.index) if owner is not None else None
+            return (
+                value,
+                current,
+                root_name,
+                self._index_lvalue_target(owner, index, expr.index) if owner is not None else None,
+            )
         value, current = self._infer_expr_for_statement(expr, env)
         return value, current, None, None
 
@@ -239,10 +273,15 @@ class _EngineValuesPart07:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
         resolved_target = self._resolve_annotation(target_type) if target_type is not None else None
         if resolved_target is not None and not (
-            kind == "vref" and self._vref_interface_target_allows_runtime_value(resolved_target, actual_value)
+            kind == "vref"
+            and self._vref_interface_target_allows_runtime_value(resolved_target, actual_value)
         ):
             self._check_assignable(resolved_target, actual_value)
-        storage = "uref" if kind == "uref" else f"{kind}[{resolved_target or actual_value.type_set.to_storage_type()}]"
+        storage = (
+            "uref"
+            if kind == "uref"
+            else f"{kind}[{resolved_target or actual_value.type_set.to_storage_type()}]"
+        )
         if kind == "vref":
             self._validate_vref_annotation(storage)
         local_targets = (owner_name,) if owner_scope == "local" else ()
@@ -254,7 +293,9 @@ class _EngineValuesPart07:
             origin=origin,
         )
 
-    def _vref_interface_target_allows_runtime_value(self, target_type: str, value: AbstractValue) -> bool:
+    def _vref_interface_target_allows_runtime_value(
+        self, target_type: str, value: AbstractValue
+    ) -> bool:
         target_members = self._annotation_members(target_type)
         if len(target_members) != 1:
             return False
@@ -268,7 +309,9 @@ class _EngineValuesPart07:
             return True
         if value.type_set.is_bottom:
             return False
-        runtime_types = tuple(self._vref_runtime_value_type(member) for member in value.type_set.members)
+        runtime_types = tuple(
+            self._vref_runtime_value_type(member) for member in value.type_set.members
+        )
         if any(runtime_type is None for runtime_type in runtime_types):
             return False
         return all(
@@ -278,11 +321,16 @@ class _EngineValuesPart07:
         )
 
     def _vref_runtime_value_type(self, member: TypeKey) -> TypeKey | None:
-        if member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and member.args:
+        if (
+            member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+            and member.args
+        ):
             return member.args[0]
         return member
 
-    def _vref_runtime_type_assignable_to_target(self, runtime_type: TypeKey, target_type: TypeKey) -> bool:
+    def _vref_runtime_type_assignable_to_target(
+        self, runtime_type: TypeKey, target_type: TypeKey
+    ) -> bool:
         if runtime_type.kind != TypeKind.CLASS or target_type.kind != TypeKind.CLASS:
             return False
         if self._type_assignable_to(runtime_type, target_type):
@@ -293,7 +341,9 @@ class _EngineValuesPart07:
             return False
         interface_name, _ = self._interface_constraint(target_name)
         if self._lookup_interface_by_name(interface_name) is not None:
-            return self._class_satisfies_interface(class_def, target_name, class_name=str(runtime_type))
+            return self._class_satisfies_interface(
+                class_def, target_name, class_name=str(runtime_type)
+            )
         return self._lookup_soft_interface_class_by_name(target_name) is not None
 
     def _index_lvalue_target(
@@ -313,7 +363,9 @@ class _EngineValuesPart07:
             return ("index_dynamic", owner, index_expr)
         return ("index_dynamic", owner)
 
-    def _index_reference_target_is_addressable(self, receiver: AbstractValue, index: AbstractValue) -> bool:
+    def _index_reference_target_is_addressable(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> bool:
         if receiver.type_set.is_top:
             return True
         if receiver.type_set.is_bottom:
@@ -324,7 +376,10 @@ class _EngineValuesPart07:
             if member.kind in {TypeKind.LIST, TypeKind.DICT, TypeKind.ARRAY}:
                 continue
             sequence_item = self._infer_sequence_getitem_raw(receiver, member, index)
-            if sequence_item is not None and self._writable_ref_value_type_set(sequence_item) is not None:
+            if (
+                sequence_item is not None
+                and self._writable_ref_value_type_set(sequence_item) is not None
+            ):
                 continue
             if member.kind == TypeKind.TUPLE:
                 if isinstance(index.const_value, int):
@@ -345,12 +400,16 @@ class _EngineValuesPart07:
             for target in sorted(ref_value.ref_targets):
                 binding = env.lookup(target)
                 if binding is None or not binding.initialized:
-                    raise TypeFlowError(f"reference target '{target}' is not definitely initialized")
+                    raise TypeFlowError(
+                        f"reference target '{target}' is not definitely initialized"
+                    )
                 if binding.deleted:
                     raise TypeFlowError(f"ref variable {target} has already been deleted")
                 if binding.moved:
                     raise TypeFlowError(f"binding '{target}' has been moved")
-                checked = self._reject_deallocated_region_value(binding.value, env, f"reference target '{target}'")
+                checked = self._reject_deallocated_region_value(
+                    binding.value, env, f"reference target '{target}'"
+                )
                 value = value.join(checked, max_members=self.max_variant_members)
             return self._reject_deallocated_region_value(value, env, "deref")
         if ref_value.lvalue_targets and self._has_derefable_ref_type(ref_value):

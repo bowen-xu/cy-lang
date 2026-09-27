@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 10 个有界实现分片。"""
+"""TypeFlow variant, unsafe-cast, and type-reflection responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["VariantTypeValues"]
 
 from dataclasses import replace
 
@@ -31,8 +31,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart10:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class VariantTypeValues:
+    """处理 variant construction、unsafe cast 和 type-of/type-is values。"""
 
     def _check_class_type_arg_bounds(
         self,
@@ -51,7 +51,9 @@ class _EngineValuesPart10:
             if self._type_set_assignable_to(binding_set, resolved_bound):
                 continue
             source = "class type argument" if index < explicit_count else "class generic default"
-            raise TypeFlowError(f"{source} {generic_name}={binding} does not satisfy bound {resolved_bound}")
+            raise TypeFlowError(
+                f"{source} {generic_name}={binding} does not satisfy bound {resolved_bound}"
+            )
 
     def _split_mangled_class_type_args(self, raw_args: str, expected_count: int) -> tuple[str, ...]:
         if expected_count <= 1:
@@ -82,7 +84,9 @@ class _EngineValuesPart10:
         except ValueError:
             return self._lookup_class_by_name(value) is not None
 
-    def _substitute_function_annotations(self, function: FunctionDef, bindings: dict[str, str]) -> FunctionDef:
+    def _substitute_function_annotations(
+        self, function: FunctionDef, bindings: dict[str, str]
+    ) -> FunctionDef:
         if not bindings:
             return function
         return replace(
@@ -91,7 +95,9 @@ class _EngineValuesPart10:
                 replace(param, annotation=self._substitute_annotation(param.annotation, bindings))
                 for param in function.params
             ),
-            body=tuple(self._substitute_ir_type_annotations(stmt, bindings) for stmt in function.body),
+            body=tuple(
+                self._substitute_ir_type_annotations(stmt, bindings) for stmt in function.body
+            ),
             return_annotation=self._substitute_annotation(function.return_annotation, bindings),
             generic_bindings={**function.generic_bindings, **bindings},
             declared_param_field_writes=self._substitute_declared_field_write_annotations(
@@ -196,7 +202,9 @@ class _EngineValuesPart10:
         matched = False
         for init in methods:
             ordered_tail = self._complete_call_args(init.params[1:], args, kwargs, env)
-            ordered_tail_exprs = self._complete_call_exprs(init.params[1:], positional_exprs, kwarg_exprs)
+            ordered_tail_exprs = self._complete_call_exprs(
+                init.params[1:], positional_exprs, kwarg_exprs
+            )
             if ordered_tail is None or ordered_tail_exprs is None:
                 continue
             prepared_candidates = self._prepare_method_call_candidates(
@@ -225,7 +233,9 @@ class _EngineValuesPart10:
                     )
                     summary = self._summaries.get(key)
                 if summary is not None:
-                    branch = self._apply_summary_effects(summary, (expr, *ordered_tail_exprs), call_args, env)
+                    branch = self._apply_summary_effects(
+                        summary, (expr, *ordered_tail_exprs), call_args, env
+                    )
                     current = current.join(branch, max_members=self.max_variant_members)
                     matched = True
         return current if matched else env
@@ -236,15 +246,26 @@ class _EngineValuesPart10:
             raise TypeFlowError("variant constructor requires an explicit variant type")
         storage = parse_type(variant_type)
         if storage.kind != TypeKind.VARIANT:
-            raise TypeFlowError(f"variant constructor target must be variant storage, got {variant_type}")
+            raise TypeFlowError(
+                f"variant constructor target must be variant storage, got {variant_type}"
+            )
         selected_type = None
         if expr.selected_index is not None:
-            source_order_members = variant_members_in_source_order(expr.variant_type) or storage.args
+            source_order_members = (
+                variant_members_in_source_order(expr.variant_type) or storage.args
+            )
             if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
-                raise TypeFlowError(f"variant constructor selected index {expr.selected_index} is out of range for {variant_type}")
-            selected_type = self._resolve_annotation(str(source_order_members[expr.selected_index])) or source_order_members[expr.selected_index]
+                raise TypeFlowError(
+                    f"variant constructor selected index {expr.selected_index} is out of range for {variant_type}"
+                )
+            selected_type = (
+                self._resolve_annotation(str(source_order_members[expr.selected_index]))
+                or source_order_members[expr.selected_index]
+            )
             selected_type = parse_type(selected_type)
-            if self._type_set_assignable_to(value.type_set, str(selected_type), allow_storage_container_variance=True):
+            if self._type_set_assignable_to(
+                value.type_set, str(selected_type), allow_storage_container_variance=True
+            ):
                 active_set = self._narrow_type_set_to_annotation(value.type_set, str(selected_type))
             elif self._variant_selected_ref_storage_upcast_assignable(value, selected_type):
                 active_set = TypeSet.of(selected_type)
@@ -256,7 +277,9 @@ class _EngineValuesPart10:
             active_set = self._narrow_type_set_to_annotation(value.type_set, variant_type)
         if active_set.is_bottom:
             target = str(selected_type) if selected_type is not None else variant_type
-            raise TypeFlowError(f"cannot construct {variant_type} from {value.type_set.to_storage_type()} for {target}")
+            raise TypeFlowError(
+                f"cannot construct {variant_type} from {value.type_set.to_storage_type()} for {target}"
+            )
         constructed = AbstractValue.from_type_set(
             active_set,
             storage_type=variant_type,
@@ -271,7 +294,9 @@ class _EngineValuesPart10:
         )
         return replace(constructed, const_value=value.const_value)
 
-    def _variant_selected_ref_storage_upcast_assignable(self, value: AbstractValue, selected_type: TypeKey) -> bool:
+    def _variant_selected_ref_storage_upcast_assignable(
+        self, value: AbstractValue, selected_type: TypeKey
+    ) -> bool:
         if selected_type.kind not in {TypeKind.REF, TypeKind.CREF} or not selected_type.args:
             return False
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -295,7 +320,9 @@ class _EngineValuesPart10:
             return AbstractValue.of_type(target, origin=f"unsafe_cast {target}")
         if target_type.kind == TypeKind.UREF:
             if not self._unsafe_cast_source_can_be_reference(value):
-                raise TypeFlowError(f"cannot unsafe_cast {value.type_set.to_storage_type()} to uref")
+                raise TypeFlowError(
+                    f"cannot unsafe_cast {value.type_set.to_storage_type()} to uref"
+                )
             return AbstractValue.of_type(
                 target,
                 object_ids=value.object_ids,
@@ -309,7 +336,9 @@ class _EngineValuesPart10:
             )
         if target_type.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} and target_type.args:
             if not self._unsafe_cast_source_can_be_reference(value):
-                raise TypeFlowError(f"cannot unsafe_cast {value.type_set.to_storage_type()} to {target}")
+                raise TypeFlowError(
+                    f"cannot unsafe_cast {value.type_set.to_storage_type()} to {target}"
+                )
             if target_type.kind == TypeKind.VREF:
                 self._validate_vref_annotation(target)
             return AbstractValue.of_type(
@@ -346,7 +375,9 @@ class _EngineValuesPart10:
         value = self.infer_expr(expr.expr, env)
         return self._type_of_value(value, env)
 
-    def _infer_type_is_expr(self, expr: TypeIs, value: AbstractValue, env: TypeEnv | None = None) -> AbstractValue:
+    def _infer_type_is_expr(
+        self, expr: TypeIs, value: AbstractValue, env: TypeEnv | None = None
+    ) -> AbstractValue:
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
         if value.type_set.is_top:
@@ -356,7 +387,11 @@ class _EngineValuesPart10:
             return AbstractValue.bottom()
         current = self._type_is_subject_type_set(value, env)
         if current.meet(target) == current:
-            return AbstractValue.of_type("bool", const_value=True, origin=f"type is {expr.type_name}")
+            return AbstractValue.of_type(
+                "bool", const_value=True, origin=f"type is {expr.type_name}"
+            )
         if current.meet(target).is_bottom:
-            return AbstractValue.of_type("bool", const_value=False, origin=f"type is {expr.type_name}")
+            return AbstractValue.of_type(
+                "bool", const_value=False, origin=f"type is {expr.type_name}"
+            )
         return AbstractValue.of_type("bool", origin=f"type is {expr.type_name}")

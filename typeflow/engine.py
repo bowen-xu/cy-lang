@@ -18,21 +18,6 @@ from typeflow._engine_stop_iteration_part_09 import _EngineStopIterationPart09
 from typeflow._engine_stop_iteration_part_10 import _EngineStopIterationPart10
 from typeflow._engine_stop_iteration_part_11 import _EngineStopIterationPart11
 from typeflow._engine_stop_iteration_part_12 import _EngineStopIterationPart12
-from typeflow._engine_values_part_01 import _EngineValuesPart01
-from typeflow._engine_values_part_02 import _EngineValuesPart02
-from typeflow._engine_values_part_03 import _EngineValuesPart03
-from typeflow._engine_values_part_04 import _EngineValuesPart04
-from typeflow._engine_values_part_05 import _EngineValuesPart05
-from typeflow._engine_values_part_06 import _EngineValuesPart06
-from typeflow._engine_values_part_07 import _EngineValuesPart07
-from typeflow._engine_values_part_08 import _EngineValuesPart08
-from typeflow._engine_values_part_09 import _EngineValuesPart09
-from typeflow._engine_values_part_10 import _EngineValuesPart10
-from typeflow._engine_values_part_11 import _EngineValuesPart11
-from typeflow._engine_values_part_12 import _EngineValuesPart12
-from typeflow._engine_values_part_13 import _EngineValuesPart13
-from typeflow._engine_values_part_14 import _EngineValuesPart14
-from typeflow._engine_values_part_15 import _EngineValuesPart15
 from typeflow.engine_access_conditions import AccessConditions
 from typeflow.engine_aggregate_builtins import AggregateBuiltins
 from typeflow.engine_allocation_calls import AllocationCalls
@@ -52,8 +37,10 @@ from typeflow.engine_call_completion import CallCompletion
 from typeflow.engine_call_effects import CallEffectAnalysis
 from typeflow.engine_call_expected_types import CallExpectedTypes
 from typeflow.engine_call_kwargs import CallKwargs
+from typeflow.engine_callable_and_index import CallableAndIndex
 from typeflow.engine_callable_captures import CallableCaptures
 from typeflow.engine_callable_literals import CallableLiterals
+from typeflow.engine_callable_values import CallableValues
 from typeflow.engine_class_interface_relations import ClassInterfaceRelations
 from typeflow.engine_class_patterns import ClassPatterns
 from typeflow.engine_condition_effects import ConditionEffects
@@ -63,6 +50,7 @@ from typeflow.engine_container_constructors import ContainerConstructors
 from typeflow.engine_container_helpers import ContainerHelpers
 from typeflow.engine_control_flow import ControlFlowAnalysis
 from typeflow.engine_declared_effects import DeclaredEffects
+from typeflow.engine_dict_index_values import DictIndexValues
 from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
 from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
 from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
@@ -71,6 +59,7 @@ from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
 from typeflow.engine_expression_dispatch import ExpressionDispatch
 from typeflow.engine_expression_inference import ExpressionInference
 from typeflow.engine_field_assignment import FieldAssignment
+from typeflow.engine_field_values import FieldValues
 from typeflow.engine_function_candidates import FunctionCandidates
 from typeflow.engine_function_keys import FunctionKeyAnalysis
 from typeflow.engine_function_specialization import FunctionSpecialization
@@ -90,17 +79,26 @@ from typeflow.engine_membership_conditions import MembershipConditions
 from typeflow.engine_method_effects import MethodEffects
 from typeflow.engine_method_expected_types import MethodExpectedTypes
 from typeflow.engine_method_surface import MethodSurface
+from typeflow.engine_method_values import MethodValues
 from typeflow.engine_named_call_effects import NamedCallEffects
 from typeflow.engine_numeric_builtins import NumericBuiltins
 from typeflow.engine_numeric_comparisons import NumericComparisons
 from typeflow.engine_operators import Operators
+from typeflow.engine_pattern_values import PatternValues
+from typeflow.engine_placement_values import PlacementValues
 from typeflow.engine_primitive_methods import PrimitiveMethods
+from typeflow.engine_ref_and_iterator_values import RefAndIteratorValues
 from typeflow.engine_reference_assignment import ReferenceAssignment
+from typeflow.engine_reference_values import ReferenceValues
 from typeflow.engine_refine_method_dispatch import MethodDispatch
+from typeflow.engine_runtime_type_values import RuntimeTypeValues
 from typeflow.engine_scalar_builtins import ScalarBuiltins
+from typeflow.engine_sequence_assignment import SequenceAssignment
 from typeflow.engine_sequence_methods import SequenceMethods
 from typeflow.engine_sequence_mutation import SequenceMutation
+from typeflow.engine_sequence_values import SequenceValues
 from typeflow.engine_set_mutation import SetMutation
+from typeflow.engine_slice_values import SliceValues
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
 from typeflow.engine_static_container_facts import StaticContainerFacts
 from typeflow.engine_static_membership import StaticMembership
@@ -116,8 +114,10 @@ from typeflow.engine_symbol_resolution import SymbolResolution
 from typeflow.engine_type_assignability import TypeAssignability
 from typeflow.engine_type_object_builtins import TypeObjectBuiltins
 from typeflow.engine_type_object_invoke import TypeObjectInvoke
+from typeflow.engine_type_object_method_values import TypeObjectMethodValues
 from typeflow.engine_unary_membership import UnaryMembership
 from typeflow.engine_value_coercion import ValueCoercion
+from typeflow.engine_variant_type_values import VariantTypeValues
 from typeflow.engine_widening_policy import WideningPolicy
 
 __all__: list[str] = ["TypeFlowEngine", "TypeFlowError", "TypeFlowResult"]
@@ -222,20 +222,20 @@ class TypeFlowEngine(
     ValueCoercion,
     TypeAssignability,
     WideningPolicy,
-    _EngineValuesPart01,
-    _EngineValuesPart02,
-    _EngineValuesPart03,
-    _EngineValuesPart04,
-    _EngineValuesPart05,
-    _EngineValuesPart06,
-    _EngineValuesPart07,
-    _EngineValuesPart08,
-    _EngineValuesPart09,
-    _EngineValuesPart10,
-    _EngineValuesPart11,
-    _EngineValuesPart12,
-    _EngineValuesPart13,
-    _EngineValuesPart14,
-    _EngineValuesPart15,
+    CallableValues,
+    CallableAndIndex,
+    DictIndexValues,
+    SequenceValues,
+    SequenceAssignment,
+    SliceValues,
+    ReferenceValues,
+    RefAndIteratorValues,
+    PlacementValues,
+    VariantTypeValues,
+    RuntimeTypeValues,
+    PatternValues,
+    FieldValues,
+    MethodValues,
+    TypeObjectMethodValues,
 ):
     """组合按变更原因拆分的 TypeFlow 分析职责。"""

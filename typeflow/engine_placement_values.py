@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 9 个有界实现分片。"""
+"""TypeFlow placement-new and placement-array responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["PlacementValues"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.classes import ClassDef
@@ -27,8 +27,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart09:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class PlacementValues:
+    """推导 placement new/array 的目标、引用和 class values。"""
 
     def _infer_new_object_with_values(
         self,
@@ -54,7 +54,9 @@ class _EngineValuesPart09:
             object_id = f"obj{self._next_allocation_site}"
             self._next_allocation_site += 1
             self._allocation_sites[site_key] = object_id
-        value = AbstractValue.of_type(class_name, object_ids=(object_id,), origin=f"new {class_name}")
+        value = AbstractValue.of_type(
+            class_name, object_ids=(object_id,), origin=f"new {class_name}"
+        )
         inits = self._lookup_methods(class_def, "__init__")
         if not inits:
             if args or kwargs:
@@ -62,14 +64,20 @@ class _EngineValuesPart09:
             return value
         saw_matching_arity = False
         for init in inits:
-            candidate = self._substitute_function_annotations(init, class_type_bindings) if class_type_bindings else init
+            candidate = (
+                self._substitute_function_annotations(init, class_type_bindings)
+                if class_type_bindings
+                else init
+            )
             ordered_tail = self._complete_call_args(candidate.params[1:], args, kwargs, env)
             ordered_tail_exprs = (
                 self._complete_call_exprs(candidate.params[1:], positional_exprs, kwarg_exprs)
                 if positional_exprs is not None
                 else None
             )
-            if ordered_tail is None or (positional_exprs is not None and ordered_tail_exprs is None):
+            if ordered_tail is None or (
+                positional_exprs is not None and ordered_tail_exprs is None
+            ):
                 continue
             saw_matching_arity = True
             prepared_candidates = self._prepare_method_call_candidates(
@@ -97,7 +105,9 @@ class _EngineValuesPart09:
             [arg.type_set.to_storage_type() for arg in args]
             + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
         )
-        raise TypeFlowError(f"constructor '{expr.class_name}' does not accept argument type(s): {arg_types}")
+        raise TypeFlowError(
+            f"constructor '{expr.class_name}' does not accept argument type(s): {arg_types}"
+        )
 
     def _infer_placement_new(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
         current = env
@@ -118,22 +128,30 @@ class _EngineValuesPart09:
         )
         return self._placement_new_ref_value(expr, current)
 
-    def _infer_placement_new_for_statement(self, expr: PlacementNew, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_placement_new_for_statement(
+        self, expr: PlacementNew, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         current = env
         args: list[AbstractValue] = []
         arg_exprs: list[Expr] = []
         for arg_expr in expr.args:
-            expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+            expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
+                arg_expr, current
+            )
             args.extend(expanded)
             arg_exprs.extend(expanded_exprs)
         kwargs: list[tuple[str, AbstractValue]] = []
         kwarg_exprs: list[tuple[str, Expr]] = []
         for name, kwarg_expr in expr.kwargs:
-            name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+            name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
+                name, kwarg_expr, current
+            )
             kwargs.append((name, arg))
             kwarg_exprs.append((name, stable_expr))
         for kwarg_unpack in expr.kwarg_unpacks:
-            expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+            expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                kwarg_unpack, current
+            )
             kwargs.extend(expanded)
             kwarg_exprs.extend(expanded_exprs)
         new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
@@ -146,22 +164,36 @@ class _EngineValuesPart09:
             tuple(kwarg_exprs),
             allocation_site_key=("placement", id(expr)),
         )
-        current = self._apply_constructor_effects(new_expr, value, tuple(arg_exprs), tuple(kwarg_exprs), args, tuple(kwargs), current)
-        placement_value, current, root_name, lvalue_target = self._infer_placement_target_for_statement(expr.placement, current)
-        current = self._assign_placement_target_value(expr.placement, placement_value, root_name, lvalue_target, value, current)
-        return self._placement_new_ref_value_from_target(expr, placement_value, root_name, lvalue_target, current), current
+        current = self._apply_constructor_effects(
+            new_expr, value, tuple(arg_exprs), tuple(kwarg_exprs), args, tuple(kwargs), current
+        )
+        placement_value, current, root_name, lvalue_target = (
+            self._infer_placement_target_for_statement(expr.placement, current)
+        )
+        current = self._assign_placement_target_value(
+            expr.placement, placement_value, root_name, lvalue_target, value, current
+        )
+        return self._placement_new_ref_value_from_target(
+            expr, placement_value, root_name, lvalue_target, current
+        ), current
 
-    def _assign_placement_new_target(self, expr: PlacementNew, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_placement_new_target(
+        self, expr: PlacementNew, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
-        return self._assign_placement_target_value(expr.placement, placement_value, root_name, lvalue_target, value, env)
+        return self._assign_placement_target_value(
+            expr.placement, placement_value, root_name, lvalue_target, value, env
+        )
 
     def _placement_new_ref_value(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
-        return self._placement_new_ref_value_from_target(expr, placement_value, root_name, lvalue_target, env)
+        return self._placement_new_ref_value_from_target(
+            expr, placement_value, root_name, lvalue_target, env
+        )
 
     def _placement_new_ref_value_from_target(
         self,
@@ -188,7 +220,9 @@ class _EngineValuesPart09:
             return False
         if not any(self._is_ref_like_type(member) for member in value.type_set.members):
             return False
-        if all(member.kind == TypeKind.REF and bool(member.args) for member in value.type_set.members):
+        if all(
+            member.kind == TypeKind.REF and bool(member.args) for member in value.type_set.members
+        ):
             return True
         raise TypeFlowError("placement new target must be ref[T] or writable T lvalue")
 
@@ -274,23 +308,39 @@ class _EngineValuesPart09:
         array_value = self._infer_array_literal(expr.array, env)
         return self._placement_array_ref_value(expr, array_value, env)
 
-    def _infer_placement_array_for_statement(self, expr: PlacementArray, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_placement_array_for_statement(
+        self, expr: PlacementArray, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         array_value, current = self._infer_expr_for_statement(expr.array, env)
-        placement_value, current, root_name, lvalue_target = self._infer_placement_target_for_statement(expr.placement, current)
-        current = self._assign_placement_target_value(expr.placement, placement_value, root_name, lvalue_target, array_value, current)
-        return self._placement_array_ref_value_from_target(expr, array_value, placement_value, root_name, lvalue_target, current), current
+        placement_value, current, root_name, lvalue_target = (
+            self._infer_placement_target_for_statement(expr.placement, current)
+        )
+        current = self._assign_placement_target_value(
+            expr.placement, placement_value, root_name, lvalue_target, array_value, current
+        )
+        return self._placement_array_ref_value_from_target(
+            expr, array_value, placement_value, root_name, lvalue_target, current
+        ), current
 
-    def _assign_placement_array_target(self, expr: PlacementArray, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_placement_array_target(
+        self, expr: PlacementArray, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
-        return self._assign_placement_target_value(expr.placement, placement_value, root_name, lvalue_target, value, env)
+        return self._assign_placement_target_value(
+            expr.placement, placement_value, root_name, lvalue_target, value, env
+        )
 
-    def _placement_array_ref_value(self, expr: PlacementArray, value: AbstractValue, env: TypeEnv) -> AbstractValue:
+    def _placement_array_ref_value(
+        self, expr: PlacementArray, value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
-        return self._placement_array_ref_value_from_target(expr, value, placement_value, root_name, lvalue_target, env)
+        return self._placement_array_ref_value_from_target(
+            expr, value, placement_value, root_name, lvalue_target, env
+        )
 
     def _placement_array_ref_value_from_target(
         self,
@@ -326,7 +376,9 @@ class _EngineValuesPart09:
             if self._class_type_base_matches(base, class_def):
                 args = tuple(part for part in raw_args.split("__") if part)
                 if len(args) != len(class_def.type_params):
-                    split_args = self._split_mangled_class_type_args(raw_args, len(class_def.type_params))
+                    split_args = self._split_mangled_class_type_args(
+                        raw_args, len(class_def.type_params)
+                    )
                     if split_args:
                         args = split_args
         if len(args) > len(class_def.type_params):
@@ -337,7 +389,7 @@ class _EngineValuesPart09:
             for name, arg in zip(class_def.type_params, args, strict=False)
         }
         defaults = class_def.type_param_defaults or {}
-        for name in class_def.type_params[len(args):]:
+        for name in class_def.type_params[len(args) :]:
             default = defaults.get(name)
             if default is None:
                 return {}

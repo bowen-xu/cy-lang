@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 5 个有界实现分片。"""
+"""TypeFlow sequence assignment and lvalue responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SequenceAssignment"]
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -26,8 +26,8 @@ from typeflow.model import (
 )
 
 
-class _EngineValuesPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SequenceAssignment:
+    """处理 sequence get/set item、mapped summary 和 lvalue 写入。"""
 
     def _sequence_setitem_may_raise_stop_iteration(
         self,
@@ -45,16 +45,28 @@ class _EngineValuesPart05:
                 saw_applicable = True
                 continue
             if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"))
-                inner_result = self._sequence_setitem_may_raise_stop_iteration(inner, index, value, env)
-                saw_applicable = saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                inner = self._read_ref_like_value(
+                    receiver.with_type_set(
+                        TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"
+                    )
+                )
+                inner_result = self._sequence_setitem_may_raise_stop_iteration(
+                    inner, index, value, env
+                )
+                saw_applicable = (
+                    saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                )
                 if inner_result:
                     return True
                 continue
-            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ receiver")
+            receiver_value = receiver.with_type_set(
+                TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(receiver_type):
                 for method in self._lookup_methods(class_def, "__setitem__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [index, value], None, current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [index, value], None, current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, _, _ = prepared
@@ -62,7 +74,9 @@ class _EngineValuesPart05:
                     if self._function_may_raise_stop_iteration(specialized):
                         return True
                 for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [index], None, current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [index], None, current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     saw_applicable = True
@@ -84,17 +98,27 @@ class _EngineValuesPart05:
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
-                current = self._apply_unknown_external_call_effects((index_expr, value_expr), [index, value], current)
+                current = self._apply_unknown_external_call_effects(
+                    (index_expr, value_expr), [index, value], current
+                )
             return current
         current = env
         for receiver_type in receiver.type_set.members:
             if self._is_builtin_indexable_type(receiver_type):
                 continue
             if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"))
-                current = self._apply_sequence_setitem_effects(receiver_expr, inner, index_expr, index, value_expr, value, current)
+                inner = self._read_ref_like_value(
+                    receiver.with_type_set(
+                        TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"
+                    )
+                )
+                current = self._apply_sequence_setitem_effects(
+                    receiver_expr, inner, index_expr, index, value_expr, value, current
+                )
                 continue
-            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ receiver")
+            receiver_value = receiver.with_type_set(
+                TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(receiver_type):
                 matched_setitem = False
                 for method in self._lookup_methods(class_def, "__setitem__"):
@@ -121,7 +145,9 @@ class _EngineValuesPart05:
                 if matched_setitem:
                     continue
                 for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [index], (index_expr,), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [index], (index_expr,), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
@@ -194,7 +220,9 @@ class _EngineValuesPart05:
             current = self._assign_lvalue_expr_value(target_expr, value, current)
             handled = True
         for target in sorted(summary.return_value.lvalue_targets, key=repr):
-            next_env = self._assign_mapped_summary_lvalue_target(target, param_exprs, param_values, value, current)
+            next_env = self._assign_mapped_summary_lvalue_target(
+                target, param_exprs, param_values, value, current
+            )
             if next_env is current:
                 continue
             current = next_env
@@ -216,7 +244,11 @@ class _EngineValuesPart05:
         kind = target[0]
         if kind == "field" and len(target) == 3 and isinstance(target[2], str):
             receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
-            return self._assign_field_value(receiver_expr, target[2], value, env) if receiver_expr is not None else env
+            return (
+                self._assign_field_value(receiver_expr, target[2], value, env)
+                if receiver_expr is not None
+                else env
+            )
         if kind == "index" and len(target) == 3:
             receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
             if receiver_expr is None:
@@ -244,7 +276,9 @@ class _EngineValuesPart05:
                     )
             receiver = self.infer_expr(receiver_expr, env)
             current = env.invalidate_value_fields(receiver)
-            return self._clear_static_container_facts(receiver_expr, receiver, current, extra_values=(value,))
+            return self._clear_static_container_facts(
+                receiver_expr, receiver, current, extra_values=(value,)
+            )
         return env
 
     def _mapped_summary_dynamic_index_value(
@@ -266,10 +300,14 @@ class _EngineValuesPart05:
                 hash(marker.value)
             except TypeError:
                 return None
-            return AbstractValue.of_type(literal_type(marker.value), const_value=marker.value, origin="summary dynamic index")
+            return AbstractValue.of_type(
+                literal_type(marker.value), const_value=marker.value, origin="summary dynamic index"
+            )
         return None
 
-    def _mapped_summary_lvalue_owner_expr(self, owner: object, param_exprs: dict[str, Expr]) -> Expr | None:
+    def _mapped_summary_lvalue_owner_expr(
+        self, owner: object, param_exprs: dict[str, Expr]
+    ) -> Expr | None:
         if isinstance(owner, str):
             return param_exprs.get(owner)
         if not isinstance(owner, tuple) or not owner:
@@ -283,7 +321,9 @@ class _EngineValuesPart05:
             return IndexAccess(receiver, Literal(owner[2])) if receiver is not None else None
         return None
 
-    def _assign_lvalue_expr_value(self, target: Expr, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_lvalue_expr_value(
+        self, target: Expr, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         if isinstance(target, Name):
             existing = env.lookup(target.name)
             if existing is not None and existing.declared_type is not None:
@@ -292,13 +332,17 @@ class _EngineValuesPart05:
                 target.name,
                 value,
                 declared_type=existing.declared_type if existing else None,
-                storage_type=existing.storage_type if existing else value.type_set.to_storage_type(),
+                storage_type=existing.storage_type
+                if existing
+                else value.type_set.to_storage_type(),
                 initialized=True,
             )
         if isinstance(target, FieldAccess):
             return self._assign_field_value(target.receiver, target.field_name, value, env)
         if isinstance(target, IndexAccess):
-            return self._assign_index_value(target.receiver, target.index, value, env, allow_tuple_index_assignment=True)
+            return self._assign_index_value(
+                target.receiver, target.index, value, env, allow_tuple_index_assignment=True
+            )
         if isinstance(target, Deref):
             return self._assign_ref_value(target.ref, value, env)
         return env

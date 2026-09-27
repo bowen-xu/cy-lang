@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 1 个有界实现分片。"""
+"""TypeFlow callable and type-object value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallableValues"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -25,8 +25,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallableValues:
+    """推导 callable candidate、storage 和 type-object value。"""
 
     def _apply_invoke_effects(
         self,
@@ -82,7 +82,9 @@ class _EngineValuesPart01:
             ordered_exprs = self._complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+            narrowed_args = self._narrow_or_bind_args_for_params(
+                function, ordered, ordered_exprs, env
+            )
             if narrowed_args is None:
                 continue
             specialized = self._specialize_function(function, narrowed_args)
@@ -95,7 +97,9 @@ class _EngineValuesPart01:
                 self._infer_callable_candidate(function, captured_env, ordered, ordered_exprs, env)
                 summary = self._summaries.get(key)
             if summary is not None:
-                current = self._apply_summary_effects(summary, ordered_exprs, narrowed_args, current, materialization_site=call_site)
+                current = self._apply_summary_effects(
+                    summary, ordered_exprs, narrowed_args, current, materialization_site=call_site
+                )
         if missing_definition and not kwargs:
             current = self._apply_callable_storage_effects(
                 callable_value,
@@ -133,7 +137,9 @@ class _EngineValuesPart01:
         for typ in self._callable_signature_members(callable_value):
             if typ.kind != TypeKind.TYPE_OBJECT:
                 continue
-            narrowed = callable_value.with_type_set(TypeSet.of(typ), origin=f"invoke type object effects {typ}")
+            narrowed = callable_value.with_type_set(
+                TypeSet.of(typ), origin=f"invoke type object effects {typ}"
+            )
             branch = self._apply_type_object_call_effects_named(
                 str(typ),
                 narrowed,
@@ -161,7 +167,11 @@ class _EngineValuesPart01:
             if member.kind == TypeKind.TYPE_OBJECT:
                 members.append(member)
                 continue
-            if member.kind == TypeKind.VARIANT and member.args and all(arg.kind == TypeKind.TYPE_OBJECT for arg in member.args):
+            if (
+                member.kind == TypeKind.VARIANT
+                and member.args
+                and all(arg.kind == TypeKind.TYPE_OBJECT for arg in member.args)
+            ):
                 members.extend(member.args)
                 continue
             return ()
@@ -184,7 +194,9 @@ class _EngineValuesPart01:
     ) -> AbstractValue:
         narrowed_args = self._narrow_or_bind_args_for_params(function, args, arg_exprs, call_env)
         if narrowed_args is None:
-            raise TypeFlowError(f"callable '{function.name}' does not accept argument type(s): {', '.join(arg.type_set.to_storage_type() for arg in args)}")
+            raise TypeFlowError(
+                f"callable '{function.name}' does not accept argument type(s): {', '.join(arg.type_set.to_storage_type() for arg in args)}"
+            )
         original = function
         function = self._specialize_function(function, narrowed_args)
         self._record_generic_specialization(original, function, narrowed_args)
@@ -251,16 +263,23 @@ class _EngineValuesPart01:
                 lambda item: self._callable_generic_name(item) is not None,
             ):
                 expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
-                if not self._bind_callable_generic_annotation(return_type, expected_members, generic_bindings):
+                if not self._bind_callable_generic_annotation(
+                    return_type, expected_members, generic_bindings
+                ):
                     invalid.append(typ)
                     continue
             substituted = self._substitute_callable_type_key(
                 return_type,
                 {name: value.to_storage_type() for name, value in generic_bindings.items()},
             )
-            result = result.join(TypeSet.from_iterable(type_members_from_storage_type(substituted)), max_members=self.max_variant_members)
+            result = result.join(
+                TypeSet.from_iterable(type_members_from_storage_type(substituted)),
+                max_members=self.max_variant_members,
+            )
         if result.is_bottom and invalid:
-            raise TypeFlowError(f"callable invoke is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+            raise TypeFlowError(
+                f"callable invoke is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+            )
         return AbstractValue.from_type_set(result, origin="invoke")
 
     def _apply_callable_storage_effects(
@@ -306,7 +325,9 @@ class _EngineValuesPart01:
         prepared_args: list[AbstractValue] = []
         for index, (param_type, arg) in enumerate(zip(params, args, strict=True)):
             candidate = arg
-            if type_key_contains(param_type, lambda item: self._callable_generic_name(item) is not None):
+            if type_key_contains(
+                param_type, lambda item: self._callable_generic_name(item) is not None
+            ):
                 if not self._bind_callable_generic_annotation(
                     param_type,
                     candidate.type_set,
@@ -353,5 +374,9 @@ class _EngineValuesPart01:
                 if narrowed.is_bottom:
                     return None
                 candidate = bound
-            prepared_args.append(candidate.with_type_set(narrowed, origin="callable invoke") if not narrowed.is_bottom else candidate)
+            prepared_args.append(
+                candidate.with_type_set(narrowed, origin="callable invoke")
+                if not narrowed.is_bottom
+                else candidate
+            )
         return prepared_args, generic_bindings

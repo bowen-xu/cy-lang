@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 14 个有界实现分片。"""
+"""TypeFlow method call value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["MethodValues"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -17,8 +17,8 @@ from typeflow.model import (
 from typeflow.types import TypeKey
 
 
-class _EngineValuesPart14:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class MethodValues:
+    """推导 method call receiver、arguments 和 named dispatch values。"""
 
     def _infer_method_call_with_values(
         self,

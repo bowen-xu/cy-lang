@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 3 个有界实现分片。"""
+"""TypeFlow dictionary index value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["DictIndexValues"]
 
 from dataclasses import replace
 
@@ -36,8 +36,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class DictIndexValues:
+    """推导 dict key lookup、remove marker 和 possible values。"""
 
     def _index_access_with_values(
         self,

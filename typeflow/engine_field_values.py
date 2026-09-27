@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 13 个有界实现分片。"""
+"""TypeFlow field and method value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["FieldValues"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -24,8 +24,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart13:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class FieldValues:
+    """读取 module/class field、contained field 和 method values。"""
 
     def _pattern_is_type_total(self, pattern: MatchPattern) -> bool:
         if pattern.kind in {"wildcard", "type"}:
@@ -34,8 +34,7 @@ class _EngineValuesPart13:
             return all(self._pattern_is_type_total(element) for element in pattern.elements)
         if pattern.kind == "class":
             return all(
-                self._pattern_is_type_total(field_pattern)
-                for _, field_pattern in pattern.fields
+                self._pattern_is_type_total(field_pattern) for _, field_pattern in pattern.fields
             ) and all(self._pattern_is_type_total(element) for element in pattern.elements)
         return False
 
@@ -54,16 +53,22 @@ class _EngineValuesPart13:
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
                 self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
-                return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
+                return self._reject_deallocated_region_value(
+                    existing, env, f"field {expr.field_name}"
+                )
         receiver_value = self.infer_expr(expr.receiver, env)
         return self._field_access_with_value(expr, receiver_value, env)
 
-    def _field_access_with_value(self, expr: FieldAccess, receiver_value: AbstractValue, env: TypeEnv) -> AbstractValue:
+    def _field_access_with_value(
+        self, expr: FieldAccess, receiver_value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue:
         if isinstance(expr.receiver, Name):
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
                 self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
-                return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
+                return self._reject_deallocated_region_value(
+                    existing, env, f"field {expr.field_name}"
+                )
         storage_type = self._field_storage_type(receiver_value, expr.field_name)
         slice_value = self._slice_field_value(receiver_value, expr.field_name, storage_type)
         if slice_value is not None:
@@ -79,7 +84,9 @@ class _EngineValuesPart13:
         )
         return self._reject_deallocated_region_value(value, env, f"field {expr.field_name}")
 
-    def _module_namespace_attr_value(self, receiver_name: str, field_name: str) -> AbstractValue | None:
+    def _module_namespace_attr_value(
+        self, receiver_name: str, field_name: str
+    ) -> AbstractValue | None:
         module_name = self._module_namespace_import_name(receiver_name)
         if module_name is None:
             return None
@@ -183,8 +190,13 @@ class _EngineValuesPart13:
             return None
         members: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
-            if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY, TypeKind.SET} and typ.args:
-                storage = self._single_container_element_storage(receiver_value, typ.kind) or str(typ.args[0])
+            if (
+                typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY, TypeKind.SET}
+                and typ.args
+            ):
+                storage = self._single_container_element_storage(receiver_value, typ.kind) or str(
+                    typ.args[0]
+                )
                 members.extend(type_members_from_storage_type(storage))
             elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
                 _, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
@@ -269,9 +281,9 @@ class _EngineValuesPart13:
                 env,
                 tuple(arg_exprs),
                 kwarg_exprs,
-                    readonly_receiver=self._has_cref_receiver(receiver_value),
-                    call_site=f"method:{id(expr)}",
-                )
+                readonly_receiver=self._has_cref_receiver(receiver_value),
+                call_site=f"method:{id(expr)}",
+            )
         return self._infer_method_call_with_values(
             expr,
             call_receiver,

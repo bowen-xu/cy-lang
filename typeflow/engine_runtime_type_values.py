@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 11 个有界实现分片。"""
+"""TypeFlow runtime type-query value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["RuntimeTypeValues"]
 
 from dataclasses import replace
 
@@ -25,8 +25,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart11:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class RuntimeTypeValues:
+    """推导 isinstance/issubclass/callable/hasattr runtime values。"""
 
     def _type_is_subject_type_set(self, value: AbstractValue, env: TypeEnv | None) -> TypeSet:
         if value.type_set.is_top or value.type_set.is_bottom:

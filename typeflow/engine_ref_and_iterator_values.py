@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 8 个有界实现分片。"""
+"""TypeFlow reference-like and iterator value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["RefAndIteratorValues"]
 
 from dataclasses import replace
 
@@ -22,8 +22,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class RefAndIteratorValues:
+    """读取 reference-like value、iterator element 和 next values。"""
 
     def _deref_storage_value(self, ref_value: AbstractValue) -> AbstractValue:
         result = TypeSet.bottom()

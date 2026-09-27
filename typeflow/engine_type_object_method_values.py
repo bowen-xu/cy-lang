@@ -1,8 +1,8 @@
-"""EngineValues 职责的第 15 个有界实现分片。"""
+"""TypeFlow type-object method call value responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["TypeObjectMethodValues"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.classes import ClassDef
@@ -17,8 +17,8 @@ from typeflow.types import (
 )
 
 
-class _EngineValuesPart15:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class TypeObjectMethodValues:
+    """推导 type-object method dispatch 和 target values。"""
 
     def _method_receiver_dispatch_types(self, receiver_value: AbstractValue) -> tuple[TypeKey, ...]:
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
@@ -50,7 +50,9 @@ class _EngineValuesPart15:
                 invalid.append(typ)
                 continue
             target = typ.args[0]
-            if self._is_interface_type(target) and not self._interface_type_has_method(target, method_name):
+            if self._is_interface_type(target) and not self._interface_type_has_method(
+                target, method_name
+            ):
                 invalid.append(typ)
                 continue
             dispatch_classes = self._type_object_dispatch_classes_for_target(target)
@@ -62,7 +64,9 @@ class _EngineValuesPart15:
                 for method_owner, methods in self._lookup_method_layers(class_def, method_name):
                     layer_dispatched = False
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(method, target, method_owner)
+                        method = self._substitute_method_for_receiver_type(
+                            method, target, method_owner
+                        )
                         if self._method_expects_receiver(method):
                             continue
                         ordered = self._complete_call_args(method.params, args, kwargs, env)
@@ -73,7 +77,9 @@ class _EngineValuesPart15:
                         )
                         if ordered is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                        for narrowed_args in self._function_call_narrowed_candidates(
+                            method, ordered, ordered_exprs, env
+                        ):
                             specialized = self._specialize_function(method, narrowed_args)
                             self._record_generic_specialization(
                                 method,
@@ -90,7 +96,9 @@ class _EngineValuesPart15:
                             )
                             dispatched = True
                             layer_dispatched = True
-                            result = result.join(summary_value, max_members=self.max_variant_members)
+                            result = result.join(
+                                summary_value, max_members=self.max_variant_members
+                            )
                     if layer_dispatched:
                         break
             if not dispatched:
