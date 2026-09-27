@@ -5,8 +5,26 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from typing import Protocol, cast
 
 from typeflow.types import TypeKey, TypeKind, parse_type
+
+
+class _NamedKindLike(Protocol):
+    name: str
+
+
+class _PrimitiveHirTypeLike(Protocol):
+    kind: _NamedKindLike
+
+
+class _HirLiteralLike(Protocol):
+    value: object
+
+
+class _ResolvedTypeNodeLike(Protocol):
+    resolved_type: object
+
 
 __all__: list[str] = [
     "DifferentialCategory",
@@ -23,6 +41,8 @@ __all__: list[str] = [
 
 
 class DifferentialCategory(str, Enum):
+    """Classify how current and TypeFlow type results differ."""
+
     SAME = "same"
     TYPEFLOW_MORE_PRECISE = "typeflow_more_precise"
     CURRENT_MORE_PRECISE = "current_more_precise"
@@ -32,6 +52,8 @@ class DifferentialCategory(str, Enum):
 
 @dataclass(frozen=True)
 class DifferentialResult:
+    """Store normalized types and the category assigned to their difference."""
+
     current_type: TypeKey
     typeflow_type: TypeKey
     category: DifferentialCategory
@@ -40,21 +62,29 @@ class DifferentialResult:
 
 @dataclass(frozen=True)
 class DifferentialEntry:
+    """Associate a stable label with one differential result."""
+
     label: str
     result: DifferentialResult
 
 
 @dataclass(frozen=True)
 class DifferentialReport:
+    """Aggregate labeled differential entries for one comparison batch."""
+
     entries: tuple[DifferentialEntry, ...]
 
     def counts(self) -> dict[DifferentialCategory, int]:
+        """Count entries by differential category."""
+
         counts = {category: 0 for category in DifferentialCategory}
         for entry in self.entries:
             counts[entry.result.category] += 1
         return counts
 
     def by_category(self, category: DifferentialCategory) -> tuple[DifferentialEntry, ...]:
+        """Return entries belonging to one differential category."""
+
         return tuple(entry for entry in self.entries if entry.result.category == category)
 
 
@@ -67,6 +97,8 @@ class TypeRelation:
     """
 
     def class_is_subtype(self, actual_name: str, expected_name: str) -> bool:
+        """Return whether one class name is a subtype of another."""
+
         return actual_name == expected_name
 
 
@@ -115,7 +147,9 @@ def classify_type_difference(
             )
 
     if current == typeflow:
-        return DifferentialResult(current, typeflow, DifferentialCategory.SAME, "types are identical")
+        return DifferentialResult(
+            current, typeflow, DifferentialCategory.SAME, "types are identical"
+        )
     typeflow_subset_current = _type_subset(typeflow, current, type_relation=relation)
     current_subset_typeflow = _type_subset(current, typeflow, type_relation=relation)
     if typeflow_subset_current and current_subset_typeflow:
@@ -154,6 +188,8 @@ def classify_type_map_differences(
     expected_runtime_types: Mapping[str, TypeKey | str] | None = None,
     type_relation: TypeRelation | None = None,
 ) -> DifferentialReport:
+    """Compare labeled current and TypeFlow maps with consistent labels."""
+
     current_labels = set(current_types)
     typeflow_labels = set(typeflow_types)
     if current_labels != typeflow_labels:
@@ -168,7 +204,9 @@ def classify_type_map_differences(
     expected_runtime_types = expected_runtime_types or {}
     unknown_expected = sorted(set(expected_runtime_types) - current_labels)
     if unknown_expected:
-        raise ValueError(f"expected runtime labels not present in comparison: {', '.join(unknown_expected)}")
+        raise ValueError(
+            f"expected runtime labels not present in comparison: {', '.join(unknown_expected)}"
+        )
     entries = tuple(
         DifferentialEntry(
             label,
@@ -199,7 +237,7 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         return typ
     kind = type(typ).__name__
     if kind == "HirPrimitiveType":
-        primitive = getattr(typ.kind, "name", "").lower()
+        primitive = cast(_PrimitiveHirTypeLike, typ).kind.name.lower()
         return "NoneType" if primitive in {"nonetype", "void"} else primitive
     if kind == "HirUnresolvedType":
         return typ.name
@@ -259,7 +297,10 @@ def resolved_hir_type_map(nodes: Mapping[str, object]) -> dict[str, str]:
 
     result: dict[str, str] = {}
     for label, node in nodes.items():
-        resolved_type = getattr(node, "resolved_type", None)
+        try:
+            resolved_type = cast(_ResolvedTypeNodeLike, node).resolved_type
+        except AttributeError:
+            resolved_type = None
         if resolved_type is None:
             raise ValueError(f"HIR node '{label}' has no resolved_type")
         result[label] = hir_type_to_typeflow_type(resolved_type)
@@ -327,7 +368,10 @@ def _type_member_subset(left: TypeKey, right: TypeKey, *, type_relation: TypeRel
         return True
     if left.kind == TypeKind.UNKNOWN:
         return False
-    if left.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} or right.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+    if left.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} or right.kind in {
+        TypeKind.VARIANT,
+        TypeKind.UNION_CONSTRAINT,
+    }:
         return _type_subset(left, right, type_relation=type_relation)
     if (
         left.kind == TypeKind.CLASS
@@ -369,6 +413,8 @@ def _hir_array_size(size: object) -> int | str | None:
         return size
     if isinstance(size, int):
         return size
-    if type(size).__name__ == "HirLiteral" and isinstance(getattr(size, "value", None), int):
-        return int(size.value)
+    if type(size).__name__ == "HirLiteral":
+        literal = cast(_HirLiteralLike, size)
+        if isinstance(literal.value, int):
+            return literal.value
     return str(size)
