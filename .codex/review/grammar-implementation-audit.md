@@ -452,3 +452,7 @@ coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 A
 读取改用显式 Protocol/字段分支，同时保留旧 LLJIT report 缺省字段和 loader fallback。相关窄回归 `142 passed`；
 规范审计降至 873 个模块、1,004 条 finding，动态 setattr 已清零。profile snapshot、ANTLR/highlight、callable-storage
 gate 的动态兼容访问以及外部私有状态写入仍作为专项库存保留。
+
+同日又完成 MIR try-shape 的一个职责闭包：catch clause 的 binding、payload view 与 cleanup 判定已由独立 helper
+消费 `TryCallableContext`，并在 `ExceptionFinallyHost` 中登记静态契约。MIR EH 与 exception integration 共 `425 passed`；
+try body/nested-statement 扫描仍留在主编排方法，未将 PRE-010 整体标记为完成。

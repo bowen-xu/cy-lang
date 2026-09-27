@@ -88,9 +88,15 @@ class ExceptionTryShapeAnalysisMixin:
         clean_callable_array_names = context.clean_callable_array_names
         clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
         clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
-        clean_callable_tuple_iterator_names = context.clean_callable_tuple_iterator_names
-        clean_callable_array_iterator_names = context.clean_callable_array_iterator_names
-        clean_callable_dict_view_iterator_names = context.clean_callable_dict_view_iterator_names
+        clean_callable_tuple_iterator_names = (
+            context.clean_callable_tuple_iterator_names
+        )
+        clean_callable_array_iterator_names = (
+            context.clean_callable_array_iterator_names
+        )
+        clean_callable_dict_view_iterator_names = (
+            context.clean_callable_dict_view_iterator_names
+        )
         legacy_callable_boundary_names = context.legacy_callable_boundary_names
         body_effect = self._zero_cost_try_body_effect_summary(
             stmt,
@@ -240,6 +246,25 @@ class ExceptionTryShapeAnalysisMixin:
             self._update_legacy_callable_boundary_context_from_stmt(
                 nested, legacy_callable_boundary_names
             )
+        return self._catch_clauses_support_zero_cost_fast_path(
+            stmt,
+            base_context=base_context,
+            thrown_names=thrown_names,
+            current_func=current_func,
+            visiting=visiting,
+        )
+
+    def _catch_clauses_support_zero_cost_fast_path(
+        self: ExceptionFinallyHost,
+        stmt: HirTry,
+        *,
+        base_context: TryCallableContext,
+        thrown_names: set[str] | None,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool:
+        """逐个验证 catch binding、payload view 和 body cleanup。"""
+
         for caught_name, as_name, body in stmt.except_clauses:
             if (
                 caught_name not in BUILTIN_EXCEPTIONS

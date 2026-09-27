@@ -341,6 +341,10 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 2026-08-15 批次证据：`list_index_loops.py` compileall、Ruff、BasedPyright（0 errors）通过；list/enumerate 精准 integration 2 passed；exception ABI residual audit 47 passed。随后 `exception_try_shape_analysis.py` 完成 special-form/context 初始化职责提取，并通过 compileall、Ruff、BasedPyright（0 errors / 0 warnings）、`test_mir_eh.py`（143 passed）和异常 integration（282 passed、35 subtests）。body/catch 扫描仍保留为下一职责批次，不宣称 PRE-010 全部完成。该批次未改变 `typeflow/`、`tools/`、生成代码或 LLJIT 子模块。
 
+2026-09-28 PRE-010 增量：将 `exception_try_shape_analysis.py` 的 catch clause binding、payload view 和 catch-body cleanup
+判定抽为 `_catch_clauses_support_zero_cost_fast_path`，补齐 `ExceptionFinallyHost` 静态契约；body/nested-statement 扫描
+仍保留在主编排方法中。compileall、Ruff、BasedPyright 0 errors，MIR EH + exception integration `425 passed / 35 subtests`。
+
 ### PRE-011：清理宽异常捕获和动态访问边界
 
 - [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；当前全量审计仍有 17 条 broad exception catch（其中工具/TypeFlow 6 条）。

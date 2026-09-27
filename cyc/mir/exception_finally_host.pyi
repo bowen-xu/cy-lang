@@ -49,6 +49,15 @@ class ExceptionFinallyHost(
         value_type: HirType | None,
     ) -> bool: ...
     def _try_body_contains_call(self, statement: HirTry) -> bool: ...
+    def _catch_clauses_support_zero_cost_fast_path(
+        self,
+        statement: HirTry,
+        *,
+        base_context: TryCallableContext,
+        thrown_names: set[str] | None,
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> bool: ...
     def _preallocate_variant_union_locals(self, statement: HirTry) -> None: ...
     def _lower_zero_cost_try(
         self,
