@@ -378,6 +378,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow deferred formatting 批次 | 对 20 个高密度 TypeFlow 编号分片统一 100 字符行宽，保持语义和公开 API 不变 | 仅做机械格式化，未改变 TypeFlow 状态、CFG、payload 或 ownership 语义 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 findings 4,788 → 4,136 | 已提交 `465e2eeb` |
 | 2026-09-27 | PRE-008 TypeFlow fixture 职责命名批次 | 将 5 个 fixture 编号分片重命名为 `fixture_state`、`fixture_nodes`、`fixture_effects`、`fixture_writes`、`fixture_runner`；跨模块改用公开别名 contract | 保留 `typeflow.fixtures.run_fixture` 入口、fixture 构造和 TypeFlow 行为；旧编号生产引用为 0 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 findings 4,136 → 4,072 | 已提交 `ad901a7f` |
 | 2026-09-27 | PRE-002 tools deferred formatting 批次 | 对 gate schema、callable/external lifecycle、LLJIT/typeflow report 的 13 个高密度模块统一 100 字符行宽 | 仅做机械格式化，未改变 gate schema、callable ABI、LLJIT/native IR 或 report 输出 | compileall；目标 Ruff；优化 gate 2 passed / 46 subtests；完整 LLJIT backend audit 60 passed / 2 subtests；全仓 findings 4,072 → 4,015 | 已提交 `8929abba` |
+| 2026-09-28 | PRE-008 TypeFlow control family 职责命名批次 | 将 7 个 control 编号分片按 CFG、statement transfer、expected expression/index-call/method/predicate/pattern 重命名，并让 `TypeFlowEngine` 继承公开职责类 | 保留 MRO 顺序、TypeFlow CFG/exception/payload 语义和公开 `TypeFlowEngine` 入口；旧编号生产引用为 0 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 findings 4,015 → 3,895；BasedPyright 仍暴露既有开放式 mixin self 债务 | 已提交 `3b0b8942` |
 
 ## 8. 例子程序规划与索引
 
