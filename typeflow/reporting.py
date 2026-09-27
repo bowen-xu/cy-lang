@@ -17,13 +17,18 @@ from typeflow.engine import TypeFlowResult
 
 @dataclass(frozen=True)
 class SemanticHIRFunctionReport:
+    """保存一个语义 HIR 函数与 TypeFlow 结果的差异报告。"""
+
     label: str
     current_node: object
     typeflow_result: TypeFlowResult
     entry: DifferentialEntry
 
+
 @dataclass(frozen=True)
 class SemanticHIRAnnotationSuggestion:
+    """描述一个可选的语义 HIR 返回类型注解建议。"""
+
     label: str
     target_node: object
     target_attribute: str
@@ -35,10 +40,15 @@ class SemanticHIRAnnotationSuggestion:
 
     @property
     def should_apply(self) -> bool:
+        """判断建议是否允许写回 TypeFlow 推导类型。"""
+
         return self.action == "write_typeflow_type"
+
 
 @dataclass(frozen=True)
 class SemanticHIREnforcementDecision:
+    """记录一条返回类型建议的门禁决策。"""
+
     label: str
     target_node: object
     target_attribute: str
@@ -51,86 +61,116 @@ class SemanticHIREnforcementDecision:
 
     @property
     def is_violation(self) -> bool:
+        """判断当前决策是否仍违反返回类型门禁。"""
+
         return self.enforcement_status != "accepted"
 
     @property
     def can_apply(self) -> bool:
+        """判断当前决策是否可通过受控写回修复。"""
+
         return self.enforcement_status == "pending_write"
+
 
 @dataclass(frozen=True)
 class SemanticHIREnforcementPlan:
+    """汇总一批返回类型建议的门禁决策。"""
+
     decisions: tuple[SemanticHIREnforcementDecision, ...]
 
     @property
     def violation_count(self) -> int:
+        """返回未接受决策的数量。"""
+
         return sum(1 for decision in self.decisions if decision.is_violation)
 
     @property
     def pending_write_count(self) -> int:
-        return sum(1 for decision in self.decisions if decision.enforcement_status == "pending_write")
+        """返回等待受控写回的决策数量。"""
+
+        return sum(
+            1 for decision in self.decisions if decision.enforcement_status == "pending_write"
+        )
 
     @property
     def accepted_count(self) -> int:
+        """返回已接受决策的数量。"""
+
         return sum(1 for decision in self.decisions if decision.enforcement_status == "accepted")
 
     def counts(self) -> dict[str, int]:
+        """按门禁状态统计决策数量。"""
+
         result: dict[str, int] = {}
         for decision in self.decisions:
             result[decision.enforcement_status] = result.get(decision.enforcement_status, 0) + 1
         return result
 
+
 @dataclass(frozen=True)
 class SemanticHIRBatchFailure:
+    """记录一条 TypeFlow 批量分析失败。"""
+
     label: str
     error_type: str
     message: str
 
+
 @dataclass(frozen=True)
 class SemanticHIRBatchReport:
+    """汇总一批语义 HIR 函数的差异结果和失败项。"""
+
     reports: tuple[SemanticHIRFunctionReport, ...]
     failures: tuple[SemanticHIRBatchFailure, ...] = ()
 
     @property
     def differential_report(self) -> DifferentialReport:
+        """返回由批量结果组成的差异报告。"""
+
         return DifferentialReport(tuple(report.entry for report in self.reports))
 
     def counts(self) -> dict[DifferentialCategory, int]:
+        """按差异类别统计报告结果。"""
+
         return self.differential_report.counts()
 
     def by_category(self, category: DifferentialCategory) -> tuple[SemanticHIRFunctionReport, ...]:
+        """返回指定差异类别的函数报告。"""
+
         return tuple(report for report in self.reports if report.entry.result.category == category)
 
     @property
     def ok_count(self) -> int:
+        """返回成功生成报告的函数数量。"""
+
         return len(self.reports)
 
     @property
     def failure_count(self) -> int:
+        """返回批量分析失败数量。"""
+
         return len(self.failures)
 
+
 class _SemanticHIRTypeRelation(TypeRelation):
-    def __init__(self, classes: Iterable[ClassDef], interfaces: Iterable[InterfaceDef]):
+    def __init__(self, classes: Iterable[ClassDef], interfaces: Iterable[InterfaceDef]) -> None:
         class_by_qualified_name = {
-            self._qualified_class_name(class_def): class_def
-            for class_def in classes
+            self._qualified_class_name(class_def): class_def for class_def in classes
         }
         interface_by_qualified_name = {
-            self._qualified_interface_name(interface): interface
-            for interface in interfaces
+            self._qualified_interface_name(interface): interface for interface in interfaces
         }
         self._classes = tuple(class_by_qualified_name.values())
         self._interfaces = tuple(interface_by_qualified_name.values())
         self._class_by_qualified_name = {
-            self._qualified_class_name(class_def): class_def
-            for class_def in self._classes
+            self._qualified_class_name(class_def): class_def for class_def in self._classes
         }
         self._class_by_short_name = _unique_by_short_name(
             self._classes,
             key=lambda class_def: class_def.name,
         )
         self._interface_by_qualified_name = {
-            self._qualified_interface_name(interface): interface
-            for interface in self._interfaces
+            self._qualified_interface_name(interface): interface for interface in self._interfaces
         }
         self._interface_by_short_name = _unique_by_short_name(
             self._interfaces,
@@ -143,7 +183,10 @@ class _SemanticHIRTypeRelation(TypeRelation):
         actual = self._lookup_class(actual_name)
         if actual is None:
             return False
-        if any(self._same_class_name(self._qualified_class_name(base), expected_name) for base in self._class_mro(actual)):
+        if any(
+            self._same_class_name(self._qualified_class_name(base), expected_name)
+            for base in self._class_mro(actual)
+        ):
             return True
         expected_interface = self._lookup_interface(expected_name)
         if expected_interface is not None:
@@ -176,7 +219,9 @@ class _SemanticHIRTypeRelation(TypeRelation):
         return self._interface_by_short_name.get(_short_type_name(name))
 
     def _same_class_name(self, actual_name: str, expected_name: str) -> bool:
-        if actual_name == expected_name or _short_type_name(actual_name) == _short_type_name(expected_name):
+        if actual_name == expected_name or _short_type_name(actual_name) == _short_type_name(
+            expected_name
+        ):
             actual = self._lookup_class(actual_name)
             expected = self._lookup_class(expected_name)
             if actual is not None and expected is not None:
@@ -205,7 +250,9 @@ class _SemanticHIRTypeRelation(TypeRelation):
             seen.add(key)
         return tuple(deduped)
 
-    def _interface_mro(self, interface: InterfaceDef, stack: tuple[str, ...] = ()) -> tuple[InterfaceDef, ...]:
+    def _interface_mro(
+        self, interface: InterfaceDef, stack: tuple[str, ...] = ()
+    ) -> tuple[InterfaceDef, ...]:
         interface_name = self._qualified_interface_name(interface)
         if interface_name in stack:
             return (interface,)
@@ -249,7 +296,9 @@ class _SemanticHIRTypeRelation(TypeRelation):
     def _is_soft_interface_class(self, class_def: ClassDef) -> bool:
         if class_def.fields:
             return False
-        return any(method.external and not method.name.startswith("__") for method in class_def.methods)
+        return any(
+            method.external and not method.name.startswith("__") for method in class_def.methods
+        )
 
     def _class_method_names(self, class_def: ClassDef) -> set[str]:
         return {
@@ -263,11 +312,18 @@ class _SemanticHIRTypeRelation(TypeRelation):
         class_methods = self._class_method_names(class_def)
         return all(method in class_methods for method in self._interface_methods(interface))
 
-    def _class_satisfies_soft_interface(self, class_def: ClassDef, interface_class: ClassDef) -> bool:
-        if self._same_class_name(self._qualified_class_name(class_def), self._qualified_class_name(interface_class)):
+    def _class_satisfies_soft_interface(
+        self, class_def: ClassDef, interface_class: ClassDef
+    ) -> bool:
+        if self._same_class_name(
+            self._qualified_class_name(class_def), self._qualified_class_name(interface_class)
+        ):
             return False
         class_methods = self._class_method_names(class_def)
-        return all(method in class_methods for method in self._soft_interface_methods(interface_class))
+        return all(
+            method in class_methods for method in self._soft_interface_methods(interface_class)
+        )
+
 
 from ._reporting_part_01 import (
     _is_default_semantic_hir_report_function,
@@ -351,5 +407,38 @@ _PRIVATE_FRAGMENT_FUNCTIONS = (
 )
 
 # 保持公开函数的模块身份，兼容基于限定名的诊断与序列化。
-for _function_name in ['semantic_hir_report_modules', 'semantic_hir_module_functions', 'semantic_hir_report_functions', '_is_default_semantic_hir_report_function', 'semantic_hir_return_statements', 'last_semantic_hir_return', '_semantic_hir_method_owner', '_semantic_hir_function_initial_env', '_semantic_hir_param_static_array_slots', '_semantic_hir_param_annotation_is_ref_boundary', 'analyze_semantic_hir_function_with_typeflow', 'semantic_hir_typeflow_incremental_session', '_semantic_hir_type_relation', '_unique_by_short_name', '_short_type_name', 'semantic_hir_function_return_report', 'semantic_hir_function_return_reports', '_selected_semantic_hir_returns', '_semantic_hir_return_report_for_stmt', '_semantic_hir_return_site_type', '_typeflow_return_statements', '_local_module_type_view', '_strip_local_module_prefix', 'semantic_hir_function_return_batch_report', 'semantic_hir_annotation_suggestion_from_report', 'semantic_hir_return_annotation_suggestions', 'apply_semantic_hir_annotation_suggestions', 'semantic_hir_enforcement_decision_from_suggestion', 'semantic_hir_return_enforcement_plan', 'apply_semantic_hir_enforcement_plan', 'semantic_hir_module_return_batch_report', 'semantic_hir_report_return_batch_report']:
+for _function_name in [
+    "semantic_hir_report_modules",
+    "semantic_hir_module_functions",
+    "semantic_hir_report_functions",
+    "_is_default_semantic_hir_report_function",
+    "semantic_hir_return_statements",
+    "last_semantic_hir_return",
+    "_semantic_hir_method_owner",
+    "_semantic_hir_function_initial_env",
+    "_semantic_hir_param_static_array_slots",
+    "_semantic_hir_param_annotation_is_ref_boundary",
+    "analyze_semantic_hir_function_with_typeflow",
+    "semantic_hir_typeflow_incremental_session",
+    "_semantic_hir_type_relation",
+    "_unique_by_short_name",
+    "_short_type_name",
+    "semantic_hir_function_return_report",
+    "semantic_hir_function_return_reports",
+    "_selected_semantic_hir_returns",
+    "_semantic_hir_return_report_for_stmt",
+    "_semantic_hir_return_site_type",
+    "_typeflow_return_statements",
+    "_local_module_type_view",
+    "_strip_local_module_prefix",
+    "semantic_hir_function_return_batch_report",
+    "semantic_hir_annotation_suggestion_from_report",
+    "semantic_hir_return_annotation_suggestions",
+    "apply_semantic_hir_annotation_suggestions",
+    "semantic_hir_enforcement_decision_from_suggestion",
+    "semantic_hir_return_enforcement_plan",
+    "apply_semantic_hir_enforcement_plan",
+    "semantic_hir_module_return_batch_report",
+    "semantic_hir_report_return_batch_report",
+]:
     globals()[_function_name].__module__ = __name__
