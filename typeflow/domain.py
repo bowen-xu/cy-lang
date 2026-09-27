@@ -13,18 +13,19 @@ UNKNOWN_CONST = object()
 
 DELETED_CONST = object()
 
+
 class TypeCertainty(str, Enum):
     EXACT = "exact"
     UNION_EXACT = "union_exact"
     CONSERVATIVE = "conservative"
     UNKNOWN = "unknown"
 
+
 from ._type_set_part_01 import _TypeSetPart01
 
 
 @dataclass(frozen=True)
 class TypeSet(_TypeSetPart01):
-
     """Finite set of possible runtime types plus bottom/top sentinels."""
 
     members: frozenset[TypeKey] = field(default_factory=frozenset)
@@ -35,12 +36,12 @@ class TypeSet(_TypeSetPart01):
 
     top_bound: TypeKey | None = None
 
+
 from ._variant_fact_part_01 import _VariantFactPart01
 
 
 @dataclass(frozen=True)
 class VariantFact(_VariantFactPart01):
-
     """Runtime-tag knowledge for a variant-like abstract value."""
 
     storage_members: tuple[TypeKey, ...]
@@ -48,6 +49,7 @@ class VariantFact(_VariantFactPart01):
     possible_indices: frozenset[int]
 
     exact: bool = True
+
 
 @dataclass(frozen=True)
 class LazyIteratorEffect:
@@ -64,12 +66,12 @@ class LazyIteratorEffect:
     source_values: tuple[Any, ...] = ()
     source_exprs: tuple[Any, ...] = ()
 
+
 from ._abstract_value_part_01 import _AbstractValuePart01
 
 
 @dataclass(frozen=True)
 class AbstractValue(_AbstractValuePart01):
-
     """Abstract runtime value tracked by the typeflow engine."""
 
     type_set: TypeSet
@@ -104,12 +106,12 @@ class AbstractValue(_AbstractValuePart01):
 
     origins: tuple[Origin, ...] = ()
 
+
 from ._binding_fact_part_01 import _BindingFactPart01
 
 
 @dataclass(frozen=True)
 class BindingFact(_BindingFactPart01):
-
     name: str
 
     declared_type: str | None
@@ -134,6 +136,7 @@ class BindingFact(_BindingFactPart01):
 
     version: int = 0
 
+
 @dataclass(frozen=True)
 class OwnershipFact:
     object_id: str
@@ -144,6 +147,7 @@ class OwnershipFact:
     def unique(self) -> bool:
         return len(self.owners) == 1 and not self.escaped
 
+
 from ._type_env_part_01 import _TypeEnvPart01
 from ._type_env_part_02 import _TypeEnvPart02
 from ._type_env_part_03 import _TypeEnvPart03
@@ -152,28 +156,37 @@ from ._type_env_part_04 import _TypeEnvPart04
 
 @dataclass(frozen=True)
 class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):
-
     bindings: dict[str, BindingFact] = field(default_factory=dict)
 
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
 
-    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
-
-    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(default_factory=dict)
-
-    maybe_param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(default_factory=dict)
-
-    param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = field(default_factory=dict)
-
-    maybe_param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = field(
+    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(
         default_factory=dict
     )
 
-    param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = field(default_factory=dict)
-
-    maybe_param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = field(
+    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(
         default_factory=dict
     )
+
+    maybe_param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(
+        default_factory=dict
+    )
+
+    param_field_index_write_facts: dict[
+        tuple[str, tuple[str, ...], object], AbstractValue
+    ] = field(default_factory=dict)
+
+    maybe_param_field_index_write_facts: dict[
+        tuple[str, tuple[str, ...], object], AbstractValue
+    ] = field(default_factory=dict)
+
+    param_index_field_write_facts: dict[
+        tuple[str, object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
+
+    maybe_param_index_field_write_facts: dict[
+        tuple[str, object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
 
     param_field_index_field_write_facts: dict[
         tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
@@ -198,6 +211,7 @@ class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):
     allocation_generations: dict[object, int] = field(default_factory=dict)
 
     reachable: bool = True
+
 
 from .domain_operations import (
     literal_type,

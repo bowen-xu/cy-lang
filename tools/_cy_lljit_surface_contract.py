@@ -25,8 +25,9 @@ from tools._cy_lljit_audit_models import (
 __all__: list[str] = []
 
 
-
-def support_ir_hot_path_summary_dict(hits: Iterable[SupportIRHotPathHit]) -> dict[str, object]:
+def support_ir_hot_path_summary_dict(
+    hits: Iterable[SupportIRHotPathHit],
+) -> dict[str, object]:
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -48,7 +49,9 @@ def support_ir_file_reference_summary_dict(
     }
 
 
-def support_ir_cache_api_summary_dict(hits: Iterable[SupportIRCacheAPIHit]) -> dict[str, object]:
+def support_ir_cache_api_summary_dict(
+    hits: Iterable[SupportIRCacheAPIHit],
+) -> dict[str, object]:
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     by_name = Counter(hit.name for hit in hit_tuple)
@@ -86,12 +89,13 @@ def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
         except SyntaxError:
             return ()
         for node in tree.body:
-            if not isinstance(node, ast.ClassDef) or node.name not in PRODUCER_IR_FACTORY_CLASS_NAMES:
+            if (
+                not isinstance(node, ast.ClassDef)
+                or node.name not in PRODUCER_IR_FACTORY_CLASS_NAMES
+            ):
                 continue
             methods.update(
-                item.name
-                for item in node.body
-                if _is_factory_boundary_method(item)
+                item.name for item in node.body if _is_factory_boundary_method(item)
             )
     return tuple(sorted(methods))
 
@@ -116,11 +120,7 @@ def producer_ir_provider_contract_methods(root: Path) -> tuple[str, ...]:
         tree = ast.parse(source, filename=str(provider_path))
     except SyntaxError:
         return ()
-    classes = {
-        node.name: node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef)
-    }
+    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
 
     def base_class_names(node: ast.ClassDef) -> tuple[str, ...]:
         names: list[str] = []
@@ -212,7 +212,9 @@ def producer_ir_provider_migration_groups(root: Path) -> dict[str, str]:
     )
 
 
-def _module_string_mapping(root: Path, relative_path: str, assignment_name: str) -> dict[str, str]:
+def _module_string_mapping(
+    root: Path, relative_path: str, assignment_name: str
+) -> dict[str, str]:
     module_path = root.resolve() / relative_path
     if not module_path.exists():
         return {}
@@ -239,7 +241,9 @@ def _module_string_mapping(root: Path, relative_path: str, assignment_name: str)
     return {}
 
 
-def _module_string_sequence(root: Path, relative_path: str, assignment_name: str) -> tuple[str, ...]:
+def _module_string_sequence(
+    root: Path, relative_path: str, assignment_name: str
+) -> tuple[str, ...]:
     module_path = root.resolve() / relative_path
     if not module_path.exists():
         return ()
@@ -256,7 +260,9 @@ def _module_string_sequence(root: Path, relative_path: str, assignment_name: str
             return ()
         values: list[str] = []
         for element in value.elts:
-            if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
+            if not isinstance(element, ast.Constant) or not isinstance(
+                element.value, str
+            ):
                 return ()
             values.append(element.value)
         return tuple(sorted(values))
@@ -265,7 +271,10 @@ def _module_string_sequence(root: Path, relative_path: str, assignment_name: str
 
 def _named_assignment_value(node: ast.stmt, assignment_name: str) -> ast.expr | None:
     if isinstance(node, ast.Assign):
-        if any(isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets):
+        if any(
+            isinstance(target, ast.Name) and target.id == assignment_name
+            for target in node.targets
+        ):
             return node.value
         return None
     if (
@@ -281,7 +290,10 @@ def _mapping_proxy_dict_arg(node: ast.AST) -> ast.Dict | None:
     if isinstance(node, ast.Dict):
         return node
     if isinstance(node, ast.Call):
-        if _qualified_name(node.func) not in {"MappingProxyType", "types.MappingProxyType"}:
+        if _qualified_name(node.func) not in {
+            "MappingProxyType",
+            "types.MappingProxyType",
+        }:
             return None
         if len(node.args) != 1 or not isinstance(node.args[0], ast.Dict):
             return None
@@ -298,54 +310,69 @@ def _qualified_name(node: ast.AST) -> str:
     return ""
 
 
-def producer_ir_shim_migration_targets_allowed(exports: Iterable[str], targets: dict[str, str]) -> bool:
+def producer_ir_shim_migration_targets_allowed(
+    exports: Iterable[str], targets: dict[str, str]
+) -> bool:
     """Return whether every exported shim symbol has an explicit C++ migration target."""
 
     export_set = frozenset(exports)
-    return frozenset(targets) == export_set and all(target.strip() for target in targets.values())
+    return frozenset(targets) == export_set and all(
+        target.strip() for target in targets.values()
+    )
 
 
-def producer_ir_shim_migration_groups_allowed(exports: Iterable[str], groups: dict[str, str]) -> bool:
+def producer_ir_shim_migration_groups_allowed(
+    exports: Iterable[str], groups: dict[str, str]
+) -> bool:
     """Return whether every exported shim symbol has an allowed migration group."""
 
     export_set = frozenset(exports)
-    return (
-        frozenset(groups) == export_set
-        and all(group in CURRENT_ALLOWED_PRODUCER_IR_GROUPS for group in groups.values())
+    return frozenset(groups) == export_set and all(
+        group in CURRENT_ALLOWED_PRODUCER_IR_GROUPS for group in groups.values()
     )
 
 
-def producer_ir_factory_migration_targets_allowed(methods: Iterable[str], targets: dict[str, str]) -> bool:
+def producer_ir_factory_migration_targets_allowed(
+    methods: Iterable[str], targets: dict[str, str]
+) -> bool:
     """Return whether every transitional factory method has a C++ migration target."""
 
     method_set = frozenset(methods)
-    return frozenset(targets) == method_set and all(target.strip() for target in targets.values())
-
-
-def producer_ir_factory_migration_groups_allowed(methods: Iterable[str], groups: dict[str, str]) -> bool:
-    """Return whether every transitional factory method has an allowed migration group."""
-
-    method_set = frozenset(methods)
-    return (
-        frozenset(groups) == method_set
-        and all(group in CURRENT_ALLOWED_PRODUCER_IR_GROUPS for group in groups.values())
+    return frozenset(targets) == method_set and all(
+        target.strip() for target in targets.values()
     )
 
 
-def producer_ir_provider_migration_targets_allowed(methods: Iterable[str], targets: dict[str, str]) -> bool:
+def producer_ir_factory_migration_groups_allowed(
+    methods: Iterable[str], groups: dict[str, str]
+) -> bool:
+    """Return whether every transitional factory method has an allowed migration group."""
+
+    method_set = frozenset(methods)
+    return frozenset(groups) == method_set and all(
+        group in CURRENT_ALLOWED_PRODUCER_IR_GROUPS for group in groups.values()
+    )
+
+
+def producer_ir_provider_migration_targets_allowed(
+    methods: Iterable[str], targets: dict[str, str]
+) -> bool:
     """Return whether every provider contract method has a C++ migration target."""
 
     method_set = frozenset(methods)
-    return frozenset(targets) == method_set and all(target.strip() for target in targets.values())
+    return frozenset(targets) == method_set and all(
+        target.strip() for target in targets.values()
+    )
 
 
-def producer_ir_provider_migration_groups_allowed(methods: Iterable[str], groups: dict[str, str]) -> bool:
+def producer_ir_provider_migration_groups_allowed(
+    methods: Iterable[str], groups: dict[str, str]
+) -> bool:
     """Return whether every provider contract method has an allowed migration group."""
 
     method_set = frozenset(methods)
-    return (
-        frozenset(groups) == method_set
-        and all(group in CURRENT_ALLOWED_PRODUCER_IR_GROUPS for group in groups.values())
+    return frozenset(groups) == method_set and all(
+        group in CURRENT_ALLOWED_PRODUCER_IR_GROUPS for group in groups.values()
     )
 
 
@@ -369,12 +396,17 @@ def producer_ir_surface_allowed(uses: Iterable[ProducerIRSurfaceUse]) -> bool:
             return False
         if use.symbol not in CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS:
             return False
-        if use.path.startswith("cyc/codegen/") and use.symbol not in CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS:
+        if (
+            use.path.startswith("cyc/codegen/")
+            and use.symbol not in CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS
+        ):
             return False
     return True
 
 
-def producer_ir_shim_import_boundary_allowed(imports: Iterable[ProducerIRShimImport]) -> bool:
+def producer_ir_shim_import_boundary_allowed(
+    imports: Iterable[ProducerIRShimImport],
+) -> bool:
     """Return whether any remaining shim imports are explicitly allowlisted."""
 
     for item in imports:

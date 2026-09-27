@@ -33,7 +33,16 @@ class _CyHIRAdapterPart01:
         try:
             statements: list[Stmt] = []
             for node in nodes:
-                if isinstance(node, (cy.HirImport, cy.HirResolvedImport, cy.HirFunction, cy.HirClass, cy.HirProtocol)):
+                if isinstance(
+                    node,
+                    (
+                        cy.HirImport,
+                        cy.HirResolvedImport,
+                        cy.HirFunction,
+                        cy.HirClass,
+                        cy.HirProtocol,
+                    ),
+                ):
                     continue
                 statements.append(self.adapt_stmt(node))
             return statements
@@ -46,7 +55,10 @@ class _CyHIRAdapterPart01:
         body = node.body or node.declarations
         self._push_alias_scope(body)
         try:
-            functions = tuple(self.adapt_function(item, module=node.name) for item in self._module_function_items(node, body))
+            functions = tuple(
+                self.adapt_function(item, module=node.name)
+                for item in self._module_function_items(node, body)
+            )
             globals_ = tuple(
                 self.adapt_stmt(item)
                 for item in body
@@ -57,7 +69,11 @@ class _CyHIRAdapterPart01:
             imports = self._adapt_import_modules(body)
             import_aliases = self._adapt_import_aliases(body)
             import_symbols = self._adapt_import_symbols(body)
-            import_wildcards = tuple(item.module for item in body if isinstance(item, cy.HirImport) and item.is_wildcard)
+            import_wildcards = tuple(
+                item.module
+                for item in body
+                if isinstance(item, cy.HirImport) and item.is_wildcard
+            )
             type_aliases = {
                 item.name: self.adapt_type(item.target_type) or "unknown"
                 for item in body
@@ -80,7 +96,9 @@ class _CyHIRAdapterPart01:
         finally:
             self._pop_alias_scope()
 
-    def _module_function_items(self, node: object, body: list[object]) -> tuple[object, ...]:
+    def _module_function_items(
+        self, node: object, body: list[object]
+    ) -> tuple[object, ...]:
         result: list[object] = []
         seen: set[str] = set()
         for item in (*body, *getattr(node, "declarations", ())):
@@ -146,13 +164,21 @@ class _CyHIRAdapterPart01:
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = self._module_class_protocol_items(node)
-        return tuple(self.adapt_class(item, module=node.name) for item in body if isinstance(item, cy.HirClass))
+        return tuple(
+            self.adapt_class(item, module=node.name)
+            for item in body
+            if isinstance(item, cy.HirClass)
+        )
 
     def adapt_protocols(self, node: object) -> tuple[InterfaceDef, ...]:
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = self._module_class_protocol_items(node)
-        return tuple(self.adapt_protocol(item, module=node.name) for item in body if isinstance(item, cy.HirProtocol))
+        return tuple(
+            self.adapt_protocol(item, module=node.name)
+            for item in body
+            if isinstance(item, cy.HirProtocol)
+        )
 
     def _module_class_protocol_items(self, node: object) -> tuple[object, ...]:
         items: list[object] = []

@@ -11,15 +11,15 @@ from typeflow._engine_helpers import (
     _summary_param_local_ref_id,
     _summary_param_object_id,
 )
-from typeflow.engine_model import (
-    EffectContext,
-    TypeFlowError,
-)
 from typeflow._external_function_summary_phase import _ExternalFunctionSummaryPhase
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_model import (
+    EffectContext,
+    TypeFlowError,
 )
 from typeflow.functions import (
     EffectSet,
@@ -51,15 +51,20 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
             summary.return_param = function.declared_return_param
             summary.return_param_contained = function.declared_return_param_contained
             summary.return_param_field = (
-                function.declared_return_param_field or self._direct_return_param_field(function)
+                function.declared_return_param_field
+                or self._direct_return_param_field(function)
             )
             summary.return_param_field_path = (
                 function.declared_return_param_field_path
                 or self._direct_return_param_field_path(function)
             )
-            summary.return_param_field_index = self._direct_return_param_field_index(function)
+            summary.return_param_field_index = self._direct_return_param_field_index(
+                function
+            )
             if function.declared_return_param_field_index is not None:
-                summary.return_param_field_index = function.declared_return_param_field_index
+                summary.return_param_field_index = (
+                    function.declared_return_param_field_index
+                )
             summary.return_param_field_index_param = (
                 function.declared_return_param_field_index_param
                 or self._direct_return_param_field_index_param(function)
@@ -72,9 +77,12 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 function.declared_return_param_field_index_field
                 or self._direct_return_param_field_index_field(function)
             )
-            summary.return_param_contained_field = function.declared_return_param_contained_field
+            summary.return_param_contained_field = (
+                function.declared_return_param_contained_field
+            )
             summary.return_param_index = (
-                function.declared_return_param_index or self._direct_return_param_index(function)
+                function.declared_return_param_index
+                or self._direct_return_param_index(function)
             )
             summary.return_param_index_param = (
                 function.declared_return_param_index_param
@@ -100,10 +108,16 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
             previous_param_index_writes = dict(summary.param_index_writes)
             previous_maybe_param_index_writes = dict(summary.maybe_param_index_writes)
             previous_param_field_index_writes = dict(summary.param_field_index_writes)
-            previous_maybe_param_field_index_writes = dict(summary.maybe_param_field_index_writes)
+            previous_maybe_param_field_index_writes = dict(
+                summary.maybe_param_field_index_writes
+            )
             previous_param_index_field_writes = dict(summary.param_index_field_writes)
-            previous_maybe_param_index_field_writes = dict(summary.maybe_param_index_field_writes)
-            previous_param_field_index_field_writes = dict(summary.param_field_index_field_writes)
+            previous_maybe_param_index_field_writes = dict(
+                summary.maybe_param_index_field_writes
+            )
+            previous_param_field_index_field_writes = dict(
+                summary.param_field_index_field_writes
+            )
             previous_maybe_param_field_index_field_writes = dict(
                 summary.maybe_param_field_index_field_writes
             )
@@ -118,15 +132,23 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
             previous_param_index_deletes = summary.param_index_deletes
             previous_param_field_index_deletes = summary.param_field_index_deletes
             previous_param_index_field_deletes = summary.param_index_field_deletes
-            previous_param_field_index_field_deletes = summary.param_field_index_field_deletes
+            previous_param_field_index_field_deletes = (
+                summary.param_field_index_field_deletes
+            )
             previous_maybe_param_field_deletes = summary.maybe_param_field_deletes
             previous_maybe_param_index_deletes = summary.maybe_param_index_deletes
-            previous_maybe_param_field_index_deletes = summary.maybe_param_field_index_deletes
-            previous_maybe_param_index_field_deletes = summary.maybe_param_index_field_deletes
+            previous_maybe_param_field_index_deletes = (
+                summary.maybe_param_field_index_deletes
+            )
+            previous_maybe_param_index_field_deletes = (
+                summary.maybe_param_index_field_deletes
+            )
             previous_maybe_param_field_index_field_deletes = (
                 summary.maybe_param_field_index_field_deletes
             )
-            resolved_return_annotation = self._resolve_annotation(function.return_annotation)
+            resolved_return_annotation = self._resolve_annotation(
+                function.return_annotation
+            )
             for iteration in range(self.max_summary_iterations):
                 summary.status = SummaryStatus.IN_PROGRESS
                 summary.iterations = iteration + 1
@@ -139,14 +161,18 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 try:
                     function_base_env = base_env or self._function_base_env(function)
                     env = function_base_env
-                    for index, (param, arg) in enumerate(zip(function.params, args, strict=True)):
+                    for index, (param, arg) in enumerate(
+                        zip(function.params, args, strict=True)
+                    ):
                         original_arg = arg
                         param_annotation = self._resolve_annotation(
                             self._effective_param_annotation(param, arg)
                         )
                         if param_annotation is not None:
                             self._check_assignable(param_annotation, arg)
-                            arg = self._coerce_value_for_declared_storage(param_annotation, arg)
+                            arg = self._coerce_value_for_declared_storage(
+                                param_annotation, arg
+                            )
                         object_placeholder_ids = (
                             frozenset({_summary_param_object_id(key, index)})
                             if arg.object_ids
@@ -157,8 +183,12 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                             if arg.contained_object_ids
                             else frozenset()
                         )
-                        const_source = original_arg if param.is_args or param.is_kwargs else arg
-                        const_value = self._param_const_value(param, param_annotation, const_source)
+                        const_source = (
+                            original_arg if param.is_args or param.is_kwargs else arg
+                        )
+                        const_value = self._param_const_value(
+                            param, param_annotation, const_source
+                        )
                         param_ref_targets = (
                             frozenset({param.name})
                             if self._is_param_ref_boundary(param_annotation, arg)
@@ -172,7 +202,9 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                             ref_targets=frozenset(),
                             borrow_targets=frozenset(),
                             lvalue_targets=frozenset(),
-                            local_ref_targets=frozenset({_summary_param_local_ref_id(key, index)}),
+                            local_ref_targets=frozenset(
+                                {_summary_param_local_ref_id(key, index)}
+                            ),
                             param_ref_targets=param_ref_targets,
                         )
                         env = env.assign(
@@ -184,7 +216,9 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                             or arg.type_set.to_storage_type(),
                             scope="local",
                         )
-                    result = self._analyze_cfg(self._build_cfg(list(function.body)), env)
+                    result = self._analyze_cfg(
+                        self._build_cfg(list(function.body)), env
+                    )
                 finally:
                     self._return_annotation_stack.pop()
                     self._effect_stack.pop()
@@ -194,7 +228,9 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 if return_annotation is not None:
                     if return_value.type_set.is_bottom:
                         return_value = AbstractValue.from_type_set(
-                            TypeSet.from_iterable(self._annotation_members(return_annotation)),
+                            TypeSet.from_iterable(
+                                self._annotation_members(return_annotation)
+                            ),
                             storage_type=return_annotation,
                             origin=f"return {function.name}",
                         )
@@ -247,35 +283,43 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     previous_maybe_param_index_writes,
                     current_maybe_param_index_writes,
                 )
-                current_param_field_index_writes = self._param_field_index_writes_from_result(
-                    effect_context.param_indices,
-                    result.effect_env,
+                current_param_field_index_writes = (
+                    self._param_field_index_writes_from_result(
+                        effect_context.param_indices,
+                        result.effect_env,
+                    )
                 )
                 next_param_field_index_writes = self._join_field_index_writes(
                     previous_param_field_index_writes,
                     current_param_field_index_writes,
                 )
-                current_maybe_param_field_index_writes = self._param_field_index_writes_from_result(
-                    effect_context.param_indices,
-                    result.effect_env,
-                    include_maybe=True,
+                current_maybe_param_field_index_writes = (
+                    self._param_field_index_writes_from_result(
+                        effect_context.param_indices,
+                        result.effect_env,
+                        include_maybe=True,
+                    )
                 )
                 next_maybe_param_field_index_writes = self._join_field_index_writes(
                     previous_maybe_param_field_index_writes,
                     current_maybe_param_field_index_writes,
                 )
-                current_param_index_field_writes = self._param_index_field_writes_from_result(
-                    effect_context.param_indices,
-                    result.effect_env,
+                current_param_index_field_writes = (
+                    self._param_index_field_writes_from_result(
+                        effect_context.param_indices,
+                        result.effect_env,
+                    )
                 )
                 next_param_index_field_writes = self._join_index_field_writes(
                     previous_param_index_field_writes,
                     current_param_index_field_writes,
                 )
-                current_maybe_param_index_field_writes = self._param_index_field_writes_from_result(
-                    effect_context.param_indices,
-                    result.effect_env,
-                    include_maybe=True,
+                current_maybe_param_index_field_writes = (
+                    self._param_index_field_writes_from_result(
+                        effect_context.param_indices,
+                        result.effect_env,
+                        include_maybe=True,
+                    )
                 )
                 next_maybe_param_index_field_writes = self._join_index_field_writes(
                     previous_maybe_param_index_field_writes,
@@ -287,9 +331,11 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                         result.effect_env,
                     )
                 )
-                next_param_field_index_field_writes = self._join_field_index_field_writes(
-                    previous_param_field_index_field_writes,
-                    current_param_field_index_field_writes,
+                next_param_field_index_field_writes = (
+                    self._join_field_index_field_writes(
+                        previous_param_field_index_field_writes,
+                        current_param_field_index_field_writes,
+                    )
                 )
                 current_maybe_param_field_index_field_writes = (
                     self._param_field_index_field_writes_from_result(
@@ -298,9 +344,11 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                         include_maybe=True,
                     )
                 )
-                next_maybe_param_field_index_field_writes = self._join_field_index_field_writes(
-                    previous_maybe_param_field_index_field_writes,
-                    current_maybe_param_field_index_field_writes,
+                next_maybe_param_field_index_field_writes = (
+                    self._join_field_index_field_writes(
+                        previous_maybe_param_field_index_field_writes,
+                        current_maybe_param_field_index_field_writes,
+                    )
                 )
                 current_maybe_param_contained_field_writes = (
                     self._param_contained_field_writes_from_result(
@@ -313,7 +361,9 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     previous_maybe_param_contained_field_writes,
                     current_maybe_param_contained_field_writes,
                 )
-                current_param_deletes = self._param_deletes_from_result(key, result.effect_env)
+                current_param_deletes = self._param_deletes_from_result(
+                    key, result.effect_env
+                )
                 next_param_deletes = previous_param_deletes | current_param_deletes
                 current_maybe_param_deletes = self._param_deletes_from_result(
                     key,
@@ -350,20 +400,24 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     previous_param_index_deletes | current_param_index_deletes
                 )
                 next_param_field_index_deletes = (
-                    previous_param_field_index_deletes | current_param_field_index_deletes
+                    previous_param_field_index_deletes
+                    | current_param_field_index_deletes
                 )
                 next_param_index_field_deletes = (
-                    previous_param_index_field_deletes | current_param_index_field_deletes
+                    previous_param_index_field_deletes
+                    | current_param_index_field_deletes
                 )
                 next_param_field_index_field_deletes = (
                     previous_param_field_index_field_deletes
                     | current_param_field_index_field_deletes
                 )
                 next_maybe_param_field_deletes = (
-                    previous_maybe_param_field_deletes | current_maybe_param_field_deletes
+                    previous_maybe_param_field_deletes
+                    | current_maybe_param_field_deletes
                 )
                 next_maybe_param_index_deletes = (
-                    previous_maybe_param_index_deletes | current_maybe_param_index_deletes
+                    previous_maybe_param_index_deletes
+                    | current_maybe_param_index_deletes
                 )
                 next_maybe_param_field_index_deletes = (
                     previous_maybe_param_field_index_deletes
@@ -382,12 +436,16 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 )
                 summary_effects = inferred_effects
                 if function.declared_effects is not None:
-                    if not self._effect_subset(inferred_effects, function.declared_effects):
+                    if not self._effect_subset(
+                        inferred_effects, function.declared_effects
+                    ):
                         raise TypeFlowError(
                             f"function '{function.name}' effects exceed declared effect contract"
                         )
                     summary_effects = function.declared_effects
-                next_value = previous.join(return_value, max_members=self.max_variant_members)
+                next_value = previous.join(
+                    return_value, max_members=self.max_variant_members
+                )
                 next_effects = previous_effects.join(summary_effects)
                 current_return_field_writes = self._return_field_writes_from_result(
                     key,
@@ -400,28 +458,39 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                         *current_param_index_field_writes.values(),
                         *current_param_field_index_field_writes.values(),
                         *(binding.value for binding in current_global_writes.values()),
-                        *(binding.value for binding in current_captured_writes.values()),
+                        *(
+                            binding.value
+                            for binding in current_captured_writes.values()
+                        ),
                     ),
                 )
                 next_return_field_writes = self._join_return_field_writes(
                     previous_return_field_writes,
                     current_return_field_writes,
                 )
-                current_maybe_return_field_writes = self._return_field_writes_from_result(
-                    key,
-                    return_value,
-                    result.effect_env,
-                    extra_roots=(
-                        *current_maybe_param_field_writes.values(),
-                        *current_maybe_param_index_writes.values(),
-                        *current_maybe_param_field_index_writes.values(),
-                        *current_maybe_param_index_field_writes.values(),
-                        *current_maybe_param_field_index_field_writes.values(),
-                        *current_maybe_param_contained_field_writes.values(),
-                        *(binding.value for binding in current_global_writes.values()),
-                        *(binding.value for binding in current_captured_writes.values()),
-                    ),
-                    include_maybe=True,
+                current_maybe_return_field_writes = (
+                    self._return_field_writes_from_result(
+                        key,
+                        return_value,
+                        result.effect_env,
+                        extra_roots=(
+                            *current_maybe_param_field_writes.values(),
+                            *current_maybe_param_index_writes.values(),
+                            *current_maybe_param_field_index_writes.values(),
+                            *current_maybe_param_index_field_writes.values(),
+                            *current_maybe_param_field_index_field_writes.values(),
+                            *current_maybe_param_contained_field_writes.values(),
+                            *(
+                                binding.value
+                                for binding in current_global_writes.values()
+                            ),
+                            *(
+                                binding.value
+                                for binding in current_captured_writes.values()
+                            ),
+                        ),
+                        include_maybe=True,
+                    )
                 )
                 next_maybe_return_field_writes = self._join_return_field_writes(
                     previous_maybe_return_field_writes,
@@ -433,13 +502,17 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     and next_global_writes == previous_global_writes
                     and next_captured_writes == previous_captured_writes
                     and next_param_field_writes == previous_param_field_writes
-                    and next_maybe_param_field_writes == previous_maybe_param_field_writes
+                    and next_maybe_param_field_writes
+                    == previous_maybe_param_field_writes
                     and next_param_index_writes == previous_param_index_writes
-                    and next_maybe_param_index_writes == previous_maybe_param_index_writes
-                    and next_param_field_index_writes == previous_param_field_index_writes
+                    and next_maybe_param_index_writes
+                    == previous_maybe_param_index_writes
+                    and next_param_field_index_writes
+                    == previous_param_field_index_writes
                     and next_maybe_param_field_index_writes
                     == previous_maybe_param_field_index_writes
-                    and next_param_index_field_writes == previous_param_index_field_writes
+                    and next_param_index_field_writes
+                    == previous_param_index_field_writes
                     and next_maybe_param_index_field_writes
                     == previous_maybe_param_index_field_writes
                     and next_param_field_index_field_writes
@@ -449,17 +522,22 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     and next_maybe_param_contained_field_writes
                     == previous_maybe_param_contained_field_writes
                     and next_return_field_writes == previous_return_field_writes
-                    and next_maybe_return_field_writes == previous_maybe_return_field_writes
+                    and next_maybe_return_field_writes
+                    == previous_maybe_return_field_writes
                     and next_param_deletes == previous_param_deletes
                     and next_maybe_param_deletes == previous_maybe_param_deletes
                     and next_param_field_deletes == previous_param_field_deletes
                     and next_param_index_deletes == previous_param_index_deletes
-                    and next_param_field_index_deletes == previous_param_field_index_deletes
-                    and next_param_index_field_deletes == previous_param_index_field_deletes
+                    and next_param_field_index_deletes
+                    == previous_param_field_index_deletes
+                    and next_param_index_field_deletes
+                    == previous_param_index_field_deletes
                     and next_param_field_index_field_deletes
                     == previous_param_field_index_field_deletes
-                    and next_maybe_param_field_deletes == previous_maybe_param_field_deletes
-                    and next_maybe_param_index_deletes == previous_maybe_param_index_deletes
+                    and next_maybe_param_field_deletes
+                    == previous_maybe_param_field_deletes
+                    and next_maybe_param_index_deletes
+                    == previous_maybe_param_index_deletes
                     and next_maybe_param_field_index_deletes
                     == previous_maybe_param_field_index_deletes
                     and next_maybe_param_index_field_deletes
@@ -476,10 +554,16 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     summary.param_index_writes = next_param_index_writes
                     summary.maybe_param_index_writes = next_maybe_param_index_writes
                     summary.param_field_index_writes = next_param_field_index_writes
-                    summary.maybe_param_field_index_writes = next_maybe_param_field_index_writes
+                    summary.maybe_param_field_index_writes = (
+                        next_maybe_param_field_index_writes
+                    )
                     summary.param_index_field_writes = next_param_index_field_writes
-                    summary.maybe_param_index_field_writes = next_maybe_param_index_field_writes
-                    summary.param_field_index_field_writes = next_param_field_index_field_writes
+                    summary.maybe_param_index_field_writes = (
+                        next_maybe_param_index_field_writes
+                    )
+                    summary.param_field_index_field_writes = (
+                        next_param_field_index_field_writes
+                    )
                     summary.maybe_param_field_index_field_writes = (
                         next_maybe_param_field_index_field_writes
                     )
@@ -494,11 +578,17 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                     summary.param_index_deletes = next_param_index_deletes
                     summary.param_field_index_deletes = next_param_field_index_deletes
                     summary.param_index_field_deletes = next_param_index_field_deletes
-                    summary.param_field_index_field_deletes = next_param_field_index_field_deletes
+                    summary.param_field_index_field_deletes = (
+                        next_param_field_index_field_deletes
+                    )
                     summary.maybe_param_field_deletes = next_maybe_param_field_deletes
                     summary.maybe_param_index_deletes = next_maybe_param_index_deletes
-                    summary.maybe_param_field_index_deletes = next_maybe_param_field_index_deletes
-                    summary.maybe_param_index_field_deletes = next_maybe_param_index_field_deletes
+                    summary.maybe_param_field_index_deletes = (
+                        next_maybe_param_field_index_deletes
+                    )
+                    summary.maybe_param_index_field_deletes = (
+                        next_maybe_param_index_field_deletes
+                    )
                     summary.maybe_param_field_index_field_deletes = (
                         next_maybe_param_field_index_field_deletes
                     )
@@ -513,14 +603,22 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 summary.param_index_writes = next_param_index_writes
                 summary.maybe_param_index_writes = next_maybe_param_index_writes
                 summary.param_field_index_writes = next_param_field_index_writes
-                summary.maybe_param_field_index_writes = next_maybe_param_field_index_writes
+                summary.maybe_param_field_index_writes = (
+                    next_maybe_param_field_index_writes
+                )
                 summary.param_index_field_writes = next_param_index_field_writes
-                summary.maybe_param_index_field_writes = next_maybe_param_index_field_writes
-                summary.param_field_index_field_writes = next_param_field_index_field_writes
+                summary.maybe_param_index_field_writes = (
+                    next_maybe_param_index_field_writes
+                )
+                summary.param_field_index_field_writes = (
+                    next_param_field_index_field_writes
+                )
                 summary.maybe_param_field_index_field_writes = (
                     next_maybe_param_field_index_field_writes
                 )
-                summary.maybe_param_contained_field_writes = next_maybe_param_contained_field_writes
+                summary.maybe_param_contained_field_writes = (
+                    next_maybe_param_contained_field_writes
+                )
                 summary.return_field_writes = next_return_field_writes
                 summary.maybe_return_field_writes = next_maybe_return_field_writes
                 summary.param_deletes = next_param_deletes
@@ -529,11 +627,17 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 summary.param_index_deletes = next_param_index_deletes
                 summary.param_field_index_deletes = next_param_field_index_deletes
                 summary.param_index_field_deletes = next_param_index_field_deletes
-                summary.param_field_index_field_deletes = next_param_field_index_field_deletes
+                summary.param_field_index_field_deletes = (
+                    next_param_field_index_field_deletes
+                )
                 summary.maybe_param_field_deletes = next_maybe_param_field_deletes
                 summary.maybe_param_index_deletes = next_maybe_param_index_deletes
-                summary.maybe_param_field_index_deletes = next_maybe_param_field_index_deletes
-                summary.maybe_param_index_field_deletes = next_maybe_param_index_field_deletes
+                summary.maybe_param_field_index_deletes = (
+                    next_maybe_param_field_index_deletes
+                )
+                summary.maybe_param_index_field_deletes = (
+                    next_maybe_param_index_field_deletes
+                )
                 summary.maybe_param_field_index_field_deletes = (
                     next_maybe_param_field_index_field_deletes
                 )
@@ -546,10 +650,16 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 previous_param_index_writes = next_param_index_writes
                 previous_maybe_param_index_writes = next_maybe_param_index_writes
                 previous_param_field_index_writes = next_param_field_index_writes
-                previous_maybe_param_field_index_writes = next_maybe_param_field_index_writes
+                previous_maybe_param_field_index_writes = (
+                    next_maybe_param_field_index_writes
+                )
                 previous_param_index_field_writes = next_param_index_field_writes
-                previous_maybe_param_index_field_writes = next_maybe_param_index_field_writes
-                previous_param_field_index_field_writes = next_param_field_index_field_writes
+                previous_maybe_param_index_field_writes = (
+                    next_maybe_param_index_field_writes
+                )
+                previous_param_field_index_field_writes = (
+                    next_param_field_index_field_writes
+                )
                 previous_maybe_param_field_index_field_writes = (
                     next_maybe_param_field_index_field_writes
                 )
@@ -564,11 +674,17 @@ class SummarySolver(_ExternalFunctionSummaryPhase):
                 previous_param_index_deletes = next_param_index_deletes
                 previous_param_field_index_deletes = next_param_field_index_deletes
                 previous_param_index_field_deletes = next_param_index_field_deletes
-                previous_param_field_index_field_deletes = next_param_field_index_field_deletes
+                previous_param_field_index_field_deletes = (
+                    next_param_field_index_field_deletes
+                )
                 previous_maybe_param_field_deletes = next_maybe_param_field_deletes
                 previous_maybe_param_index_deletes = next_maybe_param_index_deletes
-                previous_maybe_param_field_index_deletes = next_maybe_param_field_index_deletes
-                previous_maybe_param_index_field_deletes = next_maybe_param_index_field_deletes
+                previous_maybe_param_field_index_deletes = (
+                    next_maybe_param_field_index_deletes
+                )
+                previous_maybe_param_index_field_deletes = (
+                    next_maybe_param_index_field_deletes
+                )
                 previous_maybe_param_field_index_field_deletes = (
                     next_maybe_param_field_index_field_deletes
                 )

@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     if state.abis["variant"] is not None:
         state.caller = state.ll.create_function(

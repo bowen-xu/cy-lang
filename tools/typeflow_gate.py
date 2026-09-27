@@ -47,16 +47,40 @@ __all__: list[str] = [
 STABLE_INTEGRATION_ENFORCEMENT_OFFSETS = (0, 100, 200, 300, 500, 700, 800, 1200)
 INTEGRATION_APPLY_VALIDATION_OFFSETS = (400, 600, 900, 1000, 1100)
 STABLE_INTEGRATION_FILE_CORPORA = (
-    ("class-assign", os.path.join("tests", "integration", "test_class_assign_integration.py")),
-    ("container", os.path.join("tests", "integration", "test_container_integration.py")),
+    (
+        "class-assign",
+        os.path.join("tests", "integration", "test_class_assign_integration.py"),
+    ),
+    (
+        "container",
+        os.path.join("tests", "integration", "test_container_integration.py"),
+    ),
     ("cref", os.path.join("tests", "integration", "test_cref_integration.py")),
-    ("exception", os.path.join("tests", "integration", "test_exception_integration.py")),
-    ("heap-lifecycle", os.path.join("tests", "integration", "test_heap_lifecycle_integration.py")),
-    ("operator-overload", os.path.join("tests", "integration", "test_operator_overload_integration.py")),
-    ("reflection", os.path.join("tests", "integration", "test_reflection_integration.py")),
+    (
+        "exception",
+        os.path.join("tests", "integration", "test_exception_integration.py"),
+    ),
+    (
+        "heap-lifecycle",
+        os.path.join("tests", "integration", "test_heap_lifecycle_integration.py"),
+    ),
+    (
+        "operator-overload",
+        os.path.join("tests", "integration", "test_operator_overload_integration.py"),
+    ),
+    (
+        "reflection",
+        os.path.join("tests", "integration", "test_reflection_integration.py"),
+    ),
     ("ref-uref", os.path.join("tests", "integration", "test_ref_uref_integration.py")),
-    ("scope-semantics", os.path.join("tests", "integration", "test_scope_semantics_integration.py")),
-    ("sequence-iterator", os.path.join("tests", "integration", "test_sequence_iterator_integration.py")),
+    (
+        "scope-semantics",
+        os.path.join("tests", "integration", "test_scope_semantics_integration.py"),
+    ),
+    (
+        "sequence-iterator",
+        os.path.join("tests", "integration", "test_sequence_iterator_integration.py"),
+    ),
     ("string", os.path.join("tests", "integration", "test_string_integration.py")),
     ("vref", os.path.join("tests", "integration", "test_vref_integration.py")),
 )
@@ -138,7 +162,9 @@ def _integration_file_corpus_gate(path: str) -> tuple[str, ...]:
     )
 
 
-def _integration_chunk_enforcement_gate(offset: int, limit: int = 100) -> tuple[str, ...]:
+def _integration_chunk_enforcement_gate(
+    offset: int, limit: int = 100
+) -> tuple[str, ...]:
     return _report_gate_command(
         "--python-test-corpus",
         os.path.join("tests", "integration"),
@@ -153,7 +179,9 @@ def _integration_chunk_enforcement_gate(offset: int, limit: int = 100) -> tuple[
     )
 
 
-def _integration_chunk_apply_validation_gate(offset: int, limit: int = 100) -> tuple[str, ...]:
+def _integration_chunk_apply_validation_gate(
+    offset: int, limit: int = 100
+) -> tuple[str, ...]:
     return _report_gate_command(
         "--python-test-corpus",
         os.path.join("tests", "integration"),
@@ -171,7 +199,9 @@ def _integration_chunk_apply_validation_gate(offset: int, limit: int = 100) -> t
 
 
 def _root_cy_paths() -> tuple[str, ...]:
-    return tuple(sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, "*.cy"))))
+    return tuple(
+        sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, "*.cy")))
+    )
 
 
 def default_gates() -> tuple[TypeFlowGate, ...]:
@@ -312,16 +342,22 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
 
 
 def gate_map(gates: Iterable[TypeFlowGate] | None = None) -> dict[str, TypeFlowGate]:
-    return {gate.name: gate for gate in (tuple(gates) if gates is not None else default_gates())}
+    return {
+        gate.name: gate
+        for gate in (tuple(gates) if gates is not None else default_gates())
+    }
 
 
-def default_presets(gates: Sequence[TypeFlowGate] | None = None) -> tuple[TypeFlowGatePreset, ...]:
+def default_presets(
+    gates: Sequence[TypeFlowGate] | None = None,
+) -> tuple[TypeFlowGatePreset, ...]:
     available = tuple(gates) if gates is not None else default_gates()
     all_gate_names = tuple(gate.name for gate in available)
     integration_gate_names = tuple(
         gate.name
         for gate in available
-        if gate.category in {"integration-focused", "integration-file-corpus", "integration-chunk"}
+        if gate.category
+        in {"integration-focused", "integration-file-corpus", "integration-chunk"}
     )
     integration_file_corpus_gate_names = tuple(
         gate.name for gate in available if gate.category == "integration-file-corpus"
@@ -330,7 +366,9 @@ def default_presets(gates: Sequence[TypeFlowGate] | None = None) -> tuple[TypeFl
         gate.name for gate in available if gate.category == "integration-enforce"
     )
     integration_apply_validation_gate_names = tuple(
-        gate.name for gate in available if gate.category == "integration-apply-validation"
+        gate.name
+        for gate in available
+        if gate.category == "integration-apply-validation"
     )
     return (
         TypeFlowGatePreset(
@@ -399,7 +437,12 @@ def preset_map(
     presets: Iterable[TypeFlowGatePreset] | None = None,
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> dict[str, TypeFlowGatePreset]:
-    return {preset.name: preset for preset in (tuple(presets) if presets is not None else default_presets(gates))}
+    return {
+        preset.name: preset
+        for preset in (
+            tuple(presets) if presets is not None else default_presets(gates)
+        )
+    }
 
 
 def select_gates(
@@ -422,7 +465,9 @@ def select_gates(
             gate = by_name[name]
         except KeyError as exc:
             known = ", ".join(sorted(by_name))
-            raise ValueError(f"unknown TypeFlow gate '{name}'. Known gates: {known}") from exc
+            raise ValueError(
+                f"unknown TypeFlow gate '{name}'. Known gates: {known}"
+            ) from exc
         if gate.name not in seen:
             selected.append(gate)
             seen.add(gate.name)
@@ -438,7 +483,9 @@ def select_gates(
             preset = by_preset[preset_name]
         except KeyError as exc:
             known = ", ".join(sorted(by_preset))
-            raise ValueError(f"unknown TypeFlow preset '{preset_name}'. Known presets: {known}") from exc
+            raise ValueError(
+                f"unknown TypeFlow preset '{preset_name}'. Known presets: {known}"
+            ) from exc
         for name in preset.gates:
             add_gate(name)
         for category in preset.categories:
@@ -451,15 +498,45 @@ def select_gates(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run pinned TypeFlow verification gates.")
-    parser.add_argument("gates", nargs="*", help="Specific gate name(s) to run. Defaults to all gates.")
-    parser.add_argument("--category", action="append", default=[], help="Run all gates in this category. May be repeated.")
-    parser.add_argument("--preset", action="append", default=[], help="Run a named gate preset. May be repeated.")
-    parser.add_argument("--list", action="store_true", help="List available gates and exit.")
-    parser.add_argument("--list-presets", action="store_true", help="List available gate presets and exit.")
-    parser.add_argument("--dry-run", action="store_true", help="Print selected commands without running them.")
-    parser.add_argument("--json", action="store_true", help="Emit a structured JSON run report.")
-    parser.add_argument("--keep-going", action="store_true", help="Continue running later gates after a failure.")
+    parser = argparse.ArgumentParser(
+        description="Run pinned TypeFlow verification gates."
+    )
+    parser.add_argument(
+        "gates", nargs="*", help="Specific gate name(s) to run. Defaults to all gates."
+    )
+    parser.add_argument(
+        "--category",
+        action="append",
+        default=[],
+        help="Run all gates in this category. May be repeated.",
+    )
+    parser.add_argument(
+        "--preset",
+        action="append",
+        default=[],
+        help="Run a named gate preset. May be repeated.",
+    )
+    parser.add_argument(
+        "--list", action="store_true", help="List available gates and exit."
+    )
+    parser.add_argument(
+        "--list-presets",
+        action="store_true",
+        help="List available gate presets and exit.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print selected commands without running them.",
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="Emit a structured JSON run report."
+    )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="Continue running later gates after a failure.",
+    )
     args = parser.parse_args(argv)
 
     gates = default_gates()
@@ -470,11 +547,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         list_presets(default_presets(gates))
         return 0
     try:
-        selected = select_gates(names=args.gates, categories=args.category, presets=args.preset, gates=gates)
+        selected = select_gates(
+            names=args.gates, categories=args.category, presets=args.preset, gates=gates
+        )
     except ValueError as exc:
         parser.error(str(exc))
     if args.json:
-        return run_gates_json(selected, dry_run=args.dry_run, keep_going=args.keep_going)
+        return run_gates_json(
+            selected, dry_run=args.dry_run, keep_going=args.keep_going
+        )
     return run_gates(selected, dry_run=args.dry_run, keep_going=args.keep_going)
 
 

@@ -151,7 +151,9 @@ def _generated_source_from_json(payload: object) -> GeneratedSource:
     if not isinstance(generator, str) or not generator:
         raise TypeError("generated source generator must be a non-empty string")
     authority_values = _string_tuple(cast(list[object], authority), "authority")
-    verification_values = _string_tuple(cast(list[object], verification), "verification")
+    verification_values = _string_tuple(
+        cast(list[object], verification), "verification"
+    )
     typed_kind = cast(Literal["file", "directory"], kind)
     return GeneratedSource(
         path=path.replace("\\", "/").strip("/"),

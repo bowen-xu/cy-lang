@@ -7,7 +7,6 @@ __all__ = ["UnaryMembership"]
 from typeflow._engine_helpers import (
     _unary_operator_method_name,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -15,6 +14,7 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_constants import _INTEGER_LIKE_PRIMITIVES
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import Expr
 from typeflow.types import (
     TypeKey,
@@ -40,25 +40,35 @@ class UnaryMembership:
         if operand.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return self._apply_unknown_external_call_effects((operand_expr,), [operand], env)
+            return self._apply_unknown_external_call_effects(
+                (operand_expr,), [operand], env
+            )
         current = TypeEnv.unreachable()
         matched = False
         for member in operand.type_set.members:
             for operand_type in self._binop_candidate_types(member):
-                if op in {"+", "-"} and self._primitive_supports_unary_operator(operand_type, op):
+                if op in {"+", "-"} and self._primitive_supports_unary_operator(
+                    operand_type, op
+                ):
                     if not stop_iteration_only:
-                        current = current.join(env, max_members=self.max_variant_members)
+                        current = current.join(
+                            env, max_members=self.max_variant_members
+                        )
                         matched = True
                     continue
                 if op == "~" and operand_type in _INTEGER_LIKE_PRIMITIVES:
                     if not stop_iteration_only:
-                        current = current.join(env, max_members=self.max_variant_members)
+                        current = current.join(
+                            env, max_members=self.max_variant_members
+                        )
                         matched = True
                     continue
                 branch = self._apply_class_operator_method_effects(
                     (_unary_operator_method_name(op),),
                     operand_expr,
-                    operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {op} receiver"),
+                    operand.with_type_set(
+                        TypeSet.of(operand_type), origin=f"unary {op} receiver"
+                    ),
                     None,
                     None,
                     env,
@@ -87,20 +97,26 @@ class UnaryMembership:
         if value.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return self._apply_unknown_external_call_effects((arg_exprs[0],), [value], env)
+            return self._apply_unknown_external_call_effects(
+                (arg_exprs[0],), [value], env
+            )
         current = TypeEnv.unreachable()
         matched = False
         for member in value.type_set.members:
             for operand_type in self._binop_candidate_types(member):
                 if not self._dunder_backed_builtin_needs_method(name, operand_type):
                     if not stop_iteration_only:
-                        current = current.join(env, max_members=self.max_variant_members)
+                        current = current.join(
+                            env, max_members=self.max_variant_members
+                        )
                         matched = True
                     continue
                 branch = self._apply_class_operator_method_effects(
                     (method_name,),
                     arg_exprs[0],
-                    value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
+                    value.with_type_set(
+                        TypeSet.of(operand_type), origin=f"{name} receiver"
+                    ),
                     None,
                     None,
                     env,
@@ -150,7 +166,9 @@ class UnaryMembership:
                     continue
                 if self._operator_methods_may_raise_stop_iteration(
                     (method_name,),
-                    value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
+                    value.with_type_set(
+                        TypeSet.of(operand_type), origin=f"{name} receiver"
+                    ),
                     None,
                 ):
                     return True
@@ -172,11 +190,17 @@ class UnaryMembership:
         if not actual_method_names:
             return None
         args = [receiver] if argument is None else [receiver, argument]
-        arg_exprs = (receiver_expr,) if argument_expr is None else (receiver_expr, argument_expr)
+        arg_exprs = (
+            (receiver_expr,)
+            if argument_expr is None
+            else (receiver_expr, argument_expr)
+        )
         current = TypeEnv.unreachable()
         matched = False
         receiver_type = (
-            next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+            next(iter(receiver.type_set.members), None)
+            if receiver.type_set.is_singleton
+            else None
         )
         if receiver_type is None:
             return None
@@ -186,7 +210,9 @@ class UnaryMembership:
                 if not methods:
                     continue
                 for method in methods:
-                    narrowed = self._narrow_args_for_params(method, args, allow_owned_to_ref=True)
+                    narrowed = self._narrow_args_for_params(
+                        method, args, allow_owned_to_ref=True
+                    )
                     if narrowed is None:
                         continue
                     specialized = self._specialize_function(method, narrowed)
@@ -196,8 +222,9 @@ class UnaryMembership:
                         narrowed,
                         owner_name=self._method_specialization_owner(class_def, method),
                     )
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
-                        specialized
+                    if (
+                        stop_iteration_only
+                        and not self._function_may_raise_stop_iteration(specialized)
                     ):
                         continue
                     key = self._method_key(class_def, specialized, narrowed)
@@ -236,9 +263,13 @@ class UnaryMembership:
                 hash_context = self._membership_hash_context(container_type)
                 if hash_context is not None:
                     self._check_hashable_value(item, hash_context)
-                const_result = self._static_membership_result(item, container, container_type)
+                const_result = self._static_membership_result(
+                    item, container, container_type
+                )
                 if const_result is not None:
-                    const_results.append(const_result if op == "in" else not const_result)
+                    const_results.append(
+                        const_result if op == "in" else not const_result
+                    )
                     continue
                 invalid.append(f"{container_type} has no comparable membership element")
                 continue
@@ -246,9 +277,13 @@ class UnaryMembership:
                 hash_context = self._membership_hash_context(container_type)
                 if hash_context is not None:
                     self._check_hashable_value(item, hash_context)
-                const_result = self._static_membership_result(item, container, container_type)
+                const_result = self._static_membership_result(
+                    item, container, container_type
+                )
                 if const_result is not None:
-                    const_results.append(const_result if op == "in" else not const_result)
+                    const_results.append(
+                        const_result if op == "in" else not const_result
+                    )
                 continue
             if (
                 self._type_object_target_type_set_if_known(item) is not None
@@ -263,9 +298,13 @@ class UnaryMembership:
                 hash_context = self._membership_hash_context(container_type)
                 if hash_context is not None:
                     self._check_hashable_value(item, hash_context)
-                const_result = self._static_membership_result(item, container, container_type)
+                const_result = self._static_membership_result(
+                    item, container, container_type
+                )
                 if const_result is not None:
-                    const_results.append(const_result if op == "in" else not const_result)
+                    const_results.append(
+                        const_result if op == "in" else not const_result
+                    )
                     continue
             invalid.append(f"{item.type_set.to_storage_type()} {op} {container_type}")
         if invalid:

@@ -7,14 +7,14 @@ __all__ = ["ControlFlowAnalysis"]
 from collections import deque
 
 from typeflow._engine_helpers import _escape_subject
-from typeflow.engine_model import (
-    BlockResult,
-    TypeFlowError,
-)
 from typeflow.cfg import ControlFlowGraph
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
+)
+from typeflow.engine_model import (
+    BlockResult,
+    TypeFlowError,
 )
 from typeflow.engine_result_join import (
     join_escape_site_contexts,
@@ -65,9 +65,13 @@ class ControlFlowAnalysis:
                 if stmt.value is None:
                     value = AbstractValue.of_type("NoneType", origin="return")
                 else:
-                    value, current = self._infer_return_expr_for_statement(stmt.value, current)
+                    value, current = self._infer_return_expr_for_statement(
+                        stmt.value, current
+                    )
                 returns = returns.join(value, max_members=self.max_variant_members)
-                return_sites[id(stmt)] = return_sites.get(id(stmt), AbstractValue.bottom()).join(
+                return_sites[id(stmt)] = return_sites.get(
+                    id(stmt), AbstractValue.bottom()
+                ).join(
                     value,
                     max_members=self.max_variant_members,
                 )
@@ -77,12 +81,16 @@ class ControlFlowAnalysis:
                     current,
                     max_members=self.max_variant_members,
                 )
-                effect_env = effect_env.join(current, max_members=self.max_variant_members)
+                effect_env = effect_env.join(
+                    current, max_members=self.max_variant_members
+                )
                 current = TypeEnv.unreachable()
                 break
             stmt_result = self._transfer_stmt(stmt, current)
             current = stmt_result.env
-            returns = returns.join(stmt_result.returns, max_members=self.max_variant_members)
+            returns = returns.join(
+                stmt_result.returns, max_members=self.max_variant_members
+            )
             effect_env = effect_env.join(
                 stmt_result.effect_env, max_members=self.max_variant_members
             )
@@ -222,7 +230,9 @@ class ControlFlowAnalysis:
                 if block.return_value is None:
                     value = AbstractValue.of_type("NoneType", origin="return")
                 else:
-                    value, env = self._infer_return_expr_for_statement(block.return_value, env)
+                    value, env = self._infer_return_expr_for_statement(
+                        block.return_value, env
+                    )
                 return_values[block_id] = return_values[block_id].join(
                     value,
                     max_members=self.max_variant_members,
@@ -269,7 +279,9 @@ class ControlFlowAnalysis:
 
             for edge in cfg.successors(block_id):
                 edge_env = self._transfer_edge(edge, out_new)
-                joined = in_envs[edge.target].join(edge_env, max_members=self.max_variant_members)
+                joined = in_envs[edge.target].join(
+                    edge_env, max_members=self.max_variant_members
+                )
                 if joined != in_envs[edge.target]:
                     in_envs[edge.target] = joined
                     worklist.append(edge.target)
@@ -317,7 +329,9 @@ class ControlFlowAnalysis:
         if condition is None:
             return env
         if isinstance(condition, ForIterableNonEmpty):
-            iterable_value, effect_env = self._infer_expr_for_statement(condition.iterable, env)
+            iterable_value, effect_env = self._infer_expr_for_statement(
+                condition.iterable, env
+            )
             length = self._static_iterable_len(iterable_value)
             nonempty = None if length is None else length > 0
             if nonempty is None:
@@ -367,11 +381,17 @@ class ControlFlowAnalysis:
         true_env, false_env = self._refine_condition_for_statement(condition, env)
         return true_env if truthy is True else false_env
 
-    def _for_iteration_may_stop(self, iterable_value: AbstractValue, env: TypeEnv) -> bool:
+    def _for_iteration_may_stop(
+        self, iterable_value: AbstractValue, env: TypeEnv
+    ) -> bool:
         if iterable_value.lazy_iterator_effects:
-            return self._lazy_iterator_next_may_raise_stop_iteration(iterable_value, env)
+            return self._lazy_iterator_next_may_raise_stop_iteration(
+                iterable_value, env
+            )
         iterator = self._explicit_iterator_protocol_value(iterable_value)
-        return iterator is not None and self._iterator_next_may_raise_stop_iteration(iterator, env)
+        return iterator is not None and self._iterator_next_may_raise_stop_iteration(
+            iterator, env
+        )
 
     def _apply_for_iteration_repeat_success_effects(
         self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
@@ -403,14 +423,18 @@ class ControlFlowAnalysis:
                     iterable_expr, iterable_value, current
                 )
             )
-        return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, current)
+        return self._exhaust_static_iterator_expr(
+            iterable_expr, iterable_value, current
+        )
 
     def _apply_for_iteration_success_effects(
         self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         current = env
         if iterable_value.lazy_iterator_effects:
-            current = self._apply_lazy_iterator_next_effects(iterable_expr, iterable_value, current)
+            current = self._apply_lazy_iterator_next_effects(
+                iterable_expr, iterable_value, current
+            )
             return current
         iterator = self._explicit_iterator_protocol_value(iterable_value)
         if iterator is None:
@@ -421,17 +445,25 @@ class ControlFlowAnalysis:
         self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         if iterable_value.lazy_iterator_effects:
-            if not self._lazy_iterator_next_may_raise_stop_iteration(iterable_value, env):
-                return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, env)
+            if not self._lazy_iterator_next_may_raise_stop_iteration(
+                iterable_value, env
+            ):
+                return self._exhaust_static_iterator_expr(
+                    iterable_expr, iterable_value, env
+                )
             current = self._apply_lazy_iterator_next_effects(
                 iterable_expr,
                 iterable_value,
                 env,
                 stop_iteration_only=True,
             )
-            return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, current)
+            return self._exhaust_static_iterator_expr(
+                iterable_expr, iterable_value, current
+            )
         if self._can_rewrite_static_iterator_cursor(iterable_value):
-            return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, env)
+            return self._exhaust_static_iterator_expr(
+                iterable_expr, iterable_value, env
+            )
         iterator = self._explicit_iterator_protocol_value(iterable_value)
         if iterator is None:
             return env

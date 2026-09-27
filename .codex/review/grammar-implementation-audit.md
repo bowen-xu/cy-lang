@@ -302,6 +302,7 @@ errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型�
 2026-09-28 TypeFlow values family 收口补充：15 个 values 编号分片已按 callable/index、dict/sequence/slice、reference/iterator、placement、variant/type reflection、pattern/field/method value 职责重命名，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、2,678 findings。engine 仅剩 stop-iteration/phase family、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
 2026-09-28 TypeFlow stop-iteration family 收口补充：12 个 stop-iteration 编号分片已按 carrier/call、lazy iterable consumption、bool reduction、static membership effects、callbacks、expression/callable detection 职责重命名，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、2,516 findings。engine 仅剩 phase/private host 边界、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
 2026-09-28 TypeFlow engine model contract 收口补充：`_engine_model.py` 已提升为公开 `engine_model.py`，89 个 TypeFlow 模块统一改用公开 model contract，`typeflow.engine` 的 cross-module-private findings 已清零。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、2,428 findings。phase/private host 边界、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
+2026-09-28 TypeFlow/tools 简单规范收口补充：`typeflow/` 与 `tools/` 共 272 个手写模块已执行 Ruff format，并自动修复 85 个可机械 lint 问题；方法依赖审计器已兼容职责重命名后的 `engine_*.py` 文件。相关单测 2,478 passed / 587 subtests；全仓手写 coding-standard 快照更新为 864 模块、2,212 findings。剩余 Docstring、动态边界、私有导入和 composition-root 解耦债务仍未完成。
 
 ### 5.2 验证限制
 

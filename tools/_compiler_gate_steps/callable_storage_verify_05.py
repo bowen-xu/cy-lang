@@ -7,7 +7,6 @@ from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 __all__: list[str] = []
 
 
-
 def _field_storage_metadata(
     field_name: str, storage_abi: Any
 ) -> ClassCallableFieldStorageMetadata:

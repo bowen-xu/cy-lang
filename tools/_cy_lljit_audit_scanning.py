@@ -17,7 +17,6 @@ from tools._cy_lljit_audit_models import (
 __all__: list[str] = []
 
 
-
 def _rel_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 
@@ -243,7 +242,9 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                 module = node.module or ""
                 for alias in node.names:
                     imported = f"{module}.{alias.name}" if module else alias.name
-                    if (module == "llvmlite" and alias.name == "binding") or _is_llvmlite_binding_module(imported):
+                    if (
+                        module == "llvmlite" and alias.name == "binding"
+                    ) or _is_llvmlite_binding_module(imported):
                         hits.append(
                             _hit(
                                 path=rel,
@@ -253,7 +254,9 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                                 source_lines=source_lines,
                             )
                         )
-                    elif (module == "llvmlite" and alias.name == "ir") or _is_llvmlite_ir_module(imported):
+                    elif (
+                        module == "llvmlite" and alias.name == "ir"
+                    ) or _is_llvmlite_ir_module(imported):
                         hits.append(
                             _hit(
                                 path=rel,
@@ -275,7 +278,11 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                             source_lines=source_lines,
                         )
                     )
-                compiler_tool = _compiler_tool_from_literal_command(node) if _is_process_spawn_call(call_name) else None
+                compiler_tool = (
+                    _compiler_tool_from_literal_command(node)
+                    if _is_process_spawn_call(call_name)
+                    else None
+                )
                 if compiler_tool in EXTERNAL_BUILD_TOOLS:
                     hits.append(
                         _hit(
@@ -286,4 +293,8 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                             source_lines=source_lines,
                         )
                     )
-    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.kind, hit.symbol)))
+    return tuple(
+        sorted(
+            hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.kind, hit.symbol)
+        )
+    )

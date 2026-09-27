@@ -254,8 +254,7 @@ def primitive_operator_o0_inline_body_summary(*, root: Path = ROOT) -> dict[str,
     if missing:
         errors.append(
             "representative primitive operator O0 IR did not use expected "
-            "inline primitive symbol(s): "
-            + ", ".join(missing)
+            "inline primitive symbol(s): " + ", ".join(missing)
         )
     return {
         "passed": not errors,

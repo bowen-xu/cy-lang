@@ -21,6 +21,7 @@ from tools._compiler_gate_schema_runtime import (
 
 __all__: list[str] = []
 
+
 def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, Any]:
     result_names = {result.name for result in results}
     missing_commands = [

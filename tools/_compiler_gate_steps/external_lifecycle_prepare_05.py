@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.checks = {
         "normal_scope_exit_runs_external_nested_cleanup": False,

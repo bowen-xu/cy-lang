@@ -16,7 +16,6 @@ from tools._compiler_gate_policy import (
 __all__: list[str] = []
 
 
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)

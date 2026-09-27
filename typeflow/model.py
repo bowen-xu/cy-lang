@@ -91,10 +91,8 @@ class Expr:
     """表示 TypeFlow 表达式节点基类。"""
 
 
-
 class Stmt:
     """表示 TypeFlow 语句节点基类。"""
-
 
 
 AssignmentTarget: TypeAlias = str | Expr | tuple["AssignmentTarget", ...]
@@ -103,7 +101,6 @@ AssignmentTarget: TypeAlias = str | Expr | tuple["AssignmentTarget", ...]
 @dataclass(frozen=True)
 class Pass(Stmt):
     """表示 TypeFlow 模型节点 Pass。"""
-
 
 
 @dataclass(frozen=True)
@@ -557,11 +554,9 @@ class Break(Stmt):
     """表示 TypeFlow 模型节点 Break。"""
 
 
-
 @dataclass(frozen=True)
 class Continue(Stmt):
     """表示 TypeFlow 模型节点 Continue。"""
-
 
 
 @dataclass(frozen=True)

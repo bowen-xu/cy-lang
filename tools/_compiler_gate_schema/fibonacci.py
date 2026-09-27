@@ -14,7 +14,6 @@ from tools._compiler_gate_schema_runtime import (
 __all__: list[str] = []
 
 
-
 def validate(summary: dict[str, Any]) -> str | None:
     cpp_error = _validate_fibonacci_timing_section(summary.get("cpp"), "cpp")
     if cpp_error is not None:

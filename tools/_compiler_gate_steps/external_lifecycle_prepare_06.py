@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.normal_dict_variant_list_ir_checks = {
         "has_scope_function": False,

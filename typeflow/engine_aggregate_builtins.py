@@ -4,7 +4,6 @@ from __future__ import annotations
 
 __all__ = ["AggregateBuiltins"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -18,6 +17,7 @@ from typeflow.engine_constants import (
     _MIN_MAX_DEFAULT_MARKER,
     _MIN_MAX_KEY_MARKER,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Deref,
     Expr,
@@ -153,14 +153,18 @@ class AggregateBuiltins:
                     )
                 keep = result.const_value
             if keep:
-                filtered.append(entry.with_type_set(entry.type_set, origin="filter item"))
+                filtered.append(
+                    entry.with_type_set(entry.type_set, origin="filter item")
+                )
         if exact_entries:
             return ("iter_static", tuple(filtered))
-        tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
-            iterable,
-            entries,
-            len(entries),
-            env,
+        tail_local_refs, tail_object_ids = (
+            self._static_iterable_child_facts_after_prefix(
+                iterable,
+                entries,
+                len(entries),
+                env,
+            )
         )
         return self._iter_prefix_const(
             filtered,
@@ -170,7 +174,10 @@ class AggregateBuiltins:
         )
 
     def _filter_predicate_is_none(self, predicate: AbstractValue) -> bool:
-        return predicate.type_set == TypeSet.of("NoneType") and predicate.const_value is None
+        return (
+            predicate.type_set == TypeSet.of("NoneType")
+            and predicate.const_value is None
+        )
 
     def _infer_static_callable_item(
         self,
@@ -207,15 +214,21 @@ class AggregateBuiltins:
                         "abs", value, operand_type, str(operand_type)
                     )
                     result = result.join(
-                        AbstractValue.of_type(operand_type, const_value=const_value, origin="abs"),
+                        AbstractValue.of_type(
+                            operand_type, const_value=const_value, origin="abs"
+                        ),
                         max_members=self.max_variant_members,
                     )
                     continue
-                overloaded = self._infer_class_unary_overload("abs", value, operand_type)
+                overloaded = self._infer_class_unary_overload(
+                    "abs", value, operand_type
+                )
                 if overloaded is None:
                     invalid.append(operand_type)
                 else:
-                    result = result.join(overloaded, max_members=self.max_variant_members)
+                    result = result.join(
+                        overloaded, max_members=self.max_variant_members
+                    )
         if invalid:
             raise TypeFlowError(
                 f"abs(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
@@ -227,7 +240,9 @@ class AggregateBuiltins:
             raise TypeFlowError("round(...) expects 1 or 2 arguments")
         value = args[0]
         ndigits = args[1] if len(args) == 2 else None
-        if ndigits is not None and not self._type_set_assignable_to(ndigits.type_set, "int64"):
+        if ndigits is not None and not self._type_set_assignable_to(
+            ndigits.type_set, "int64"
+        ):
             raise TypeFlowError(
                 f"round(...) ndigits expects int64, got {ndigits.type_set.to_storage_type()}"
             )
@@ -241,7 +256,9 @@ class AggregateBuiltins:
             if not self._primitive_is_numeric(member):
                 invalid.append(member)
                 continue
-            result_type = self._round_result_type(member, has_ndigits=ndigits is not None)
+            result_type = self._round_result_type(
+                member, has_ndigits=ndigits is not None
+            )
             result = result.join(
                 AbstractValue.of_type(
                     result_type,
@@ -285,7 +302,11 @@ class AggregateBuiltins:
             return UNKNOWN_CONST
         result_key = parse_type(result_type)
         if result_key in _INTEGER_PRIMITIVES:
-            return rounded if self._const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
+            return (
+                rounded
+                if self._const_value_fits_type(rounded, result_key)
+                else UNKNOWN_CONST
+            )
         if result_key in _FLOAT_PRIMITIVES:
             return (
                 float(rounded)
@@ -294,20 +315,30 @@ class AggregateBuiltins:
             )
         return UNKNOWN_CONST
 
-    def _infer_min_max_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
-        candidates, key, default, is_single_iterable = self._min_max_call_parts(name, args)
+    def _infer_min_max_call(
+        self, name: str, args: list[AbstractValue]
+    ) -> AbstractValue:
+        candidates, key, default, is_single_iterable = self._min_max_call_parts(
+            name, args
+        )
         if not candidates:
             raise TypeFlowError(f"{name}(...) expects at least 1 argument")
         if default is not None and not is_single_iterable:
-            raise TypeFlowError(f"{name}(...) default is only valid for a single iterable argument")
+            raise TypeFlowError(
+                f"{name}(...) default is only valid for a single iterable argument"
+            )
         if is_single_iterable:
             iterable = candidates[0]
             entries = self._static_iterable_entries(iterable)
             if entries is not None:
                 if not entries:
                     if default is not None:
-                        return default.with_type_set(default.type_set, origin=f"{name} default")
-                    raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
+                        return default.with_type_set(
+                            default.type_set, origin=f"{name} default"
+                        )
+                    raise TypeFlowError(
+                        f"{name}(...) cannot accept a statically empty iterable"
+                    )
                 return self._static_min_max_value(name, entries, key=key, env=TypeEnv())
             prefix_entries = self._static_iterable_prefix_entries(iterable)
             if prefix_entries:
@@ -350,13 +381,19 @@ class AggregateBuiltins:
             length = self._static_iterable_len(iterable)
             if length == 0:
                 if default is not None:
-                    return default.with_type_set(default.type_set, origin=f"{name} default")
-                raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
+                    return default.with_type_set(
+                        default.type_set, origin=f"{name} default"
+                    )
+                raise TypeFlowError(
+                    f"{name}(...) cannot accept a statically empty iterable"
+                )
             item = self._iter_element_value_from_storage(iterable, f"{name} item")
             if item.type_set.is_top:
                 return AbstractValue.unknown(origin=name)
             if key is not None:
-                self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+                self._check_higher_order_callable_accepts_all(
+                    f"{name} key", key, [item], TypeEnv()
+                )
                 key_value = self._infer_invoke_with_values(
                     key,
                     [item],
@@ -374,7 +411,9 @@ class AggregateBuiltins:
                     max_members=self.max_variant_members,
                 )
             return result
-        return self._static_min_max_value(name, tuple(candidates), key=key, env=TypeEnv())
+        return self._static_min_max_value(
+            name, tuple(candidates), key=key, env=TypeEnv()
+        )
 
     def _min_max_call_parts(
         self,
@@ -386,16 +425,22 @@ class AggregateBuiltins:
         candidates = list(args)
         while candidates:
             marker_key = self._min_max_marker_value(candidates[-1], _MIN_MAX_KEY_MARKER)
-            marker_default = self._min_max_marker_value(candidates[-1], _MIN_MAX_DEFAULT_MARKER)
+            marker_default = self._min_max_marker_value(
+                candidates[-1], _MIN_MAX_DEFAULT_MARKER
+            )
             if marker_key is not None:
                 if key is not None:
-                    raise TypeFlowError(f"{name}(...) got multiple values for argument 'key'")
+                    raise TypeFlowError(
+                        f"{name}(...) got multiple values for argument 'key'"
+                    )
                 key = None if self._value_is_none(marker_key) else marker_key
                 candidates.pop()
                 continue
             if marker_default is not None:
                 if default is not None:
-                    raise TypeFlowError(f"{name}(...) got multiple values for argument 'default'")
+                    raise TypeFlowError(
+                        f"{name}(...) got multiple values for argument 'default'"
+                    )
                 default = marker_default
                 candidates.pop()
                 continue

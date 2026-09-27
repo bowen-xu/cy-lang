@@ -46,7 +46,11 @@ def apply_cy_typeflow_missing_return_type_bootstrap(
     decisions: list[CyTypeFlowReturnBootstrapDecision] = []
     wanted = set(function_names) if function_names is not None else None
     for label, function in _cy_typeflow_bootstrap_functions(module):
-        match_names = {label, getattr(function, "name", ""), getattr(function, "source_name", "") or ""}
+        match_names = {
+            label,
+            getattr(function, "name", ""),
+            getattr(function, "source_name", "") or "",
+        }
         if wanted is not None and not (wanted & match_names):
             continue
         existing_return_type = getattr(function, "return_type", None)
@@ -128,6 +132,7 @@ def apply_cy_typeflow_missing_return_type_bootstrap(
         )
     return CyTypeFlowReturnBootstrapResult(tuple(decisions))
 
+
 def _apply_cy_typeflow_local_variant_bootstrap(
     label: str,
     function: object,
@@ -136,8 +141,12 @@ def _apply_cy_typeflow_local_variant_bootstrap(
     local_candidates: tuple[object, ...] | None = None,
 ) -> tuple[CyTypeFlowReturnBootstrapDecision, ...]:
     decisions: list[CyTypeFlowReturnBootstrapDecision] = []
-    for index, decl in enumerate(local_candidates or _cy_typeflow_local_var_decls(function), start=1):
-        binding = _cy_typeflow_result_binding(typeflow_result, getattr(decl, "name", ""))
+    for index, decl in enumerate(
+        local_candidates or _cy_typeflow_local_var_decls(function), start=1
+    ):
+        binding = _cy_typeflow_result_binding(
+            typeflow_result, getattr(decl, "name", "")
+        )
         if binding is None:
             continue
         typeflow_type = getattr(binding, "storage_type", None)
@@ -146,7 +155,10 @@ def _apply_cy_typeflow_local_variant_bootstrap(
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
         decl.type_annotation = hir_type
         target = decl.redefined_target
-        if type(target).__name__ == "HirVarDecl" and getattr(target, "type_annotation", None) is None:
+        if (
+            type(target).__name__ == "HirVarDecl"
+            and getattr(target, "type_annotation", None) is None
+        ):
             target.type_annotation = cy_hir_type_from_typeflow_type(typeflow_type)
         decisions.append(
             CyTypeFlowReturnBootstrapDecision(
@@ -160,9 +172,11 @@ def _apply_cy_typeflow_local_variant_bootstrap(
         )
     return tuple(decisions)
 
+
 def cy_hir_type_from_typeflow_type(value: TypeKey | str) -> object:
     typ = parse_type(value)
     return _cy_hir_type_from_type_key(typ)
+
 
 def _cy_hir_type_from_type_key(typ: TypeKey) -> object:
     from cyc.hir.nodes import (
@@ -204,14 +218,22 @@ def _cy_hir_type_from_type_key(typ: TypeKey) -> object:
     if typ.kind == TypeKind.PRIMITIVE:
         kind = primitive_kinds.get(typ.name or "")
         if kind is None:
-            raise CyTypeFlowBridgeError(f"cannot convert unknown primitive TypeFlow type to Cy HIR: {typ}")
+            raise CyTypeFlowBridgeError(
+                f"cannot convert unknown primitive TypeFlow type to Cy HIR: {typ}"
+            )
         return HirPrimitiveType(kind=kind)
     if typ.kind == TypeKind.CLASS:
-        return _cy_hir_class_type_from_type_key(typ, HirGenericClassType, HirUnresolvedType)
+        return _cy_hir_class_type_from_type_key(
+            typ, HirGenericClassType, HirUnresolvedType
+        )
     if typ.kind == TypeKind.VARIANT:
-        return HirVariantType(members=[_cy_hir_type_from_type_key(arg) for arg in typ.args])
+        return HirVariantType(
+            members=[_cy_hir_type_from_type_key(arg) for arg in typ.args]
+        )
     if typ.kind == TypeKind.UNION_CONSTRAINT:
-        return HirUnionType(members=[_cy_hir_type_from_type_key(arg) for arg in typ.args])
+        return HirUnionType(
+            members=[_cy_hir_type_from_type_key(arg) for arg in typ.args]
+        )
     if typ.kind == TypeKind.REF:
         return HirRefType(inner=_single_inner(typ))
     if typ.kind == TypeKind.CREF:
@@ -230,32 +252,44 @@ def _cy_hir_type_from_type_key(typ: TypeKey) -> object:
         return HirSetType(inner=_single_inner(typ))
     if typ.kind == TypeKind.DICT:
         if len(typ.args) != 2:
-            raise CyTypeFlowBridgeError(f"dict TypeFlow type expects 2 arguments: {typ}")
+            raise CyTypeFlowBridgeError(
+                f"dict TypeFlow type expects 2 arguments: {typ}"
+            )
         return HirDictType(
             key=_cy_hir_type_from_type_key(typ.args[0]),
             value=_cy_hir_type_from_type_key(typ.args[1]),
         )
     if typ.kind == TypeKind.TUPLE:
-        return HirTupleType(elements=[_cy_hir_type_from_type_key(arg) for arg in typ.args])
+        return HirTupleType(
+            elements=[_cy_hir_type_from_type_key(arg) for arg in typ.args]
+        )
     if typ.kind == TypeKind.ARRAY:
         return HirArrayType(inner=_single_inner(typ), size=typ.name or "...")
     if typ.kind == TypeKind.TYPE_OBJECT:
         return HirTypeObjectType(inner=_single_inner(typ))
     if typ.kind == TypeKind.CALLABLE:
         if not typ.args:
-            raise CyTypeFlowBridgeError(f"callable TypeFlow type expects return type: {typ}")
+            raise CyTypeFlowBridgeError(
+                f"callable TypeFlow type expects return type: {typ}"
+            )
         return HirFuncType(
             params=[_cy_hir_type_from_type_key(arg) for arg in typ.args[:-1]],
             return_type=_cy_hir_type_from_type_key(typ.args[-1]),
         )
     raise CyTypeFlowBridgeError(f"cannot convert TypeFlow type to Cy HIR: {typ}")
 
+
 def _single_inner(typ: TypeKey) -> object:
     if len(typ.args) != 1:
-        raise CyTypeFlowBridgeError(f"{typ.kind.value} TypeFlow type expects 1 argument: {typ}")
+        raise CyTypeFlowBridgeError(
+            f"{typ.kind.value} TypeFlow type expects 1 argument: {typ}"
+        )
     return _cy_hir_type_from_type_key(typ.args[0])
 
-def _cy_hir_class_type_from_type_key(typ: TypeKey, generic_class_type, unresolved_type) -> object:
+
+def _cy_hir_class_type_from_type_key(
+    typ: TypeKey, generic_class_type, unresolved_type
+) -> object:
     name = typ.name or ""
     if not name:
         raise CyTypeFlowBridgeError(f"class TypeFlow type is missing a name: {typ}")

@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def validate(summary: dict[str, Any]) -> str | None:
     if not isinstance(summary.get("passed"), bool):
         return "external_lifecycle summary JSON is missing boolean field: passed"

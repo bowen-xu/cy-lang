@@ -55,10 +55,7 @@ class _TypeFlowIncrementalSessionPart01:
 
     @property
     def module_revisions(self) -> dict[str, int]:
-        return {
-            name: self._revisions.get(name, 0)
-            for name in sorted(self._modules)
-        }
+        return {name: self._revisions.get(name, 0) for name in sorted(self._modules)}
 
     def update_module(self, module: ModuleDef) -> None:
         """Add or replace a module and mark dependent summaries dirty."""
@@ -123,7 +120,10 @@ class _TypeFlowIncrementalSessionPart01:
         if policy is not _UNSET_OPTION and policy != self._policy:
             self._policy = policy
             changed = True
-        if max_summary_iterations is not None and max_summary_iterations != self._max_summary_iterations:
+        if (
+            max_summary_iterations is not None
+            and max_summary_iterations != self._max_summary_iterations
+        ):
             self._max_summary_iterations = max_summary_iterations
             changed = True
         if not changed:
@@ -139,7 +139,9 @@ class _TypeFlowIncrementalSessionPart01:
             return
         self._revisions[module_name] = self._revisions.get(module_name, 0) + 1
         self._summary_cache.pop(module_name, None)
-        self._replace_reverse_import_edges(module_name, self._module_dependencies(old), ())
+        self._replace_reverse_import_edges(
+            module_name, self._module_dependencies(old), ()
+        )
         self.mark_dirty(module_name)
 
     def mark_dirty(self, module_name: str) -> None:
@@ -167,7 +169,9 @@ class _TypeFlowIncrementalSessionPart01:
         if self._cached_summary_valid(module_name, cached):
             return cached
         engine = self._new_engine(seed_modules=self._reachable_revisions(module_name))
-        entry = self._cache_module_summary(module_name, self._module_summary_from_engine(engine, module_name))
+        entry = self._cache_module_summary(
+            module_name, self._module_summary_from_engine(engine, module_name)
+        )
         return entry
 
     def analyze_module(
@@ -194,14 +198,20 @@ class _TypeFlowIncrementalSessionPart01:
                 cached = self._summary_cache.get(name)
                 engine_signature = self._module_summary_signature(engine_summary)
                 cached_signature = self._cached_summary_signature(cached)
-                if cached is None or name in recomputed_set or engine_signature != cached_signature:
+                if (
+                    cached is None
+                    or name in recomputed_set
+                    or engine_signature != cached_signature
+                ):
                     self._cache_module_summary(name, engine_summary)
                 elif not self._cached_summary_valid(name, cached):
                     self._summary_cache[name] = IncrementalModuleSummary(
                         module_name=name,
                         summary=cached.summary,
                         revisions=self._reachable_revisions(name),
-                        dependency_signatures=self._reachable_dependency_signatures(name),
+                        dependency_signatures=self._reachable_dependency_signatures(
+                            name
+                        ),
                         definitions_revision=self._definitions_revision,
                         options_revision=self._options_revision,
                     )
@@ -210,7 +220,8 @@ class _TypeFlowIncrementalSessionPart01:
             sorted(
                 name
                 for name in reachable
-                if name not in recomputed_tuple and name in self._summary_cache
+                if name not in recomputed_tuple
+                and name in self._summary_cache
                 and self._cached_summary_valid(name, self._summary_cache.get(name))
             )
         )
@@ -238,7 +249,9 @@ class _TypeFlowIncrementalSessionPart01:
                 engine.seed_module_summary(cached.summary)
         return engine
 
-    def _cached_summary_valid(self, module_name: str, cached: IncrementalModuleSummary | None) -> bool:
+    def _cached_summary_valid(
+        self, module_name: str, cached: IncrementalModuleSummary | None
+    ) -> bool:
         if cached is None:
             return False
         if module_name in self._dirty_modules:
@@ -249,9 +262,13 @@ class _TypeFlowIncrementalSessionPart01:
             return False
         if cached.options_revision != self._options_revision:
             return False
-        return cached.dependency_signatures == self._reachable_dependency_signatures(module_name)
+        return cached.dependency_signatures == self._reachable_dependency_signatures(
+            module_name
+        )
 
-    def _refresh_reachable_summaries(self, module_name: str, *, recomputed: list[str]) -> None:
+    def _refresh_reachable_summaries(
+        self, module_name: str, *, recomputed: list[str]
+    ) -> None:
         """Refresh dirty/stale summaries in dependency order.
 
         A changed dependency only forces an importer recompute when its exported
@@ -266,7 +283,9 @@ class _TypeFlowIncrementalSessionPart01:
             stale = [
                 name
                 for name in order
-                if name in reachable and name in self._modules and not self._cached_summary_valid(name, self._summary_cache.get(name))
+                if name in reachable
+                and name in self._modules
+                and not self._cached_summary_valid(name, self._summary_cache.get(name))
             ]
             if not stale:
                 return
@@ -278,7 +297,9 @@ class _TypeFlowIncrementalSessionPart01:
                         module_name=name,
                         summary=cached.summary,
                         revisions=self._reachable_revisions(name),
-                        dependency_signatures=self._reachable_dependency_signatures(name),
+                        dependency_signatures=self._reachable_dependency_signatures(
+                            name
+                        ),
                         definitions_revision=self._definitions_revision,
                         options_revision=self._options_revision,
                     )
@@ -291,7 +312,11 @@ class _TypeFlowIncrementalSessionPart01:
                 previous_signature = self._cached_summary_signature(cached)
                 entry = self._cache_module_summary(
                     name,
-                    self._module_summary_from_engine(engine, name, previous=cached.summary if cached is not None else None),
+                    self._module_summary_from_engine(
+                        engine,
+                        name,
+                        previous=cached.summary if cached is not None else None,
+                    ),
                 )
                 if self._module_summary_signature(entry.summary) != previous_signature:
                     changed = True
@@ -312,9 +337,13 @@ class _TypeFlowIncrementalSessionPart01:
             return False
         if cached.options_revision != self._options_revision:
             return False
-        return cached.dependency_signatures == self._reachable_dependency_signatures(module_name)
+        return cached.dependency_signatures == self._reachable_dependency_signatures(
+            module_name
+        )
 
-    def _cache_module_summary(self, module_name: str, summary: ModuleSummary) -> IncrementalModuleSummary:
+    def _cache_module_summary(
+        self, module_name: str, summary: ModuleSummary
+    ) -> IncrementalModuleSummary:
         entry = IncrementalModuleSummary(
             module_name=module_name,
             summary=summary,

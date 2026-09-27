@@ -17,6 +17,7 @@ from typeflow.types import (
 __all__: list[str] = []
 _BUILTIN_METHOD_UNHANDLED = object()
 
+
 class _BuiltinSequenceMethodPhase:
     """处理无需进入集合与字典分派的早期内建方法。"""
 
@@ -33,20 +34,35 @@ class _BuiltinSequenceMethodPhase:
             result = AbstractValue.bottom()
             handled = False
             for typ in receiver.type_set.members:
-                if typ.kind not in {TypeKind.LIST, TypeKind.ILIST, TypeKind.DICT, TypeKind.SET}:
+                if typ.kind not in {
+                    TypeKind.LIST,
+                    TypeKind.ILIST,
+                    TypeKind.DICT,
+                    TypeKind.SET,
+                }:
                     return None
                 handled = True
                 result_type = self._container_copy_result_type(receiver, typ)
                 result_kind = TypeKind.LIST if typ.kind == TypeKind.ILIST else typ.kind
-                object_ids = (self._container_site_id(call_expr, result_kind.value),) if call_expr is not None else ()
+                object_ids = (
+                    (self._container_site_id(call_expr, result_kind.value),)
+                    if call_expr is not None
+                    else ()
+                )
                 const_value = UNKNOWN_CONST
                 if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
                     entries = self._static_list_entries(receiver)
-                    prefix = self._static_list_prefix_entries(receiver) if typ.kind == TypeKind.LIST else None
+                    prefix = (
+                        self._static_list_prefix_entries(receiver)
+                        if typ.kind == TypeKind.LIST
+                        else None
+                    )
                     if entries is not None:
                         const_value = entries
                     elif prefix is not None:
-                        const_value = self._list_prefix_const_preserving_tail(receiver, prefix)
+                        const_value = self._list_prefix_const_preserving_tail(
+                            receiver, prefix
+                        )
                 elif typ.kind == TypeKind.DICT:
                     entries = self._static_dict_entries(receiver)
                     if entries is not None:
@@ -118,24 +134,36 @@ class _BuiltinSequenceMethodPhase:
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.LIST or not typ.args:
                     return None
-                element_type = self._single_container_element_storage(receiver, TypeKind.LIST) or str(typ.args[0])
+                element_type = self._single_container_element_storage(
+                    receiver, TypeKind.LIST
+                ) or str(typ.args[0])
                 if name == "append":
                     if len(args) != 1:
                         raise TypeFlowError("list.append expects 1 argument")
                     if not self._value_assignable_to_storage(args[0], element_type):
-                        raise TypeFlowError(f"list.append cannot accept {args[0].type_set.to_storage_type()} for list element type {typ.args[0]}")
+                        raise TypeFlowError(
+                            f"list.append cannot accept {args[0].type_set.to_storage_type()} for list element type {typ.args[0]}"
+                        )
                 elif name == "extend":
                     if len(args) != 1:
                         raise TypeFlowError("list.extend expects 1 argument")
-                    if not self._iterable_value_assignable_to_storage(args[0], element_type):
+                    if not self._iterable_value_assignable_to_storage(
+                        args[0], element_type
+                    ):
                         element_set = self._iter_element_type_set(args[0])
-                        element_storage = self._iter_element_storage_type(args[0], element_set)
-                        raise TypeFlowError(f"list.extend cannot accept element type {element_storage} for list element type {typ.args[0]}")
+                        element_storage = self._iter_element_storage_type(
+                            args[0], element_set
+                        )
+                        raise TypeFlowError(
+                            f"list.extend cannot accept element type {element_storage} for list element type {typ.args[0]}"
+                        )
                 elif name == "insert":
                     if len(args) != 2:
                         raise TypeFlowError("list.insert expects 2 arguments")
                     self._check_int_index(args[0], "list.insert")
                     if not self._value_assignable_to_storage(args[1], element_type):
-                        raise TypeFlowError(f"list.insert cannot accept {args[1].type_set.to_storage_type()} for list element type {typ.args[0]}")
+                        raise TypeFlowError(
+                            f"list.insert cannot accept {args[1].type_set.to_storage_type()} for list element type {typ.args[0]}"
+                        )
             return AbstractValue.of_type("NoneType", origin=f"list.{name}")
         return _BUILTIN_METHOD_UNHANDLED

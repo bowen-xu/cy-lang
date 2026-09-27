@@ -4,7 +4,6 @@ from __future__ import annotations
 
 __all__ = ["GenericExpectedTypes"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -13,6 +12,7 @@ from typeflow.domain import (
     literal_type,
 )
 from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     FunctionDef,
     FunctionParam,
@@ -75,7 +75,9 @@ class GenericExpectedTypes:
             if param is None:
                 return None
             supplied.add(name)
-            keyword_expected[name] = self._function_param_expected_annotation(function, param)
+            keyword_expected[name] = self._function_param_expected_annotation(
+                function, param
+            )
         for param in params:
             if param.name not in supplied and param.default is None:
                 return None
@@ -114,13 +116,21 @@ class GenericExpectedTypes:
         if function.module is not None:
             self.current_module = function.module
         try:
-            if not self._annotation_contains_generic(function.return_annotation, type_params):
+            if not self._annotation_contains_generic(
+                function.return_annotation, type_params
+            ):
                 return
             pattern = self._resolve_import_alias_type(
-                self.type_resolver.resolve(function.return_annotation, module=self.current_module)
+                self.type_resolver.resolve(
+                    function.return_annotation, module=self.current_module
+                )
             )
-            expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
-            self._bind_generic_annotation(pattern, expected_members, type_params, bindings)
+            expected_members = TypeSet.from_iterable(
+                self._annotation_members(expected_return)
+            )
+            self._bind_generic_annotation(
+                pattern, expected_members, type_params, bindings
+            )
         except (TypeFlowError, ValueError):
             return
         finally:
@@ -166,7 +176,9 @@ class GenericExpectedTypes:
         type_params: set[str],
         bindings: dict[str, TypeSet],
     ) -> None:
-        param_annotation = self._effective_param_annotation(param, AbstractValue.unknown())
+        param_annotation = self._effective_param_annotation(
+            param, AbstractValue.unknown()
+        )
         if param_annotation is None:
             return
         try:
@@ -178,7 +190,9 @@ class GenericExpectedTypes:
             pattern = self._resolve_import_alias_type(
                 self.type_resolver.resolve(param_annotation, module=self.current_module)
             )
-            self._bind_generic_annotation(pattern, value.type_set, type_params, bindings)
+            self._bind_generic_annotation(
+                pattern, value.type_set, type_params, bindings
+            )
         except (TypeFlowError, ValueError):
             return
 
@@ -186,7 +200,9 @@ class GenericExpectedTypes:
         self, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         if isinstance(expr, BoolLiteral):
-            return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
+            return AbstractValue.of_type(
+                "bool", const_value=expr.value, origin=str(expr)
+            )
         if isinstance(expr, Literal):
             return AbstractValue.of_type(
                 literal_type(expr.value), const_value=expr.value, origin=str(expr)
@@ -196,7 +212,9 @@ class GenericExpectedTypes:
             self._check_type_visible(parse_type(resolved))
             resolved = self._closed_type_literal_name(resolved)
             return AbstractValue.of_type(
-                f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}"
+                f"type[{resolved}]",
+                const_value=resolved,
+                origin=f"type literal {resolved}",
             )
         if isinstance(expr, TypeOf):
             value = self._static_expected_binding_value_for_expr(expr.expr, env)
@@ -232,7 +250,12 @@ class GenericExpectedTypes:
                 return None
         if isinstance(expr, Name):
             binding = env.lookup(expr.name)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                binding is None
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 return None
             return binding.value
         if isinstance(expr, FieldAccess):
@@ -271,8 +294,11 @@ class GenericExpectedTypes:
                 return None
         if isinstance(expr, UnaryOp):
             operand = self._static_expected_binding_value_for_expr(expr.operand, env)
-            if operand is None or self._static_expected_binding_value_has_operator_overload_risk(
-                operand
+            if (
+                operand is None
+                or self._static_expected_binding_value_has_operator_overload_risk(
+                    operand
+                )
             ):
                 return None
             try:
@@ -280,18 +306,28 @@ class GenericExpectedTypes:
             except TypeFlowError:
                 return None
         if isinstance(expr, ConditionalExpr):
-            condition = self._static_expected_binding_value_for_expr(expr.condition, env)
+            condition = self._static_expected_binding_value_for_expr(
+                expr.condition, env
+            )
             if not self._static_expected_binding_is_bool_value(condition):
                 return None
             if condition.const_value is True:
                 true_env, _ = self._refine_condition(expr.condition, env)
-                return self._static_expected_binding_value_for_expr(expr.true_expr, true_env)
+                return self._static_expected_binding_value_for_expr(
+                    expr.true_expr, true_env
+                )
             if condition.const_value is False:
                 _, false_env = self._refine_condition(expr.condition, env)
-                return self._static_expected_binding_value_for_expr(expr.false_expr, false_env)
+                return self._static_expected_binding_value_for_expr(
+                    expr.false_expr, false_env
+                )
             true_env, false_env = self._refine_condition(expr.condition, env)
-            true_value = self._static_expected_binding_value_for_expr(expr.true_expr, true_env)
-            false_value = self._static_expected_binding_value_for_expr(expr.false_expr, false_env)
+            true_value = self._static_expected_binding_value_for_expr(
+                expr.true_expr, true_env
+            )
+            false_value = self._static_expected_binding_value_for_expr(
+                expr.false_expr, false_env
+            )
             if true_value is None or false_value is None:
                 return None
             return true_value.join(false_value, max_members=self.max_variant_members)
@@ -364,7 +400,9 @@ class GenericExpectedTypes:
                     return None
             return AbstractValue.of_type(
                 "slice",
-                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
+                const_value=expr
+                if self._slice_has_constant_bounds(expr)
+                else UNKNOWN_CONST,
                 origin="slice",
             )
         if isinstance(expr, VariantCons):
@@ -394,7 +432,9 @@ class GenericExpectedTypes:
             for candidate in self._binop_candidate_types(member)
         )
 
-    def _static_expected_binding_is_bool_value(self, value: AbstractValue | None) -> bool:
+    def _static_expected_binding_is_bool_value(
+        self, value: AbstractValue | None
+    ) -> bool:
         if value is None or value.type_set != TypeSet.of(parse_type("bool")):
             return False
         return value.const_value is UNKNOWN_CONST or isinstance(value.const_value, bool)
@@ -413,26 +453,42 @@ class GenericExpectedTypes:
                 )
             if left.const_value is True:
                 right = self._static_expected_binding_value_for_expr(expr.right, env)
-                return right if self._static_expected_binding_is_bool_value(right) else None
+                return (
+                    right
+                    if self._static_expected_binding_is_bool_value(right)
+                    else None
+                )
             right = self._static_expected_binding_value_for_expr(expr.right, env)
             if not self._static_expected_binding_is_bool_value(right):
                 return None
             const_value = (
-                False if right is not None and right.const_value is False else UNKNOWN_CONST
+                False
+                if right is not None and right.const_value is False
+                else UNKNOWN_CONST
             )
             return AbstractValue.of_type(
                 "bool", const_value=const_value, origin="static expected and"
             )
         if expr.op == "or":
             if left.const_value is True:
-                return AbstractValue.of_type("bool", const_value=True, origin="static expected or")
+                return AbstractValue.of_type(
+                    "bool", const_value=True, origin="static expected or"
+                )
             if left.const_value is False:
                 right = self._static_expected_binding_value_for_expr(expr.right, env)
-                return right if self._static_expected_binding_is_bool_value(right) else None
+                return (
+                    right
+                    if self._static_expected_binding_is_bool_value(right)
+                    else None
+                )
             right = self._static_expected_binding_value_for_expr(expr.right, env)
             if not self._static_expected_binding_is_bool_value(right):
                 return None
-            const_value = True if right is not None and right.const_value is True else UNKNOWN_CONST
+            const_value = (
+                True
+                if right is not None and right.const_value is True
+                else UNKNOWN_CONST
+            )
             return AbstractValue.of_type(
                 "bool", const_value=const_value, origin="static expected or"
             )

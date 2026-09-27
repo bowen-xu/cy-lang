@@ -6,7 +6,6 @@ __all__ = ["ValueCoercion"]
 
 from dataclasses import replace
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -16,6 +15,7 @@ from typeflow.engine_constants import (
     _FLOAT_PRIMITIVES,
     _INTEGER_PRIMITIVES,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -34,7 +34,10 @@ class ValueCoercion:
         if len(expected_members) != 1:
             return None
         expected_type = expected_members[0]
-        if expected_type.kind not in {TypeKind.LIST, TypeKind.ILIST} or not expected_type.args:
+        if (
+            expected_type.kind not in {TypeKind.LIST, TypeKind.ILIST}
+            or not expected_type.args
+        ):
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
@@ -61,8 +64,14 @@ class ValueCoercion:
         )
         return replace(coerced, const_value=actual.const_value)
 
-    def _ref_type_storage_upcastable(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
-        if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
+    def _ref_type_storage_upcastable(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool:
+        if (
+            actual_type.kind != expected_type.kind
+            or not actual_type.args
+            or not expected_type.args
+        ):
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
@@ -87,7 +96,9 @@ class ValueCoercion:
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
-        if any(member.kind != TypeKind.TYPE_OBJECT for member in actual.type_set.members):
+        if any(
+            member.kind != TypeKind.TYPE_OBJECT for member in actual.type_set.members
+        ):
             return None
         if not self._type_set_assignable_to(actual.type_set, expected):
             return None
@@ -130,7 +141,9 @@ class ValueCoercion:
             if not any(
                 expected.kind == TypeKind.TYPE_OBJECT
                 and expected.args
-                and self._type_object_targets_share_class_identity(actual_target, expected.args[0])
+                and self._type_object_targets_share_class_identity(
+                    actual_target, expected.args[0]
+                )
                 for expected in expected_members
             ):
                 return False
@@ -139,18 +152,24 @@ class ValueCoercion:
     def _type_object_targets_share_class_identity(
         self, actual_target: TypeKey, expected_target: TypeKey
     ) -> bool:
-        if actual_target.kind != TypeKind.CLASS or expected_target.kind != TypeKind.CLASS:
+        if (
+            actual_target.kind != TypeKind.CLASS
+            or expected_target.kind != TypeKind.CLASS
+        ):
             return False
-        return self._lookup_class_by_name(str(actual_target)) is self._lookup_class_by_name(
-            str(expected_target)
-        )
+        return self._lookup_class_by_name(
+            str(actual_target)
+        ) is self._lookup_class_by_name(str(expected_target))
 
-    def _callable_value_assignable_to_expected(self, actual: AbstractValue, expected: str) -> bool:
+    def _callable_value_assignable_to_expected(
+        self, actual: AbstractValue, expected: str
+    ) -> bool:
         if not actual.callable_ids:
             return False
         expected_members = self._annotation_members(expected)
         if not expected_members or any(
-            member.kind != TypeKind.CALLABLE or not member.args for member in expected_members
+            member.kind != TypeKind.CALLABLE or not member.args
+            for member in expected_members
         ):
             return False
         for callable_id in actual.callable_ids:
@@ -161,7 +180,9 @@ class ValueCoercion:
                 return False
         return True
 
-    def _callable_id_assignable_to_type(self, callable_id: str, expected_type: TypeKey) -> bool:
+    def _callable_id_assignable_to_type(
+        self, callable_id: str, expected_type: TypeKey
+    ) -> bool:
         function_info = self._lambda_defs.get(callable_id)
         if (
             function_info is None
@@ -175,7 +196,8 @@ class ValueCoercion:
         if len(function.params) != len(param_types):
             return False
         args = [
-            self._abstract_value_for_callable_param_type(param_type) for param_type in param_types
+            self._abstract_value_for_callable_param_type(param_type)
+            for param_type in param_types
         ]
         try:
             result = self._infer_callable_candidate(
@@ -190,14 +212,18 @@ class ValueCoercion:
             return False
         return self._type_set_assignable_to(result.type_set, str(return_type))
 
-    def _abstract_value_for_callable_param_type(self, param_type: TypeKey) -> AbstractValue:
+    def _abstract_value_for_callable_param_type(
+        self, param_type: TypeKey
+    ) -> AbstractValue:
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(param_type)),
             storage_type=str(param_type),
             origin=f"callable param {param_type}",
         )
 
-    def _owned_value_assignable_to_ref(self, expected: str, actual: AbstractValue) -> bool:
+    def _owned_value_assignable_to_ref(
+        self, expected: str, actual: AbstractValue
+    ) -> bool:
         expected_members = self._annotation_members(expected)
         if len(expected_members) != 1:
             return False
@@ -222,20 +248,28 @@ class ValueCoercion:
         if len(expected_members) != 1 or actual.const_value is UNKNOWN_CONST:
             return None
         expected = expected_members[0]
-        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
+        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(
+            expected
+        ):
             return None
         if (
             expected in _INTEGER_PRIMITIVES
             and actual.type_set.is_singleton
             and actual.type_set.singleton == parse_type("int64")
         ):
-            if not isinstance(actual.const_value, int) or isinstance(actual.const_value, bool):
+            if not isinstance(actual.const_value, int) or isinstance(
+                actual.const_value, bool
+            ):
                 return None
             if not self._integer_literal_fits_primitive(actual.const_value, expected):
-                raise TypeFlowError(f"integer literal {actual.const_value} does not fit {expected}")
+                raise TypeFlowError(
+                    f"integer literal {actual.const_value} does not fit {expected}"
+                )
             return replace(
                 AbstractValue.of_type(
-                    expected, const_value=actual.const_value, origin=f"declared storage {expected}"
+                    expected,
+                    const_value=actual.const_value,
+                    origin=f"declared storage {expected}",
                 ),
                 object_ids=actual.object_ids,
                 contained_object_ids=actual.contained_object_ids,
@@ -254,7 +288,9 @@ class ValueCoercion:
                 return None
             return replace(
                 AbstractValue.of_type(
-                    expected, const_value=actual.const_value, origin=f"declared storage {expected}"
+                    expected,
+                    const_value=actual.const_value,
+                    origin=f"declared storage {expected}",
                 ),
                 object_ids=actual.object_ids,
                 contained_object_ids=actual.contained_object_ids,
@@ -274,7 +310,9 @@ class ValueCoercion:
         if len(expected_members) != 1:
             return None
         expected = expected_members[0]
-        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
+        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(
+            expected
+        ):
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
@@ -283,7 +321,9 @@ class ValueCoercion:
             for member in actual.type_set.members
         ):
             return None
-        literal = self._coerce_numeric_literal_to_declared_primitive(expected_members, actual)
+        literal = self._coerce_numeric_literal_to_declared_primitive(
+            expected_members, actual
+        )
         if literal is not None:
             return literal
         const_value = UNKNOWN_CONST
@@ -310,10 +350,16 @@ class ValueCoercion:
             callable_ids=actual.callable_ids,
         )
 
-    def _empty_container_assignable_to(self, actual: AbstractValue, expected: str) -> bool:
+    def _empty_container_assignable_to(
+        self, actual: AbstractValue, expected: str
+    ) -> bool:
         if actual.const_value != ():
             return False
-        if actual.type_set.is_top or actual.type_set.is_bottom or len(actual.type_set.members) != 1:
+        if (
+            actual.type_set.is_top
+            or actual.type_set.is_bottom
+            or len(actual.type_set.members) != 1
+        ):
             return False
         actual_type = next(iter(actual.type_set.members))
         if actual_type.kind not in {TypeKind.LIST, TypeKind.SET, TypeKind.DICT}:
@@ -370,7 +416,9 @@ class ValueCoercion:
             for right_type in right.members
         )
 
-    def _type_equivalent_for_overlap(self, left_type: TypeKey, right_type: TypeKey) -> bool:
+    def _type_equivalent_for_overlap(
+        self, left_type: TypeKey, right_type: TypeKey
+    ) -> bool:
         if left_type == right_type:
             return True
         if self._types_have_equivalent_class_identity(left_type, right_type):

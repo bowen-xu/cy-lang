@@ -9,7 +9,6 @@ from dataclasses import replace
 from typeflow._engine_helpers import (
     _target_label,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     DELETED_CONST,
     UNKNOWN_CONST,
@@ -18,6 +17,7 @@ from typeflow.domain import (
     TypeSet,
     literal_type,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.lvalue_analysis import lvalue_expression_root_name
 from typeflow.model import (
     Del,
@@ -40,9 +40,15 @@ class LvalueCleanup:
     """处理删除、escape、for binding 和 lvalue 生命周期事实。"""
 
     def _assign_value_field(
-        self, receiver_value: AbstractValue, field_name: str, value: AbstractValue, env: TypeEnv
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        value: AbstractValue,
+        env: TypeEnv,
     ) -> TypeEnv:
-        storage_type = self._field_assignment_storage_type(receiver_value, field_name, value)
+        storage_type = self._field_assignment_storage_type(
+            receiver_value, field_name, value
+        )
         self._check_assignable(storage_type, value)
         stored = AbstractValue.from_type_set(
             value.type_set,
@@ -71,7 +77,9 @@ class LvalueCleanup:
         receiver = self._lvalue_owner_value_from_target(owner, env)
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
-        self._check_index_assignable(receiver, index, value, allow_tuple_index_assignment=True)
+        self._check_index_assignable(
+            receiver, index, value, allow_tuple_index_assignment=True
+        )
         updated_receiver = self._indexed_receiver_value_after_assignment(
             receiver, index, value, env
         )
@@ -141,7 +149,9 @@ class LvalueCleanup:
                     const_value=owner[2],
                     origin="summary lvalue owner index",
                 )
-                return self._assign_value_index_lvalue_target(owner[1], index, value, env)
+                return self._assign_value_index_lvalue_target(
+                    owner[1], index, value, env
+                )
         raise TypeFlowError("reference target is not statically known")
 
     def _assign_value_field_path(
@@ -164,9 +174,13 @@ class LvalueCleanup:
         if isinstance(stmt.target, Name):
             binding = env.lookup(stmt.target.name)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{stmt.target.name}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"name '{stmt.target.name}' is not definitely initialized"
+                )
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {stmt.target.name} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {stmt.target.name} has already been deleted"
+                )
             self._check_deletable_ref(binding.value)
             return env.mark_deleted(stmt.target.name)
         if isinstance(stmt.target, (FieldAccess, IndexAccess)):
@@ -186,7 +200,9 @@ class LvalueCleanup:
         deleted = self._deleted_slot_value(value)
         if isinstance(target, FieldAccess):
             receiver_value = self.infer_expr(target.receiver, env)
-            return self._assign_value_field(receiver_value, target.field_name, deleted, env)
+            return self._assign_value_field(
+                receiver_value, target.field_name, deleted, env
+            )
         if isinstance(target, IndexAccess):
             receiver_value = self.infer_expr(target.receiver, env)
             index_value = self.infer_expr(target.index, env)
@@ -213,7 +229,10 @@ class LvalueCleanup:
             return
         invalid: list[TypeKey] = []
         for member in value.type_set.members:
-            if allow_owned_class_or_array and member.kind in {TypeKind.CLASS, TypeKind.ARRAY}:
+            if allow_owned_class_or_array and member.kind in {
+                TypeKind.CLASS,
+                TypeKind.ARRAY,
+            }:
                 continue
             if member.kind != TypeKind.REF or not member.args:
                 invalid.append(member)
@@ -231,7 +250,9 @@ class LvalueCleanup:
         _, current = self._escape_with_value(stmt, env)
         return current
 
-    def _escape_with_value(self, stmt: Escape, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _escape_with_value(
+        self, stmt: Escape, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         value, current = self._infer_expr_for_statement(stmt.value, env)
         if isinstance(stmt.value, Name):
             self._record_param_escape(stmt.value.name)
@@ -254,29 +275,41 @@ class LvalueCleanup:
         if not isinstance(stmt.target, tuple):
             current = self._assign_value_to_target(
                 stmt.target,
-                self._iter_element_value(iterable, origin=f"for {_target_label(stmt.target)}"),
+                self._iter_element_value(
+                    iterable, origin=f"for {_target_label(stmt.target)}"
+                ),
                 env,
             )
-            return self._advance_static_iterator_expr_by_one(stmt.iterable, iterable, current)
+            return self._advance_static_iterator_expr_by_one(
+                stmt.iterable, iterable, current
+            )
         targets = stmt.target
         target_values = self._iter_tuple_target_values(iterable, len(targets))
         if target_values is not None:
             current = env
             for target, target_value in zip(targets, target_values, strict=True):
                 current = self._assign_value_to_target(target, target_value, current)
-            return self._advance_static_iterator_expr_by_one(stmt.iterable, iterable, current)
+            return self._advance_static_iterator_expr_by_one(
+                stmt.iterable, iterable, current
+            )
         element_value = self._iter_element_value(iterable, origin="for tuple target")
         element_values = self._tuple_target_element_values(element_value, len(targets))
         current = env
         for target, target_value in zip(targets, element_values, strict=True):
             current = self._assign_value_to_target(
                 target,
-                target_value.with_type_set(target_value.type_set, origin=f"for {target}"),
+                target_value.with_type_set(
+                    target_value.type_set, origin=f"for {target}"
+                ),
                 current,
             )
-        return self._advance_static_iterator_expr_by_one(stmt.iterable, iterable, current)
+        return self._advance_static_iterator_expr_by_one(
+            stmt.iterable, iterable, current
+        )
 
-    def _iter_element_value(self, iterable: AbstractValue, *, origin: str) -> AbstractValue:
+    def _iter_element_value(
+        self, iterable: AbstractValue, *, origin: str
+    ) -> AbstractValue:
         entries = self._static_iterable_entries(iterable)
         if entries:
             result = AbstractValue.bottom()
@@ -293,7 +326,9 @@ class LvalueCleanup:
             origin=origin,
         )
 
-    def _iter_element_local_ref_targets(self, iterable: AbstractValue) -> frozenset[str]:
+    def _iter_element_local_ref_targets(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]:
         if not iterable.local_ref_targets:
             return frozenset()
         for typ in iterable.type_set.members:
@@ -309,7 +344,9 @@ class LvalueCleanup:
                 return iterable.local_ref_targets
         return frozenset()
 
-    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]:
+    def _iter_element_contained_object_ids(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]:
         if not iterable.contained_object_ids:
             return frozenset()
         for typ in iterable.type_set.members:
@@ -377,7 +414,8 @@ class LvalueCleanup:
             element_value.type_set, arity, context=context
         )
         values = [
-            AbstractValue.from_type_set(element_set, origin=context) for element_set in element_sets
+            AbstractValue.from_type_set(element_set, origin=context)
+            for element_set in element_sets
         ]
         values = list(self._distribute_tuple_local_ref_targets(element_value, values))
         return self._distribute_tuple_contained_object_ids(element_value, values)

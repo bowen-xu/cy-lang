@@ -14,7 +14,6 @@ from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_functio
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.cleanup_owning_nested_helper_field_alias_path.write_text(
         textwrap.dedent(

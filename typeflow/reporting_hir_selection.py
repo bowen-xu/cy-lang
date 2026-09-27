@@ -35,6 +35,7 @@ def semantic_hir_report_modules(module: object) -> tuple[object, ...]:
     report_modules = typed_module.module_metadata.typeflow_report_modules
     return report_modules or (module,)
 
+
 def semantic_hir_module_functions(
     module: object,
     *,
@@ -52,7 +53,11 @@ def semantic_hir_module_functions(
         typed_decl = cast(HIRFunctionContract, decl)
         function_name = typed_decl.source_name or typed_decl.name
         actual_name = typed_decl.name or function_name
-        if wanted is not None and function_name not in wanted and actual_name not in wanted:
+        if (
+            wanted is not None
+            and function_name not in wanted
+            and actual_name not in wanted
+        ):
             continue
         matched.add(function_name)
         matched.add(actual_name)
@@ -64,6 +69,7 @@ def semantic_hir_module_functions(
                 f"semantic HIR module {module_name} is missing function(s): {', '.join(missing)}"
             )
     return found
+
 
 def semantic_hir_report_functions(
     module: object,
@@ -86,7 +92,12 @@ def semantic_hir_report_functions(
             function_name = typed_decl.source_name or typed_decl.name
             actual_name = typed_decl.name or function_name
             label = f"{module_name}.{function_name}"
-            match_names = {function_name, actual_name, label, f"{module_name}.{actual_name}"}
+            match_names = {
+                function_name,
+                actual_name,
+                label,
+                f"{module_name}.{actual_name}",
+            }
             if wanted is None and not _is_default_semantic_hir_report_function(
                 function_name, actual_name, decl
             ):
@@ -102,6 +113,7 @@ def semantic_hir_report_functions(
                 f"semantic HIR report modules are missing function(s): {', '.join(missing)}"
             )
     return found
+
 
 def _is_default_semantic_hir_report_function(
     function_name: str, actual_name: str, function: object
@@ -122,6 +134,7 @@ def _is_default_semantic_hir_report_function(
         for stmt in semantic_hir_return_statements(body)
     )
 
+
 def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object, ...]:
     """递归提取语义 HIR 控制流中的返回语句。"""
     returns: list[object] = []
@@ -136,11 +149,15 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
                 returns.extend(semantic_hir_return_statements(body))
             returns.extend(semantic_hir_return_statements(typed_stmt.else_body or ()))
         elif kind in {"HirWhile", "HirFor"}:
-            returns.extend(semantic_hir_return_statements(cast(HIRLoopContract, stmt).body))
+            returns.extend(
+                semantic_hir_return_statements(cast(HIRLoopContract, stmt).body)
+            )
         elif kind == "HirMatch":
             for case in cast(HIRMatchContract, stmt).cases:
                 returns.extend(
-                    semantic_hir_return_statements(cast(HIRMatchCaseContract, case).body)
+                    semantic_hir_return_statements(
+                        cast(HIRMatchCaseContract, case).body
+                    )
                 )
         elif kind == "HirTry":
             typed_stmt = cast(HIRTryContract, stmt)
@@ -150,7 +167,10 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
             returns.extend(semantic_hir_return_statements(typed_stmt.finally_body))
     return tuple(returns)
 
-def last_semantic_hir_return(function: object, *, require_resolved: bool = False) -> object:
+
+def last_semantic_hir_return(
+    function: object, *, require_resolved: bool = False
+) -> object:
     """返回函数最后一个可用的语义 HIR 返回语句。"""
     typed_function = cast(HIRFunctionContract, function)
     returns = semantic_hir_return_statements(typed_function.body)
@@ -163,9 +183,12 @@ def last_semantic_hir_return(function: object, *, require_resolved: bool = False
         )
     if not returns:
         name = typed_function.name
-        suffix = " resolved return expressions" if require_resolved else " return statements"
+        suffix = (
+            " resolved return expressions" if require_resolved else " return statements"
+        )
         raise ValueError(f"function {name} has no{suffix}")
     return returns[-1]
+
 
 def _semantic_hir_method_owner(module: object, function: object) -> str | None:
     typed_module = cast(HIRModuleContract, module)
@@ -224,6 +247,7 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
                 return typed_class.name
     return None
 
+
 def _semantic_hir_function_initial_env(
     function: object, *, adapter: object, owner_class: str | None = None
 ) -> TypeEnv:
@@ -250,7 +274,9 @@ def _semantic_hir_function_initial_env(
             function_param.annotation,
             param_ref_targets=(
                 (function_param.name,)
-                if _semantic_hir_param_annotation_is_ref_boundary(function_param.annotation)
+                if _semantic_hir_param_annotation_is_ref_boundary(
+                    function_param.annotation
+                )
                 else ()
             ),
             origin=origin,
@@ -266,6 +292,7 @@ def _semantic_hir_function_initial_env(
             scope="param",
         )
     return env
+
 
 def _semantic_hir_param_static_array_slots(annotation: str) -> object | None:
     try:
@@ -292,12 +319,14 @@ def _semantic_hir_param_static_array_slots(annotation: str) -> object | None:
         for _ in range(size)
     )
 
+
 def _semantic_hir_param_annotation_is_ref_boundary(annotation: str) -> bool:
     try:
         typ = parse_type(annotation)
     except ValueError:
         return False
     return typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+
 
 def analyze_semantic_hir_function_with_typeflow(
     module: object,
@@ -334,7 +363,11 @@ def analyze_semantic_hir_function_with_typeflow(
         modules=tuple(typed_adapter.adapt_module(item) for item in modules),
         classes=(
             *tuple(builtin_classes),
-            *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
+            *(
+                class_def
+                for item in modules
+                for class_def in typed_adapter.adapt_classes(item)
+            ),
         ),
         functions=tuple(builtin_functions),
         interfaces=tuple(

@@ -48,7 +48,9 @@ class _TypeEnvPart01:
             value = value.join(fact)
         return value
 
-    def ownership_facts(self, value: AbstractValue | None = None) -> tuple[OwnershipFact, ...]:
+    def ownership_facts(
+        self, value: AbstractValue | None = None
+    ) -> tuple[OwnershipFact, ...]:
         """执行 TypeEnv 的 `ownership_facts` 操作。"""
 
         object_ids = (
@@ -77,7 +79,9 @@ class _TypeEnvPart01:
                 and not binding.moved
                 and object_id in binding.value.object_ids
             )
-            facts.append(OwnershipFact(object_id=object_id, owners=owners, escaped=escaped))
+            facts.append(
+                OwnershipFact(object_id=object_id, owners=owners, escaped=escaped)
+            )
         return tuple(facts)
 
     def ownership_for(self, name: str) -> tuple[OwnershipFact, ...]:
@@ -91,7 +95,9 @@ class _TypeEnvPart01:
     def unique_owned_object_ids(self, name: str) -> frozenset[str]:
         """执行 TypeEnv 的 `unique_owned_object_ids` 操作。"""
 
-        return frozenset(fact.object_id for fact in self.ownership_for(name) if fact.unique)
+        return frozenset(
+            fact.object_id for fact in self.ownership_for(name) if fact.unique
+        )
 
     def live_ref_borrowers_for(self, name: str) -> frozenset[str]:
         """执行 TypeEnv 的 `live_ref_borrowers_for` 操作。"""
@@ -103,7 +109,10 @@ class _TypeEnvPart01:
                 borrower != name
                 and not binding.deleted
                 and not binding.moved
-                and (name in binding.value.ref_targets or name in binding.value.borrow_targets)
+                and (
+                    name in binding.value.ref_targets
+                    or name in binding.value.borrow_targets
+                )
             )
         )
 
@@ -192,7 +201,9 @@ class _TypeEnvPart01:
             reachable=self.reachable,
         )
 
-    def with_field(self, object_name: str, field_name: str, value: AbstractValue) -> TypeEnv:
+    def with_field(
+        self, object_name: str, field_name: str, value: AbstractValue
+    ) -> TypeEnv:
         """执行 TypeEnv 的 `with_field` 操作。"""
 
         if not self.reachable:
@@ -207,7 +218,9 @@ class _TypeEnvPart01:
         for key in keys:
             field_facts[key] = value
             maybe_field_facts[key] = value
-        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+        return replace(
+            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
+        )
 
     def with_value_field(
         self, object_value: AbstractValue, field_name: str, value: AbstractValue
@@ -221,7 +234,9 @@ class _TypeEnvPart01:
         for object_id in object_value.object_ids:
             field_facts[(object_id, field_name)] = value
             maybe_field_facts[(object_id, field_name)] = value
-        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+        return replace(
+            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
+        )
 
     def with_maybe_value_field(
         self, object_value: AbstractValue, field_name: str, value: AbstractValue
@@ -259,12 +274,18 @@ class _TypeEnvPart01:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
-            self, param_index_write_facts=facts, maybe_param_index_write_facts=maybe_facts
+            self,
+            param_index_write_facts=facts,
+            maybe_param_index_write_facts=maybe_facts,
         )
 
-    def possible_param_index_write_facts(self) -> dict[tuple[str, object], AbstractValue]:
+    def possible_param_index_write_facts(
+        self,
+    ) -> dict[tuple[str, object], AbstractValue]:
         """执行 TypeEnv 的 `possible_param_index_write_facts` 操作。"""
 
         facts = dict(self.param_index_write_facts)
@@ -290,7 +311,9 @@ class _TypeEnvPart01:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_field_index_write_facts=facts,
@@ -325,7 +348,9 @@ class _TypeEnvPart01:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_index_field_write_facts=facts,
@@ -361,7 +386,9 @@ class _TypeEnvPart01:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_field_index_field_write_facts=facts,

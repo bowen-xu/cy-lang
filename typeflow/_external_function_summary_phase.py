@@ -12,6 +12,7 @@ from typeflow.functions import (
 
 __all__: list[str] = []
 
+
 class _ExternalFunctionSummaryPhase:
     """把外部声明中的 ABI effect 复制到可消费摘要。"""
 
@@ -32,19 +33,29 @@ class _ExternalFunctionSummaryPhase:
 
         summary.return_param_field_index = function.declared_return_param_field_index
 
-        summary.return_param_field_index_param = function.declared_return_param_field_index_param
+        summary.return_param_field_index_param = (
+            function.declared_return_param_field_index_param
+        )
 
-        summary.return_param_field_index_param_field = function.declared_return_param_field_index_param_field
+        summary.return_param_field_index_param_field = (
+            function.declared_return_param_field_index_param_field
+        )
 
-        summary.return_param_field_index_field = function.declared_return_param_field_index_field
+        summary.return_param_field_index_field = (
+            function.declared_return_param_field_index_field
+        )
 
-        summary.return_param_contained_field = function.declared_return_param_contained_field
+        summary.return_param_contained_field = (
+            function.declared_return_param_contained_field
+        )
 
         summary.return_param_index = function.declared_return_param_index
 
         summary.return_param_index_param = function.declared_return_param_index_param
 
-        summary.return_param_index_param_field = function.declared_return_param_index_param_field
+        summary.return_param_index_param_field = (
+            function.declared_return_param_index_param_field
+        )
 
         summary.return_param_index_field = function.declared_return_param_index_field
 
@@ -54,13 +65,17 @@ class _ExternalFunctionSummaryPhase:
 
         summary.effects = function.declared_effects or EffectSet.empty()
 
-        summary.param_field_writes = self._declared_param_field_writes(function.declared_param_field_writes)
+        summary.param_field_writes = self._declared_param_field_writes(
+            function.declared_param_field_writes
+        )
 
         summary.maybe_param_field_writes = self._declared_param_field_writes(
             function.declared_maybe_param_field_writes
         )
 
-        summary.param_index_writes = self._declared_param_index_writes(function.declared_param_index_writes)
+        summary.param_index_writes = self._declared_param_index_writes(
+            function.declared_param_index_writes
+        )
 
         summary.maybe_param_index_writes = self._declared_param_index_writes(
             function.declared_maybe_param_index_writes
@@ -70,24 +85,32 @@ class _ExternalFunctionSummaryPhase:
             function.declared_param_field_index_writes
         )
 
-        summary.maybe_param_field_index_writes = self._declared_param_field_index_writes(
-            function.declared_maybe_param_field_index_writes
+        summary.maybe_param_field_index_writes = (
+            self._declared_param_field_index_writes(
+                function.declared_maybe_param_field_index_writes
+            )
         )
 
         summary.param_index_field_writes = self._declared_param_index_field_writes(
             function.declared_param_index_field_writes
         )
 
-        summary.maybe_param_index_field_writes = self._declared_param_index_field_writes(
-            function.declared_maybe_param_index_field_writes
+        summary.maybe_param_index_field_writes = (
+            self._declared_param_index_field_writes(
+                function.declared_maybe_param_index_field_writes
+            )
         )
 
-        summary.param_field_index_field_writes = self._declared_param_field_index_field_writes(
-            function.declared_param_field_index_field_writes
+        summary.param_field_index_field_writes = (
+            self._declared_param_field_index_field_writes(
+                function.declared_param_field_index_field_writes
+            )
         )
 
-        summary.maybe_param_field_index_field_writes = self._declared_param_field_index_field_writes(
-            function.declared_maybe_param_field_index_field_writes
+        summary.maybe_param_field_index_field_writes = (
+            self._declared_param_field_index_field_writes(
+                function.declared_maybe_param_field_index_field_writes
+            )
         )
 
         summary.param_contained_field_writes = self._declared_param_field_writes(
@@ -106,7 +129,9 @@ class _ExternalFunctionSummaryPhase:
 
         summary.param_index_field_deletes = function.declared_param_index_field_deletes
 
-        summary.param_field_index_field_deletes = function.declared_param_field_index_field_deletes
+        summary.param_field_index_field_deletes = (
+            function.declared_param_field_index_field_deletes
+        )
 
         summary.maybe_param_deletes = function.declared_maybe_param_deletes
 
@@ -114,9 +139,13 @@ class _ExternalFunctionSummaryPhase:
 
         summary.maybe_param_index_deletes = function.declared_maybe_param_index_deletes
 
-        summary.maybe_param_field_index_deletes = function.declared_maybe_param_field_index_deletes
+        summary.maybe_param_field_index_deletes = (
+            function.declared_maybe_param_field_index_deletes
+        )
 
-        summary.maybe_param_index_field_deletes = function.declared_maybe_param_index_field_deletes
+        summary.maybe_param_index_field_deletes = (
+            function.declared_maybe_param_index_field_deletes
+        )
 
         summary.maybe_param_field_index_field_deletes = (
             function.declared_maybe_param_field_index_field_deletes
@@ -132,9 +161,13 @@ class _ExternalFunctionSummaryPhase:
             root_annotation=function.return_annotation,
         )
 
-        summary.global_writes = self._declared_global_writes(function.declared_global_writes)
+        summary.global_writes = self._declared_global_writes(
+            function.declared_global_writes
+        )
 
-        summary.maybe_global_writes = self._declared_global_writes(function.declared_maybe_global_writes)
+        summary.maybe_global_writes = self._declared_global_writes(
+            function.declared_maybe_global_writes
+        )
 
         summary.status = SummaryStatus.SOLVED
 

@@ -94,11 +94,15 @@ def _stmt(item: dict[str, Any]) -> Any:
     if kind == "assign":
         return Assign(item["name"], _expr(item["value"]))
     if kind == "tuple_assign":
-        return TupleAssign(tuple(_expr(target) for target in item["targets"]), _expr(item["value"]))
+        return TupleAssign(
+            tuple(_expr(target) for target in item["targets"]), _expr(item["value"])
+        )
     if kind == "field_assign":
         return FieldAssign(_expr(item["receiver"]), item["field"], _expr(item["value"]))
     if kind == "index_assign":
-        return IndexAssign(_expr(item["receiver"]), _expr(item["index"]), _expr(item["value"]))
+        return IndexAssign(
+            _expr(item["receiver"]), _expr(item["index"]), _expr(item["value"])
+        )
     if kind == "ref_assign":
         return RefAssign(_expr(item["ref"]), _expr(item["value"]))
     if kind == "del":
@@ -113,7 +117,9 @@ def _stmt(item: dict[str, Any]) -> Any:
         return ExprStmt(_expr(item["expr"]))
     if kind == "if":
         return If(
-            _expr(item["condition"]), _stmts(item.get("then", ())), _stmts(item.get("else", ()))
+            _expr(item["condition"]),
+            _stmts(item.get("then", ())),
+            _stmts(item.get("else", ())),
         )
     if kind == "while":
         return While(_expr(item["condition"]), _stmts(item.get("body", ())))
@@ -133,7 +139,9 @@ def _stmt(item: dict[str, Any]) -> Any:
             try_body=_stmts(item.get("try", ())),
             handlers=[
                 ExceptHandler(
-                    _stmts(handler.get("body", ())), handler.get("type"), handler.get("name")
+                    _stmts(handler.get("body", ())),
+                    handler.get("type"),
+                    handler.get("name"),
                 )
                 for handler in item.get("handlers", ())
             ],
@@ -173,7 +181,9 @@ def _expr(item: Any) -> Any:
     if kind == "move":
         return Move(_expr(item["target"]))
     if kind == "list":
-        return ListLiteral(tuple(_expr(element) for element in item.get("elements", ())))
+        return ListLiteral(
+            tuple(_expr(element) for element in item.get("elements", ()))
+        )
     if kind == "array":
         return ArrayLiteral(
             item["element_type"],
@@ -184,7 +194,9 @@ def _expr(item: Any) -> Any:
     if kind == "set":
         return SetLiteral(tuple(_expr(element) for element in item.get("elements", ())))
     if kind == "tuple":
-        return TupleLiteral(tuple(_expr(element) for element in item.get("elements", ())))
+        return TupleLiteral(
+            tuple(_expr(element) for element in item.get("elements", ()))
+        )
     if kind == "dict":
         return DictLiteral(
             tuple((_expr(key), _expr(value)) for key, value in item.get("entries", ()))
@@ -194,12 +206,16 @@ def _expr(item: Any) -> Any:
     if kind == "unary":
         return UnaryOp(item["op"], _expr(item["operand"]))
     if kind == "conditional":
-        return ConditionalExpr(_expr(item["condition"]), _expr(item["then"]), _expr(item["else"]))
+        return ConditionalExpr(
+            _expr(item["condition"]), _expr(item["then"]), _expr(item["else"])
+        )
     if kind == "call":
         return Call(
             item["name"],
             tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(
+                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
+            ),
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
     if kind == "star":
@@ -223,14 +239,18 @@ def _expr(item: Any) -> Any:
         return Invoke(
             _expr(item["callable"]),
             tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(
+                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
+            ),
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
     if kind == "new":
         return NewObject(
             item["class"],
             tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(
+                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
+            ),
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
     if kind == "placement_new":
@@ -238,7 +258,9 @@ def _expr(item: Any) -> Any:
             _expr(item["placement"]),
             item["class"],
             tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(
+                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
+            ),
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
     if kind == "placement_array":
@@ -250,7 +272,9 @@ def _expr(item: Any) -> Any:
             _expr(item["receiver"]),
             item["method"],
             tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(
+                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
+            ),
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
     if kind == "index":
@@ -262,7 +286,9 @@ def _expr(item: Any) -> Any:
             _expr(item["step"]) if "step" in item else None,
         )
     if kind == "ref":
-        return RefOf(_expr(item["target"]), item.get("ref_kind", "ref"), item.get("target_type"))
+        return RefOf(
+            _expr(item["target"]), item.get("ref_kind", "ref"), item.get("target_type")
+        )
     if kind == "deref":
         return Deref(_expr(item["ref"]))
     if kind == "unsafe_cast":
@@ -278,7 +304,9 @@ def _expr(item: Any) -> Any:
     if kind == "hasattr":
         return HasAttr(_expr(item["expr"]), item["attr"])
     if kind == "variant_cons":
-        return VariantCons(item["type"], _expr(item["value"]), item.get("selected_index"))
+        return VariantCons(
+            item["type"], _expr(item["value"]), item.get("selected_index")
+        )
     raise ValueError(f"unsupported fixture expression: {kind}")
 
 
@@ -297,7 +325,9 @@ def _pattern(item: Any) -> MatchPattern:
     if kind == "type":
         return MatchPattern("type", type_name=item["type"], bind_name=item.get("bind"))
     if kind == "literal":
-        return MatchPattern("literal", literal=_expr(item.get("value")), bind_name=item.get("bind"))
+        return MatchPattern(
+            "literal", literal=_expr(item.get("value")), bind_name=item.get("bind")
+        )
     if kind == "tuple":
         return MatchPattern(
             "tuple",
@@ -310,7 +340,8 @@ def _pattern(item: Any) -> MatchPattern:
             type_name=item["type"],
             elements=tuple(_pattern(element) for element in item.get("elements", ())),
             fields=tuple(
-                (field["name"], _pattern(field["pattern"])) for field in item.get("fields", ())
+                (field["name"], _pattern(field["pattern"]))
+                for field in item.get("fields", ())
             ),
             bind_name=item.get("bind"),
         )
@@ -340,7 +371,9 @@ def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
     return int(item)
 
 
-def _return_param_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, str] | None:
+def _return_param_field(
+    item: Any, param_names: tuple[str, ...]
+) -> tuple[int, str] | None:
     if item is None:
         return None
     if isinstance(item, str):

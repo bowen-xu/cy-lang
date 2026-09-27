@@ -13,13 +13,13 @@ from dataclasses import replace
 from typeflow._engine_helpers import (
     _join_static_set_entries,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
 )
 from typeflow.engine_constants import _SET_MAYBE_PRESENT_ORIGIN
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
     FieldAccess,
@@ -36,7 +36,9 @@ class SetMutation:
         base_entries: tuple[AbstractValue, ...],
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        updates = self._static_or_dynamic_sized_iterable_entries(update_value, "set.update")
+        updates = self._static_or_dynamic_sized_iterable_entries(
+            update_value, "set.update"
+        )
         if updates is None:
             return self._static_set_prefix_update_entries(base_entries, update_value)
         updates = tuple(
@@ -76,7 +78,9 @@ class SetMutation:
             return None
         if name == "union":
             return self._static_set_update_entries(left_entries, right) or None
-        right_entries = self._static_or_dynamic_sized_iterable_entries(right, f"set.{name}")
+        right_entries = self._static_or_dynamic_sized_iterable_entries(
+            right, f"set.{name}"
+        )
         if right_entries is None:
             return None
         left_values = [entry.const_value for entry in left_entries]
@@ -94,7 +98,10 @@ class SetMutation:
             result: list[AbstractValue] = []
             seen: set[object] = set()
             for entry in (*left_entries, *right_entries):
-                if entry.const_value in symmetric_values and entry.const_value not in seen:
+                if (
+                    entry.const_value in symmetric_values
+                    and entry.const_value not in seen
+                ):
                     result.append(entry)
                     seen.add(entry.const_value)
             return tuple(result)
@@ -109,7 +116,8 @@ class SetMutation:
         for right_entry in right_entries:
             if right_entry.const_value is not UNKNOWN_CONST:
                 if any(
-                    left_entry.const_value == right_entry.const_value for left_entry in left_entries
+                    left_entry.const_value == right_entry.const_value
+                    for left_entry in left_entries
                 ):
                     return None
                 result.append(right_entry)
@@ -143,7 +151,9 @@ class SetMutation:
                     else:
                         definite_match = True
                     continue
-                if self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set):
+                if self._type_sets_may_overlap(
+                    left_entry.type_set, right_entry.type_set
+                ):
                     possible_match = True
             if name == "intersection":
                 if definite_match:
@@ -190,7 +200,9 @@ class SetMutation:
         right: AbstractValue,
     ) -> bool | None:
         left_entries = self._static_list_entries(left)
-        right_entries = self._static_or_dynamic_sized_iterable_entries(right, f"set.{name}")
+        right_entries = self._static_or_dynamic_sized_iterable_entries(
+            right, f"set.{name}"
+        )
         if left_entries is not None:
             left_values = [entry.const_value for entry in left_entries]
             if not left_values and name in {"issubset", "isdisjoint"}:
@@ -246,7 +258,9 @@ class SetMutation:
                         possible_overlap = True
                         continue
                     return False
-                if self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set):
+                if self._type_sets_may_overlap(
+                    left_entry.type_set, right_entry.type_set
+                ):
                     possible_overlap = True
         return None if possible_overlap else True
 
@@ -263,7 +277,10 @@ class SetMutation:
     ) -> bool | None:
         possible_match = False
         for entry in entries:
-            if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
+            if (
+                item.const_value is not UNKNOWN_CONST
+                and entry.const_value is not UNKNOWN_CONST
+            ):
                 if entry.const_value != item.const_value:
                     continue
                 if self._static_set_entry_maybe_present(entry):
@@ -280,7 +297,9 @@ class SetMutation:
         item: AbstractValue,
     ) -> tuple[AbstractValue, ...]:
         if item.const_value is not UNKNOWN_CONST:
-            return tuple(entry for entry in entries if entry.const_value != item.const_value)
+            return tuple(
+                entry for entry in entries if entry.const_value != item.const_value
+            )
         updated: list[AbstractValue] = []
         for entry in entries:
             if self._type_sets_may_overlap(entry.type_set, item.type_set):
@@ -293,7 +312,9 @@ class SetMutation:
         return value.with_type_set(value.type_set, origin=_SET_MAYBE_PRESENT_ORIGIN)
 
     def _static_set_entry_maybe_present(self, value: AbstractValue) -> bool:
-        return any(origin.reason == _SET_MAYBE_PRESENT_ORIGIN for origin in value.origins)
+        return any(
+            origin.reason == _SET_MAYBE_PRESENT_ORIGIN for origin in value.origins
+        )
 
     def _replace_static_container_facts(
         self,
@@ -307,7 +328,9 @@ class SetMutation:
             return env
         ids = receiver.object_ids
         target_names = {
-            name for name, binding in env.bindings.items() if ids and binding.value.object_ids & ids
+            name
+            for name, binding in env.bindings.items()
+            if ids and binding.value.object_ids & ids
         }
         if not target_names and isinstance(receiver_expr, Name):
             target_names.add(receiver_expr.name)
@@ -345,7 +368,9 @@ class SetMutation:
                     receiver, const_value, current, extra_values
                 ),
             )
-            current = current.with_value_field(owner_value, receiver_expr.field_name, updated_value)
+            current = current.with_value_field(
+                owner_value, receiver_expr.field_name, updated_value
+            )
         elif not isinstance(receiver_expr, Name):
             updated_value = replace(
                 receiver,
@@ -358,7 +383,9 @@ class SetMutation:
                 ),
             )
             try:
-                current = self._assign_lvalue_expr_value(receiver_expr, updated_value, current)
+                current = self._assign_lvalue_expr_value(
+                    receiver_expr, updated_value, current
+                )
             except TypeFlowError:
                 pass
         return current
@@ -379,9 +406,9 @@ class SetMutation:
             local_ref_targets=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_local_ref_targets(updated_value) | self._values_local_ref_targets(
-            extra_values, env
-        )
+        return env.value_local_ref_targets(
+            updated_value
+        ) | self._values_local_ref_targets(extra_values, env)
 
     def _updated_container_contained_object_ids(
         self,
@@ -399,9 +426,9 @@ class SetMutation:
             contained_object_ids=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_contained_object_ids(updated_value) | self._values_contained_object_ids(
-            extra_values, env
-        )
+        return env.value_contained_object_ids(
+            updated_value
+        ) | self._values_contained_object_ids(extra_values, env)
 
     def _value_has_type_kind(self, value: AbstractValue, kind: TypeKind) -> bool:
         return not value.type_set.is_top and any(

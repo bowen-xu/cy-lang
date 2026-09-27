@@ -106,21 +106,29 @@ class SemanticHIREnforcementPlan:
         """返回等待受控写回的决策数量。"""
 
         return sum(
-            1 for decision in self.decisions if decision.enforcement_status == "pending_write"
+            1
+            for decision in self.decisions
+            if decision.enforcement_status == "pending_write"
         )
 
     @property
     def accepted_count(self) -> int:
         """返回已接受决策的数量。"""
 
-        return sum(1 for decision in self.decisions if decision.enforcement_status == "accepted")
+        return sum(
+            1
+            for decision in self.decisions
+            if decision.enforcement_status == "accepted"
+        )
 
     def counts(self) -> dict[str, int]:
         """按门禁状态统计决策数量。"""
 
         result: dict[str, int] = {}
         for decision in self.decisions:
-            result[decision.enforcement_status] = result.get(decision.enforcement_status, 0) + 1
+            result[decision.enforcement_status] = (
+                result.get(decision.enforcement_status, 0) + 1
+            )
         return result
 
 
@@ -151,10 +159,16 @@ class SemanticHIRBatchReport:
 
         return self.differential_report.counts()
 
-    def by_category(self, category: DifferentialCategory) -> tuple[SemanticHIRFunctionReport, ...]:
+    def by_category(
+        self, category: DifferentialCategory
+    ) -> tuple[SemanticHIRFunctionReport, ...]:
         """返回指定差异类别的函数报告。"""
 
-        return tuple(report for report in self.reports if report.entry.result.category == category)
+        return tuple(
+            report
+            for report in self.reports
+            if report.entry.result.category == category
+        )
 
     @property
     def ok_count(self) -> int:
@@ -172,24 +186,29 @@ class SemanticHIRBatchReport:
 class SemanticHIRTypeRelation(TypeRelation):
     """按语义 HIR 类与协议定义判断 TypeFlow 子类型关系。"""
 
-    def __init__(self, classes: Iterable[ClassDef], interfaces: Iterable[InterfaceDef]) -> None:
+    def __init__(
+        self, classes: Iterable[ClassDef], interfaces: Iterable[InterfaceDef]
+    ) -> None:
         class_by_qualified_name = {
             self._qualified_class_name(class_def): class_def for class_def in classes
         }
         interface_by_qualified_name = {
-            self._qualified_interface_name(interface): interface for interface in interfaces
+            self._qualified_interface_name(interface): interface
+            for interface in interfaces
         }
         self._classes = tuple(class_by_qualified_name.values())
         self._interfaces = tuple(interface_by_qualified_name.values())
         self._class_by_qualified_name = {
-            self._qualified_class_name(class_def): class_def for class_def in self._classes
+            self._qualified_class_name(class_def): class_def
+            for class_def in self._classes
         }
         self._class_by_short_name = _unique_by_short_name(
             self._classes,
             key=lambda class_def: class_def.name,
         )
         self._interface_by_qualified_name = {
-            self._qualified_interface_name(interface): interface for interface in self._interfaces
+            self._qualified_interface_name(interface): interface
+            for interface in self._interfaces
         }
         self._interface_by_short_name = _unique_by_short_name(
             self._interfaces,
@@ -239,9 +258,9 @@ class SemanticHIRTypeRelation(TypeRelation):
         return self._interface_by_short_name.get(_short_type_name(name))
 
     def _same_class_name(self, actual_name: str, expected_name: str) -> bool:
-        if actual_name == expected_name or _short_type_name(actual_name) == _short_type_name(
-            expected_name
-        ):
+        if actual_name == expected_name or _short_type_name(
+            actual_name
+        ) == _short_type_name(expected_name):
             actual = self._lookup_class(actual_name)
             expected = self._lookup_class(expected_name)
             if actual is not None and expected is not None:
@@ -251,7 +270,9 @@ class SemanticHIRTypeRelation(TypeRelation):
             return ("." in actual_name) != ("." in expected_name)
         return False
 
-    def _class_mro(self, class_def: ClassDef, stack: tuple[str, ...] = ()) -> tuple[ClassDef, ...]:
+    def _class_mro(
+        self, class_def: ClassDef, stack: tuple[str, ...] = ()
+    ) -> tuple[ClassDef, ...]:
         class_name = self._qualified_class_name(class_def)
         if class_name in stack:
             return (class_def,)
@@ -307,7 +328,11 @@ class SemanticHIRTypeRelation(TypeRelation):
         seen: set[str] = set()
         for item in reversed(self._class_mro(class_def)):
             for method in item.methods:
-                if not method.external or method.name.startswith("__") or method.name in seen:
+                if (
+                    not method.external
+                    or method.name.startswith("__")
+                    or method.name in seen
+                ):
                     continue
                 methods.append(method.name)
                 seen.add(method.name)
@@ -317,7 +342,8 @@ class SemanticHIRTypeRelation(TypeRelation):
         if class_def.fields:
             return False
         return any(
-            method.external and not method.name.startswith("__") for method in class_def.methods
+            method.external and not method.name.startswith("__")
+            for method in class_def.methods
         )
 
     def _class_method_names(self, class_def: ClassDef) -> set[str]:
@@ -328,20 +354,26 @@ class SemanticHIRTypeRelation(TypeRelation):
             if not method.external
         }
 
-    def _class_satisfies_interface(self, class_def: ClassDef, interface: InterfaceDef) -> bool:
+    def _class_satisfies_interface(
+        self, class_def: ClassDef, interface: InterfaceDef
+    ) -> bool:
         class_methods = self._class_method_names(class_def)
-        return all(method in class_methods for method in self._interface_methods(interface))
+        return all(
+            method in class_methods for method in self._interface_methods(interface)
+        )
 
     def _class_satisfies_soft_interface(
         self, class_def: ClassDef, interface_class: ClassDef
     ) -> bool:
         if self._same_class_name(
-            self._qualified_class_name(class_def), self._qualified_class_name(interface_class)
+            self._qualified_class_name(class_def),
+            self._qualified_class_name(interface_class),
         ):
             return False
         class_methods = self._class_method_names(class_def)
         return all(
-            method in class_methods for method in self._soft_interface_methods(interface_class)
+            method in class_methods
+            for method in self._soft_interface_methods(interface_class)
         )
 
 

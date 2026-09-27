@@ -132,71 +132,175 @@ def _free_names_in_statement(
     free: set[str] = set()
     if isinstance(statement, VarDecl):
         if statement.initializer is not None:
-            free.update(_free_names_in_expression(statement.initializer, bound=bound, globals_=globals_))
+            free.update(
+                _free_names_in_expression(
+                    statement.initializer, bound=bound, globals_=globals_
+                )
+            )
     elif isinstance(statement, Assign):
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
         if statement.name not in bound and statement.name not in globals_:
             free.add(statement.name)
     elif isinstance(statement, TupleAssign):
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
         for target in statement.targets:
-            free.update(_free_names_in_assignment_target(target, bound=bound, globals_=globals_))
+            free.update(
+                _free_names_in_assignment_target(target, bound=bound, globals_=globals_)
+            )
     elif isinstance(statement, FieldAssign):
-        free.update(_free_names_in_expression(statement.receiver, bound=bound, globals_=globals_))
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(
+                statement.receiver, bound=bound, globals_=globals_
+            )
+        )
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
     elif isinstance(statement, IndexAssign):
-        free.update(_free_names_in_expression(statement.receiver, bound=bound, globals_=globals_))
-        free.update(_free_names_in_expression(statement.index, bound=bound, globals_=globals_))
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(
+                statement.receiver, bound=bound, globals_=globals_
+            )
+        )
+        free.update(
+            _free_names_in_expression(statement.index, bound=bound, globals_=globals_)
+        )
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
     elif isinstance(statement, RefAssign):
-        free.update(_free_names_in_expression(statement.ref, bound=bound, globals_=globals_))
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.ref, bound=bound, globals_=globals_)
+        )
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
     elif isinstance(statement, Del):
-        free.update(_free_names_in_expression(statement.target, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.target, bound=bound, globals_=globals_)
+        )
     elif isinstance(statement, Escape):
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
     elif isinstance(statement, ExprStmt):
-        free.update(_free_names_in_expression(statement.expr, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.expr, bound=bound, globals_=globals_)
+        )
     elif isinstance(statement, If):
-        free.update(_free_names_in_expression(statement.condition, bound=bound, globals_=globals_))
-        free.update(_free_names_in_statements(statement.then_body, bound=set(bound), globals_=set(globals_)))
-        free.update(_free_names_in_statements(statement.else_body, bound=set(bound), globals_=set(globals_)))
+        free.update(
+            _free_names_in_expression(
+                statement.condition, bound=bound, globals_=globals_
+            )
+        )
+        free.update(
+            _free_names_in_statements(
+                statement.then_body, bound=set(bound), globals_=set(globals_)
+            )
+        )
+        free.update(
+            _free_names_in_statements(
+                statement.else_body, bound=set(bound), globals_=set(globals_)
+            )
+        )
     elif isinstance(statement, While):
-        free.update(_free_names_in_expression(statement.condition, bound=bound, globals_=globals_))
-        free.update(_free_names_in_statements(statement.body, bound=set(bound), globals_=set(globals_)))
+        free.update(
+            _free_names_in_expression(
+                statement.condition, bound=bound, globals_=globals_
+            )
+        )
+        free.update(
+            _free_names_in_statements(
+                statement.body, bound=set(bound), globals_=set(globals_)
+            )
+        )
     elif isinstance(statement, For):
-        free.update(_free_names_in_expression(statement.iterable, bound=bound, globals_=globals_))
-        free.update(_free_names_in_for_target(statement.target, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(
+                statement.iterable, bound=bound, globals_=globals_
+            )
+        )
+        free.update(
+            _free_names_in_for_target(statement.target, bound=bound, globals_=globals_)
+        )
         loop_bound = set(bound) | set(_target_names(statement.target))
-        free.update(_free_names_in_statements(statement.body, bound=loop_bound, globals_=set(globals_)))
+        free.update(
+            _free_names_in_statements(
+                statement.body, bound=loop_bound, globals_=set(globals_)
+            )
+        )
     elif isinstance(statement, Raise):
         if statement.value is not None:
-            free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+            free.update(
+                _free_names_in_expression(
+                    statement.value, bound=bound, globals_=globals_
+                )
+            )
     elif isinstance(statement, Try):
-        free.update(_free_names_in_statements(statement.try_body, bound=set(bound), globals_=set(globals_)))
+        free.update(
+            _free_names_in_statements(
+                statement.try_body, bound=set(bound), globals_=set(globals_)
+            )
+        )
         for handler in statement.handlers:
             handler_bound = set(bound)
             if handler.name is not None:
                 handler_bound.add(handler.name)
-            free.update(_free_names_in_statements(handler.body, bound=handler_bound, globals_=set(globals_)))
-        free.update(_free_names_in_statements(statement.finally_body, bound=set(bound), globals_=set(globals_)))
+            free.update(
+                _free_names_in_statements(
+                    handler.body, bound=handler_bound, globals_=set(globals_)
+                )
+            )
+        free.update(
+            _free_names_in_statements(
+                statement.finally_body, bound=set(bound), globals_=set(globals_)
+            )
+        )
     elif isinstance(statement, Match):
-        free.update(_free_names_in_expression(statement.subject, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.subject, bound=bound, globals_=globals_)
+        )
         for case in statement.cases:
             case_bound = set(bound)
             if case.bind_name is not None:
                 case_bound.add(case.bind_name)
             if case.literal is not None:
-                free.update(_free_names_in_expression(case.literal, bound=bound, globals_=globals_))
+                free.update(
+                    _free_names_in_expression(
+                        case.literal, bound=bound, globals_=globals_
+                    )
+                )
             if case.tuple_pattern is not None:
-                free.update(_free_names_in_match_patterns(case.tuple_pattern, bound=bound, globals_=globals_))
+                free.update(
+                    _free_names_in_match_patterns(
+                        case.tuple_pattern, bound=bound, globals_=globals_
+                    )
+                )
             if case.class_pattern is not None:
-                free.update(_free_names_in_match_patterns((case.class_pattern,), bound=bound, globals_=globals_))
+                free.update(
+                    _free_names_in_match_patterns(
+                        (case.class_pattern,), bound=bound, globals_=globals_
+                    )
+                )
             if case.guard is not None:
-                free.update(_free_names_in_expression(case.guard, bound=case_bound, globals_=globals_))
-            free.update(_free_names_in_statements(case.body, bound=case_bound, globals_=set(globals_)))
+                free.update(
+                    _free_names_in_expression(
+                        case.guard, bound=case_bound, globals_=globals_
+                    )
+                )
+            free.update(
+                _free_names_in_statements(
+                    case.body, bound=case_bound, globals_=set(globals_)
+                )
+            )
     elif isinstance(statement, Return) and statement.value is not None:
-        free.update(_free_names_in_expression(statement.value, bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(statement.value, bound=bound, globals_=globals_)
+        )
     return free - bound - globals_
 
 
@@ -219,9 +323,15 @@ def _free_names_in_assignment_target(
     if isinstance(target, str):
         return {target} if target not in bound and target not in globals_ else set()
     if isinstance(target, Name):
-        return {target.name} if target.name not in bound and target.name not in globals_ else set()
+        return (
+            {target.name}
+            if target.name not in bound and target.name not in globals_
+            else set()
+        )
     if isinstance(target, FieldAccess):
-        return _free_names_in_expression(target.receiver, bound=bound, globals_=globals_)
+        return _free_names_in_expression(
+            target.receiver, bound=bound, globals_=globals_
+        )
     if isinstance(target, IndexAccess):
         return _free_names_in_expression(
             target.receiver,
@@ -232,12 +342,13 @@ def _free_names_in_assignment_target(
         return _free_names_in_expression(target.ref, bound=bound, globals_=globals_)
     if isinstance(target, tuple):
         return _merge_name_groups(
-            _free_names_in_assignment_target(item, bound=bound, globals_=globals_) for item in target
+            _free_names_in_assignment_target(item, bound=bound, globals_=globals_)
+            for item in target
         )
     if isinstance(target, (TupleLiteral, ListLiteral)):
         return _merge_name_groups(
-                _free_names_in_assignment_target(item, bound=bound, globals_=globals_)
-                for item in target.elements
+            _free_names_in_assignment_target(item, bound=bound, globals_=globals_)
+            for item in target.elements
         )
     return _free_names_in_expression(target, bound=bound, globals_=globals_)
 
@@ -251,7 +362,9 @@ def _free_names_in_for_target(
     if isinstance(target, (str, Name)):
         return set()
     if isinstance(target, FieldAccess):
-        return _free_names_in_expression(target.receiver, bound=bound, globals_=globals_)
+        return _free_names_in_expression(
+            target.receiver, bound=bound, globals_=globals_
+        )
     if isinstance(target, IndexAccess):
         return _free_names_in_expression(
             target.receiver,
@@ -262,29 +375,42 @@ def _free_names_in_for_target(
         return _free_names_in_expression(target.ref, bound=bound, globals_=globals_)
     if isinstance(target, tuple):
         return _merge_name_groups(
-            _free_names_in_for_target(item, bound=bound, globals_=globals_) for item in target
+            _free_names_in_for_target(item, bound=bound, globals_=globals_)
+            for item in target
         )
     if isinstance(target, (TupleLiteral, ListLiteral)):
         return _merge_name_groups(
-            _free_names_in_for_target(item, bound=bound, globals_=globals_) for item in target.elements
+            _free_names_in_for_target(item, bound=bound, globals_=globals_)
+            for item in target.elements
         )
     return _free_names_in_expression(target, bound=bound, globals_=globals_)
 
 
-def _free_names_in_expression(expr: Expr, *, bound: set[str], globals_: set[str]) -> set[str]:
+def _free_names_in_expression(
+    expr: Expr, *, bound: set[str], globals_: set[str]
+) -> set[str]:
     if isinstance(expr, Name):
-        return {expr.name} if expr.name not in bound and expr.name not in globals_ else set()
+        return (
+            {expr.name}
+            if expr.name not in bound and expr.name not in globals_
+            else set()
+        )
     if isinstance(expr, Move):
         return _free_names_in_expression(expr.target, bound=bound, globals_=globals_)
     if isinstance(expr, LambdaExpr):
         nested_bound = set(bound) | {param.name for param in expr.params}
-        return _free_names_in_statements(expr.body, bound=nested_bound, globals_=set(globals_))
+        return _free_names_in_statements(
+            expr.body, bound=nested_bound, globals_=set(globals_)
+        )
     if isinstance(expr, LocalFunctionExpr):
         nested_bound = set(bound) | {expr.name} | {param.name for param in expr.params}
-        return _free_names_in_statements(expr.body, bound=nested_bound, globals_=set(globals_))
+        return _free_names_in_statements(
+            expr.body, bound=nested_bound, globals_=set(globals_)
+        )
     if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral, ArrayLiteral)):
         return _merge_name_groups(
-            _free_names_in_expression(item, bound=bound, globals_=globals_) for item in expr.elements
+            _free_names_in_expression(item, bound=bound, globals_=globals_)
+            for item in expr.elements
         )
     if isinstance(expr, DictLiteral):
         return _merge_name_groups(
@@ -299,7 +425,9 @@ def _free_names_in_expression(expr: Expr, *, bound: set[str], globals_: set[str]
     if isinstance(expr, (VariantCons, UnsafeCast, StarArg, KwStarArg)):
         return _free_names_in_expression(expr.value, bound=bound, globals_=globals_)
     if isinstance(expr, BinOp):
-        return _free_names_in_expression(expr.left, bound=bound, globals_=globals_) | _free_names_in_expression(
+        return _free_names_in_expression(
+            expr.left, bound=bound, globals_=globals_
+        ) | _free_names_in_expression(
             expr.right,
             bound=bound,
             globals_=globals_,
@@ -308,19 +436,25 @@ def _free_names_in_expression(expr: Expr, *, bound: set[str], globals_: set[str]
         return _free_names_in_expression(expr.operand, bound=bound, globals_=globals_)
     if isinstance(expr, ConditionalExpr):
         return _merge_name_groups(
-                _free_names_in_expression(part, bound=bound, globals_=globals_)
-                for part in (expr.condition, expr.true_expr, expr.false_expr)
+            _free_names_in_expression(part, bound=bound, globals_=globals_)
+            for part in (expr.condition, expr.true_expr, expr.false_expr)
         )
     if isinstance(expr, Call):
-        return _free_names_in_call_parts(expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_)
+        return _free_names_in_call_parts(
+            expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_
+        )
     if isinstance(expr, Invoke):
         return _free_names_in_expression(
             expr.callable_expr,
             bound=bound,
             globals_=globals_,
-        ) | _free_names_in_call_parts(expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_)
+        ) | _free_names_in_call_parts(
+            expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_
+        )
     if isinstance(expr, NewObject):
-        return _free_names_in_call_parts(expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_)
+        return _free_names_in_call_parts(
+            expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_
+        )
     if isinstance(expr, FieldAccess):
         return _free_names_in_expression(expr.receiver, bound=bound, globals_=globals_)
     if isinstance(expr, MethodCall):
@@ -328,7 +462,9 @@ def _free_names_in_expression(expr: Expr, *, bound: set[str], globals_: set[str]
             expr.receiver,
             bound=bound,
             globals_=globals_,
-        ) | _free_names_in_call_parts(expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_)
+        ) | _free_names_in_call_parts(
+            expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_
+        )
     if isinstance(expr, IndexAccess):
         return _free_names_in_expression(
             expr.receiver,
@@ -337,9 +473,9 @@ def _free_names_in_expression(expr: Expr, *, bound: set[str], globals_: set[str]
         ) | _free_names_in_expression(expr.index, bound=bound, globals_=globals_)
     if isinstance(expr, SliceExpr):
         return _merge_name_groups(
-                _free_names_in_expression(part, bound=bound, globals_=globals_)
-                for part in (expr.start, expr.stop, expr.step)
-                if part is not None
+            _free_names_in_expression(part, bound=bound, globals_=globals_)
+            for part in (expr.start, expr.stop, expr.step)
+            if part is not None
         )
     if isinstance(expr, RefOf):
         return _free_names_in_expression(expr.target, bound=bound, globals_=globals_)
@@ -356,7 +492,9 @@ def _free_names_in_expression(expr: Expr, *, bound: set[str], globals_: set[str]
             expr.subject,
             bound=bound,
             globals_=globals_,
-        ) | _free_names_in_match_patterns((expr.pattern,), bound=bound, globals_=globals_)
+        ) | _free_names_in_match_patterns(
+            (expr.pattern,), bound=bound, globals_=globals_
+        )
     if isinstance(expr, LiteralPatternMatch):
         return _free_names_in_expression(
             expr.subject,
@@ -375,9 +513,17 @@ def _free_names_in_match_patterns(
     free: set[str] = set()
     for pattern in patterns:
         if pattern.kind == "literal" and pattern.literal is not None:
-            free.update(_free_names_in_expression(pattern.literal, bound=bound, globals_=globals_))
+            free.update(
+                _free_names_in_expression(
+                    pattern.literal, bound=bound, globals_=globals_
+                )
+            )
         if pattern.elements:
-            free.update(_free_names_in_match_patterns(pattern.elements, bound=bound, globals_=globals_))
+            free.update(
+                _free_names_in_match_patterns(
+                    pattern.elements, bound=bound, globals_=globals_
+                )
+            )
         if pattern.fields:
             free.update(
                 _free_names_in_match_patterns(
@@ -403,7 +549,11 @@ def _free_names_in_call_parts(
     for _, value in kwargs:
         free.update(_free_names_in_expression(value, bound=bound, globals_=globals_))
     for value in kwarg_unpacks:
-        free.update(_free_names_in_expression(_kwstar_value(value), bound=bound, globals_=globals_))
+        free.update(
+            _free_names_in_expression(
+                _kwstar_value(value), bound=bound, globals_=globals_
+            )
+        )
     return free
 
 

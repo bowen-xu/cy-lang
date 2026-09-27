@@ -6,13 +6,13 @@ __all__ = ["CallEffectAnalysis"]
 
 from dataclasses import replace
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
@@ -115,7 +115,9 @@ class CallEffectAnalysis:
         updated = replace(
             arg,
             const_value=UNKNOWN_CONST,
-            local_ref_targets=self._updated_container_local_ref_targets(arg, UNKNOWN_CONST, env),
+            local_ref_targets=self._updated_container_local_ref_targets(
+                arg, UNKNOWN_CONST, env
+            ),
         )
         current = env
         if isinstance(arg_expr, (Name, FieldAccess, IndexAccess, Deref)):
@@ -175,17 +177,26 @@ class CallEffectAnalysis:
             )
         unique_ids = env.unique_owned_object_ids(name)
         if binding.value.object_ids - unique_ids:
-            raise TypeFlowError(f"cannot consume non-unique or escaped binding '{name}'")
+            raise TypeFlowError(
+                f"cannot consume non-unique or escaped binding '{name}'"
+            )
         return env.mark_moved(name)
 
-    def _live_callable_capture_borrowers_for(self, name: str, env: TypeEnv) -> frozenset[str]:
+    def _live_callable_capture_borrowers_for(
+        self, name: str, env: TypeEnv
+    ) -> frozenset[str]:
         source = env.lookup(name)
         if source is None or not source.initialized or source.deleted or source.moved:
             return frozenset()
         source_object_ids = source.value.object_ids
         borrowers: set[str] = set()
         for borrower, binding in env.bindings.items():
-            if borrower == name or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                borrower == name
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 continue
             for callable_id in binding.value.callable_ids:
                 if self._callable_captures_binding(
@@ -215,7 +226,12 @@ class CallEffectAnalysis:
         next_visited = frozenset((*visited, callable_id))
         for capture_name in captures:
             captured = captured_env.lookup(capture_name)
-            if captured is None or not captured.initialized or captured.deleted or captured.moved:
+            if (
+                captured is None
+                or not captured.initialized
+                or captured.deleted
+                or captured.moved
+            ):
                 continue
             if name in captured.value.ref_targets:
                 return True
@@ -247,7 +263,9 @@ class CallEffectAnalysis:
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
-            arities = sorted({len(function.params) for function in self.functions[name]})
+            arities = sorted(
+                {len(function.params) for function in self.functions[name]}
+            )
             raise TypeFlowError(
                 f"no overload of function '{name}' accepts argument type(s): {arg_types}; arity candidates: {arities}"
             )
@@ -275,7 +293,9 @@ class CallEffectAnalysis:
         for function in self.functions[name]:
             ordered = self._complete_call_args(function.params, args, kwargs, env)
             ordered_exprs = (
-                self._complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
+                self._complete_call_exprs(
+                    function.params, positional_exprs, kwarg_exprs
+                )
                 if positional_exprs is not None
                 else None
             )
@@ -290,7 +310,9 @@ class CallEffectAnalysis:
                 [arg.type_set.to_storage_type() for arg in args]
                 + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
             )
-            arities = sorted({len(function.params) for function in self.functions[name]})
+            arities = sorted(
+                {len(function.params) for function in self.functions[name]}
+            )
             raise TypeFlowError(
                 f"no overload of function '{name}' accepts argument type(s): {arg_types}; arity candidates: {arities}"
             )
@@ -311,7 +333,9 @@ class CallEffectAnalysis:
         ordered_exprs: tuple[Expr | None, ...] | None,
         env: TypeEnv | None,
     ) -> tuple[list[AbstractValue], ...]:
-        branch_arg_lists = self._generic_invariant_variant_branch_args(function, ordered)
+        branch_arg_lists = self._generic_invariant_variant_branch_args(
+            function, ordered
+        )
         if branch_arg_lists:
             narrowed: list[list[AbstractValue]] = []
             for branch_args in branch_arg_lists:
@@ -321,7 +345,9 @@ class CallEffectAnalysis:
                 if branch_narrowed is not None:
                     narrowed.append(branch_narrowed)
             return tuple(narrowed)
-        narrowed = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+        narrowed = self._narrow_or_bind_args_for_params(
+            function, ordered, ordered_exprs, env
+        )
         return (narrowed,) if narrowed is not None else ()
 
     def _generic_invariant_variant_branch_args(
@@ -359,7 +385,11 @@ class CallEffectAnalysis:
                     return ()
             branches: list[list[AbstractValue]] = [[]]
             for candidates in candidate_sets:
-                branches = [(*prefix, candidate) for prefix in branches for candidate in candidates]
+                branches = [
+                    (*prefix, candidate)
+                    for prefix in branches
+                    for candidate in candidates
+                ]
             return tuple([*branch] for branch in branches)
         except (TypeFlowError, ValueError):
             return ()
@@ -404,7 +434,9 @@ class CallEffectAnalysis:
                 return None
             candidates.append(
                 replace(
-                    arg.with_type_set(TypeSet.of(member), origin="generic variant branch"),
+                    arg.with_type_set(
+                        TypeSet.of(member), origin="generic variant branch"
+                    ),
                     storage_type=str(member),
                 )
             )

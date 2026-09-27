@@ -97,7 +97,8 @@ class TypeKey:
         """Create a deduplicated variant type identity."""
 
         return cls(
-            TypeKind.VARIANT, args=tuple(_dedupe_in_order(_flatten_variant_members(members)))
+            TypeKind.VARIANT,
+            args=tuple(_dedupe_in_order(_flatten_variant_members(members))),
         )
 
     @classmethod
@@ -122,7 +123,12 @@ class TypeKey:
         return cls(TypeKind.NEVER, name="never")
 
     def __str__(self) -> str:
-        if self.kind in {TypeKind.PRIMITIVE, TypeKind.CLASS, TypeKind.UNKNOWN, TypeKind.NEVER}:
+        if self.kind in {
+            TypeKind.PRIMITIVE,
+            TypeKind.CLASS,
+            TypeKind.UNKNOWN,
+            TypeKind.NEVER,
+        }:
             return self.name or self.kind.value
         if self.kind == TypeKind.VARIANT:
             return f"variant[{', '.join(str(arg) for arg in self.args)}]"
@@ -143,7 +149,11 @@ class TypeKey:
         }:
             return f"{self.kind.value}[{self.args[0]}]"
         if self.kind == TypeKind.ARRAY:
-            return f"array[{self.args[0]}, {self.name}]" if self.name else f"array[{self.args[0]}]"
+            return (
+                f"array[{self.args[0]}, {self.name}]"
+                if self.name
+                else f"array[{self.args[0]}]"
+            )
         if self.kind == TypeKind.DICT_ITEMS:
             return f"dict_items[{self.args[0]}, {self.args[1]}]"
         if self.kind == TypeKind.TYPE_OBJECT:
@@ -203,7 +213,9 @@ def parse_type(value: TypeKey | str) -> TypeKey:
         effect_spec = None
         if len(args) == 3:
             effect_spec = _parse_callable_effect_spec(args[2].strip(), text)
-        return TypeKey(TypeKind.CALLABLE, name=effect_spec, args=(*params, parse_type(args[1])))
+        return TypeKey(
+            TypeKind.CALLABLE, name=effect_spec, args=(*params, parse_type(args[1]))
+        )
     for prefix, kind in (
         ("ref[", TypeKind.REF),
         ("cref[", TypeKind.CREF),
@@ -238,7 +250,9 @@ def parse_type(value: TypeKey | str) -> TypeKey:
     if text.startswith("tuple[") and text.endswith("]"):
         return TypeKey(
             TypeKind.TUPLE,
-            args=tuple(parse_type(arg) for arg in _parse_type_list(text[len("tuple[") : -1])),
+            args=tuple(
+                parse_type(arg) for arg in _parse_type_list(text[len("tuple[") : -1])
+            ),
         )
     return TypeKey.class_type(text)
 
@@ -306,24 +320,32 @@ class TypeAliasResolver:
                     cycle = " -> ".join((*stack, alias_key))
                     raise ValueError(f"cyclic type alias: {cycle}")
                 return self._resolve_text(
-                    self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key)
+                    self.aliases[alias_key],
+                    (*stack, alias_key),
+                    self._alias_module(alias_key),
                 )
             if value.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
                 return TypeKey(
                     value.kind,
-                    args=tuple(self._resolve_value(arg, stack, module) for arg in value.args),
+                    args=tuple(
+                        self._resolve_value(arg, stack, module) for arg in value.args
+                    ),
                 )
             if value.args:
                 return TypeKey(
                     value.kind,
                     name=value.name,
-                    args=tuple(self._resolve_value(arg, stack, module) for arg in value.args),
+                    args=tuple(
+                        self._resolve_value(arg, stack, module) for arg in value.args
+                    ),
                     module=value.module,
                 )
             return value
         return self._resolve_text(value, stack=stack, module=module)
 
-    def members(self, value: TypeKey | str, *, module: str | None = None) -> tuple[TypeKey, ...]:
+    def members(
+        self, value: TypeKey | str, *, module: str | None = None
+    ) -> tuple[TypeKey, ...]:
         """Return the resolved members of a type or alias."""
 
         typ = self.resolve(value, module=module)
@@ -338,7 +360,9 @@ class TypeAliasResolver:
 
         return str(self.resolve(value, module=module))
 
-    def _resolve_text(self, value: str, stack: tuple[str, ...], module: str | None) -> TypeKey:
+    def _resolve_text(
+        self, value: str, stack: tuple[str, ...], module: str | None
+    ) -> TypeKey:
         text = value.strip()
         alias_key = self._alias_key(text, module)
         if alias_key is not None:
@@ -346,19 +370,25 @@ class TypeAliasResolver:
                 cycle = " -> ".join((*stack, alias_key))
                 raise ValueError(f"cyclic type alias: {cycle}")
             return self._resolve_text(
-                self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key)
+                self.aliases[alias_key],
+                (*stack, alias_key),
+                self._alias_module(alias_key),
             )
         parsed = parse_type(text)
         if parsed.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
             return TypeKey(
                 parsed.kind,
-                args=tuple(self._resolve_value(arg, stack, module) for arg in parsed.args),
+                args=tuple(
+                    self._resolve_value(arg, stack, module) for arg in parsed.args
+                ),
             )
         if parsed.args:
             return TypeKey(
                 parsed.kind,
                 name=parsed.name,
-                args=tuple(self._resolve_value(arg, stack, module) for arg in parsed.args),
+                args=tuple(
+                    self._resolve_value(arg, stack, module) for arg in parsed.args
+                ),
                 module=parsed.module,
             )
         return parsed
@@ -423,9 +453,13 @@ def _parse_callable_effect_spec(text: str, original: str) -> str:
         key, raw_values = part.split("=", 1)
         key = key.strip()
         if key == "raises":
-            values = tuple(value.strip() for value in raw_values.split("|") if value.strip())
+            values = tuple(
+                value.strip() for value in raw_values.split("|") if value.strip()
+            )
             if values != ("StopIteration",):
-                raise ValueError(f"callable raises effect only supports StopIteration: {original}")
+                raise ValueError(
+                    f"callable raises effect only supports StopIteration: {original}"
+                )
             raises_stop_iteration = True
             continue
         if key not in {"mutates", "escapes", "consumes", "deletes"}:

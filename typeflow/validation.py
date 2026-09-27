@@ -108,13 +108,21 @@ def validate_lowering_ready(
     return tuple(issues)
 
 
-def _validate_binding(name: str, binding: BindingFact, issues: list[ValidationIssue]) -> None:
+def _validate_binding(
+    name: str, binding: BindingFact, issues: list[ValidationIssue]
+) -> None:
     if not binding.initialized:
         issues.append(ValidationIssue(name, "binding is not definitely initialized"))
         return
     if binding.escaped_local_ref_targets:
         targets = ", ".join(sorted(binding.escaped_local_ref_targets))
-        issues.append(_issue(name, f"value may outlive local reference/capture target(s): {targets}", binding.value))
+        issues.append(
+            _issue(
+                name,
+                f"value may outlive local reference/capture target(s): {targets}",
+                binding.value,
+            )
+        )
     if binding.deleted:
         issues.append(ValidationIssue(name, "binding is deleted"))
         return
@@ -133,7 +141,13 @@ def _validate_value(
 ) -> None:
     if escape_boundary and value.local_ref_targets:
         targets = ", ".join(sorted(value.local_ref_targets))
-        issues.append(_issue(subject, f"value may outlive local reference/capture target(s): {targets}", value))
+        issues.append(
+            _issue(
+                subject,
+                f"value may outlive local reference/capture target(s): {targets}",
+                value,
+            )
+        )
     if value.type_set.is_top:
         issues.append(_issue(subject, "type is unresolved top/unknown", value))
         return
@@ -146,10 +160,16 @@ def _validate_value(
         try:
             storage = parse_type(value.storage_type)
         except ValueError as exc:
-            issues.append(_issue(subject, f"storage type is not parseable: {exc}", value))
+            issues.append(
+                _issue(subject, f"storage type is not parseable: {exc}", value)
+            )
             return
         if _type_key_contains_unknown(storage):
-            issues.append(_issue(subject, "storage type contains unresolved unknown member", value))
+            issues.append(
+                _issue(
+                    subject, "storage type contains unresolved unknown member", value
+                )
+            )
 
 
 def _validate_escaped_value_children(
@@ -203,7 +223,9 @@ def _validate_escaped_object_fields(
         if object_id in visited_objects:
             continue
         next_objects = frozenset((*visited_objects, object_id))
-        for (field_object_id, field_name), field_value in sorted(env.possible_field_facts().items()):
+        for (field_object_id, field_name), field_value in sorted(
+            env.possible_field_facts().items()
+        ):
             if field_object_id != object_id:
                 continue
             field_subject = f"{subject}{suffix}.{field_name}"
@@ -233,11 +255,25 @@ def _validate_deallocated_region_value(
     deleted_ids = value_object_ids & env.deleted_object_ids
     if deleted_ids:
         regions = ", ".join(sorted(deleted_ids))
-        issues.append(_issue(subject, f"value references deallocated allocation region(s): {regions}", value))
-    maybe_deleted_ids = (value_object_ids & env.maybe_deleted_object_ids) - env.deleted_object_ids
+        issues.append(
+            _issue(
+                subject,
+                f"value references deallocated allocation region(s): {regions}",
+                value,
+            )
+        )
+    maybe_deleted_ids = (
+        value_object_ids & env.maybe_deleted_object_ids
+    ) - env.deleted_object_ids
     if maybe_deleted_ids:
         regions = ", ".join(sorted(maybe_deleted_ids))
-        issues.append(_issue(subject, f"value may reference deallocated allocation region(s): {regions}", value))
+        issues.append(
+            _issue(
+                subject,
+                f"value may reference deallocated allocation region(s): {regions}",
+                value,
+            )
+        )
     value_id = id(value)
     if value_id in visited_values:
         return
@@ -276,7 +312,9 @@ def _validate_deallocated_region_object_fields(
         if object_id in visited_objects:
             continue
         next_objects = frozenset((*visited_objects, object_id))
-        for (field_object_id, field_name), field_value in sorted(env.possible_field_facts().items()):
+        for (field_object_id, field_name), field_value in sorted(
+            env.possible_field_facts().items()
+        ):
             if field_object_id != object_id:
                 continue
             _validate_deallocated_region_value(
@@ -289,7 +327,9 @@ def _validate_deallocated_region_object_fields(
             )
 
 
-def _object_field_roots(value: AbstractValue, env: TypeEnv) -> tuple[tuple[str, str], ...]:
+def _object_field_roots(
+    value: AbstractValue, env: TypeEnv
+) -> tuple[tuple[str, str], ...]:
     roots = [(object_id, "") for object_id in sorted(value.object_ids)]
     if env.static_child_values(value):
         return tuple(roots)
@@ -312,4 +352,6 @@ def _type_set_contains_unknown(value: AbstractValue) -> bool:
 
 
 def _type_key_contains_unknown(typ: TypeKey) -> bool:
-    return typ.kind == TypeKind.UNKNOWN or any(_type_key_contains_unknown(arg) for arg in typ.args)
+    return typ.kind == TypeKind.UNKNOWN or any(
+        _type_key_contains_unknown(arg) for arg in typ.args
+    )

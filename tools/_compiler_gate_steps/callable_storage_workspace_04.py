@@ -7,7 +7,6 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.check_type_object_constructor_cref_array_callable_param(

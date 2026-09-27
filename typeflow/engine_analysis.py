@@ -6,10 +6,6 @@ __all__ = ["AnalysisOrchestration"]
 
 from copy import deepcopy
 
-from typeflow.engine_model import (
-    TypeFlowError,
-    TypeFlowResult,
-)
 from typeflow.cfg import (
     CFGBuilder,
     ControlFlowGraph,
@@ -18,6 +14,10 @@ from typeflow.cfg import (
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
+)
+from typeflow.engine_model import (
+    TypeFlowError,
+    TypeFlowResult,
 )
 from typeflow.functions import (
     ModuleSummary,
@@ -59,7 +59,9 @@ class AnalysisOrchestration:
                 for owner_ref in owner_refs
                 for name in associated_names
             )
-        return self._type_mentions_associated_placeholder(typ, associated_names, owner_refs)
+        return self._type_mentions_associated_placeholder(
+            typ, associated_names, owner_refs
+        )
 
     def _type_mentions_associated_placeholder(
         self,
@@ -77,7 +79,9 @@ class AnalysisOrchestration:
             ):
                 return True
         return any(
-            self._type_mentions_associated_placeholder(arg, associated_names, owner_refs)
+            self._type_mentions_associated_placeholder(
+                arg, associated_names, owner_refs
+            )
             for arg in typ.args
         )
 
@@ -120,7 +124,9 @@ class AnalysisOrchestration:
             if binding is not None
         }
         summaries = tuple(
-            summary for summary in self._summaries.values() if summary.key.module == module_name
+            summary
+            for summary in self._summaries.values()
+            if summary.key.module == module_name
         )
         return ModuleSummary(
             module_name,
@@ -198,7 +204,9 @@ class AnalysisOrchestration:
                 indices.append(match)
         return ExceptionRoute(tuple(indices), may_unhandled=may_unhandled)
 
-    def _conservative_exception_route(self, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute:
+    def _conservative_exception_route(
+        self, handlers: tuple[ExceptHandler, ...]
+    ) -> ExceptionRoute:
         candidates: list[int] = []
         for index, handler in enumerate(handlers):
             candidates.append(index)
@@ -240,7 +248,9 @@ class AnalysisOrchestration:
             return None
         return tuple(self._annotation_members(resolved_name))
 
-    def _initialize_module(self, module_name: str, stack: tuple[str, ...] = ()) -> TypeEnv:
+    def _initialize_module(
+        self, module_name: str, stack: tuple[str, ...] = ()
+    ) -> TypeEnv:
         cached = self._module_envs.get(module_name)
         if cached is not None:
             return cached
@@ -259,7 +269,9 @@ class AnalysisOrchestration:
             env = env.overlay(imported_env)
         env = env.assign(
             "__name__",
-            AbstractValue.of_type("str", origin=f"module metadata {module_name}.__name__"),
+            AbstractValue.of_type(
+                "str", origin=f"module metadata {module_name}.__name__"
+            ),
             declared_type="str",
             storage_type="str",
             initialized=True,

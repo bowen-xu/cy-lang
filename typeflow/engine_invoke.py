@@ -4,12 +4,12 @@ from __future__ import annotations
 
 __all__ = ["InvokeAnalysis"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
     Invoke,
@@ -27,7 +27,9 @@ class InvokeAnalysis:
     def _infer_invoke(self, expr: Invoke, env: TypeEnv) -> AbstractValue:
         callable_value = self.infer_expr(expr.callable_expr, env)
         args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
-        kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
+        kwargs = tuple(
+            (name, self.infer_expr(value, env)) for name, value in expr.kwargs
+        )
         kwarg_exprs = tuple(expr.kwargs)
         kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
         kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
@@ -69,7 +71,10 @@ class InvokeAnalysis:
                 kwarg_exprs,
                 call_site=call_site,
             )
-        if callable_value.type_set.is_top and self.policy.unknown_external_calls == "allow":
+        if (
+            callable_value.type_set.is_top
+            and self.policy.unknown_external_calls == "allow"
+        ):
             return AbstractValue.unknown(origin="invoke")
         if callable_value.callable_ids:
             result = AbstractValue.bottom()
@@ -81,7 +86,9 @@ class InvokeAnalysis:
                     missing_definition = True
                     continue
                 function, captured_env = lambda_def
-                ordered = self._complete_call_args(function.params, args, kwargs, env or TypeEnv())
+                ordered = self._complete_call_args(
+                    function.params, args, kwargs, env or TypeEnv()
+                )
                 ordered_exprs = (
                     self._complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
                     if arg_exprs is not None
@@ -103,7 +110,9 @@ class InvokeAnalysis:
                 )
             if missing_definition:
                 if kwargs:
-                    raise TypeFlowError("callable storage invoke does not accept keyword arguments")
+                    raise TypeFlowError(
+                        "callable storage invoke does not accept keyword arguments"
+                    )
                 result = result.join(
                     self._infer_callable_storage(
                         callable_value,
@@ -117,7 +126,10 @@ class InvokeAnalysis:
             if result.type_set.is_bottom and invalid:
                 arg_types = ", ".join(
                     [arg.type_set.to_storage_type() for arg in args]
-                    + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
+                    + [
+                        f"{name}={arg.type_set.to_storage_type()}"
+                        for name, arg in kwargs
+                    ]
                 )
                 raise TypeFlowError(
                     f"callable invoke does not accept argument type(s): {arg_types}"
@@ -142,7 +154,9 @@ class InvokeAnalysis:
             call_site=call_site,
         )
         if kwargs:
-            raise TypeFlowError("callable storage invoke does not accept keyword arguments")
+            raise TypeFlowError(
+                "callable storage invoke does not accept keyword arguments"
+            )
         return self._infer_callable_storage(
             callable_value,
             args,
@@ -212,10 +226,16 @@ class InvokeAnalysis:
             return_type,
             lambda item: self._callable_generic_name(item) is not None,
         ):
-            expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
-            if not self._bind_callable_generic_annotation(return_type, expected_members, bindings):
+            expected_members = TypeSet.from_iterable(
+                self._annotation_members(expected_return)
+            )
+            if not self._bind_callable_generic_annotation(
+                return_type, expected_members, bindings
+            ):
                 return None, None
-        storage_bindings = {name: value.to_storage_type() for name, value in bindings.items()}
+        storage_bindings = {
+            name: value.to_storage_type() for name, value in bindings.items()
+        }
         positional: list[str | None] = []
         for param in params:
             expected_param = (
@@ -224,14 +244,17 @@ class InvokeAnalysis:
                 else param
             )
             if type_key_contains(
-                expected_param, lambda item: self._callable_generic_name(item) is not None
+                expected_param,
+                lambda item: self._callable_generic_name(item) is not None,
             ):
                 positional.append(None)
                 continue
             positional.append(str(expected_param))
         return tuple(positional), {}
 
-    def _non_callable_invoke_members(self, callable_value: AbstractValue) -> tuple[TypeKey, ...]:
+    def _non_callable_invoke_members(
+        self, callable_value: AbstractValue
+    ) -> tuple[TypeKey, ...]:
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:
             return ()
         invalid: list[TypeKey] = []

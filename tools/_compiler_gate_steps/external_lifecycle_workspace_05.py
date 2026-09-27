@@ -21,7 +21,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         (
@@ -77,7 +76,7 @@ def run(state: Any) -> Any:
         ] = _llvm_ir_has_invoke(state.unwind_tuple_dict_list_consume_ir, "i64", "fail")
         state.unwind_tuple_dict_list_parameter_ir_checks[
             "consume_has_cleanup_landing"
-        ] = ("function_cleanup_landing" in state.unwind_tuple_dict_list_consume_ir)
+        ] = "function_cleanup_landing" in state.unwind_tuple_dict_list_consume_ir
         state.unwind_tuple_dict_list_parameter_ir_checks["consume_has_resume"] = (
             "resume {i8*, i32}" in state.unwind_tuple_dict_list_consume_ir
         )

@@ -120,15 +120,14 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
 
 
 CATEGORY_BY_PATH: dict[str, ResidualCategory] = {
-    path: category
-    for category in CATEGORIES
-    for path in category.paths
+    path: category for category in CATEGORIES for path in category.paths
 }
-CATEGORY_BY_NAME: dict[str, ResidualCategory] = {category.name: category for category in CATEGORIES}
+CATEGORY_BY_NAME: dict[str, ResidualCategory] = {
+    category.name: category for category in CATEGORIES
+}
 
 DEFAULT_SOURCE_RESIDUAL_BUDGET: dict[str, int] = {
-    category.name: 0
-    for category in CATEGORIES
+    category.name: 0 for category in CATEGORIES
 }
 
 REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS: frozenset[str] = frozenset(
@@ -161,17 +160,20 @@ REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS: frozenset[str] = frozenset(
     }
 )
 
-REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS: frozenset[str] = REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS | frozenset(
-    {
-        "_call_site_should_use_explicit_exception_abi",
-        "_collect_legacy_callable_exception_abi_function_names",
-        "_function_exception_lowering_mode",
-        "_function_requires_explicit_exception_state_fallback",
-        "_set_explicit_exception_state_abi_marker",
-        "hir_function_allows_explicit_exception_state_abi",
-        "hir_method_allows_explicit_exception_state_abi",
-        "hir_function_uses_explicit_exception_abi_for_mode",
-    }
+REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS: frozenset[str] = (
+    REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS
+    | frozenset(
+        {
+            "_call_site_should_use_explicit_exception_abi",
+            "_collect_legacy_callable_exception_abi_function_names",
+            "_function_exception_lowering_mode",
+            "_function_requires_explicit_exception_state_fallback",
+            "_set_explicit_exception_state_abi_marker",
+            "hir_function_allows_explicit_exception_state_abi",
+            "hir_method_allows_explicit_exception_state_abi",
+            "hir_function_uses_explicit_exception_abi_for_mode",
+        }
+    )
 )
 
 REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS: frozenset[str] = frozenset(

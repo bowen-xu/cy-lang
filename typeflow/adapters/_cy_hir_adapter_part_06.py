@@ -13,10 +13,22 @@ from typeflow.model import Name
 class _CyHIRAdapterPart06:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_param_index_deletes(self, node: object, *, maybe: bool = False) -> frozenset[tuple[int, object]]:
-        raw = getattr(node, "_typeflow_maybe_param_index_deletes" if maybe else "_typeflow_param_index_deletes", None)
+    def _adapt_param_index_deletes(
+        self, node: object, *, maybe: bool = False
+    ) -> frozenset[tuple[int, object]]:
+        raw = getattr(
+            node,
+            "_typeflow_maybe_param_index_deletes"
+            if maybe
+            else "_typeflow_param_index_deletes",
+            None,
+        )
         if raw is None:
-            raw = getattr(node, "maybe_param_index_deletes" if maybe else "param_index_deletes", None)
+            raw = getattr(
+                node,
+                "maybe_param_index_deletes" if maybe else "param_index_deletes",
+                None,
+            )
         if raw is None:
             return frozenset()
         deletes: set[tuple[int, object]] = set()
@@ -42,11 +54,19 @@ class _CyHIRAdapterPart06:
     ) -> frozenset[tuple[int, tuple[str, ...], object]]:
         raw = getattr(
             node,
-            "_typeflow_maybe_param_field_index_deletes" if maybe else "_typeflow_param_field_index_deletes",
+            "_typeflow_maybe_param_field_index_deletes"
+            if maybe
+            else "_typeflow_param_field_index_deletes",
             None,
         )
         if raw is None:
-            raw = getattr(node, "maybe_param_field_index_deletes" if maybe else "param_field_index_deletes", None)
+            raw = getattr(
+                node,
+                "maybe_param_field_index_deletes"
+                if maybe
+                else "param_field_index_deletes",
+                None,
+            )
         if raw is None:
             return frozenset()
         deletes: set[tuple[int, tuple[str, ...], object]] = set()
@@ -55,14 +75,23 @@ class _CyHIRAdapterPart06:
                 param, path, index = self._delete_param_field_index_for_effect(item)
             elif isinstance(item, dict):
                 param = item.get("param", item.get("param_name"))
-                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                path = item.get(
+                    "path",
+                    item.get("fields", item.get("field_path", item.get("field"))),
+                )
                 index = self._effect_index_marker(item.get("index"))
             else:
                 param, path, index = item
                 index = self._effect_index_marker(index)
             if param is None or path is None:
                 raise UnsupportedHIRNode(node)
-            deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path), index))
+            deletes.add(
+                (
+                    self._adapt_param_index(node, param),
+                    self._adapt_field_path(path),
+                    index,
+                )
+            )
         return frozenset(deletes)
 
     def _adapt_param_index_field_deletes(
@@ -73,11 +102,19 @@ class _CyHIRAdapterPart06:
     ) -> frozenset[tuple[int, object, tuple[str, ...]]]:
         raw = getattr(
             node,
-            "_typeflow_maybe_param_index_field_deletes" if maybe else "_typeflow_param_index_field_deletes",
+            "_typeflow_maybe_param_index_field_deletes"
+            if maybe
+            else "_typeflow_param_index_field_deletes",
             None,
         )
         if raw is None:
-            raw = getattr(node, "maybe_param_index_field_deletes" if maybe else "param_index_field_deletes", None)
+            raw = getattr(
+                node,
+                "maybe_param_index_field_deletes"
+                if maybe
+                else "param_index_field_deletes",
+                None,
+            )
         if raw is None:
             return frozenset()
         deletes: set[tuple[int, object, tuple[str, ...]]] = set()
@@ -87,13 +124,22 @@ class _CyHIRAdapterPart06:
             elif isinstance(item, dict):
                 param = item.get("param", item.get("param_name"))
                 index = self._effect_index_marker(item.get("index"))
-                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                path = item.get(
+                    "path",
+                    item.get("fields", item.get("field_path", item.get("field"))),
+                )
             else:
                 param, index, path = item
                 index = self._effect_index_marker(index)
             if param is None or path is None:
                 raise UnsupportedHIRNode(node)
-            deletes.add((self._adapt_param_index(node, param), index, self._adapt_field_path(path)))
+            deletes.add(
+                (
+                    self._adapt_param_index(node, param),
+                    index,
+                    self._adapt_field_path(path),
+                )
+            )
         return frozenset(deletes)
 
     def _adapt_param_field_index_field_deletes(
@@ -104,13 +150,17 @@ class _CyHIRAdapterPart06:
     ) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
         raw = getattr(
             node,
-            "_typeflow_maybe_param_field_index_field_deletes" if maybe else "_typeflow_param_field_index_field_deletes",
+            "_typeflow_maybe_param_field_index_field_deletes"
+            if maybe
+            else "_typeflow_param_field_index_field_deletes",
             None,
         )
         if raw is None:
             raw = getattr(
                 node,
-                "maybe_param_field_index_field_deletes" if maybe else "param_field_index_field_deletes",
+                "maybe_param_field_index_field_deletes"
+                if maybe
+                else "param_field_index_field_deletes",
                 None,
             )
         if raw is None:
@@ -118,14 +168,22 @@ class _CyHIRAdapterPart06:
         deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
         for item in self._delete_items(raw):
             if isinstance(item, str):
-                param, container_path, index, field_path = self._delete_param_field_index_field_for_effect(item)
+                param, container_path, index, field_path = (
+                    self._delete_param_field_index_field_for_effect(item)
+                )
             elif isinstance(item, dict):
                 param = item.get("param", item.get("param_name"))
-                container_path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                container_path = item.get(
+                    "path",
+                    item.get("fields", item.get("field_path", item.get("field"))),
+                )
                 index = self._effect_index_marker(item.get("index"))
                 field_path = item.get(
                     "result_path",
-                    item.get("result_fields", item.get("result_field_path", item.get("result_field"))),
+                    item.get(
+                        "result_fields",
+                        item.get("result_field_path", item.get("result_field")),
+                    ),
                 )
             else:
                 param, container_path, index, field_path = item
@@ -166,7 +224,9 @@ class _CyHIRAdapterPart06:
         param, path = owner.split(".", 1)
         return param, path, index.removesuffix("]")
 
-    def _delete_param_field_index_for_effect(self, item: str) -> tuple[str, str, object]:
+    def _delete_param_field_index_for_effect(
+        self, item: str
+    ) -> tuple[str, str, object]:
         param, path, index = self._delete_param_field_index(item)
         return param, path, self._compact_index_marker(index)
 
@@ -179,7 +239,9 @@ class _CyHIRAdapterPart06:
         index, path = rest.split("].", 1)
         return param, index, path
 
-    def _delete_param_index_field_for_effect(self, item: str) -> tuple[str, object, str]:
+    def _delete_param_index_field_for_effect(
+        self, item: str
+    ) -> tuple[str, object, str]:
         param, index, path = self._delete_param_index_field(item)
         return param, self._compact_index_marker(index), path
 
@@ -197,12 +259,20 @@ class _CyHIRAdapterPart06:
         index, field_path = rest.split("].", 1)
         return param, container_path, index, field_path
 
-    def _delete_param_field_index_field_for_effect(self, item: str) -> tuple[str, str, object, str]:
-        param, container_path, index, field_path = self._delete_param_field_index_field(item)
+    def _delete_param_field_index_field_for_effect(
+        self, item: str
+    ) -> tuple[str, str, object, str]:
+        param, container_path, index, field_path = self._delete_param_field_index_field(
+            item
+        )
         return param, container_path, self._compact_index_marker(index), field_path
 
-    def _delete_param_field_index_param_field(self, item: str) -> tuple[str, str, str, str]:
-        param, container_path, index_param, field_path = self._delete_param_field_index_field(item)
+    def _delete_param_field_index_param_field(
+        self, item: str
+    ) -> tuple[str, str, str, str]:
+        param, container_path, index_param, field_path = (
+            self._delete_param_field_index_field(item)
+        )
         return param, container_path, self._dynamic_index_param(index_param), field_path
 
     def _effect_index_marker(self, index: object) -> object:
@@ -211,7 +281,9 @@ class _CyHIRAdapterPart06:
         prefix = "param:"
         if index.startswith(prefix):
             if len(index) == len(prefix):
-                raise ValueError("dynamic index-param shorthand must use [param:<name>]")
+                raise ValueError(
+                    "dynamic index-param shorthand must use [param:<name>]"
+                )
             return Name(index[len(prefix) :])
         return index
 
@@ -230,24 +302,35 @@ class _CyHIRAdapterPart06:
             raise ValueError("dynamic index-param shorthand must use [param:<name>]")
         return index[len(prefix) :]
 
-    def _adapt_return_field_writes(self, node: object, private_name: str, public_name: str) -> dict[str, Any]:
+    def _adapt_return_field_writes(
+        self, node: object, private_name: str, public_name: str
+    ) -> dict[str, Any]:
         raw = getattr(node, private_name, None)
         if raw is None:
             raw = getattr(node, public_name, None)
         if raw is None:
             return {}
         if isinstance(raw, dict):
-            return {str(field): self._adapt_return_field_spec(annotation) for field, annotation in raw.items()}
+            return {
+                str(field): self._adapt_return_field_spec(annotation)
+                for field, annotation in raw.items()
+            }
         writes: dict[str, Any] = {}
         for item in raw:
             if isinstance(item, dict):
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
-                nested = item.get("fields") or item.get("field_writes") or item.get("return_field_writes")
+                nested = (
+                    item.get("fields")
+                    or item.get("field_writes")
+                    or item.get("return_field_writes")
+                )
                 if field is None:
                     raise UnsupportedHIRNode(node)
                 if nested is not None:
-                    spec: dict[str, Any] = {"fields": self._adapt_return_field_writes_from_raw(nested)}
+                    spec: dict[str, Any] = {
+                        "fields": self._adapt_return_field_writes_from_raw(nested)
+                    }
                     if annotation is not None:
                         spec["annotation"] = str(annotation)
                     writes[str(field)] = spec
@@ -261,17 +344,26 @@ class _CyHIRAdapterPart06:
 
     def _adapt_return_field_writes_from_raw(self, raw: object) -> dict[str, Any]:
         if isinstance(raw, dict):
-            return {str(field): self._adapt_return_field_spec(annotation) for field, annotation in raw.items()}
+            return {
+                str(field): self._adapt_return_field_spec(annotation)
+                for field, annotation in raw.items()
+            }
         writes: dict[str, Any] = {}
         for item in raw:  # type: ignore[union-attr]
             if isinstance(item, dict):
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
-                nested = item.get("fields") or item.get("field_writes") or item.get("return_field_writes")
+                nested = (
+                    item.get("fields")
+                    or item.get("field_writes")
+                    or item.get("return_field_writes")
+                )
                 if field is None:
                     raise UnsupportedHIRNode(item)
                 if nested is not None:
-                    spec: dict[str, Any] = {"fields": self._adapt_return_field_writes_from_raw(nested)}
+                    spec: dict[str, Any] = {
+                        "fields": self._adapt_return_field_writes_from_raw(nested)
+                    }
                     if annotation is not None:
                         spec["annotation"] = str(annotation)
                     writes[str(field)] = spec

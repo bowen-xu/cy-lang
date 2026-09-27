@@ -9,17 +9,19 @@ __all__: list[str] = []
 
 SCAN_ROOTS: tuple[str, ...] = ("cyc", "tools", "tests")
 COMPILER_TOOLS: frozenset[str] = frozenset({"clang", "clang++", "c++"})
-LINKER_AND_ARCHIVE_TOOLS: frozenset[str] = frozenset({
-    "ar",
-    "ld",
-    "ld.lld",
-    "ld64",
-    "ld64.lld",
-    "lld",
-    "llvm-ar",
-    "ranlib",
-    "wasm-ld",
-})
+LINKER_AND_ARCHIVE_TOOLS: frozenset[str] = frozenset(
+    {
+        "ar",
+        "ld",
+        "ld.lld",
+        "ld64",
+        "ld64.lld",
+        "lld",
+        "llvm-ar",
+        "ranlib",
+        "wasm-ld",
+    }
+)
 EXTERNAL_BUILD_TOOLS: frozenset[str] = COMPILER_TOOLS | LINKER_AND_ARCHIVE_TOOLS
 COMPILER_TOOL_WRAPPERS: frozenset[str] = frozenset({"env", "xcrun"})
 CURRENT_ALLOWED_HITS: tuple[tuple[str, str, str, str], ...] = (
@@ -113,6 +115,7 @@ PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES: tuple[str, ...] = (
     "cyc.codegen.llvmlite_ir_provider",
     "llvmlite.ir",
 )
+
 
 @dataclass(frozen=True)
 class BackendMigrationHit:

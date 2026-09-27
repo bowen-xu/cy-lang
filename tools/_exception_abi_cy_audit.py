@@ -16,8 +16,9 @@ from tools._exception_abi_audit_summary import (
 __all__: list[str] = []
 
 
-
-def lower_cy_file_to_mir(path: Path, *, root: Path, search_paths: list[str] | None = None):
+def lower_cy_file_to_mir(
+    path: Path, *, root: Path, search_paths: list[str] | None = None
+):
     root_path = str(root.resolve())
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
@@ -38,7 +39,9 @@ def lower_cy_file_to_mir(path: Path, *, root: Path, search_paths: list[str] | No
     return MirLowerer().lower_module(hir_module)
 
 
-def compile_cy_file_to_ir(path: Path, *, root: Path, search_paths: list[str] | None = None) -> str:
+def compile_cy_file_to_ir(
+    path: Path, *, root: Path, search_paths: list[str] | None = None
+) -> str:
     root_path = str(root.resolve())
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
@@ -135,7 +138,9 @@ def format_cy_file_exception_abi_batch_summary(
             for function in audit.explicit_functions
             if function.mode == "explicit_state" and not function.uses_explicit_state
         )
-        marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
+        marker_count = sum(
+            sum(function.counts.values()) for function in audit.marker_functions
+        )
         legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
         legacy_shim_disabled_function_count += legacy_shim_disabled_count
@@ -145,7 +150,9 @@ def format_cy_file_exception_abi_batch_summary(
             explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
         for function in audit.marker_functions:
             marker_counts.update(function.counts)
-        legacy_callable_storage_target_counts.update(audit.legacy_callable_storage_targets)
+        legacy_callable_storage_target_counts.update(
+            audit.legacy_callable_storage_targets
+        )
         if explicit_count:
             explicit_files += 1
         if marker_count:
@@ -225,7 +232,9 @@ def cy_file_exception_abi_batch_summary_dict(
             for function in audit.explicit_functions
             if function.mode == "explicit_state" and not function.uses_explicit_state
         )
-        marker_count = sum(sum(function.counts.values()) for function in audit.marker_functions)
+        marker_count = sum(
+            sum(function.counts.values()) for function in audit.marker_functions
+        )
         legacy_target_count = len(audit.legacy_callable_storage_targets)
         explicit_function_count += explicit_count
         legacy_shim_disabled_function_count += legacy_shim_disabled_count
@@ -241,7 +250,9 @@ def cy_file_exception_abi_batch_summary_dict(
             explicit_reason_counts[function.fallback_reason or "<missing>"] += 1
         for function in audit.marker_functions:
             marker_counts.update(function.counts)
-        legacy_callable_storage_target_counts.update(audit.legacy_callable_storage_targets)
+        legacy_callable_storage_target_counts.update(
+            audit.legacy_callable_storage_targets
+        )
 
         files.append(
             {
@@ -271,7 +282,9 @@ def cy_file_exception_abi_batch_summary_dict(
                     }
                     for function in audit.marker_functions
                 ],
-                "legacy_callable_storage_targets": list(audit.legacy_callable_storage_targets),
+                "legacy_callable_storage_targets": list(
+                    audit.legacy_callable_storage_targets
+                ),
                 "error": audit.error,
             }
         )
@@ -289,7 +302,9 @@ def cy_file_exception_abi_batch_summary_dict(
         },
         "explicit_fallback_reasons": dict(sorted(explicit_reason_counts.items())),
         "legacy_marker_counts": dict(sorted(marker_counts.items())),
-        "legacy_callable_storage_target_counts": dict(sorted(legacy_callable_storage_target_counts.items())),
+        "legacy_callable_storage_target_counts": dict(
+            sorted(legacy_callable_storage_target_counts.items())
+        ),
         "files": files,
     }
 

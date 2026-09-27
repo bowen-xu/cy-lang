@@ -39,7 +39,9 @@ def run_cy_typeflow_return_gate(
         include_imported=include_imported,
         continue_on_error=continue_on_error,
     )
-    result = CyTypeFlowReturnGateResult(normalized, result.report, result.enforcement_plan)
+    result = CyTypeFlowReturnGateResult(
+        normalized, result.report, result.enforcement_plan
+    )
     if normalized == "enforce" and result.has_blocking_issue:
         raise CyTypeFlowEnforcementError(result)
     if normalized == "apply":
@@ -80,6 +82,7 @@ def run_cy_typeflow_return_gate(
             raise CyTypeFlowEnforcementError(result)
     return result
 
+
 def apply_cy_typeflow_return_gate_writes(
     plan_or_result: SemanticHIREnforcementPlan | CyTypeFlowReturnGateResult,
 ) -> int:
@@ -96,6 +99,7 @@ def apply_cy_typeflow_return_gate_writes(
     for decision, hir_type in converted:
         setattr(decision.target_node, decision.target_attribute, hir_type)
     return len(converted)
+
 
 def _format_failure(failure: SemanticHIRBatchFailure) -> str:
     return f"{failure.label}: {failure.error_type}: {failure.message}"

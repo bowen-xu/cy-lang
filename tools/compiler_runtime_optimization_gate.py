@@ -90,7 +90,9 @@ build_exception_audit_command = _schema_runtime.build_exception_audit_command
 build_fibonacci_command = _schema_runtime.build_fibonacci_command
 combine_gate_summary = _combine.combine_gate_summary
 primitive_support_guard_summary = _primitive_support.primitive_support_guard_summary
-generated_primitive_registry_summary = _primitive_support.generated_primitive_registry_summary
+generated_primitive_registry_summary = (
+    _primitive_support.generated_primitive_registry_summary
+)
 primitive_grounding_lookup_index_summary = (
     _primitive_support.primitive_grounding_lookup_index_summary
 )
@@ -98,9 +100,15 @@ primitive_numeric_opcode_fallback_guard_summary = (
     _primitive_support.primitive_numeric_opcode_fallback_guard_summary
 )
 primitive_conversion_ir_summary = _primitives.primitive_conversion_ir_summary
-primitive_operator_gate_expected_targets = _primitives.primitive_operator_gate_expected_targets
-primitive_operator_mir_grounding_summary = _primitives.primitive_operator_mir_grounding_summary
-primitive_operator_o0_inline_body_summary = _primitives.primitive_operator_o0_inline_body_summary
+primitive_operator_gate_expected_targets = (
+    _primitives.primitive_operator_gate_expected_targets
+)
+primitive_operator_mir_grounding_summary = (
+    _primitives.primitive_operator_mir_grounding_summary
+)
+primitive_operator_o0_inline_body_summary = (
+    _primitives.primitive_operator_o0_inline_body_summary
+)
 primitive_operator_optimized_residual_summary = (
     _primitives.primitive_operator_optimized_residual_summary
 )

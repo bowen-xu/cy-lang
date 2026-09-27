@@ -6,7 +6,6 @@ __all__ = ["IterableCalls"]
 
 from dataclasses import replace
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -18,6 +17,7 @@ from typeflow.engine_constants import (
     _PRINT_SEP_MARKER,
     _ZIP_STRICT_MARKER,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -28,7 +28,9 @@ from typeflow.types import (
 class IterableCalls:
     """推导 iterable-to-list、next、bool reduction 和 sum。"""
 
-    def _min_max_marker_value(self, value: AbstractValue, marker: object) -> AbstractValue | None:
+    def _min_max_marker_value(
+        self, value: AbstractValue, marker: object
+    ) -> AbstractValue | None:
         if (
             isinstance(value.const_value, tuple)
             and len(value.const_value) == 2
@@ -139,8 +141,12 @@ class IterableCalls:
             origin=name,
         )
         if key is not None:
-            item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
-            self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+            item = self._iter_element_value_from_storage(
+                iterable, f"{name} key item", element_type
+            )
+            self._check_higher_order_callable_accepts_all(
+                f"{name} key", key, [item], TypeEnv()
+            )
             key_value = self._infer_invoke_with_values(
                 key,
                 [item],
@@ -156,7 +162,9 @@ class IterableCalls:
                 return replace(
                     result,
                     local_ref_targets=self._values_local_ref_targets(dynamic_entries),
-                    contained_object_ids=self._values_contained_object_ids(dynamic_entries),
+                    contained_object_ids=self._values_contained_object_ids(
+                        dynamic_entries
+                    ),
                     const_value=dynamic_entries,
                 )
             return result
@@ -255,7 +263,9 @@ class IterableCalls:
             return AbstractValue.bottom()
         prefix_entries = self._static_iter_prefix_entries(iterator)
         if prefix_entries:
-            return prefix_entries[0].with_type_set(prefix_entries[0].type_set, origin="next")
+            return prefix_entries[0].with_type_set(
+                prefix_entries[0].type_set, origin="next"
+            )
         length = self._static_iter_len_value(iterator)
         if length == 0:
             if default is not None:
@@ -278,9 +288,9 @@ class IterableCalls:
         if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
             tag, entries = const_value[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return self._values_local_ref_targets(entries), self._values_contained_object_ids(
+                return self._values_local_ref_targets(
                     entries
-                )
+                ), self._values_contained_object_ids(entries)
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 if (
                     len(const_value) == 4
@@ -289,7 +299,9 @@ class IterableCalls:
                 ):
                     tail_facts = (const_value[2], const_value[3])
                 else:
-                    tail_facts = self._static_iterable_prefix_tail_child_facts(source) or (
+                    tail_facts = self._static_iterable_prefix_tail_child_facts(
+                        source
+                    ) or (
                         self._iter_element_local_ref_targets(source),
                         self._iter_element_contained_object_ids(source),
                     )
@@ -331,7 +343,9 @@ class IterableCalls:
             return AbstractValue.of_type("bool", const_value=const_value, origin=name)
         length = self._static_iterable_len(args[0])
         if length == 0:
-            return AbstractValue.of_type("bool", const_value=(name == "all"), origin=name)
+            return AbstractValue.of_type(
+                "bool", const_value=(name == "all"), origin=name
+            )
         prefix_entries = self._static_iterable_prefix_entries(args[0])
         if prefix_entries is not None:
             for entry in prefix_entries:

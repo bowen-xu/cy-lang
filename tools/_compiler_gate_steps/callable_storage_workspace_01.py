@@ -8,7 +8,6 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.tmp_path = Path(state.tmp)
     try:

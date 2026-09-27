@@ -58,7 +58,10 @@ class _TypeFlowIncrementalSessionPart02:
             for function in engine.functions.get(lookup_name, ()):
                 if function.module != module_name:
                     continue
-                if self._function_param_signature(engine, function) == key.param_signature:
+                if (
+                    self._function_param_signature(engine, function)
+                    == key.param_signature
+                ):
                     return function
                 if not function.type_params:
                     continue
@@ -66,15 +69,23 @@ class _TypeFlowIncrementalSessionPart02:
                     specialized = engine._specialize_function(function, args)
                 except (TypeFlowError, ValueError):
                     continue
-                if self._function_param_signature(engine, specialized) == key.param_signature:
+                if (
+                    self._function_param_signature(engine, specialized)
+                    == key.param_signature
+                ):
                     return specialized
         return None
 
-    def _function_param_signature(self, engine: TypeFlowEngine, function: FunctionDef) -> tuple[str | None, ...]:
+    def _function_param_signature(
+        self, engine: TypeFlowEngine, function: FunctionDef
+    ) -> tuple[str | None, ...]:
         return tuple(engine._param_signature_item(param) for param in function.params)
 
     def _args_for_summary_key(self, key: FunctionKey) -> list[AbstractValue] | None:
-        args = [self._abstract_arg_from_storage_type(storage_type) for storage_type in key.arg_storage_types]
+        args = [
+            self._abstract_arg_from_storage_type(storage_type)
+            for storage_type in key.arg_storage_types
+        ]
         for index, static_value in enumerate(key.arg_static_values):
             if not static_value:
                 continue
@@ -141,7 +152,9 @@ class _TypeFlowIncrementalSessionPart02:
             entries.append(const_value)
         return tuple(entries)
 
-    def _split_top_level_storage_signature(self, signature: str) -> tuple[str, str] | None:
+    def _split_top_level_storage_signature(
+        self, signature: str
+    ) -> tuple[str, str] | None:
         quote: str | None = None
         escaped = False
         paren_depth = 0
@@ -255,7 +268,9 @@ class _TypeFlowIncrementalSessionPart02:
                 signatures[name] = self._module_summary_signature(cached.summary)
         return dict(sorted(signatures.items()))
 
-    def _cached_summary_signature(self, cached: IncrementalModuleSummary | None) -> object:
+    def _cached_summary_signature(
+        self, cached: IncrementalModuleSummary | None
+    ) -> object:
         if cached is None:
             return None
         return self._module_summary_signature(cached.summary)
@@ -263,7 +278,10 @@ class _TypeFlowIncrementalSessionPart02:
     def _binding_map_signature(self, values: dict[Any, Any]) -> object:
         return tuple(
             sorted(
-                ((key, self._binding_signature(value)) for key, value in values.items()),
+                (
+                    (key, self._binding_signature(value))
+                    for key, value in values.items()
+                ),
                 key=lambda item: repr(item[0]),
             )
         )
@@ -287,7 +305,10 @@ class _TypeFlowIncrementalSessionPart02:
             summary.name,
             tuple(summary.imports),
             self._binding_map_signature(summary.globals),
-            tuple(self._function_summary_signature(item) for item in summary.function_summaries),
+            tuple(
+                self._function_summary_signature(item)
+                for item in summary.function_summaries
+            ),
             self._env_signature(summary.env),
         )
 

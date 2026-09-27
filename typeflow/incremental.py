@@ -5,6 +5,7 @@ module adds the next granularity: a reusable session that tracks module import
 dependencies, invalidates affected module summaries after edits, and reuses
 clean summaries between requests.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,6 +24,8 @@ __all__: list[str] = [
 _UNSUPPORTED_STATIC_SIGNATURE = object()
 _NO_STATIC_CONST = object()
 _UNSET_OPTION = object()
+
+
 @dataclass(frozen=True)
 class IncrementalModuleSummary:
     """Cached module summary plus the revision vector that produced it."""
@@ -33,6 +36,8 @@ class IncrementalModuleSummary:
     dependency_signatures: dict[str, object]
     definitions_revision: int = 0
     options_revision: int = 0
+
+
 @dataclass(frozen=True)
 class IncrementalAnalysisResult:
     """Result of a session-level module analysis."""
@@ -43,12 +48,14 @@ class IncrementalAnalysisResult:
     recomputed_modules: tuple[str, ...]
     revisions: dict[str, int]
 
+
 def _hashable(value: object) -> bool:
     try:
         hash(value)
     except TypeError:
         return False
     return True
+
 
 from ._incremental_session_part_01 import _TypeFlowIncrementalSessionPart01
 from ._incremental_session_part_02 import _TypeFlowIncrementalSessionPart02

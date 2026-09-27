@@ -56,7 +56,9 @@ class FlowResult:
             normal=self.normal.join(other.normal, max_members=max_members),
             returns=_join_abrupt(self.returns, other.returns, max_members=max_members),
             breaks=_join_abrupt(self.breaks, other.breaks, max_members=max_members),
-            continues=_join_abrupt(self.continues, other.continues, max_members=max_members),
+            continues=_join_abrupt(
+                self.continues, other.continues, max_members=max_members
+            ),
             raises=_join_abrupt(self.raises, other.raises, max_members=max_members),
         )
 

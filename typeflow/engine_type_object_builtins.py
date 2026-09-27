@@ -10,7 +10,6 @@ from typeflow._engine_helpers import (
     _is_static_dict_key,
     _normalize_static_dict_entries,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -23,6 +22,7 @@ from typeflow.engine_constants import (
     _FLOAT_PRIMITIVES,
     _INTEGER_PRIMITIVES,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
     NewObject,
@@ -47,11 +47,20 @@ class TypeObjectBuiltins:
         if source.storage_type is None:
             return fallback_key, fallback_value
         storage = parse_type(source.storage_type)
-        if storage.kind in {TypeKind.DICT, TypeKind.DICT_ITEMS} and len(storage.args) == 2:
+        if (
+            storage.kind in {TypeKind.DICT, TypeKind.DICT_ITEMS}
+            and len(storage.args) == 2
+        ):
             return storage.args[0], storage.args[1]
         if (
             storage.kind
-            in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.ITER}
+            in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.ITER,
+            }
             and storage.args
         ):
             pair_type = self._dict_constructor_pair_type(storage)
@@ -63,7 +72,9 @@ class TypeObjectBuiltins:
                 return pair_type
         return fallback_key, fallback_value
 
-    def _dict_constructor_pair_type(self, typ: TypeKey) -> tuple[TypeKey, TypeKey] | None:
+    def _dict_constructor_pair_type(
+        self, typ: TypeKey
+    ) -> tuple[TypeKey, TypeKey] | None:
         if self._is_ref_like_type(typ):
             inner = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
             if len(inner.members) != 1:
@@ -100,12 +111,16 @@ class TypeObjectBuiltins:
             )
         if key_set.is_bottom or value_set.is_bottom:
             return None
-        return parse_type(key_set.to_storage_type()), parse_type(value_set.to_storage_type())
+        return parse_type(key_set.to_storage_type()), parse_type(
+            value_set.to_storage_type()
+        )
 
     def _static_dict_constructor_entries(
         self, source: AbstractValue
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        entries = self._static_or_dynamic_sized_iterable_entries(source, "dict constructor")
+        entries = self._static_or_dynamic_sized_iterable_entries(
+            source, "dict constructor"
+        )
         if entries is None:
             return None
         dict_entries: list[tuple[object, AbstractValue]] = []
@@ -116,7 +131,9 @@ class TypeObjectBuiltins:
             key_value, item_value = pair
             if not _is_static_dict_key(key_value.const_value):
                 if key_value.const_value is UNKNOWN_CONST:
-                    dict_entries.append((_dynamic_dict_key_marker(key_value), item_value))
+                    dict_entries.append(
+                        (_dynamic_dict_key_marker(key_value), item_value)
+                    )
                     continue
                 return None
             dict_entries.append((key_value.const_value, item_value))
@@ -138,8 +155,12 @@ class TypeObjectBuiltins:
             typ = next(iter(value.type_set.members))
             if typ.kind == TypeKind.TUPLE and len(typ.args) == 2:
                 return (
-                    AbstractValue.of_type(str(typ.args[0]), origin="dict constructor key"),
-                    AbstractValue.of_type(str(typ.args[1]), origin="dict constructor value"),
+                    AbstractValue.of_type(
+                        str(typ.args[0]), origin="dict constructor key"
+                    ),
+                    AbstractValue.of_type(
+                        str(typ.args[1]), origin="dict constructor value"
+                    ),
                 )
         runtime_const = self._tuple_runtime_const(value)
         if not isinstance(runtime_const, tuple) or len(runtime_const) != 2:
@@ -160,7 +181,9 @@ class TypeObjectBuiltins:
                 key_type, const_value=runtime_const[0], origin="dict constructor key"
             ),
             AbstractValue.of_type(
-                value_type, const_value=runtime_const[1], origin="dict constructor value"
+                value_type,
+                const_value=runtime_const[1],
+                origin="dict constructor value",
             ),
         )
 
@@ -176,7 +199,9 @@ class TypeObjectBuiltins:
         value: AbstractValue,
         value_type: TypeKey,
     ) -> AbstractValue | None:
-        receiver = value.with_type_set(TypeSet.of(value_type), origin=f"{builtin_name} receiver")
+        receiver = value.with_type_set(
+            TypeSet.of(value_type), origin=f"{builtin_name} receiver"
+        )
         result = AbstractValue.bottom()
         matched = False
         for class_def in self._dispatch_classes_for_type(value_type):
@@ -188,7 +213,9 @@ class TypeObjectBuiltins:
                 if narrowed is None:
                     continue
                 matched = True
-                str_value = self._solve_method_summary(class_def, method, narrowed[0], [])
+                str_value = self._solve_method_summary(
+                    class_def, method, narrowed[0], []
+                )
                 if not self._type_set_assignable_to(str_value.type_set, "str"):
                     raise TypeFlowError(
                         f"{builtin_name}(...) method '{method_name}' must return str, got {str_value.type_set.to_storage_type()}"
@@ -198,7 +225,12 @@ class TypeObjectBuiltins:
 
     def _type_object_call_target(self, name: str, env: TypeEnv) -> AbstractValue | None:
         binding = env.lookup(name)
-        if binding is None or not binding.initialized or binding.deleted or binding.moved:
+        if (
+            binding is None
+            or not binding.initialized
+            or binding.deleted
+            or binding.moved
+        ):
             return None
         if self._is_type_object_value(binding.value):
             return binding.value
@@ -221,7 +253,9 @@ class TypeObjectBuiltins:
                 self._infer_type_object_primitive_constructor_call(typ, args, kwargs),
                 max_members=self.max_variant_members,
             )
-        for class_name in self._type_object_constructible_class_names(name, type_object):
+        for class_name in self._type_object_constructible_class_names(
+            name, type_object
+        ):
             expr = NewObject(class_name, (), (), ())
             constructed = self._infer_new_object_with_values(
                 expr,
@@ -265,7 +299,9 @@ class TypeObjectBuiltins:
 
     def _primitive_zero_value(self, typ: TypeKey) -> AbstractValue:
         return AbstractValue.of_type(
-            typ, const_value=self._primitive_zero_const(typ), origin=f"type object zero {typ}"
+            typ,
+            const_value=self._primitive_zero_const(typ),
+            origin=f"type object zero {typ}",
         )
 
     def _primitive_zero_const(self, typ: TypeKey) -> object:
@@ -300,11 +336,16 @@ class TypeObjectBuiltins:
                     invalid.append(str(member))
                     continue
                 class_names.extend(
-                    self._constructible_class_name_for_type_object_target(target, class_def)
+                    self._constructible_class_name_for_type_object_target(
+                        target, class_def
+                    )
                     for class_def in dispatch_classes
                 )
                 continue
-            if target.kind == TypeKind.CLASS and self._lookup_class_by_name(class_name) is not None:
+            if (
+                target.kind == TypeKind.CLASS
+                and self._lookup_class_by_name(class_name) is not None
+            ):
                 class_names.append(class_name)
                 continue
             invalid.append(str(member))
@@ -317,13 +358,18 @@ class TypeObjectBuiltins:
     def _constructible_class_name_for_type_object_target(
         self, target: TypeKey, class_def: ClassDef
     ) -> str:
-        if target.kind == TypeKind.CLASS and self._lookup_class_by_name(str(target)) is class_def:
+        if (
+            target.kind == TypeKind.CLASS
+            and self._lookup_class_by_name(str(target)) is class_def
+        ):
             return str(target)
         return self._qualified_class_name(class_def)
 
     def _supports_len(self, typ: TypeKey) -> bool:
         if self._is_ref_like_type(typ):
-            inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
+            inner_types = TypeSet.from_iterable(
+                type_members_from_storage_type(typ.args[0])
+            )
             return all(self._supports_len(inner) for inner in inner_types.members)
         return (
             typ == parse_type("str")
@@ -365,12 +411,16 @@ class TypeObjectBuiltins:
             return None
         if typ.kind == TypeKind.DICT:
             entries = self._static_dict_entries(value)
-            if entries is None or any(_is_dynamic_dict_key_marker(key) for key, _ in entries):
+            if entries is None or any(
+                _is_dynamic_dict_key_marker(key) for key, _ in entries
+            ):
                 return None
             return len({key for key, _ in entries})
         if typ.kind in {TypeKind.DICT_KEYS, TypeKind.DICT_VALUES, TypeKind.DICT_ITEMS}:
             entries = self._static_dict_view_entries(value)
-            if entries is None or any(_is_dynamic_dict_key_marker(key) for key, _ in entries):
+            if entries is None or any(
+                _is_dynamic_dict_key_marker(key) for key, _ in entries
+            ):
                 return None
             return len({key for key, _ in entries})
         if typ.kind == TypeKind.ITER:
@@ -394,7 +444,11 @@ class TypeObjectBuiltins:
         if not isinstance(value.const_value, tuple) or len(value.const_value) != 2:
             return None
         marker, length = value.const_value
-        if marker != "iter_len" or not isinstance(length, int) or isinstance(length, bool):
+        if (
+            marker != "iter_len"
+            or not isinstance(length, int)
+            or isinstance(length, bool)
+        ):
             return None
         return length
 

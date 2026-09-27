@@ -43,7 +43,6 @@ from tools._exception_abi_cy_audit import (
 __all__: list[str] = []
 
 
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -111,7 +110,9 @@ def main() -> int:
 
     hits = scan_exception_abi_residuals(args.root)
     legacy_api_violations = scan_legacy_exception_abi_api_usage(args.root)
-    legacy_callable_adapter_inventory = scan_remaining_legacy_callable_adapter_inventory(args.root)
+    legacy_callable_adapter_inventory = (
+        scan_remaining_legacy_callable_adapter_inventory(args.root)
+    )
     payload_escape_guard = user_exception_payload_escape_guard_summary(args.root)
     print(format_residual_summary(hits))
     print()
@@ -121,7 +122,9 @@ def main() -> int:
     if args.list_residuals:
         print()
         print(format_residual_details(hits))
-    cy_files = _dedupe_paths((args.cy_file or []) + _expand_cy_globs(args.root, args.cy_glob))
+    cy_files = _dedupe_paths(
+        (args.cy_file or []) + _expand_cy_globs(args.root, args.cy_glob)
+    )
     single_file_audit: CyFileExceptionAbiAudit | None = None
     cy_audits: list[CyFileExceptionAbiAudit] = []
     if len(cy_files) == 1 and not args.cy_glob:
@@ -152,10 +155,14 @@ def main() -> int:
                 )
         else:
             if single_file_audit.error is None:
-                mir_module = lower_cy_file_to_mir(cy_files[0], root=args.root, search_paths=search_paths)
+                mir_module = lower_cy_file_to_mir(
+                    cy_files[0], root=args.root, search_paths=search_paths
+                )
                 print(format_mir_exception_abi_summary(mir_module))
                 print()
-                ir = compile_cy_file_to_ir(cy_files[0], root=args.root, search_paths=search_paths)
+                ir = compile_cy_file_to_ir(
+                    cy_files[0], root=args.root, search_paths=search_paths
+                )
                 print(format_ir_legacy_exception_marker_summary(ir))
     elif cy_files:
         print()
@@ -163,7 +170,11 @@ def main() -> int:
         audits: list[CyFileExceptionAbiAudit] = []
         for path in cy_files:
             try:
-                audits.append(audit_cy_file_exception_abi(path, root=args.root, search_paths=search_paths))
+                audits.append(
+                    audit_cy_file_exception_abi(
+                        path, root=args.root, search_paths=search_paths
+                    )
+                )
             except Exception as exc:
                 if not args.keep_going:
                     raise
@@ -185,10 +196,19 @@ def main() -> int:
             )
         )
     unknown = uncategorized_residuals(hits)
-    budget_violations = source_residual_budget_violations(hits, source_budget) if args.enforce_source_budget else []
+    budget_violations = (
+        source_residual_budget_violations(hits, source_budget)
+        if args.enforce_source_budget
+        else []
+    )
     failed_cy_audit = False
     if cy_files and not (len(cy_files) == 1 and not args.cy_glob):
-        failed_cy_audit = any(audit.error is not None or audit.explicit_functions or audit.marker_functions for audit in audits)
+        failed_cy_audit = any(
+            audit.error is not None
+            or audit.explicit_functions
+            or audit.marker_functions
+            for audit in audits
+        )
     if single_file_audit is not None:
         failed_cy_audit = (
             single_file_audit.error is not None
@@ -201,14 +221,20 @@ def main() -> int:
             json.dumps(
                 {
                     "compiler_source": residual_summary_dict(hits),
-                    "legacy_exception_abi_api_usage": legacy_api_usage_summary_dict(legacy_api_violations),
+                    "legacy_exception_abi_api_usage": legacy_api_usage_summary_dict(
+                        legacy_api_violations
+                    ),
                     "legacy_callable_adapter_inventory": legacy_callable_adapter_inventory_summary_dict(
                         legacy_callable_adapter_inventory
                     ),
                     "legacy_exception_abi_boundary_policy": legacy_exception_abi_boundary_policy_summary_dict(),
                     "user_exception_payload_escape_guard": payload_escape_guard,
-                    "cy_sources": cy_file_exception_abi_batch_summary_dict(cy_audits, root=args.root),
-                    "source_residual_budget": source_budget if args.enforce_source_budget else None,
+                    "cy_sources": cy_file_exception_abi_batch_summary_dict(
+                        cy_audits, root=args.root
+                    ),
+                    "source_residual_budget": source_budget
+                    if args.enforce_source_budget
+                    else None,
                     "source_residual_budget_violations": budget_violations,
                     "passed": (
                         not unknown

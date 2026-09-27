@@ -4,12 +4,12 @@ from __future__ import annotations
 
 __all__ = ["LazyIteratorCallbacks"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     LazyIteratorEffect,
     TypeEnv,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Call,
     Expr,
@@ -78,7 +78,9 @@ class LazyIteratorCallbacks:
                     stop_iteration_only=True,
                 )
                 if tail_stopped.reachable:
-                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
+                    branch = branch.join(
+                        tail_stopped, max_members=self.max_variant_members
+                    )
             if effect.stop_arg_groups:
                 stopped = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,
@@ -147,7 +149,9 @@ class LazyIteratorCallbacks:
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
             prefix = env
-            for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
+            for source_expr, source_value in zip(
+                source_exprs, effect.source_values, strict=True
+            ):
                 if self._lazy_iterator_source_may_stop(
                     source_value, prefix, next_source=next_source
                 ):
@@ -182,7 +186,9 @@ class LazyIteratorCallbacks:
                 )
             return branch
         current = env
-        for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
+        for source_expr, source_value in zip(
+            source_exprs, effect.source_values, strict=True
+        ):
             current = self._apply_lazy_iterator_source_effects(
                 source_expr,
                 source_value,
@@ -230,7 +236,9 @@ class LazyIteratorCallbacks:
             stop_iteration_only=stop_iteration_only,
         )
 
-    def _lazy_iterator_source_exprs(self, effect: LazyIteratorEffect) -> tuple[Expr, ...]:
+    def _lazy_iterator_source_exprs(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[Expr, ...]:
         exprs = list(effect.source_exprs)
         while len(exprs) < len(effect.source_values):
             exprs.append(Literal(0))
@@ -262,7 +270,9 @@ class LazyIteratorCallbacks:
             stop_iteration_only=stop_iteration_only,
         )
 
-    def _lazy_iterator_callback_arg_exprs(self, effect: LazyIteratorEffect) -> tuple[Expr, ...]:
+    def _lazy_iterator_callback_arg_exprs(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[Expr, ...]:
         exprs = list(effect.arg_exprs)
         while len(exprs) < len(effect.args):
             exprs.append(Literal(len(exprs)))
@@ -280,9 +290,13 @@ class LazyIteratorCallbacks:
         for source_expr, source_value in zip(
             self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True
         ):
-            if self._iterable_consumption_may_raise_stop_iteration(source_value, current):
+            if self._iterable_consumption_may_raise_stop_iteration(
+                source_value, current
+            ):
                 return True
-            current = self._apply_iterable_consumption_effects(source_expr, source_value, current)
+            current = self._apply_iterable_consumption_effects(
+                source_expr, source_value, current
+            )
         return self._lazy_iterator_callback_may_raise_stop_iteration(effect, current)
 
     def _lazy_iterator_callback_may_raise_stop_iteration(
@@ -299,7 +313,9 @@ class LazyIteratorCallbacks:
                     "bool", value, current
                 ):
                     return True
-                current = self._apply_bool_like_value_effects(Literal(0), value, current)
+                current = self._apply_bool_like_value_effects(
+                    Literal(0), value, current
+                )
             return False
         return self._callable_value_may_raise_stop_iteration(
             effect.callback,
@@ -322,11 +338,13 @@ class LazyIteratorCallbacks:
         class_type_bindings = self._class_type_arg_bindings(class_name, class_def)
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
+            args, arg_exprs, kwargs, kwarg_exprs, current = (
+                self._infer_call_parts_for_statement(
+                    expr.args,
+                    expr.kwargs,
+                    expr.kwarg_unpacks,
+                    current,
+                )
             )
         except TypeFlowError:
             return env is None
@@ -338,7 +356,9 @@ class LazyIteratorCallbacks:
                 if class_type_bindings
                 else init
             )
-            ordered = self._complete_call_args(candidate.params[1:], args, kwargs, current)
+            ordered = self._complete_call_args(
+                candidate.params[1:], args, kwargs, current
+            )
             ordered_exprs = self._complete_call_exprs(
                 candidate.params[1:], tuple(arg_exprs), kwarg_exprs
             )
@@ -363,11 +383,13 @@ class LazyIteratorCallbacks:
     ) -> bool:
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
+            args, arg_exprs, kwargs, kwarg_exprs, current = (
+                self._infer_call_parts_for_statement(
+                    expr.args,
+                    expr.kwargs,
+                    expr.kwarg_unpacks,
+                    current,
+                )
             )
         except TypeFlowError:
             return env is None

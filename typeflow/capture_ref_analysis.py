@@ -208,7 +208,9 @@ def _targets_in_statement(
     elif isinstance(statement, Raise):
         expressions = () if statement.value is None else (statement.value,)
     elif isinstance(statement, Try):
-        nested_items: list[tuple[Sequence[Stmt], set[str]]] = [(statement.try_body, set(bound))]
+        nested_items: list[tuple[Sequence[Stmt], set[str]]] = [
+            (statement.try_body, set(bound))
+        ]
         for handler in statement.handlers:
             handler_bound = set(bound)
             if handler.name is not None:
@@ -302,7 +304,11 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
     if isinstance(expr, ConditionalExpr):
         return (expr.condition, expr.true_expr, expr.false_expr)
     if isinstance(expr, Call):
-        return (*expr.args, *(value for _, value in expr.kwargs), *(_kwstar_value(item) for item in expr.kwarg_unpacks))
+        return (
+            *expr.args,
+            *(value for _, value in expr.kwargs),
+            *(_kwstar_value(item) for item in expr.kwarg_unpacks),
+        )
     if isinstance(expr, Invoke):
         return (
             expr.callable_expr,
@@ -311,7 +317,11 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
             *(_kwstar_value(item) for item in expr.kwarg_unpacks),
         )
     if isinstance(expr, NewObject):
-        return (*expr.args, *(value for _, value in expr.kwargs), *(_kwstar_value(item) for item in expr.kwarg_unpacks))
+        return (
+            *expr.args,
+            *(value for _, value in expr.kwargs),
+            *(_kwstar_value(item) for item in expr.kwarg_unpacks),
+        )
     if isinstance(expr, FieldAccess):
         return (expr.receiver,)
     if isinstance(expr, MethodCall):
@@ -324,7 +334,9 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
     if isinstance(expr, IndexAccess):
         return (expr.receiver, expr.index)
     if isinstance(expr, SliceExpr):
-        return tuple(part for part in (expr.start, expr.stop, expr.step) if part is not None)
+        return tuple(
+            part for part in (expr.start, expr.stop, expr.step) if part is not None
+        )
     if isinstance(expr, RefOf):
         return (expr.target,)
     if isinstance(expr, Deref):
@@ -338,7 +350,9 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
     return ()
 
 
-def _match_pattern_expression_children(patterns: Iterable[MatchPattern]) -> tuple[Expr, ...]:
+def _match_pattern_expression_children(
+    patterns: Iterable[MatchPattern],
+) -> tuple[Expr, ...]:
     children: list[Expr] = []
     for pattern in patterns:
         if pattern.literal is not None:
@@ -347,7 +361,9 @@ def _match_pattern_expression_children(patterns: Iterable[MatchPattern]) -> tupl
             children.extend(_match_pattern_expression_children(pattern.elements))
         if pattern.fields:
             children.extend(
-                _match_pattern_expression_children(field_pattern for _, field_pattern in pattern.fields)
+                _match_pattern_expression_children(
+                    field_pattern for _, field_pattern in pattern.fields
+                )
             )
     return tuple(children)
 

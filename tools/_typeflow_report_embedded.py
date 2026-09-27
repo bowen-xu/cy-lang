@@ -58,10 +58,19 @@ def _string_expr_value(node: ast.AST, string_vars: Mapping[str, str]) -> str | N
     if isinstance(node, ast.Name):
         return string_vars.get(node.id)
     if isinstance(node, ast.Call):
-        if isinstance(node.func, ast.Attribute) and node.func.attr == "lstrip" and not node.args and not node.keywords:
+        if (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "lstrip"
+            and not node.args
+            and not node.keywords
+        ):
             value = _string_expr_value(node.func.value, string_vars)
             return value.lstrip() if value is not None else None
-        if _call_name(node.func) == "dedent" and len(node.args) == 1 and not node.keywords:
+        if (
+            _call_name(node.func) == "dedent"
+            and len(node.args) == 1
+            and not node.keywords
+        ):
             value = _string_expr_value(node.args[0], string_vars)
             return textwrap.dedent(value) if value is not None else None
     return None
@@ -113,7 +122,9 @@ def _has_unmaterialized_cy_import(source: str) -> bool:
                 module_names.append(parts[1])
         elif line.startswith("import "):
             imported = line.removeprefix("import ").split("#", 1)[0]
-            module_names.extend(part.strip().split()[0] for part in imported.split(",") if part.strip())
+            module_names.extend(
+                part.strip().split()[0] for part in imported.split(",") if part.strip()
+            )
         for module_name in module_names:
             top_level = module_name.split(".", 1)[0]
             if top_level not in _EMBEDDED_CY_STANDALONE_IMPORT_ALLOWLIST:
@@ -134,7 +145,11 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """访问函数定义并按策略跳过不安全测试。"""
-        if self._skip_unsafe_tests and node.name.startswith("test_") and "unsafe" in node.name:
+        if (
+            self._skip_unsafe_tests
+            and node.name.startswith("test_")
+            and "unsafe" in node.name
+        ):
             self._unsafe_test_depth += 1
             try:
                 for stmt in node.body:
@@ -155,7 +170,8 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
                 self._assert_raises_depth -= 1
             return
         scoped_paths = any(
-            isinstance(item.context_expr, ast.Call) and _call_name(item.context_expr.func) == "TemporaryDirectory"
+            isinstance(item.context_expr, ast.Call)
+            and _call_name(item.context_expr.func) == "TemporaryDirectory"
             for item in node.items
         )
         previous_path_vars = dict(self._path_vars) if scoped_paths else None
@@ -210,7 +226,11 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
             and node.args
         ):
             source_value = _string_expr_value(node.args[0], self._string_vars)
-            source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
+            source = (
+                textwrap.dedent(source_value).lstrip()
+                if source_value is not None
+                else ""
+            )
             if source:
                 self.sources.append(EmbeddedCySourceCase(node.lineno, source))
         if (
@@ -224,7 +244,12 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
                 path_key = self._file_path_for_alias(file_obj.id)
                 source_value = _string_expr_value(node.args[0], self._string_vars)
                 relpath = self._path_vars.get(path_key or "")
-                if path_key is not None and relpath is not None and relpath.endswith(".cy") and source_value is not None:
+                if (
+                    path_key is not None
+                    and relpath is not None
+                    and relpath.endswith(".cy")
+                    and source_value is not None
+                ):
                     self._path_sources[path_key] = source_value
         if (
             self._assert_raises_depth == 0
@@ -234,11 +259,18 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
         ):
             path_key = _path_expr_key(node.args[0])
             source_value = self._path_sources.get(path_key or "")
-            source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
+            source = (
+                textwrap.dedent(source_value).lstrip()
+                if source_value is not None
+                else ""
+            )
             companions = self._companion_sources_for(path_key)
             root_relpath = self._path_vars.get(path_key or "")
-            if root_relpath is not None and root_relpath.endswith(".cy") and source and (
-                companions or not _has_unmaterialized_cy_import(source)
+            if (
+                root_relpath is not None
+                and root_relpath.endswith(".cy")
+                and source
+                and (companions or not _has_unmaterialized_cy_import(source))
             ):
                 self.sources.append(
                     EmbeddedCySourceCase(
@@ -292,7 +324,9 @@ def extract_embedded_cy_sources_from_python_test(
     """提取测试文件中嵌入 Cy 源码及其行号。"""
     return tuple(
         (case.lineno, case.source)
-        for case in extract_embedded_cy_source_cases_from_python_test(path, skip_unsafe_tests=skip_unsafe_tests)
+        for case in extract_embedded_cy_source_cases_from_python_test(
+            path, skip_unsafe_tests=skip_unsafe_tests
+        )
     )
 
 
@@ -303,7 +337,9 @@ def expand_python_test_corpus_paths(paths: Iterable[str]) -> tuple[str, ...]:
         abs_path = os.path.abspath(path)
         if os.path.isdir(abs_path):
             for root, dirs, filenames in os.walk(abs_path):
-                dirs[:] = sorted(dirname for dirname in dirs if dirname != "__pycache__")
+                dirs[:] = sorted(
+                    dirname for dirname in dirs if dirname != "__pycache__"
+                )
                 for filename in sorted(filenames):
                     if filename.endswith(".py"):
                         result.append(os.path.join(root, filename))

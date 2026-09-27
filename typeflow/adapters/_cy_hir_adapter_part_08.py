@@ -52,14 +52,19 @@ class _CyHIRAdapterPart08:
     """保留原协作类方法契约的内部实现分片。"""
 
     def adapt_expr(self, node: object) -> Expr:
-        if isinstance(node, cy.HirGenericClassTypeObjectExpr) and node.subscript_fallback is not None:
+        if (
+            isinstance(node, cy.HirGenericClassTypeObjectExpr)
+            and node.subscript_fallback is not None
+        ):
             return self.adapt_expr(node.subscript_fallback)
         if isinstance(node, cy.HirExpression):
             call_fallback = node.call_metadata.fallback
             if call_fallback is not None:
                 return self.adapt_expr(call_fallback)
         if isinstance(node, cy.HirLiteral):
-            return BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
+            return (
+                BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
+            )
         if isinstance(node, cy.HirNameRef):
             function_value = self._function_value_expr(node)
             if function_value is not None:
@@ -74,7 +79,11 @@ class _CyHIRAdapterPart08:
                 return TypeLiteral(node.name)
             return Name(node.name)
         if isinstance(node, cy.HirBinOp):
-            return BinOp(self._adapt_binop_name(node.op), self.adapt_expr(node.left), self.adapt_expr(node.right))
+            return BinOp(
+                self._adapt_binop_name(node.op),
+                self.adapt_expr(node.left),
+                self.adapt_expr(node.right),
+            )
         if isinstance(node, cy.HirUnaryOp):
             return UnaryOp(node.op, self.adapt_expr(node.operand))
         if isinstance(node, cy.HirTernary):
@@ -84,13 +93,24 @@ class _CyHIRAdapterPart08:
                 self.adapt_expr(node.false_val),
             )
         if isinstance(node, cy.HirListLiteral):
-            return ListLiteral(tuple(self.adapt_expr(element) for element in node.elements))
+            return ListLiteral(
+                tuple(self.adapt_expr(element) for element in node.elements)
+            )
         if isinstance(node, cy.HirSetLiteral):
-            return SetLiteral(tuple(self.adapt_expr(element) for element in node.elements))
+            return SetLiteral(
+                tuple(self.adapt_expr(element) for element in node.elements)
+            )
         if isinstance(node, cy.HirTupleLiteral):
-            return TupleLiteral(tuple(self.adapt_expr(element) for element in node.elements))
+            return TupleLiteral(
+                tuple(self.adapt_expr(element) for element in node.elements)
+            )
         if isinstance(node, cy.HirDictLiteral):
-            return DictLiteral(tuple((self.adapt_expr(key), self.adapt_expr(value)) for key, value in node.entries))
+            return DictLiteral(
+                tuple(
+                    (self.adapt_expr(key), self.adapt_expr(value))
+                    for key, value in node.entries
+                )
+            )
         if isinstance(node, cy.HirSubscript):
             return IndexAccess(self.adapt_expr(node.obj), self.adapt_expr(node.index))
         if isinstance(node, cy.HirSlice):
@@ -104,15 +124,28 @@ class _CyHIRAdapterPart08:
         if isinstance(node, cy.HirCall):
             return self._adapt_call(node)
         if isinstance(node, cy.HirRefExpr):
-            return RefOf(self.adapt_expr(node.target), "ref", self._ref_expr_target_type(node, cy.HirRefType))
+            return RefOf(
+                self.adapt_expr(node.target),
+                "ref",
+                self._ref_expr_target_type(node, cy.HirRefType),
+            )
         if isinstance(node, cy.HirCrefExpr):
-            return RefOf(self.adapt_expr(node.target), "cref", self._ref_expr_target_type(node, cy.HirCrefType))
+            return RefOf(
+                self.adapt_expr(node.target),
+                "cref",
+                self._ref_expr_target_type(node, cy.HirCrefType),
+            )
         if isinstance(node, cy.HirCrefLoadExpr):
             return Deref(self.adapt_expr(node.source))
         if isinstance(node, cy.HirVrefExpr):
-            return RefOf(self.adapt_expr(node.target), "vref", self.adapt_type(node.target_type))
+            return RefOf(
+                self.adapt_expr(node.target), "vref", self.adapt_type(node.target_type)
+            )
         if isinstance(node, cy.HirUnsafeCastExpr):
-            return UnsafeCast(self.adapt_type(node.target_type) or "unknown", self.adapt_expr(node.value))
+            return UnsafeCast(
+                self.adapt_type(node.target_type) or "unknown",
+                self.adapt_expr(node.value),
+            )
         if isinstance(node, cy.HirArrayConsExpr):
             return ArrayLiteral(
                 self.adapt_type(node.element_type) or "unknown",
@@ -130,7 +163,9 @@ class _CyHIRAdapterPart08:
             array_literal = self._adapt_array_new_expr(node)
             if array_literal is not None:
                 if node.placement is not None:
-                    return PlacementArray(self.adapt_expr(node.placement), array_literal)
+                    return PlacementArray(
+                        self.adapt_expr(node.placement), array_literal
+                    )
                 return array_literal
             if node.placement is not None:
                 return PlacementNew(
@@ -172,8 +207,13 @@ class _CyHIRAdapterPart08:
         if isinstance(node, cy.HirGenericClassTypeObjectExpr):
             resolved_type = getattr(node, "resolved_type", None)
             if isinstance(resolved_type, cy.HirTypeObjectType):
-                return TypeLiteral(self.adapt_type(resolved_type.inner) or self._generic_class_name(node.class_name, node.type_args))
-            return TypeLiteral(self._generic_class_name(node.class_name, node.type_args))
+                return TypeLiteral(
+                    self.adapt_type(resolved_type.inner)
+                    or self._generic_class_name(node.class_name, node.type_args)
+                )
+            return TypeLiteral(
+                self._generic_class_name(node.class_name, node.type_args)
+            )
         if isinstance(node, cy.HirVarDecl):
             return Name(node.name)
         raise UnsupportedHIRNode(node)
@@ -240,11 +280,15 @@ class _CyHIRAdapterPart08:
         return self.adapt_type(node)
 
     def _adapt_array_new_expr(self, node: object) -> Expr | None:
-        if not isinstance(node, cy.HirNewExpr) or not isinstance(node.target_type, cy.HirArrayType):
+        if not isinstance(node, cy.HirNewExpr) or not isinstance(
+            node.target_type, cy.HirArrayType
+        ):
             return None
         elements: tuple[Expr, ...] = ()
         if len(node.args) == 1 and isinstance(node.args[0], cy.HirListLiteral):
-            elements = tuple(self.adapt_expr(element) for element in node.args[0].elements)
+            elements = tuple(
+                self.adapt_expr(element) for element in node.args[0].elements
+            )
         elif node.args:
             raise UnsupportedHIRNode(node)
         return ArrayLiteral(
@@ -267,13 +311,23 @@ class _CyHIRAdapterPart08:
         if isinstance(target, cy.HirNameRef):
             return Assign(target.name, self.adapt_expr(value))
         if isinstance(target, cy.HirAttr):
-            return FieldAssign(self.adapt_expr(target.obj), target.name, self.adapt_expr(value))
+            return FieldAssign(
+                self.adapt_expr(target.obj), target.name, self.adapt_expr(value)
+            )
         if isinstance(target, cy.HirSubscript):
-            return IndexAssign(self.adapt_expr(target.obj), self.adapt_expr(target.index), self.adapt_expr(value))
+            return IndexAssign(
+                self.adapt_expr(target.obj),
+                self.adapt_expr(target.index),
+                self.adapt_expr(value),
+            )
         if isinstance(target, cy.HirCall):
-            return RefAssign(self._adapt_call_lvalue_ref(target), self.adapt_expr(value))
+            return RefAssign(
+                self._adapt_call_lvalue_ref(target), self.adapt_expr(value)
+            )
         if isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
-            return TupleAssign(self._adapt_destructure_targets(target), self.adapt_expr(value))
+            return TupleAssign(
+                self._adapt_destructure_targets(target), self.adapt_expr(value)
+            )
         raise UnsupportedHIRNode(target)
 
     def _adapt_destructure_targets(self, target: object) -> tuple[Expr, ...]:
@@ -289,7 +343,9 @@ class _CyHIRAdapterPart08:
         if isinstance(target, cy.HirAttr):
             return FieldAccess(self.adapt_expr(target.obj), target.name)
         if isinstance(target, cy.HirSubscript):
-            return IndexAccess(self.adapt_expr(target.obj), self.adapt_expr(target.index))
+            return IndexAccess(
+                self.adapt_expr(target.obj), self.adapt_expr(target.index)
+            )
         if isinstance(target, cy.HirCall):
             return Deref(self._adapt_call_lvalue_ref(target))
         if isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
@@ -297,7 +353,12 @@ class _CyHIRAdapterPart08:
         raise UnsupportedHIRNode(target)
 
     def _adapt_call_lvalue_ref(self, target: object) -> Expr:
-        if not isinstance(target, cy.HirCall) or target.args or target.kwargs or target.kw_unpack_args:
+        if (
+            not isinstance(target, cy.HirCall)
+            or target.args
+            or target.kwargs
+            or target.kw_unpack_args
+        ):
             raise UnsupportedHIRNode(target)
         if not isinstance(getattr(target.callee, "resolved_type", None), cy.HirRefType):
             raise UnsupportedHIRNode(target)
@@ -307,4 +368,6 @@ class _CyHIRAdapterPart08:
         else_body = self.adapt_stmts(node.else_body or [])
         for cond, body in reversed(node.elif_clauses):
             else_body = [If(self.adapt_expr(cond), self.adapt_stmts(body), else_body)]
-        return If(self.adapt_expr(node.cond), self.adapt_stmts(node.then_body), else_body)
+        return If(
+            self.adapt_expr(node.cond), self.adapt_stmts(node.then_body), else_body
+        )

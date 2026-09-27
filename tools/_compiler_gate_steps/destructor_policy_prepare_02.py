@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.checks["match_pattern_bindings_invalidate_receiver_proofs"] = (
         "case_local_receivers = set(local_receivers)" in state.for_stmt_source

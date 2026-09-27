@@ -44,6 +44,7 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
         for path in sorted(stage.rglob("*.py")):
             relative = path.relative_to(root).as_posix()
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
             class Visitor(ast.NodeVisitor):
                 def __init__(self, module_path: str) -> None:
                     self.module_path = module_path
@@ -65,16 +66,23 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
                     self.generic_visit(node)
 
                 def _record_targets(self, targets: list[ast.expr], line: int) -> None:
-                    function = self.function_stack[-1] if self.function_stack else "<module>"
+                    function = (
+                        self.function_stack[-1] if self.function_stack else "<module>"
+                    )
                     allowed = _ALLOWED_SYNTHETIC_WRITES.get(
                         (self.module_path, function), frozenset()
                     )
                     for target in targets:
-                        if not isinstance(target, ast.Attribute) or target.attr not in HIR_SEMANTIC_FIELDS:
+                        if (
+                            not isinstance(target, ast.Attribute)
+                            or target.attr not in HIR_SEMANTIC_FIELDS
+                        ):
                             continue
                         if target.attr not in allowed:
                             findings.append(
-                                HIRWriteFinding(self.module_path, line, function, target.attr)
+                                HIRWriteFinding(
+                                    self.module_path, line, function, target.attr
+                                )
                             )
 
             Visitor(relative).visit(tree)

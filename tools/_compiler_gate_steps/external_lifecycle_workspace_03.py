@@ -21,7 +21,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.dep_rollback_rc = state.run_executable(

@@ -7,7 +7,6 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.dict_iterator_type.iterator_metadata.value = state.int64_type
     state.dict_values_iterator_type = state.HirUnresolvedType(

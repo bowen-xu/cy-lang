@@ -7,7 +7,6 @@ from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
 __all__: list[str] = []
 
 
-
 def validate(summary: dict[str, Any]) -> str | None:
     if not isinstance(summary.get("passed"), bool):
         return "callable_storage_abi summary JSON is missing boolean field: passed"

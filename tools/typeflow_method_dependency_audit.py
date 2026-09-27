@@ -15,7 +15,10 @@ __all__: list[str] = [
     "audit_typeflow_method_dependencies",
 ]
 
-_ENGINE_PART_GLOB: Final[str] = "_engine_*_part_*.py"
+_ENGINE_PART_GLOBS: Final[tuple[str, ...]] = (
+    "_engine_*_part_*.py",
+    "engine_*.py",
+)
 
 
 @dataclass(frozen=True, order=True, slots=True)
@@ -101,7 +104,10 @@ def audit_typeflow_method_dependencies(root: Path) -> TypeFlowMethodAuditResult:
     """
 
     typeflow_root = root / "typeflow"
-    parsed = tuple(_parsed_part(path, root) for path in sorted(typeflow_root.glob(_ENGINE_PART_GLOB)))
+    paths = {
+        path for pattern in _ENGINE_PART_GLOBS for path in typeflow_root.glob(pattern)
+    }
+    parsed = tuple(_parsed_part(path, root) for path in sorted(paths))
     nodes = tuple(sorted(node for part in parsed for node, _method in part))
     nodes_by_method = _nodes_by_method(nodes)
     edges: set[MethodEdge] = set()
@@ -131,7 +137,9 @@ def audit_typeflow_method_dependencies(root: Path) -> TypeFlowMethodAuditResult:
     )
 
 
-def _parsed_part(path: Path, root: Path) -> tuple[tuple[MethodNode, ast.FunctionDef | ast.AsyncFunctionDef], ...]:
+def _parsed_part(
+    path: Path, root: Path
+) -> tuple[tuple[MethodNode, ast.FunctionDef | ast.AsyncFunctionDef], ...]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     owner = _owner_from_path(path)
     relative_path = path.relative_to(root).as_posix()
@@ -158,14 +166,20 @@ def _parsed_part(path: Path, root: Path) -> tuple[tuple[MethodNode, ast.Function
 
 def _owner_from_path(path: Path) -> str:
     stem = path.stem
-    prefix = "_engine_"
-    suffix = "_part_"
-    if not stem.startswith(prefix) or suffix not in stem:
+    if stem.startswith("_engine_") and "_part_" in stem:
+        prefix = "_engine_"
+        suffix = "_part_"
+        return stem[len(prefix) : stem.index(suffix)]
+    if stem.startswith("engine_"):
+        return stem[len("engine_") :]
+    if not stem.startswith("engine_"):
         raise ValueError(f"not a TypeFlow engine part path: {path}")
-    return stem[len(prefix) : stem.index(suffix)]
+    return stem[len("engine_") :]
 
 
-def _nodes_by_method(nodes: Iterable[MethodNode]) -> Mapping[str, tuple[MethodNode, ...]]:
+def _nodes_by_method(
+    nodes: Iterable[MethodNode],
+) -> Mapping[str, tuple[MethodNode, ...]]:
     grouped: dict[str, list[MethodNode]] = {}
     for node in nodes:
         grouped.setdefault(node.method, []).append(node)
@@ -183,7 +197,9 @@ def _self_calls(method: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[str, ..
     return tuple(sorted(calls))
 
 
-def _recursive_sccs(nodes: tuple[str, ...], edges: tuple[MethodEdge, ...]) -> tuple[tuple[str, ...], ...]:
+def _recursive_sccs(
+    nodes: tuple[str, ...], edges: tuple[MethodEdge, ...]
+) -> tuple[tuple[str, ...], ...]:
     adjacency: dict[str, tuple[str, ...]] = {node: () for node in nodes}
     targets: dict[str, set[str]] = {node: set() for node in nodes}
     for edge in edges:

@@ -9,7 +9,6 @@ from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_functio
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.dependency_module_global_variant_list_rollback_ir_checks = {
         "has_module_init": False,

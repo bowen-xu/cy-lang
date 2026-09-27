@@ -10,7 +10,6 @@ from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_functio
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
 
     def check_type_object_constructor_ref_container_callable_param(
@@ -24,7 +23,10 @@ def run(state: Any) -> Any:
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
-            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
+            str(path),
+            search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
+            compiled={},
+            opt_level=0,
         )
         make_ir = _llvm_function_ir(ir, "make_and_speak")
         speak_ir = _llvm_function_ir(ir, "Dog__speak")
@@ -62,7 +64,10 @@ def run(state: Any) -> Any:
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
-            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
+            str(path),
+            search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
+            compiled={},
+            opt_level=0,
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
@@ -98,7 +103,10 @@ def run(state: Any) -> Any:
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
-            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
+            str(path),
+            search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
+            compiled={},
+            opt_level=0,
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
@@ -128,7 +136,10 @@ def run(state: Any) -> Any:
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
-            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
+            str(path),
+            search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
+            compiled={},
+            opt_level=0,
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)

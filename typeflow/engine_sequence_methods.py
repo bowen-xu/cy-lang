@@ -13,9 +13,9 @@ from typeflow._builtin_sequence_method_phase import (
 from typeflow._engine_helpers import (
     _is_static_dict_key,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine_constants import _STATIC_SEARCH_MISSING
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
@@ -43,11 +43,15 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
         if name == "__str__":
             return self._infer_dunder_str_method(receiver, args)
 
-        primitive_operator_method = self._infer_primitive_operator_method(name, receiver, args)
+        primitive_operator_method = self._infer_primitive_operator_method(
+            name, receiver, args
+        )
         if primitive_operator_method is not None:
             return primitive_operator_method
         # Step 1：复制、字符串和可变序列方法先由独立阶段处理。
-        sequence_result = self._infer_builtin_sequence_method(name, receiver, args, call_expr)
+        sequence_result = self._infer_builtin_sequence_method(
+            name, receiver, args, call_expr
+        )
         if sequence_result is not _BUILTIN_METHOD_UNHANDLED:
             return sequence_result
         if name in {"index", "count"}:
@@ -66,15 +70,21 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         raise TypeFlowError(
                             f"range.{name} cannot accept {args[0].type_set.to_storage_type()} for range value"
                         )
-                    const_result = self._static_range_search_result(name, receiver, args[0])
+                    const_result = self._static_range_search_result(
+                        name, receiver, args[0]
+                    )
                     if const_result is _STATIC_SEARCH_MISSING:
                         raise TypeFlowError(
-                            self._static_sequence_missing_search_message("range", args[0])
+                            self._static_sequence_missing_search_message(
+                                "range", args[0]
+                            )
                         )
                     if const_result is not None:
                         result = result.join(
                             AbstractValue.of_type(
-                                "int64", const_value=const_result, origin=f"range.{name}"
+                                "int64",
+                                const_value=const_result,
+                                origin=f"range.{name}",
                             ),
                             max_members=self.max_variant_members,
                         )
@@ -89,8 +99,14 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         raise TypeFlowError("tuple.count expects 1 argument")
                     if name == "index" and len(args) not in {1, 2, 3}:
                         raise TypeFlowError("tuple.index expects 1 to 3 arguments")
-                    element_set = TypeSet.from_iterable(typ.args) if typ.args else TypeSet.bottom()
-                    if typ.args and not self._type_sets_may_overlap(args[0].type_set, element_set):
+                    element_set = (
+                        TypeSet.from_iterable(typ.args)
+                        if typ.args
+                        else TypeSet.bottom()
+                    )
+                    if typ.args and not self._type_sets_may_overlap(
+                        args[0].type_set, element_set
+                    ):
                         raise TypeFlowError(
                             f"tuple.{name} cannot accept {args[0].type_set.to_storage_type()} for tuple element type {element_set.to_storage_type()}"
                         )
@@ -110,12 +126,16 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     )
                     if const_result is _STATIC_SEARCH_MISSING:
                         raise TypeFlowError(
-                            self._static_sequence_missing_search_message("tuple", args[0])
+                            self._static_sequence_missing_search_message(
+                                "tuple", args[0]
+                            )
                         )
                     if const_result is not None:
                         result = result.join(
                             AbstractValue.of_type(
-                                "int64", const_value=const_result, origin=f"tuple.{name}"
+                                "int64",
+                                const_value=const_result,
+                                origin=f"tuple.{name}",
                             ),
                             max_members=self.max_variant_members,
                         )
@@ -141,19 +161,26 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         bounds = self._static_str_bounds(args[1:])
                     const_result = (
                         self._static_sequence_search_result(
-                            name, self._static_list_entries(receiver), args[0], bounds or ()
+                            name,
+                            self._static_list_entries(receiver),
+                            args[0],
+                            bounds or (),
                         )
                         if bounds is not None
                         else None
                     )
                     if const_result is _STATIC_SEARCH_MISSING:
                         raise TypeFlowError(
-                            self._static_sequence_missing_search_message("array", args[0])
+                            self._static_sequence_missing_search_message(
+                                "array", args[0]
+                            )
                         )
                     if const_result is not None:
                         result = result.join(
                             AbstractValue.of_type(
-                                "int64", const_value=const_result, origin=f"array.{name}"
+                                "int64",
+                                const_value=const_result,
+                                origin=f"array.{name}",
                             ),
                             max_members=self.max_variant_members,
                         )
@@ -169,9 +196,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     raise TypeFlowError("list.count expects 1 argument")
                 if name == "index" and len(args) not in {1, 2, 3}:
                     raise TypeFlowError("list.index expects 1 to 3 arguments")
-                element_type = self._single_container_element_storage(receiver, typ.kind) or str(
-                    typ.args[0]
-                )
+                element_type = self._single_container_element_storage(
+                    receiver, typ.kind
+                ) or str(typ.args[0])
                 if not self._type_set_assignable_to(args[0].type_set, element_type):
                     raise TypeFlowError(
                         f"list.{name} cannot accept {args[0].type_set.to_storage_type()} for list element type {element_type}"
@@ -181,7 +208,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     self._check_optional_str_bounds(args[1:], "list.index")
                     bounds = self._static_str_bounds(args[1:])
                 const_result = (
-                    self._static_list_search_result(name, receiver, args[0], bounds or ())
+                    self._static_list_search_result(
+                        name, receiver, args[0], bounds or ()
+                    )
                     if bounds is not None
                     else None
                 )
@@ -239,7 +268,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.DICT or len(typ.args) != 2:
                     return None
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
+                key_type_key, value_type_key = self._dict_receiver_key_value_types(
+                    receiver, typ
+                )
                 key_type = str(key_type_key)
                 value_type = str(value_type_key)
                 if name == "get":
@@ -265,31 +296,43 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         )
                         if dict_entries is not None and (
                             present is False
-                            or self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                            or self._static_dict_dynamic_key_cannot_match(
+                                dict_entries, args[0]
+                            )
                         ):
                             fallback = (
                                 args[1]
                                 if len(args) == 2
-                                else AbstractValue.of_type("NoneType", origin="dict.get")
+                                else AbstractValue.of_type(
+                                    "NoneType", origin="dict.get"
+                                )
                             )
                             result = result.join(
-                                fallback.with_type_set(fallback.type_set, origin="dict.get"),
+                                fallback.with_type_set(
+                                    fallback.type_set, origin="dict.get"
+                                ),
                                 max_members=self.max_variant_members,
                             )
                         else:
                             possible = self._dict_possible_read_value(
                                 receiver, value_type, "dict.get", args[0]
                             )
-                            result = result.join(possible, max_members=self.max_variant_members)
+                            result = result.join(
+                                possible, max_members=self.max_variant_members
+                            )
                             if present is not True:
                                 if len(args) == 2:
                                     result = result.join(
-                                        args[1].with_type_set(args[1].type_set, origin="dict.get"),
+                                        args[1].with_type_set(
+                                            args[1].type_set, origin="dict.get"
+                                        ),
                                         max_members=self.max_variant_members,
                                     )
                                 else:
                                     result = result.join(
-                                        AbstractValue.of_type("NoneType", origin="dict.get"),
+                                        AbstractValue.of_type(
+                                            "NoneType", origin="dict.get"
+                                        ),
                                         max_members=self.max_variant_members,
                                     )
                 elif name == "pop":
@@ -315,11 +358,15 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         )
                         if dict_entries is not None and (
                             present is False
-                            or self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                            or self._static_dict_dynamic_key_cannot_match(
+                                dict_entries, args[0]
+                            )
                         ):
                             if len(args) == 2:
                                 result = result.join(
-                                    args[1].with_type_set(args[1].type_set, origin="dict.pop"),
+                                    args[1].with_type_set(
+                                        args[1].type_set, origin="dict.pop"
+                                    ),
                                     max_members=self.max_variant_members,
                                 )
                             else:
@@ -334,10 +381,14 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                             possible = self._dict_possible_read_value(
                                 receiver, value_type, "dict.pop", args[0]
                             )
-                            result = result.join(possible, max_members=self.max_variant_members)
+                            result = result.join(
+                                possible, max_members=self.max_variant_members
+                            )
                             if len(args) == 2 and present is not True:
                                 result = result.join(
-                                    args[1].with_type_set(args[1].type_set, origin="dict.pop"),
+                                    args[1].with_type_set(
+                                        args[1].type_set, origin="dict.pop"
+                                    ),
                                     max_members=self.max_variant_members,
                                 )
                 elif name == "popitem":
@@ -359,7 +410,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         args[1]
                         if len(args) == 2
                         else AbstractValue.of_type(
-                            "NoneType", const_value=None, origin="dict.setdefault default"
+                            "NoneType",
+                            const_value=None,
+                            origin="dict.setdefault default",
                         )
                     )
                     if not self._type_set_assignable_to(default.type_set, value_type):
@@ -369,7 +422,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     precise = self._static_dict_key_value(receiver, args[0])
                     if precise is not None:
                         result = result.join(
-                            precise.with_type_set(precise.type_set, origin="dict.setdefault"),
+                            precise.with_type_set(
+                                precise.type_set, origin="dict.setdefault"
+                            ),
                             max_members=self.max_variant_members,
                         )
                     else:
@@ -381,17 +436,23 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         )
                         if dict_entries is not None and (
                             present is False
-                            or self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                            or self._static_dict_dynamic_key_cannot_match(
+                                dict_entries, args[0]
+                            )
                         ):
                             result = result.join(
-                                default.with_type_set(default.type_set, origin="dict.setdefault"),
+                                default.with_type_set(
+                                    default.type_set, origin="dict.setdefault"
+                                ),
                                 max_members=self.max_variant_members,
                             )
                         else:
                             possible = self._dict_possible_read_value(
                                 receiver, value_type, "dict.setdefault", args[0]
                             )
-                            result = result.join(possible, max_members=self.max_variant_members)
+                            result = result.join(
+                                possible, max_members=self.max_variant_members
+                            )
                             if present is not True:
                                 result = result.join(
                                     default.with_type_set(
@@ -400,22 +461,30 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                                     max_members=self.max_variant_members,
                                 )
                 elif name == "update":
-                    if len(args) > 1 and not self._dict_update_has_keyword_source(args[1:]):
+                    if len(args) > 1 and not self._dict_update_has_keyword_source(
+                        args[1:]
+                    ):
                         raise TypeFlowError("dict.update expects 0 or 1 arguments")
                     for source in args:
                         for member in source.type_set.members:
-                            update_types = self._dict_update_source_key_value_types(source, member)
+                            update_types = self._dict_update_source_key_value_types(
+                                source, member
+                            )
                             if update_types is None:
                                 raise TypeFlowError(
                                     f"dict.update expects dict or iterable of key/value pairs, got {member}"
                                 )
                             update_key_type, update_value_type = update_types
-                            if not self._type_assignable_to(update_key_type, key_type_key):
+                            if not self._type_assignable_to(
+                                update_key_type, key_type_key
+                            ):
                                 raise TypeFlowError(
                                     f"dict.update cannot accept key type {update_key_type} for dict key type {key_type_key}"
                                 )
                             self._check_hashable_type(update_key_type, "dict key")
-                            if not self._type_assignable_to(update_value_type, value_type_key):
+                            if not self._type_assignable_to(
+                                update_value_type, value_type_key
+                            ):
                                 raise TypeFlowError(
                                     f"dict.update cannot accept value type {update_value_type} for dict value type {value_type_key}"
                                 )
@@ -430,17 +499,25 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     return None
                 if args:
                     raise TypeFlowError(f"dict.{name} expects 0 arguments")
-                key_type, value_type = self._dict_receiver_key_value_types(receiver, typ)
+                key_type, value_type = self._dict_receiver_key_value_types(
+                    receiver, typ
+                )
                 if name == "keys":
                     view_type = TypeKey(TypeKind.DICT_KEYS, args=(key_type,))
                 elif name == "values":
                     view_type = TypeKey(TypeKind.DICT_VALUES, args=(value_type,))
                 else:
-                    view_type = TypeKey(TypeKind.DICT_ITEMS, args=(key_type, value_type))
-                result = result.join(TypeSet.of(view_type), max_members=self.max_variant_members)
+                    view_type = TypeKey(
+                        TypeKind.DICT_ITEMS, args=(key_type, value_type)
+                    )
+                result = result.join(
+                    TypeSet.of(view_type), max_members=self.max_variant_members
+                )
             view = AbstractValue.from_type_set(
                 result,
-                local_ref_targets=receiver.local_ref_targets if name in {"values", "items"} else (),
+                local_ref_targets=receiver.local_ref_targets
+                if name in {"values", "items"}
+                else (),
                 contained_object_ids=receiver.contained_object_ids
                 if name in {"values", "items"}
                 else (),
@@ -516,13 +593,19 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                 ) or str(typ.args[0])
                 for arg in args:
                     arg_element_set = self._iter_element_type_set(arg)
-                    if not self._iterable_value_assignable_to_storage(arg, element_type):
+                    if not self._iterable_value_assignable_to_storage(
+                        arg, element_type
+                    ):
                         raise TypeFlowError(
                             f"set.{name} cannot accept element type {arg_element_set.to_storage_type()} for set element type {typ.args[0]}"
                         )
-                    arg_element_storage = self._iter_element_storage_type(arg, arg_element_set)
+                    arg_element_storage = self._iter_element_storage_type(
+                        arg, arg_element_set
+                    )
                     self._check_hashable_type_set(
-                        TypeSet.from_iterable(type_members_from_storage_type(arg_element_storage)),
+                        TypeSet.from_iterable(
+                            type_members_from_storage_type(arg_element_storage)
+                        ),
                         "set element",
                     )
                 if name in {
@@ -537,7 +620,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     )
                     continue
                 if name in {"issubset", "issuperset", "isdisjoint"}:
-                    const_result = self._static_set_relation_result(name, receiver, args[0])
+                    const_result = self._static_set_relation_result(
+                        name, receiver, args[0]
+                    )
                     if const_result is not None:
                         result = result.join(
                             AbstractValue.of_type(
@@ -553,9 +638,13 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     continue
                 const_entries = self._static_set_multi_entries(name, receiver, args)
                 object_ids = (
-                    (self._container_site_id(call_expr, "set"),) if call_expr is not None else ()
+                    (self._container_site_id(call_expr, "set"),)
+                    if call_expr is not None
+                    else ()
                 )
-                local_ref_targets = self._set_binary_result_local_ref_targets(name, receiver, args)
+                local_ref_targets = self._set_binary_result_local_ref_targets(
+                    name, receiver, args
+                )
                 contained_object_ids = self._set_binary_result_contained_object_ids(
                     name, receiver, args
                 )
@@ -571,7 +660,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         value,
                         const_value=const_entries,
                         local_ref_targets=self._values_local_ref_targets(const_entries),
-                        contained_object_ids=self._values_contained_object_ids(const_entries),
+                        contained_object_ids=self._values_contained_object_ids(
+                            const_entries
+                        ),
                     )
                 result = result.join(value, max_members=self.max_variant_members)
             return result
@@ -594,7 +685,11 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                         max_members=self.max_variant_members,
                     )
                     continue
-                if typ.kind == TypeKind.DICT and len(typ.args) == 2 and name == "remove":
+                if (
+                    typ.kind == TypeKind.DICT
+                    and len(typ.args) == 2
+                    and name == "remove"
+                ):
                     if len(args) != 1:
                         raise TypeFlowError("dict.remove expects 1 argument")
                     key_type_key, _ = self._dict_receiver_key_value_types(receiver, typ)
@@ -609,7 +704,9 @@ class SequenceMethods(_BuiltinSequenceMethodPhase):
                     if (
                         const_result is None
                         and dict_entries is not None
-                        and self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                        and self._static_dict_dynamic_key_cannot_match(
+                            dict_entries, args[0]
+                        )
                     ):
                         const_result = False
                     value = (

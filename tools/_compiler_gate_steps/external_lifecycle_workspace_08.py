@@ -24,7 +24,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.tuple_set_ir, state.tuple_set_init_ir, state.tuple_set_fini_ir = (
@@ -80,7 +79,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "init_has_personality"
-        ] = ("personality" in state.tuple_set_rollback_init_ir)
+        ] = "personality" in state.tuple_set_rollback_init_ir
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "init_invokes_throwing_constructor"
         ] = _llvm_ir_has_invoke(
@@ -88,13 +87,13 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "init_has_cleanup_landing"
-        ] = ("module_global_ctor_cleanup_landing" in state.tuple_set_rollback_init_ir)
+        ] = "module_global_ctor_cleanup_landing" in state.tuple_set_rollback_init_ir
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "init_cleanup_frees_inner_set"
         ] = _llvm_ir_has_call(state.tuple_set_rollback_init_ir, "void", "cy_set_free")
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "init_resumes_on_unwind"
-        ] = ("resume {i8*, i32}" in state.tuple_set_rollback_init_ir)
+        ] = "resume {i8*, i32}" in state.tuple_set_rollback_init_ir
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "module_ir_calls_element_destructor"
         ] = _llvm_ir_has_call(state.tuple_set_rollback_ir, "void", "Box____del__")
@@ -167,7 +166,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "init_has_personality"
-        ] = ("personality" in state.tuple_dict_list_rollback_init_ir)
+        ] = "personality" in state.tuple_dict_list_rollback_init_ir
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
         ] = _llvm_ir_has_invoke(
@@ -186,7 +185,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "init_resumes_on_unwind"
-        ] = ("resume {i8*, i32}" in state.tuple_dict_list_rollback_init_ir)
+        ] = "resume {i8*, i32}" in state.tuple_dict_list_rollback_init_ir
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "module_ir_calls_element_destructor"
         ] = _llvm_ir_has_call(state.tuple_dict_list_rollback_ir, "void", "Box____del__")

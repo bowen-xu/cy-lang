@@ -4,13 +4,13 @@ from __future__ import annotations
 
 __all__ = ["ReferenceAssignment"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
     literal_type,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.lvalue_analysis import lvalue_owner_expression_from_target
 from typeflow.model import (
     Expr,
@@ -48,29 +48,43 @@ class ReferenceAssignment:
                     element_type = self._single_container_element_storage(
                         receiver, TypeKind.LIST
                     ) or str(typ.args[0])
-                    if not self._iterable_value_assignable_to_storage(value, element_type):
+                    if not self._iterable_value_assignable_to_storage(
+                        value, element_type
+                    ):
                         element_set = self._iter_element_type_set(value)
-                        element_storage = self._iter_element_storage_type(value, element_set)
+                        element_storage = self._iter_element_storage_type(
+                            value, element_set
+                        )
                         raise TypeFlowError(
                             f"list slice assignment cannot accept element type {element_storage} for list element type {element_type}"
                         )
-                elif not self._check_sequence_index_assignable(receiver, typ, index, value):
+                elif not self._check_sequence_index_assignable(
+                    receiver, typ, index, value
+                ):
                     raise TypeFlowError(f"slice assignment is not valid for {typ}")
             elif (
                 typ.kind
-                in {TypeKind.LIST, TypeKind.ARRAY, TypeKind.REF, TypeKind.VREF, TypeKind.UREF}
+                in {
+                    TypeKind.LIST,
+                    TypeKind.ARRAY,
+                    TypeKind.REF,
+                    TypeKind.VREF,
+                    TypeKind.UREF,
+                }
                 and typ.args
             ):
                 if typ.kind in {
                     TypeKind.REF,
                     TypeKind.VREF,
                     TypeKind.UREF,
-                } and self._check_sequence_index_assignable(receiver, typ, index, value):
+                } and self._check_sequence_index_assignable(
+                    receiver, typ, index, value
+                ):
                     continue
                 self._check_int_index(index, f"{typ} index assignment")
-                element_type = self._single_container_element_storage(receiver, typ.kind) or str(
-                    typ.args[0]
-                )
+                element_type = self._single_container_element_storage(
+                    receiver, typ.kind
+                ) or str(typ.args[0])
                 if not self._value_assignable_to_storage(value, element_type):
                     raise TypeFlowError(
                         f"cannot assign {value.type_set.to_storage_type()} to indexed element type {element_type}"
@@ -78,7 +92,9 @@ class ReferenceAssignment:
             elif typ.kind == TypeKind.CREF:
                 raise TypeFlowError("cannot assign through cref index")
             elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
+                key_type_key, value_type_key = self._dict_receiver_key_value_types(
+                    receiver, typ
+                )
                 key_type = str(key_type_key)
                 value_type = str(value_type_key)
                 if not self._type_set_assignable_to(index.type_set, key_type):
@@ -99,15 +115,18 @@ class ReferenceAssignment:
                         f"cannot assign {value.type_set.to_storage_type()} to set element type {element_type}"
                     )
             elif typ.kind == TypeKind.TUPLE:
-                if allow_tuple_index_assignment and self._tuple_index_assignment_is_valid(
-                    typ, index, value
+                if (
+                    allow_tuple_index_assignment
+                    and self._tuple_index_assignment_is_valid(typ, index, value)
                 ):
                     continue
                 raise TypeFlowError(
                     "tuple index assignment is not supported for immutable tuple values"
                 )
             else:
-                if not self._check_sequence_index_assignable(receiver, typ, index, value):
+                if not self._check_sequence_index_assignable(
+                    receiver, typ, index, value
+                ):
                     invalid.append(typ)
         if invalid:
             raise TypeFlowError(
@@ -141,7 +160,8 @@ class ReferenceAssignment:
         if self._is_ref_like_type(receiver_type):
             inner = self._read_ref_like_value(
                 receiver.with_type_set(
-                    TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"
+                    TypeSet.of(receiver_type),
+                    origin="sequence __setitem__ ref receiver",
                 )
             )
             return any(
@@ -160,7 +180,9 @@ class ReferenceAssignment:
                     allow_owned_to_ref=True,
                 )
                 if narrowed is not None:
-                    _ = self._solve_prepared_method_summary(class_def, setitem, narrowed)
+                    _ = self._solve_prepared_method_summary(
+                        class_def, setitem, narrowed
+                    )
                     return True
             getitem = self._lookup_method(class_def, "__getitem__")
             if getitem is None:
@@ -168,7 +190,9 @@ class ReferenceAssignment:
             narrowed = self._narrow_args_for_params(getitem, [narrowed_receiver, index])
             if narrowed is None:
                 continue
-            item_ref = self._solve_method_summary(class_def, getitem, narrowed[0], narrowed[1:])
+            item_ref = self._solve_method_summary(
+                class_def, getitem, narrowed[0], narrowed[1:]
+            )
             item_set = self._writable_ref_value_type_set(item_ref)
             if item_set is None:
                 raise TypeFlowError(
@@ -186,7 +210,10 @@ class ReferenceAssignment:
             return TypeSet.top()
         result = TypeSet.bottom()
         for member in value.type_set.members:
-            if member.kind not in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF} or not member.args:
+            if (
+                member.kind not in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF}
+                or not member.args
+            ):
                 return None
             result = result.join(
                 TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
@@ -195,7 +222,9 @@ class ReferenceAssignment:
         return result
 
     def _is_slice_value(self, value: AbstractValue) -> bool:
-        return not value.type_set.is_top and parse_type("slice") in value.type_set.members
+        return (
+            not value.type_set.is_top and parse_type("slice") in value.type_set.members
+        )
 
     def _check_int_index(self, index: AbstractValue, context: str) -> None:
         if index.type_set.is_top:
@@ -210,7 +239,9 @@ class ReferenceAssignment:
         value, env = self._infer_expr_for_statement(stmt.value, env)
         return self._assign_known_ref_value(ref_value, stmt.ref, value, env)
 
-    def _assign_ref_value(self, ref: Expr, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_ref_value(
+        self, ref: Expr, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         ref_value, env = self._infer_expr_for_statement(ref, env)
         return self._assign_known_ref_value(ref_value, ref, value, env)
 
@@ -224,14 +255,18 @@ class ReferenceAssignment:
         if any(member.kind == TypeKind.CREF for member in ref_value.type_set.members):
             raise TypeFlowError("cannot assign through cref")
         if not self._is_writable_typed_ref_value(ref_value):
-            raise TypeFlowError(f"cannot assign through {ref_value.type_set.to_storage_type()}")
+            raise TypeFlowError(
+                f"cannot assign through {ref_value.type_set.to_storage_type()}"
+            )
         item_set = self._writable_ref_value_type_set(ref_value)
         stored_value = value
         if item_set is not None and not self._type_set_assignable_to(
             value.type_set, item_set.to_storage_type()
         ):
             read_value = self._read_ref_like_value(value, env)
-            if not self._type_set_assignable_to(read_value.type_set, item_set.to_storage_type()):
+            if not self._type_set_assignable_to(
+                read_value.type_set, item_set.to_storage_type()
+            ):
                 raise TypeFlowError(
                     f"cannot assign {value.type_set.to_storage_type()} through {ref_value.type_set.to_storage_type()}"
                 )
@@ -291,34 +326,48 @@ class ReferenceAssignment:
                     owner_expr, owner_value, target[2], value, env
                 )
                 if preserve_existing_possible and previous is not None:
-                    current = current.with_maybe_value_field(owner_value, target[2], previous)
+                    current = current.with_maybe_value_field(
+                        owner_value, target[2], previous
+                    )
                 return current
             owner_value = self._lvalue_owner_value_from_target(target[1], env)
             if owner_value is not None:
                 previous = self._possible_value_field(owner_value, target[2], env)
                 current = self._assign_value_field(owner_value, target[2], value, env)
                 if preserve_existing_possible and previous is not None:
-                    current = current.with_maybe_value_field(owner_value, target[2], previous)
+                    current = current.with_maybe_value_field(
+                        owner_value, target[2], previous
+                    )
                 return current
             raise TypeFlowError("reference target is not statically known")
         if kind == "index" and len(target) == 3:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             index_value = AbstractValue.of_type(
-                literal_type(target[2]), const_value=target[2], origin="summary lvalue index"
+                literal_type(target[2]),
+                const_value=target[2],
+                origin="summary lvalue index",
             )
             if owner_expr is not None:
                 if preserve_existing_possible:
                     receiver = self.infer_expr(owner_expr, env)
-                    current = env.invalidate_value_fields(receiver, preserve_possible=True)
+                    current = env.invalidate_value_fields(
+                        receiver, preserve_possible=True
+                    )
                     return self._clear_static_container_facts(
                         owner_expr, receiver, current, extra_values=(value,)
                     )
                 return self._assign_index_value(
-                    owner_expr, Literal(target[2]), value, env, allow_tuple_index_assignment=True
+                    owner_expr,
+                    Literal(target[2]),
+                    value,
+                    env,
+                    allow_tuple_index_assignment=True,
                 )
             if preserve_existing_possible:
                 return self._clear_value_index_lvalue_target(target[1], value, env)
-            return self._assign_value_index_lvalue_target(target[1], index_value, value, env)
+            return self._assign_value_index_lvalue_target(
+                target[1], index_value, value, env
+            )
         if kind == "index_dynamic" and len(target) in {2, 3}:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is None:
@@ -352,7 +401,9 @@ class ReferenceAssignment:
         if kind == "index" and len(target) == 3:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             index_value = AbstractValue.of_type(
-                literal_type(target[2]), const_value=target[2], origin="summary lvalue index"
+                literal_type(target[2]),
+                const_value=target[2],
+                origin="summary lvalue index",
             )
             if owner_expr is not None:
                 receiver = self.infer_expr(owner_expr, env)
@@ -367,7 +418,9 @@ class ReferenceAssignment:
             )
         return None
 
-    def _lvalue_owner_value_from_target(self, owner: object, env: TypeEnv) -> AbstractValue | None:
+    def _lvalue_owner_value_from_target(
+        self, owner: object, env: TypeEnv
+    ) -> AbstractValue | None:
         if not isinstance(owner, tuple) or not owner:
             return None
         kind = owner[0]
@@ -377,7 +430,9 @@ class ReferenceAssignment:
             recovered = AbstractValue.bottom()
             for binding in env.bindings.values():
                 if binding.value.object_ids & object_ids:
-                    recovered = recovered.join(binding.value, max_members=self.max_variant_members)
+                    recovered = recovered.join(
+                        binding.value, max_members=self.max_variant_members
+                    )
             if not recovered.type_set.is_bottom:
                 return recovered
             type_set = (
@@ -402,7 +457,9 @@ class ReferenceAssignment:
             if base is None:
                 return None
             index = AbstractValue.of_type(
-                literal_type(owner[2]), const_value=owner[2], origin="summary lvalue owner index"
+                literal_type(owner[2]),
+                const_value=owner[2],
+                origin="summary lvalue owner index",
             )
             return self._index_access_with_values(
                 IndexAccess(Literal(None), Literal(owner[2])), base, index

@@ -39,7 +39,9 @@ class _TypeSetPart01:
     def top(cls, bound: TypeKey | str | None = None) -> TypeSet:
         """执行 TypeSet 的 `top` 操作。"""
 
-        return cls(is_top=True, top_bound=parse_type(bound) if bound is not None else None)
+        return cls(
+            is_top=True, top_bound=parse_type(bound) if bound is not None else None
+        )
 
     @classmethod
     def of(cls, *members: TypeKey | str) -> TypeSet:
@@ -121,7 +123,9 @@ class _TypeSetPart01:
         if self.is_bottom:
             return True
         if other.is_top:
-            return other.top_bound is None or (self.is_top and self.top_bound == other.top_bound)
+            return other.top_bound is None or (
+                self.is_top and self.top_bound == other.top_bound
+            )
         if self.is_top:
             return other.is_top
         if other.is_bottom:

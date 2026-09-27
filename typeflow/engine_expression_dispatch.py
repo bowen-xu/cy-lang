@@ -4,12 +4,12 @@ from __future__ import annotations
 
 __all__ = ["ExpressionDispatch"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     literal_type,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     ArrayLiteral,
     BinOp,
@@ -58,7 +58,9 @@ class ExpressionDispatch:
         if not env.reachable:
             return AbstractValue.bottom()
         if isinstance(expr, BoolLiteral):
-            return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
+            return AbstractValue.of_type(
+                "bool", const_value=expr.value, origin=str(expr)
+            )
         if isinstance(expr, ListLiteral):
             return self._infer_list_literal(expr, env)
         if isinstance(expr, ArrayLiteral):
@@ -85,10 +87,15 @@ class ExpressionDispatch:
             )
         if isinstance(expr, NewObject):
             args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
-            kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
+            kwargs = tuple(
+                (name, self.infer_expr(value, env)) for name, value in expr.kwargs
+            )
             kwarg_exprs = tuple(expr.kwargs)
             kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
-            kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+            kwarg_exprs = (
+                *kwarg_exprs,
+                *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env),
+            )
             return self._infer_new_object_with_values(
                 expr, args, kwargs, env, tuple(arg_exprs), kwarg_exprs
             )
@@ -118,10 +125,14 @@ class ExpressionDispatch:
                     return function_value
                 raise TypeFlowError(f"name '{expr.name}' is not definitely initialized")
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {expr.name} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {expr.name} has already been deleted"
+                )
             if binding.moved:
                 raise TypeFlowError(f"binding '{expr.name}' has been moved")
-            return self._reject_deallocated_region_value(binding.value, env, f"name '{expr.name}'")
+            return self._reject_deallocated_region_value(
+                binding.value, env, f"name '{expr.name}'"
+            )
         if isinstance(expr, Move):
             raise TypeFlowError("move expression requires statement context")
         if isinstance(expr, TypeOf):
@@ -131,7 +142,9 @@ class ExpressionDispatch:
             self._check_type_visible(parse_type(resolved))
             resolved = self._closed_type_literal_name(resolved)
             return AbstractValue.of_type(
-                f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}"
+                f"type[{resolved}]",
+                const_value=resolved,
+                origin=f"type literal {resolved}",
             )
         if isinstance(expr, VariantCons):
             return self._infer_variant_cons(expr, self.infer_expr(expr.value, env))
@@ -142,7 +155,9 @@ class ExpressionDispatch:
         if isinstance(expr, HasAttr):
             return self._infer_has_attr(expr, env)
         if isinstance(expr, IsInstance):
-            return self._infer_isinstance_expr(expr, self.infer_expr(expr.expr, env), env)
+            return self._infer_isinstance_expr(
+                expr, self.infer_expr(expr.expr, env), env
+            )
         if isinstance(expr, BinOp):
             if expr.op in {"and", "or"}:
                 return self._infer_short_circuit_boolop(expr, env)
@@ -161,10 +176,15 @@ class ExpressionDispatch:
             return self._infer_conditional_expr(expr, env)
         if isinstance(expr, Call):
             args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
-            kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
+            kwargs = tuple(
+                (name, self.infer_expr(value, env)) for name, value in expr.kwargs
+            )
             kwarg_exprs = tuple(expr.kwargs)
             kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
-            kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+            kwarg_exprs = (
+                *kwarg_exprs,
+                *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env),
+            )
             return self._infer_call_named(
                 expr.name,
                 args,

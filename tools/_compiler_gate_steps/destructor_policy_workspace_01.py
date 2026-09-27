@@ -15,7 +15,6 @@ from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_functio
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.tmp_path = Path(state.tmp)
     state.raising_path = state.tmp_path / "raising_destructor.cy"

@@ -18,6 +18,7 @@ from tools._compiler_gate_schema_runtime import GateCommandResult
 
 __all__: list[str] = []
 
+
 def _stage_evidence_is_green(evidence: dict[str, Any]) -> bool:
     return (
         evidence.get("guard_present") is True
@@ -148,11 +149,15 @@ def _blocker_status(blocker_id: str, blocker_evidence: dict[str, Any]) -> str:
         and blocker_evidence.get("check_count") > 0
     ):
         return "stage_closed"
-    if blocker_id in {
-        "borrowed_payload_ref_ownership_model",
-        "complete_destructor_exception_policy",
-        "destructor_dynamic_and_alias_boundaries",
-    } and blocker_evidence.get("categories_passed") is True:
+    if (
+        blocker_id
+        in {
+            "borrowed_payload_ref_ownership_model",
+            "complete_destructor_exception_policy",
+            "destructor_dynamic_and_alias_boundaries",
+        }
+        and blocker_evidence.get("categories_passed") is True
+    ):
         return "stage_closed"
     if blocker_id == "payload_cleanup_alias_lifetime" and (
         blocker_evidence.get("categories_passed") is True

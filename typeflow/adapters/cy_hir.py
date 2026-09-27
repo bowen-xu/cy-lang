@@ -1,4 +1,5 @@
 """Concrete adapter from Cy HIR nodes into the independent TypeFlow model."""
+
 from __future__ import annotations
 
 try:
@@ -119,6 +120,8 @@ CY_HIR_METADATA_NODES = frozenset(
         "HirType",
     }
 )
+
+
 def cy_hir_node_coverage() -> dict[str, tuple[str, ...]]:
     """Return the adapter's declared coverage over concrete Cy HIR node classes."""
     if cy is None:
@@ -148,10 +151,12 @@ def cy_hir_node_coverage() -> dict[str, tuple[str, ...]]:
         "stale": tuple(sorted(covered - all_nodes)),
     }
 
+
 def _primitive_name(kind: object) -> str:
     if kind is cy.PrimitiveKind.NONETYPE or kind is cy.PrimitiveKind.VOID:
         return "NoneType"
     return kind.name.lower()
+
 
 from ._cy_hir_adapter_part_01 import _CyHIRAdapterPart01
 from ._cy_hir_adapter_part_02 import _CyHIRAdapterPart02

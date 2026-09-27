@@ -27,7 +27,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.normal_variant_list_param_ir, state.normal_variant_list_consume_ir = (
@@ -180,7 +179,7 @@ def run(state: Any) -> Any:
         ] = _llvm_ir_has_invoke(state.dep_init_ir, "void", "Box____init__")
         state.dependency_module_global_lifecycle_ir_checks[
             "init_has_cleanup_landing"
-        ] = ("module_global_ctor_cleanup_landing" in state.dep_init_ir)
+        ] = "module_global_ctor_cleanup_landing" in state.dep_init_ir
         state.dependency_module_global_lifecycle_ir_checks["init_resumes_on_unwind"] = (
             "resume {i8*, i32}" in state.dep_init_ir
         )
@@ -227,7 +226,7 @@ def run(state: Any) -> Any:
         ] = _llvm_ir_has_invoke(state.rollback_init_ir, "void", "Fails____init__")
         state.dependency_module_global_rollback_ir_checks[
             "init_has_cleanup_landing"
-        ] = ("module_global_ctor_cleanup_landing" in state.rollback_init_ir)
+        ] = "module_global_ctor_cleanup_landing" in state.rollback_init_ir
         state.dependency_module_global_rollback_ir_checks[
             "init_cleanup_calls_first_destructor"
         ] = _llvm_ir_has_call(state.rollback_init_ir, "void", "Box____del__")
@@ -298,7 +297,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_container_rollback_ir_checks[
             "init_has_personality"
-        ] = ("personality" in state.container_rollback_init_ir)
+        ] = "personality" in state.container_rollback_init_ir
         state.dependency_module_global_container_rollback_ir_checks[
             "init_invokes_throwing_constructor"
         ] = _llvm_ir_has_invoke(
@@ -306,7 +305,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_container_rollback_ir_checks[
             "init_has_cleanup_landing"
-        ] = ("module_global_ctor_cleanup_landing" in state.container_rollback_init_ir)
+        ] = "module_global_ctor_cleanup_landing" in state.container_rollback_init_ir
         state.dependency_module_global_container_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
         ] = _llvm_ir_has_call(state.container_rollback_init_ir, "void", "Box____del__")
@@ -315,7 +314,7 @@ def run(state: Any) -> Any:
         ] = _llvm_ir_has_call(state.container_rollback_init_ir, "void", "cy_list_free")
         state.dependency_module_global_container_rollback_ir_checks[
             "init_resumes_on_unwind"
-        ] = ("resume {i8*, i32}" in state.container_rollback_init_ir)
+        ] = "resume {i8*, i32}" in state.container_rollback_init_ir
         state.checks[
             "dependency_module_global_container_rollback_ir_has_no_legacy_state"
         ] = _llvm_ir_has_no_legacy_state(state.container_rollback_ir)

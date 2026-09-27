@@ -7,12 +7,12 @@ __all__ = ["DeclaredEffects"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef
 from typeflow.model import (
     Expr,
@@ -31,12 +31,17 @@ class DeclaredEffects:
         return_annotation = self._resolve_annotation(function.return_annotation)
         object_ids = (
             ("return",)
-            if function.declared_return_field_writes or function.declared_maybe_return_field_writes
+            if function.declared_return_field_writes
+            or function.declared_maybe_return_field_writes
             else ()
         )
         if return_annotation is None:
             value = AbstractValue.unknown(origin=f"external summary {function.name}")
-            return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
+            return (
+                replace(value, object_ids=frozenset(object_ids))
+                if object_ids
+                else value
+            )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(self._annotation_members(return_annotation)),
             storage_type=return_annotation,
@@ -121,7 +126,9 @@ class DeclaredEffects:
         result: dict[tuple[str, str], AbstractValue] = {}
         self._collect_declared_return_field_writes(
             "return",
-            self._resolve_annotation(root_annotation) if root_annotation is not None else None,
+            self._resolve_annotation(root_annotation)
+            if root_annotation is not None
+            else None,
             writes,
             result,
         )
@@ -138,7 +145,9 @@ class DeclaredEffects:
             field_name = str(raw_field_name)
             if "." in field_name:
                 head, tail = field_name.split(".", 1)
-                child_annotation = self._declared_field_storage_type(owner_annotation, head)
+                child_annotation = self._declared_field_storage_type(
+                    owner_annotation, head
+                )
                 child_id = f"{owner_id}.{head}"
                 result[(owner_id, head)] = self._declared_annotation_value(
                     child_annotation,
@@ -155,7 +164,9 @@ class DeclaredEffects:
 
             annotation, nested_writes = self._declared_return_field_spec(spec)
             if annotation is None:
-                annotation = self._declared_field_storage_type(owner_annotation, field_name)
+                annotation = self._declared_field_storage_type(
+                    owner_annotation, field_name
+                )
             child_id = f"{owner_id}.{field_name}"
             result[(owner_id, field_name)] = self._declared_annotation_value(
                 annotation,
@@ -167,7 +178,9 @@ class DeclaredEffects:
                     child_id, annotation, nested_writes, result
                 )
 
-    def _declared_return_field_spec(self, spec: object) -> tuple[str | None, dict[str, object]]:
+    def _declared_return_field_spec(
+        self, spec: object
+    ) -> tuple[str | None, dict[str, object]]:
         if isinstance(spec, dict):
             annotation = spec.get("annotation", spec.get("type"))
             nested = (
@@ -177,11 +190,15 @@ class DeclaredEffects:
                 or {}
             )
             if not isinstance(nested, dict):
-                raise TypeFlowError("declared return field nested writes must be a mapping")
+                raise TypeFlowError(
+                    "declared return field nested writes must be a mapping"
+                )
             return (str(annotation) if annotation is not None else None), dict(nested)
         return str(spec), {}
 
-    def _declared_field_storage_type(self, owner_annotation: str | None, field_name: str) -> str:
+    def _declared_field_storage_type(
+        self, owner_annotation: str | None, field_name: str
+    ) -> str:
         if owner_annotation is None:
             return "unknown"
         owner_value = self._declared_annotation_value(
@@ -200,10 +217,16 @@ class DeclaredEffects:
         origin: str,
         object_ids: Iterable[str] = (),
     ) -> AbstractValue:
-        resolved = self._resolve_annotation(annotation) if annotation is not None else None
+        resolved = (
+            self._resolve_annotation(annotation) if annotation is not None else None
+        )
         if resolved is None or resolved == "unknown":
             value = AbstractValue.unknown(origin=origin)
-            return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
+            return (
+                replace(value, object_ids=frozenset(object_ids))
+                if object_ids
+                else value
+            )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(self._annotation_members(resolved)),
             storage_type=resolved,
@@ -227,7 +250,9 @@ class DeclaredEffects:
             for name, annotation in writes.items()
         }
 
-    def _direct_return_param_field(self, function: FunctionDef) -> tuple[int, str] | None:
+    def _direct_return_param_field(
+        self, function: FunctionDef
+    ) -> tuple[int, str] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -268,21 +293,27 @@ class DeclaredEffects:
         fields.reverse()
         return current, tuple(fields)
 
-    def _direct_return_param_index(self, function: FunctionDef) -> tuple[int, object] | None:
+    def _direct_return_param_index(
+        self, function: FunctionDef
+    ) -> tuple[int, object] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
         if not isinstance(stmt, Return) or not isinstance(stmt.value, IndexAccess):
             return None
         access = stmt.value
-        if not isinstance(access.receiver, Name) or not isinstance(access.index, Literal):
+        if not isinstance(access.receiver, Name) or not isinstance(
+            access.index, Literal
+        ):
             return None
         for index, param in enumerate(function.params):
             if param.name == access.receiver.name:
                 return index, access.index.value
         return None
 
-    def _direct_return_param_index_param(self, function: FunctionDef) -> tuple[int, int] | None:
+    def _direct_return_param_index_param(
+        self, function: FunctionDef
+    ) -> tuple[int, int] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -350,7 +381,12 @@ class DeclaredEffects:
         root, container_path, index_param_name, field_path = (
             self._field_index_param_field_access_path(stmt.value)
         )
-        if root is None or not container_path or index_param_name is None or not field_path:
+        if (
+            root is None
+            or not container_path
+            or index_param_name is None
+            or not field_path
+        ):
             return None
         receiver_index = self._function_param_index(function, root.name)
         index_param = self._function_param_index(function, index_param_name)
@@ -367,8 +403,8 @@ class DeclaredEffects:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        root, container_path, index_value, field_path = self._field_index_field_access_path(
-            stmt.value
+        root, container_path, index_value, field_path = (
+            self._field_index_field_access_path(stmt.value)
         )
         if root is None or not container_path or not field_path:
             return None

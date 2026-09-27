@@ -39,7 +39,9 @@ class IterableBuiltins:
         if "default" in keyword_map and len(projected_args) > 1:
             return None
         source_expr: Expr | None = (
-            projected_args[0] if len(projected_args) == 1 else keyword_map.get("iterable")
+            projected_args[0]
+            if len(projected_args) == 1
+            else keyword_map.get("iterable")
         )
         source_expected = (
             self._iterable_source_expected_annotation(source_expr, expected_return)
@@ -101,12 +103,16 @@ class IterableBuiltins:
             )
             if param_expected is None:
                 return None
-            callback_expected = self._callable_expected_annotation(param_expected, item_expected)
+            callback_expected = self._callable_expected_annotation(
+                param_expected, item_expected
+            )
             positional_expected = [
                 callback_expected,
                 *(
                     self._iterable_source_expected_annotation(iterable_expr, expected)
-                    for iterable_expr, expected in zip(iterable_exprs, param_expected, strict=True)
+                    for iterable_expr, expected in zip(
+                        iterable_exprs, param_expected, strict=True
+                    )
                 ),
             ]
             return tuple(positional_expected), {}
@@ -131,16 +137,22 @@ class IterableBuiltins:
             return None
         if "iterable" in keyword_map and len(projected_args) >= 2:
             return None
-        param_expected = self._callable_param_expected_annotations_from_expr(callback_expr, env, 1)
+        param_expected = self._callable_param_expected_annotations_from_expr(
+            callback_expr, env, 1
+        )
         if param_expected is None:
             return None
-        callback_expected = self._callable_expected_annotation(param_expected, item_expected)
+        callback_expected = self._callable_expected_annotation(
+            param_expected, item_expected
+        )
         iterable_expected = self._iterable_source_expected_annotation(
             iterable_expr, param_expected[0]
         )
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
-            positional_expected.append(callback_expected if index == 0 else iterable_expected)
+            positional_expected.append(
+                callback_expected if index == 0 else iterable_expected
+            )
         keyword_expected = {
             name: callback_expected if name == "function" else iterable_expected
             for name in keyword_map
@@ -187,10 +199,14 @@ class IterableBuiltins:
             if isinstance(predicate_expr, Literal) and predicate_expr.value is None
             else self._callable_expected_annotation((item_expected,), "bool")
         )
-        iterable_expected = self._iterable_source_expected_annotation(iterable_expr, item_expected)
+        iterable_expected = self._iterable_source_expected_annotation(
+            iterable_expr, item_expected
+        )
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
-            positional_expected.append(predicate_expected if index == 0 else iterable_expected)
+            positional_expected.append(
+                predicate_expected if index == 0 else iterable_expected
+            )
         keyword_expected = {
             name: predicate_expected if name == "predicate" else iterable_expected
             for name in keyword_map
@@ -222,7 +238,10 @@ class IterableBuiltins:
         original_keyword_names: dict[str, str] = {}
         for name, value in projected_kwargs:
             normalized_name = self._builtin_call_keyword_aliases("zip").get(name, name)
-            if normalized_name not in {"obj", "strict"} or normalized_name in keyword_map:
+            if (
+                normalized_name not in {"obj", "strict"}
+                or normalized_name in keyword_map
+            ):
                 return None
             keyword_map[normalized_name] = value
             original_keyword_names[normalized_name] = name
@@ -235,7 +254,9 @@ class IterableBuiltins:
             return None
         source_expected = [
             self._iterable_source_expected_annotation(source_expr, expected)
-            for source_expr, expected in zip(source_exprs, element_expected, strict=True)
+            for source_expr, expected in zip(
+                source_exprs, element_expected, strict=True
+            )
         ]
         positional_expected = tuple(source_expected[: len(projected_args)])
         keyword_expected = {name: None for name, _ in projected_kwargs}
@@ -271,10 +292,14 @@ class IterableBuiltins:
             original_keyword_names[normalized_name] = name
         if "obj" in keyword_map and projected_args:
             return None
-        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("obj")
+        source_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("obj")
+        )
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(source_expr, item_expected)
+        source_expected = self._iterable_source_expected_annotation(
+            source_expr, item_expected
+        )
         positional_expected = (source_expected,) if projected_args else ()
         keyword_expected = {name: None for name, _ in projected_kwargs}
         if "obj" in keyword_map:
@@ -315,7 +340,9 @@ class IterableBuiltins:
             return None
         if "start" in keyword_map and len(projected_args) >= 2:
             return None
-        source_expr = projected_args[0] if projected_args else keyword_map.get("iterable")
+        source_expr = (
+            projected_args[0] if projected_args else keyword_map.get("iterable")
+        )
         if source_expr is None:
             return None
         return self._call_layout_expected_annotations_from_param_map(
@@ -346,14 +373,18 @@ class IterableBuiltins:
         keyword_map: dict[str, Expr] = {}
         original_keyword_names: dict[str, str] = {}
         for name, value in projected_kwargs:
-            normalized_name = self._builtin_call_keyword_aliases(expr.name).get(name, name)
+            normalized_name = self._builtin_call_keyword_aliases(expr.name).get(
+                name, name
+            )
             if normalized_name != "obj" or normalized_name in keyword_map:
                 return None
             keyword_map[normalized_name] = value
             original_keyword_names[normalized_name] = name
         if "obj" in keyword_map and projected_args:
             return None
-        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("obj")
+        source_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("obj")
+        )
         if source_expr is None:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, "bool")

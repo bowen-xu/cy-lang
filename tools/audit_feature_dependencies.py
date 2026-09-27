@@ -82,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
     """运行 feature-import 审计并输出 JSON。"""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    _ = parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    _ = parser.add_argument(
+        "--root", type=Path, default=Path(__file__).resolve().parents[1]
+    )
     _ = parser.add_argument("--json", action="store_true")
     parsed = cast(dict[str, object], vars(parser.parse_args(argv)))
     root = parsed.get("root")
@@ -90,7 +92,10 @@ def main(argv: list[str] | None = None) -> int:
     if not isinstance(root, Path) or not isinstance(as_json, bool):
         raise TypeError("feature dependency audit arguments have invalid types")
     findings = audit_forbidden_feature_imports(root.resolve())
-    payload = {"passed": not findings, "findings": [item.as_json() for item in findings]}
+    payload = {
+        "passed": not findings,
+        "findings": [item.as_json() for item in findings],
+    }
     if as_json:
         print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
     else:

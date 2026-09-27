@@ -46,7 +46,9 @@ class StatementTransferAnalysis:
             )
             if handler_possible.is_bottom:
                 return TypeEnv.unreachable()
-            env = self._refine_exception_value_for_handler(exception_value, handler_possible, env)
+            env = self._refine_exception_value_for_handler(
+                exception_value, handler_possible, env
+            )
             return self._bind_exception_value_from_edge(edge, exception_value, env)
         if edge.exception_bind_name is not None:
             return self._bind_exception_value_from_edge(edge, exception_value, env)
@@ -54,7 +56,9 @@ class StatementTransferAnalysis:
         if handlers is not None:
             if not self._exception_type_set_may_be_unhandled(possible, handlers):
                 return TypeEnv.unreachable()
-            return self._refine_exception_value_for_unhandled(exception_value, handlers, env)
+            return self._refine_exception_value_for_unhandled(
+                exception_value, handlers, env
+            )
         return env
 
     def _refine_exception_value_for_handler(
@@ -81,16 +85,20 @@ class StatementTransferAnalysis:
         remaining = self._unhandled_exception_type_set(binding.value.type_set, handlers)
         return self._refine_binding(env, binding, remaining, "unhandled exception")
 
-    def _bind_exception_value_from_edge(self, edge: Edge, value: Expr, env: TypeEnv) -> TypeEnv:
+    def _bind_exception_value_from_edge(
+        self, edge: Edge, value: Expr, env: TypeEnv
+    ) -> TypeEnv:
         bind_name = edge.exception_bind_name
         if bind_name is None:
             return env
         handler_type = edge.exception_handler_type
         binding_annotation = edge.exception_bind_annotation
-        payload = self._exception_payload_value(value, env, handler_type, binding_annotation)
-        annotation = self._resolve_annotation(binding_annotation) or self._resolve_annotation(
-            handler_type
+        payload = self._exception_payload_value(
+            value, env, handler_type, binding_annotation
         )
+        annotation = self._resolve_annotation(
+            binding_annotation
+        ) or self._resolve_annotation(handler_type)
         return env.assign(
             bind_name,
             payload,
@@ -111,18 +119,24 @@ class StatementTransferAnalysis:
         if annotation is not None:
             annotation_type = parse_type(annotation)
             if self._is_ref_like_type(annotation_type):
-                return AbstractValue.of_type(annotation, origin=f"except {binding_annotation}")
+                return AbstractValue.of_type(
+                    annotation, origin=f"except {binding_annotation}"
+                )
             if possible is not None and not possible.is_top:
                 return AbstractValue.from_type_set(
                     possible,
                     storage_type=annotation,
                     origin=f"except {binding_annotation}",
                 )
-            return AbstractValue.of_type(annotation, origin=f"except {binding_annotation}")
+            return AbstractValue.of_type(
+                annotation, origin=f"except {binding_annotation}"
+            )
         if handler_type is not None:
             annotation = self._resolve_annotation(handler_type)
             if annotation is not None:
-                return AbstractValue.of_type(annotation, origin=f"except {handler_type}")
+                return AbstractValue.of_type(
+                    annotation, origin=f"except {handler_type}"
+                )
         if isinstance(value, Name):
             binding = env.lookup(value.name)
             if binding is not None and binding.initialized:
@@ -176,7 +190,9 @@ class StatementTransferAnalysis:
             return exception_members or (typ,)
         return (typ,)
 
-    def _exception_type_set_matches_handler(self, possible: TypeSet, handler_type: str) -> bool:
+    def _exception_type_set_matches_handler(
+        self, possible: TypeSet, handler_type: str
+    ) -> bool:
         if possible.is_bottom:
             return False
         if possible.is_top:
@@ -198,7 +214,9 @@ class StatementTransferAnalysis:
             return TypeSet.bottom()
         if possible.is_top:
             return (
-                TypeSet.bottom() if any(handler is None for handler in prior_handlers) else possible
+                TypeSet.bottom()
+                if any(handler is None for handler in prior_handlers)
+                else possible
             )
         return TypeSet.from_iterable(
             raised_type
@@ -251,7 +269,9 @@ class StatementTransferAnalysis:
             if self._initializing_module_globals and annotation is not None:
                 return env.assign(
                     stmt.name,
-                    AbstractValue.of_type(annotation, origin=f"module global {stmt.name}"),
+                    AbstractValue.of_type(
+                        annotation, origin=f"module global {stmt.name}"
+                    ),
                     declared_type=annotation,
                     storage_type=annotation,
                     initialized=True,
@@ -268,7 +288,9 @@ class StatementTransferAnalysis:
             )
             return env.with_binding(binding)
         annotation = self._resolve_annotation(stmt.annotation)
-        value, env = self._infer_decl_initializer_for_statement(stmt.initializer, env, annotation)
+        value, env = self._infer_decl_initializer_for_statement(
+            stmt.initializer, env, annotation
+        )
         existing = env.lookup(stmt.name)
         if annotation is None and existing is not None and existing.initialized:
             return self._assign_value_to_name(
@@ -303,7 +325,9 @@ class StatementTransferAnalysis:
     ) -> tuple[AbstractValue, TypeEnv]:
         if annotation is None:
             return self._infer_expr_for_statement(initializer, env)
-        return self._infer_expr_for_statement_with_expected(initializer, env, annotation)
+        return self._infer_expr_for_statement_with_expected(
+            initializer, env, annotation
+        )
 
     def _infer_invoke_for_statement(
         self,
@@ -313,20 +337,24 @@ class StatementTransferAnalysis:
         expected_return: str | None = None,
     ) -> tuple[AbstractValue, TypeEnv]:
         current = env
-        callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
+        callable_value, current = self._infer_expr_for_statement(
+            expr.callable_expr, current
+        )
         positional_expected, keyword_expected = self._invoke_expected_annotations(
             callable_value,
             expr,
             current,
             expected_return=expected_return,
         )
-        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-            expr.args,
-            expr.kwargs,
-            expr.kwarg_unpacks,
-            current,
-            positional_expected=positional_expected,
-            keyword_expected=keyword_expected,
+        args, arg_exprs, kwargs, kwarg_exprs, current = (
+            self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
+            )
         )
         if expected_return is not None:
             constructor_expr = self._type_object_constructor_expr_for_expected_value(
@@ -384,8 +412,12 @@ class StatementTransferAnalysis:
     ) -> tuple[AbstractValue, TypeEnv]:
         expected_return = self._current_return_annotation()
         if expected_return is not None:
-            return self._infer_expr_for_statement_with_expected(expr, env, expected_return)
+            return self._infer_expr_for_statement_with_expected(
+                expr, env, expected_return
+            )
         return self._infer_expr_for_statement(expr, env)
 
     def _current_return_annotation(self) -> str | None:
-        return self._return_annotation_stack[-1] if self._return_annotation_stack else None
+        return (
+            self._return_annotation_stack[-1] if self._return_annotation_stack else None
+        )

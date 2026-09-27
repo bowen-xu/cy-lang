@@ -7,7 +7,6 @@ from dataclasses import dataclass
 __all__: list[str] = []
 
 
-
 @dataclass(frozen=True)
 class TypeFlowGate:
     name: str

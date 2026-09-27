@@ -96,11 +96,21 @@ def semantic_hir_function_return_batch_report(
                         incremental_session=session_for(module),
                     )
                 )
-        except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
+        except (
+            AttributeError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+        ) as exc:
             if not continue_on_error:
                 raise
-            failures.append(SemanticHIRBatchFailure(label, type(exc).__name__, str(exc)))
+            failures.append(
+                SemanticHIRBatchFailure(label, type(exc).__name__, str(exc))
+            )
     return SemanticHIRBatchReport(tuple(reports), tuple(failures))
+
 
 def semantic_hir_annotation_suggestion_from_report(
     report: SemanticHIRFunctionReport,
@@ -133,6 +143,7 @@ def semantic_hir_annotation_suggestion_from_report(
         reason=result.reason,
     )
 
+
 def semantic_hir_return_annotation_suggestions(
     report: SemanticHIRBatchReport,
     *,
@@ -140,9 +151,12 @@ def semantic_hir_return_annotation_suggestions(
 ) -> tuple[SemanticHIRAnnotationSuggestion, ...]:
     """为批量报告生成全部返回注释建议。"""
     return tuple(
-        semantic_hir_annotation_suggestion_from_report(item, target_attribute=target_attribute)
+        semantic_hir_annotation_suggestion_from_report(
+            item, target_attribute=target_attribute
+        )
         for item in report.reports
     )
+
 
 def apply_semantic_hir_annotation_suggestions(
     suggestions: Iterable[SemanticHIRAnnotationSuggestion],
@@ -161,6 +175,7 @@ def apply_semantic_hir_annotation_suggestions(
         )
         applied += 1
     return applied
+
 
 def semantic_hir_enforcement_decision_from_suggestion(
     suggestion: SemanticHIRAnnotationSuggestion,
@@ -188,6 +203,7 @@ def semantic_hir_enforcement_decision_from_suggestion(
         reason=suggestion.reason,
     )
 
+
 def semantic_hir_return_enforcement_plan(
     report: SemanticHIRBatchReport,
     *,
@@ -203,6 +219,7 @@ def semantic_hir_return_enforcement_plan(
             )
         )
     )
+
 
 def apply_semantic_hir_enforcement_plan(
     plan: SemanticHIREnforcementPlan,
@@ -236,6 +253,7 @@ def _write_annotation_target(target: object, attribute: str, value: object) -> N
         return
     raise ValueError(f"unsupported semantic HIR annotation target: {attribute}")
 
+
 def semantic_hir_module_return_batch_report(
     module: object,
     *,
@@ -259,6 +277,7 @@ def semantic_hir_module_return_batch_report(
         incremental_session=incremental_session,
         include_all_return_sites=include_all_return_sites,
     )
+
 
 def semantic_hir_report_return_batch_report(
     module: object,

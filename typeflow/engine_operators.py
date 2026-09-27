@@ -6,13 +6,13 @@ __all__ = ["Operators"]
 
 from dataclasses import replace
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
     FieldAccess,
@@ -35,7 +35,12 @@ class Operators:
             root, container_path, index_param_name, field_path = (
                 self._field_index_param_field_access_path(expr)
             )
-            if root is not None and container_path and index_param_name is not None and field_path:
+            if (
+                root is not None
+                and container_path
+                and index_param_name is not None
+                and field_path
+            ):
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
                     return (
@@ -45,12 +50,20 @@ class Operators:
                         index_marker,
                         field_path,
                     )
-            root, container_path, index_value, field_path = self._field_index_field_access_path(
-                expr
+            root, container_path, index_value, field_path = (
+                self._field_index_field_access_path(expr)
             )
             if root is not None and container_path and field_path:
-                return ("field_index_field", root.name, container_path, index_value, field_path)
-            root, index_param_name, field_path = self._index_param_field_access_path(expr)
+                return (
+                    "field_index_field",
+                    root.name,
+                    container_path,
+                    index_value,
+                    field_path,
+                )
+            root, index_param_name, field_path = self._index_param_field_access_path(
+                expr
+            )
             if root is not None and index_param_name is not None and field_path:
                 index_marker = self._param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
@@ -120,7 +133,9 @@ class Operators:
                 continue
             _, captured_env = lambda_def
             next_visited = frozenset((*visited_callables, callable_id))
-            for capture_name in sorted(self._lambda_captures.get(callable_id, frozenset())):
+            for capture_name in sorted(
+                self._lambda_captures.get(callable_id, frozenset())
+            ):
                 binding = captured_env.lookup(capture_name)
                 if binding is None:
                     continue
@@ -166,7 +181,12 @@ class Operators:
                         )
                         if resolved is not None:
                             const_value = self._static_binop_const(
-                                op, left, expanded_left_type, right, expanded_right_type, resolved
+                                op,
+                                left,
+                                expanded_left_type,
+                                right,
+                                expanded_right_type,
+                                resolved,
                             )
                             pointer_arithmetic = self._ref_pointer_arithmetic_value(
                                 op,
@@ -178,12 +198,15 @@ class Operators:
                             )
                             if pointer_arithmetic is not None:
                                 result = result.join(
-                                    pointer_arithmetic, max_members=self.max_variant_members
+                                    pointer_arithmetic,
+                                    max_members=self.max_variant_members,
                                 )
                                 continue
                             result = result.join(
                                 AbstractValue.of_type(
-                                    resolved, const_value=const_value, origin=f"binop {op}"
+                                    resolved,
+                                    const_value=const_value,
+                                    origin=f"binop {op}",
                                 ),
                                 max_members=self.max_variant_members,
                             )
@@ -202,10 +225,14 @@ class Operators:
                         if overloaded is None:
                             invalid.append((expanded_left_type, expanded_right_type))
                         else:
-                            result = result.join(overloaded, max_members=self.max_variant_members)
+                            result = result.join(
+                                overloaded, max_members=self.max_variant_members
+                            )
         if invalid:
             pairs = ", ".join(f"{l} {op} {r}" for l, r in invalid)
-            raise TypeFlowError(f"operator '{op}' is not valid for possible type pair(s): {pairs}")
+            raise TypeFlowError(
+                f"operator '{op}' is not valid for possible type pair(s): {pairs}"
+            )
         if op in {"==", "!="}:
             compared = self._static_equality_result(left, None, right, None)
             if compared is not UNKNOWN_CONST:
@@ -249,9 +276,13 @@ class Operators:
         const_value = self._static_identity_result(left, right)
         if const_value is not UNKNOWN_CONST and op == "is not":
             const_value = not const_value
-        return AbstractValue.of_type("bool", const_value=const_value, origin=f"identity {op}")
+        return AbstractValue.of_type(
+            "bool", const_value=const_value, origin=f"identity {op}"
+        )
 
-    def _static_identity_result(self, left: AbstractValue, right: AbstractValue) -> object:
+    def _static_identity_result(
+        self, left: AbstractValue, right: AbstractValue
+    ) -> object:
         if left.type_set.is_top or right.type_set.is_top:
             return UNKNOWN_CONST
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -273,11 +304,17 @@ class Operators:
         right_identity = self._static_reference_identity(right)
         if left_identity is not None and right_identity is not None:
             return left_identity == right_identity
-        if left.object_ids and right.object_ids and left.object_ids.isdisjoint(right.object_ids):
+        if (
+            left.object_ids
+            and right.object_ids
+            and left.object_ids.isdisjoint(right.object_ids)
+        ):
             return False
         return UNKNOWN_CONST
 
-    def _static_reference_identity(self, value: AbstractValue) -> tuple[str, object] | None:
+    def _static_reference_identity(
+        self, value: AbstractValue
+    ) -> tuple[str, object] | None:
         if value.type_set.is_top or value.type_set.is_bottom:
             return None
         if not all(self._is_ref_like_type(member) for member in value.type_set.members):
@@ -376,7 +413,10 @@ class Operators:
                             TypeSet.of(
                                 TypeKey(
                                     TypeKind.TUPLE,
-                                    args=(*expanded_left_type.args, *expanded_right_type.args),
+                                    args=(
+                                        *expanded_left_type.args,
+                                        *expanded_right_type.args,
+                                    ),
                                 )
                             ),
                             max_members=self.max_variant_members,

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 __all__ = ["ConditionFlow"]
 
-from typeflow.engine_model import (
-    BlockResult,
-    TypeFlowError,
-)
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
+)
+from typeflow.engine_model import (
+    BlockResult,
+    TypeFlowError,
 )
 from typeflow.engine_result_join import (
     join_escape_site_contexts,
@@ -91,7 +91,9 @@ class ConditionFlow:
             param_signature=tuple(param.annotation for param in method.params),
         )
 
-    def _method_specialization_owner(self, class_def: ClassDef, method: FunctionDef) -> str:
+    def _method_specialization_owner(
+        self, class_def: ClassDef, method: FunctionDef
+    ) -> str:
         return f"{self._qualified_class_name(class_def)}.{method.name}"
 
     def _prepare_method_call(
@@ -108,7 +110,9 @@ class ConditionFlow:
         call_exprs: tuple[Expr | None, ...] | None = None
         if arg_exprs is not None:
             call_exprs = (None, *arg_exprs)
-        narrowed = self._narrow_or_bind_args_for_params(method, call_args, call_exprs, env)
+        narrowed = self._narrow_or_bind_args_for_params(
+            method, call_args, call_exprs, env
+        )
         if narrowed is None:
             return None
         specialized = self._specialize_function(method, narrowed)
@@ -133,13 +137,17 @@ class ConditionFlow:
         class_def: ClassDef | None = None,
     ) -> tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]:
         call_args = [receiver, *args]
-        branch_arg_lists = self._generic_invariant_variant_branch_args(method, call_args)
+        branch_arg_lists = self._generic_invariant_variant_branch_args(
+            method, call_args
+        )
         if not branch_arg_lists:
             prepared = self._prepare_method_call(
                 method, receiver, args, arg_exprs, env, class_def=class_def
             )
             return (prepared,) if prepared is not None else ()
-        prepared_candidates: list[tuple[FunctionDef, AbstractValue, list[AbstractValue]]] = []
+        prepared_candidates: list[
+            tuple[FunctionDef, AbstractValue, list[AbstractValue]]
+        ] = []
         for branch_args in branch_arg_lists:
             if not branch_args:
                 continue
@@ -178,7 +186,9 @@ class ConditionFlow:
         return_site_envs: dict[int, TypeEnv] = {}
         escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
         for _ in range(self.max_loop_iterations):
-            cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, header)
+            cond_value, condition_env = self._infer_expr_for_statement(
+                stmt.condition, header
+            )
             self._check_bool_like(cond_value, "while condition")
             true_env, false_env = self._refine_condition_after_statement(
                 stmt.condition, cond_value, condition_env
@@ -196,7 +206,9 @@ class ConditionFlow:
                     escape_sites=escape_sites,
                 )
             body_result = self._analyze_block(stmt.body, true_env)
-            returns = returns.join(body_result.returns, max_members=self.max_variant_members)
+            returns = returns.join(
+                body_result.returns, max_members=self.max_variant_members
+            )
             effect_env = effect_env.join(
                 body_result.effect_env, max_members=self.max_variant_members
             )
@@ -215,7 +227,9 @@ class ConditionFlow:
                 body_result.escape_sites,
                 max_members=self.max_variant_members,
             )
-            next_header = header.join(body_result.env, max_members=self.max_variant_members)
+            next_header = header.join(
+                body_result.env, max_members=self.max_variant_members
+            )
             if next_header == header:
                 return BlockResult(
                     env=exit_env,
@@ -227,7 +241,9 @@ class ConditionFlow:
                 )
             header = next_header
         widened = self._widen_env(header)
-        cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, widened)
+        cond_value, condition_env = self._infer_expr_for_statement(
+            stmt.condition, widened
+        )
         self._check_bool_like(cond_value, "while condition")
         _, false_env = self._refine_condition_after_statement(
             stmt.condition, cond_value, condition_env
@@ -246,17 +262,29 @@ class ConditionFlow:
         if not env.reachable:
             return env, env
         if isinstance(expr, BoolLiteral):
-            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+            return (
+                (env, TypeEnv.unreachable())
+                if expr.value
+                else (TypeEnv.unreachable(), env)
+            )
         if isinstance(expr, Literal) and isinstance(expr.value, bool):
-            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+            return (
+                (env, TypeEnv.unreachable())
+                if expr.value
+                else (TypeEnv.unreachable(), env)
+            )
         if isinstance(expr, BinOp) and expr.op == "and":
             left_true, left_false = self._refine_condition(expr.left, env)
             right_true, right_false = self._refine_condition(expr.right, left_true)
-            return right_true, left_false.join(right_false, max_members=self.max_variant_members)
+            return right_true, left_false.join(
+                right_false, max_members=self.max_variant_members
+            )
         if isinstance(expr, BinOp) and expr.op == "or":
             left_true, left_false = self._refine_condition(expr.left, env)
             right_true, right_false = self._refine_condition(expr.right, left_false)
-            return left_true.join(right_true, max_members=self.max_variant_members), right_false
+            return left_true.join(
+                right_true, max_members=self.max_variant_members
+            ), right_false
         if isinstance(expr, UnaryOp) and expr.op == "not":
             operand_true, operand_false = self._refine_condition(expr.operand, env)
             return operand_false, operand_true
@@ -382,7 +410,9 @@ class ConditionFlow:
         binding = env.lookup(subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-        true_set, false_set = self._isinstance_refined_type_sets(binding.value, target, env)
+        true_set, false_set = self._isinstance_refined_type_sets(
+            binding.value, target, env
+        )
         true_env = self._refine_binding(
             env, binding, true_set, f"isinstance true {target.to_storage_type()}"
         )
@@ -404,9 +434,21 @@ class ConditionFlow:
         current = self._index_access_with_values(expr, receiver, index)
         true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
         true_env = self._refine_static_index_access_env(
-            receiver_expr, receiver, index, current, true_set, env, "isinstance index true"
+            receiver_expr,
+            receiver,
+            index,
+            current,
+            true_set,
+            env,
+            "isinstance index true",
         )
         false_env = self._refine_static_index_access_env(
-            receiver_expr, receiver, index, current, false_set, env, "isinstance index false"
+            receiver_expr,
+            receiver,
+            index,
+            current,
+            false_set,
+            env,
+            "isinstance index false",
         )
         return true_env, false_env

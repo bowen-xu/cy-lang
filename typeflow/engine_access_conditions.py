@@ -6,13 +6,13 @@ __all__ = ["AccessConditions"]
 
 from dataclasses import replace
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Call,
     Deref,
@@ -70,16 +70,26 @@ class AccessConditions:
         if isinstance(expr.expr, Deref):
             return self._refine_deref_isinstance_condition(expr.expr, target, env)
         if isinstance(expr.expr, FieldAccess):
-            return self._refine_field_access_isinstance_condition(expr.expr, target, env)
+            return self._refine_field_access_isinstance_condition(
+                expr.expr, target, env
+            )
         if isinstance(expr.expr, IndexAccess):
-            return self._refine_index_access_isinstance_condition(expr.expr, target, env)
+            return self._refine_index_access_isinstance_condition(
+                expr.expr, target, env
+            )
         if not isinstance(expr.expr, Name):
             return None
         binding = env.lookup(expr.expr.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
-        true_set, false_set = self._isinstance_refined_type_sets(binding.value, target, env)
-        true_env = self._refine_binding(env, binding, true_set, f"isinstance true {expr.type_name}")
+            raise TypeFlowError(
+                f"name '{expr.expr.name}' is not definitely initialized"
+            )
+        true_set, false_set = self._isinstance_refined_type_sets(
+            binding.value, target, env
+        )
+        true_env = self._refine_binding(
+            env, binding, true_set, f"isinstance true {expr.type_name}"
+        )
         false_env = self._refine_binding(
             env, binding, false_set, f"isinstance false {expr.type_name}"
         )
@@ -94,7 +104,12 @@ class AccessConditions:
             current = self._deref_value(ref_value, env)
             true_set, false_set = self._type_is_refined_type_sets(current, target, env)
             true_env = self._refine_deref_access_env(
-                expr.expr, ref_value, current, true_set, env, f"type is deref true {expr.type_name}"
+                expr.expr,
+                ref_value,
+                current,
+                true_set,
+                env,
+                f"type is deref true {expr.type_name}",
             )
             false_env = self._refine_deref_access_env(
                 expr.expr,
@@ -117,10 +132,18 @@ class AccessConditions:
             return None
         binding = env.lookup(expr.expr.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
-        true_set, false_set = self._type_is_refined_type_sets(binding.value, target, env)
-        true_env = self._refine_binding(env, binding, true_set, f"type is true {expr.type_name}")
-        false_env = self._refine_binding(env, binding, false_set, f"type is false {expr.type_name}")
+            raise TypeFlowError(
+                f"name '{expr.expr.name}' is not definitely initialized"
+            )
+        true_set, false_set = self._type_is_refined_type_sets(
+            binding.value, target, env
+        )
+        true_env = self._refine_binding(
+            env, binding, true_set, f"type is true {expr.type_name}"
+        )
+        false_env = self._refine_binding(
+            env, binding, false_set, f"type is false {expr.type_name}"
+        )
         return true_env, false_env
 
     def _refine_type_is_index_access_condition(
@@ -180,7 +203,9 @@ class AccessConditions:
         if isinstance(receiver_expr, Name):
             binding = env.lookup(receiver_expr.name)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{receiver_expr.name}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"name '{receiver_expr.name}' is not definitely initialized"
+                )
             receiver = binding.value
             if self._has_derefable_ref_type(receiver):
                 receiver = self._read_ref_like_value(receiver, env)
@@ -217,7 +242,9 @@ class AccessConditions:
             refined_value = replace(refined_value, const_value=const_value)
         if self._static_list_index_value(receiver, index) is None:
             return env
-        return self._update_static_index_fact(receiver_expr, receiver, index, refined_value, env)
+        return self._update_static_index_fact(
+            receiver_expr, receiver, index, refined_value, env
+        )
 
     def _refine_deref_access_env(
         self,
@@ -239,7 +266,9 @@ class AccessConditions:
             target = next(iter(ref_value.ref_targets))
             binding = env.lookup(target)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"reference target '{target}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"reference target '{target}' is not definitely initialized"
+                )
             return env.assign(
                 target,
                 refined_value,
@@ -252,7 +281,11 @@ class AccessConditions:
             return self._assign_ref_lvalue_target(target, refined_value, env)
         if isinstance(expr.ref, Name):
             binding = env.lookup(expr.ref.name)
-            if binding is not None and binding.initialized and len(binding.value.ref_targets) == 1:
+            if (
+                binding is not None
+                and binding.initialized
+                and len(binding.value.ref_targets) == 1
+            ):
                 target = next(iter(binding.value.ref_targets))
                 target_binding = env.lookup(target)
                 if target_binding is None or not target_binding.initialized:
@@ -303,8 +336,12 @@ class AccessConditions:
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
         true_set, false_set = self._hasattr_refined_type_sets(binding.value, attr_name)
-        true_env = self._refine_binding(env, binding, true_set, f"hasattr true {attr_name}")
-        false_env = self._refine_binding(env, binding, false_set, f"hasattr false {attr_name}")
+        true_env = self._refine_binding(
+            env, binding, true_set, f"hasattr true {attr_name}"
+        )
+        false_env = self._refine_binding(
+            env, binding, false_set, f"hasattr false {attr_name}"
+        )
         return true_env, false_env
 
     def _refine_hasattr_deref_condition(
@@ -382,7 +419,9 @@ class AccessConditions:
         attr_value = self.infer_expr(attr_expr, env)
         attr_name = attr_value.const_value
         if not isinstance(attr_name, str):
-            raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+            raise TypeFlowError(
+                "hasattr(...) expects a statically known string attribute name"
+            )
         return self._refine_hasattr_condition(subject, attr_name, env)
 
     def _refine_callable_call_condition(
@@ -414,17 +453,31 @@ class AccessConditions:
             )
             return true_env, false_env
         if isinstance(subject, IndexAccess):
-            receiver_expr, receiver = self._index_refinement_receiver(subject.receiver, env)
+            receiver_expr, receiver = self._index_refinement_receiver(
+                subject.receiver, env
+            )
             if receiver_expr is None or receiver is None:
                 return None
             index = self.infer_expr(subject.index, env)
             current = self._index_access_with_values(subject, receiver, index)
             true_set, false_set = self._callable_refined_type_sets(current)
             true_env = self._refine_static_index_access_env(
-                receiver_expr, receiver, index, current, true_set, env, "callable index true"
+                receiver_expr,
+                receiver,
+                index,
+                current,
+                true_set,
+                env,
+                "callable index true",
             )
             false_env = self._refine_static_index_access_env(
-                receiver_expr, receiver, index, current, false_set, env, "callable index false"
+                receiver_expr,
+                receiver,
+                index,
+                current,
+                false_set,
+                env,
+                "callable index false",
             )
             return true_env, false_env
         if not isinstance(subject, Name):

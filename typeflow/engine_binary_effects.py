@@ -10,12 +10,12 @@ from typeflow._engine_helpers import (
     _operator_method_names,
     _reflected_operator_method_names,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
     Literal,
@@ -40,8 +40,12 @@ class BinaryEffects:
         method_names = _operator_method_names(op)
         if not method_names:
             return None
-        receiver = left.with_type_set(TypeSet.of(left_type), origin=f"operator {op} receiver")
-        argument = right.with_type_set(TypeSet.of(right_type), origin=f"operator {op} argument")
+        receiver = left.with_type_set(
+            TypeSet.of(left_type), origin=f"operator {op} receiver"
+        )
+        argument = right.with_type_set(
+            TypeSet.of(right_type), origin=f"operator {op} argument"
+        )
         result = AbstractValue.bottom()
         matched = False
         for class_def in self._dispatch_classes_for_type(left_type):
@@ -56,7 +60,9 @@ class BinaryEffects:
                     if narrowed is None:
                         continue
                     matched = True
-                    value = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
+                    value = self._solve_method_summary(
+                        class_def, method, narrowed[0], narrowed[1:]
+                    )
                     if op in {
                         "==",
                         "!=",
@@ -102,7 +108,9 @@ class BinaryEffects:
                     if narrowed is None:
                         continue
                     matched = True
-                    value = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
+                    value = self._solve_method_summary(
+                        class_def, method, narrowed[0], narrowed[1:]
+                    )
                     if op in {
                         "==",
                         "!=",
@@ -157,25 +165,31 @@ class BinaryEffects:
                         )
                         if primitive is not None:
                             if not stop_iteration_only:
-                                current = current.join(env, max_members=self.max_variant_members)
+                                current = current.join(
+                                    env, max_members=self.max_variant_members
+                                )
                                 matched = True
                             continue
                         branch = self._apply_class_operator_method_effects(
                             _operator_method_names(op),
                             left_expr,
                             left.with_type_set(
-                                TypeSet.of(expanded_left_type), origin=f"operator {op} receiver"
+                                TypeSet.of(expanded_left_type),
+                                origin=f"operator {op} receiver",
                             ),
                             right_expr,
                             right.with_type_set(
-                                TypeSet.of(expanded_right_type), origin=f"operator {op} argument"
+                                TypeSet.of(expanded_right_type),
+                                origin=f"operator {op} argument",
                             ),
                             env,
                             call_site=call_site,
                             stop_iteration_only=stop_iteration_only,
                         )
                         if branch is not None:
-                            current = current.join(branch, max_members=self.max_variant_members)
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
                             matched = True
                             continue
                         branch = self._apply_class_operator_method_effects(
@@ -195,7 +209,9 @@ class BinaryEffects:
                             stop_iteration_only=stop_iteration_only,
                         )
                         if branch is not None:
-                            current = current.join(branch, max_members=self.max_variant_members)
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
                             matched = True
         return current if matched else env
 
@@ -253,14 +269,20 @@ class BinaryEffects:
                 )
                 continue
             if (
-                self._sequence_protocol_element_type_set(member_container, container_type)
+                self._sequence_protocol_element_type_set(
+                    member_container, container_type
+                )
                 is not None
             ):
-                index = AbstractValue.of_type("int64", origin="membership sequence index")
+                index = AbstractValue.of_type(
+                    "int64", origin="membership sequence index"
+                )
                 index_expr = Literal(0)
                 if stop_iteration_only:
                     branch = TypeEnv.unreachable()
-                    if self._sequence_len_may_raise_stop_iteration(member_container, current):
+                    if self._sequence_len_may_raise_stop_iteration(
+                        member_container, current
+                    ):
                         branch = branch.join(
                             self._apply_sequence_len_effects(
                                 container_expr,
@@ -301,7 +323,9 @@ class BinaryEffects:
                     current,
                 )
                 continue
-            iterator = self._iterator_protocol_iter_value(member_container, container_type)
+            iterator = self._iterator_protocol_iter_value(
+                member_container, container_type
+            )
             if iterator is None:
                 continue
             if stop_iteration_only:
@@ -334,8 +358,12 @@ class BinaryEffects:
                 if branch.reachable:
                     current = branch
                 continue
-            current = self._apply_iterator_iter_effects(container_expr, member_container, current)
-            current = self._apply_iterator_next_effects(container_expr, iterator, current)
+            current = self._apply_iterator_iter_effects(
+                container_expr, member_container, current
+            )
+            current = self._apply_iterator_next_effects(
+                container_expr, iterator, current
+            )
         return current
 
     def _apply_static_iterator_membership_cursor_effects(
@@ -352,12 +380,16 @@ class BinaryEffects:
         if entries is None:
             entries = self._static_iter_prefix_entries(iterator)
             if entries is None:
-                entries = self._dynamic_entries_from_sized_iterable(iterator, "membership iterator")
+                entries = self._dynamic_entries_from_sized_iterable(
+                    iterator, "membership iterator"
+                )
                 if entries is None:
                     return None
             else:
                 prefix_mode = True
-        plans = self._lazy_iterator_static_membership_consumption_plans(item, entries, len(entries))
+        plans = self._lazy_iterator_static_membership_consumption_plans(
+            item, entries, len(entries)
+        )
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             consumed = len(entries) if include_exhaustion else count

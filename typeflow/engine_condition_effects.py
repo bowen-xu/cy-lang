@@ -4,13 +4,13 @@ from __future__ import annotations
 
 __all__ = ["ConditionEffects"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     BinOp,
     BoolLiteral,
@@ -32,23 +32,43 @@ from typeflow.types import (
 class ConditionEffects:
     """应用条件 truthiness、stop-iteration 和 equality refinement effects。"""
 
-    def _refine_condition_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]:
+    def _refine_condition_for_statement(
+        self, expr: Expr, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv]:
         if not env.reachable:
             return env, env
         if isinstance(expr, BoolLiteral):
-            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+            return (
+                (env, TypeEnv.unreachable())
+                if expr.value
+                else (TypeEnv.unreachable(), env)
+            )
         if isinstance(expr, Literal) and isinstance(expr.value, bool):
-            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+            return (
+                (env, TypeEnv.unreachable())
+                if expr.value
+                else (TypeEnv.unreachable(), env)
+            )
         if isinstance(expr, BinOp) and expr.op == "and":
             left_true, left_false = self._refine_condition_for_statement(expr.left, env)
-            right_true, right_false = self._refine_condition_for_statement(expr.right, left_true)
-            return right_true, left_false.join(right_false, max_members=self.max_variant_members)
+            right_true, right_false = self._refine_condition_for_statement(
+                expr.right, left_true
+            )
+            return right_true, left_false.join(
+                right_false, max_members=self.max_variant_members
+            )
         if isinstance(expr, BinOp) and expr.op == "or":
             left_true, left_false = self._refine_condition_for_statement(expr.left, env)
-            right_true, right_false = self._refine_condition_for_statement(expr.right, left_false)
-            return left_true.join(right_true, max_members=self.max_variant_members), right_false
+            right_true, right_false = self._refine_condition_for_statement(
+                expr.right, left_false
+            )
+            return left_true.join(
+                right_true, max_members=self.max_variant_members
+            ), right_false
         if isinstance(expr, UnaryOp) and expr.op == "not":
-            operand_true, operand_false = self._refine_condition_for_statement(expr.operand, env)
+            operand_true, operand_false = self._refine_condition_for_statement(
+                expr.operand, env
+            )
             return operand_false, operand_true
         value, effect_env = self._infer_expr_for_statement(expr, env)
         self._check_bool_like(value, "condition")
@@ -120,7 +140,9 @@ class ConditionEffects:
         call_site: str | None = None,
     ) -> tuple[TypeEnv, TypeEnv]:
         branch = TypeEnv.unreachable()
-        if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, env):
+        if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+            "bool", value, env
+        ):
             branch = self._apply_bool_like_value_effects(
                 expr,
                 value,
@@ -194,16 +216,24 @@ class ConditionEffects:
         false_set: TypeSet,
     ) -> tuple[TypeSet, TypeSet]:
         assignable_to_target = (
-            False if target.is_top else self._type_assignable_to_any(member, tuple(target.members))
+            False
+            if target.is_top
+            else self._type_assignable_to_any(member, tuple(target.members))
         )
         if assignable_to_target:
-            true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+            true_set = true_set.join(
+                TypeSet.of(member), max_members=self.max_variant_members
+            )
             return true_set, false_set
         reflected = self._isinstance_reflection_type_set(value, member, env)
         if reflected.meet(target).is_bottom:
-            false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+            false_set = false_set.join(
+                TypeSet.of(member), max_members=self.max_variant_members
+            )
         else:
-            true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+            true_set = true_set.join(
+                TypeSet.of(member), max_members=self.max_variant_members
+            )
         return true_set, false_set
 
     def _isinstance_reflection_type_set(
@@ -274,12 +304,16 @@ class ConditionEffects:
                 index_expr, literal_expr, env, expr.op
             )
         if deref_expr is not None:
-            return self._refine_equality_deref_condition(deref_expr, literal_expr, env, expr.op)
+            return self._refine_equality_deref_condition(
+                deref_expr, literal_expr, env, expr.op
+            )
         if name_expr is None:
             return None
         binding = env.lookup(name_expr.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{name_expr.name}' is not definitely initialized")
+            raise TypeFlowError(
+                f"name '{name_expr.name}' is not definitely initialized"
+            )
         literal_value = self.infer_expr(literal_expr, env)
         if (
             literal_value.const_value is UNKNOWN_CONST
@@ -312,7 +346,11 @@ class ConditionEffects:
             )
         else:
             not_equal_env = env
-        return (equal_env, not_equal_env) if expr.op == "==" else (not_equal_env, equal_env)
+        return (
+            (equal_env, not_equal_env)
+            if expr.op == "=="
+            else (not_equal_env, equal_env)
+        )
 
     def _refine_identity_none_condition(
         self, expr: BinOp, env: TypeEnv
@@ -337,9 +375,13 @@ class ConditionEffects:
                 subject, literal_expr, env, equality_op
             )
         if isinstance(subject, Deref):
-            return self._refine_equality_deref_condition(subject, literal_expr, env, equality_op)
+            return self._refine_equality_deref_condition(
+                subject, literal_expr, env, equality_op
+            )
         if isinstance(subject, Name):
-            return self._refine_equality_condition(BinOp(equality_op, subject, literal_expr), env)
+            return self._refine_equality_condition(
+                BinOp(equality_op, subject, literal_expr), env
+            )
         return None
 
     def _expr_is_static_none_literal(self, expr: Expr, env: TypeEnv) -> bool:
@@ -351,6 +393,8 @@ class ConditionEffects:
     ) -> bool | None:
         if current.type_set != TypeSet.of("bool"):
             return None
-        if literal.type_set != TypeSet.of("bool") or not isinstance(literal.const_value, bool):
+        if literal.type_set != TypeSet.of("bool") or not isinstance(
+            literal.const_value, bool
+        ):
             return None
         return literal.const_value

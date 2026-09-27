@@ -14,7 +14,6 @@ from typeflow._engine_helpers import (
     _operator_method_reflected_binary_op,
     _operator_method_unary_op,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -26,6 +25,7 @@ from typeflow.engine_constants import (
     _INTEGER_LIKE_PRIMITIVES,
     _INTEGER_PRIMITIVES,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
 from typeflow.types import (
     TypeKey,
@@ -45,7 +45,9 @@ class PrimitiveMethods:
     ) -> AbstractValue | None:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return None
-        if not all(self._primitive_is_numeric(member) for member in receiver.type_set.members):
+        if not all(
+            self._primitive_is_numeric(member) for member in receiver.type_set.members
+        ):
             return None
         unary_op = _operator_method_unary_op(name)
         if unary_op is not None:
@@ -89,8 +91,9 @@ class PrimitiveMethods:
         if binary_op is not None:
             return self._primitive_supports_binary_operator(typ, binary_op)
         reflected_binary_op = _operator_method_reflected_binary_op(name)
-        return reflected_binary_op is not None and self._primitive_supports_binary_operator(
-            typ, reflected_binary_op
+        return (
+            reflected_binary_op is not None
+            and self._primitive_supports_binary_operator(typ, reflected_binary_op)
         )
 
     def _primitive_supports_unary_operator(self, typ: TypeKey, op: str) -> bool:
@@ -126,12 +129,15 @@ class PrimitiveMethods:
         default = (
             args[1]
             if len(args) == 2
-            else AbstractValue.of_type("NoneType", const_value=None, origin="dict.fromkeys default")
+            else AbstractValue.of_type(
+                "NoneType", const_value=None, origin="dict.fromkeys default"
+            )
         )
         key_set = self._iter_element_type_set(keys)
         key_storage_type = self._iter_element_storage_type(keys, key_set)
         self._check_hashable_type_set(
-            TypeSet.from_iterable(type_members_from_storage_type(key_storage_type)), "dict key"
+            TypeSet.from_iterable(type_members_from_storage_type(key_storage_type)),
+            "dict key",
         )
         value_type = default.type_set.to_storage_type()
         result = AbstractValue.of_type(
@@ -148,8 +154,8 @@ class PrimitiveMethods:
         entries = self._static_dict_fromkeys_entries(keys, default)
         if entries is None:
             return result
-        local_ref_targets, contained_object_ids = self._dict_fromkeys_result_child_facts(
-            keys, default, entries
+        local_ref_targets, contained_object_ids = (
+            self._dict_fromkeys_result_child_facts(keys, default, entries)
         )
         return replace(
             result,
@@ -202,12 +208,16 @@ class PrimitiveMethods:
         keys: AbstractValue,
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        key_entries = self._static_or_dynamic_sized_iterable_entries(keys, "dict.fromkeys")
+        key_entries = self._static_or_dynamic_sized_iterable_entries(
+            keys, "dict.fromkeys"
+        )
         if key_entries is None:
             return self._static_dict_fromkeys_prefix_entries(keys, default)
         entries: list[tuple[object, AbstractValue]] = []
         for key in key_entries:
-            value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
+            value = default.with_type_set(
+                default.type_set, origin="dict.fromkeys value"
+            )
             if not _is_static_dict_key(key.const_value):
                 if key.const_value is UNKNOWN_CONST:
                     entries.append((_dynamic_dict_key_marker(key), value))
@@ -226,7 +236,9 @@ class PrimitiveMethods:
             return None
         entries: list[tuple[object, AbstractValue]] = []
         for key in prefix:
-            value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
+            value = default.with_type_set(
+                default.type_set, origin="dict.fromkeys value"
+            )
             if _is_static_dict_key(key.const_value):
                 entries.append((key.const_value, value))
                 continue
@@ -245,17 +257,26 @@ class PrimitiveMethods:
         return _normalize_static_dict_entries(tuple(entries))
 
     def _infer_call(
-        self, name: str, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None
+        self,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
     ) -> AbstractValue:
         primitive_constructor = self._direct_primitive_constructor_type(name)
         if primitive_constructor is not None:
-            return self._infer_direct_primitive_constructor_call(primitive_constructor, args)
+            return self._infer_direct_primitive_constructor_call(
+                primitive_constructor, args
+            )
         if name == "str":
             return self._infer_str_constructor_call(args)
         if name == "NoneType":
             return self._infer_none_type_constructor_call(args)
         if name in {"list", "set", "tuple", "dict"}:
-            return self._infer_container_constructor_call(name, args, call_site=call_site)
+            return self._infer_container_constructor_call(
+                name, args, call_site=call_site
+            )
         if name == "slice":
             return self._infer_slice_call(args)
         if name == "alloc":
@@ -288,7 +309,9 @@ class PrimitiveMethods:
             start = (
                 args[1]
                 if len(args) == 2
-                else AbstractValue.of_type("int64", const_value=0, origin="enumerate default start")
+                else AbstractValue.of_type(
+                    "int64", const_value=0, origin="enumerate default start"
+                )
             )
             if not self._type_set_assignable_to(start.type_set, "int64"):
                 raise TypeFlowError(
@@ -315,8 +338,13 @@ class PrimitiveMethods:
                 if strict.const_value is True:
                     lengths = [self._static_iterable_len(arg) for arg in args]
                     known_lengths = [length for length in lengths if length is not None]
-                    if len(known_lengths) == len(lengths) and len(set(known_lengths)) > 1:
-                        raise TypeFlowError("zip(strict=True) static iterable lengths differ")
+                    if (
+                        len(known_lengths) == len(lengths)
+                        and len(set(known_lengths)) > 1
+                    ):
+                        raise TypeFlowError(
+                            "zip(strict=True) static iterable lengths differ"
+                        )
             item_types = tuple(
                 self._iter_element_storage_type(arg, self._iter_element_type_set(arg))
                 for arg in args
@@ -409,7 +437,9 @@ class PrimitiveMethods:
                 and len(set(const_lengths)) == 1
                 and len(const_lengths) == len(arg.type_set.members)
             ):
-                return AbstractValue.of_type("int64", const_value=const_lengths[0], origin="len")
+                return AbstractValue.of_type(
+                    "int64", const_value=const_lengths[0], origin="len"
+                )
             return AbstractValue.of_type("int64", origin="len")
         if self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin=f"external call {name}")

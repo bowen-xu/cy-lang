@@ -88,7 +88,13 @@ class _CyHIRAdapterPart07:
         if isinstance(node, cy.HirVarDecl):
             if self._compile_time_alias_kind(node) is not None:
                 return ExprStmt(Literal(None))
-            return VarDecl(node.name, self.adapt_expr(node.initializer) if node.initializer is not None else None, self.adapt_type(node.type_annotation))
+            return VarDecl(
+                node.name,
+                self.adapt_expr(node.initializer)
+                if node.initializer is not None
+                else None,
+                self.adapt_type(node.type_annotation),
+            )
         if isinstance(node, cy.HirFunction):
             return VarDecl(node.name, self._adapt_local_function_expr(node))
         if isinstance(node, cy.HirAssign):
@@ -100,7 +106,9 @@ class _CyHIRAdapterPart07:
         if isinstance(node, cy.HirNonlocal):
             return NonlocalDecl(tuple(node.names))
         if isinstance(node, cy.HirReturn):
-            return Return(self.adapt_expr(node.value) if node.value is not None else None)
+            return Return(
+                self.adapt_expr(node.value) if node.value is not None else None
+            )
         if isinstance(node, cy.HirExprStmt):
             return ExprStmt(self.adapt_expr(node.expr))
         if isinstance(node, cy.HirIf):
@@ -110,7 +118,11 @@ class _CyHIRAdapterPart07:
         if isinstance(node, cy.HirFor):
             raw_targets = tuple(node.targets) if node.targets else (node.target,)
             targets = tuple(self._adapt_for_target(target) for target in raw_targets)
-            return For(targets[0] if len(targets) == 1 else targets, self.adapt_expr(node.iterable), self.adapt_stmts(node.body))
+            return For(
+                targets[0] if len(targets) == 1 else targets,
+                self.adapt_expr(node.iterable),
+                self.adapt_stmts(node.body),
+            )
         if isinstance(node, cy.HirBreak):
             return Break()
         if isinstance(node, cy.HirContinue):
@@ -127,7 +139,9 @@ class _CyHIRAdapterPart07:
                         as_name,
                         self._adapt_except_binding_annotation(node, index),
                     )
-                    for index, (exc_type, as_name, body) in enumerate(node.except_clauses)
+                    for index, (exc_type, as_name, body) in enumerate(
+                        node.except_clauses
+                    )
                 ],
                 finally_body=self.adapt_stmts(node.finally_body),
             )
@@ -161,7 +175,10 @@ class _CyHIRAdapterPart07:
         if case.kind == "tuple":
             return MatchCase(
                 self.adapt_stmts(case.body),
-                tuple_pattern=tuple(self._adapt_match_pattern(element) for element in case.pattern_elements),
+                tuple_pattern=tuple(
+                    self._adapt_match_pattern(element)
+                    for element in case.pattern_elements
+                ),
                 guard=guard,
                 bind_name=case.bind_name,
             )
@@ -172,7 +189,9 @@ class _CyHIRAdapterPart07:
                 guard=guard,
             )
         if case.kind == "wildcard":
-            return MatchCase(self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name)
+            return MatchCase(
+                self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name
+            )
         raise UnsupportedHIRNode(case)
 
     def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None:
@@ -197,15 +216,26 @@ class _CyHIRAdapterPart07:
         if case.kind == "type":
             if case.pattern_type is None:
                 raise UnsupportedHIRNode(case)
-            return MatchPattern("type", type_name=self.adapt_type(case.pattern_type), bind_name=case.bind_name)
+            return MatchPattern(
+                "type",
+                type_name=self.adapt_type(case.pattern_type),
+                bind_name=case.bind_name,
+            )
         if case.kind == "literal":
             if case.pattern_expr is None:
                 raise UnsupportedHIRNode(case)
-            return MatchPattern("literal", literal=self.adapt_expr(case.pattern_expr), bind_name=case.bind_name)
+            return MatchPattern(
+                "literal",
+                literal=self.adapt_expr(case.pattern_expr),
+                bind_name=case.bind_name,
+            )
         if case.kind == "tuple":
             return MatchPattern(
                 "tuple",
-                elements=tuple(self._adapt_match_pattern(element) for element in case.pattern_elements),
+                elements=tuple(
+                    self._adapt_match_pattern(element)
+                    for element in case.pattern_elements
+                ),
                 bind_name=case.bind_name,
             )
         if case.kind == "class":
@@ -216,7 +246,10 @@ class _CyHIRAdapterPart07:
             return MatchPattern(
                 "class",
                 type_name=self.adapt_type(case.pattern_type),
-                elements=tuple(self._adapt_match_pattern(element) for element in case.pattern_elements),
+                elements=tuple(
+                    self._adapt_match_pattern(element)
+                    for element in case.pattern_elements
+                ),
                 fields=tuple(
                     (field.field_name, self._adapt_match_pattern(field))
                     for field in case.pattern_fields
@@ -227,7 +260,9 @@ class _CyHIRAdapterPart07:
         raise UnsupportedHIRNode(case)
 
     def adapt_stmts(self, nodes: list[object]) -> list[Stmt]:
-        local_functions = frozenset(node.name for node in nodes if isinstance(node, cy.HirFunction))
+        local_functions = frozenset(
+            node.name for node in nodes if isinstance(node, cy.HirFunction)
+        )
         self._local_function_scopes.append(local_functions)
         self._push_alias_scope(nodes)
         try:

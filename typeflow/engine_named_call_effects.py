@@ -4,11 +4,11 @@ from __future__ import annotations
 
 __all__ = ["NamedCallEffects"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.lvalue_analysis import lvalue_expression_root_name
 from typeflow.model import (
     Expr,
@@ -50,7 +50,9 @@ class NamedCallEffects:
         element_type = self._iter_element_storage_type(
             iterable, self._iter_element_type_set(iterable)
         )
-        item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+        item = self._iter_element_value_from_storage(
+            iterable, f"{name} key item", element_type
+        )
         return self._apply_invoke_effects(
             key,
             (Literal(0),),
@@ -123,7 +125,9 @@ class NamedCallEffects:
         deleted_ids = value.object_ids & env.deleted_object_ids
         if deleted_ids:
             regions = ", ".join(sorted(deleted_ids))
-            raise TypeFlowError(f"{context} references deallocated allocation region(s): {regions}")
+            raise TypeFlowError(
+                f"{context} references deallocated allocation region(s): {regions}"
+            )
         return value
 
     def _apply_call_effects_named(
@@ -198,8 +202,12 @@ class NamedCallEffects:
                 function, ordered, ordered_exprs, env
             ):
                 specialized = self._specialize_function(function, narrowed_args)
-                self._record_generic_specialization(function, specialized, narrowed_args)
-                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                self._record_generic_specialization(
+                    function, specialized, narrowed_args
+                )
+                if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                    specialized
+                ):
                     continue
                 key = self._function_key(specialized, narrowed_args)
                 summary = self._summaries.get(key)
@@ -296,7 +304,9 @@ class NamedCallEffects:
                 method_name, receiver, args, kwargs
             )
             if builtin_args is not None:
-                builtin = self._infer_builtin_method(method_name, receiver, builtin_args)
+                builtin = self._infer_builtin_method(
+                    method_name, receiver, builtin_args
+                )
                 if builtin is not None:
                     builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
                         method_name,
@@ -323,7 +333,9 @@ class NamedCallEffects:
                 continue
             target = typ.args[0]
             for class_def in self._type_object_dispatch_classes_for_target(target):
-                for method_owner, methods in self._lookup_method_layers(class_def, method_name):
+                for method_owner, methods in self._lookup_method_layers(
+                    class_def, method_name
+                ):
                     layer_matched = False
                     for method in methods:
                         method = self._substitute_method_for_receiver_type(
@@ -331,7 +343,9 @@ class NamedCallEffects:
                         )
                         if self._method_expects_receiver(method):
                             continue
-                        ordered = self._complete_call_args(method.params, args, kwargs, env)
+                        ordered = self._complete_call_args(
+                            method.params, args, kwargs, env
+                        )
                         ordered_exprs = self._complete_call_exprs(
                             method.params, positional_exprs, kwarg_exprs
                         )
@@ -340,17 +354,26 @@ class NamedCallEffects:
                         for narrowed_args in self._function_call_narrowed_candidates(
                             method, ordered, ordered_exprs, env
                         ):
-                            specialized = self._specialize_function(method, narrowed_args)
+                            specialized = self._specialize_function(
+                                method, narrowed_args
+                            )
                             self._record_generic_specialization(
                                 method,
                                 specialized,
                                 narrowed_args,
-                                owner_name=self._method_specialization_owner(method_owner, method),
+                                owner_name=self._method_specialization_owner(
+                                    method_owner, method
+                                ),
                             )
-                            key = self._method_key(method_owner, specialized, narrowed_args)
+                            key = self._method_key(
+                                method_owner, specialized, narrowed_args
+                            )
                             summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(
-                                specialized
+                            if (
+                                stop_iteration_only
+                                and not self._function_may_raise_stop_iteration(
+                                    specialized
+                                )
                             ):
                                 continue
                             if summary is None:
@@ -367,7 +390,9 @@ class NamedCallEffects:
                                 env,
                                 materialization_site=call_site,
                             )
-                            current = current.join(branch, max_members=self.max_variant_members)
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
                             matched = True
                             layer_matched = True
                     if layer_matched:

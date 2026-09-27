@@ -4,12 +4,12 @@ from __future__ import annotations
 
 __all__ = ["ExpectedMethodCallAnalysis"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     Expr,
     MethodCall,
@@ -41,22 +41,28 @@ class ExpectedMethodCallAnalysis:
             )
         else:
             receiver, current = self._infer_expr_for_statement(expr.receiver, current)
-        call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
+        call_receiver = self._method_call_surface_receiver(
+            receiver, current, expr.method_name
+        )
         positional_expected, keyword_expected = self._method_expected_annotations(
             expr,
             call_receiver,
             current,
             expected_return=expected_return,
         )
-        if not self._has_any_call_expected_annotation(positional_expected, keyword_expected):
+        if not self._has_any_call_expected_annotation(
+            positional_expected, keyword_expected
+        ):
             positional_expected, keyword_expected = None, None
-        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-            expr.args,
-            expr.kwargs,
-            expr.kwarg_unpacks,
-            current,
-            positional_expected=positional_expected,
-            keyword_expected=keyword_expected,
+        args, arg_exprs, kwargs, kwarg_exprs, current = (
+            self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
+            )
         )
         if receiver.type_set.is_top:
             value = AbstractValue.unknown(origin=f"method {expr.method_name}")
@@ -95,7 +101,9 @@ class ExpectedMethodCallAnalysis:
     def _method_call_receiver_expected_annotation(
         self, expr: MethodCall, env: TypeEnv, expected: str
     ) -> str | None:
-        builtin_expected = self._builtin_method_receiver_expected_annotation(expr, env, expected)
+        builtin_expected = self._builtin_method_receiver_expected_annotation(
+            expr, env, expected
+        )
         if builtin_expected is not None:
             return builtin_expected
         class_name = self._constructor_receiver_candidate_class_name(expr.receiver, env)
@@ -115,7 +123,10 @@ class ExpectedMethodCallAnalysis:
         if method_owner is not class_def or len(methods) != 1:
             return None
         method = methods[0]
-        if not self._method_expects_receiver(method) or method.return_annotation is None:
+        if (
+            not self._method_expects_receiver(method)
+            or method.return_annotation is None
+        ):
             return None
         type_params = set(class_def.type_params)
         previous_module = self.current_module
@@ -124,14 +135,20 @@ class ExpectedMethodCallAnalysis:
         elif class_def.module is not None:
             self.current_module = class_def.module
         try:
-            if not self._annotation_contains_generic(method.return_annotation, type_params):
+            if not self._annotation_contains_generic(
+                method.return_annotation, type_params
+            ):
                 return None
             expected_members = TypeSet.from_iterable(self._annotation_members(expected))
             pattern = self._resolve_import_alias_type(
-                self.type_resolver.resolve(method.return_annotation, module=self.current_module)
+                self.type_resolver.resolve(
+                    method.return_annotation, module=self.current_module
+                )
             )
             bindings: dict[str, TypeSet] = {}
-            if not self._bind_generic_annotation(pattern, expected_members, type_params, bindings):
+            if not self._bind_generic_annotation(
+                pattern, expected_members, type_params, bindings
+            ):
                 return None
         except (TypeFlowError, ValueError):
             return None
@@ -170,7 +187,9 @@ class ExpectedMethodCallAnalysis:
         if expr.method_name in {"keys", "values", "items"}:
             if projected_args or projected_kwargs:
                 return None
-            return self._dict_view_receiver_expected_annotation(expr.method_name, expected)
+            return self._dict_view_receiver_expected_annotation(
+                expr.method_name, expected
+            )
         if expr.method_name == "popitem":
             if projected_args or projected_kwargs:
                 return None
@@ -187,7 +206,9 @@ class ExpectedMethodCallAnalysis:
             return self._dict_value_method_receiver_expected_annotation(
                 expected, projected_args, projected_kwargs, env
             )
-        str_expected = self._str_method_receiver_expected_annotation(expr.method_name, expected)
+        str_expected = self._str_method_receiver_expected_annotation(
+            expr.method_name, expected
+        )
         if str_expected is not None:
             return str_expected
         if expr.method_name in {"issubset", "issuperset", "isdisjoint"}:
@@ -202,11 +223,18 @@ class ExpectedMethodCallAnalysis:
             return self._set_inplace_receiver_expected_annotation(
                 expected, projected_args, projected_kwargs, env
             )
-        if expr.method_name in {"union", "intersection", "difference", "symmetric_difference"}:
+        if expr.method_name in {
+            "union",
+            "intersection",
+            "difference",
+            "symmetric_difference",
+        }:
             return self._set_result_receiver_expected_annotation(expected)
         return None
 
-    def _class_method_return_may_match_expected(self, method_name: str, expected: str) -> bool:
+    def _class_method_return_may_match_expected(
+        self, method_name: str, expected: str
+    ) -> bool:
         for class_def in self._class_defs():
             type_params = set(class_def.type_params)
             for method in self._lookup_methods(class_def, method_name):
@@ -222,7 +250,9 @@ class ExpectedMethodCallAnalysis:
                 elif class_def.module is not None:
                     self.current_module = class_def.module
                 try:
-                    if self._method_return_annotation_accepts_expected(method, expected):
+                    if self._method_return_annotation_accepts_expected(
+                        method, expected
+                    ):
                         return True
                 finally:
                     self.current_module = previous_module
@@ -277,7 +307,9 @@ class ExpectedMethodCallAnalysis:
         return f"dict[{key_expected}, {value_expected}]"
 
     def _set_result_receiver_expected_annotation(self, expected: str) -> str | None:
-        element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
+        element_expected = self._expected_container_element_annotation(
+            expected, {TypeKind.SET}
+        )
         if element_expected is None:
             return None
         return f"set[{element_expected}]"
@@ -333,7 +365,9 @@ class ExpectedMethodCallAnalysis:
             return None
         element_types = TypeSet.bottom()
         for source_expr in source_exprs:
-            source_value = self._static_expected_binding_value_for_expr(source_expr, env)
+            source_value = self._static_expected_binding_value_for_expr(
+                source_expr, env
+            )
             if source_value is None:
                 return None
             try:

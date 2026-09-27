@@ -30,7 +30,6 @@ from tools._cy_lljit_audit_scanning import (
 __all__: list[str] = []
 
 
-
 def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
     """Return the current Python codegen surface used from ``cyc.codegen.ir``.
 
@@ -54,7 +53,9 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name == "cyc.codegen.ir":
-                        module_aliases.add(alias.asname or alias.name.rsplit(".", 1)[-1])
+                        module_aliases.add(
+                            alias.asname or alias.name.rsplit(".", 1)[-1]
+                        )
             elif isinstance(node, ast.ImportFrom):
                 module = node.module or ""
                 if module == "cyc.codegen":
@@ -108,7 +109,11 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                 )
             elif (
                 (
-                    rel in {"cyc/codegen/ir_factory.py", "cyc/codegen/llvmlite_ir_provider.py"}
+                    rel
+                    in {
+                        "cyc/codegen/ir_factory.py",
+                        "cyc/codegen/llvmlite_ir_provider.py",
+                    }
                     or rel.startswith("cyc/codegen/_ir_factory_")
                 )
                 and isinstance(node, ast.Attribute)
@@ -221,10 +226,14 @@ def scan_support_ir_hot_path(root: Path) -> tuple[SupportIRHotPathHit, ...]:
                         text=_source_line(source_lines, node),
                     )
                 )
-    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.call)))
+    return tuple(
+        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.call))
+    )
 
 
-def scan_support_ir_cache_api_definitions(root: Path) -> tuple[SupportIRCacheAPIHit, ...]:
+def scan_support_ir_cache_api_definitions(
+    root: Path,
+) -> tuple[SupportIRCacheAPIHit, ...]:
     """Return definitions of removed runtime-facing support IR cache APIs."""
 
     root = root.resolve()
@@ -253,10 +262,14 @@ def scan_support_ir_cache_api_definitions(root: Path) -> tuple[SupportIRCacheAPI
                     text=_source_line(source_lines, node),
                 )
             )
-    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.name)))
+    return tuple(
+        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.name))
+    )
 
 
-def support_ir_cache_api_definitions_allowed(hits: Iterable[SupportIRCacheAPIHit]) -> bool:
+def support_ir_cache_api_definitions_allowed(
+    hits: Iterable[SupportIRCacheAPIHit],
+) -> bool:
     """Return whether removed support IR cache APIs are absent from runtime code."""
 
     return all(hit.scope == "tests" for hit in hits)
@@ -268,7 +281,9 @@ def support_ir_hot_path_allowed(hits: Iterable[SupportIRHotPathHit]) -> bool:
     return all(hit.scope == "tests" for hit in hits)
 
 
-def scan_support_ir_file_references(root: Path) -> tuple[SupportIRFileReferenceHit, ...]:
+def scan_support_ir_file_references(
+    root: Path,
+) -> tuple[SupportIRFileReferenceHit, ...]:
     """Return direct runtime references to the old ``support/support.ll`` file."""
 
     root = root.resolve()
@@ -303,10 +318,14 @@ def scan_support_ir_file_references(root: Path) -> tuple[SupportIRFileReferenceH
                     text=_source_line(source_lines, parent),
                 )
             )
-    return tuple(sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.literal)))
+    return tuple(
+        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.literal))
+    )
 
 
-def support_ir_file_references_allowed(hits: Iterable[SupportIRFileReferenceHit]) -> bool:
+def support_ir_file_references_allowed(
+    hits: Iterable[SupportIRFileReferenceHit],
+) -> bool:
     """Return whether support.ll file references are restricted to test/audit code."""
 
     for hit in hits:

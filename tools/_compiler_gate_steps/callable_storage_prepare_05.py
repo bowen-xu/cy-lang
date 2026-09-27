@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.codegen_helper_symbols_use_stable_abi_hash = (
         "abi_identity_hash" in state.codegen_calls_source

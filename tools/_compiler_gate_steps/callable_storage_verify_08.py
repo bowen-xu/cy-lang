@@ -9,7 +9,6 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     """运行 union、cleanup 和异常 scanner 的组合探针。"""
     state.array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)

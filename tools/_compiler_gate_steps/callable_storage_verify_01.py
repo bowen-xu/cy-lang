@@ -8,6 +8,7 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
 
+
 def run(state: Any) -> Any:
     """运行 callable storage ABI 组合探针并将证据写回 gate state。"""
     state.representative_shapes: dict[str, str] = {}
@@ -288,17 +289,15 @@ def run(state: Any) -> Any:
     state.seen_array_retain_abis: list[str | None] = []
     state.seen_array_cleanup_abis: list[str | None] = []
     state.seen_vref_dynamic_return_bindings: list[tuple[str | None, str]] = []
-    state.seen_type_object_constructor_result_bindings: list[tuple[str | None, str]] = (
-        []
-    )
+    state.seen_type_object_constructor_result_bindings: list[
+        tuple[str | None, str]
+    ] = []
 
     def describe_member_abis(member_abis: object) -> tuple[str | None, ...] | None:
         """将成员 storage ABI 转换为稳定的描述元组。"""
         if member_abis is None:
             return None
-        return tuple(
-            abi.describe() if abi is not None else None for abi in member_abis
-        )
+        return tuple(abi.describe() if abi is not None else None for abi in member_abis)
 
     state.describe_member_abis = describe_member_abis
 
@@ -334,7 +333,9 @@ def run(state: Any) -> Any:
             )
             return super()._llvm_variant_type(hir_type, **kwargs)
 
-        def _llvm_variant_member_value_type(self, value_type: object, **kwargs: object) -> object:
+        def _llvm_variant_member_value_type(
+            self, value_type: object, **kwargs: object
+        ) -> object:
             member_abi = kwargs.get("callable_storage_abi")
             state.seen_variant_member_value_abis.append(
                 member_abi.describe() if member_abi is not None else None

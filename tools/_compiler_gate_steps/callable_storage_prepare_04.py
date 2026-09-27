@@ -9,7 +9,6 @@ from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.mir_list_dict_set_child_metadata_sources = (
         "cyc/mir/expression_constructors.py",
@@ -39,7 +38,9 @@ def run(state: Any) -> Any:
     state.container_cleanup_text = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
     )
-    state.variant_codegen_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py")
+    state.variant_codegen_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/variant.py"
+    )
     state.mir_literal_set_child_metadata_raw_shape_check = (
         'set_callable_storage_abi.kind == "set"' in state.expression_constructors_text
         or "set_callable_storage_abi.children" in state.expression_constructors_text
@@ -71,7 +72,9 @@ def run(state: Any) -> Any:
             "clean_callable_storage_abi_for_type(",
         )
     )
-    state.expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
+    state.expr_utils_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py"
+    )
     state.projected_child_ref_inner_metadata_is_applied = all(
         pattern in state.expr_utils_text
         for pattern in (
@@ -87,7 +90,8 @@ def run(state: Any) -> Any:
         "cyc/mir/dict_view_iterator_loops.py",
     )
     state.dict_items_preserves_value_ref_inner_metadata = all(
-        "tuple_elem_ref_inner_callable_abis" in (COMPILER_GATE_ROOT / source).read_text()
+        "tuple_elem_ref_inner_callable_abis"
+        in (COMPILER_GATE_ROOT / source).read_text()
         and 'value_metadata.get("value_ref_inner_callable_abi")'
         in (COMPILER_GATE_ROOT / source).read_text()
         for source in state.dict_items_ref_inner_metadata_sources
@@ -150,12 +154,18 @@ def run(state: Any) -> Any:
     state.codegen_container_utils_text = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_utils.py"
     )
-    state.codegen_memory_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py")
-    state.codegen_variant_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py")
+    state.codegen_memory_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/memory.py"
+    )
+    state.codegen_variant_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/variant.py"
+    )
     state.callable_storage_abi_text = (
         COMPILER_GATE_ROOT / "cyc/mir/callable_storage_abi.py"
     ).read_text()
-    state.mir_expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
+    state.mir_expr_utils_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py"
+    )
     state.recursive_child_accessor_is_centralized = (
         "def child(self, expected_kind: str)" in state.callable_storage_abi_text
         and "return abi.child(expected_kind)"
@@ -172,9 +182,7 @@ def run(state: Any) -> Any:
                 "\\.children\\b|getattr\\([^)]*,\\s*[\\\"']children[\\\"']",
                 source_path.read_text(encoding="utf-8"),
             ):
-                state.recursive_child_accessor_external_violations.append(
-                    relative_path
-                )
+                state.recursive_child_accessor_external_violations.append(relative_path)
     state.recursive_child_accessor_external_indexing_removed = (
         not state.recursive_child_accessor_external_violations
     )
@@ -189,10 +197,7 @@ def run(state: Any) -> Any:
         } or relative_path.startswith("cyc/mir/expression_"):
             continue
         source_text = source_path.read_text(encoding="utf-8")
-        if (
-            'child_at("tuple"' in source_text
-            or 'children_for("tuple")' in source_text
-        ):
+        if 'child_at("tuple"' in source_text or 'children_for("tuple")' in source_text:
             state.mir_tuple_child_direct_access_violations.append(relative_path)
     state.mir_tuple_child_metadata_uses_shared_helper = (
         "def _tuple_child_callable_storage_abi(" in state.mir_expr_utils_text
@@ -205,7 +210,9 @@ def run(state: Any) -> Any:
         and (not state.mir_tuple_child_direct_access_violations)
         and (
             "def _tuple_child_callable_storage_abi("
-            not in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py")
+            not in read_gate_source(
+                COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py"
+            )
         )
     )
     state.mir_variant_member_direct_access_violations: list[str] = []

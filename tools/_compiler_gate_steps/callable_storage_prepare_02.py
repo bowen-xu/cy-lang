@@ -7,7 +7,6 @@ from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.callable_cleanup_helpers_require_explicit_clean = (
         "clean: bool = False"
@@ -285,7 +284,9 @@ def run(state: Any) -> Any:
         and (
             "clean_callable=clean_callable_param"
             in state.method_source(
-                (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
+                (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(
+                    encoding="utf-8"
+                ),
                 "_emit_vref_dynamic_call",
             )
         )
@@ -309,7 +310,9 @@ def run(state: Any) -> Any:
         state.mir_functions_source, "_expr_uses_runtime_callable_call"
     )
     state.update_clean_context_source = state.method_source(
-        (COMPILER_GATE_ROOT / "cyc/mir/callable_tracking.py").read_text(encoding="utf-8"),
+        (COMPILER_GATE_ROOT / "cyc/mir/callable_tracking.py").read_text(
+            encoding="utf-8"
+        ),
         "_update_clean_callable_context_from_stmt",
     )
     state.emit_store_source = state.method_source(

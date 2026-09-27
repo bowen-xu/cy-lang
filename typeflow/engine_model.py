@@ -79,7 +79,9 @@ class BlockResult:
     effect_env: TypeEnv = field(default_factory=TypeEnv.unreachable)
     return_sites: dict[int, AbstractValue] = field(default_factory=dict)
     return_site_envs: dict[int, TypeEnv] = field(default_factory=dict)
-    escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = field(default_factory=dict)
+    escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = field(
+        default_factory=dict
+    )
 
     def join(self, other: BlockResult, *, max_members: int) -> BlockResult:
         """Join block facts while preserving per-site abstract contexts."""
@@ -114,8 +116,12 @@ class EffectContext:
     effects: EffectSet = field(default_factory=EffectSet.empty)
     param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     param_index_deletes: frozenset[tuple[int, object]] = frozenset()
-    param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
-    param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
+    param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = (
+        frozenset()
+    )
+    param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = (
+        frozenset()
+    )
     param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ] = frozenset()
@@ -219,9 +225,10 @@ class EffectContext:
 
         index = self.param_indices.get(name)
         if index is not None:
-            self.param_field_index_field_deletes = self.param_field_index_field_deletes | {
-                (index, container_path, index_value, field_path)
-            }
+            self.param_field_index_field_deletes = (
+                self.param_field_index_field_deletes
+                | {(index, container_path, index_value, field_path)}
+            )
 
     def record_stop_iteration(self) -> None:
         """Record that analysis may raise ``StopIteration``."""

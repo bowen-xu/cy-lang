@@ -36,7 +36,6 @@ from tools._exception_payload_guard_policy import (
 __all__: list[str] = []
 
 
-
 def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
     """解析命令行传入的 exception ABI residual 预算覆盖项。"""
     budget = dict(DEFAULT_SOURCE_RESIDUAL_BUDGET)
@@ -48,14 +47,20 @@ def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
         if not category_name:
             raise ValueError(f"Invalid source residual budget category: {item}")
         if category_name not in CATEGORY_BY_NAME:
-            raise ValueError(f"Unknown source residual budget category: {category_name}")
+            raise ValueError(
+                f"Unknown source residual budget category: {category_name}"
+            )
         try:
             count = int(raw_count)
         except ValueError as exc:
-            message = f"Invalid source residual budget count for {category_name}: {raw_count}"
+            message = (
+                f"Invalid source residual budget count for {category_name}: {raw_count}"
+            )
             raise ValueError(message) from exc
         if count < 0:
-            raise ValueError(f"Source residual budget for {category_name} must be non-negative")
+            raise ValueError(
+                f"Source residual budget for {category_name} must be non-negative"
+            )
         budget[category_name] = count
     return budget
 
@@ -71,6 +76,7 @@ def format_residual_summary(hits: list[ResidualHit]) -> str:
         lines.append(f"- uncategorized: {counts['uncategorized']}")
     lines.append(f"Total: {len(hits)}")
     return "\n".join(lines)
+
 
 def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, Any]:
     """将 residual 命中转换为机器可读摘要。"""
@@ -98,8 +104,12 @@ def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, An
         "by_api": dict(sorted(Counter(hit.api for hit in hits).items())),
         "removed_imports": sorted(REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS),
         "removed_function_defs": sorted(REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS),
-        "removed_internal_symbols": sorted(REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS),
-        "centralized_eligibility_apis": sorted(CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS),
+        "removed_internal_symbols": sorted(
+            REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+        ),
+        "centralized_eligibility_apis": sorted(
+            CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+        ),
         "violations": [
             {
                 "path": hit.path,
@@ -208,7 +218,9 @@ def format_residual_details(hits: list[ResidualHit]) -> str:
         )
         lines.append(f"- {category_name}: {len(category_hits)} ({reason})")
         for hit in category_hits:
-            lines.append(f"  {hit.path}:{hit.line}:{hit.column}: {hit.token}: {hit.text}")
+            lines.append(
+                f"  {hit.path}:{hit.line}:{hit.column}: {hit.token}: {hit.text}"
+            )
     return "\n".join(lines)
 
 
@@ -227,7 +239,9 @@ def format_legacy_api_usage_violations(hits: list[LegacyApiUsageHit]) -> str:
     return "\n".join(lines)
 
 
-def format_legacy_callable_adapter_inventory(hits: list[LegacyCallableAdapterInventoryHit]) -> str:
+def format_legacy_callable_adapter_inventory(
+    hits: list[LegacyCallableAdapterInventoryHit],
+) -> str:
     """格式化剩余 callable adapter 符号计数。"""
     lines = ["Remaining legacy callable adapter inventory:"]
     if not hits:
@@ -300,10 +314,14 @@ def format_mir_exception_abi_summary(mir_module: Any) -> str:
 
 def ir_legacy_exception_marker_counts(ir: str) -> Counter[str]:
     """统计 LLVM IR 中遗留 exception ABI marker 的出现次数。"""
-    return Counter({marker: ir.count(marker) for marker in IR_LEGACY_MARKERS if marker in ir})
+    return Counter(
+        {marker: ir.count(marker) for marker in IR_LEGACY_MARKERS if marker in ir}
+    )
 
 
-_LLVM_DEFINE_RE = re.compile(r"^\s*define\b.*?@(?:(?:\"([^\"]+)\")|([^\(\s]+))", re.MULTILINE)
+_LLVM_DEFINE_RE = re.compile(
+    r"^\s*define\b.*?@(?:(?:\"([^\"]+)\")|([^\(\s]+))", re.MULTILINE
+)
 
 
 def _llvm_function_segments(ir: str) -> list[tuple[str, str]]:
@@ -348,8 +366,7 @@ def format_ir_legacy_exception_marker_summary(ir: str) -> str:
         lines.append("Marker functions:")
         for function in functions:
             marker_text = ", ".join(
-                f"{marker}={count}"
-                for marker, count in sorted(function.counts.items())
+                f"{marker}={count}" for marker, count in sorted(function.counts.items())
             )
             lines.append(f"- {function.name}: {marker_text}")
     return "\n".join(lines)

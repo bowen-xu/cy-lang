@@ -4,7 +4,6 @@ from __future__ import annotations
 
 __all__ = ["CallKwargs"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import AbstractValue
 from typeflow.engine_constants import (
     _DYNAMIC_KWARGS_NAME,
@@ -13,6 +12,7 @@ from typeflow.engine_constants import (
     _PRINT_END_MARKER,
     _PRINT_SEP_MARKER,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import (
     DictLiteral,
     Expr,
@@ -27,7 +27,9 @@ class CallKwargs:
         aliases = self._builtin_call_keyword_aliases(name)
         if not aliases:
             return kwargs
-        return tuple((aliases.get(keyword, keyword), value) for keyword, value in kwargs)
+        return tuple(
+            (aliases.get(keyword, keyword), value) for keyword, value in kwargs
+        )
 
     def _builtin_call_keyword_aliases(self, name: str) -> dict[str, str]:
         if name in {"iter", "sorted", "reversed", "all", "any", "zip"}:
@@ -55,13 +57,19 @@ class CallKwargs:
         for name, value in kwargs:
             index = name_to_index.get(name)
             if index is None:
-                raise TypeFlowError(f"{call_name} does not accept keyword argument '{name}'")
+                raise TypeFlowError(
+                    f"{call_name} does not accept keyword argument '{name}'"
+                )
             if ordered[index] is not None:
-                raise TypeFlowError(f"{call_name} got multiple values for argument '{name}'")
+                raise TypeFlowError(
+                    f"{call_name} got multiple values for argument '{name}'"
+                )
             ordered[index] = value
         for index, value in enumerate(ordered[:required_count]):
             if value is None:
-                raise TypeFlowError(f"{call_name} missing required argument '{names[index]}'")
+                raise TypeFlowError(
+                    f"{call_name} missing required argument '{names[index]}'"
+                )
         last_value_index = -1
         for index, value in enumerate(ordered):
             if value is not None:
@@ -111,11 +119,15 @@ class CallKwargs:
                 static_items.append((name, value))
         if static_items:
             result.append(
-                DictLiteral(tuple((Literal(name), value) for name, value in static_items))
+                DictLiteral(
+                    tuple((Literal(name), value) for name, value in static_items)
+                )
             )
         return result
 
-    def _normalize_start_stop_step_call_kwargs(self, call_name: str, positional, kwargs):
+    def _normalize_start_stop_step_call_kwargs(
+        self, call_name: str, positional, kwargs
+    ):
         if any(name == _DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if positional:
@@ -125,14 +137,20 @@ class CallKwargs:
         values: dict[str, object] = {}
         for name, value in kwargs:
             if name not in {"start", "stop", "step"}:
-                raise TypeFlowError(f"{call_name} does not accept keyword argument '{name}'")
+                raise TypeFlowError(
+                    f"{call_name} does not accept keyword argument '{name}'"
+                )
             if name in values:
-                raise TypeFlowError(f"{call_name} got multiple values for argument '{name}'")
+                raise TypeFlowError(
+                    f"{call_name} got multiple values for argument '{name}'"
+                )
             values[name] = value
         if "stop" not in values:
             raise TypeFlowError(f"{call_name} missing required argument 'stop'")
         if "step" in values and "start" not in values:
-            raise TypeFlowError(f"{call_name} missing argument 'start' before later keyword")
+            raise TypeFlowError(
+                f"{call_name} missing argument 'start' before later keyword"
+            )
         if "start" not in values:
             return [values["stop"]]
         if "step" not in values:
@@ -151,7 +169,9 @@ class CallKwargs:
                 f"sorted does not accept keyword argument layout with {len(positional)} positional arguments"
             )
         values: dict[str, AbstractValue] = {}
-        for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
+        for name, value in self._normalize_builtin_call_keyword_aliases(
+            "sorted", kwargs
+        ):
             if name not in {"obj", "key", "reverse"}:
                 raise TypeFlowError(f"sorted does not accept keyword argument '{name}'")
             if name in values:
@@ -170,7 +190,9 @@ class CallKwargs:
         if reverse is None:
             return [obj] if key is None else [obj, key]
         if key is None:
-            key = AbstractValue.of_type("NoneType", const_value=None, origin="sorted default key")
+            key = AbstractValue.of_type(
+                "NoneType", const_value=None, origin="sorted default key"
+            )
         return [obj, key, reverse]
 
     def _normalize_sorted_call_expr_kwargs(
@@ -185,7 +207,9 @@ class CallKwargs:
                 f"sorted does not accept keyword argument layout with {len(positional)} positional arguments"
             )
         values: dict[str, Expr] = {}
-        for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
+        for name, value in self._normalize_builtin_call_keyword_aliases(
+            "sorted", kwargs
+        ):
             if name not in {"obj", "key", "reverse"}:
                 raise TypeFlowError(f"sorted does not accept keyword argument '{name}'")
             if name in values:
@@ -213,7 +237,9 @@ class CallKwargs:
         if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
-        for keyword, value in self._normalize_builtin_call_keyword_aliases("zip", kwargs):
+        for keyword, value in self._normalize_builtin_call_keyword_aliases(
+            "zip", kwargs
+        ):
             if keyword not in {"obj", "strict"}:
                 raise TypeFlowError(f"zip does not accept keyword argument '{keyword}'")
             if keyword in values:
@@ -236,7 +262,9 @@ class CallKwargs:
         if any(keyword == _DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
-        for keyword, value in self._normalize_builtin_call_keyword_aliases("zip", kwargs):
+        for keyword, value in self._normalize_builtin_call_keyword_aliases(
+            "zip", kwargs
+        ):
             if keyword not in {"obj", "strict"}:
                 raise TypeFlowError(f"zip does not accept keyword argument '{keyword}'")
             if keyword in values:
@@ -261,15 +289,27 @@ class CallKwargs:
         values: dict[str, AbstractValue] = {}
         for keyword, value in kwargs:
             if keyword not in {"sep", "end"}:
-                raise TypeFlowError(f"print does not accept keyword argument '{keyword}'")
+                raise TypeFlowError(
+                    f"print does not accept keyword argument '{keyword}'"
+                )
             if keyword in values:
-                raise TypeFlowError(f"print got multiple values for argument '{keyword}'")
+                raise TypeFlowError(
+                    f"print got multiple values for argument '{keyword}'"
+                )
             values[keyword] = value
         result = [*positional]
         if "sep" in values:
-            result.append(self._print_keyword_marker(_PRINT_SEP_MARKER, values["sep"], "print sep"))
+            result.append(
+                self._print_keyword_marker(
+                    _PRINT_SEP_MARKER, values["sep"], "print sep"
+                )
+            )
         if "end" in values:
-            result.append(self._print_keyword_marker(_PRINT_END_MARKER, values["end"], "print end"))
+            result.append(
+                self._print_keyword_marker(
+                    _PRINT_END_MARKER, values["end"], "print end"
+                )
+            )
         return result
 
     def _normalize_print_call_expr_kwargs(
@@ -282,9 +322,13 @@ class CallKwargs:
         values: dict[str, Expr] = {}
         for keyword, value in kwargs:
             if keyword not in {"sep", "end"}:
-                raise TypeFlowError(f"print does not accept keyword argument '{keyword}'")
+                raise TypeFlowError(
+                    f"print does not accept keyword argument '{keyword}'"
+                )
             if keyword in values:
-                raise TypeFlowError(f"print got multiple values for argument '{keyword}'")
+                raise TypeFlowError(
+                    f"print got multiple values for argument '{keyword}'"
+                )
             values[keyword] = value
         result = [*positional]
         if "sep" in values:
@@ -304,9 +348,13 @@ class CallKwargs:
         values: dict[str, AbstractValue] = {}
         for keyword, value in kwargs:
             if keyword not in {"iterable", "key", "default"}:
-                raise TypeFlowError(f"{name} does not accept keyword argument '{keyword}'")
+                raise TypeFlowError(
+                    f"{name} does not accept keyword argument '{keyword}'"
+                )
             if keyword in values:
-                raise TypeFlowError(f"{name} got multiple values for argument '{keyword}'")
+                raise TypeFlowError(
+                    f"{name} got multiple values for argument '{keyword}'"
+                )
             values[keyword] = value
         result = [*positional]
         if "iterable" in values:
@@ -315,7 +363,9 @@ class CallKwargs:
                     f"{name} does not accept keyword argument layout with {len(positional)} positional arguments"
                 )
             if positional:
-                raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
+                raise TypeFlowError(
+                    f"{name} got multiple values for argument 'iterable'"
+                )
             result.append(values["iterable"])
         if not result:
             raise TypeFlowError(f"{name} missing required argument 'iterable'")
@@ -336,9 +386,13 @@ class CallKwargs:
         values: dict[str, Expr] = {}
         for keyword, value in kwargs:
             if keyword not in {"iterable", "key", "default"}:
-                raise TypeFlowError(f"{name} does not accept keyword argument '{keyword}'")
+                raise TypeFlowError(
+                    f"{name} does not accept keyword argument '{keyword}'"
+                )
             if keyword in values:
-                raise TypeFlowError(f"{name} got multiple values for argument '{keyword}'")
+                raise TypeFlowError(
+                    f"{name} got multiple values for argument '{keyword}'"
+                )
             values[keyword] = value
         result = [*positional]
         if "iterable" in values:
@@ -347,7 +401,9 @@ class CallKwargs:
                     f"{name} does not accept keyword argument layout with {len(positional)} positional arguments"
                 )
             if positional:
-                raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
+                raise TypeFlowError(
+                    f"{name} got multiple values for argument 'iterable'"
+                )
             result.append(values["iterable"])
         if not result:
             raise TypeFlowError(f"{name} missing required argument 'iterable'")

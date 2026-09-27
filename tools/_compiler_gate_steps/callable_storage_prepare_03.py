@@ -8,7 +8,6 @@ from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.vref_wrapper_symbol_uses_slot_identity_for_overloads = (
         "slot_key: VrefInterfaceSlotKey | None = None" in state.vref_abi_source
@@ -295,7 +294,8 @@ def run(state: Any) -> Any:
     state.variant_family_core_helper_raw_checks = {
         "cyc/mir/type_helpers.py": "HirUnionType"
         in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text()
-        or "normalize_variant_type" in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text(),
+        or "normalize_variant_type"
+        in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text(),
         "cyc/mir/exceptions.py": "isinstance(typ, HirVariantType)"
         in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py"),
         "cyc/codegen/vref_wrappers.py": "(HirUnionType, HirVariantType)"

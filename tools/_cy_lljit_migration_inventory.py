@@ -21,7 +21,6 @@ from tools._cy_lljit_audit_models import (
 __all__: list[str] = []
 
 
-
 def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
     """Return whether key codegen/compiler imports avoid loading the llvmlite shim.
 
@@ -53,7 +52,13 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
             "}, sort_keys=True))\n"
         )
         result = subprocess.run(
-            [sys.executable, "-c", script, target, *PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES],
+            [
+                sys.executable,
+                "-c",
+                script,
+                target,
+                *PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES,
+            ],
             cwd=str(root),
             text=True,
             capture_output=True,
@@ -120,10 +125,15 @@ def migration_summary_dict(hits: Iterable[BackendMigrationHit]) -> dict[str, Any
 def current_allowed_inventory(hits: Iterable[BackendMigrationHit]) -> bool:
     """Return whether hits match the current transitional migration inventory."""
 
-    return tuple((hit.path, hit.kind, hit.symbol, hit.scope) for hit in hits) == CURRENT_ALLOWED_HITS
+    return (
+        tuple((hit.path, hit.kind, hit.symbol, hit.scope) for hit in hits)
+        == CURRENT_ALLOWED_HITS
+    )
 
 
-def external_build_tool_hits(hits: Iterable[BackendMigrationHit]) -> tuple[BackendMigrationHit, ...]:
+def external_build_tool_hits(
+    hits: Iterable[BackendMigrationHit],
+) -> tuple[BackendMigrationHit, ...]:
     """Return external compiler/linker/archive subprocess hits."""
 
     return tuple(hit for hit in hits if hit.kind == "compiler_subprocess")
@@ -135,7 +145,9 @@ def external_build_tools_allowed(hits: Iterable[BackendMigrationHit]) -> bool:
     return not external_build_tool_hits(hits)
 
 
-def external_build_tool_summary_dict(hits: Iterable[BackendMigrationHit]) -> dict[str, Any]:
+def external_build_tool_summary_dict(
+    hits: Iterable[BackendMigrationHit],
+) -> dict[str, Any]:
     hit_tuple = external_build_tool_hits(hits)
     by_symbol = Counter(hit.symbol for hit in hit_tuple)
     by_scope = Counter(hit.scope for hit in hit_tuple)

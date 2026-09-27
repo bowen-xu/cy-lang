@@ -58,6 +58,7 @@ def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:
         )
     return normalized
 
+
 def audit_cy_semantic_hir_returns(
     module: object,
     *,
@@ -93,6 +94,7 @@ def audit_cy_semantic_hir_returns(
         semantic_hir_return_enforcement_plan(report),
     )
 
+
 def _cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object], ...]:
     typed_module = cast(HIRModuleContract, module)
     result: list[tuple[str, object]] = []
@@ -105,7 +107,9 @@ def _cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object]
         if marker in seen:
             return
         seen.add(marker)
-        function_name = typed_function.source_name or typed_function.name or "<function>"
+        function_name = (
+            typed_function.source_name or typed_function.name or "<function>"
+        )
         if function_name == "print":
             return
         if typed_function.is_ellipsis_body:
@@ -126,6 +130,7 @@ def _cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object]
                     add_function(member, owner=owner)
     return tuple(result)
 
+
 def _cy_typeflow_has_value_return(function: object) -> bool:
     typed_function = cast(HIRFunctionContract, function)
     return any(
@@ -133,10 +138,12 @@ def _cy_typeflow_has_value_return(function: object) -> bool:
         for stmt in semantic_hir_return_statements(typed_function.body)
     )
 
+
 def _cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
     return _cy_typeflow_local_var_decls_from_statements(
         cast(HIRFunctionContract, function).body
     )
+
 
 def _cy_typeflow_local_var_decls_from_statements(
     statements: Iterable[object],
@@ -146,15 +153,22 @@ def _cy_typeflow_local_var_decls_from_statements(
         kind = type(stmt).__name__
         if kind == "HirVarDecl":
             typed_decl = cast(HIRVarDeclContract, stmt)
-            if typed_decl.type_annotation is None and typed_decl.initializer is not None:
+            if (
+                typed_decl.type_annotation is None
+                and typed_decl.initializer is not None
+            ):
                 result.append(stmt)
             continue
         if kind == "HirIf":
             typed_stmt = cast(HIRIfContract, stmt)
-            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body))
+            result.extend(
+                _cy_typeflow_local_var_decls_from_statements(typed_stmt.then_body)
+            )
             for _cond, body in typed_stmt.elif_clauses:
                 result.extend(_cy_typeflow_local_var_decls_from_statements(body or ()))
-            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ()))
+            result.extend(
+                _cy_typeflow_local_var_decls_from_statements(typed_stmt.else_body or ())
+            )
             continue
         if kind in {"HirWhile", "HirFor"}:
             result.extend(
@@ -176,8 +190,11 @@ def _cy_typeflow_local_var_decls_from_statements(
             result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.body))
             for _exc_type, _as_name, body in typed_stmt.except_clauses:
                 result.extend(_cy_typeflow_local_var_decls_from_statements(body or ()))
-            result.extend(_cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body))
+            result.extend(
+                _cy_typeflow_local_var_decls_from_statements(typed_stmt.finally_body)
+            )
     return tuple(result)
+
 
 def _cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | None:
     return_env = cast(_TypeFlowResultLike, typeflow_result).return_env
@@ -187,6 +204,7 @@ def _cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | 
             return binding
     return None
 
+
 def _cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool:
     if not typeflow_type or typeflow_type in {"unknown", "never"}:
         return False
@@ -195,6 +213,7 @@ def _cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool
     except ValueError:
         return False
     return parsed.kind == TypeKind.VARIANT and len(parsed.args) > 1
+
 
 def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
     """构造 TypeFlow 返回门禁使用的内置异常类模型。"""
@@ -222,9 +241,14 @@ def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
             body=(FieldAssign(Name("self"), "message", Name("message")),),
             return_annotation="NoneType",
         )
-        result.append(ClassDef(name, fields=record_fields, methods=(init,), bases=bases))
-    result.append(ClassDef("ExceptionRecord", fields=record_fields, bases=("BaseException",)))
+        result.append(
+            ClassDef(name, fields=record_fields, methods=(init,), bases=bases)
+        )
+    result.append(
+        ClassDef("ExceptionRecord", fields=record_fields, bases=("BaseException",))
+    )
     return tuple(result)
+
 
 def cy_typeflow_runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
     """构造 TypeFlow 运行时 intrinsic 函数模型。"""
@@ -244,6 +268,7 @@ def cy_typeflow_runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
             external=True,
         ),
     )
+
 
 def _split_type_args(text: str) -> list[str]:
     if not text.strip():

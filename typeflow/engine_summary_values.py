@@ -12,12 +12,12 @@ from typeflow._engine_helpers import (
     _summary_param_object_id,
     _summary_return_object_id,
 )
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey
 from typeflow.model import (
     Expr,
@@ -53,9 +53,13 @@ class SummaryValues:
         current = env
         source_env = lookup_env if lookup_env is not None else env
         for owner_value in self._possible_static_index_values(receiver):
-            deleted_value = self._lookup_value_field_path(owner_value, field_path, source_env)
+            deleted_value = self._lookup_value_field_path(
+                owner_value, field_path, source_env
+            )
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
+                current = current.mark_object_ids_maybe_deleted(
+                    deleted_value.object_ids
+                )
         return current
 
     def _maybe_update_unknown_index_field_static_facts(
@@ -70,16 +74,22 @@ class SummaryValues:
         current = env
         source_env = lookup_env if lookup_env is not None else env
         for owner_value in self._possible_static_index_values(receiver):
-            existing = self._lookup_value_field_path(owner_value, field_path, source_env)
+            existing = self._lookup_value_field_path(
+                owner_value, field_path, source_env
+            )
             joined = (
                 value
                 if existing is None
                 else existing.join(value, max_members=self.max_variant_members)
             )
-            current = self._assign_value_field_path(owner_value, field_path, joined, current)
+            current = self._assign_value_field_path(
+                owner_value, field_path, joined, current
+            )
         return current
 
-    def _possible_static_index_values(self, receiver: AbstractValue) -> tuple[AbstractValue, ...]:
+    def _possible_static_index_values(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...]:
         entries = self._static_list_entries(receiver)
         if entries is not None:
             return entries
@@ -158,7 +168,9 @@ class SummaryValues:
                     changed = True
                     break
             if not mapped:
-                mapped_ids.add(_summary_return_object_id(key, materialization_site, object_id))
+                mapped_ids.add(
+                    _summary_return_object_id(key, materialization_site, object_id)
+                )
                 changed = True
         for object_id in value.contained_object_ids:
             mapped = False
@@ -252,7 +264,8 @@ class SummaryValues:
         summary = self._summaries.get(key)
         param_names = summary.param_names if summary is not None else ()
         mapped = tuple(
-            self._materialize_summary_lvalue_target(target, param_names, args) for target in targets
+            self._materialize_summary_lvalue_target(target, param_names, args)
+            for target in targets
         )
         return frozenset(mapped)
 
@@ -271,7 +284,9 @@ class SummaryValues:
         if kind == "index_dynamic" and len(target) in {2, 3}:
             owner = self._materialize_summary_lvalue_owner(target[1], param_names, args)
             if len(target) == 3:
-                index_value = self._materialize_summary_dynamic_index(target[2], param_names, args)
+                index_value = self._materialize_summary_dynamic_index(
+                    target[2], param_names, args
+                )
                 if index_value is not None:
                     return ("index", owner, index_value)
                 return (kind, owner, target[2])
@@ -324,7 +339,9 @@ class SummaryValues:
         if kind == "index_dynamic" and len(owner) in {2, 3}:
             nested = self._materialize_summary_lvalue_owner(owner[1], param_names, args)
             if len(owner) == 3:
-                index_value = self._materialize_summary_dynamic_index(owner[2], param_names, args)
+                index_value = self._materialize_summary_dynamic_index(
+                    owner[2], param_names, args
+                )
                 if index_value is not None:
                     return ("index", nested, index_value)
             return (kind, nested, owner[2]) if len(owner) == 3 else (kind, nested)
@@ -365,7 +382,12 @@ class SummaryValues:
                 if materialized_entries is const_value[1]:
                     return const_value
                 if len(const_value) == 4:
-                    return (const_value[0], materialized_entries, const_value[2], const_value[3])
+                    return (
+                        const_value[0],
+                        materialized_entries,
+                        const_value[2],
+                        const_value[3],
+                    )
                 return (const_value[0], materialized_entries)
             changed = False
             items: list[object] = []

@@ -37,7 +37,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "paths", nargs="*", help="Cy source files or directories to load through semantic HIR"
+        "paths",
+        nargs="*",
+        help="Cy source files or directories to load through semantic HIR",
     )
     parser.add_argument(
         "--paths-from",
@@ -107,9 +109,13 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
-        "--strict", action="store_true", help="Abort on the first TypeFlow report failure."
+        "--strict",
+        action="store_true",
+        help="Abort on the first TypeFlow report failure.",
     )
-    parser.add_argument("--json", action="store_true", help="Emit a machine-readable JSON report.")
+    parser.add_argument(
+        "--json", action="store_true", help="Emit a machine-readable JSON report."
+    )
     parser.add_argument(
         "--summary-only",
         action="store_true",
@@ -182,7 +188,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Exit non-zero if any comparison is classified as bug.",
     )
     parser.add_argument(
-        "--fail-on-failure", action="store_true", help="Exit non-zero if any function report fails."
+        "--fail-on-failure",
+        action="store_true",
+        help="Exit non-zero if any function report fails.",
     )
     parser.add_argument(
         "--allow-load-failure",
@@ -220,9 +228,13 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--limit must be non-negative")
         paths = paths[: args.limit]
     if not paths:
-        parser.error("at least one Cy source path, directory, or --paths-from entry is required")
+        parser.error(
+            "at least one Cy source path, directory, or --paths-from entry is required"
+        )
 
-    allowed_load_failure_paths = {os.path.abspath(path) for path in args.allow_load_failure}
+    allowed_load_failure_paths = {
+        os.path.abspath(path) for path in args.allow_load_failure
+    }
     json_reports = []
     summary_report = _new_summary_report() if args.summary_only else None
     saw_bug = False
@@ -248,7 +260,8 @@ def main(argv: list[str] | None = None) -> int:
                 include_enforcement=args.enforce_annotations,
                 include_diagnostics=args.include_typeflow_diagnostics
                 or args.fail_on_typeflow_diagnostic,
-                include_lowering_issues=args.include_lowering_issues or args.fail_on_lowering_issue,
+                include_lowering_issues=args.include_lowering_issues
+                or args.fail_on_lowering_issue,
                 validate_annotation_apply=args.validate_annotation_apply,
             )
         except Exception as exc:
@@ -264,12 +277,15 @@ def main(argv: list[str] | None = None) -> int:
             report_json["failure_count"] > 0 and not report_json["failure_allowed"]
         )
         saw_annotation_suggestion = (
-            saw_annotation_suggestion or _has_non_unchanged_annotation_suggestion(report_json)
+            saw_annotation_suggestion
+            or _has_non_unchanged_annotation_suggestion(report_json)
         )
-        saw_enforcement_violation = saw_enforcement_violation or _has_enforcement_violation(
-            report_json
+        saw_enforcement_violation = (
+            saw_enforcement_violation or _has_enforcement_violation(report_json)
         )
-        saw_diagnostic = saw_diagnostic or int(report_json.get("diagnostic_count", 0)) > 0
+        saw_diagnostic = (
+            saw_diagnostic or int(report_json.get("diagnostic_count", 0)) > 0
+        )
         saw_lowering_issue = (
             saw_lowering_issue or int(report_json.get("lowering_issue_count", 0)) > 0
         )
@@ -305,7 +321,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.fail_on_lowering_issue and saw_lowering_issue:
         return 1
-    if args.fail_on_annotation_apply_validation and saw_annotation_apply_validation_failure:
+    if (
+        args.fail_on_annotation_apply_validation
+        and saw_annotation_apply_validation_failure
+    ):
         return 1
     return 0
 

@@ -84,7 +84,10 @@ def audit_compiler_feature_ownership(
         if feature is None:
             findings.append(
                 FeatureOwnershipFinding(
-                    "unclassified-module", relative, 1, "module is missing feature ownership"
+                    "unclassified-module",
+                    relative,
+                    1,
+                    "module is missing feature ownership",
                 )
             )
             continue
@@ -106,7 +109,10 @@ def audit_compiler_feature_ownership(
 
 def _load_manifest(root: Path) -> dict[str, object]:
     payload = cast(object, json.loads((root / "tools" / _MANIFEST_NAME).read_text()))
-    if not isinstance(payload, dict) or payload.get("schema_version") != _SCHEMA_VERSION:
+    if (
+        not isinstance(payload, dict)
+        or payload.get("schema_version") != _SCHEMA_VERSION
+    ):
         raise ValueError("invalid compiler feature ownership manifest")
     return cast(dict[str, object], payload)
 
@@ -121,7 +127,9 @@ def _stage_for_path(relative: str) -> str:
 def _feature_for_path(relative: str, manifest: dict[str, object]) -> str | None:
     raw_patterns = cast(dict[str, object], manifest["feature_patterns"])
     for feature, patterns in raw_patterns.items():
-        if any(fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)):
+        if any(
+            fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)
+        ):
             return feature
     return None
 
@@ -136,7 +144,9 @@ def _role_for_path(
         return _COMPOSITION_ROOT_ROLE
     raw_patterns = cast(dict[str, object], manifest["role_patterns"])
     for role, patterns in raw_patterns.items():
-        if any(fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)):
+        if any(
+            fnmatch.fnmatch(relative, pattern) for pattern in cast(list[str], patterns)
+        ):
             return role
     return _IMPLEMENTATION_ROLE
 
@@ -265,7 +275,10 @@ def main(argv: list[str] | None = None) -> int:
     if parsed.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
     else:
-        print("Compiler feature ownership audit: " + ("passed" if not findings else "failed"))
+        print(
+            "Compiler feature ownership audit: "
+            + ("passed" if not findings else "failed")
+        )
         for finding in findings:
             print(f"  {finding.path}:{finding.line}: {finding.code}: {finding.detail}")
     return 0 if not findings else 1

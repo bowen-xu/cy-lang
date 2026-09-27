@@ -19,15 +19,23 @@ from typeflow.domain_operations import join_storage_type, top_bound_from_storage
 class _BindingFactPart01:
     """保留原值对象方法契约的内部实现。"""
 
-    def join(self, other: BindingFact, *, max_members: int | None = None) -> BindingFact:
+    def join(
+        self, other: BindingFact, *, max_members: int | None = None
+    ) -> BindingFact:
         """合并同名绑定并传播声明、逃逸和存储事实。"""
         if self.name != other.name:
             raise ValueError("cannot join different bindings")
         value = self.value.join(other.value, max_members=max_members)
         declared_type = self.declared_type or other.declared_type
-        if self.declared_type and other.declared_type and self.declared_type != other.declared_type:
+        if (
+            self.declared_type
+            and other.declared_type
+            and self.declared_type != other.declared_type
+        ):
             declared_type = None
-            value = AbstractValue.unknown(origin=f"conflicting declarations for {self.name}")
+            value = AbstractValue.unknown(
+                origin=f"conflicting declarations for {self.name}"
+            )
         storage_type = declared_type or join_storage_type(
             self.storage_type,
             other.storage_type,

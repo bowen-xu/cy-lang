@@ -9,7 +9,6 @@ from pathlib import Path
 __all__: list[str] = []
 
 
-
 @dataclass(frozen=True)
 class ResidualCategory:
     name: str

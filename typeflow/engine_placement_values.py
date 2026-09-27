@@ -4,13 +4,13 @@ from __future__ import annotations
 
 __all__ = ["PlacementValues"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.lvalue_analysis import lvalue_expression_root_name
 from typeflow.model import (
     Expr,
@@ -47,7 +47,9 @@ class PlacementValues:
             raise TypeFlowError(f"unknown class '{expr.class_name}'")
         class_name = self._canonical_class_value_name(class_name, class_def)
         class_type_bindings = self._class_type_arg_bindings(class_name, class_def)
-        class_name = self._closed_class_value_name(class_name, class_def, class_type_bindings)
+        class_name = self._closed_class_value_name(
+            class_name, class_def, class_type_bindings
+        )
         site_key = id(expr) if allocation_site_key is None else allocation_site_key
         object_id = self._allocation_sites.get(site_key)
         if object_id is None:
@@ -60,7 +62,9 @@ class PlacementValues:
         inits = self._lookup_methods(class_def, "__init__")
         if not inits:
             if args or kwargs:
-                raise TypeFlowError(f"constructor '{expr.class_name}' does not accept arguments")
+                raise TypeFlowError(
+                    f"constructor '{expr.class_name}' does not accept arguments"
+                )
             return value
         saw_matching_arity = False
         for init in inits:
@@ -69,9 +73,13 @@ class PlacementValues:
                 if class_type_bindings
                 else init
             )
-            ordered_tail = self._complete_call_args(candidate.params[1:], args, kwargs, env)
+            ordered_tail = self._complete_call_args(
+                candidate.params[1:], args, kwargs, env
+            )
             ordered_tail_exprs = (
-                self._complete_call_exprs(candidate.params[1:], positional_exprs, kwarg_exprs)
+                self._complete_call_exprs(
+                    candidate.params[1:], positional_exprs, kwarg_exprs
+                )
                 if positional_exprs is not None
                 else None
             )
@@ -100,7 +108,9 @@ class PlacementValues:
                 )
             return value
         if not saw_matching_arity:
-            raise TypeFlowError(f"constructor '{expr.class_name}' does not accept argument type(s)")
+            raise TypeFlowError(
+                f"constructor '{expr.class_name}' does not accept argument type(s)"
+            )
         arg_types = ", ".join(
             [arg.type_set.to_storage_type() for arg in args]
             + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
@@ -112,11 +122,18 @@ class PlacementValues:
     def _infer_placement_new(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
         current = env
         args, arg_exprs = self._infer_call_args_and_exprs(expr.args, current)
-        kwargs = tuple((name, self.infer_expr(value, current)) for name, value in expr.kwargs)
+        kwargs = tuple(
+            (name, self.infer_expr(value, current)) for name, value in expr.kwargs
+        )
         kwarg_exprs = tuple(expr.kwargs)
         kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, current))
-        kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, current))
-        new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+        kwarg_exprs = (
+            *kwarg_exprs,
+            *self._kwarg_unpack_exprs(expr.kwarg_unpacks, current),
+        )
+        new_expr = NewObject(
+            expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
+        )
         _ = self._infer_new_object_with_values(
             new_expr,
             args,
@@ -154,7 +171,9 @@ class PlacementValues:
             )
             kwargs.extend(expanded)
             kwarg_exprs.extend(expanded_exprs)
-        new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+        new_expr = NewObject(
+            expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
+        )
         value = self._infer_new_object_with_values(
             new_expr,
             args,
@@ -165,7 +184,13 @@ class PlacementValues:
             allocation_site_key=("placement", id(expr)),
         )
         current = self._apply_constructor_effects(
-            new_expr, value, tuple(arg_exprs), tuple(kwarg_exprs), args, tuple(kwargs), current
+            new_expr,
+            value,
+            tuple(arg_exprs),
+            tuple(kwarg_exprs),
+            args,
+            tuple(kwargs),
+            current,
         )
         placement_value, current, root_name, lvalue_target = (
             self._infer_placement_target_for_statement(expr.placement, current)
@@ -187,7 +212,9 @@ class PlacementValues:
             expr.placement, placement_value, root_name, lvalue_target, value, env
         )
 
-    def _placement_new_ref_value(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
+    def _placement_new_ref_value(
+        self, expr: PlacementNew, env: TypeEnv
+    ) -> AbstractValue:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
@@ -221,7 +248,8 @@ class PlacementValues:
         if not any(self._is_ref_like_type(member) for member in value.type_set.members):
             return False
         if all(
-            member.kind == TypeKind.REF and bool(member.args) for member in value.type_set.members
+            member.kind == TypeKind.REF and bool(member.args)
+            for member in value.type_set.members
         ):
             return True
         raise TypeFlowError("placement new target must be ref[T] or writable T lvalue")
@@ -246,7 +274,9 @@ class PlacementValues:
             if not placement_value.ref_targets and not placement_value.lvalue_targets:
                 for target_name in sorted(placement_value.param_ref_targets):
                     self._record_param_mutation(target_name)
-                if isinstance(target, Name) and self._is_current_effect_param(target.name):
+                if isinstance(target, Name) and self._is_current_effect_param(
+                    target.name
+                ):
                     self._record_param_mutation(target.name)
                 return env
             return self._assign_known_ref_value(placement_value, target, value, env)
@@ -270,15 +300,21 @@ class PlacementValues:
     ) -> AbstractValue:
         if self._placement_target_is_ref_value(placement_value):
             self._check_assignable(f"ref[{target_type}]", placement_value)
-            return placement_value.with_type_set(TypeSet.of(f"ref[{target_type}]"), origin=origin)
+            return placement_value.with_type_set(
+                TypeSet.of(f"ref[{target_type}]"), origin=origin
+            )
         if not isinstance(target, (Name, FieldAccess, IndexAccess)):
             raise TypeFlowError(error_message)
         if isinstance(lvalue_target, str):
             binding = env.lookup(lvalue_target)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{lvalue_target}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"name '{lvalue_target}' is not definitely initialized"
+                )
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {lvalue_target} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {lvalue_target} has already been deleted"
+                )
             self._check_assignable(target_type, placement_value)
             return AbstractValue.of_type(
                 f"ref[{target_type}]",
@@ -292,7 +328,9 @@ class PlacementValues:
             if binding is None or not binding.initialized:
                 raise TypeFlowError(f"name '{root_name}' is not definitely initialized")
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {root_name} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {root_name} has already been deleted"
+                )
             return self._ref_value_for_lvalue(
                 kind="ref",
                 target_type=target_type,
@@ -304,7 +342,9 @@ class PlacementValues:
             )
         raise TypeFlowError(error_message)
 
-    def _infer_placement_array(self, expr: PlacementArray, env: TypeEnv) -> AbstractValue:
+    def _infer_placement_array(
+        self, expr: PlacementArray, env: TypeEnv
+    ) -> AbstractValue:
         array_value = self._infer_array_literal(expr.array, env)
         return self._placement_array_ref_value(expr, array_value, env)
 
@@ -316,7 +356,12 @@ class PlacementValues:
             self._infer_placement_target_for_statement(expr.placement, current)
         )
         current = self._assign_placement_target_value(
-            expr.placement, placement_value, root_name, lvalue_target, array_value, current
+            expr.placement,
+            placement_value,
+            root_name,
+            lvalue_target,
+            array_value,
+            current,
         )
         return self._placement_array_ref_value_from_target(
             expr, array_value, placement_value, root_name, lvalue_target, current
@@ -363,7 +408,9 @@ class PlacementValues:
             error_message="placement array target must be ref[array[T, N]] or writable array lvalue",
         )
 
-    def _class_type_arg_bindings(self, class_name: str, class_def: ClassDef) -> dict[str, str]:
+    def _class_type_arg_bindings(
+        self, class_name: str, class_def: ClassDef
+    ) -> dict[str, str]:
         if not class_def.type_params:
             return {}
         args: tuple[str, ...] = ()

@@ -30,7 +30,6 @@ from tools._exception_payload_guard_policy import (
 __all__: list[str] = []
 
 
-
 def _relative_source_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 __all__ = ["MapFilter"]
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import Expr
 from typeflow.types import type_members_from_storage_type
 
@@ -31,7 +31,8 @@ class MapFilter:
         callback = args[0]
         iterables = args[1:]
         item_args = [
-            self._iter_element_value_from_storage(value, "map item") for value in iterables
+            self._iter_element_value_from_storage(value, "map item")
+            for value in iterables
         ]
         self._check_higher_order_callable_accepts_all("map", callback, item_args, env)
         item = self._infer_invoke_with_values(
@@ -41,7 +42,9 @@ class MapFilter:
             env,
             call_site=f"{call_site or 'map'}:item",
         )
-        const_value = self._static_map_iter_const(callback, iterables, env, call_site=call_site)
+        const_value = self._static_map_iter_const(
+            callback, iterables, env, call_site=call_site
+        )
         local_ref_targets, contained_object_ids = self._map_result_child_facts(
             const_value,
             item,
@@ -59,7 +62,9 @@ class MapFilter:
                     iterables,
                     arg_exprs[1:] if arg_exprs is not None else (),
                     arg_groups=self._static_lazy_map_arg_groups(iterables),
-                    arg_group_batches=self._static_lazy_map_arg_group_batches(iterables),
+                    arg_group_batches=self._static_lazy_map_arg_group_batches(
+                        iterables
+                    ),
                 ),
             ),
             const_value=const_value,
@@ -84,7 +89,8 @@ class MapFilter:
                     tail_local_refs, tail_object_ids = tail_facts
                     return (
                         self._values_local_ref_targets(entries, env) | tail_local_refs,
-                        self._values_contained_object_ids(entries, env) | tail_object_ids,
+                        self._values_contained_object_ids(entries, env)
+                        | tail_object_ids,
                     )
                 return (
                     self._values_local_ref_targets(entries, env)
@@ -92,9 +98,9 @@ class MapFilter:
                     self._values_contained_object_ids(entries, env)
                     | env.value_contained_object_ids(dynamic_item),
                 )
-        return env.value_local_ref_targets(dynamic_item), env.value_contained_object_ids(
+        return env.value_local_ref_targets(
             dynamic_item
-        )
+        ), env.value_contained_object_ids(dynamic_item)
 
     def _static_map_iter_const(
         self,
@@ -116,7 +122,9 @@ class MapFilter:
                 if prefix_entries is not None:
                     prefix_sets.append(prefix_entries)
                     continue
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(value, "zip")
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(
+                    value, "zip"
+                )
                 if dynamic_entries is not None:
                     entry_sets.append(dynamic_entries)
                     prefix_sets.append(dynamic_entries)
@@ -159,7 +167,9 @@ class MapFilter:
             )
         return (
             "iter_static",
-            self._static_map_entries(callback, entry_sets, env, call_site=call_site, limit=None),
+            self._static_map_entries(
+                callback, entry_sets, env, call_site=call_site, limit=None
+            ),
         )
 
     def _static_map_tail_child_facts(
@@ -174,17 +184,21 @@ class MapFilter:
     ) -> tuple[frozenset[str], frozenset[str]]:
         tail_args: list[AbstractValue] = []
         for iterable, prefix_entries in zip(iterables, prefix_sets, strict=True):
-            tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
-                iterable,
-                prefix_entries,
-                consumed_prefix_count,
-                env,
+            tail_local_refs, tail_object_ids = (
+                self._static_iterable_child_facts_after_prefix(
+                    iterable,
+                    prefix_entries,
+                    consumed_prefix_count,
+                    env,
+                )
             )
             element_set = self._iter_element_type_set(iterable)
             element_storage = self._iter_element_storage_type(iterable, element_set)
             tail_args.append(
                 AbstractValue.from_type_set(
-                    TypeSet.from_iterable(type_members_from_storage_type(element_storage)),
+                    TypeSet.from_iterable(
+                        type_members_from_storage_type(element_storage)
+                    ),
                     storage_type=element_storage,
                     local_ref_targets=tail_local_refs,
                     object_ids=tail_object_ids,
@@ -197,7 +211,9 @@ class MapFilter:
             env,
             call_site=f"{call_site or 'map'}:tail",
         )
-        return env.value_local_ref_targets(tail_item), env.value_contained_object_ids(tail_item)
+        return env.value_local_ref_targets(tail_item), env.value_contained_object_ids(
+            tail_item
+        )
 
     def _static_map_entries(
         self,
@@ -209,7 +225,12 @@ class MapFilter:
         limit: int | None,
     ) -> tuple[AbstractValue, ...]:
         mapped: list[AbstractValue] = []
-        groups = zip(*(entries[:limit] if limit is not None else entries for entries in entry_sets))
+        groups = zip(
+            *(
+                entries[:limit] if limit is not None else entries
+                for entries in entry_sets
+            )
+        )
         for index, group in enumerate(groups):
             item = self._infer_static_callable_item(
                 callback,
@@ -254,11 +275,17 @@ class MapFilter:
         predicate, iterable = args
         element_set = self._iter_element_type_set(iterable)
         element_type = self._iter_element_storage_type(iterable, element_set)
-        item = self._iter_element_value_from_storage(iterable, "filter item", element_type)
+        item = self._iter_element_value_from_storage(
+            iterable, "filter item", element_type
+        )
         if not self._filter_predicate_is_none(predicate):
-            self._check_higher_order_callable_accepts_all("filter", predicate, [item], env)
+            self._check_higher_order_callable_accepts_all(
+                "filter", predicate, [item], env
+            )
         self._check_filter_predicate(predicate, item, env, call_site=call_site)
-        const_value = self._static_filter_iter_const(predicate, iterable, env, call_site=call_site)
+        const_value = self._static_filter_iter_const(
+            predicate, iterable, env, call_site=call_site
+        )
         filter_arg_groups = (
             ()
             if self._filter_predicate_is_none(predicate)
@@ -281,7 +308,9 @@ class MapFilter:
             contained_object_ids=contained_object_ids,
             lazy_iterator_effects=(
                 self._lazy_iterator_effect(
-                    "filter_none" if self._filter_predicate_is_none(predicate) else "filter",
+                    "filter_none"
+                    if self._filter_predicate_is_none(predicate)
+                    else "filter",
                     predicate,
                     [item],
                     [iterable],

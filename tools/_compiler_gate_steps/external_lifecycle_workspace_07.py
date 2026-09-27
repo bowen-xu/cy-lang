@@ -24,7 +24,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.dict_list_ir, state.dict_list_init_ir, state.dict_list_fini_ir = (
@@ -50,7 +49,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_dict_list_lifecycle_ir_checks[
             "fini_uses_list_dtor"
-        ] = ("__cy_list_dtor_" in state.dict_list_fini_ir)
+        ] = "__cy_list_dtor_" in state.dict_list_fini_ir
         state.dependency_module_global_dict_list_lifecycle_ir_checks[
             "fini_frees_global_dict"
         ] = _llvm_ir_has_call(state.dict_list_fini_ir, "void", "cy_dict_free")
@@ -86,7 +85,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_has_personality"
-        ] = ("personality" in state.dict_list_rollback_init_ir)
+        ] = "personality" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
         ] = _llvm_ir_has_invoke(
@@ -94,16 +93,16 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_has_cleanup_landing"
-        ] = ("module_global_ctor_cleanup_landing" in state.dict_list_rollback_init_ir)
+        ] = "module_global_ctor_cleanup_landing" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_cleanup_uses_list_dtor"
-        ] = ("__cy_list_dtor_" in state.dict_list_rollback_init_ir)
+        ] = "__cy_list_dtor_" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_cleanup_frees_global_dict"
         ] = _llvm_ir_has_call(state.dict_list_rollback_init_ir, "void", "cy_dict_free")
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_resumes_on_unwind"
-        ] = ("resume {i8*, i32}" in state.dict_list_rollback_init_ir)
+        ] = "resume {i8*, i32}" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "module_ir_calls_element_destructor"
         ] = _llvm_ir_has_call(state.dict_list_rollback_ir, "void", "Box____del__")
@@ -146,7 +145,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_variant_list_lifecycle_ir_checks[
             "fini_checks_active_member"
-        ] = ("variant_destroy_is_member" in state.variant_list_fini_ir)
+        ] = "variant_destroy_is_member" in state.variant_list_fini_ir
         state.dependency_module_global_variant_list_lifecycle_ir_checks[
             "fini_calls_element_destructor"
         ] = _llvm_ir_has_call(state.variant_list_fini_ir, "void", "Box____del__")
@@ -179,7 +178,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_has_personality"
-        ] = ("personality" in state.variant_list_rollback_init_ir)
+        ] = "personality" in state.variant_list_rollback_init_ir
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
         ] = _llvm_ir_has_invoke(
@@ -187,12 +186,10 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_has_cleanup_landing"
-        ] = (
-            "module_global_ctor_cleanup_landing" in state.variant_list_rollback_init_ir
-        )
+        ] = "module_global_ctor_cleanup_landing" in state.variant_list_rollback_init_ir
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_cleanup_checks_active_member"
-        ] = ("variant_destroy_is_member" in state.variant_list_rollback_init_ir)
+        ] = "variant_destroy_is_member" in state.variant_list_rollback_init_ir
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
         ] = _llvm_ir_has_call(
@@ -205,7 +202,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_resumes_on_unwind"
-        ] = ("resume {i8*, i32}" in state.variant_list_rollback_init_ir)
+        ] = "resume {i8*, i32}" in state.variant_list_rollback_init_ir
         state.checks[
             "dependency_module_global_variant_list_rollback_ir_has_no_legacy_state"
         ] = _llvm_ir_has_no_legacy_state(state.variant_list_rollback_ir)
@@ -270,7 +267,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_has_personality"
-        ] = ("personality" in state.array_list_rollback_init_ir)
+        ] = "personality" in state.array_list_rollback_init_ir
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
         ] = _llvm_ir_has_invoke(
@@ -278,7 +275,7 @@ def run(state: Any) -> Any:
         )
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_has_cleanup_landing"
-        ] = ("module_global_ctor_cleanup_landing" in state.array_list_rollback_init_ir)
+        ] = "module_global_ctor_cleanup_landing" in state.array_list_rollback_init_ir
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
         ] = _llvm_ir_has_call(state.array_list_rollback_init_ir, "void", "Box____del__")
@@ -287,7 +284,7 @@ def run(state: Any) -> Any:
         ] = _llvm_ir_has_call(state.array_list_rollback_init_ir, "void", "cy_list_free")
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_resumes_on_unwind"
-        ] = ("resume {i8*, i32}" in state.array_list_rollback_init_ir)
+        ] = "resume {i8*, i32}" in state.array_list_rollback_init_ir
         state.checks[
             "dependency_module_global_array_list_rollback_ir_has_no_legacy_state"
         ] = _llvm_ir_has_no_legacy_state(state.array_list_rollback_ir)

@@ -101,7 +101,9 @@ class CallableLiterals:
         self._lambda_defs[callable_id] = (function, env)
         captures = self._lambda_capture_names(expr)
         self._lambda_captures[callable_id] = captures
-        param_types = [self._resolve_annotation(param.annotation) or "unknown" for param in params]
+        param_types = [
+            self._resolve_annotation(param.annotation) or "unknown" for param in params
+        ]
         return_type = self._resolve_annotation(return_annotation) or "unknown"
         storage = f"callable[[{', '.join(param_types)}], {return_type}]"
         return AbstractValue.of_type(
@@ -141,7 +143,9 @@ class CallableLiterals:
             module=self.current_module,
         )
         captures = self._local_function_capture_names(expr)
-        param_types = [self._resolve_annotation(param.annotation) or "unknown" for param in params]
+        param_types = [
+            self._resolve_annotation(param.annotation) or "unknown" for param in params
+        ]
         return_type = self._resolve_annotation(return_annotation) or "unknown"
         storage = f"callable[[{', '.join(param_types)}], {return_type}]"
         value = AbstractValue.of_type(
@@ -226,7 +230,12 @@ class CallableLiterals:
         targets: set[str] = set()
         for name in captures:
             binding = env.lookup(name)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                binding is None
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 continue
             targets.update(env.value_local_ref_targets(binding.value))
         if body:

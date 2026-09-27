@@ -6,7 +6,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.unwind_tuple_dict_list_parameter_source = textwrap.dedent(
         '\n        from dep import Box, make_tuple_dict_list, released\n\n        def fail() -> int64:\n            raise RuntimeError("boom")\n            return 0\n\n        def consume(values: tuple[dict[int64, list[Box]]]) -> int64:\n            fail()\n            return 0\n\n        def main() -> int64:\n            try:\n                consume(make_tuple_dict_list(41))\n            except RuntimeError:\n                return released\n            return 0\n        '

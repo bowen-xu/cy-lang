@@ -6,7 +6,6 @@ __all__ = ["BuiltinCalls"]
 
 from collections.abc import Iterable
 
-from typeflow.engine_model import TypeFlowError
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
@@ -18,6 +17,7 @@ from typeflow.engine_constants import (
     _INTEGER_LIKE_PRIMITIVES,
     _INTEGER_PRIMITIVES,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef
 from typeflow.model import (
     Call,
@@ -39,7 +39,8 @@ class BuiltinCalls:
 
     def _class_has_str_method(self, class_def: ClassDef) -> bool:
         receiver = AbstractValue.of_type(
-            self._qualified_class_name(class_def), origin=f"{class_def.name} str receiver"
+            self._qualified_class_name(class_def),
+            origin=f"{class_def.name} str receiver",
         )
         for method in self._lookup_methods(class_def, "__str__"):
             if method.return_annotation is None or not self._type_set_assignable_to(
@@ -69,7 +70,8 @@ class BuiltinCalls:
             return False
         try:
             return self._type_set_assignable_to(
-                TypeSet.from_iterable(self._annotation_members(resolved)), expected_return
+                TypeSet.from_iterable(self._annotation_members(resolved)),
+                expected_return,
             )
         except (TypeFlowError, ValueError):
             return False
@@ -98,7 +100,9 @@ class BuiltinCalls:
             {"value": value_expected},
         )
 
-    def _direct_primitive_constructor_arg_expected_annotation(self, typ: TypeKey) -> str | None:
+    def _direct_primitive_constructor_arg_expected_annotation(
+        self, typ: TypeKey
+    ) -> str | None:
         if typ == parse_type("bool"):
             candidates = [
                 *self._numeric_primitive_expected_candidates(),
@@ -146,7 +150,9 @@ class BuiltinCalls:
             {"obj": subject_expected},
         )
 
-    def _type_call_subject_expected_annotation(self, expected_return: str) -> str | None:
+    def _type_call_subject_expected_annotation(
+        self, expected_return: str
+    ) -> str | None:
         try:
             expected_type = parse_type(expected_return)
         except ValueError:
@@ -171,7 +177,9 @@ class BuiltinCalls:
     def _integer_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
         return tuple(sorted(_INTEGER_PRIMITIVES))
 
-    def _type_candidates_expected_annotation(self, candidates: Iterable[TypeKey]) -> str | None:
+    def _type_candidates_expected_annotation(
+        self, candidates: Iterable[TypeKey]
+    ) -> str | None:
         candidates = tuple(candidates)
         if not candidates:
             return None
@@ -238,9 +246,9 @@ class BuiltinCalls:
             for name, _ in projected_kwargs
         }
         positional_expected = tuple(value_expected for _ in projected_args)
-        if not any(expected is not None for expected in positional_expected) and not any(
-            expected is not None for expected in keyword_expected.values()
-        ):
+        if not any(
+            expected is not None for expected in positional_expected
+        ) and not any(expected is not None for expected in keyword_expected.values()):
             return None
         return positional_expected, keyword_expected
 
@@ -306,7 +314,9 @@ class BuiltinCalls:
             return None
         return tuple(param.annotation or "unknown" for param in params)
 
-    def _callable_expected_annotation(self, params: tuple[str, ...], return_annotation: str) -> str:
+    def _callable_expected_annotation(
+        self, params: tuple[str, ...], return_annotation: str
+    ) -> str:
         return f"callable[[{', '.join(params)}], {return_annotation}]"
 
     def _dict_call_expected_annotations(
@@ -367,7 +377,9 @@ class BuiltinCalls:
             return f"dict[{key_expected}, {value_expected}]"
         source_value = self._static_expected_binding_value_for_expr(source_expr, env)
         if source_value is not None:
-            source_storage = source_value.storage_type or source_value.type_set.to_storage_type()
+            source_storage = (
+                source_value.storage_type or source_value.type_set.to_storage_type()
+            )
             try:
                 source_type = parse_type(source_storage)
             except ValueError:
@@ -395,7 +407,9 @@ class BuiltinCalls:
             return None
         if len(projected_args) > 1 or ("value" in keyword_map and projected_args):
             return None
-        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("value")
+        source_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("value")
+        )
         if source_expr is None:
             return None
         source_expected = self._container_constructor_source_expected_annotation(

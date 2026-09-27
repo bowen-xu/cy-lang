@@ -22,7 +22,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.local_constructor_field_method_call_path.write_text(
         textwrap.dedent(

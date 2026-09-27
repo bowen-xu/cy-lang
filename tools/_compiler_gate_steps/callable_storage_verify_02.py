@@ -7,7 +7,6 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     if "cy_alloc" not in state.layout_codegen._llvm_module.globals:
         state.ll.create_function(

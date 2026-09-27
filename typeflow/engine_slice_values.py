@@ -58,7 +58,8 @@ class SliceValues:
             if self._is_ref_like_type(receiver_type):
                 inner = self._read_ref_like_value(
                     receiver.with_type_set(
-                        TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"
+                        TypeSet.of(receiver_type),
+                        origin="sequence __setitem__ ref receiver",
                     )
                 )
                 current = self._apply_sequence_setitem_stop_iteration_prefix_effects(
@@ -103,7 +104,12 @@ class SliceValues:
                     continue
                 for method in self._lookup_methods(class_def, "__getitem__"):
                     prepared = self._prepare_method_call(
-                        method, receiver_value, [index], (index_expr,), current, class_def=class_def
+                        method,
+                        receiver_value,
+                        [index],
+                        (index_expr,),
+                        current,
+                        class_def=class_def,
                     )
                     if prepared is None:
                         continue
@@ -167,16 +173,21 @@ class SliceValues:
         saw_ref_like = False
         for member in value.type_set.members:
             if (
-                member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+                member.kind
+                in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
                 and member.args
             ):
                 saw_ref_like = True
                 read_set = read_set.join(
-                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                    TypeSet.from_iterable(
+                        type_members_from_storage_type(member.args[0])
+                    ),
                     max_members=self.max_variant_members,
                 )
             else:
-                read_set = read_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                read_set = read_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         if not saw_ref_like:
             return value.with_type_set(read_set, origin="sequence __getitem__")
         return AbstractValue.from_type_set(read_set, origin="sequence __getitem__")
@@ -205,7 +216,9 @@ class SliceValues:
             return str(TypeKey(TypeKind.TUPLE, args=typ.args))
         return None
 
-    def _dynamic_slice_result_type(self, receiver: AbstractValue, typ: TypeKey) -> str | None:
+    def _dynamic_slice_result_type(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> str | None:
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
             return self._list_like_result_storage_from_receiver(receiver, typ)
         if typ.kind == TypeKind.ARRAY and typ.args:
@@ -214,7 +227,9 @@ class SliceValues:
             return str(TypeKey(TypeKind.TUPLE, args=typ.args))
         return None
 
-    def _list_like_result_storage_from_receiver(self, receiver: AbstractValue, typ: TypeKey) -> str:
+    def _list_like_result_storage_from_receiver(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> str:
         if receiver.storage_type is not None:
             storage = parse_type(receiver.storage_type)
             if storage.kind in {TypeKind.LIST, TypeKind.ILIST} and storage.args:
@@ -277,14 +292,20 @@ class SliceValues:
                     return AbstractValue.of_type(
                         sliced_storage_type,
                         object_ids=(self._container_site_id(access_expr, "list"),),
-                        local_ref_targets=self._values_local_ref_targets(sliced_entries),
-                        contained_object_ids=self._values_contained_object_ids(sliced_entries),
+                        local_ref_targets=self._values_local_ref_targets(
+                            sliced_entries
+                        ),
+                        contained_object_ids=self._values_contained_object_ids(
+                            sliced_entries
+                        ),
                         const_value=sliced_entries,
                         origin="index",
                     )
                 prefix = self._static_list_prefix_entries(receiver)
                 if prefix is not None:
-                    selected = self._list_prefix_static_slice_entries(prefix, slice_expr)
+                    selected = self._list_prefix_static_slice_entries(
+                        prefix, slice_expr
+                    )
                     if selected is not None:
                         sliced_storage_type = storage_type
                         if receiver.storage_type is None:
@@ -295,7 +316,8 @@ class SliceValues:
                                 )
                             sliced_element_storage = (
                                 "unknown"
-                                if sliced_element_set.is_bottom or sliced_element_set.is_top
+                                if sliced_element_set.is_bottom
+                                or sliced_element_set.is_top
                                 else sliced_element_set.to_storage_type()
                             )
                             sliced_storage_type = f"list[{sliced_element_storage}]"
@@ -303,7 +325,9 @@ class SliceValues:
                             sliced_storage_type,
                             object_ids=(self._container_site_id(access_expr, "list"),),
                             local_ref_targets=self._values_local_ref_targets(selected),
-                            contained_object_ids=self._values_contained_object_ids(selected),
+                            contained_object_ids=self._values_contained_object_ids(
+                                selected
+                            ),
                             const_value=selected,
                             origin="index",
                         )
@@ -329,8 +353,12 @@ class SliceValues:
                     sliced_entries = tuple(entries[selection])
                     return AbstractValue.of_type(
                         storage_type,
-                        local_ref_targets=self._values_local_ref_targets(sliced_entries),
-                        contained_object_ids=self._values_contained_object_ids(sliced_entries),
+                        local_ref_targets=self._values_local_ref_targets(
+                            sliced_entries
+                        ),
+                        contained_object_ids=self._values_contained_object_ids(
+                            sliced_entries
+                        ),
                         const_value=self._tuple_const_from_values(sliced_entries),
                         origin="index",
                     )

@@ -25,7 +25,9 @@ class _VariantFactPart01:
         possible: Iterable[TypeKey | str] | None = None,
     ) -> VariantFact:
         storage_members = tuple(parse_type(member) for member in members)
-        possible_keys = tuple(parse_type(member) for member in (possible or storage_members))
+        possible_keys = tuple(
+            parse_type(member) for member in (possible or storage_members)
+        )
         possible_indices = frozenset(
             index
             for index, member in enumerate(storage_members)

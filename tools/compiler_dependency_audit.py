@@ -240,7 +240,8 @@ def _import_scc_from_json(payload: object) -> ImportScc:
 
 def _compiler_module_paths(root: Path) -> dict[str, Path]:
     source_roots = tuple(
-        package_prefix.replace(".", "/") for _stage, package_prefix in _STAGE_PACKAGE_PREFIXES
+        package_prefix.replace(".", "/")
+        for _stage, package_prefix in _STAGE_PACKAGE_PREFIXES
     )
     return {
         module_name_for_path(root, path): path

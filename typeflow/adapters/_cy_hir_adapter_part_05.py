@@ -36,7 +36,9 @@ class _CyHIRAdapterPart05:
                 "index_param",
                 raw.get("index_param_name", raw.get("index_param_index")),
             )
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
         else:
             param, index_param, path = raw
         if param is None or index_param is None or path is None:
@@ -60,7 +62,9 @@ class _CyHIRAdapterPart05:
         elif isinstance(raw, dict):
             param = raw.get("param", raw.get("param_name"))
             index = raw.get("index")
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
         else:
             param, index, path = raw
         if param is None or path is None:
@@ -70,7 +74,11 @@ class _CyHIRAdapterPart05:
             if isinstance(raw, str)
             else self._effect_index_marker(index)
         )
-        return self._adapt_param_index(node, param), marker, self._adapt_field_path(path)
+        return (
+            self._adapt_param_index(node, param),
+            marker,
+            self._adapt_field_path(path),
+        )
 
     def _adapt_return_deref_param(self, node: object) -> int | None:
         raw = _optional_attribute(node, "_typeflow_return_deref_param")
@@ -184,7 +192,11 @@ class _CyHIRAdapterPart05:
             if param is None or path is None or annotation is None:
                 raise UnsupportedHIRNode(node)
             writes[
-                (self._adapt_param_index(node, param), self._adapt_field_path(path), index)
+                (
+                    self._adapt_param_index(node, param),
+                    self._adapt_field_path(path),
+                    index,
+                )
             ] = str(annotation)
         return writes
 
@@ -222,7 +234,11 @@ class _CyHIRAdapterPart05:
             if param is None or path is None or annotation is None:
                 raise UnsupportedHIRNode(node)
             writes[
-                (self._adapt_param_index(node, param), index, self._adapt_field_path(path))
+                (
+                    self._adapt_param_index(node, param),
+                    index,
+                    self._adapt_field_path(path),
+                )
             ] = str(annotation)
         return writes
 
@@ -264,7 +280,12 @@ class _CyHIRAdapterPart05:
             else:
                 param, container_path, index, field_path, annotation = item
                 index = self._effect_index_marker(index)
-            if param is None or container_path is None or field_path is None or annotation is None:
+            if (
+                param is None
+                or container_path is None
+                or field_path is None
+                or annotation is None
+            ):
                 raise UnsupportedHIRNode(node)
             writes[
                 (
@@ -317,5 +338,7 @@ class _CyHIRAdapterPart05:
                 param, path = item
             if param is None or path is None:
                 raise UnsupportedHIRNode(node)
-            deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path)))
+            deletes.add(
+                (self._adapt_param_index(node, param), self._adapt_field_path(path))
+            )
         return frozenset(deletes)

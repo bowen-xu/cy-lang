@@ -7,7 +7,6 @@ __all__ = ["EngineInitialization"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow.engine_model import EffectContext
 from typeflow.classes import (
     ClassDef,
     InterfaceDef,
@@ -16,6 +15,7 @@ from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
+from typeflow.engine_model import EffectContext
 from typeflow.functions import (
     FunctionDef,
     FunctionKey,
@@ -58,13 +58,17 @@ class EngineInitialization:
         self.max_static_iter_entries = self.policy.max_union_combinations
         self.max_summary_iterations = max_summary_iterations
         self.max_generic_specializations = (
-            self.policy.max_generic_specializations if policy else max_generic_specializations
+            self.policy.max_generic_specializations
+            if policy
+            else max_generic_specializations
         )
         prepared_classes = tuple(
-            self._class_with_declaring_module_methods(class_def) for class_def in classes
+            self._class_with_declaring_module_methods(class_def)
+            for class_def in classes
         )
         self.classes = {
-            self._qualified_class_name(class_def): class_def for class_def in prepared_classes
+            self._qualified_class_name(class_def): class_def
+            for class_def in prepared_classes
         }
         self._classes_by_short_name: dict[str, list[ClassDef]] = {}
         for class_def in self.classes.values():
@@ -80,7 +84,8 @@ class EngineInitialization:
             if len(matches) == 1 and short_name not in self.classes:
                 self.classes[short_name] = matches[0]
         prepared_interfaces = tuple(
-            self._interface_with_declaring_module_methods(interface) for interface in interfaces
+            self._interface_with_declaring_module_methods(interface)
+            for interface in interfaces
         )
         self.interfaces = {
             self._qualified_interface_name(interface): interface
@@ -88,7 +93,9 @@ class EngineInitialization:
         }
         self._interfaces_by_short_name: dict[str, list[InterfaceDef]] = {}
         for interface in self.interfaces.values():
-            self._interfaces_by_short_name.setdefault(interface.name, []).append(interface)
+            self._interfaces_by_short_name.setdefault(interface.name, []).append(
+                interface
+            )
         self._interfaces_by_qualified_name: dict[str, InterfaceDef] = {}
         for interface in self.interfaces.values():
             qualified = self._qualified_interface_name(interface)
@@ -111,7 +118,9 @@ class EngineInitialization:
         self._summaries: dict[FunctionKey, FunctionSummary] = {}
         self._seeded_summary_keys: set[FunctionKey] = set()
         self._active_summaries: set[FunctionKey] = set()
-        self._generic_specializations: dict[tuple[object, ...], set[tuple[object, ...]]] = {}
+        self._generic_specializations: dict[
+            tuple[object, ...], set[tuple[object, ...]]
+        ] = {}
         self._allocation_sites: dict[object, str] = {}
         self._next_allocation_site = 0
         self._container_sites: dict[int, str] = {}
@@ -121,7 +130,9 @@ class EngineInitialization:
         self._lambda_captures: dict[str, frozenset[str]] = {}
         self._next_lambda_site = 0
         self._effect_stack: list[EffectContext] = []
-        self._effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
+        self._effect_escape_site_contexts: dict[
+            int, tuple[str, AbstractValue, TypeEnv]
+        ] = {}
         self._stop_iteration_effect_stack: set[int] = set()
         self._static_callable_const_depth = 0
         self._return_annotation_stack: list[str | None] = []
@@ -170,19 +181,33 @@ class EngineInitialization:
         if class_def.module is None:
             return class_def
         methods = tuple(
-            method if method.module is not None else replace(method, module=class_def.module)
+            method
+            if method.module is not None
+            else replace(method, module=class_def.module)
             for method in class_def.methods
         )
-        return class_def if methods == class_def.methods else replace(class_def, methods=methods)
+        return (
+            class_def
+            if methods == class_def.methods
+            else replace(class_def, methods=methods)
+        )
 
-    def _interface_with_declaring_module_methods(self, interface: InterfaceDef) -> InterfaceDef:
+    def _interface_with_declaring_module_methods(
+        self, interface: InterfaceDef
+    ) -> InterfaceDef:
         if interface.module is None:
             return interface
         methods = tuple(
-            method if method.module is not None else replace(method, module=interface.module)
+            method
+            if method.module is not None
+            else replace(method, module=interface.module)
             for method in interface.methods
         )
-        return interface if methods == interface.methods else replace(interface, methods=methods)
+        return (
+            interface
+            if methods == interface.methods
+            else replace(interface, methods=methods)
+        )
 
     def _qualified_class_name(self, class_def: ClassDef) -> str:
         if class_def.module is None or "." in class_def.name:
@@ -210,7 +235,9 @@ class EngineInitialization:
             or self._lookup_class_by_name(base) is class_def
         )
 
-    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None:
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None:
         name = self._resolve_import_alias_name(name)
         direct = self._lookup_direct_class_name(name, module=module)
         if direct is not None:
@@ -226,12 +253,20 @@ class EngineInitialization:
             parsed_name = parse_type(name)
         except ValueError:
             parsed_name = None
-        if parsed_name is not None and parsed_name.kind == TypeKind.CLASS and parsed_name.name:
-            generic_base = parsed_name.name.split("[", 1)[0] if "[" in parsed_name.name else None
+        if (
+            parsed_name is not None
+            and parsed_name.kind == TypeKind.CLASS
+            and parsed_name.name
+        ):
+            generic_base = (
+                parsed_name.name.split("[", 1)[0] if "[" in parsed_name.name else None
+            )
             if parsed_name.args:
                 generic_base = parsed_name.name
             generic = (
-                self._lookup_class_by_name(generic_base, module=module) if generic_base else None
+                self._lookup_class_by_name(generic_base, module=module)
+                if generic_base
+                else None
             )
             if generic is not None:
                 return generic
@@ -242,7 +277,9 @@ class EngineInitialization:
                 return generic
         return None
 
-    def _lookup_direct_class_name(self, name: str, module: str | None = None) -> ClassDef | None:
+    def _lookup_direct_class_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None:
         direct = self.classes.get(name)
         if direct is not None:
             return direct
@@ -254,7 +291,9 @@ class EngineInitialization:
             if qualified is not None:
                 return qualified
         if self.current_module is not None and "." not in name:
-            qualified = self._classes_by_qualified_name.get(f"{self.current_module}.{name}")
+            qualified = self._classes_by_qualified_name.get(
+                f"{self.current_module}.{name}"
+            )
             if qualified is not None:
                 return qualified
         matches = self._classes_by_short_name.get(name, ())
@@ -282,7 +321,9 @@ class EngineInitialization:
             if qualified is not None:
                 return qualified
         if self.current_module is not None and "." not in name:
-            qualified = self._interfaces_by_qualified_name.get(f"{self.current_module}.{name}")
+            qualified = self._interfaces_by_qualified_name.get(
+                f"{self.current_module}.{name}"
+            )
             if qualified is not None:
                 return qualified
         matches = self._interfaces_by_short_name.get(name, ())
@@ -343,7 +384,11 @@ class EngineInitialization:
             associated_types = self._interface_associated_types(
                 self._qualified_interface_name(interface)
             )
-            owner_refs = {interface.name, self._qualified_interface_name(interface), "Self"}
+            owner_refs = {
+                interface.name,
+                self._qualified_interface_name(interface),
+                "Self",
+            }
             for method in interface.methods:
                 self._validate_owner_method_storage_annotations(
                     method, associated_types, owner_refs
@@ -395,8 +440,12 @@ class EngineInitialization:
     ) -> None:
         if annotation is None:
             return
-        resolved = self._substitute_owner_associated_annotation(annotation, bindings, owner_refs)
-        if self._annotation_mentions_associated_placeholder(resolved, associated_names, owner_refs):
+        resolved = self._substitute_owner_associated_annotation(
+            annotation, bindings, owner_refs
+        )
+        if self._annotation_mentions_associated_placeholder(
+            resolved, associated_names, owner_refs
+        ):
             return
         self._check_storage_hashability(resolved)
 
@@ -407,7 +456,9 @@ class EngineInitialization:
         owner_refs: set[str],
     ) -> str:
         result = annotation
-        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
+        for name, value in sorted(
+            bindings.items(), key=lambda item: len(item[0]), reverse=True
+        ):
             for owner_ref in sorted(owner_refs, key=len, reverse=True):
                 result = result.replace(f"{owner_ref}.{name}", value)
             if result == name:

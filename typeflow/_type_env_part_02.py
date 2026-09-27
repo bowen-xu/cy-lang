@@ -165,7 +165,10 @@ class _TypeEnvPart02:
             if object_id in visited_objects:
                 continue
             next_objects = frozenset((*visited_objects, object_id))
-            for (field_object_id, _), field_value in self.possible_field_facts().items():
+            for (
+                field_object_id,
+                _,
+            ), field_value in self.possible_field_facts().items():
                 if field_object_id != object_id:
                     continue
                 targets.update(
@@ -201,7 +204,10 @@ class _TypeEnvPart02:
             if object_id in visited_objects:
                 continue
             next_objects = frozenset((*visited_objects, object_id))
-            for (field_object_id, _), field_value in self.possible_field_facts().items():
+            for (
+                field_object_id,
+                _,
+            ), field_value in self.possible_field_facts().items():
                 if field_object_id != object_id:
                     continue
                 contained.update(
@@ -225,7 +231,9 @@ class _TypeEnvPart02:
                 )
         return frozenset(contained)
 
-    def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
+    def static_child_values(
+        self, value: AbstractValue
+    ) -> tuple[tuple[str, AbstractValue], ...]:
         """返回值中由常量结构编码的静态子值。"""
         return tuple(static_child_values(value))
 
@@ -247,7 +255,8 @@ class _TypeEnvPart02:
             initialized=binding.initialized,
             escaped=binding.escaped,
             value_escaped=True,
-            escaped_local_ref_targets=binding.escaped_local_ref_targets | escaped_local_ref_targets,
+            escaped_local_ref_targets=binding.escaped_local_ref_targets
+            | escaped_local_ref_targets,
             deleted=binding.deleted,
             moved=binding.moved,
             version=binding.version,
@@ -276,5 +285,9 @@ class _TypeEnvPart02:
                 if key[0] not in invalidated_ids:
                     continue
                 existing = maybe_field_facts.get(key)
-                maybe_field_facts[key] = fact if existing is None else existing.join(fact)
-        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+                maybe_field_facts[key] = (
+                    fact if existing is None else existing.join(fact)
+                )
+        return replace(
+            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
+        )

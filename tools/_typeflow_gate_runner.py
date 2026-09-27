@@ -57,7 +57,9 @@ def run_gates(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool)
     return status
 
 
-def run_gates_json(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool) -> int:
+def run_gates_json(
+    gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool
+) -> int:
     status = 0
     records: list[TypeFlowGateRunRecord] = []
     for gate in gates:
@@ -75,7 +77,9 @@ def run_gates_json(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: 
                 )
             )
             continue
-        result = subprocess.run(gate.command, cwd=ROOT, check=False, capture_output=True, text=True)
+        result = subprocess.run(
+            gate.command, cwd=ROOT, check=False, capture_output=True, text=True
+        )
         records.append(
             TypeFlowGateRunRecord(
                 gate.name,

@@ -43,11 +43,17 @@ def lvalue_owner_expression_from_target(owner: object) -> Expr | None:
         return FieldAccess(receiver, target[2]) if receiver is not None else None
     if kind == "index" and len(target) == 3:
         receiver = lvalue_owner_expression_from_target(target[1])
-        return IndexAccess(receiver, Literal(target[2])) if receiver is not None else None
+        return (
+            IndexAccess(receiver, Literal(target[2])) if receiver is not None else None
+        )
     if kind == "index_dynamic" and len(target) == 3:
         receiver = lvalue_owner_expression_from_target(target[1])
         index_expr = _expression_from_target_marker(target[2])
-        return IndexAccess(receiver, index_expr) if receiver is not None and index_expr is not None else None
+        return (
+            IndexAccess(receiver, index_expr)
+            if receiver is not None and index_expr is not None
+            else None
+        )
     return None
 
 

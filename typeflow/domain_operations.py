@@ -34,12 +34,14 @@ __all__ = [
     "variant_fact_for_storage",
 ]
 
+
 def join_allocation_generations(
     left: dict[object, int], right: dict[object, int]
 ) -> dict[object, int]:
     """按对象键合并两组 allocation generation。"""
     keys = set(left) | set(right)
     return {key: max(left.get(key, 0), right.get(key, 0)) for key in keys}
+
 
 def join_possible_field_facts(
     left: dict[tuple[str, str], AbstractValue],
@@ -60,6 +62,7 @@ def join_possible_field_facts(
             field_facts[key] = left_value.join(right_value, max_members=max_members)
     return field_facts
 
+
 def join_possible_index_write_facts(
     left: dict[tuple[str, object], AbstractValue],
     right: dict[tuple[str, object], AbstractValue],
@@ -78,6 +81,7 @@ def join_possible_index_write_facts(
         else:
             facts[key] = left_value.join(right_value, max_members=max_members)
     return facts
+
 
 def join_possible_field_index_write_facts(
     left: dict[tuple[str, tuple[str, ...], object], AbstractValue],
@@ -98,6 +102,7 @@ def join_possible_field_index_write_facts(
             facts[key] = left_value.join(right_value, max_members=max_members)
     return facts
 
+
 def join_possible_index_field_write_facts(
     left: dict[tuple[str, object, tuple[str, ...]], AbstractValue],
     right: dict[tuple[str, object, tuple[str, ...]], AbstractValue],
@@ -117,6 +122,7 @@ def join_possible_index_field_write_facts(
             facts[key] = left_value.join(right_value, max_members=max_members)
     return facts
 
+
 def join_possible_field_index_field_write_facts(
     left: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
     right: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
@@ -124,7 +130,9 @@ def join_possible_field_index_field_write_facts(
     max_members: int | None,
 ) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
     """合并字段、索引和字段路径写入事实。"""
-    facts: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue] = {}
+    facts: dict[
+        tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+    ] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
         right_value = right.get(key)
@@ -135,6 +143,7 @@ def join_possible_field_index_field_write_facts(
         else:
             facts[key] = left_value.join(right_value, max_members=max_members)
     return facts
+
 
 def literal_type(value: object) -> str:
     """返回 Python 字面量对应的 Cy 存储类型名称。"""
@@ -150,9 +159,11 @@ def literal_type(value: object) -> str:
         return "NoneType"
     return type(value).__name__
 
+
 def type_members_from_storage(storage_type: str) -> tuple[TypeKey, ...]:
     """展开存储类型中的成员类型。"""
     return type_members_from_storage_type(storage_type)
+
 
 def join_lazy_iterator_effects(
     left: tuple[LazyIteratorEffect, ...],
@@ -165,6 +176,7 @@ def join_lazy_iterator_effects(
             joined.append(effect)
     return tuple(joined)
 
+
 def type_set_may_be_iterator(type_set: TypeSet) -> bool:
     """判断类型集合是否可能表示 iterator。"""
     if type_set.is_top:
@@ -172,6 +184,7 @@ def type_set_may_be_iterator(type_set: TypeSet) -> bool:
     if type_set.is_bottom:
         return False
     return any(member.kind == TypeKind.ITER for member in type_set.members)
+
 
 def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractValue]]:
     """遍历常量编码中的静态子值。"""
@@ -228,6 +241,7 @@ def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVal
         ):
             yield f"[{item[0]!r}]", item[1]
 
+
 def _static_dict_child_values(
     entries: tuple[object, ...],
 ) -> Iterable[tuple[object, AbstractValue]]:
@@ -239,11 +253,15 @@ def _static_dict_child_values(
         ):
             yield item[0], item[1]
 
+
 def normalize_storage_type(typ: str) -> str:
     """解析并规范化存储类型文本。"""
     return str(parse_type(typ))
 
-def variant_fact_for_storage(storage_type: str | None, type_set: TypeSet) -> VariantFact | None:
+
+def variant_fact_for_storage(
+    storage_type: str | None, type_set: TypeSet
+) -> VariantFact | None:
     """根据存储类型和成员集合构造 variant fact。"""
     if not storage_type or type_set.is_top or type_set.is_bottom:
         return None
@@ -252,13 +270,17 @@ def variant_fact_for_storage(storage_type: str | None, type_set: TypeSet) -> Var
         return None
     return _domain.VariantFact.from_types(members, type_set.members)
 
-def join_storage_type(left: str | None, right: str | None, type_set: TypeSet) -> str | None:
+
+def join_storage_type(
+    left: str | None, right: str | None, type_set: TypeSet
+) -> str | None:
     """合并两个存储类型并处理 bottom/top 情况。"""
     if left and right and normalize_storage_type(left) == normalize_storage_type(right):
         return normalize_storage_type(left)
     if type_set.is_bottom:
         return left or right
     return type_set.to_storage_type()
+
 
 def join_top_bounds(left: TypeKey | None, right: TypeKey | None) -> TypeKey | None:
     """合并两个兼容的类型上界。"""
@@ -268,7 +290,10 @@ def join_top_bounds(left: TypeKey | None, right: TypeKey | None) -> TypeKey | No
         return None
     return None
 
-def top_bound_from_joined_values(left: AbstractValue, right: AbstractValue) -> TypeKey | None:
+
+def top_bound_from_joined_values(
+    left: AbstractValue, right: AbstractValue
+) -> TypeKey | None:
     """从两个已合并值推导共同类型上界。"""
     bound = join_top_bounds(left.type_set.top_bound, right.type_set.top_bound)
     if bound is not None:
@@ -279,6 +304,7 @@ def top_bound_from_joined_values(left: AbstractValue, right: AbstractValue) -> T
         return left_storage
     return None
 
+
 def top_bound_from_storage_type(storage_type: str | None) -> TypeKey | None:
     """从存储类型文本解析类型上界。"""
     if storage_type in {None, "unknown", "never"}:
@@ -288,10 +314,12 @@ def top_bound_from_storage_type(storage_type: str | None) -> TypeKey | None:
     except ValueError:
         return None
 
+
 def join_origins(left: AbstractValue, right: AbstractValue) -> str:
     """合并两个值的来源标签。"""
     origins = tuple(dict.fromkeys((*left.origins, *right.origins)))
     return ", ".join(origin.label() for origin in origins) if origins else "join"
+
 
 def origin_tuple(origin: str | Origin | None) -> tuple[Origin, ...]:
     """将来源输入规范化为不可变元组。"""

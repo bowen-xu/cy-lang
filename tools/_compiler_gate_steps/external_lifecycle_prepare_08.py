@@ -8,7 +8,6 @@ from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_functio
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
 
     def fill_tuple_dict_list_ir_checks(

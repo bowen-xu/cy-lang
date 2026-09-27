@@ -99,7 +99,9 @@ class _TypeFlowIncrementalSessionPart03:
             self._stable_set_signature(value.param_ref_targets),
             self._stable_set_signature(value.callable_ids),
             value.lazy_iterator_effects,
-            value.const_value if _hashable(value.const_value) else repr(value.const_value),
+            value.const_value
+            if _hashable(value.const_value)
+            else repr(value.const_value),
             value.variant,
             value.certainty,
         )

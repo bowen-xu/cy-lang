@@ -51,7 +51,9 @@ class SummaryWrites:
             result = result.join(read_value, max_members=self.max_variant_members)
         if result.type_set.is_bottom:
             return None
-        if not self._type_set_assignable_to(result.type_set, value.type_set.to_storage_type()):
+        if not self._type_set_assignable_to(
+            result.type_set, value.type_set.to_storage_type()
+        ):
             return None
         return result.with_type_set(result.type_set, origin="summary param ref read")
 
@@ -89,7 +91,10 @@ class SummaryWrites:
     ) -> dict[str, BindingFact]:
         writes: dict[str, BindingFact] = {}
         for name, binding in result_env.bindings.items():
-            if binding.scope != "captured" and name not in result_env.nonlocal_declarations:
+            if (
+                binding.scope != "captured"
+                and name not in result_env.nonlocal_declarations
+            ):
                 continue
             if base_env.bindings.get(name) != binding:
                 writes[name] = binding
@@ -103,7 +108,11 @@ class SummaryWrites:
         include_maybe: bool = False,
     ) -> dict[tuple[int, str], AbstractValue]:
         writes: dict[tuple[int, str], AbstractValue] = {}
-        field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
+        field_facts = (
+            result_env.possible_field_facts()
+            if include_maybe
+            else result_env.field_facts
+        )
         for (object_id, field_name), value in field_facts.items():
             index = self._summary_param_index_for_object_id(key, object_id)
             if index is None:
@@ -119,7 +128,11 @@ class SummaryWrites:
         include_maybe: bool = False,
     ) -> dict[tuple[int, str], AbstractValue]:
         writes: dict[tuple[int, str], AbstractValue] = {}
-        field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
+        field_facts = (
+            result_env.possible_field_facts()
+            if include_maybe
+            else result_env.field_facts
+        )
         for (object_id, field_name), value in field_facts.items():
             index = self._summary_param_contained_index_for_object_id(key, object_id)
             if index is None:
@@ -175,9 +188,14 @@ class SummaryWrites:
             if include_maybe
             else result_env.param_field_index_write_facts
         )
-        definite_facts = result_env.param_field_index_write_facts if include_maybe else {}
+        definite_facts = (
+            result_env.param_field_index_write_facts if include_maybe else {}
+        )
         for (param_name, field_path, index_value), value in facts.items():
-            if include_maybe and (param_name, field_path, index_value) in definite_facts:
+            if (
+                include_maybe
+                and (param_name, field_path, index_value) in definite_facts
+            ):
                 continue
             param_index = param_indices.get(param_name)
             if param_index is None:
@@ -204,9 +222,14 @@ class SummaryWrites:
             if include_maybe
             else result_env.param_index_field_write_facts
         )
-        definite_facts = result_env.param_index_field_write_facts if include_maybe else {}
+        definite_facts = (
+            result_env.param_index_field_write_facts if include_maybe else {}
+        )
         for (param_name, index_value, field_path), value in facts.items():
-            if include_maybe and (param_name, index_value, field_path) in definite_facts:
+            if (
+                include_maybe
+                and (param_name, index_value, field_path) in definite_facts
+            ):
                 continue
             param_index = param_indices.get(param_name)
             if param_index is None:
@@ -227,17 +250,27 @@ class SummaryWrites:
         *,
         include_maybe: bool = False,
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
-        writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue] = {}
+        writes: dict[
+            tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+        ] = {}
         facts = (
             result_env.possible_param_field_index_field_write_facts()
             if include_maybe
             else result_env.param_field_index_field_write_facts
         )
-        definite_facts = result_env.param_field_index_field_write_facts if include_maybe else {}
-        for (param_name, container_path, index_value, field_path), value in facts.items():
+        definite_facts = (
+            result_env.param_field_index_field_write_facts if include_maybe else {}
+        )
+        for (
+            param_name,
+            container_path,
+            index_value,
+            field_path,
+        ), value in facts.items():
             if (
                 include_maybe
-                and (param_name, container_path, index_value, field_path) in definite_facts
+                and (param_name, container_path, index_value, field_path)
+                in definite_facts
             ):
                 continue
             param_index = param_indices.get(param_name)
@@ -292,7 +325,8 @@ class SummaryWrites:
         frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]],
     ]:
         paths = (
-            result_env.maybe_deleted_param_child_paths - result_env.deleted_param_child_paths
+            result_env.maybe_deleted_param_child_paths
+            - result_env.deleted_param_child_paths
             if include_maybe
             else result_env.deleted_param_child_paths
         )
@@ -300,7 +334,9 @@ class SummaryWrites:
         index_deletes: set[tuple[int, object]] = set()
         field_index_deletes: set[tuple[int, tuple[str, ...], object]] = set()
         index_field_deletes: set[tuple[int, object, tuple[str, ...]]] = set()
-        field_index_field_deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
+        field_index_field_deletes: set[
+            tuple[int, tuple[str, ...], object, tuple[str, ...]]
+        ] = set()
         for path in paths:
             if len(path) < 2:
                 continue
@@ -346,7 +382,11 @@ class SummaryWrites:
         )
         if not pending:
             return writes
-        field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
+        field_facts = (
+            result_env.possible_field_facts()
+            if include_maybe
+            else result_env.field_facts
+        )
         visited: set[str] = set()
         while pending:
             object_id = pending.pop()
@@ -357,7 +397,9 @@ class SummaryWrites:
                 if field_object_id != object_id:
                     continue
                 writes[(object_id, field_name)] = value
-                for child_object_id in sorted(value.object_ids | value.contained_object_ids):
+                for child_object_id in sorted(
+                    value.object_ids | value.contained_object_ids
+                ):
                     if child_object_id not in visited:
                         pending.append(child_object_id)
         return writes
@@ -381,7 +423,9 @@ class SummaryWrites:
                 pending.append(child)
         return tuple(dict.fromkeys(object_ids))
 
-    def _summary_param_index_for_object_id(self, key: FunctionKey, object_id: str) -> int | None:
+    def _summary_param_index_for_object_id(
+        self, key: FunctionKey, object_id: str
+    ) -> int | None:
         for index in range(len(key.arg_storage_types)):
             if object_id == _summary_param_object_id(key, index):
                 return index

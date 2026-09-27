@@ -21,7 +21,6 @@ from tools.compiler_gate_probe_contract import (
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.normal_dict_variant_list_ir, state.normal_dict_variant_list_scope_ir = (
@@ -135,7 +134,7 @@ def run(state: Any) -> Any:
         )
         state.unwind_dict_variant_list_parameter_ir_checks[
             "consume_has_cleanup_landing"
-        ] = ("function_cleanup_landing" in state.unwind_dict_variant_list_consume_ir)
+        ] = "function_cleanup_landing" in state.unwind_dict_variant_list_consume_ir
         state.unwind_dict_variant_list_parameter_ir_checks["consume_has_resume"] = (
             "resume {i8*, i32}" in state.unwind_dict_variant_list_consume_ir
         )

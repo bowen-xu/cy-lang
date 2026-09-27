@@ -12,6 +12,7 @@ from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
 
 __all__: list[str] = []
 
+
 def _guard_check_evidence(summary: dict[str, Any] | None) -> dict[str, Any]:
     checks = (summary or {}).get("checks")
     failing_checks = (
@@ -151,27 +152,27 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
     ):
         return "array_ref_storage"
     if (
-        check_name.startswith(("variant_", "union_", "function_variant_", "function_union_"))
+        check_name.startswith(
+            ("variant_", "union_", "function_variant_", "function_union_")
+        )
         or "_variant_" in check_name
         or "_union_" in check_name
     ):
         return "variant_union_storage"
-    if (
-        check_name.startswith(
-            (
-                "type_object_",
-                "vref_dynamic_",
-                "variant_method_",
-                "dynamic_dispatch_",
-                "vref_clean_wrapper_",
-                "vref_extract_",
-                "vref_callable_",
-                "vref_dispatch_",
-                "runtime_vref_",
-                "method_dispatch_",
-                "vref_method_",
-                "vref_wrapper_",
-            )
+    if check_name.startswith(
+        (
+            "type_object_",
+            "vref_dynamic_",
+            "variant_method_",
+            "dynamic_dispatch_",
+            "vref_clean_wrapper_",
+            "vref_extract_",
+            "vref_callable_",
+            "vref_dispatch_",
+            "runtime_vref_",
+            "method_dispatch_",
+            "vref_method_",
+            "vref_wrapper_",
         )
     ):
         return "dynamic_dispatch"
@@ -191,33 +192,29 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
         )
     ):
         return "value_boundaries"
-    if (
-        check_name.startswith(
-            (
-                "codegen_",
-                "mir_",
-                "container_",
-                "tuple_",
-                "iterator_",
-                "exception_",
-                "legacy_",
-                "callable_",
-                "runtime_callable_",
-                "call_param_",
-                "call_site_",
-                "function_param_",
-                "generic_llvm_type_",
-                "local_var_",
-                "plain_dict_view_",
-                "projected_",
-                "dict_items_",
-            )
+    if check_name.startswith(
+        (
+            "codegen_",
+            "mir_",
+            "container_",
+            "tuple_",
+            "iterator_",
+            "exception_",
+            "legacy_",
+            "callable_",
+            "runtime_callable_",
+            "call_param_",
+            "call_site_",
+            "function_param_",
+            "generic_llvm_type_",
+            "local_var_",
+            "plain_dict_view_",
+            "projected_",
+            "dict_items_",
         )
     ):
         return "lowering_codegen_helpers"
-    if (
-        check_name.startswith(("global_", "class_field_", "inherited_", "closure_"))
-    ):
+    if check_name.startswith(("global_", "class_field_", "inherited_", "closure_")):
         return "globals_fields_closures"
     return None
 
