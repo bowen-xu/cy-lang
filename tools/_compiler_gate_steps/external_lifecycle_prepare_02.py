@@ -6,7 +6,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.dependency_module_global_array_list_fini_source = textwrap.dedent(
         '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("array list fini ran")\n\n        items: array[list[Box], 1] = array[list[Box], 1]([[Box()]])\n        '

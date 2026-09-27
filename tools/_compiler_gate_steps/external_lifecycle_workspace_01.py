@@ -8,27 +8,18 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.tmp_path = Path(state.tmp)
     try:
-        state.normal_rc = state.run_executable(
-            state.tmp_path / "normal-run", state.normal_source
-        )
-        state.checks["normal_scope_exit_runs_external_nested_cleanup"] = (
-            state.normal_rc == 82
-        )
+        state.normal_rc = state.run_executable(state.tmp_path / "normal-run", state.normal_source)
+        state.checks["normal_scope_exit_runs_external_nested_cleanup"] = state.normal_rc == 82
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal executable failed: {type(exc).__name__}: {exc}"
         )
     try:
-        state.unwind_rc = state.run_executable(
-            state.tmp_path / "unwind-run", state.unwind_source
-        )
-        state.checks["unwind_scope_exit_runs_external_nested_cleanup"] = (
-            state.unwind_rc == 82
-        )
+        state.unwind_rc = state.run_executable(state.tmp_path / "unwind-run", state.unwind_source)
+        state.checks["unwind_scope_exit_runs_external_nested_cleanup"] = state.unwind_rc == 82
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind executable failed: {type(exc).__name__}: {exc}"
@@ -154,9 +145,9 @@ def run(state: Any) -> Any:
             state.tmp_path / "normal-dict-variant-list-param-run",
             state.normal_dict_variant_list_parameter_source,
         )
-        state.checks[
-            "normal_dict_variant_list_by_value_parameter_runs_external_cleanup"
-        ] = (state.normal_dict_variant_list_param_rc == 82)
+        state.checks["normal_dict_variant_list_by_value_parameter_runs_external_cleanup"] = (
+            state.normal_dict_variant_list_param_rc == 82
+        )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal dict-variant-list by-value parameter executable failed: {type(exc).__name__}: {exc}"
@@ -166,9 +157,9 @@ def run(state: Any) -> Any:
             state.tmp_path / "unwind-dict-variant-list-param-run",
             state.unwind_dict_variant_list_parameter_source,
         )
-        state.checks[
-            "unwind_dict_variant_list_by_value_parameter_runs_external_cleanup"
-        ] = (state.unwind_dict_variant_list_param_rc == 82)
+        state.checks["unwind_dict_variant_list_by_value_parameter_runs_external_cleanup"] = (
+            state.unwind_dict_variant_list_param_rc == 82
+        )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind dict-variant-list by-value parameter executable failed: {type(exc).__name__}: {exc}"
@@ -248,9 +239,9 @@ def run(state: Any) -> Any:
             state.tmp_path / "normal-tuple-dict-list-param-run",
             state.normal_tuple_dict_list_parameter_source,
         )
-        state.checks[
-            "normal_tuple_dict_list_by_value_parameter_runs_external_cleanup"
-        ] = (state.normal_tuple_dict_list_param_rc == 82)
+        state.checks["normal_tuple_dict_list_by_value_parameter_runs_external_cleanup"] = (
+            state.normal_tuple_dict_list_param_rc == 82
+        )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal tuple-dict-list by-value parameter executable failed: {type(exc).__name__}: {exc}"
@@ -260,9 +251,9 @@ def run(state: Any) -> Any:
             state.tmp_path / "unwind-tuple-dict-list-param-run",
             state.unwind_tuple_dict_list_parameter_source,
         )
-        state.checks[
-            "unwind_tuple_dict_list_by_value_parameter_runs_external_cleanup"
-        ] = (state.unwind_tuple_dict_list_param_rc == 82)
+        state.checks["unwind_tuple_dict_list_by_value_parameter_runs_external_cleanup"] = (
+            state.unwind_tuple_dict_list_param_rc == 82
+        )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind tuple-dict-list by-value parameter executable failed: {type(exc).__name__}: {exc}"
@@ -271,9 +262,7 @@ def run(state: Any) -> Any:
         state.normal_array_rc = state.run_executable(
             state.tmp_path / "normal-array-run", state.normal_array_source
         )
-        state.checks["normal_array_scope_exit_runs_external_cleanup"] = (
-            state.normal_array_rc == 82
-        )
+        state.checks["normal_array_scope_exit_runs_external_cleanup"] = state.normal_array_rc == 82
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal array executable failed: {type(exc).__name__}: {exc}"
@@ -282,9 +271,7 @@ def run(state: Any) -> Any:
         state.unwind_array_rc = state.run_executable(
             state.tmp_path / "unwind-array-run", state.unwind_array_source
         )
-        state.checks["unwind_array_scope_exit_runs_external_cleanup"] = (
-            state.unwind_array_rc == 82
-        )
+        state.checks["unwind_array_scope_exit_runs_external_cleanup"] = state.unwind_array_rc == 82
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind array executable failed: {type(exc).__name__}: {exc}"

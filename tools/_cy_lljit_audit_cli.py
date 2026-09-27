@@ -60,13 +60,10 @@ from tools._cy_lljit_surface_contract import (
 __all__: list[str] = []
 
 
-
 def main(
     argv: list[str] | None = None,
     *,
-    migration_status_builder: Callable[[Path], dict[str, Any]] = (
-        cy_lljit_migration_status_dict
-    ),
+    migration_status_builder: Callable[[Path], dict[str, Any]] = (cy_lljit_migration_status_dict),
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -128,7 +125,9 @@ def main(
     print(format_migration_summary(hits))
     if args.list_hits:
         for hit in hits:
-            print(f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.kind}: {hit.symbol}: {hit.text}")
+            print(
+                f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.kind}: {hit.symbol}: {hit.text}"
+            )
     if args.summary_json is not None:
         args.summary_json.write_text(
             json.dumps(migration_summary_dict(hits), indent=2, sort_keys=True),
@@ -172,7 +171,11 @@ def main(
             )
         if args.producer_ir_migration_plan_json is not None:
             args.producer_ir_migration_plan_json.write_text(
-                json.dumps(producer_ir_migration_plan_dict(producer_ir_uses, root=args.root), indent=2, sort_keys=True),
+                json.dumps(
+                    producer_ir_migration_plan_dict(producer_ir_uses, root=args.root),
+                    indent=2,
+                    sort_keys=True,
+                ),
                 encoding="utf-8",
             )
         if args.print_producer_ir_migration_plan:
@@ -183,61 +186,87 @@ def main(
                 )
             )
         if args.enforce_producer_ir_surface and not producer_ir_surface_allowed(producer_ir_uses):
-            print("Producer IR surface check failed: unexpected cyc.codegen.ir symbol or star import.")
+            print(
+                "Producer IR surface check failed: unexpected cyc.codegen.ir symbol or star import."
+            )
             return 1
-        if args.enforce_producer_ir_surface and not producer_ir_shim_import_boundary_allowed(producer_ir_imports):
+        if args.enforce_producer_ir_surface and not producer_ir_shim_import_boundary_allowed(
+            producer_ir_imports
+        ):
             print(
                 "Producer IR import boundary check failed: cyc.codegen.ir has active runtime imports; "
                 "use provider-backed helpers or source/audit metadata instead."
             )
             return 1
-        if args.enforce_producer_ir_surface and not producer_ir_shim_exports_allowed(producer_ir_exports):
-            print("Producer IR shim export check failed: cyc.codegen.ir __all__ does not match the allowlist.")
+        if args.enforce_producer_ir_surface and not producer_ir_shim_exports_allowed(
+            producer_ir_exports
+        ):
+            print(
+                "Producer IR shim export check failed: cyc.codegen.ir __all__ does not match the allowlist."
+            )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_shim_migration_targets_allowed(
             producer_ir_exports,
             producer_ir_targets,
         ):
-            print("Producer IR shim migration target check failed: every exported symbol must map to a C++ LLVM API target.")
+            print(
+                "Producer IR shim migration target check failed: every exported symbol must map to a C++ LLVM API target."
+            )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_shim_migration_groups_allowed(
             producer_ir_exports,
             producer_ir_groups,
         ):
-            print("Producer IR shim migration group check failed: every exported symbol must map to an allowed migration group.")
+            print(
+                "Producer IR shim migration group check failed: every exported symbol must map to an allowed migration group."
+            )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_factory_migration_targets_allowed(
             factory_methods,
             factory_targets,
         ):
-            print("Producer IR factory method target check failed: every factory helper must map to a C++ LLVM API target.")
+            print(
+                "Producer IR factory method target check failed: every factory helper must map to a C++ LLVM API target."
+            )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_factory_migration_groups_allowed(
             factory_methods,
             factory_groups,
         ):
-            print("Producer IR factory method group check failed: every factory helper must map to an allowed migration group.")
+            print(
+                "Producer IR factory method group check failed: every factory helper must map to an allowed migration group."
+            )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_provider_migration_targets_allowed(
             provider_methods,
             provider_targets,
         ):
-            print("Producer IR provider contract target check failed: every provider method must map to a C++ LLVM API target.")
+            print(
+                "Producer IR provider contract target check failed: every provider method must map to a C++ LLVM API target."
+            )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_provider_migration_groups_allowed(
             provider_methods,
             provider_groups,
         ):
-            print("Producer IR provider contract group check failed: every provider method must map to an allowed migration group.")
+            print(
+                "Producer IR provider contract group check failed: every provider method must map to an allowed migration group."
+            )
             return 1
-    if args.list_support_ir_hot_path or args.support_ir_hot_path_json is not None or args.enforce_no_support_ir_hot_path:
+    if (
+        args.list_support_ir_hot_path
+        or args.support_ir_hot_path_json is not None
+        or args.enforce_no_support_ir_hot_path
+    ):
         support_ir_hits = scan_support_ir_hot_path(args.root)
         if args.list_support_ir_hot_path:
             for hit in support_ir_hits:
                 print(f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.call}: {hit.text}")
         if args.support_ir_hot_path_json is not None:
             args.support_ir_hot_path_json.write_text(
-                json.dumps(support_ir_hot_path_summary_dict(support_ir_hits), indent=2, sort_keys=True),
+                json.dumps(
+                    support_ir_hot_path_summary_dict(support_ir_hits), indent=2, sort_keys=True
+                ),
                 encoding="utf-8",
             )
         if args.enforce_no_support_ir_hot_path and not support_ir_hot_path_allowed(support_ir_hits):
@@ -254,11 +283,17 @@ def main(
                 print(f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.name}: {hit.text}")
         if args.support_ir_cache_api_json is not None:
             args.support_ir_cache_api_json.write_text(
-                json.dumps(support_ir_cache_api_summary_dict(support_ir_api_hits), indent=2, sort_keys=True),
+                json.dumps(
+                    support_ir_cache_api_summary_dict(support_ir_api_hits), indent=2, sort_keys=True
+                ),
                 encoding="utf-8",
             )
-        if args.enforce_no_support_ir_cache_api and not support_ir_cache_api_definitions_allowed(support_ir_api_hits):
-            print("Support IR cache API check failed: non-test code defines removed support IR cache APIs.")
+        if args.enforce_no_support_ir_cache_api and not support_ir_cache_api_definitions_allowed(
+            support_ir_api_hits
+        ):
+            print(
+                "Support IR cache API check failed: non-test code defines removed support IR cache APIs."
+            )
             return 1
     if (
         args.list_support_ir_file_references
@@ -268,16 +303,30 @@ def main(
         support_ir_file_hits = scan_support_ir_file_references(args.root)
         if args.list_support_ir_file_references:
             for hit in support_ir_file_hits:
-                print(f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.function}: {hit.literal}: {hit.text}")
+                print(
+                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.function}: {hit.literal}: {hit.text}"
+                )
         if args.support_ir_file_reference_json is not None:
             args.support_ir_file_reference_json.write_text(
-                json.dumps(support_ir_file_reference_summary_dict(support_ir_file_hits), indent=2, sort_keys=True),
+                json.dumps(
+                    support_ir_file_reference_summary_dict(support_ir_file_hits),
+                    indent=2,
+                    sort_keys=True,
+                ),
                 encoding="utf-8",
             )
-        if args.enforce_no_support_ir_file_references and not support_ir_file_references_allowed(support_ir_file_hits):
-            print("Support IR file-reference check failed: non-test code directly references support/support.ll.")
+        if args.enforce_no_support_ir_file_references and not support_ir_file_references_allowed(
+            support_ir_file_hits
+        ):
+            print(
+                "Support IR file-reference check failed: non-test code directly references support/support.ll."
+            )
             return 1
-    if args.print_migration_status or args.migration_status_json is not None or args.enforce_complete:
+    if (
+        args.print_migration_status
+        or args.migration_status_json is not None
+        or args.enforce_complete
+    ):
         migration_status = migration_status_builder(args.root)
         if args.print_migration_status:
             print(json.dumps(migration_status, indent=2, sort_keys=True))

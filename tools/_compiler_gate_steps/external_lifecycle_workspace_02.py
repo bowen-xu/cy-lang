@@ -7,7 +7,6 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     try:
         state.normal_variant_list_rc = state.run_executable(
@@ -111,9 +110,7 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_container_fini_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_container_fini_runs_under_source_imports"
-        ] = (
+        state.checks["dependency_module_global_container_fini_runs_under_source_imports"] = (
             state.dep_container_fini_rc is not None and state.dep_container_fini_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
@@ -127,11 +124,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_container_rollback_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_container_rollback_runs_under_source_imports"
-        ] = (
-            state.dep_container_rollback_rc is not None
-            and state.dep_container_rollback_rc != 0
+        state.checks["dependency_module_global_container_rollback_runs_under_source_imports"] = (
+            state.dep_container_rollback_rc is not None and state.dep_container_rollback_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -144,9 +138,7 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_dict_list_fini_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_dict_list_fini_runs_under_source_imports"
-        ] = (
+        state.checks["dependency_module_global_dict_list_fini_runs_under_source_imports"] = (
             state.dep_dict_list_fini_rc is not None and state.dep_dict_list_fini_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
@@ -160,11 +152,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_dict_list_rollback_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_dict_list_rollback_runs_under_source_imports"
-        ] = (
-            state.dep_dict_list_rollback_rc is not None
-            and state.dep_dict_list_rollback_rc != 0
+        state.checks["dependency_module_global_dict_list_rollback_runs_under_source_imports"] = (
+            state.dep_dict_list_rollback_rc is not None and state.dep_dict_list_rollback_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -177,11 +166,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_variant_list_fini_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_variant_list_fini_runs_under_source_imports"
-        ] = (
-            state.dep_variant_list_fini_rc is not None
-            and state.dep_variant_list_fini_rc != 0
+        state.checks["dependency_module_global_variant_list_fini_runs_under_source_imports"] = (
+            state.dep_variant_list_fini_rc is not None and state.dep_variant_list_fini_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -194,9 +180,7 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_variant_list_rollback_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_variant_list_rollback_runs_under_source_imports"
-        ] = (
+        state.checks["dependency_module_global_variant_list_rollback_runs_under_source_imports"] = (
             state.dep_variant_list_rollback_rc is not None
             and state.dep_variant_list_rollback_rc != 0
         )
@@ -211,11 +195,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_array_list_fini_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_array_list_fini_runs_under_source_imports"
-        ] = (
-            state.dep_array_list_fini_rc is not None
-            and state.dep_array_list_fini_rc != 0
+        state.checks["dependency_module_global_array_list_fini_runs_under_source_imports"] = (
+            state.dep_array_list_fini_rc is not None and state.dep_array_list_fini_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -228,11 +209,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_array_list_rollback_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_array_list_rollback_runs_under_source_imports"
-        ] = (
-            state.dep_array_list_rollback_rc is not None
-            and state.dep_array_list_rollback_rc != 0
+        state.checks["dependency_module_global_array_list_rollback_runs_under_source_imports"] = (
+            state.dep_array_list_rollback_rc is not None and state.dep_array_list_rollback_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -245,9 +223,7 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_tuple_set_fini_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_tuple_set_fini_runs_under_source_imports"
-        ] = (
+        state.checks["dependency_module_global_tuple_set_fini_runs_under_source_imports"] = (
             state.dep_tuple_set_fini_rc is not None and state.dep_tuple_set_fini_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
@@ -261,11 +237,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_tuple_set_rollback_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_tuple_set_rollback_runs_under_source_imports"
-        ] = (
-            state.dep_tuple_set_rollback_rc is not None
-            and state.dep_tuple_set_rollback_rc != 0
+        state.checks["dependency_module_global_tuple_set_rollback_runs_under_source_imports"] = (
+            state.dep_tuple_set_rollback_rc is not None and state.dep_tuple_set_rollback_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -278,11 +251,8 @@ def run(state: Any) -> Any:
             dependency=state.dependency_module_global_tuple_dict_list_fini_source,
             allow_stderr=True,
         )
-        state.checks[
-            "dependency_module_global_tuple_dict_list_fini_runs_under_source_imports"
-        ] = (
-            state.dep_tuple_dict_list_fini_rc is not None
-            and state.dep_tuple_dict_list_fini_rc != 0
+        state.checks["dependency_module_global_tuple_dict_list_fini_runs_under_source_imports"] = (
+            state.dep_tuple_dict_list_fini_rc is not None and state.dep_tuple_dict_list_fini_rc != 0
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(

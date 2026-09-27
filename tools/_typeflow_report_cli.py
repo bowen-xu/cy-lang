@@ -33,9 +33,12 @@ __all__: list[str] = []
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("paths", nargs="*", help="Cy source files or directories to load through semantic HIR")
+    parser.add_argument(
+        "paths", nargs="*", help="Cy source files or directories to load through semantic HIR"
+    )
     parser.add_argument(
         "--paths-from",
         action="append",
@@ -62,8 +65,17 @@ def main(argv: list[str] | None = None) -> int:
             "lowering-readiness gates, not for complete corpus enumeration."
         ),
     )
-    parser.add_argument("--offset", type=int, default=0, help="Skip the first N expanded Cy source paths before applying --limit.")
-    parser.add_argument("--limit", type=int, help="Only analyze the first N expanded Cy source paths after --offset.")
+    parser.add_argument(
+        "--offset",
+        type=int,
+        default=0,
+        help="Skip the first N expanded Cy source paths before applying --limit.",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        help="Only analyze the first N expanded Cy source paths after --offset.",
+    )
     parser.add_argument(
         "--per-file-timeout",
         type=float,
@@ -94,7 +106,9 @@ def main(argv: list[str] | None = None) -> int:
             "By default, report mode preserves the historical last-return selection."
         ),
     )
-    parser.add_argument("--strict", action="store_true", help="Abort on the first TypeFlow report failure.")
+    parser.add_argument(
+        "--strict", action="store_true", help="Abort on the first TypeFlow report failure."
+    )
     parser.add_argument("--json", action="store_true", help="Emit a machine-readable JSON report.")
     parser.add_argument(
         "--summary-only",
@@ -116,8 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         "--fail-on-annotation-suggestion",
         action="store_true",
         help=(
-            "Exit non-zero if --suggest-annotations finds any non-unchanged "
-            "annotation suggestion."
+            "Exit non-zero if --suggest-annotations finds any non-unchanged annotation suggestion."
         ),
     )
     parser.add_argument(
@@ -153,10 +166,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Include TypeFlow lowering-readiness issues in JSON output and summary aggregation.",
     )
-    parser.add_argument("--fail-on-typeflow-diagnostic", action="store_true", help="Exit non-zero if TypeFlow emits any diagnostic.")
-    parser.add_argument("--fail-on-lowering-issue", action="store_true", help="Exit non-zero if TypeFlow reports any lowering-readiness issue.")
-    parser.add_argument("--fail-on-bug", action="store_true", help="Exit non-zero if any comparison is classified as bug.")
-    parser.add_argument("--fail-on-failure", action="store_true", help="Exit non-zero if any function report fails.")
+    parser.add_argument(
+        "--fail-on-typeflow-diagnostic",
+        action="store_true",
+        help="Exit non-zero if TypeFlow emits any diagnostic.",
+    )
+    parser.add_argument(
+        "--fail-on-lowering-issue",
+        action="store_true",
+        help="Exit non-zero if TypeFlow reports any lowering-readiness issue.",
+    )
+    parser.add_argument(
+        "--fail-on-bug",
+        action="store_true",
+        help="Exit non-zero if any comparison is classified as bug.",
+    )
+    parser.add_argument(
+        "--fail-on-failure", action="store_true", help="Exit non-zero if any function report fails."
+    )
     parser.add_argument(
         "--allow-load-failure",
         action="append",
@@ -191,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit is not None:
         if args.limit < 0:
             parser.error("--limit must be non-negative")
-        paths = paths[:args.limit]
+        paths = paths[: args.limit]
     if not paths:
         parser.error("at least one Cy source path, directory, or --paths-from entry is required")
 
@@ -219,7 +246,8 @@ def main(argv: list[str] | None = None) -> int:
                 timeout=args.per_file_timeout,
                 include_annotation_suggestions=args.suggest_annotations,
                 include_enforcement=args.enforce_annotations,
-                include_diagnostics=args.include_typeflow_diagnostics or args.fail_on_typeflow_diagnostic,
+                include_diagnostics=args.include_typeflow_diagnostics
+                or args.fail_on_typeflow_diagnostic,
                 include_lowering_issues=args.include_lowering_issues or args.fail_on_lowering_issue,
                 validate_annotation_apply=args.validate_annotation_apply,
             )
@@ -228,15 +256,26 @@ def main(argv: list[str] | None = None) -> int:
                 raise
             report_json = failure_to_jsonable(abs_path, exc)
         counts = report_json["counts"]
-        report_json["failure_allowed"] = failure_is_allowed_load_failure(report_json, allowed_load_failure_paths)
+        report_json["failure_allowed"] = failure_is_allowed_load_failure(
+            report_json, allowed_load_failure_paths
+        )
         saw_bug = saw_bug or counts[DifferentialCategory.BUG.value] > 0
-        saw_failure = saw_failure or (report_json["failure_count"] > 0 and not report_json["failure_allowed"])
-        saw_annotation_suggestion = saw_annotation_suggestion or _has_non_unchanged_annotation_suggestion(report_json)
-        saw_enforcement_violation = saw_enforcement_violation or _has_enforcement_violation(report_json)
+        saw_failure = saw_failure or (
+            report_json["failure_count"] > 0 and not report_json["failure_allowed"]
+        )
+        saw_annotation_suggestion = (
+            saw_annotation_suggestion or _has_non_unchanged_annotation_suggestion(report_json)
+        )
+        saw_enforcement_violation = saw_enforcement_violation or _has_enforcement_violation(
+            report_json
+        )
         saw_diagnostic = saw_diagnostic or int(report_json.get("diagnostic_count", 0)) > 0
-        saw_lowering_issue = saw_lowering_issue or int(report_json.get("lowering_issue_count", 0)) > 0
+        saw_lowering_issue = (
+            saw_lowering_issue or int(report_json.get("lowering_issue_count", 0)) > 0
+        )
         saw_annotation_apply_validation_failure = (
-            saw_annotation_apply_validation_failure or _has_annotation_apply_validation_failure(report_json)
+            saw_annotation_apply_validation_failure
+            or _has_annotation_apply_validation_failure(report_json)
         )
         if summary_report is not None:
             _add_to_summary_report(summary_report, report_json)

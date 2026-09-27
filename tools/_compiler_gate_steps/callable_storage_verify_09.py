@@ -5,7 +5,6 @@ from typing import Any
 __all__: list[str] = []
 
 
-
 def run(state: Any) -> Any:
     state.checks.update(
         {
@@ -30,18 +29,13 @@ def run(state: Any) -> Any:
                 "elem_tuple_elem_tuple_elem_callable_abis"
             )
             == (("clean",),)
-            and state.set_fields.get("elem_tuple_elem_tuple_elem_callable_abis")
-            == (("clean",),)
-            and (
-                state.ref_fields.get("ref_inner_tuple_elem_callable_abis") == ("clean",)
-            ),
+            and state.set_fields.get("elem_tuple_elem_tuple_elem_callable_abis") == (("clean",),)
+            and (state.ref_fields.get("ref_inner_tuple_elem_callable_abis") == ("clean",)),
             "tuple_ref_inner_metadata_binding_preserves_recursive_abi": getattr(
                 state.tuple_ref_bound_value, "tuple_elem_ref_inner_callable_abis", None
             )
             == ("clean", None),
-            "variant_model_retains_clean_children": state.representative_shapes.get(
-                "variant"
-            )
+            "variant_model_retains_clean_children": state.representative_shapes.get("variant")
             == "variant(tuple(callable(clean)), list(callable(clean)))",
             "array_layout_consumes_recursive_element_abi": state.representative_shapes.get(
                 "array_callable"
@@ -68,10 +62,7 @@ def run(state: Any) -> Any:
             and "and not source_variable.is_address_value" in state.emit_store_source
             and "and not self._store_is_pointer_value(source, destination)"
             in state.emit_store_source
-            and (
-                "return self._retain_array_for_value_boundary("
-                in state.emit_store_source
-            ),
+            and ("return self._retain_array_for_value_boundary(" in state.emit_store_source),
             "array_ref_deref_iterator_uses_ref_inner_storage_abi": (
                 'self._expr_is_clean_ref_callable_storage_deref(expr, "array")'
                 in state.clean_array_value_source
@@ -93,10 +84,7 @@ def run(state: Any) -> Any:
             and "iterator_var" in state.array_iter_lowering_source
             and "array_var" in state.array_iter_lowering_source
             and "array_type" in state.array_iter_lowering_source
-            and (
-                "source.ref_inner_callable_storage_abi"
-                in state.array_iter_source_metadata_source
-            )
+            and ("source.ref_inner_callable_storage_abi" in state.array_iter_source_metadata_source)
             and (
                 "isinstance(source_type, (HirRefType, HirCrefType))"
                 in state.array_iter_source_metadata_source
@@ -145,9 +133,7 @@ def run(state: Any) -> Any:
                 "self._callable_storage_abi_for_clean_signature("
                 in state.method_source(state.mir_variables_source, "_lower_var_decl")
             )
-            and "storage_type" in state.method_source(
-                state.mir_variables_source, "_lower_var_decl"
-            )
+            and "storage_type" in state.method_source(state.mir_variables_source, "_lower_var_decl")
             and "self._apply_projected_callable_storage_metadata("
             in state.method_source(state.mir_variables_source, "_lower_var_decl")
             and (
@@ -160,17 +146,14 @@ def run(state: Any) -> Any:
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
             and (
                 "return self._llvm_type_for_callable_storage_abi("
-                in state.method_source(
-                    state.codegen_types_source, "_llvm_type_for_mir_var"
-                )
+                in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
             ),
             "ref_array_initializer_uses_recursive_clean_context": (
                 "self._type_can_use_clean_callable_storage_context(decl_type)"
                 in state.method_source(state.mir_variables_source, "_lower_var_decl")
             )
             and "allow_clean_elem =" in state.mir_lifetimes_source
-            and "self._type_can_use_clean_callable_storage_context("
-            in state.mir_lifetimes_source
+            and "self._type_can_use_clean_callable_storage_context(" in state.mir_lifetimes_source
             and "target_type.inner" in state.mir_lifetimes_source
             and ("allow_clean_callable=allow_clean_elem" in state.mir_lifetimes_source),
             "new_array_result_marks_ref_inner_recursive_storage": "self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)"
@@ -215,15 +198,11 @@ def run(state: Any) -> Any:
             "vref_dynamic_ref_return_marks_ref_inner_storage_abi": (
                 "self._mark_ref_inner_clean_callable_storage_abi(result, result_type)"
             )
-            in state.method_source(
-                state.mir_attr_vref_source, "_lower_vref_method_call"
-            ),
+            in state.method_source(state.mir_attr_vref_source, "_lower_vref_method_call"),
             "vref_dynamic_cref_return_marks_ref_inner_storage_abi": (
                 "self._mark_ref_inner_clean_callable_storage_abi(result, result_type)"
             )
-            in state.method_source(
-                state.mir_attr_vref_source, "_lower_vref_method_call"
-            )
+            in state.method_source(state.mir_attr_vref_source, "_lower_vref_method_call")
             and "isinstance(ref_type, (HirRefType, HirCrefType))"
             in state.method_source(
                 state.mir_expr_utils_source,
@@ -275,8 +254,7 @@ def run(state: Any) -> Any:
                 "list(callable(clean))",
             )
             in state.callable_thunk_return_layout_member_abis
-            and "tuple(callable(clean))"
-            in state.callable_thunk_return_member_value_abis,
+            and "tuple(callable(clean))" in state.callable_thunk_return_member_value_abis,
             "callable_union_extract_consumes_member_recursive_abi": "tuple(callable(clean))"
             in state.union_extract_abis,
             "union_variant_constructor_matches_recursive_storage": state.union_constructor_match_ok,
