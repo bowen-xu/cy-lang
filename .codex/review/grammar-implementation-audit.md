@@ -292,6 +292,7 @@ errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型�
 2026-09-27 deferred 收口补充：TypeFlow 20 个高密度编号分片完成 100 字符行宽格式化；5 个 fixture 分片按真实职责重命名为 `fixture_state`、`fixture_nodes`、`fixture_effects`、`fixture_writes`、`fixture_runner`，跨分片改用公开别名 contract，旧编号生产引用为 0。compileall、Ruff 和 TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、4,072 findings。剩余 engine 编号私有边界、Any/类型债务、tools 宽异常及最终全量 gate 仍未完成。
 2026-09-27 tools deferred 收口补充：gate schema、callable/external lifecycle、LLJIT/typeflow report 的 13 个高密度模块完成 100 字符行宽格式化；compileall、Ruff、优化 gate 2 passed / 46 subtests 和完整 LLJIT backend audit 60 passed / 2 subtests 通过。全仓手写 coding-standard 快照更新为 864 模块、4,015 findings；tools 宽异常、动态边界、类型债务及最终全量 gate 仍未完成。
 2026-09-28 TypeFlow control family 收口补充：7 个 `_engine_control_part_*` 分片已按 CFG、statement transfer、expected expression/index-call/method/predicate/pattern 职责重命名，`TypeFlowEngine` 改为公开职责类组合，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、3,895 findings。开放式 mixin self 的 BasedPyright 354 errors / 1,061 warnings、其余 engine 私有分片与最终全量 gate 仍未完成。
+2026-09-28 TypeFlow core family 收口补充：2 个 core 编号分片已按 initialization 与 analysis orchestration 职责重命名，`TypeFlowEngine` 保持原 MRO 与公开入口。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、3,868 findings。engine 剩余私有 family、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
 
 ### 5.2 验证限制
 

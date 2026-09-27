@@ -109,7 +109,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`3,895` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`3,868` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -412,6 +412,10 @@ transfer、expected expression/index-call/method/predicate/pattern 职责重命�
 继承公开职责类，旧编号生产引用为 0。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests
 通过；全仓快照由 4,015 降至 3,895。开放式 mixin `self` 的 BasedPyright 354 errors / 1,061 warnings
 仍是后续 session/host contract 待办，未用 suppression 掩盖。
+
+同日 TypeFlow core family 批次：将 2 个 core 编号分片按 initialization 与 analysis orchestration
+职责重命名，`TypeFlowEngine` 继续保持原 MRO 与公开入口。compileall、Ruff、TypeFlow 2,129 passed /
+383 subtests 通过；全仓快照由 3,895 降至 3,868。其余 engine family 私有导入及开放式 mixin 类型债务仍未完成。
 
 ## 8. 非目标与风险控制
 
