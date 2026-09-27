@@ -344,6 +344,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow Cy bridge 规范批次 | 为 Cy/TypeFlow bridge 的错误类型、返回门禁结果、bootstrap 决策及状态属性补齐中文 docstring；补全异常构造器返回类型并移除空 `pass` | 仅改善公共 contract 的文档与签名，不改变 gate 模式、bootstrap 写回、异常匹配或 TypeFlow 结果语义 | compileall；目标 Ruff；`tests/unit/test_typeflow_cy_bridge.py`：39 passed；全仓 coding-standard findings 5,562 → 5,542 | 待提交 |
 | 2026-09-27 | PRE-002 tools schema runtime 类型批次 | 将 gate summary 的 `Any` 边界收窄为 `object`，用 `TypeGuard[int | float]` 表达正浮点校验，并补齐 `GateCommandResult` 与命令构造函数文档 | 仅收窄 JSON schema 校验输入，不改变摘要字段、失败关闭规则或命令行参数 | compileall；目标 Ruff；BasedPyright：0 errors / 64 warnings；命令构造测试 2 passed；全仓 coding-standard findings 5,542 → 5,533 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow function summary 规范批次 | 为 `EffectSet`、函数/模块定义、summary key/status/summary 等公共模型补齐中文 docstring，并将返回字段写入从 `Any` 收窄为 `object` | 只改善 TypeFlow summary contract 的文档与静态边界，不改变函数 key、effect join 或 summary 生命周期 | compileall；目标 Ruff；TypeFlow model/adapter 精准测试 5 passed；全仓 coding-standard findings 5,533 → 5,503 | 待提交 |
+| 2026-09-27 | PRE-002 TypeFlow type identity 规范批次 | 为 `TypeKind`、`TypeKey` 工厂、解析/成员转换函数和 `TypeAliasResolver` 公共方法补齐中文 docstring，并统一格式 | 只改善类型身份 contract 的文档和可读性，不改变 alias 循环检测、variant 展开、storage type 或类型字符串解析语义 | compileall；目标 Ruff；TypeKey/alias 精准测试 21 passed；全仓 coding-standard findings 5,503 → 5,478 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

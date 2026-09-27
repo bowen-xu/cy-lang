@@ -19,6 +19,8 @@ __all__: list[str] = [
 
 
 class TypeKind(str, Enum):
+    """Enumerate normalized TypeFlow storage and semantic type categories."""
+
     PRIMITIVE = "primitive"
     CLASS = "class"
     VARIANT = "variant"
@@ -43,21 +45,23 @@ class TypeKind(str, Enum):
     NEVER = "never"
 
 
-_PRIMITIVE_NAMES = frozenset({
-    "int8",
-    "int16",
-    "int32",
-    "int64",
-    "uint8",
-    "uint16",
-    "uint32",
-    "uint64",
-    "float32",
-    "float64",
-    "bool",
-    "str",
-    "NoneType",
-})
+_PRIMITIVE_NAMES = frozenset(
+    {
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "float32",
+        "float64",
+        "bool",
+        "str",
+        "NoneType",
+    }
+)
 
 
 @total_ordering
@@ -77,27 +81,44 @@ class TypeKey:
 
     @classmethod
     def primitive(cls, name: str) -> TypeKey:
+        """Create a canonical primitive type identity."""
+
         name = _canonical_type_name(name)
         return cls(TypeKind.PRIMITIVE, name=name)
 
     @classmethod
     def class_type(cls, name: str, *, module: str | None = None) -> TypeKey:
+        """Create a class type identity with an optional module qualifier."""
+
         return cls(TypeKind.CLASS, name=name.strip(), module=module)
 
     @classmethod
     def variant(cls, members: Iterable[TypeKey | str]) -> TypeKey:
-        return cls(TypeKind.VARIANT, args=tuple(_dedupe_in_order(_flatten_variant_members(members))))
+        """Create a deduplicated variant type identity."""
+
+        return cls(
+            TypeKind.VARIANT, args=tuple(_dedupe_in_order(_flatten_variant_members(members)))
+        )
 
     @classmethod
     def union_constraint(cls, members: Iterable[TypeKey | str]) -> TypeKey:
-        return cls(TypeKind.UNION_CONSTRAINT, args=tuple(_dedupe_in_order(_flatten_variant_members(members))))
+        """Create a deduplicated union-constraint type identity."""
+
+        return cls(
+            TypeKind.UNION_CONSTRAINT,
+            args=tuple(_dedupe_in_order(_flatten_variant_members(members))),
+        )
 
     @classmethod
     def unknown(cls) -> TypeKey:
+        """Create the top/unknown type identity."""
+
         return cls(TypeKind.UNKNOWN, name="unknown")
 
     @classmethod
     def never(cls) -> TypeKey:
+        """Create the unreachable/never type identity."""
+
         return cls(TypeKind.NEVER, name="never")
 
     def __str__(self) -> str:
@@ -109,7 +130,17 @@ class TypeKey:
             return " | ".join(str(arg) for arg in self.args)
         if self.kind == TypeKind.UREF:
             return f"uref[{self.args[0]}]" if self.args else "uref"
-        if self.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ITER, TypeKind.DICT_KEYS, TypeKind.DICT_VALUES}:
+        if self.kind in {
+            TypeKind.REF,
+            TypeKind.CREF,
+            TypeKind.VREF,
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.SET,
+            TypeKind.ITER,
+            TypeKind.DICT_KEYS,
+            TypeKind.DICT_VALUES,
+        }:
             return f"{self.kind.value}[{self.args[0]}]"
         if self.kind == TypeKind.ARRAY:
             return f"array[{self.args[0]}, {self.name}]" if self.name else f"array[{self.args[0]}]"
@@ -134,6 +165,8 @@ class TypeKey:
 
 
 def parse_type(value: TypeKey | str) -> TypeKey:
+    """Parse a textual TypeFlow type into its normalized identity."""
+
     if isinstance(value, TypeKey):
         return value
     text = value.strip()
@@ -151,16 +184,18 @@ def parse_type(value: TypeKey | str) -> TypeKey:
     if len(union_parts) > 1:
         return TypeKey.union_constraint(union_parts)
     if text.startswith("variant[") and text.endswith("]"):
-        return TypeKey.variant(_parse_type_list(text[len("variant["):-1]))
+        return TypeKey.variant(_parse_type_list(text[len("variant[") : -1]))
     if text.startswith("optional[") and text.endswith("]"):
-        members = _parse_type_list(text[len("optional["):-1])
+        members = _parse_type_list(text[len("optional[") : -1])
         if not members:
             raise ValueError(f"optional type expects at least 1 argument: {text}")
         return TypeKey.variant((*members, "NoneType"))
     if text.startswith("callable[") and text.endswith("]"):
-        args = _parse_type_list(text[len("callable["):-1])
+        args = _parse_type_list(text[len("callable[") : -1])
         if len(args) not in {2, 3}:
-            raise ValueError(f"callable type expects parameter list, return type, and optional effects: {text}")
+            raise ValueError(
+                f"callable type expects parameter list, return type, and optional effects: {text}"
+            )
         params_text = args[0].strip()
         if not (params_text.startswith("[") and params_text.endswith("]")):
             raise ValueError(f"callable parameter list must be bracketed: {text}")
@@ -183,29 +218,34 @@ def parse_type(value: TypeKey | str) -> TypeKey:
         ("type[", TypeKind.TYPE_OBJECT),
     ):
         if text.startswith(prefix) and text.endswith("]"):
-            return TypeKey(kind, args=(parse_type(text[len(prefix):-1]),))
+            return TypeKey(kind, args=(parse_type(text[len(prefix) : -1]),))
     if text.startswith("dict_items[") and text.endswith("]"):
-        args = _parse_type_list(text[len("dict_items["):-1])
+        args = _parse_type_list(text[len("dict_items[") : -1])
         if len(args) != 2:
             raise ValueError(f"dict_items type expects 2 arguments: {text}")
         return TypeKey(TypeKind.DICT_ITEMS, args=tuple(parse_type(arg) for arg in args))
     if text.startswith("array[") and text.endswith("]"):
-        args = _parse_type_list(text[len("array["):-1])
+        args = _parse_type_list(text[len("array[") : -1])
         if len(args) not in {1, 2}:
             raise ValueError(f"array type expects 1 or 2 arguments: {text}")
         size = args[1].strip() if len(args) == 2 else None
         return TypeKey(TypeKind.ARRAY, name=size, args=(parse_type(args[0]),))
     if text.startswith("dict[") and text.endswith("]"):
-        args = _parse_type_list(text[len("dict["):-1])
+        args = _parse_type_list(text[len("dict[") : -1])
         if len(args) != 2:
             raise ValueError(f"dict type expects 2 arguments: {text}")
         return TypeKey(TypeKind.DICT, args=tuple(parse_type(arg) for arg in args))
     if text.startswith("tuple[") and text.endswith("]"):
-        return TypeKey(TypeKind.TUPLE, args=tuple(parse_type(arg) for arg in _parse_type_list(text[len("tuple["):-1])))
+        return TypeKey(
+            TypeKind.TUPLE,
+            args=tuple(parse_type(arg) for arg in _parse_type_list(text[len("tuple[") : -1])),
+        )
     return TypeKey.class_type(text)
 
 
 def type_members_from_storage_type(value: TypeKey | str) -> tuple[TypeKey, ...]:
+    """Return the member identities represented by a storage type."""
+
     typ = parse_type(value)
     if typ.kind == TypeKind.VARIANT:
         return typ.args
@@ -215,6 +255,8 @@ def type_members_from_storage_type(value: TypeKey | str) -> tuple[TypeKey, ...]:
 
 
 def variant_members_in_source_order(value: TypeKey | str) -> tuple[TypeKey, ...]:
+    """Return variant members without changing their declared order."""
+
     typ = parse_type(value)
     if typ.kind != TypeKind.VARIANT:
         return ()
@@ -222,6 +264,8 @@ def variant_members_in_source_order(value: TypeKey | str) -> tuple[TypeKey, ...]
 
 
 def storage_type_from_members(members: Iterable[TypeKey]) -> TypeKey:
+    """Build the smallest storage type that contains the given members."""
+
     unique = tuple(sorted(_dedupe_in_order(members)))
     if not unique:
         return TypeKey.never()
@@ -248,18 +292,27 @@ class TypeAliasResolver:
         self.aliases = dict(aliases or {})
 
     def resolve(self, value: TypeKey | str, *, module: str | None = None) -> TypeKey:
+        """Resolve aliases recursively while preserving module qualification."""
+
         return self._resolve_value(value, stack=(), module=module)
 
-    def _resolve_value(self, value: TypeKey | str, stack: tuple[str, ...], module: str | None) -> TypeKey:
+    def _resolve_value(
+        self, value: TypeKey | str, stack: tuple[str, ...], module: str | None
+    ) -> TypeKey:
         if isinstance(value, TypeKey):
             alias_key = self._alias_key_for_type(value, module)
             if alias_key is not None:
                 if alias_key in stack:
                     cycle = " -> ".join((*stack, alias_key))
                     raise ValueError(f"cyclic type alias: {cycle}")
-                return self._resolve_text(self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key))
+                return self._resolve_text(
+                    self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key)
+                )
             if value.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-                return TypeKey(value.kind, args=tuple(self._resolve_value(arg, stack, module) for arg in value.args))
+                return TypeKey(
+                    value.kind,
+                    args=tuple(self._resolve_value(arg, stack, module) for arg in value.args),
+                )
             if value.args:
                 return TypeKey(
                     value.kind,
@@ -271,6 +324,8 @@ class TypeAliasResolver:
         return self._resolve_text(value, stack=stack, module=module)
 
     def members(self, value: TypeKey | str, *, module: str | None = None) -> tuple[TypeKey, ...]:
+        """Return the resolved members of a type or alias."""
+
         typ = self.resolve(value, module=module)
         if typ.kind == TypeKind.VARIANT:
             return typ.args
@@ -279,6 +334,8 @@ class TypeAliasResolver:
         return (typ,)
 
     def storage_type(self, value: TypeKey | str, *, module: str | None = None) -> str:
+        """Return the canonical string form of a resolved type."""
+
         return str(self.resolve(value, module=module))
 
     def _resolve_text(self, value: str, stack: tuple[str, ...], module: str | None) -> TypeKey:
@@ -288,10 +345,15 @@ class TypeAliasResolver:
             if alias_key in stack:
                 cycle = " -> ".join((*stack, alias_key))
                 raise ValueError(f"cyclic type alias: {cycle}")
-            return self._resolve_text(self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key))
+            return self._resolve_text(
+                self.aliases[alias_key], (*stack, alias_key), self._alias_module(alias_key)
+            )
         parsed = parse_type(text)
         if parsed.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-            return TypeKey(parsed.kind, args=tuple(self._resolve_value(arg, stack, module) for arg in parsed.args))
+            return TypeKey(
+                parsed.kind,
+                args=tuple(self._resolve_value(arg, stack, module) for arg in parsed.args),
+            )
         if parsed.args:
             return TypeKey(
                 parsed.kind,
@@ -347,7 +409,7 @@ def _parse_type_list(text: str) -> tuple[str, ...]:
 def _parse_callable_effect_spec(text: str, original: str) -> str:
     if not (text.startswith("effects[") and text.endswith("]")):
         raise ValueError(f"callable effect spec must be effects[...]: {original}")
-    body = text[len("effects["):-1].strip()
+    body = text[len("effects[") : -1].strip()
     if not body:
         return ""
     entries: dict[str, tuple[int, ...]] = {}
@@ -374,7 +436,9 @@ def _parse_callable_effect_spec(text: str, original: str) -> str:
             if not value:
                 continue
             if not value.isdigit():
-                raise ValueError(f"callable effect index must be a non-negative integer: {original}")
+                raise ValueError(
+                    f"callable effect index must be a non-negative integer: {original}"
+                )
             values.append(int(value))
         entries[key] = tuple(sorted(set(values)))
     parts: list[str] = []
