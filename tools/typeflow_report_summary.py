@@ -6,7 +6,16 @@ from collections.abc import Iterable
 
 from typeflow import DifferentialCategory, SemanticHIRBatchReport
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "add_to_summary_report",
+    "annotation_suggestion_counts",
+    "enforcement_counts",
+    "has_annotation_apply_validation_failure",
+    "has_enforcement_violation",
+    "new_summary_report",
+    "print_jsonable_text_report",
+    "print_summary_report",
+]
 
 
 _ANNOTATION_SUGGESTION_ACTIONS = (
@@ -47,7 +56,7 @@ def _print_text_report(path: str, report: SemanticHIRBatchReport) -> None:
         print(f"  {failure.label}: {failure.error_type}: {failure.message}")
 
 
-def _print_jsonable_text_report(report: dict[str, object]) -> None:
+def print_jsonable_text_report(report: dict[str, object]) -> None:
     suffix = " allowed-load-failure" if report.get("failure_allowed") else ""
     print(
         f"{report['path']}: ok={report['ok_count']} failures={report['failure_count']}{suffix}"
@@ -84,7 +93,7 @@ def _empty_enforcement_counts() -> dict[str, int]:
     return {status: 0 for status in _ENFORCEMENT_STATUSES}
 
 
-def _annotation_suggestion_counts(suggestions: Iterable[object]) -> dict[str, int]:
+def annotation_suggestion_counts(suggestions: Iterable[object]) -> dict[str, int]:
     counts = _empty_annotation_suggestion_counts()
     for suggestion in suggestions:
         if not isinstance(suggestion, dict):
@@ -96,7 +105,7 @@ def _annotation_suggestion_counts(suggestions: Iterable[object]) -> dict[str, in
     return counts
 
 
-def _enforcement_counts(decisions: Iterable[object]) -> dict[str, int]:
+def enforcement_counts(decisions: Iterable[object]) -> dict[str, int]:
     counts = _empty_enforcement_counts()
     for decision in decisions:
         if not isinstance(decision, dict):
@@ -115,21 +124,21 @@ def _has_non_unchanged_annotation_suggestion(report: dict[str, object]) -> bool:
     return False
 
 
-def _has_enforcement_violation(report: dict[str, object]) -> bool:
+def has_enforcement_violation(report: dict[str, object]) -> bool:
     enforcement = report.get("enforcement")
     if not isinstance(enforcement, dict):
         return False
     return int(enforcement.get("violation_count", 0)) > 0
 
 
-def _has_annotation_apply_validation_failure(report: dict[str, object]) -> bool:
+def has_annotation_apply_validation_failure(report: dict[str, object]) -> bool:
     validation = report.get("annotation_apply_validation")
     if not isinstance(validation, dict):
         return False
     return not bool(validation.get("valid", False))
 
 
-def _new_summary_report() -> dict[str, object]:
+def new_summary_report() -> dict[str, object]:
     return {
         "path_count": 0,
         "ok_count": 0,
@@ -169,7 +178,7 @@ def _new_summary_report() -> dict[str, object]:
     }
 
 
-def _add_to_summary_report(
+def add_to_summary_report(
     summary: dict[str, object], report: dict[str, object]
 ) -> None:
     summary["path_count"] = int(summary["path_count"]) + 1
@@ -343,7 +352,7 @@ def _add_to_summary_report(
                     ) + int(report_validation_counts.get(status, 0))
 
 
-def _print_summary_report(summary: dict[str, object]) -> None:
+def print_summary_report(summary: dict[str, object]) -> None:
     print(
         "summary: "
         f"files={summary['path_count']} ok={summary['ok_count']} "

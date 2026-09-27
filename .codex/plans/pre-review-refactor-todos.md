@@ -518,6 +518,11 @@ summary 从 `_typeflow_*` 私有路径提升为 `typeflow_*` 公开职责模块�
 gate/method-dependency/bridge/adapter 相关测试（TypeFlow adapter 167 passed）通过；全仓快照由 1,461 降至 1,450。
 剩余 12 条其他 tools 私有模块导入、80 条私有符号导入、动态访问和最终全量门禁仍未完成。
 
+同日 tools adhoc audit 与 TypeFlow report contract 批次：将唯一剩余 tools 私有模块 `cyc_adhoc_audit` 提升为公开
+职责模块；将 TypeFlow report 跨模块使用的 exception/function/summary helper 从私有名称提升为显式公开 contract，
+补齐对应 `__all__`。`compileall`、目标 Ruff、TypeFlow gate + adhoc audit 25 passed 通过；全仓快照由 1,450 降至
+1,449。tools 私有符号导入、compiler/LLJIT/exception family 的内部 helper、动态访问与 composition-root 解耦仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

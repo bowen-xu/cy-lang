@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     # CLI 直接执行时，Python 默认只把 tools/ 放入搜索路径。
     sys.path.insert(0, str(ROOT))
 
-from tools._cyc_adhoc_audit import audit_cyc_adhoc_contracts, baseline_from_json
+from tools.cyc_adhoc_audit import audit_cyc_adhoc_contracts, baseline_from_json
 
 __all__: list[str] = ["main"]
 

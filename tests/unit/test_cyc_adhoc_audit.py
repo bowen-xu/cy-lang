@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from tools._cyc_adhoc_audit import (
+from tools.cyc_adhoc_audit import (
     AdhocAuditBaseline,
     audit_cyc_adhoc_contracts,
     baseline_from_json,

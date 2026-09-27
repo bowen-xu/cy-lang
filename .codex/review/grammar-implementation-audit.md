@@ -335,6 +335,12 @@ embedded/summary 已从 `_typeflow_*` 私有路径提升为 `typeflow_*` 公开�
 全仓手写 coding-standard 快照为 865 模块、1,450 findings。剩余其他 tools 私有模块/符号导入、动态访问、外部私有
 写入、composition-root 解耦和最终全量门禁仍未完成。
 
+2026-09-28 tools adhoc/report contract 收口补充：唯一剩余 tools 私有模块 `cyc_adhoc_audit` 已提升为公开职责模块；
+TypeFlow report 跨模块使用的 exception/function/summary helper 已改为公开 contract 并补齐 `__all__`，audit 输出、
+report schema、HIR metadata 与 CLI 行为保持不变。compileall、目标 Ruff、TypeFlow gate + adhoc audit 25 passed；
+全仓手写 coding-standard 快照为 865 模块、1,449 findings。剩余私有符号导入、动态访问、外部私有写入、
+composition-root 解耦和最终全量门禁仍未完成。
+
 ### 5.2 验证限制
 
 - `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。

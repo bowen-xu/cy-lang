@@ -18,13 +18,13 @@ from tools.typeflow_report_core import (
 )
 from tools.typeflow_report_embedded import materialize_embedded_cy_sources
 from tools.typeflow_report_summary import (
-    _add_to_summary_report,
-    _has_annotation_apply_validation_failure,
-    _has_enforcement_violation,
     _has_non_unchanged_annotation_suggestion,
-    _new_summary_report,
-    _print_jsonable_text_report,
-    _print_summary_report,
+    add_to_summary_report,
+    has_annotation_apply_validation_failure,
+    has_enforcement_violation,
+    new_summary_report,
+    print_jsonable_text_report,
+    print_summary_report,
 )
 from typeflow import DifferentialCategory
 
@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         os.path.abspath(path) for path in args.allow_load_failure
     }
     json_reports = []
-    summary_report = _new_summary_report() if args.summary_only else None
+    summary_report = new_summary_report() if args.summary_only else None
     saw_bug = False
     saw_failure = False
     saw_annotation_suggestion = False
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             or _has_non_unchanged_annotation_suggestion(report_json)
         )
         saw_enforcement_violation = (
-            saw_enforcement_violation or _has_enforcement_violation(report_json)
+            saw_enforcement_violation or has_enforcement_violation(report_json)
         )
         saw_diagnostic = (
             saw_diagnostic or int(report_json.get("diagnostic_count", 0)) > 0
@@ -295,20 +295,20 @@ def main(argv: list[str] | None = None) -> int:
         )
         saw_annotation_apply_validation_failure = (
             saw_annotation_apply_validation_failure
-            or _has_annotation_apply_validation_failure(report_json)
+            or has_annotation_apply_validation_failure(report_json)
         )
         if summary_report is not None:
-            _add_to_summary_report(summary_report, report_json)
+            add_to_summary_report(summary_report, report_json)
         elif args.json:
             json_reports.append(report_json)
         else:
-            _print_jsonable_text_report(report_json)
+            print_jsonable_text_report(report_json)
 
     if summary_report is not None:
         if args.json:
             print(json.dumps(summary_report, indent=2, sort_keys=True))
         else:
-            _print_summary_report(summary_report)
+            print_summary_report(summary_report)
     elif args.json:
         print(json.dumps(json_reports, indent=2, sort_keys=True))
     for tempdir in tempdirs:

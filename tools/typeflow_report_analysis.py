@@ -9,13 +9,13 @@ from multiprocessing.process import BaseProcess
 
 from tools.typeflow_report_core import (
     ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS,
-    _builtin_exception_classes,
-    _runtime_intrinsic_functions,
     annotation_apply_validation_to_jsonable,
+    builtin_exception_classes,
     failure_record_to_jsonable,
     failure_to_jsonable,
     load_semantic_hir_for_report,
     report_to_jsonable,
+    runtime_intrinsic_functions,
     timeout_to_jsonable,
 )
 from typeflow import (
@@ -26,7 +26,11 @@ from typeflow import (
 from typeflow.adapters import CyHIRAdapter
 from typeflow.cy_bridge import cy_hir_type_from_typeflow_type
 
-__all__: list[str] = ["terminate_worker_process"]
+__all__: list[str] = [
+    "analyze_path_to_jsonable",
+    "analyze_path_to_jsonable_with_timeout",
+    "terminate_worker_process",
+]
 
 
 def analyze_path_to_jsonable(
@@ -46,8 +50,8 @@ def analyze_path_to_jsonable(
     """提供工具层的 analyze_path_to_jsonable 操作。"""
     module = load_semantic_hir_for_report(path, search_paths=search_paths)
     adapter = CyHIRAdapter()
-    builtin_classes = _builtin_exception_classes()
-    builtin_functions = _runtime_intrinsic_functions()
+    builtin_classes = builtin_exception_classes()
+    builtin_functions = runtime_intrinsic_functions()
     report = semantic_hir_report_return_batch_report(
         module,
         adapter=adapter,

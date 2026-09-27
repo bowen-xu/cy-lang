@@ -10,8 +10,8 @@ from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.hir import nodes as hir
 from cyc.hir.modules import load_semantic_hir
 from tools.typeflow_report_summary import (
-    _annotation_suggestion_counts,
-    _enforcement_counts,
+    annotation_suggestion_counts,
+    enforcement_counts,
 )
 from typeflow import (
     ClassDef,
@@ -27,13 +27,20 @@ from typeflow import (
     semantic_hir_return_enforcement_plan,
 )
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS",
+    "annotation_suggestion_counts",
+    "builtin_exception_classes",
+    "enforcement_counts",
+    "load_semantic_hir_for_report",
+    "report_to_jsonable",
+]
 
 
 ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS = 8
 
 
-def _builtin_exception_classes() -> tuple[ClassDef, ...]:
+def builtin_exception_classes() -> tuple[ClassDef, ...]:
     result = []
     record_fields = (
         FieldDef("message", "str"),
@@ -67,7 +74,7 @@ def _builtin_exception_classes() -> tuple[ClassDef, ...]:
     return tuple(result)
 
 
-def _runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
+def runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
     return (
         FunctionDef(
             "_print",
@@ -185,7 +192,7 @@ def report_to_jsonable(
             for suggestion in semantic_hir_return_annotation_suggestions(report)
         ]
         payload["annotation_suggestions"] = suggestions
-        payload["annotation_suggestion_counts"] = _annotation_suggestion_counts(
+        payload["annotation_suggestion_counts"] = annotation_suggestion_counts(
             suggestions
         )
     if include_enforcement:
@@ -209,7 +216,7 @@ def report_to_jsonable(
             "violation_count": plan.violation_count,
             "pending_write_count": plan.pending_write_count,
             "accepted_count": plan.accepted_count,
-            "counts": _enforcement_counts(decisions),
+            "counts": enforcement_counts(decisions),
             "decisions": decisions,
         }
     return payload
@@ -249,7 +256,7 @@ def annotation_apply_validation_to_jsonable(
             "violation_count": applied_plan.violation_count,
             "pending_write_count": applied_plan.pending_write_count,
             "accepted_count": applied_plan.accepted_count,
-            "counts": _enforcement_counts(
+            "counts": enforcement_counts(
                 {
                     "enforcement_status": decision.enforcement_status,
                 }
