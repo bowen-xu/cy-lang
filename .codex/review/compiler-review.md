@@ -357,6 +357,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow reporting fragment 规范批次 | 为 `_reporting_part_01/02/03` 的公共报告、批量分析、建议和 enforcement API 补齐中文 docstring，补全回调参数类型并统一格式 | 只改善 reporting fragment 的公共 contract 文档与签名，不改变返回点选择、差异分类或建议写回语义 | compileall；目标 Ruff；TypeFlow Cy bridge/adapter 206 passed；全仓 coding-standard findings 5,245 → 5,224 | 已提交 `bf9781fb` |
 | 2026-09-27 | PRE-002 tools embedded TypeFlow report 规范批次 | 为嵌入式 Cy 源码提取器、AST visitor 和 materializer 补齐中文 docstring | 只改善工具 helper 的公共 contract 文档，不改变测试源码提取、路径作用域或伴随模块写入语义 | compileall；目标 Ruff；全仓 coding-standard findings 5,224 → 5,215 | 已提交 `dc8e5132` |
 | 2026-09-27 | PRE-011 TypeFlow semantic HIR reporting contract 批次 | 为 reporting HIR 读取建立独立 Protocol/cast 边界，移除 `_reporting_part_01` 的隐式 `getattr(..., default)`；保留非函数成员过滤与缺省 resolved-type 语义 | TypeFlow 仍不导入 `cyc` 具体实现；HIR 报告、函数归属、返回点提取和 TypeFlow 分析行为保持不变 | compileall；目标 Ruff；HIR/bridge 206 passed；该模块动态 getattr 清零；全仓 coding-standard findings 5,215 → 5,167 | 已提交 `e0c944fc` |
+| 2026-09-27 | PRE-008 TypeFlow reporting 职责命名批次 | 将三个编号分片重命名为 `reporting_hir_selection`、`reporting_return_analysis`、`reporting_enforcement`，更新 facade 导入；公开函数继续由 facade 保持兼容模块身份 | 消除旧 `_reporting_part_*` 生产路径和私有模块依赖，不改变公开 reporting API 或 TypeFlow 行为 | compileall；目标 Ruff；HIR/bridge 206 passed；旧编号生产引用 0；全仓 coding-standard findings 5,167 → 5,161 | 已提交 `7a7b5b26` |
 
 ## 8. 例子程序规划与索引
 
