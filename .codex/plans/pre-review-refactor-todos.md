@@ -71,7 +71,7 @@
 
 当前批次证据：`python -m compileall -q cyc`、compiler strict coding-standard gate、修改范围
 Ruff 和异常 ABI residual 精准测试均通过。2026-09-27 恢复全仓范围后，手写目录为 863 个模块、
-coding-standard findings 从 5,590 降至 5,287；Ruff（排除生成源）仍为 0。该全仓库存仍需继续分批收口。
+coding-standard findings 从 5,590 降至 5,275；Ruff（排除生成源）仍为 0。该全仓库存仍需继续分批收口。
 
 ### PRE-002：补齐全仓静态类型基线
 

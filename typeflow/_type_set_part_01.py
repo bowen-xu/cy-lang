@@ -31,31 +31,45 @@ class _TypeSetPart01:
 
     @classmethod
     def bottom(cls) -> TypeSet:
+        """执行 TypeSet 的 `bottom` 操作。"""
+
         return cls(is_bottom=True)
 
     @classmethod
     def top(cls, bound: TypeKey | str | None = None) -> TypeSet:
+        """执行 TypeSet 的 `top` 操作。"""
+
         return cls(is_top=True, top_bound=parse_type(bound) if bound is not None else None)
 
     @classmethod
     def of(cls, *members: TypeKey | str) -> TypeSet:
+        """执行 TypeSet 的 `of` 操作。"""
+
         return cls(frozenset(parse_type(member) for member in members))
 
     @classmethod
     def from_iterable(cls, members: Iterable[TypeKey | str]) -> TypeSet:
+        """执行 TypeSet 的 `from_iterable` 操作。"""
+
         return cls(frozenset(parse_type(member) for member in members))
 
     @property
     def is_singleton(self) -> bool:
+        """执行 TypeSet 的 `is_singleton` 操作。"""
+
         return not self.is_top and not self.is_bottom and len(self.members) == 1
 
     @property
     def singleton(self) -> TypeKey | None:
+        """执行 TypeSet 的 `singleton` 操作。"""
+
         if not self.is_singleton:
             return None
         return next(iter(self.members))
 
     def join(self, other: TypeSet, *, max_members: int | None = None) -> TypeSet:
+        """执行 TypeSet 的 `join` 操作。"""
+
         if self.is_top and other.is_top:
             return _domain.TypeSet.top(_join_top_bounds(self.top_bound, other.top_bound))
         if self.is_top:
@@ -72,6 +86,8 @@ class _TypeSetPart01:
         return _domain.TypeSet(members)
 
     def meet(self, other: TypeSet) -> TypeSet:
+        """执行 TypeSet 的 `meet` 操作。"""
+
         if self.is_bottom or other.is_bottom:
             return _domain.TypeSet.bottom()
         if self.is_top and other.is_top:
@@ -89,6 +105,8 @@ class _TypeSetPart01:
         return _domain.TypeSet(self.members & other.members)
 
     def subtract(self, other: TypeSet) -> TypeSet:
+        """执行 TypeSet 的 `subtract` 操作。"""
+
         if self.is_bottom or other.is_top:
             return _domain.TypeSet.bottom()
         if self.is_top:
@@ -98,6 +116,8 @@ class _TypeSetPart01:
         return _domain.TypeSet(self.members - other.members)
 
     def is_subset_of(self, other: TypeSet) -> bool:
+        """执行 TypeSet 的 `is_subset_of` 操作。"""
+
         if self.is_bottom:
             return True
         if other.is_top:
@@ -109,6 +129,8 @@ class _TypeSetPart01:
         return self.members <= other.members
 
     def to_storage_type(self) -> str:
+        """执行 TypeSet 的 `to_storage_type` 操作。"""
+
         if self.is_top:
             return "unknown"
         if self.is_bottom:
@@ -116,4 +138,6 @@ class _TypeSetPart01:
         return str(storage_type_from_members(self.members))
 
     def member_names(self) -> frozenset[str]:
+        """执行 TypeSet 的 `member_names` 操作。"""
+
         return frozenset(str(member) for member in self.members)
