@@ -32,6 +32,7 @@ __all__: list[str] = []
 
 ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS = 8
 
+
 def _builtin_exception_classes() -> tuple[ClassDef, ...]:
     result = []
     record_fields = (
@@ -82,6 +83,8 @@ def _runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
 
 
 def load_semantic_hir_for_report(path: str, *, search_paths: Iterable[str]) -> object:
+    """将 TypeFlow report 的 `load_semantic_hir_for_report` 结果转换为稳定结构。"""
+
     compiled: dict[str, object] = {}
     module = load_semantic_hir(
         path,
@@ -113,6 +116,8 @@ def report_to_jsonable(
     include_diagnostics: bool = False,
     include_lowering_issues: bool = False,
 ) -> dict[str, object]:
+    """将 TypeFlow report 的 `report_to_jsonable` 结果转换为稳定结构。"""
+
     counts = report.counts()
     entries: list[dict[str, object]] = []
     diagnostic_count = 0
@@ -210,6 +215,8 @@ def annotation_apply_validation_to_jsonable(
     iteration_count: int,
     reached_iteration_limit: bool = False,
 ) -> dict[str, object]:
+    """将 TypeFlow report 的 `annotation_apply_validation_to_jsonable` 结果转换为稳定结构。"""
+
     applied_counts = applied_report.counts()
     applied_plan = semantic_hir_return_enforcement_plan(applied_report)
     return {
@@ -221,7 +228,9 @@ def annotation_apply_validation_to_jsonable(
         "applied_write_count": applied_write_count,
         "iteration_count": iteration_count,
         "reached_iteration_limit": reached_iteration_limit,
-        "before_pending_write_count": semantic_hir_return_enforcement_plan(report).pending_write_count,
+        "before_pending_write_count": semantic_hir_return_enforcement_plan(
+            report
+        ).pending_write_count,
         "ok_count": applied_report.ok_count,
         "failure_count": applied_report.failure_count,
         "counts": {category.value: applied_counts[category] for category in DifferentialCategory},
@@ -239,7 +248,11 @@ def annotation_apply_validation_to_jsonable(
     }
 
 
-def failure_record_to_jsonable(path: str, *, label: str, error_type: str, message: str) -> dict[str, object]:
+def failure_record_to_jsonable(
+    path: str, *, label: str, error_type: str, message: str
+) -> dict[str, object]:
+    """将 TypeFlow report 的 `failure_record_to_jsonable` 结果转换为稳定结构。"""
+
     return {
         "path": path,
         "ok_count": 0,
@@ -259,10 +272,16 @@ def failure_record_to_jsonable(path: str, *, label: str, error_type: str, messag
 
 
 def failure_to_jsonable(path: str, exc: Exception) -> dict[str, object]:
-    return failure_record_to_jsonable(path, label="<load>", error_type=type(exc).__name__, message=str(exc))
+    """将 TypeFlow report 的 `failure_to_jsonable` 结果转换为稳定结构。"""
+
+    return failure_record_to_jsonable(
+        path, label="<load>", error_type=type(exc).__name__, message=str(exc)
+    )
 
 
 def timeout_to_jsonable(path: str, timeout: float) -> dict[str, object]:
+    """将 TypeFlow report 的 `timeout_to_jsonable` 结果转换为稳定结构。"""
+
     return failure_record_to_jsonable(
         path,
         label="<load>",
@@ -272,6 +291,8 @@ def timeout_to_jsonable(path: str, timeout: float) -> dict[str, object]:
 
 
 def failure_is_allowed_load_failure(report: dict[str, object], allowed_paths: set[str]) -> bool:
+    """将 TypeFlow report 的 `failure_is_allowed_load_failure` 结果转换为稳定结构。"""
+
     if report.get("failure_count", 0) == 0:
         return False
     path = os.path.abspath(str(report["path"]))
@@ -282,6 +303,8 @@ def failure_is_allowed_load_failure(report: dict[str, object], allowed_paths: se
 
 
 def expand_cy_paths(paths: Iterable[str]) -> tuple[str, ...]:
+    """将 TypeFlow report 的 `expand_cy_paths` 结果转换为稳定结构。"""
+
     result: list[str] = []
     for path in paths:
         if os.path.isdir(path):
@@ -296,13 +319,19 @@ def expand_cy_paths(paths: Iterable[str]) -> tuple[str, ...]:
 
 
 def read_path_list(path: str) -> tuple[str, ...]:
+    """将 TypeFlow report 的 `read_path_list` 结果转换为稳定结构。"""
+
     if path == "-":
         lines = sys.stdin.read().splitlines()
     else:
         with open(path) as f:
             lines = f.read().splitlines()
-    return tuple(line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#"))
+    return tuple(
+        line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")
+    )
 
 
 def flatten_path_groups(path_groups: Iterable[Iterable[str]]) -> tuple[str, ...]:
+    """将 TypeFlow report 的 `flatten_path_groups` 结果转换为稳定结构。"""
+
     return tuple(path for group in path_groups for path in group)

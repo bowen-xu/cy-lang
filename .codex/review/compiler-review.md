@@ -353,6 +353,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow environment fragment 规范批次 | 为 `_TypeEnvPart01` 的公开环境查询、绑定声明和字段/index 写入方法补齐中文 docstring，并统一长行格式 | 只改善 TypeEnv fragment 的 contract 可读性，不改变 ownership、borrower、field fact 或参数写入语义 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 coding-standard findings 5,321 → 5,287 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow type-set fragment 规范批次 | 为 `_TypeSetPart01` 的 top/bottom、集合运算、subset 和 storage type 方法补齐中文 docstring | 只改善 TypeSet fragment 的 contract 可读性，不改变 join/meet/subtract 或 variant storage 语义 | compileall；目标 Ruff；TypeSet/variant 精准测试 106 passed；全仓 coding-standard findings 5,287 → 5,275 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow environment mutation fragment 批次 | 为 `_TypeEnvPart03` 的 assign、move/delete、allocation generation 和 join 方法补齐中文 docstring，并统一格式 | 只改善 TypeEnv mutation contract 的可读性，不改变绑定版本、删除/移动、allocation 或环境 join 语义 | compileall；目标 Ruff；环境/删除/分配精准测试 288 passed；全仓 coding-standard findings 5,275 → 5,259 | 待提交 |
+| 2026-09-27 | PRE-002 tools TypeFlow report core 规范批次 | 为 report loader、JSON 序列化、失败/超时和路径展开公共函数补齐中文 docstring，并统一宽行格式 | 只改善 report 工具 API 的文档和输出 contract 可读性，不改变 HIR 加载、失败关闭或 JSON 字段语义 | compileall；目标 Ruff；TypeFlow Cy bridge/adapter 206 passed；全仓 coding-standard findings 5,259 → 5,245 | 待提交 |
 
 ## 8. 例子程序规划与索引
 
