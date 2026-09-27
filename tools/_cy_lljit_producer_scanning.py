@@ -67,8 +67,8 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                             uses.append(
                                 ProducerIRSurfaceUse(
                                     path=rel,
-                                    line=getattr(node, "lineno", 0),
-                                    column=getattr(node, "col_offset", 0),
+                                    line=node.lineno,
+                                    column=node.col_offset,
                                     symbol="*",
                                     access="star_import",
                                     text=_source_line(source_lines, node),
@@ -78,8 +78,8 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                             uses.append(
                                 ProducerIRSurfaceUse(
                                     path=rel,
-                                    line=getattr(node, "lineno", 0),
-                                    column=getattr(node, "col_offset", 0),
+                                    line=node.lineno,
+                                    column=node.col_offset,
                                     symbol=alias.name,
                                     access="direct_import",
                                     text=_source_line(source_lines, node),
@@ -89,14 +89,18 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
         if not module_aliases:
             continue
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in module_aliases:
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id in module_aliases
+            ):
                 if node.attr.startswith("__"):
                     continue
                 uses.append(
                     ProducerIRSurfaceUse(
                         path=rel,
-                        line=getattr(node, "lineno", 0),
-                        column=getattr(node, "col_offset", 0),
+                        line=node.lineno,
+                        column=node.col_offset,
                         symbol=node.attr,
                         access=f"module_alias:{node.value.id}",
                         text=_source_line(source_lines, node),
@@ -114,14 +118,19 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                 uses.append(
                     ProducerIRSurfaceUse(
                         path=rel,
-                        line=getattr(node, "lineno", 0),
-                        column=getattr(node, "col_offset", 0),
+                        line=node.lineno,
+                        column=node.col_offset,
                         symbol=node.attr,
                         access="backend_provider",
                         text=_source_line(source_lines, node),
                     )
                 )
-    return tuple(sorted(uses, key=lambda use: (use.symbol, use.path, use.line, use.column, use.access)))
+    return tuple(
+        sorted(
+            uses,
+            key=lambda use: (use.symbol, use.path, use.line, use.column, use.access),
+        )
+    )
 
 
 def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...]:
@@ -144,8 +153,8 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
                         imports.append(
                             ProducerIRShimImport(
                                 path=rel,
-                                line=getattr(node, "lineno", 0),
-                                column=getattr(node, "col_offset", 0),
+                                line=node.lineno,
+                                column=node.col_offset,
                                 scope=_scope_for_path(rel),
                                 import_form="import",
                                 text=_source_line(source_lines, node),
@@ -158,8 +167,8 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
                         imports.append(
                             ProducerIRShimImport(
                                 path=rel,
-                                line=getattr(node, "lineno", 0),
-                                column=getattr(node, "col_offset", 0),
+                                line=node.lineno,
+                                column=node.col_offset,
                                 scope=_scope_for_path(rel),
                                 import_form="from_package",
                                 text=_source_line(source_lines, node),
@@ -169,14 +178,19 @@ def scan_producer_ir_shim_imports(root: Path) -> tuple[ProducerIRShimImport, ...
                     imports.append(
                         ProducerIRShimImport(
                             path=rel,
-                            line=getattr(node, "lineno", 0),
-                            column=getattr(node, "col_offset", 0),
+                            line=node.lineno,
+                            column=node.col_offset,
                             scope=_scope_for_path(rel),
                             import_form="from_shim",
                             text=_source_line(source_lines, node),
                         )
                     )
-    return tuple(sorted(imports, key=lambda item: (item.path, item.line, item.column, item.import_form)))
+    return tuple(
+        sorted(
+            imports,
+            key=lambda item: (item.path, item.line, item.column, item.import_form),
+        )
+    )
 
 
 def scan_support_ir_hot_path(root: Path) -> tuple[SupportIRHotPathHit, ...]:
@@ -200,8 +214,8 @@ def scan_support_ir_hot_path(root: Path) -> tuple[SupportIRHotPathHit, ...]:
                 hits.append(
                     SupportIRHotPathHit(
                         path=rel,
-                        line=getattr(node, "lineno", 0),
-                        column=getattr(node, "col_offset", 0),
+                        line=node.lineno,
+                        column=node.col_offset,
                         scope=_scope_for_path(rel),
                         call=call_name,
                         text=_source_line(source_lines, node),
@@ -232,8 +246,8 @@ def scan_support_ir_cache_api_definitions(root: Path) -> tuple[SupportIRCacheAPI
             hits.append(
                 SupportIRCacheAPIHit(
                     path=rel,
-                    line=getattr(node, "lineno", 0),
-                    column=getattr(node, "col_offset", 0),
+                    line=node.lineno,
+                    column=node.col_offset,
                     scope=_scope_for_path(rel),
                     name=node.name,
                     text=_source_line(source_lines, node),
@@ -281,8 +295,8 @@ def scan_support_ir_file_references(root: Path) -> tuple[SupportIRFileReferenceH
             hits.append(
                 SupportIRFileReferenceHit(
                     path=rel,
-                    line=getattr(node, "lineno", 0),
-                    column=getattr(node, "col_offset", 0),
+                    line=node.lineno,
+                    column=node.col_offset,
                     scope=_scope_for_path(rel),
                     function=_enclosing_function_name(node, parents),
                     literal=node.value,
