@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 8 个有界实现分片。"""
+"""TypeFlow summary value and lvalue materialization responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SummaryValues"]
 
 from dataclasses import replace
 
@@ -27,8 +27,8 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineSummariesPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SummaryValues:
+    """恢复 static container facts 并物化 summary values/lvalues。"""
 
     def _restore_static_container_fact(
         self,
@@ -38,7 +38,9 @@ class _EngineSummariesPart08:
     ) -> TypeEnv:
         if receiver.const_value is UNKNOWN_CONST:
             return env
-        return self._replace_static_container_facts(receiver_expr, receiver, receiver.const_value, env)
+        return self._replace_static_container_facts(
+            receiver_expr, receiver, receiver.const_value, env
+        )
 
     def _mark_possible_index_field_values_maybe_deleted(
         self,
@@ -69,7 +71,11 @@ class _EngineSummariesPart08:
         source_env = lookup_env if lookup_env is not None else env
         for owner_value in self._possible_static_index_values(receiver):
             existing = self._lookup_value_field_path(owner_value, field_path, source_env)
-            joined = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            joined = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
             current = self._assign_value_field_path(owner_value, field_path, joined, current)
         return current
 
@@ -168,7 +174,9 @@ class _EngineSummariesPart08:
                     changed = True
                     break
             if not mapped:
-                mapped_contained_object_ids.add(_summary_return_object_id(key, materialization_site, object_id))
+                mapped_contained_object_ids.add(
+                    _summary_return_object_id(key, materialization_site, object_id)
+                )
                 changed = True
         mapped_local_ref_targets: set[str] = set()
         for target in value.local_ref_targets:
@@ -206,7 +214,9 @@ class _EngineSummariesPart08:
                     changed = True
                     continue
             mapped_param_ref_targets.add(target)
-        mapped_lvalue_targets = self._materialize_summary_lvalue_targets(value.lvalue_targets, key, args) | frozenset(extra_lvalue_targets)
+        mapped_lvalue_targets = self._materialize_summary_lvalue_targets(
+            value.lvalue_targets, key, args
+        ) | frozenset(extra_lvalue_targets)
         if mapped_lvalue_targets != value.lvalue_targets:
             changed = True
         materialized_const = self._materialize_summary_const_value(
@@ -242,8 +252,7 @@ class _EngineSummariesPart08:
         summary = self._summaries.get(key)
         param_names = summary.param_names if summary is not None else ()
         mapped = tuple(
-            self._materialize_summary_lvalue_target(target, param_names, args)
-            for target in targets
+            self._materialize_summary_lvalue_target(target, param_names, args) for target in targets
         )
         return frozenset(mapped)
 
@@ -341,7 +350,11 @@ class _EngineSummariesPart08:
                 materialization_site=materialization_site,
             )
         if isinstance(const_value, tuple):
-            if len(const_value) in {2, 4} and const_value[0] == "list_prefix" and isinstance(const_value[1], tuple):
+            if (
+                len(const_value) in {2, 4}
+                and const_value[0] == "list_prefix"
+                and isinstance(const_value[1], tuple)
+            ):
                 materialized_entries = self._materialize_summary_const_value(
                     const_value[1],
                     key,

@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 3 个有界实现分片。"""
+"""TypeFlow call argument completion responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallCompletion"]
 
 from dataclasses import replace
 
@@ -22,8 +22,8 @@ from typeflow.model import (
 )
 
 
-class _EngineSummariesPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallCompletion:
+    """补全默认参数、variadic 参数和 dynamic kwargs。"""
 
     def _complete_call_args(
         self,
@@ -63,7 +63,9 @@ class _EngineSummariesPart03:
                     ordered[index] = dynamic_value
                     continue
                 default_value = self._default_param_value(param, env)
-                ordered[index] = default_value.join(dynamic_value, max_members=self.max_variant_members)
+                ordered[index] = default_value.join(
+                    dynamic_value, max_members=self.max_variant_members
+                )
             return [arg for arg in ordered if arg is not None]
         for index, param in enumerate(params):
             if ordered[index] is not None:
@@ -107,7 +109,11 @@ class _EngineSummariesPart03:
             vararg_param = params[args_index]
             ordered[args_index] = self._variadic_args_value(vararg_param, rest)
 
-        name_to_index = {param.name: index for index, param in enumerate(params) if not param.is_args and not param.is_kwargs}
+        name_to_index = {
+            param.name: index
+            for index, param in enumerate(params)
+            if not param.is_args and not param.is_kwargs
+        }
         kwarg_entries: list[tuple[str, AbstractValue]] = []
         for name, arg in named_kwargs:
             index = name_to_index.get(name)
@@ -122,7 +128,11 @@ class _EngineSummariesPart03:
 
         if dynamic_kwargs:
             if kwargs_index is None:
-                explicit_names = [params[index].name for index, value in enumerate(ordered) if value is not None and not params[index].is_args]
+                explicit_names = [
+                    params[index].name
+                    for index, value in enumerate(ordered)
+                    if value is not None and not params[index].is_args
+                ]
                 explicit_names.extend(name for name, _ in named_kwargs)
                 self._record_dynamic_kwargs_overlap(explicit_names)
                 self._record_multiple_dynamic_kwargs(len(dynamic_kwargs))
@@ -134,13 +144,19 @@ class _EngineSummariesPart03:
                         ordered[index] = dynamic_value
                         continue
                     default_value = self._default_param_value(param, env)
-                    ordered[index] = default_value.join(dynamic_value, max_members=self.max_variant_members)
+                    ordered[index] = default_value.join(
+                        dynamic_value, max_members=self.max_variant_members
+                    )
             else:
-                kwarg_entries.append((_DYNAMIC_KWARGS_NAME, self._join_dynamic_kwargs(dynamic_kwargs)))
+                kwarg_entries.append(
+                    (_DYNAMIC_KWARGS_NAME, self._join_dynamic_kwargs(dynamic_kwargs))
+                )
                 self._record_multiple_dynamic_kwargs(len(dynamic_kwargs))
 
         if kwargs_index is not None:
-            ordered[kwargs_index] = self._variadic_kwargs_value(params[kwargs_index], tuple(kwarg_entries))
+            ordered[kwargs_index] = self._variadic_kwargs_value(
+                params[kwargs_index], tuple(kwarg_entries)
+            )
         elif kwarg_entries:
             return None
 
@@ -154,7 +170,9 @@ class _EngineSummariesPart03:
             ordered[index] = self._default_param_value(param, env)
         return [arg for arg in ordered if arg is not None]
 
-    def _variadic_args_value(self, param: FunctionParam, values: tuple[AbstractValue, ...]) -> AbstractValue:
+    def _variadic_args_value(
+        self, param: FunctionParam, values: tuple[AbstractValue, ...]
+    ) -> AbstractValue:
         annotation = param.annotation or self._variadic_args_annotation(values)
         if not annotation.startswith("tuple["):
             annotation = self._variadic_args_annotation(values)
@@ -173,27 +191,47 @@ class _EngineSummariesPart03:
             return "tuple[]"
         return "tuple[" + ", ".join(value.type_set.to_storage_type() for value in values) + "]"
 
-    def _variadic_kwargs_value(self, param: FunctionParam, entries: tuple[tuple[str, AbstractValue], ...]) -> AbstractValue:
+    def _variadic_kwargs_value(
+        self, param: FunctionParam, entries: tuple[tuple[str, AbstractValue], ...]
+    ) -> AbstractValue:
         if not entries and param.annotation is not None:
-            annotation = param.annotation if param.annotation.startswith("dict[") else f"dict[str, {param.annotation}]"
+            annotation = (
+                param.annotation
+                if param.annotation.startswith("dict[")
+                else f"dict[str, {param.annotation}]"
+            )
         else:
-            annotation = param.annotation if param.annotation is not None and param.annotation.startswith("dict[") else self._variadic_kwargs_annotation(entries)
-        static_entries = tuple((name, value) for name, value in entries if name != _DYNAMIC_KWARGS_NAME)
+            annotation = (
+                param.annotation
+                if param.annotation is not None and param.annotation.startswith("dict[")
+                else self._variadic_kwargs_annotation(entries)
+            )
+        static_entries = tuple(
+            (name, value) for name, value in entries if name != _DYNAMIC_KWARGS_NAME
+        )
         dynamic_entries = tuple(value for name, value in entries if name == _DYNAMIC_KWARGS_NAME)
         if dynamic_entries:
             value = AbstractValue.of_type(annotation, origin=f"**{param.name}")
             return replace(
                 value,
-                local_ref_targets=self._values_local_ref_targets(tuple(value for _, value in static_entries))
+                local_ref_targets=self._values_local_ref_targets(
+                    tuple(value for _, value in static_entries)
+                )
                 | self._values_local_ref_targets(dynamic_entries),
-                contained_object_ids=self._values_contained_object_ids(tuple(value for _, value in static_entries))
+                contained_object_ids=self._values_contained_object_ids(
+                    tuple(value for _, value in static_entries)
+                )
                 | self._values_contained_object_ids(dynamic_entries),
             )
         return AbstractValue.of_type(
             annotation,
             const_value=static_entries,
-            local_ref_targets=self._values_local_ref_targets(tuple(value for _, value in static_entries)),
-            contained_object_ids=self._values_contained_object_ids(tuple(value for _, value in static_entries)),
+            local_ref_targets=self._values_local_ref_targets(
+                tuple(value for _, value in static_entries)
+            ),
+            contained_object_ids=self._values_contained_object_ids(
+                tuple(value for _, value in static_entries)
+            ),
             origin=f"**{param.name}",
         )
 
@@ -298,7 +336,11 @@ class _EngineSummariesPart03:
             ordered[args_index] = TupleLiteral(tuple(positional[positional_limit:]))
         dynamic_kwargs = tuple(expr for name, expr in kwargs if name == _DYNAMIC_KWARGS_NAME)
         named_kwargs = tuple((name, expr) for name, expr in kwargs if name != _DYNAMIC_KWARGS_NAME)
-        name_to_index = {param.name: index for index, param in enumerate(params) if not param.is_args and not param.is_kwargs}
+        name_to_index = {
+            param.name: index
+            for index, param in enumerate(params)
+            if not param.is_args and not param.is_kwargs
+        }
         kwarg_entries: list[tuple[Expr, Expr]] = []
         for name, expr in named_kwargs:
             index = name_to_index.get(name)

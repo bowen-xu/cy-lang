@@ -1,14 +1,14 @@
-"""EngineSummaries 职责的第 10 个有界实现分片。"""
+"""TypeFlow summary effect join responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SummaryJoins"]
 
 from typeflow.domain import AbstractValue
 
 
-class _EngineSummariesPart10:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SummaryJoins:
+    """合并多条 summary 路径的 field/index/return writes。"""
 
     def _join_field_writes(
         self,
@@ -18,7 +18,11 @@ class _EngineSummariesPart10:
         result = dict(left)
         for key, value in right.items():
             existing = result.get(key)
-            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            result[key] = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
         return result
 
     def _join_index_writes(
@@ -29,7 +33,11 @@ class _EngineSummariesPart10:
         result = dict(left)
         for key, value in right.items():
             existing = result.get(key)
-            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            result[key] = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
         return result
 
     def _join_field_index_writes(
@@ -40,7 +48,11 @@ class _EngineSummariesPart10:
         result = dict(left)
         for key, value in right.items():
             existing = result.get(key)
-            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            result[key] = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
         return result
 
     def _join_index_field_writes(
@@ -51,7 +63,11 @@ class _EngineSummariesPart10:
         result = dict(left)
         for key, value in right.items():
             existing = result.get(key)
-            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            result[key] = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
         return result
 
     def _join_field_index_field_writes(
@@ -62,7 +78,11 @@ class _EngineSummariesPart10:
         result = dict(left)
         for key, value in right.items():
             existing = result.get(key)
-            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            result[key] = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
         return result
 
     def _join_return_field_writes(
@@ -73,5 +93,9 @@ class _EngineSummariesPart10:
         result = dict(left)
         for key, value in right.items():
             existing = result.get(key)
-            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            result[key] = (
+                value
+                if existing is None
+                else existing.join(value, max_members=self.max_variant_members)
+            )
         return result

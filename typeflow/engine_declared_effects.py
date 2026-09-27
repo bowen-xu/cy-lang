@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 6 个有界实现分片。"""
+"""TypeFlow declared effect and return metadata responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["DeclaredEffects"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -24,12 +24,16 @@ from typeflow.model import (
 )
 
 
-class _EngineSummariesPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class DeclaredEffects:
+    """读取函数声明的 field/index/return/global effect metadata。"""
 
     def _external_function_return(self, function: FunctionDef) -> AbstractValue:
         return_annotation = self._resolve_annotation(function.return_annotation)
-        object_ids = ("return",) if function.declared_return_field_writes or function.declared_maybe_return_field_writes else ()
+        object_ids = (
+            ("return",)
+            if function.declared_return_field_writes or function.declared_maybe_return_field_writes
+            else ()
+        )
         if return_annotation is None:
             value = AbstractValue.unknown(origin=f"external summary {function.name}")
             return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
@@ -159,7 +163,9 @@ class _EngineSummariesPart06:
                 object_ids=(child_id,) if nested_writes else (),
             )
             if nested_writes:
-                self._collect_declared_return_field_writes(child_id, annotation, nested_writes, result)
+                self._collect_declared_return_field_writes(
+                    child_id, annotation, nested_writes, result
+                )
 
     def _declared_return_field_spec(self, spec: object) -> tuple[str | None, dict[str, object]]:
         if isinstance(spec, dict):
@@ -235,7 +241,9 @@ class _EngineSummariesPart06:
                 return index, stmt.value.field_name
         return None
 
-    def _direct_return_param_field_path(self, function: FunctionDef) -> tuple[int, tuple[str, ...]] | None:
+    def _direct_return_param_field_path(
+        self, function: FunctionDef
+    ) -> tuple[int, tuple[str, ...]] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -339,7 +347,9 @@ class _EngineSummariesPart06:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(stmt.value)
+        root, container_path, index_param_name, field_path = (
+            self._field_index_param_field_access_path(stmt.value)
+        )
         if root is None or not container_path or index_param_name is None or not field_path:
             return None
         receiver_index = self._function_param_index(function, root.name)
@@ -357,7 +367,9 @@ class _EngineSummariesPart06:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        root, container_path, index_value, field_path = self._field_index_field_access_path(stmt.value)
+        root, container_path, index_value, field_path = self._field_index_field_access_path(
+            stmt.value
+        )
         if root is None or not container_path or not field_path:
             return None
         for index, param in enumerate(function.params):

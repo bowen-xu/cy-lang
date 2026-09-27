@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 5 个有界实现分片。"""
+"""TypeFlow function-summary solving responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SummarySolver"]
 
 from dataclasses import replace
 
@@ -29,8 +29,8 @@ from typeflow.functions import (
 )
 
 
-class _EngineSummariesPart05(_ExternalFunctionSummaryPhase):
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SummarySolver(_ExternalFunctionSummaryPhase):
+    """求解函数 summary 并合并返回值、effects 与递归状态。"""
 
     def _solve_function_summary(
         self,

@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 2 个有界实现分片。"""
+"""TypeFlow call-effect and user-call responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallEffectAnalysis"]
 
 from dataclasses import replace
 
@@ -32,8 +32,8 @@ from typeflow.type_key_analysis import (
 from typeflow.types import TypeKind
 
 
-class _EngineSummariesPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallEffectAnalysis:
+    """分析调用 effects、参数消费和 user-call candidates。"""
 
     def _apply_effect_set(
         self,
@@ -50,7 +50,9 @@ class _EngineSummariesPart02:
             if root_name is not None:
                 self._record_param_mutation(root_name)
             current = self._apply_ref_argument_mutation(args[index], current)
-            current = self._invalidate_mutated_argument_value(arg_exprs[index], args[index], current)
+            current = self._invalidate_mutated_argument_value(
+                arg_exprs[index], args[index], current
+            )
         for index in sorted(effects.consumes_params):
             if index >= len(args):
                 continue
@@ -76,7 +78,9 @@ class _EngineSummariesPart02:
             self._record_effect_escape_site(arg_exprs[index], args[index], current)
         return current
 
-    def _record_effect_escape_site(self, arg_expr: Expr, value: AbstractValue, env: TypeEnv) -> None:
+    def _record_effect_escape_site(
+        self, arg_expr: Expr, value: AbstractValue, env: TypeEnv
+    ) -> None:
         if self._effect_stack:
             return
         site_id = id(arg_expr)
@@ -105,7 +109,9 @@ class _EngineSummariesPart02:
             return f"*{self._effect_escape_subject(arg_expr.ref)}"
         return "escape"
 
-    def _invalidate_mutated_argument_value(self, arg_expr: Expr, arg: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _invalidate_mutated_argument_value(
+        self, arg_expr: Expr, arg: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         updated = replace(
             arg,
             const_value=UNKNOWN_CONST,
@@ -136,11 +142,15 @@ class _EngineSummariesPart02:
                 target,
                 value,
                 declared_type=existing.declared_type if existing else None,
-                storage_type=existing.storage_type if existing else value.type_set.to_storage_type(),
+                storage_type=existing.storage_type
+                if existing
+                else value.type_set.to_storage_type(),
                 initialized=True,
             )
         for target in sorted(arg.lvalue_targets, key=repr):
-            current = self._assign_ref_lvalue_target(target, value, current, preserve_existing_possible=True)
+            current = self._assign_ref_lvalue_target(
+                target, value, current, preserve_existing_possible=True
+            )
         return current
 
     def _consume_argument(self, name: str, env: TypeEnv) -> TypeEnv:
@@ -155,10 +165,14 @@ class _EngineSummariesPart02:
             raise TypeFlowError(f"consume requires heap-owned binding '{name}'")
         borrowers = env.live_ref_borrowers_for(name)
         if borrowers:
-            raise TypeFlowError(f"cannot consume binding '{name}' while borrowed by {', '.join(sorted(borrowers))}")
+            raise TypeFlowError(
+                f"cannot consume binding '{name}' while borrowed by {', '.join(sorted(borrowers))}"
+            )
         callable_borrowers = self._live_callable_capture_borrowers_for(name, env)
         if callable_borrowers:
-            raise TypeFlowError(f"cannot consume binding '{name}' while captured by {', '.join(sorted(callable_borrowers))}")
+            raise TypeFlowError(
+                f"cannot consume binding '{name}' while captured by {', '.join(sorted(callable_borrowers))}"
+            )
         unique_ids = env.unique_owned_object_ids(name)
         if binding.value.object_ids - unique_ids:
             raise TypeFlowError(f"cannot consume non-unique or escaped binding '{name}'")
@@ -174,7 +188,9 @@ class _EngineSummariesPart02:
             if borrower == name or not binding.initialized or binding.deleted or binding.moved:
                 continue
             for callable_id in binding.value.callable_ids:
-                if self._callable_captures_binding(callable_id, name, source_object_ids, visited=frozenset()):
+                if self._callable_captures_binding(
+                    callable_id, name, source_object_ids, visited=frozenset()
+                ):
                     borrowers.add(borrower)
                     break
         return frozenset(borrowers)
@@ -206,7 +222,9 @@ class _EngineSummariesPart02:
             if source_object_ids and captured.value.object_ids & source_object_ids:
                 return True
             for nested_callable_id in captured.value.callable_ids:
-                if self._callable_captures_binding(nested_callable_id, name, source_object_ids, visited=next_visited):
+                if self._callable_captures_binding(
+                    nested_callable_id, name, source_object_ids, visited=next_visited
+                ):
                     return True
         return False
 
@@ -223,7 +241,9 @@ class _EngineSummariesPart02:
             ordered = self._complete_call_args(function.params, args, (), env)
             if ordered is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, None, None):
+            for narrowed_args in self._function_call_narrowed_candidates(
+                function, ordered, None, None
+            ):
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
@@ -234,7 +254,9 @@ class _EngineSummariesPart02:
         result = AbstractValue.bottom()
         for function, narrowed_args in candidates:
             result = result.join(
-                self._infer_function_candidate(function, narrowed_args, env=env, materialization_site=call_site),
+                self._infer_function_candidate(
+                    function, narrowed_args, env=env, materialization_site=call_site
+                ),
                 max_members=self.max_variant_members,
             )
         return result
@@ -259,7 +281,9 @@ class _EngineSummariesPart02:
             )
             if ordered is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+            for narrowed_args in self._function_call_narrowed_candidates(
+                function, ordered, ordered_exprs, env
+            ):
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(
@@ -273,7 +297,9 @@ class _EngineSummariesPart02:
         result = AbstractValue.bottom()
         for function, narrowed_args in candidates:
             result = result.join(
-                self._infer_function_candidate(function, narrowed_args, env=env, materialization_site=call_site),
+                self._infer_function_candidate(
+                    function, narrowed_args, env=env, materialization_site=call_site
+                ),
                 max_members=self.max_variant_members,
             )
         return result
@@ -289,7 +315,9 @@ class _EngineSummariesPart02:
         if branch_arg_lists:
             narrowed: list[list[AbstractValue]] = []
             for branch_args in branch_arg_lists:
-                branch_narrowed = self._narrow_or_bind_args_for_params(function, branch_args, ordered_exprs, env)
+                branch_narrowed = self._narrow_or_bind_args_for_params(
+                    function, branch_args, ordered_exprs, env
+                )
                 if branch_narrowed is not None:
                     narrowed.append(branch_narrowed)
             return tuple(narrowed)
@@ -348,7 +376,9 @@ class _EngineSummariesPart02:
             return None
         if not self._annotation_contains_generic(param_annotation, type_params):
             return None
-        pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+        pattern = self._resolve_import_alias_type(
+            self.type_resolver.resolve(param_annotation, module=self.current_module)
+        )
         if not type_key_contains_named_generic_in_invariant_position(
             pattern,
             type_params,
@@ -368,7 +398,9 @@ class _EngineSummariesPart02:
             return None
         candidates: list[AbstractValue] = []
         for member in actual_members:
-            if not self._bind_generic_member(pattern, member, type_params, {}, invariant_context=False):
+            if not self._bind_generic_member(
+                pattern, member, type_params, {}, invariant_context=False
+            ):
                 return None
             candidates.append(
                 replace(

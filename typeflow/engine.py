@@ -64,16 +64,6 @@ from typeflow._engine_stop_iteration_part_09 import _EngineStopIterationPart09
 from typeflow._engine_stop_iteration_part_10 import _EngineStopIterationPart10
 from typeflow._engine_stop_iteration_part_11 import _EngineStopIterationPart11
 from typeflow._engine_stop_iteration_part_12 import _EngineStopIterationPart12
-from typeflow._engine_summaries_part_01 import _EngineSummariesPart01
-from typeflow._engine_summaries_part_02 import _EngineSummariesPart02
-from typeflow._engine_summaries_part_03 import _EngineSummariesPart03
-from typeflow._engine_summaries_part_04 import _EngineSummariesPart04
-from typeflow._engine_summaries_part_05 import _EngineSummariesPart05
-from typeflow._engine_summaries_part_06 import _EngineSummariesPart06
-from typeflow._engine_summaries_part_07 import _EngineSummariesPart07
-from typeflow._engine_summaries_part_08 import _EngineSummariesPart08
-from typeflow._engine_summaries_part_09 import _EngineSummariesPart09
-from typeflow._engine_summaries_part_10 import _EngineSummariesPart10
 from typeflow._engine_values_part_01 import _EngineValuesPart01
 from typeflow._engine_values_part_02 import _EngineValuesPart02
 from typeflow._engine_values_part_03 import _EngineValuesPart03
@@ -92,16 +82,20 @@ from typeflow._engine_values_part_15 import _EngineValuesPart15
 from typeflow.engine_analysis import AnalysisOrchestration
 from typeflow.engine_assignability import Assignability
 from typeflow.engine_assignment_and_expected import AssignmentExpectedTypes
+from typeflow.engine_call_completion import CallCompletion
+from typeflow.engine_call_effects import CallEffectAnalysis
 from typeflow.engine_callable_captures import CallableCaptures
 from typeflow.engine_callable_literals import CallableLiterals
 from typeflow.engine_class_interface_relations import ClassInterfaceRelations
 from typeflow.engine_control_flow import ControlFlowAnalysis
+from typeflow.engine_declared_effects import DeclaredEffects
 from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
 from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
 from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
 from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
 from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
 from typeflow.engine_field_assignment import FieldAssignment
+from typeflow.engine_function_candidates import FunctionCandidates
 from typeflow.engine_function_keys import FunctionKeyAnalysis
 from typeflow.engine_function_specialization import FunctionSpecialization
 from typeflow.engine_initialization import EngineInitialization
@@ -114,6 +108,12 @@ from typeflow.engine_sequence_mutation import SequenceMutation
 from typeflow.engine_set_mutation import SetMutation
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
 from typeflow.engine_string_methods import StringMethods
+from typeflow.engine_summary_effects import SummaryEffectApplication
+from typeflow.engine_summary_joins import SummaryJoins
+from typeflow.engine_summary_materialization import SummaryMaterialization
+from typeflow.engine_summary_solver import SummarySolver
+from typeflow.engine_summary_values import SummaryValues
+from typeflow.engine_summary_writes import SummaryWrites
 from typeflow.engine_symbol_resolution import SymbolResolution
 from typeflow.engine_type_assignability import TypeAssignability
 from typeflow.engine_type_object_invoke import TypeObjectInvoke
@@ -203,16 +203,16 @@ class TypeFlowEngine(
     _EngineStopIterationPart10,
     _EngineStopIterationPart11,
     _EngineStopIterationPart12,
-    _EngineSummariesPart01,
-    _EngineSummariesPart02,
-    _EngineSummariesPart03,
-    _EngineSummariesPart04,
-    _EngineSummariesPart05,
-    _EngineSummariesPart06,
-    _EngineSummariesPart07,
-    _EngineSummariesPart08,
-    _EngineSummariesPart09,
-    _EngineSummariesPart10,
+    SummaryEffectApplication,
+    CallEffectAnalysis,
+    CallCompletion,
+    FunctionCandidates,
+    SummarySolver,
+    DeclaredEffects,
+    SummaryMaterialization,
+    SummaryValues,
+    SummaryWrites,
+    SummaryJoins,
     SymbolResolution,
     ClassInterfaceRelations,
     InterfaceValidation,

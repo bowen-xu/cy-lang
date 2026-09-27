@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 1 个有界实现分片。"""
+"""TypeFlow function-summary effect application responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SummaryEffectApplication"]
 
 from dataclasses import replace
 
@@ -18,8 +18,8 @@ from typeflow.model import (
 )
 
 
-class _EngineSummariesPart01(_SummaryEffectBindingPhase):
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SummaryEffectApplication(_SummaryEffectBindingPhase):
+    """物化函数 summary 的 binding、mutation 和 cleanup effects。"""
 
     def _apply_summary_effects(
         self,
@@ -35,27 +35,27 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
         current = self._apply_summary_binding_effects(
             summary, arg_exprs, args, env, materialization_site=materialization_site
         )
-        deleted_param_field_write_slots = {
-            (index, field_path[0])
-            for index, field_path in summary.param_field_deletes
-            if field_path
-        } | {
-            (index, field_path[0])
-            for index, field_path, _ in summary.param_field_index_deletes
-            if field_path
-        } | {
-            (index, container_path[0])
-            for index, container_path, _, _ in summary.param_field_index_field_deletes
-            if container_path
-        }
+        deleted_param_field_write_slots = (
+            {
+                (index, field_path[0])
+                for index, field_path in summary.param_field_deletes
+                if field_path
+            }
+            | {
+                (index, field_path[0])
+                for index, field_path, _ in summary.param_field_index_deletes
+                if field_path
+            }
+            | {
+                (index, container_path[0])
+                for index, container_path, _, _ in summary.param_field_index_field_deletes
+                if container_path
+            }
+        )
 
         deleted_param_index_write_slots = {
-            (index, index_value)
-            for index, index_value in summary.param_index_deletes
-        } | {
-            (index, index_value)
-            for index, index_value, _ in summary.param_index_field_deletes
-        }
+            (index, index_value) for index, index_value in summary.param_index_deletes
+        } | {(index, index_value) for index, index_value, _ in summary.param_index_field_deletes}
 
         for (index, field_name), value in summary.param_field_writes.items():
             if index >= len(args):
@@ -110,7 +110,9 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
             )
             index_fact = self._summary_effect_index_value(summary, index_value, args)
             if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_static_facts(container_expr, container, materialized, current)
+                current = self._maybe_update_unknown_index_static_facts(
+                    container_expr, container, materialized, current
+                )
                 continue
             current = self._update_static_index_fact(
                 container_expr,
@@ -120,7 +122,11 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
                 current,
             )
 
-        for (index, field_path, index_value), value in summary.maybe_param_field_index_writes.items():
+        for (
+            index,
+            field_path,
+            index_value,
+        ), value in summary.maybe_param_field_index_writes.items():
             if index >= len(args) or not field_path:
                 continue
             receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
@@ -138,7 +144,9 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
             )
             index_fact = self._summary_effect_index_value(summary, index_value, args)
             if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_static_facts(container_expr, container, materialized, current)
+                current = self._maybe_update_unknown_index_static_facts(
+                    container_expr, container, materialized, current
+                )
                 continue
             existing = self._existing_static_index_fact(container, index_fact)
             if existing is None:
@@ -181,7 +189,11 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
                 continue
             current = self._assign_value_field_path(owner, field_path, materialized, current)
 
-        for (index, index_value, field_path), value in summary.maybe_param_index_field_writes.items():
+        for (
+            index,
+            index_value,
+            field_path,
+        ), value in summary.maybe_param_index_field_writes.items():
             if index >= len(args) or not field_path:
                 continue
             receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
@@ -217,7 +229,12 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
                 current,
             )
 
-        for (index, container_path, index_value, field_path), value in summary.param_field_index_field_writes.items():
+        for (
+            index,
+            container_path,
+            index_value,
+            field_path,
+        ), value in summary.param_field_index_field_writes.items():
             if index >= len(args) or not container_path or not field_path:
                 continue
             if (index, container_path[0]) in deleted_param_field_write_slots:
@@ -253,7 +270,12 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
                 continue
             current = self._assign_value_field_path(owner, field_path, materialized, current)
 
-        for (index, container_path, index_value, field_path), value in summary.maybe_param_field_index_field_writes.items():
+        for (
+            index,
+            container_path,
+            index_value,
+            field_path,
+        ), value in summary.maybe_param_field_index_field_writes.items():
             if index >= len(args) or not container_path or not field_path:
                 continue
             receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
@@ -309,7 +331,9 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
             )
             index_fact = self._summary_effect_index_value(summary, index_value, args)
             if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_static_facts(receiver_expr, receiver, materialized, current)
+                current = self._maybe_update_unknown_index_static_facts(
+                    receiver_expr, receiver, materialized, current
+                )
                 continue
             current = self._update_static_index_fact(
                 receiver_expr,
@@ -333,7 +357,9 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
             )
             index_fact = self._summary_effect_index_value(summary, index_value, args)
             if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_static_facts(receiver_expr, receiver, materialized, current)
+                current = self._maybe_update_unknown_index_static_facts(
+                    receiver_expr, receiver, materialized, current
+                )
                 continue
             existing = self._existing_static_index_fact(receiver, index_fact)
             if existing is None:
@@ -410,7 +436,9 @@ class _EngineSummariesPart01(_SummaryEffectBindingPhase):
                 env=current,
                 materialization_site=materialization_site,
             )
-            current = current.with_maybe_value_field(materialized_object, field_name, materialized_value)
+            current = current.with_maybe_value_field(
+                materialized_object, field_name, materialized_value
+            )
 
         for index in sorted(summary.param_deletes):
             if index >= len(args):

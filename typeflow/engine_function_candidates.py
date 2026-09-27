@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 4 个有界实现分片。"""
+"""TypeFlow function-candidate inference responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["FunctionCandidates"]
 
 from typeflow.domain import (
     AbstractValue,
@@ -15,8 +15,8 @@ from typeflow.functions import (
 )
 
 
-class _EngineSummariesPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class FunctionCandidates:
+    """推导 overload/function candidate 的返回值和环境。"""
 
     def _infer_function_candidate(
         self,

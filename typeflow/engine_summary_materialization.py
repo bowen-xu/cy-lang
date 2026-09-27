@@ -1,8 +1,8 @@
-"""EngineSummaries 职责的第 7 个有界实现分片。"""
+"""TypeFlow summary return and effect materialization responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SummaryMaterialization"]
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -25,8 +25,8 @@ from typeflow.model import (
 )
 
 
-class _EngineSummariesPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SummaryMaterialization:
+    """将 summary return、index 和 field effects 物化到调用环境。"""
 
     def _field_index_field_access_path(
         self,
@@ -112,7 +112,9 @@ class _EngineSummariesPart07:
             return None
         return receiver_index, index_param, path
 
-    def _index_param_field_access_path(self, expr: Expr) -> tuple[Name | None, str | None, tuple[str, ...]]:
+    def _index_param_field_access_path(
+        self, expr: Expr
+    ) -> tuple[Name | None, str | None, tuple[str, ...]]:
         fields: list[str] = []
         current = expr
         while isinstance(current, FieldAccess):
@@ -172,7 +174,9 @@ class _EngineSummariesPart07:
                     if field_value is not None:
                         return field_value
         if summary.return_param_field_index_param_field is not None and env is not None:
-            index, container_path, index_param, field_path = summary.return_param_field_index_param_field
+            index, container_path, index_param, field_path = (
+                summary.return_param_field_index_param_field
+            )
             if index < len(args) and index_param < len(args):
                 container_value = self._lookup_value_field_path(args[index], container_path, env)
                 if container_value is not None:
@@ -252,7 +256,9 @@ class _EngineSummariesPart07:
                     field_name,
                     fallback_storage=summary.return_value.storage_type,
                 )
-                field_value = self._lookup_contained_value_field(args[index], field_name, env, storage_type)
+                field_value = self._lookup_contained_value_field(
+                    args[index], field_name, env, storage_type
+                )
                 if field_value is not None:
                     return field_value
         if summary.return_param_contained is not None:
@@ -303,7 +309,9 @@ class _EngineSummariesPart07:
         if isinstance(value, str):
             return AbstractValue.of_type("str", const_value=value, origin="summary return index")
         if value is None:
-            return AbstractValue.of_type("NoneType", const_value=None, origin="summary return index")
+            return AbstractValue.of_type(
+                "NoneType", const_value=None, origin="summary return index"
+            )
         return AbstractValue.unknown(origin="summary return index")
 
     def _summary_effect_index_value(
@@ -344,11 +352,17 @@ class _EngineSummariesPart07:
     ) -> TypeEnv:
         entries = self._static_list_entries(receiver)
         if entries is not None:
-            updated = tuple(entry.join(value, max_members=self.max_variant_members) for entry in entries)
-            return self._replace_static_container_facts(receiver_expr, receiver, updated, env, extra_values=(value,))
+            updated = tuple(
+                entry.join(value, max_members=self.max_variant_members) for entry in entries
+            )
+            return self._replace_static_container_facts(
+                receiver_expr, receiver, updated, env, extra_values=(value,)
+            )
         prefix_entries = self._static_list_prefix_entries(receiver)
         if prefix_entries is not None:
-            updated = tuple(entry.join(value, max_members=self.max_variant_members) for entry in prefix_entries)
+            updated = tuple(
+                entry.join(value, max_members=self.max_variant_members) for entry in prefix_entries
+            )
             return self._replace_static_container_facts(
                 receiver_expr,
                 receiver,
@@ -358,7 +372,9 @@ class _EngineSummariesPart07:
             )
         tuple_entries = self._static_tuple_entries(receiver)
         if tuple_entries is not None:
-            updated = tuple(entry.join(value, max_members=self.max_variant_members) for entry in tuple_entries)
+            updated = tuple(
+                entry.join(value, max_members=self.max_variant_members) for entry in tuple_entries
+            )
             return self._replace_static_container_facts(
                 receiver_expr,
                 receiver,
@@ -368,6 +384,11 @@ class _EngineSummariesPart07:
             )
         dict_entries = self._static_dict_entries(receiver)
         if dict_entries is not None:
-            updated = tuple((key, item.join(value, max_members=self.max_variant_members)) for key, item in dict_entries)
-            return self._replace_static_container_facts(receiver_expr, receiver, updated, env, extra_values=(value,))
+            updated = tuple(
+                (key, item.join(value, max_members=self.max_variant_members))
+                for key, item in dict_entries
+            )
+            return self._replace_static_container_facts(
+                receiver_expr, receiver, updated, env, extra_values=(value,)
+            )
         return env
