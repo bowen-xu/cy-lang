@@ -6,6 +6,7 @@ __all__: list[str] = []
 
 from collections.abc import Iterable
 
+from typeflow.cfg import Edge
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
@@ -29,34 +30,36 @@ from typeflow.types import (
 class _EngineControlPart02:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 
-    def _transfer_exception_edge(self, edge: object, env: TypeEnv) -> TypeEnv:
-        exception_value = getattr(edge, "exception_value", None)
+    def _transfer_exception_edge(self, edge: Edge, env: TypeEnv) -> TypeEnv:
+        exception_value = edge.exception_value
         if exception_value is None:
             return env
         possible = self._exception_value_type_set(exception_value, env)
         if possible is None or possible.is_top:
             return env
-        handler_type = getattr(edge, "exception_handler_type", None)
+        handler_type = edge.exception_handler_type
         if handler_type is not None:
             handler_possible = self._exception_type_set_for_handler_edge(
                 possible,
                 handler_type,
-                getattr(edge, "exception_prior_handlers", ()),
+                edge.exception_prior_handlers,
             )
             if handler_possible.is_bottom:
                 return TypeEnv.unreachable()
             env = self._refine_exception_value_for_handler(exception_value, handler_possible, env)
             return self._bind_exception_value_from_edge(edge, exception_value, env)
-        if getattr(edge, "exception_bind_name", None) is not None:
+        if edge.exception_bind_name is not None:
             return self._bind_exception_value_from_edge(edge, exception_value, env)
-        handlers = getattr(edge, "exception_unhandled_handlers", None)
+        handlers = edge.exception_unhandled_handlers
         if handlers is not None:
             if not self._exception_type_set_may_be_unhandled(possible, handlers):
                 return TypeEnv.unreachable()
             return self._refine_exception_value_for_unhandled(exception_value, handlers, env)
         return env
 
-    def _refine_exception_value_for_handler(self, value: Expr, type_set: TypeSet, env: TypeEnv) -> TypeEnv:
+    def _refine_exception_value_for_handler(
+        self, value: Expr, type_set: TypeSet, env: TypeEnv
+    ) -> TypeEnv:
         if not isinstance(value, Name):
             return env
         binding = env.lookup(value.name)
@@ -78,14 +81,16 @@ class _EngineControlPart02:
         remaining = self._unhandled_exception_type_set(binding.value.type_set, handlers)
         return self._refine_binding(env, binding, remaining, "unhandled exception")
 
-    def _bind_exception_value_from_edge(self, edge: object, value: Expr, env: TypeEnv) -> TypeEnv:
-        bind_name = getattr(edge, "exception_bind_name", None)
+    def _bind_exception_value_from_edge(self, edge: Edge, value: Expr, env: TypeEnv) -> TypeEnv:
+        bind_name = edge.exception_bind_name
         if bind_name is None:
             return env
-        handler_type = getattr(edge, "exception_handler_type", None)
-        binding_annotation = getattr(edge, "exception_bind_annotation", None)
+        handler_type = edge.exception_handler_type
+        binding_annotation = edge.exception_bind_annotation
         payload = self._exception_payload_value(value, env, handler_type, binding_annotation)
-        annotation = self._resolve_annotation(binding_annotation) or self._resolve_annotation(handler_type)
+        annotation = self._resolve_annotation(binding_annotation) or self._resolve_annotation(
+            handler_type
+        )
         return env.assign(
             bind_name,
             payload,
@@ -147,7 +152,9 @@ class _EngineControlPart02:
             )
         return result
 
-    def _exception_surface_members_from_types(self, types: Iterable[TypeKey]) -> tuple[TypeKey, ...]:
+    def _exception_surface_members_from_types(
+        self, types: Iterable[TypeKey]
+    ) -> tuple[TypeKey, ...]:
         result: list[TypeKey] = []
         for typ in types:
             for member in self._exception_surface_members_from_type(typ):
@@ -163,7 +170,8 @@ class _EngineControlPart02:
             exception_members = tuple(
                 member
                 for member in members
-                if member.kind == TypeKind.CLASS and self._lookup_class_by_name(str(member)) is not None
+                if member.kind == TypeKind.CLASS
+                and self._lookup_class_by_name(str(member)) is not None
             )
             return exception_members or (typ,)
         return (typ,)
@@ -189,7 +197,11 @@ class _EngineControlPart02:
         if possible.is_bottom:
             return TypeSet.bottom()
         if possible.is_top:
-            return TypeSet.bottom() if any(handler is None for handler in prior_handlers) else possible
+            return (
+                TypeSet.bottom()
+                if any(handler is None for handler in prior_handlers)
+                else possible
+            )
         return TypeSet.from_iterable(
             raised_type
             for raised_type in possible.members
@@ -200,7 +212,9 @@ class _EngineControlPart02:
             )
         )
 
-    def _exception_type_set_may_be_unhandled(self, possible: TypeSet, handlers: tuple[str | None, ...]) -> bool:
+    def _exception_type_set_may_be_unhandled(
+        self, possible: TypeSet, handlers: tuple[str | None, ...]
+    ) -> bool:
         if possible.is_bottom:
             return False
         if possible.is_top:
@@ -210,7 +224,9 @@ class _EngineControlPart02:
                 return True
         return False
 
-    def _unhandled_exception_type_set(self, possible: TypeSet, handlers: tuple[str | None, ...]) -> TypeSet:
+    def _unhandled_exception_type_set(
+        self, possible: TypeSet, handlers: tuple[str | None, ...]
+    ) -> TypeSet:
         if possible.is_bottom or possible.is_top:
             return possible
         return TypeSet.from_iterable(
@@ -219,7 +235,9 @@ class _EngineControlPart02:
             if not self._exception_type_matches_any_handler(raised_type, handlers)
         )
 
-    def _exception_type_matches_any_handler(self, raised_type: TypeKey, handlers: tuple[str | None, ...]) -> bool:
+    def _exception_type_matches_any_handler(
+        self, raised_type: TypeKey, handlers: tuple[str | None, ...]
+    ) -> bool:
         for handler_type in handlers:
             if handler_type is None:
                 return True
@@ -266,7 +284,10 @@ class _EngineControlPart02:
             value = self._coerce_value_for_declared_storage(annotation, value)
             storage_type = annotation
         else:
-            storage_type = self._explicit_expr_storage_type(stmt.initializer, value) or value.type_set.to_storage_type()
+            storage_type = (
+                self._explicit_expr_storage_type(stmt.initializer, value)
+                or value.type_set.to_storage_type()
+            )
         return env.assign(
             stmt.name,
             value,
@@ -324,7 +345,11 @@ class _EngineControlPart02:
                     current,
                     arg_exprs,
                     kwarg_exprs,
-                    allocation_site_key=("type-object-invoke", call_site, constructor_expr.class_name),
+                    allocation_site_key=(
+                        "type-object-invoke",
+                        call_site,
+                        constructor_expr.class_name,
+                    ),
                 )
                 current = self._apply_constructor_effects(
                     constructor_expr,
@@ -356,7 +381,9 @@ class _EngineControlPart02:
             call_site=f"invoke:{id(expr)}",
         )
 
-    def _infer_return_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_return_expr_for_statement(
+        self, expr: Expr, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         expected_return = self._current_return_annotation()
         if expected_return is not None:
             return self._infer_expr_for_statement_with_expected(expr, env, expected_return)
