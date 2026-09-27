@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 5 个有界实现分片。"""
+"""TypeFlow generic function specialization responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["FunctionSpecialization"]
 
 from dataclasses import (
     fields as dataclass_fields,
@@ -30,8 +30,8 @@ from typeflow.types import (
 )
 
 
-class _EngineTypesPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class FunctionSpecialization:
+    """绑定泛型参数并生成带声明 metadata 的特化函数。"""
 
     def _effective_param_annotation(self, param: FunctionParam, arg: AbstractValue) -> str | None:
         if param.annotation is None:
@@ -70,7 +70,9 @@ class _EngineTypesPart05:
         if actual.args != (parse_type("unknown"), parse_type("unknown")):
             return None
         try:
-            target = self._resolve_import_alias_type(self.type_resolver.resolve(annotation, module=self.current_module))
+            target = self._resolve_import_alias_type(
+                self.type_resolver.resolve(annotation, module=self.current_module)
+            )
         except (TypeFlowError, ValueError):
             return None
         if target.kind != TypeKind.DICT or len(target.args) != 2:
@@ -98,11 +100,17 @@ class _EngineTypesPart05:
         if len(expected_members) != 1:
             return None
         expected_type = expected_members[0]
-        if expected_type.kind not in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} or not expected_type.args:
+        if (
+            expected_type.kind not in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF}
+            or not expected_type.args
+        ):
             return None
         if arg.type_set.is_top or arg.type_set.is_bottom:
             return None
-        if not all(self._ref_type_param_upcastable(member, expected_type) for member in arg.type_set.members):
+        if not all(
+            self._ref_type_param_upcastable(member, expected_type)
+            for member in arg.type_set.members
+        ):
             return None
         coerced = AbstractValue.from_type_set(
             TypeSet.of(expected_type),
@@ -135,7 +143,9 @@ class _EngineTypesPart05:
         finally:
             self.current_module = previous_module
 
-    def _specialize_function_in_current_module(self, function: FunctionDef, args: list[AbstractValue]) -> FunctionDef:
+    def _specialize_function_in_current_module(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionDef:
         if not function.type_params:
             return function
         type_params = set(function.type_params)
@@ -144,18 +154,26 @@ class _EngineTypesPart05:
             param_annotation = self._effective_param_annotation(param, arg)
             if param_annotation is None:
                 continue
-            pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(param_annotation, module=self.current_module)
+            )
             self._bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
         storage_bindings = self._generic_storage_bindings_with_defaults(function, bindings)
         if not storage_bindings:
             return function
         self._check_generic_default_bounds(function, storage_bindings)
         params = tuple(
-            replace(param, annotation=self._substitute_annotation(param.annotation, storage_bindings))
+            replace(
+                param, annotation=self._substitute_annotation(param.annotation, storage_bindings)
+            )
             for param in function.params
         )
-        return_annotation = self._substitute_annotation(function.return_annotation, storage_bindings)
-        body = tuple(self._substitute_ir_type_annotations(stmt, storage_bindings) for stmt in function.body)
+        return_annotation = self._substitute_annotation(
+            function.return_annotation, storage_bindings
+        )
+        body = tuple(
+            self._substitute_ir_type_annotations(stmt, storage_bindings) for stmt in function.body
+        )
         return replace(
             function,
             params=params,
@@ -234,27 +252,30 @@ class _EngineTypesPart05:
         function: FunctionDef,
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
-        storage_bindings = {
-            name: binding.to_storage_type()
-            for name, binding in bindings.items()
-        }
+        storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
         for name in function.type_params:
             if name in storage_bindings:
                 continue
             default = function.type_param_defaults.get(name)
             if default is None:
                 continue
-            storage_bindings[name] = self._substitute_annotation(default, storage_bindings) or default
+            storage_bindings[name] = (
+                self._substitute_annotation(default, storage_bindings) or default
+            )
         return storage_bindings
 
-    def _check_generic_default_bounds(self, function: FunctionDef, storage_bindings: dict[str, str]) -> None:
+    def _check_generic_default_bounds(
+        self, function: FunctionDef, storage_bindings: dict[str, str]
+    ) -> None:
         for generic_name, bound in function.type_param_bounds.items():
             binding = storage_bindings.get(generic_name)
             if binding is None:
                 continue
             binding_set = TypeSet.from_iterable(self._annotation_members(binding))
             if not self._type_set_assignable_to(binding_set, bound):
-                raise TypeFlowError(f"generic default {generic_name}={binding} does not satisfy bound {bound}")
+                raise TypeFlowError(
+                    f"generic default {generic_name}={binding} does not satisfy bound {bound}"
+                )
 
     def _substitute_declared_field_write_annotations(
         self,
@@ -303,7 +324,9 @@ class _EngineTypesPart05:
             for field_name, spec in writes.items()
         }
 
-    def _substitute_declared_return_field_spec(self, spec: object, bindings: dict[str, str]) -> object:
+    def _substitute_declared_return_field_spec(
+        self, spec: object, bindings: dict[str, str]
+    ) -> object:
         if isinstance(spec, str):
             return self._substitute_annotation(spec, bindings) or spec
         if not isinstance(spec, dict):
@@ -351,6 +374,8 @@ class _EngineTypesPart05:
 
     def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool:
         return type_key_contains_named_generic(
-            self._resolve_import_alias_type(self.type_resolver.resolve(annotation, module=self.current_module)),
+            self._resolve_import_alias_type(
+                self.type_resolver.resolve(annotation, module=self.current_module)
+            ),
             type_params,
         )

@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 1 个有界实现分片。"""
+"""TypeFlow symbol lookup and annotation visibility responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SymbolResolution"]
 
 from collections.abc import Iterable
 
@@ -26,8 +26,8 @@ from typeflow.types import (
 )
 
 
-class _EngineTypesPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SymbolResolution:
+    """解析函数、模块符号、别名和可见类型注解。"""
 
     def _module_init_summary_base_env(
         self,
@@ -97,7 +97,10 @@ class _EngineTypesPart01:
         members: list[TypeKey] = []
         callable_ids: list[str] = []
         for index, function in enumerate(self.functions.get(lookup_name, ())):
-            param_types = tuple(self._function_value_annotation(function, param.annotation) for param in function.params)
+            param_types = tuple(
+                self._function_value_annotation(function, param.annotation)
+                for param in function.params
+            )
             return_type = self._function_value_annotation(function, function.return_annotation)
             members.append(parse_type(f"callable[[{', '.join(param_types)}], {return_type}]"))
             callable_id = self._static_function_callable_id(lookup_name, index)
@@ -155,10 +158,14 @@ class _EngineTypesPart01:
                 typ.kind,
                 name=self._resolve_import_alias_name(typ.name) if typ.name is not None else None,
                 args=tuple(self._resolve_import_alias_type(arg) for arg in typ.args),
-                module=self._resolve_import_alias_name(typ.module) if typ.module is not None else None,
+                module=self._resolve_import_alias_name(typ.module)
+                if typ.module is not None
+                else None,
             )
         if typ.kind == TypeKind.CLASS and typ.name is not None:
-            return TypeKey(typ.kind, name=self._resolve_import_alias_name(typ.name), module=typ.module)
+            return TypeKey(
+                typ.kind, name=self._resolve_import_alias_name(typ.name), module=typ.module
+            )
         return typ
 
     def _normalize_import_alias_annotation(self, annotation: str) -> str:
@@ -179,9 +186,7 @@ class _EngineTypesPart01:
             return None
         unique = tuple(dict.fromkeys(matches))
         if len(unique) > 1:
-            raise TypeFlowError(
-                f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}"
-            )
+            raise TypeFlowError(f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}")
         return unique[0]
 
     def _module_exports_symbol(self, module_name: str, name: str) -> bool:
@@ -236,7 +241,9 @@ class _EngineTypesPart01:
             current = self.modules.get(self.current_module)
             if current is not None and module_name in self._module_dependencies(current):
                 continue
-            raise TypeFlowError(f"module '{self.current_module}' cannot use type alias '{key}' without import")
+            raise TypeFlowError(
+                f"module '{self.current_module}' cannot use type alias '{key}' without import"
+            )
 
     def _alias_refs_in_annotation(self, annotation: str) -> tuple[str, ...]:
         try:
@@ -317,13 +324,18 @@ class _EngineTypesPart01:
         for inner in type_members_from_storage_type(member.args[0]):
             name = str(inner)
             interface_name, bindings = self._interface_constraint(name)
-            if self._lookup_class_by_name(name) is None and self._lookup_interface_by_name(interface_name) is None:
+            if (
+                self._lookup_class_by_name(name) is None
+                and self._lookup_interface_by_name(interface_name) is None
+            ):
                 raise TypeFlowError(f"vref target '{inner}' must be a class or interface surface")
             if self._lookup_interface_by_name(interface_name) is not None:
                 self._validate_interface_constraint_keys(name)
                 missing = [
                     assoc_name
-                    for assoc_name, default in self._interface_associated_types(interface_name).items()
+                    for assoc_name, default in self._interface_associated_types(
+                        interface_name
+                    ).items()
                     if default is None and assoc_name not in bindings
                 ]
                 if missing:
@@ -353,7 +365,9 @@ class _EngineTypesPart01:
         current = self.modules.get(self.current_module)
         if current is not None and module_name in self._module_dependencies(current):
             return
-        raise TypeFlowError(f"module '{self.current_module}' cannot use type '{typ}' without import")
+        raise TypeFlowError(
+            f"module '{self.current_module}' cannot use type '{typ}' without import"
+        )
 
     def _check_type_key_class_bounds(self, typ: TypeKey) -> None:
         if typ.args:
@@ -379,7 +393,9 @@ class _EngineTypesPart01:
         current = self.modules.get(self.current_module)
         if current is not None and module_name in self._module_dependencies(current):
             return
-        raise TypeFlowError(f"module '{self.current_module}' cannot access '{lookup_name}' without import")
+        raise TypeFlowError(
+            f"module '{self.current_module}' cannot access '{lookup_name}' without import"
+        )
 
     def _qualified_lookup_module_name(self, lookup_name: str) -> str:
         for module_name in sorted(self.modules, key=len, reverse=True):

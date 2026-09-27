@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 4 个有界实现分片。"""
+"""TypeFlow function registration and specialization-key responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["FunctionKeyAnalysis"]
 
 from dataclasses import replace
 
@@ -35,17 +35,25 @@ from typeflow.types import (
 )
 
 
-class _EngineTypesPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class FunctionKeyAnalysis:
+    """构造函数注册、参数签名和泛型 specialization key。"""
 
     def _is_heap_annotation(self, annotation: str) -> bool:
         try:
-            typ = self._resolve_import_alias_type(self.type_resolver.resolve(annotation, module=self.current_module))
+            typ = self._resolve_import_alias_type(
+                self.type_resolver.resolve(annotation, module=self.current_module)
+            )
         except ValueError:
             return False
         if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
             return any(self._is_heap_annotation(str(member)) for member in typ.args)
-        return typ.kind in {TypeKind.CLASS, TypeKind.LIST, TypeKind.DICT, TypeKind.SET, TypeKind.ARRAY}
+        return typ.kind in {
+            TypeKind.CLASS,
+            TypeKind.LIST,
+            TypeKind.DICT,
+            TypeKind.SET,
+            TypeKind.ARRAY,
+        }
 
     def _effect_subset(self, actual: EffectSet, allowed: EffectSet) -> bool:
         if not actual.mutates_params <= allowed.mutates_params:
@@ -67,8 +75,14 @@ class _EngineTypesPart04:
         req_min, req_max = self._accepted_positional_arity_range(requirement)
         return impl_min <= req_min and impl_max >= req_max
 
-    def _accepted_positional_arity_range(self, params: tuple[FunctionParam, ...]) -> tuple[int, int]:
-        required = sum(1 for param in params if not param.is_args and not param.is_kwargs and param.default is None)
+    def _accepted_positional_arity_range(
+        self, params: tuple[FunctionParam, ...]
+    ) -> tuple[int, int]:
+        required = sum(
+            1
+            for param in params
+            if not param.is_args and not param.is_kwargs and param.default is None
+        )
         if any(param.is_args for param in params):
             return required, 1_000_000
         positional = sum(1 for param in params if not param.is_kwargs)
@@ -86,7 +100,9 @@ class _EngineTypesPart04:
                 name=function.name,
                 arg_storage_types=self._arg_storage_signature(args),
                 module=function.module,
-                param_signature=tuple(self._param_signature_item(param) for param in function.params),
+                param_signature=tuple(
+                    self._param_signature_item(param) for param in function.params
+                ),
                 arg_static_values=self._arg_static_signature(function, args),
             )
         finally:
@@ -101,7 +117,9 @@ class _EngineTypesPart04:
         prefix = "*" if param.is_args else "**"
         return f"{prefix}{param.name}:{param.annotation or ''}"
 
-    def _arg_static_signature(self, function: FunctionDef, args: list[AbstractValue]) -> tuple[str, ...]:
+    def _arg_static_signature(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> tuple[str, ...]:
         return tuple(
             self._static_const_signature(arg.const_value)
             if self._preserve_param_const(param, arg)
@@ -115,16 +133,27 @@ class _EngineTypesPart04:
         if param.is_args or param.is_kwargs:
             return isinstance(arg.const_value, tuple)
         try:
-            pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param.annotation, module=self.current_module))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(param.annotation, module=self.current_module)
+            )
         except (TypeFlowError, ValueError):
             return False
         if pattern == parse_type("slice") and isinstance(arg.const_value, SliceExpr):
             return True
         if self._is_static_scalar_param_const(arg.const_value):
             narrowed = self._narrow_type_set_to_annotation(arg.type_set, str(pattern))
-            if self._static_callable_const_depth and pattern.kind == TypeKind.PRIMITIVE and not narrowed.is_bottom and narrowed == arg.type_set:
+            if (
+                self._static_callable_const_depth
+                and pattern.kind == TypeKind.PRIMITIVE
+                and not narrowed.is_bottom
+                and narrowed == arg.type_set
+            ):
                 return True
-            if pattern.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} and not narrowed.is_bottom and narrowed == arg.type_set:
+            if (
+                pattern.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+                and not narrowed.is_bottom
+                and narrowed == arg.type_set
+            ):
                 return True
         return pattern.kind == TypeKind.CREF and bool(pattern.args)
 
@@ -146,7 +175,9 @@ class _EngineTypesPart04:
         if param_annotation is None:
             return UNKNOWN_CONST
         try:
-            pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(param_annotation, module=self.current_module)
+            )
         except (TypeFlowError, ValueError):
             return UNKNOWN_CONST
         return self._static_array_slot_const_for_param(pattern)
@@ -180,11 +211,19 @@ class _EngineTypesPart04:
                 pattern = parse_type(annotation)
             except ValueError:
                 pattern = None
-            if pattern is not None and pattern.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}:
+            if pattern is not None and pattern.kind in {
+                TypeKind.REF,
+                TypeKind.CREF,
+                TypeKind.VREF,
+                TypeKind.UREF,
+            }:
                 return True
         if arg.type_set.is_top:
             return False
-        return any(member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} for member in arg.type_set.members)
+        return any(
+            member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+            for member in arg.type_set.members
+        )
 
     def _static_const_signature(self, value: object) -> str:
         if value is UNKNOWN_CONST:
@@ -268,7 +307,11 @@ class _EngineTypesPart04:
             return None
         try:
             bound = self._infer_ref_of(
-                RefOf(arg_expr, kind="cref", target_type=None if target_type is None else str(target_type)),
+                RefOf(
+                    arg_expr,
+                    kind="cref",
+                    target_type=None if target_type is None else str(target_type),
+                ),
                 env,
             )
             return replace(bound, ref_targets=frozenset())
@@ -284,7 +327,9 @@ class _EngineTypesPart04:
 
     def _cref_param_target_annotation(self, function: FunctionDef, annotation: str) -> object:
         try:
-            pattern = self._resolve_import_alias_type(self.type_resolver.resolve(annotation, module=self.current_module))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(annotation, module=self.current_module)
+            )
         except (TypeFlowError, ValueError):
             return _NOT_CREF_PARAM
         if pattern.kind != TypeKind.CREF or not pattern.args:
@@ -332,7 +377,9 @@ class _EngineTypesPart04:
                 narrowed.append(arg)
                 continue
             if type_params and self._annotation_contains_generic(param_annotation, type_params):
-                pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+                pattern = self._resolve_import_alias_type(
+                    self.type_resolver.resolve(param_annotation, module=self.current_module)
+                )
                 if not self._bind_generic_annotation(
                     pattern,
                     arg.type_set,
@@ -356,7 +403,9 @@ class _EngineTypesPart04:
                 if numeric is not None:
                     narrowed.append(numeric)
                     continue
-                empty_dict = self._coerce_empty_unknown_dict_to_declared_storage(param_annotation, arg)
+                empty_dict = self._coerce_empty_unknown_dict_to_declared_storage(
+                    param_annotation, arg
+                )
                 if empty_dict is not None:
                     narrowed.append(empty_dict)
                     continue
@@ -364,7 +413,9 @@ class _EngineTypesPart04:
                     narrowed.append(self._coerce_value_for_declared_storage(param_annotation, arg))
                     continue
                 return None
-            type_object_coercion = self._coerce_type_object_to_declared_storage(param_annotation, arg)
+            type_object_coercion = self._coerce_type_object_to_declared_storage(
+                param_annotation, arg
+            )
             if type_object_coercion is not None:
                 narrowed.append(type_object_coercion)
                 continue

@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 7 个有界实现分片。"""
+"""TypeFlow value and callable coercion responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ValueCoercion"]
 
 from dataclasses import replace
 
@@ -24,10 +24,12 @@ from typeflow.types import (
 )
 
 
-class _EngineTypesPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ValueCoercion:
+    """处理 type-object、callable、numeric 和 container value coercion。"""
 
-    def _coerce_ilist_list_storage(self, expected: str, actual: AbstractValue) -> AbstractValue | None:
+    def _coerce_ilist_list_storage(
+        self, expected: str, actual: AbstractValue
+    ) -> AbstractValue | None:
         expected_members = self._annotation_members(expected)
         if len(expected_members) != 1:
             return None
@@ -75,9 +77,13 @@ class _EngineTypesPart07:
                 return True
         return False
 
-    def _coerce_type_object_to_declared_storage(self, expected: str, actual: AbstractValue) -> AbstractValue | None:
+    def _coerce_type_object_to_declared_storage(
+        self, expected: str, actual: AbstractValue
+    ) -> AbstractValue | None:
         expected_members = self._annotation_members(expected)
-        if not expected_members or any(member.kind != TypeKind.TYPE_OBJECT for member in expected_members):
+        if not expected_members or any(
+            member.kind != TypeKind.TYPE_OBJECT for member in expected_members
+        ):
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
@@ -85,7 +91,9 @@ class _EngineTypesPart07:
             return None
         if not self._type_set_assignable_to(actual.type_set, expected):
             return None
-        if not self._type_object_storage_coercion_preserves_witness(actual.type_set, expected_members):
+        if not self._type_object_storage_coercion_preserves_witness(
+            actual.type_set, expected_members
+        ):
             return None
         const_value = actual.const_value
         coerced_type_set = actual.type_set
@@ -128,32 +136,47 @@ class _EngineTypesPart07:
                 return False
         return True
 
-    def _type_object_targets_share_class_identity(self, actual_target: TypeKey, expected_target: TypeKey) -> bool:
+    def _type_object_targets_share_class_identity(
+        self, actual_target: TypeKey, expected_target: TypeKey
+    ) -> bool:
         if actual_target.kind != TypeKind.CLASS or expected_target.kind != TypeKind.CLASS:
             return False
-        return self._lookup_class_by_name(str(actual_target)) is self._lookup_class_by_name(str(expected_target))
+        return self._lookup_class_by_name(str(actual_target)) is self._lookup_class_by_name(
+            str(expected_target)
+        )
 
     def _callable_value_assignable_to_expected(self, actual: AbstractValue, expected: str) -> bool:
         if not actual.callable_ids:
             return False
         expected_members = self._annotation_members(expected)
-        if not expected_members or any(member.kind != TypeKind.CALLABLE or not member.args for member in expected_members):
+        if not expected_members or any(
+            member.kind != TypeKind.CALLABLE or not member.args for member in expected_members
+        ):
             return False
         for callable_id in actual.callable_ids:
-            if not any(self._callable_id_assignable_to_type(callable_id, member) for member in expected_members):
+            if not any(
+                self._callable_id_assignable_to_type(callable_id, member)
+                for member in expected_members
+            ):
                 return False
         return True
 
     def _callable_id_assignable_to_type(self, callable_id: str, expected_type: TypeKey) -> bool:
         function_info = self._lambda_defs.get(callable_id)
-        if function_info is None or expected_type.kind != TypeKind.CALLABLE or not expected_type.args:
+        if (
+            function_info is None
+            or expected_type.kind != TypeKind.CALLABLE
+            or not expected_type.args
+        ):
             return False
         function, captured_env = function_info
         param_types = expected_type.args[:-1]
         return_type = expected_type.args[-1]
         if len(function.params) != len(param_types):
             return False
-        args = [self._abstract_value_for_callable_param_type(param_type) for param_type in param_types]
+        args = [
+            self._abstract_value_for_callable_param_type(param_type) for param_type in param_types
+        ]
         try:
             result = self._infer_callable_candidate(
                 function,
@@ -179,7 +202,10 @@ class _EngineTypesPart07:
         if len(expected_members) != 1:
             return False
         expected_type = expected_members[0]
-        if expected_type.kind not in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} or not expected_type.args:
+        if (
+            expected_type.kind not in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF}
+            or not expected_type.args
+        ):
             return False
         if actual.type_set.is_top:
             return True
@@ -198,13 +224,19 @@ class _EngineTypesPart07:
         expected = expected_members[0]
         if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
             return None
-        if expected in _INTEGER_PRIMITIVES and actual.type_set.is_singleton and actual.type_set.singleton == parse_type("int64"):
+        if (
+            expected in _INTEGER_PRIMITIVES
+            and actual.type_set.is_singleton
+            and actual.type_set.singleton == parse_type("int64")
+        ):
             if not isinstance(actual.const_value, int) or isinstance(actual.const_value, bool):
                 return None
             if not self._integer_literal_fits_primitive(actual.const_value, expected):
                 raise TypeFlowError(f"integer literal {actual.const_value} does not fit {expected}")
             return replace(
-                AbstractValue.of_type(expected, const_value=actual.const_value, origin=f"declared storage {expected}"),
+                AbstractValue.of_type(
+                    expected, const_value=actual.const_value, origin=f"declared storage {expected}"
+                ),
                 object_ids=actual.object_ids,
                 contained_object_ids=actual.contained_object_ids,
                 ref_targets=actual.ref_targets,
@@ -213,11 +245,17 @@ class _EngineTypesPart07:
                 local_ref_targets=actual.local_ref_targets,
                 callable_ids=actual.callable_ids,
             )
-        if expected in _FLOAT_PRIMITIVES and actual.type_set.is_singleton and actual.type_set.singleton == parse_type("float64"):
+        if (
+            expected in _FLOAT_PRIMITIVES
+            and actual.type_set.is_singleton
+            and actual.type_set.singleton == parse_type("float64")
+        ):
             if not isinstance(actual.const_value, float):
                 return None
             return replace(
-                AbstractValue.of_type(expected, const_value=actual.const_value, origin=f"declared storage {expected}"),
+                AbstractValue.of_type(
+                    expected, const_value=actual.const_value, origin=f"declared storage {expected}"
+                ),
                 object_ids=actual.object_ids,
                 contained_object_ids=actual.contained_object_ids,
                 ref_targets=actual.ref_targets,
@@ -240,13 +278,20 @@ class _EngineTypesPart07:
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
-        if not all(member.kind == TypeKind.PRIMITIVE and self._primitive_is_numeric(member) for member in actual.type_set.members):
+        if not all(
+            member.kind == TypeKind.PRIMITIVE and self._primitive_is_numeric(member)
+            for member in actual.type_set.members
+        ):
             return None
         literal = self._coerce_numeric_literal_to_declared_primitive(expected_members, actual)
         if literal is not None:
             return literal
         const_value = UNKNOWN_CONST
-        if actual.const_value is not UNKNOWN_CONST and actual.type_set.is_singleton and actual.type_set.singleton == expected:
+        if (
+            actual.const_value is not UNKNOWN_CONST
+            and actual.type_set.is_singleton
+            and actual.type_set.singleton == expected
+        ):
             const_value = actual.const_value
         coerced = AbstractValue.of_type(
             str(expected),
@@ -276,9 +321,15 @@ class _EngineTypesPart07:
         if not all(arg.kind == TypeKind.UNKNOWN for arg in actual_type.args):
             return False
         expected_members = self._annotation_members(expected)
-        if actual_type.kind == TypeKind.LIST and expected_members and all(member.kind == TypeKind.ILIST for member in expected_members):
+        if (
+            actual_type.kind == TypeKind.LIST
+            and expected_members
+            and all(member.kind == TypeKind.ILIST for member in expected_members)
+        ):
             return True
-        return bool(expected_members) and all(member.kind == actual_type.kind for member in expected_members)
+        return bool(expected_members) and all(
+            member.kind == actual_type.kind for member in expected_members
+        )
 
     def _type_set_assignable_to(
         self,
@@ -329,7 +380,9 @@ class _EngineTypesPart07:
         return bool(self._type_assignable_to(right_type, left_type))
 
     def _annotation_assignable_to(self, actual: str, expected: str) -> bool:
-        return self._type_set_assignable_to(TypeSet.from_iterable(self._annotation_members(actual)), expected)
+        return self._type_set_assignable_to(
+            TypeSet.from_iterable(self._annotation_members(actual)), expected
+        )
 
     def _type_assignable_to_any(
         self,

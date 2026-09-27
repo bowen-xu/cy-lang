@@ -86,15 +86,6 @@ from typeflow._engine_summaries_part_07 import _EngineSummariesPart07
 from typeflow._engine_summaries_part_08 import _EngineSummariesPart08
 from typeflow._engine_summaries_part_09 import _EngineSummariesPart09
 from typeflow._engine_summaries_part_10 import _EngineSummariesPart10
-from typeflow._engine_types_part_01 import _EngineTypesPart01
-from typeflow._engine_types_part_02 import _EngineTypesPart02
-from typeflow._engine_types_part_03 import _EngineTypesPart03
-from typeflow._engine_types_part_04 import _EngineTypesPart04
-from typeflow._engine_types_part_05 import _EngineTypesPart05
-from typeflow._engine_types_part_06 import _EngineTypesPart06
-from typeflow._engine_types_part_07 import _EngineTypesPart07
-from typeflow._engine_types_part_08 import _EngineTypesPart08
-from typeflow._engine_types_part_09 import _EngineTypesPart09
 from typeflow._engine_values_part_01 import _EngineValuesPart01
 from typeflow._engine_values_part_02 import _EngineValuesPart02
 from typeflow._engine_values_part_03 import _EngineValuesPart03
@@ -111,14 +102,23 @@ from typeflow._engine_values_part_13 import _EngineValuesPart13
 from typeflow._engine_values_part_14 import _EngineValuesPart14
 from typeflow._engine_values_part_15 import _EngineValuesPart15
 from typeflow.engine_analysis import AnalysisOrchestration
+from typeflow.engine_assignability import Assignability
+from typeflow.engine_class_interface_relations import ClassInterfaceRelations
 from typeflow.engine_control_flow import ControlFlowAnalysis
 from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
 from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
 from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
 from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
 from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
+from typeflow.engine_function_keys import FunctionKeyAnalysis
+from typeflow.engine_function_specialization import FunctionSpecialization
 from typeflow.engine_initialization import EngineInitialization
+from typeflow.engine_interface_validation import InterfaceValidation
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
+from typeflow.engine_symbol_resolution import SymbolResolution
+from typeflow.engine_type_assignability import TypeAssignability
+from typeflow.engine_value_coercion import ValueCoercion
+from typeflow.engine_widening_policy import WideningPolicy
 
 __all__: list[str] = ["TypeFlowEngine", "TypeFlowError", "TypeFlowResult"]
 
@@ -213,15 +213,15 @@ class TypeFlowEngine(
     _EngineSummariesPart08,
     _EngineSummariesPart09,
     _EngineSummariesPart10,
-    _EngineTypesPart01,
-    _EngineTypesPart02,
-    _EngineTypesPart03,
-    _EngineTypesPart04,
-    _EngineTypesPart05,
-    _EngineTypesPart06,
-    _EngineTypesPart07,
-    _EngineTypesPart08,
-    _EngineTypesPart09,
+    SymbolResolution,
+    ClassInterfaceRelations,
+    InterfaceValidation,
+    FunctionKeyAnalysis,
+    FunctionSpecialization,
+    Assignability,
+    ValueCoercion,
+    TypeAssignability,
+    WideningPolicy,
     _EngineValuesPart01,
     _EngineValuesPart02,
     _EngineValuesPart03,

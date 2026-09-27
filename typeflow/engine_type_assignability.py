@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 8 个有界实现分片。"""
+"""TypeFlow structural type assignability responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["TypeAssignability"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import TypeSet
@@ -15,8 +15,8 @@ from typeflow.types import (
 )
 
 
-class _EngineTypesPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class TypeAssignability:
+    """处理 type identity、callable variance 和结构化类型可赋值性。"""
 
     def _type_assignable_to(
         self,

@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 2 个有界实现分片。"""
+"""TypeFlow class and interface relation responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ClassInterfaceRelations"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.classes import (
@@ -13,8 +13,8 @@ from typeflow.functions import FunctionDef
 from typeflow.types import parse_type
 
 
-class _EngineTypesPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ClassInterfaceRelations:
+    """计算 class/interface MRO、继承和实现关系。"""
 
     def _class_mro(self, class_def: ClassDef, stack: tuple[str, ...] = ()) -> tuple[ClassDef, ...]:
         class_key = self._qualified_class_name(class_def)
@@ -72,12 +72,13 @@ class _EngineTypesPart02:
                 return True
             if not self._class_type_name_has_explicit_args(actual_name, actual_class):
                 return False
-            return (
-                self._class_type_surface_name(actual_name, actual_class)
-                == self._class_type_surface_name(expected_name, expected_class)
-            )
+            return self._class_type_surface_name(
+                actual_name, actual_class
+            ) == self._class_type_surface_name(expected_name, expected_class)
         try:
-            return self._type_identity_key(parse_type(actual_name)) == self._type_identity_key(parse_type(expected_name))
+            return self._type_identity_key(parse_type(actual_name)) == self._type_identity_key(
+                parse_type(expected_name)
+            )
         except ValueError:
             return actual_name == expected_name
 
@@ -88,9 +89,9 @@ class _EngineTypesPart02:
 
     def _class_type_name_has_explicit_args(self, class_name: str, class_def: ClassDef) -> bool:
         canonical = self._canonical_class_value_name(class_name, class_def)
-        return (
-            ("[" in canonical and canonical.endswith("]"))
-            or ("__" in canonical and self._class_type_base_matches(canonical.split("__", 1)[0], class_def))
+        return ("[" in canonical and canonical.endswith("]")) or (
+            "__" in canonical
+            and self._class_type_base_matches(canonical.split("__", 1)[0], class_def)
         )
 
     def _class_name_matches(self, class_def: ClassDef, name: str) -> bool:
@@ -103,7 +104,9 @@ class _EngineTypesPart02:
         for interface in self._interface_defs():
             self._interface_mro(self._qualified_interface_name(interface))
 
-    def _interface_mro(self, interface_name: str, stack: tuple[str, ...] = ()) -> tuple[InterfaceDef, ...]:
+    def _interface_mro(
+        self, interface_name: str, stack: tuple[str, ...] = ()
+    ) -> tuple[InterfaceDef, ...]:
         base_name, _ = self._interface_constraint(interface_name)
         interface = self._lookup_interface_by_name(base_name)
         if interface is None:
@@ -115,10 +118,18 @@ class _EngineTypesPart02:
         result = [interface]
         for inherited in interface.bases:
             inherited_name, _ = self._interface_constraint(inherited)
-            inherited_interface = self._lookup_interface_by_name(inherited_name, module=interface.module)
+            inherited_interface = self._lookup_interface_by_name(
+                inherited_name, module=interface.module
+            )
             if inherited_interface is None:
-                raise TypeFlowError(f"interface '{base_name}' extends unknown interface '{inherited}'")
-            result.extend(self._interface_mro(self._qualified_interface_name(inherited_interface), (*stack, interface_key)))
+                raise TypeFlowError(
+                    f"interface '{base_name}' extends unknown interface '{inherited}'"
+                )
+            result.extend(
+                self._interface_mro(
+                    self._qualified_interface_name(inherited_interface), (*stack, interface_key)
+                )
+            )
         deduped: list[InterfaceDef] = []
         seen: set[str] = set()
         for item in result:
@@ -166,23 +177,24 @@ class _EngineTypesPart02:
                 by_name[method.name] = method
         return tuple(by_name[name] for name in order)
 
-    def _lookup_soft_interface_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None:
+    def _lookup_soft_interface_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None:
         class_def = self._lookup_class_by_name(name, module=module)
         if class_def is not None and self._is_soft_interface_class(class_def):
             return class_def
         return None
 
     def _is_soft_interface_class(self, class_def: ClassDef) -> bool:
-        if any(method.external and not method.name.startswith("__") for method in class_def.methods):
+        if any(
+            method.external and not method.name.startswith("__") for method in class_def.methods
+        ):
             return True
         if class_def.fields:
             return False
         if any(not method.external for method in class_def.methods):
             return False
-        return any(
-            self._is_soft_interface_class(base)
-            for base in self._class_mro(class_def)[1:]
-        )
+        return any(self._is_soft_interface_class(base) for base in self._class_mro(class_def)[1:])
 
     def _soft_interface_methods(self, interface_class: ClassDef) -> tuple[FunctionDef, ...]:
         by_name: dict[str, FunctionDef] = {}
@@ -203,7 +215,11 @@ class _EngineTypesPart02:
             for method in current.methods:
                 if not method.external or method.name.startswith("__"):
                     continue
-                key = (method.name, tuple(param.annotation for param in method.params), method.return_annotation)
+                key = (
+                    method.name,
+                    tuple(param.annotation for param in method.params),
+                    method.return_annotation,
+                )
                 if key in seen:
                     continue
                 seen.add(key)
@@ -242,7 +258,9 @@ class _EngineTypesPart02:
             target_name,
             class_name=class_name,
         )
-        return all(actual_bindings.get(name) == expected for name, expected in required_bindings.items())
+        return all(
+            actual_bindings.get(name) == expected for name, expected in required_bindings.items()
+        )
 
     def _class_satisfies_interface(
         self,
@@ -256,11 +274,17 @@ class _EngineTypesPart02:
         target_name, required_bindings = self._interface_constraint(interface_name)
         interface = self._lookup_interface_by_name(target_name, module=class_def.module)
         if interface is None:
-            soft_interface = self._lookup_soft_interface_class_by_name(target_name, module=class_def.module)
+            soft_interface = self._lookup_soft_interface_class_by_name(
+                target_name, module=class_def.module
+            )
             if soft_interface is None:
                 return False
-            return self._class_satisfies_soft_interface(class_def, soft_interface, interface_name, required_bindings)
-        if self._is_soft_interface_class(class_def) and self._class_name_matches(class_def, target_name):
+            return self._class_satisfies_soft_interface(
+                class_def, soft_interface, interface_name, required_bindings
+            )
+        if self._is_soft_interface_class(class_def) and self._class_name_matches(
+            class_def, target_name
+        ):
             return False
         if required_bindings:
             actual_bindings = self._class_associated_bindings_for_interface(
@@ -268,14 +292,19 @@ class _EngineTypesPart02:
                 target_name,
                 class_name=class_name,
             )
-            if any(actual_bindings.get(name) != expected for name, expected in required_bindings.items()):
+            if any(
+                actual_bindings.get(name) != expected
+                for name, expected in required_bindings.items()
+            ):
                 return False
         resolved_interface_name = self._qualified_interface_name(interface)
         for requirement in self._interface_methods(resolved_interface_name):
             implementation = self._lookup_method(class_def, requirement.name)
             if implementation is None:
                 return False
-            if not self._signature_accepts_all_required_arities(implementation.params, requirement.params):
+            if not self._signature_accepts_all_required_arities(
+                implementation.params, requirement.params
+            ):
                 return False
             try:
                 self._validate_interface_method_signature(
@@ -300,16 +329,25 @@ class _EngineTypesPart02:
             return True
         associated_types = self._soft_interface_associated_types(interface_class)
         if required_bindings:
-            actual_bindings = self._class_associated_bindings_for_soft_interface(class_def, associated_types)
-            if any(actual_bindings.get(name) != expected for name, expected in required_bindings.items()):
+            actual_bindings = self._class_associated_bindings_for_soft_interface(
+                class_def, associated_types
+            )
+            if any(
+                actual_bindings.get(name) != expected
+                for name, expected in required_bindings.items()
+            ):
                 return False
         for requirement in self._soft_interface_methods(interface_class):
             implementation = self._lookup_method(class_def, requirement.name)
             if implementation is None:
                 return False
-            if not self._signature_accepts_all_required_arities(implementation.params, requirement.params):
+            if not self._signature_accepts_all_required_arities(
+                implementation.params, requirement.params
+            ):
                 return False
-            if not self._soft_interface_method_signature_compatible(class_def, interface_class, interface_name, requirement, implementation):
+            if not self._soft_interface_method_signature_compatible(
+                class_def, interface_class, interface_name, requirement, implementation
+            ):
                 return False
         return True
 

@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 3 个有界实现分片。"""
+"""TypeFlow interface implementation validation responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["InterfaceValidation"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.classes import ClassDef
@@ -13,8 +13,8 @@ from typeflow.functions import (
 )
 
 
-class _EngineTypesPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class InterfaceValidation:
+    """校验接口方法签名、effects 和 associated type 实现。"""
 
     def _soft_interface_method_signature_compatible(
         self,

@@ -1,8 +1,8 @@
-"""EngineTypes 职责的第 9 个有界实现分片。"""
+"""TypeFlow widening and policy enforcement responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["WideningPolicy"]
 
 from dataclasses import replace
 
@@ -26,8 +26,8 @@ from typeflow.types import (
 )
 
 
-class _EngineTypesPart09:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class WideningPolicy:
+    """执行环境 widening、诊断和 lowering policy。"""
 
     def _widen_env(self, env: TypeEnv) -> TypeEnv:
         widened = env
@@ -56,7 +56,9 @@ class _EngineTypesPart09:
         return widened
 
     def _widening_changes_user_visible_env(self, before: TypeEnv, after: TypeEnv) -> bool:
-        return self._env_without_binding_versions(before) != self._env_without_binding_versions(after)
+        return self._env_without_binding_versions(before) != self._env_without_binding_versions(
+            after
+        )
 
     def _env_without_binding_versions(self, env: TypeEnv) -> TypeEnv:
         if not env.reachable:
@@ -96,7 +98,9 @@ class _EngineTypesPart09:
         if policy == VariantPolicy.ALLOW:
             return
         if policy == VariantPolicy.SUGGEST:
-            self._append_diagnostic_once(f"{message}; add an explicit variant annotation to materialize it")
+            self._append_diagnostic_once(
+                f"{message}; add an explicit variant annotation to materialize it"
+            )
             return
         if policy == VariantPolicy.REJECT:
             raise TypeFlowError(f"{message}; explicit variant annotation required")
