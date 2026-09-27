@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 10 个有界实现分片。"""
+"""TypeFlow StopIteration prefix orchestration responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StopIterationPrefix"]
 
 from typeflow._engine_helpers import (
     _kwstar_value,
@@ -48,8 +48,8 @@ from typeflow.model import (
 )
 
 
-class _EngineStopIterationPart10:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StopIterationPrefix:
+    """编排 StopIteration prefix effects 的内部递归流程。"""
 
     def _apply_stop_iteration_prefix_effects_inner(self, expr: Expr, env: TypeEnv) -> TypeEnv:
         if isinstance(expr, Call):
@@ -59,7 +59,9 @@ class _EngineStopIterationPart10:
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
-                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
+                    arg_expr, current
+                )
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -67,14 +69,18 @@ class _EngineStopIterationPart10:
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
+                    name, kwarg_expr, current
+                )
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = _kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                    kwarg_unpack, current
+                )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             return self._apply_call_effects_named(
@@ -97,7 +103,9 @@ class _EngineStopIterationPart10:
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
-                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
+                    arg_expr, current
+                )
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -105,14 +113,18 @@ class _EngineStopIterationPart10:
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
+                    name, kwarg_expr, current
+                )
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = _kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                    kwarg_unpack, current
+                )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
@@ -136,7 +148,9 @@ class _EngineStopIterationPart10:
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
-                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
+                    arg_expr, current
+                )
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -144,14 +158,18 @@ class _EngineStopIterationPart10:
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
+                    name, kwarg_expr, current
+                )
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = _kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                    kwarg_unpack, current
+                )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             return self._apply_invoke_effects(
@@ -171,7 +189,9 @@ class _EngineStopIterationPart10:
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
-                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
+                    arg_expr, current
+                )
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -179,17 +199,23 @@ class _EngineStopIterationPart10:
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
+                    name, kwarg_expr, current
+                )
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = _kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                    kwarg_unpack, current
+                )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
-            value = self._infer_new_object_with_values(expr, args, tuple(kwargs), current, tuple(arg_exprs), tuple(kwarg_exprs))
+            value = self._infer_new_object_with_values(
+                expr, args, tuple(kwargs), current, tuple(arg_exprs), tuple(kwarg_exprs)
+            )
             return self._apply_constructor_effects(
                 expr,
                 value,
@@ -207,7 +233,9 @@ class _EngineStopIterationPart10:
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
-                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
+                    arg_expr, current
+                )
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -215,14 +243,18 @@ class _EngineStopIterationPart10:
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
                     return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
+                    name, kwarg_expr, current
+                )
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = _kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
                     return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                    kwarg_unpack, current
+                )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
@@ -253,21 +285,35 @@ class _EngineStopIterationPart10:
             if self._condition_may_raise_stop_iteration(expr.condition, env):
                 return self._apply_condition_stop_iteration_prefix_effects(expr.condition, env)
             condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
-            true_env, false_env = self._refine_condition_after_statement(expr.condition, condition_value, condition_env)
+            true_env, false_env = self._refine_condition_after_statement(
+                expr.condition, condition_value, condition_env
+            )
             result = TypeEnv.unreachable()
             if true_env.reachable and self._expr_may_raise_stop_iteration(expr.true_expr, true_env):
-                result = result.join(self._apply_stop_iteration_prefix_effects_inner(expr.true_expr, true_env), max_members=self.max_variant_members)
-            if false_env.reachable and self._expr_may_raise_stop_iteration(expr.false_expr, false_env):
-                result = result.join(self._apply_stop_iteration_prefix_effects_inner(expr.false_expr, false_env), max_members=self.max_variant_members)
+                result = result.join(
+                    self._apply_stop_iteration_prefix_effects_inner(expr.true_expr, true_env),
+                    max_members=self.max_variant_members,
+                )
+            if false_env.reachable and self._expr_may_raise_stop_iteration(
+                expr.false_expr, false_env
+            ):
+                result = result.join(
+                    self._apply_stop_iteration_prefix_effects_inner(expr.false_expr, false_env),
+                    max_members=self.max_variant_members,
+                )
             return result if result.reachable else env
         if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
             if self._condition_may_raise_stop_iteration(expr.left, env):
                 return self._apply_condition_stop_iteration_prefix_effects(expr.left, env)
             left_value, left_out = self._infer_expr_for_statement(expr.left, env)
             if expr.op == "and":
-                right_env, _ = self._refine_condition_after_statement(expr.left, left_value, left_out)
+                right_env, _ = self._refine_condition_after_statement(
+                    expr.left, left_value, left_out
+                )
             else:
-                _, right_env = self._refine_condition_after_statement(expr.left, left_value, left_out)
+                _, right_env = self._refine_condition_after_statement(
+                    expr.left, left_value, left_out
+                )
             if right_env.reachable and self._expr_may_raise_stop_iteration(expr.right, right_env):
                 return self._apply_stop_iteration_prefix_effects_inner(expr.right, right_env)
             return env
@@ -331,7 +377,9 @@ class _EngineStopIterationPart10:
         elif isinstance(expr, FieldAccess):
             subexprs = (expr.receiver,)
         elif isinstance(expr, SliceExpr):
-            subexprs = tuple(part for part in (expr.start, expr.stop, expr.step) if part is not None)
+            subexprs = tuple(
+                part for part in (expr.start, expr.stop, expr.step) if part is not None
+            )
         elif isinstance(expr, RefOf):
             subexprs = (expr.target,)
         elif isinstance(expr, Deref):

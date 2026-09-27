@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 3 个有界实现分片。"""
+"""TypeFlow lazy-iterator StopIteration effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["LazyIteratorEffects"]
 
 from dataclasses import replace
 
@@ -14,8 +14,8 @@ from typeflow.domain import (
 from typeflow.model import Expr
 
 
-class _EngineStopIterationPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class LazyIteratorEffects:
+    """应用 lazy iterator pending/current/remaining group effects。"""
 
     def _apply_lazy_iterator_next_effect(
         self,
@@ -134,7 +134,9 @@ class _EngineStopIterationPart03:
                 branch = branch.join(effect_branch, max_members=self.max_variant_members)
         return branch if branch.reachable else env
 
-    def _lazy_iterator_effect_after_pending_groups(self, effect: LazyIteratorEffect) -> LazyIteratorEffect:
+    def _lazy_iterator_effect_after_pending_groups(
+        self, effect: LazyIteratorEffect
+    ) -> LazyIteratorEffect:
         if not effect.pending_arg_groups:
             return effect
         drop = len(effect.pending_arg_groups)
@@ -144,7 +146,9 @@ class _EngineStopIterationPart03:
             pending_arg_groups=(),
         )
 
-    def _lazy_iterator_current_arg_groups(self, effect: LazyIteratorEffect) -> tuple[tuple[AbstractValue, ...], ...]:
+    def _lazy_iterator_current_arg_groups(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[tuple[AbstractValue, ...], ...]:
         return effect.arg_groups
 
     def _lazy_iterator_current_arg_group_batch(
@@ -253,7 +257,12 @@ class _EngineStopIterationPart03:
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
-            if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups or effect.stop_arg_groups:
+            if (
+                effect.arg_group_batches
+                or effect.arg_groups
+                or effect.pending_arg_groups
+                or effect.stop_arg_groups
+            ):
                 saw_static_cursor = True
             prefix = env
             for batch in self._lazy_iterator_remaining_arg_group_batches(effect):

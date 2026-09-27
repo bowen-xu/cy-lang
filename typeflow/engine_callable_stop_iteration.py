@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 11 个有界实现分片。"""
+"""TypeFlow callable StopIteration responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallableStopIteration"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -19,10 +19,12 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineStopIterationPart11:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallableStopIteration:
+    """判断 method/invoke/callable value 的 StopIteration 风险。"""
 
-    def _method_call_may_raise_stop_iteration(self, expr: MethodCall, env: TypeEnv | None = None) -> bool:
+    def _method_call_may_raise_stop_iteration(
+        self, expr: MethodCall, env: TypeEnv | None = None
+    ) -> bool:
         current = env or TypeEnv()
         try:
             receiver_value, current = self._infer_expr_for_statement(expr.receiver, current)
@@ -48,9 +50,13 @@ class _EngineStopIterationPart11:
                 env,
             )
         try:
-            builtin_args = self._normalize_builtin_method_kwargs(expr.method_name, receiver_value, args, kwargs)
+            builtin_args = self._normalize_builtin_method_kwargs(
+                expr.method_name, receiver_value, args, kwargs
+            )
             if builtin_args is not None:
-                builtin = self._infer_builtin_method(expr.method_name, receiver_value, builtin_args, expr)
+                builtin = self._infer_builtin_method(
+                    expr.method_name, receiver_value, builtin_args, expr
+                )
                 if builtin is not None:
                     builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
                         expr.method_name,
@@ -70,17 +76,25 @@ class _EngineStopIterationPart11:
                         receiver_value,
                         builtin_args,
                         current,
-                        tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else tuple(arg_exprs),
+                        tuple(builtin_arg_exprs)
+                        if builtin_arg_exprs is not None
+                        else tuple(arg_exprs),
                     )
         except TypeFlowError:
             return env is None
         saw_applicable = False
         for typ in receiver_value.type_set.members:
-            member_receiver = receiver_value.with_type_set(TypeSet.of(typ), origin=f"builtin method dispatch {typ}")
+            member_receiver = receiver_value.with_type_set(
+                TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
+            )
             try:
-                member_builtin_args = self._normalize_builtin_method_kwargs(expr.method_name, member_receiver, args, kwargs)
+                member_builtin_args = self._normalize_builtin_method_kwargs(
+                    expr.method_name, member_receiver, args, kwargs
+                )
                 if member_builtin_args is not None:
-                    member_builtin = self._infer_builtin_method(expr.method_name, member_receiver, member_builtin_args, expr)
+                    member_builtin = self._infer_builtin_method(
+                        expr.method_name, member_receiver, member_builtin_args, expr
+                    )
                     if member_builtin is not None:
                         saw_applicable = True
                         member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
@@ -101,34 +115,50 @@ class _EngineStopIterationPart11:
                             member_receiver,
                             member_builtin_args,
                             current,
-                            tuple(member_builtin_arg_exprs) if member_builtin_arg_exprs is not None else tuple(arg_exprs),
+                            tuple(member_builtin_arg_exprs)
+                            if member_builtin_arg_exprs is not None
+                            else tuple(arg_exprs),
                         ):
                             return True
                         continue
             except TypeFlowError:
                 pass
             for class_def in self._dispatch_classes_for_type(typ):
-                for method_owner, methods in self._lookup_method_layers(class_def, expr.method_name):
+                for method_owner, methods in self._lookup_method_layers(
+                    class_def, expr.method_name
+                ):
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(method, typ, method_owner)
+                        method = self._substitute_method_for_receiver_type(
+                            method, typ, method_owner
+                        )
                         if not self._method_expects_receiver(method):
                             ordered = self._complete_call_args(method.params, args, kwargs, current)
-                            ordered_exprs = self._complete_call_exprs(method.params, tuple(arg_exprs), kwarg_exprs)
+                            ordered_exprs = self._complete_call_exprs(
+                                method.params, tuple(arg_exprs), kwarg_exprs
+                            )
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, current):
+                            for narrowed_args in self._function_call_narrowed_candidates(
+                                method, ordered, ordered_exprs, current
+                            ):
                                 saw_applicable = True
                                 specialized = self._specialize_function(method, narrowed_args)
                                 if self._function_may_raise_stop_iteration(specialized):
                                     return True
                             continue
                         ordered = self._complete_call_args(method.params[1:], args, kwargs, current)
-                        ordered_exprs = self._complete_call_exprs(method.params[1:], tuple(arg_exprs), kwarg_exprs)
+                        ordered_exprs = self._complete_call_exprs(
+                            method.params[1:], tuple(arg_exprs), kwarg_exprs
+                        )
                         if ordered is None or ordered_exprs is None:
                             continue
-                        dispatch_receiver = receiver_value.with_type_set(TypeSet.of(typ), origin=f"method dispatch {typ}")
+                        dispatch_receiver = receiver_value.with_type_set(
+                            TypeSet.of(typ), origin=f"method dispatch {typ}"
+                        )
                         if self._is_interface_type(typ):
-                            dispatch_receiver = receiver_value.with_type_set(TypeSet.of(class_def.name), origin=f"interface dispatch {typ}")
+                            dispatch_receiver = receiver_value.with_type_set(
+                                TypeSet.of(class_def.name), origin=f"interface dispatch {typ}"
+                            )
                         prepared_candidates = self._prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
@@ -155,7 +185,9 @@ class _EngineStopIterationPart11:
         original_env: TypeEnv | None,
     ) -> bool:
         try:
-            builtin_args = self._normalize_builtin_method_kwargs(method_name, receiver_value, args, kwargs)
+            builtin_args = self._normalize_builtin_method_kwargs(
+                method_name, receiver_value, args, kwargs
+            )
             if builtin_args is not None:
                 builtin = self._infer_builtin_method(method_name, receiver_value, builtin_args)
                 if builtin is not None:
@@ -170,7 +202,9 @@ class _EngineStopIterationPart11:
                         receiver_value,
                         builtin_args,
                         current,
-                        tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else positional_exprs,
+                        tuple(builtin_arg_exprs)
+                        if builtin_arg_exprs is not None
+                        else positional_exprs,
                     )
         except TypeFlowError:
             return original_env is None
@@ -182,14 +216,20 @@ class _EngineStopIterationPart11:
             for class_def in self._type_object_dispatch_classes_for_target(target):
                 for method_owner, methods in self._lookup_method_layers(class_def, method_name):
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(method, target, method_owner)
+                        method = self._substitute_method_for_receiver_type(
+                            method, target, method_owner
+                        )
                         if self._method_expects_receiver(method):
                             continue
                         ordered = self._complete_call_args(method.params, args, kwargs, current)
-                        ordered_exprs = self._complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
+                        ordered_exprs = self._complete_call_exprs(
+                            method.params, positional_exprs, kwarg_exprs
+                        )
                         if ordered is None or ordered_exprs is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, current):
+                        for narrowed_args in self._function_call_narrowed_candidates(
+                            method, ordered, ordered_exprs, current
+                        ):
                             saw_applicable = True
                             specialized = self._specialize_function(method, narrowed_args)
                             if self._function_may_raise_stop_iteration(specialized):
@@ -252,10 +292,14 @@ class _EngineStopIterationPart11:
                     return True
                 function, _ = lambda_def
                 ordered = self._complete_call_args(function.params, args, kwargs, current)
-                ordered_exprs = self._complete_call_exprs(function.params, tuple(arg_exprs), kwarg_exprs)
+                ordered_exprs = self._complete_call_exprs(
+                    function.params, tuple(arg_exprs), kwarg_exprs
+                )
                 if ordered is None or ordered_exprs is None:
                     continue
-                narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, current)
+                narrowed_args = self._narrow_or_bind_args_for_params(
+                    function, ordered, ordered_exprs, current
+                )
                 if narrowed_args is None:
                     continue
                 saw_applicable = True
@@ -303,9 +347,15 @@ class _EngineStopIterationPart11:
             receiver = AbstractValue.of_type(canonical_name, origin=f"new {canonical_name}")
             class_type_bindings = self._class_type_arg_bindings(canonical_name, class_def)
             for init in methods:
-                candidate = self._substitute_function_annotations(init, class_type_bindings) if class_type_bindings else init
+                candidate = (
+                    self._substitute_function_annotations(init, class_type_bindings)
+                    if class_type_bindings
+                    else init
+                )
                 ordered = self._complete_call_args(candidate.params[1:], args, kwargs, env)
-                ordered_exprs = self._complete_call_exprs(candidate.params[1:], arg_exprs, kwarg_exprs)
+                ordered_exprs = self._complete_call_exprs(
+                    candidate.params[1:], arg_exprs, kwarg_exprs
+                )
                 if ordered is None or ordered_exprs is None:
                     continue
                 prepared_candidates = self._prepare_method_call_candidates(
@@ -323,7 +373,10 @@ class _EngineStopIterationPart11:
         return original_env is None and not saw_applicable
 
     def _function_may_raise_stop_iteration(self, function: FunctionDef) -> bool:
-        if function.declared_effects is not None and function.declared_effects.raises_stop_iteration:
+        if (
+            function.declared_effects is not None
+            and function.declared_effects.raises_stop_iteration
+        ):
             return True
         function_id = id(function)
         if function_id in self._stop_iteration_effect_stack:

@@ -6,18 +6,6 @@ from typeflow._engine_model import (
     TypeFlowError,
     TypeFlowResult,
 )
-from typeflow._engine_stop_iteration_part_01 import _EngineStopIterationPart01
-from typeflow._engine_stop_iteration_part_02 import _EngineStopIterationPart02
-from typeflow._engine_stop_iteration_part_03 import _EngineStopIterationPart03
-from typeflow._engine_stop_iteration_part_04 import _EngineStopIterationPart04
-from typeflow._engine_stop_iteration_part_05 import _EngineStopIterationPart05
-from typeflow._engine_stop_iteration_part_06 import _EngineStopIterationPart06
-from typeflow._engine_stop_iteration_part_07 import _EngineStopIterationPart07
-from typeflow._engine_stop_iteration_part_08 import _EngineStopIterationPart08
-from typeflow._engine_stop_iteration_part_09 import _EngineStopIterationPart09
-from typeflow._engine_stop_iteration_part_10 import _EngineStopIterationPart10
-from typeflow._engine_stop_iteration_part_11 import _EngineStopIterationPart11
-from typeflow._engine_stop_iteration_part_12 import _EngineStopIterationPart12
 from typeflow.engine_access_conditions import AccessConditions
 from typeflow.engine_aggregate_builtins import AggregateBuiltins
 from typeflow.engine_allocation_calls import AllocationCalls
@@ -26,6 +14,7 @@ from typeflow.engine_assignability import Assignability
 from typeflow.engine_assignment_and_expected import AssignmentExpectedTypes
 from typeflow.engine_binary_effects import BinaryEffects
 from typeflow.engine_binding_facts import BindingFacts
+from typeflow.engine_bool_reduction_effects import BoolReductionEffects
 from typeflow.engine_builtin_call_effects import BuiltinCallEffects
 from typeflow.engine_builtin_calls import BuiltinCalls
 from typeflow.engine_builtin_kwargs import BuiltinKwargs
@@ -40,6 +29,7 @@ from typeflow.engine_call_kwargs import CallKwargs
 from typeflow.engine_callable_and_index import CallableAndIndex
 from typeflow.engine_callable_captures import CallableCaptures
 from typeflow.engine_callable_literals import CallableLiterals
+from typeflow.engine_callable_stop_iteration import CallableStopIteration
 from typeflow.engine_callable_values import CallableValues
 from typeflow.engine_class_interface_relations import ClassInterfaceRelations
 from typeflow.engine_class_patterns import ClassPatterns
@@ -58,6 +48,7 @@ from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
 from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
 from typeflow.engine_expression_dispatch import ExpressionDispatch
 from typeflow.engine_expression_inference import ExpressionInference
+from typeflow.engine_expression_stop_iteration import ExpressionStopIteration
 from typeflow.engine_field_assignment import FieldAssignment
 from typeflow.engine_field_values import FieldValues
 from typeflow.engine_function_candidates import FunctionCandidates
@@ -69,8 +60,12 @@ from typeflow.engine_interface_validation import InterfaceValidation
 from typeflow.engine_invoke import InvokeAnalysis
 from typeflow.engine_iterable_builtins import IterableBuiltins
 from typeflow.engine_iterable_calls import IterableCalls
+from typeflow.engine_iterable_consumption_effects import IterableConsumptionEffects
 from typeflow.engine_iterator_and_unpack import IteratorAndUnpack
 from typeflow.engine_iterator_values import IteratorValues
+from typeflow.engine_lazy_iterator_callbacks import LazyIteratorCallbacks
+from typeflow.engine_lazy_iterator_consumption import LazyIteratorConsumption
+from typeflow.engine_lazy_iterator_effects import LazyIteratorEffects
 from typeflow.engine_literal_patterns import LiteralPatterns
 from typeflow.engine_literals_and_patterns import LiteralPatternAnalysis
 from typeflow.engine_lvalue_cleanup import LvalueCleanup
@@ -102,7 +97,12 @@ from typeflow.engine_slice_values import SliceValues
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
 from typeflow.engine_static_container_facts import StaticContainerFacts
 from typeflow.engine_static_membership import StaticMembership
+from typeflow.engine_static_membership_effects import StaticMembershipEffects
 from typeflow.engine_static_operators import StaticOperators
+from typeflow.engine_stop_iteration_calls import StopIterationCalls
+from typeflow.engine_stop_iteration_carriers import StopIterationCarriers
+from typeflow.engine_stop_iteration_detection import StopIterationDetection
+from typeflow.engine_stop_iteration_prefix import StopIterationPrefix
 from typeflow.engine_string_methods import StringMethods
 from typeflow.engine_summary_effects import SummaryEffectApplication
 from typeflow.engine_summary_joins import SummaryJoins
@@ -191,18 +191,18 @@ class TypeFlowEngine(
     StaticOperators,
     NumericComparisons,
     BuiltinMethodKwargs,
-    _EngineStopIterationPart01,
-    _EngineStopIterationPart02,
-    _EngineStopIterationPart03,
-    _EngineStopIterationPart04,
-    _EngineStopIterationPart05,
-    _EngineStopIterationPart06,
-    _EngineStopIterationPart07,
-    _EngineStopIterationPart08,
-    _EngineStopIterationPart09,
-    _EngineStopIterationPart10,
-    _EngineStopIterationPart11,
-    _EngineStopIterationPart12,
+    StopIterationCarriers,
+    StopIterationCalls,
+    LazyIteratorEffects,
+    LazyIteratorConsumption,
+    IterableConsumptionEffects,
+    BoolReductionEffects,
+    StaticMembershipEffects,
+    LazyIteratorCallbacks,
+    ExpressionStopIteration,
+    StopIterationPrefix,
+    CallableStopIteration,
+    StopIterationDetection,
     SummaryEffectApplication,
     CallEffectAnalysis,
     CallCompletion,

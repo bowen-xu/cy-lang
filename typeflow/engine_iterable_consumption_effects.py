@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 5 个有界实现分片。"""
+"""TypeFlow iterable consumption effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["IterableConsumptionEffects"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -17,8 +17,8 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineStopIterationPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class IterableConsumptionEffects:
+    """应用 sort/min-max callback 和 iterable bool-reduction effects。"""
 
     def _sort_key_callback_may_raise_stop_iteration(
         self,
@@ -42,7 +42,9 @@ class _EngineStopIterationPart05:
                 )
                 for index, entry in enumerate(entries)
             )
-        element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
+        element_type = self._iter_element_storage_type(
+            iterable, self._iter_element_type_set(iterable)
+        )
         item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
         return self._callable_value_may_raise_stop_iteration(
             key,
@@ -69,8 +71,14 @@ class _EngineStopIterationPart05:
             if entries is not None:
                 callback_values = list(entries)
             else:
-                element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
-                callback_values = [self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)]
+                element_type = self._iter_element_storage_type(
+                    iterable, self._iter_element_type_set(iterable)
+                )
+                callback_values = [
+                    self._iter_element_value_from_storage(
+                        iterable, f"{name} key item", element_type
+                    )
+                ]
         else:
             callback_values = candidates
         return any(
@@ -117,7 +125,9 @@ class _EngineStopIterationPart05:
             return self._exhaust_static_iterator_expr(iterable_expr, iterable, current)
         current = env
         for iterable_type in iterable.type_set.members:
-            member_iterable = iterable.with_type_set(TypeSet.of(iterable_type), origin="iterable consumption")
+            member_iterable = iterable.with_type_set(
+                TypeSet.of(iterable_type), origin="iterable consumption"
+            )
             if self._is_builtin_iterable_type(iterable_type):
                 if iterable_type.kind == TypeKind.ITER and not stop_iteration_only:
                     current = self._exhaust_static_iterator_expr(iterable_expr, iterable, current)
@@ -146,8 +156,12 @@ class _EngineStopIterationPart05:
                             ),
                             max_members=self.max_variant_members,
                         )
-                    len_current = self._apply_sequence_len_effects(iterable_expr, member_iterable, current)
-                    if self._sequence_getitem_may_raise_stop_iteration(member_iterable, index, len_current):
+                    len_current = self._apply_sequence_len_effects(
+                        iterable_expr, member_iterable, current
+                    )
+                    if self._sequence_getitem_may_raise_stop_iteration(
+                        member_iterable, index, len_current
+                    ):
                         branch = branch.join(
                             self._apply_sequence_getitem_effects(
                                 iterable_expr,
@@ -176,7 +190,9 @@ class _EngineStopIterationPart05:
                 continue
             if stop_iteration_only:
                 branch = TypeEnv.unreachable()
-                if self._iterator_iter_may_raise_stop_iteration(member_iterable, iterable_type, current):
+                if self._iterator_iter_may_raise_stop_iteration(
+                    member_iterable, iterable_type, current
+                ):
                     branch = branch.join(
                         self._apply_iterator_iter_effects(
                             iterable_expr,
@@ -186,7 +202,9 @@ class _EngineStopIterationPart05:
                         ),
                         max_members=self.max_variant_members,
                     )
-                iter_current = self._apply_iterator_iter_effects(iterable_expr, member_iterable, current)
+                iter_current = self._apply_iterator_iter_effects(
+                    iterable_expr, member_iterable, current
+                )
                 if self._iterator_next_may_raise_stop_iteration(iterator, iter_current):
                     branch = branch.join(
                         self._apply_iterator_next_effects(
@@ -272,7 +290,9 @@ class _EngineStopIterationPart05:
                 )
             consumed = self._apply_iterable_consumption_effects(iterable_expr, iterable, env)
             for index, item in enumerate(items):
-                if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, consumed):
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "bool", item, consumed
+                ):
                     branch = branch.join(
                         self._apply_bool_like_value_effects(
                             Literal(index),
@@ -304,9 +324,15 @@ class _EngineStopIterationPart05:
             return ()
         items: list[AbstractValue] = []
         for iterable_type in iterable.type_set.members:
-            member_iterable = iterable.with_type_set(TypeSet.of(iterable_type), origin=f"{name} iterable")
+            member_iterable = iterable.with_type_set(
+                TypeSet.of(iterable_type), origin=f"{name} iterable"
+            )
             if self._is_ref_like_type(iterable_type):
-                items.extend(self._dynamic_iterable_bool_reduction_items(name, self._read_ref_like_value(member_iterable), env))
+                items.extend(
+                    self._dynamic_iterable_bool_reduction_items(
+                        name, self._read_ref_like_value(member_iterable), env
+                    )
+                )
                 continue
             if self._is_builtin_iterable_type(iterable_type):
                 items.append(self._iter_element_value_from_storage(member_iterable, f"{name} item"))

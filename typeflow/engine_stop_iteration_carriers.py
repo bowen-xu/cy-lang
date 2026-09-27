@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 1 个有界实现分片。"""
+"""TypeFlow StopIteration carrier and edge responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StopIterationCarriers"]
 
 from typeflow._engine_helpers import (
     _kwstar_value,
@@ -56,10 +56,12 @@ from typeflow.model import (
 )
 
 
-class _EngineStopIterationPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StopIterationCarriers:
+    """判断 carrier、condition、assignment 和 edge 的 StopIteration 风险。"""
 
-    def _stop_iteration_carrier_may_raise_stop_iteration(self, carrier: Expr | Stmt, env: TypeEnv | None = None) -> bool:
+    def _stop_iteration_carrier_may_raise_stop_iteration(
+        self, carrier: Expr | Stmt, env: TypeEnv | None = None
+    ) -> bool:
         if isinstance(carrier, FieldAssign):
             return self._field_assign_may_raise_stop_iteration(carrier, env)
         if isinstance(carrier, IndexAssign):
@@ -107,7 +109,10 @@ class _EngineStopIterationPart01:
                 return True
             if any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
                 return True
-            if any(self._expr_may_raise_stop_iteration(_kwstar_value(value), env) for value in expr.kwarg_unpacks):
+            if any(
+                self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                for value in expr.kwarg_unpacks
+            ):
                 return True
             if self._len_call_may_raise_stop_iteration(expr, env):
                 return True
@@ -128,7 +133,10 @@ class _EngineStopIterationPart01:
                 self._expr_may_raise_stop_iteration(expr.receiver, env)
                 or any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args)
                 or any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs)
-                or any(self._expr_may_raise_stop_iteration(_kwstar_value(value), env) for value in expr.kwarg_unpacks)
+                or any(
+                    self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                    for value in expr.kwarg_unpacks
+                )
                 or self._method_call_may_raise_stop_iteration(expr, env)
             )
         if isinstance(expr, Invoke):
@@ -136,7 +144,10 @@ class _EngineStopIterationPart01:
                 self._expr_may_raise_stop_iteration(expr.callable_expr, env)
                 or any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args)
                 or any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs)
-                or any(self._expr_may_raise_stop_iteration(_kwstar_value(value), env) for value in expr.kwarg_unpacks)
+                or any(
+                    self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                    for value in expr.kwarg_unpacks
+                )
                 or self._invoke_may_raise_stop_iteration(expr, env)
             )
         if isinstance(expr, NewObject):
@@ -144,7 +155,10 @@ class _EngineStopIterationPart01:
                 return True
             if any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
                 return True
-            if any(self._expr_may_raise_stop_iteration(_kwstar_value(value), env) for value in expr.kwarg_unpacks):
+            if any(
+                self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                for value in expr.kwarg_unpacks
+            ):
                 return True
             return self._new_object_constructor_may_raise_stop_iteration(expr, env)
         if isinstance(expr, PlacementNew):
@@ -152,7 +166,10 @@ class _EngineStopIterationPart01:
                 return True
             if any(self._expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
                 return True
-            if any(self._expr_may_raise_stop_iteration(_kwstar_value(value), env) for value in expr.kwarg_unpacks):
+            if any(
+                self._expr_may_raise_stop_iteration(_kwstar_value(value), env)
+                for value in expr.kwarg_unpacks
+            ):
                 return True
             if self._new_object_constructor_may_raise_stop_iteration(
                 NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks),
@@ -161,7 +178,9 @@ class _EngineStopIterationPart01:
                 return True
             return self._expr_may_raise_stop_iteration(expr.placement, env)
         if isinstance(expr, PlacementArray):
-            return self._expr_may_raise_stop_iteration(expr.array, env) or self._expr_may_raise_stop_iteration(expr.placement, env)
+            return self._expr_may_raise_stop_iteration(
+                expr.array, env
+            ) or self._expr_may_raise_stop_iteration(expr.placement, env)
         if isinstance(expr, ConditionalExpr):
             return self._conditional_expr_may_raise_stop_iteration(expr, env)
         if isinstance(expr, BinOp):
@@ -173,14 +192,21 @@ class _EngineStopIterationPart01:
                 or self._binop_may_raise_stop_iteration(expr, env)
             )
         if isinstance(expr, UnaryOp):
-            return self._expr_may_raise_stop_iteration(expr.operand, env) or self._unaryop_may_raise_stop_iteration(expr, env)
+            return self._expr_may_raise_stop_iteration(
+                expr.operand, env
+            ) or self._unaryop_may_raise_stop_iteration(expr, env)
         if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral)):
-            return any(self._expr_may_raise_stop_iteration(element, env) for element in expr.elements)
+            return any(
+                self._expr_may_raise_stop_iteration(element, env) for element in expr.elements
+            )
         if isinstance(expr, ArrayLiteral):
-            return any(self._expr_may_raise_stop_iteration(element, env) for element in expr.elements)
+            return any(
+                self._expr_may_raise_stop_iteration(element, env) for element in expr.elements
+            )
         if isinstance(expr, DictLiteral):
             return any(
-                self._expr_may_raise_stop_iteration(key, env) or self._expr_may_raise_stop_iteration(value, env)
+                self._expr_may_raise_stop_iteration(key, env)
+                or self._expr_may_raise_stop_iteration(value, env)
                 for key, value in expr.entries
             )
         if isinstance(expr, FieldAccess):
@@ -223,7 +249,9 @@ class _EngineStopIterationPart01:
                 return True
             return self._match_pattern_literals_may_raise_stop_iteration((expr.pattern,), current)
         if isinstance(expr, LiteralPatternMatch):
-            return self._expr_may_raise_stop_iteration(expr.subject, env) or self._expr_may_raise_stop_iteration(expr.literal, env)
+            return self._expr_may_raise_stop_iteration(
+                expr.subject, env
+            ) or self._expr_may_raise_stop_iteration(expr.literal, env)
         if isinstance(expr, StarArg):
             return self._expr_may_raise_stop_iteration(expr.value, env)
         if isinstance(expr, KwStarArg):
@@ -236,7 +264,9 @@ class _EngineStopIterationPart01:
             return self._expr_may_raise_stop_iteration(expr.value, env)
         return False
 
-    def _index_access_may_raise_stop_iteration(self, expr: IndexAccess, env: TypeEnv | None) -> bool:
+    def _index_access_may_raise_stop_iteration(
+        self, expr: IndexAccess, env: TypeEnv | None
+    ) -> bool:
         current = env or TypeEnv()
         try:
             receiver, current = self._infer_expr_for_statement(expr.receiver, current)
@@ -245,7 +275,9 @@ class _EngineStopIterationPart01:
             return env is None
         return self._sequence_getitem_may_raise_stop_iteration(receiver, index, current)
 
-    def _index_assign_may_raise_stop_iteration(self, stmt: IndexAssign, env: TypeEnv | None) -> bool:
+    def _index_assign_may_raise_stop_iteration(
+        self, stmt: IndexAssign, env: TypeEnv | None
+    ) -> bool:
         current = env or TypeEnv()
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
             return True
@@ -267,7 +299,9 @@ class _EngineStopIterationPart01:
             return env is None
         return self._sequence_setitem_may_raise_stop_iteration(receiver, index, value, current)
 
-    def _field_assign_may_raise_stop_iteration(self, stmt: FieldAssign, env: TypeEnv | None) -> bool:
+    def _field_assign_may_raise_stop_iteration(
+        self, stmt: FieldAssign, env: TypeEnv | None
+    ) -> bool:
         current = env or TypeEnv()
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
             return True
@@ -303,9 +337,13 @@ class _EngineStopIterationPart01:
             return env is None
         if ordered is None or len(ordered) != 1:
             return False
-        return self._sequence_len_may_raise_stop_iteration(self._read_ref_like_value(ordered[0], current), current)
+        return self._sequence_len_may_raise_stop_iteration(
+            self._read_ref_like_value(ordered[0], current), current
+        )
 
-    def _sequence_len_may_raise_stop_iteration(self, value: AbstractValue, env: TypeEnv | None) -> bool:
+    def _sequence_len_may_raise_stop_iteration(
+        self, value: AbstractValue, env: TypeEnv | None
+    ) -> bool:
         if value.type_set.is_top:
             return True
         current = env or TypeEnv()
@@ -314,10 +352,14 @@ class _EngineStopIterationPart01:
             if self._supports_len(typ):
                 saw_applicable = True
                 continue
-            receiver_value = value.with_type_set(TypeSet.of(typ), origin="sequence __len__ receiver")
+            receiver_value = value.with_type_set(
+                TypeSet.of(typ), origin="sequence __len__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(typ):
                 for method in self._lookup_methods(class_def, "__len__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [], (), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [], (), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, _, _ = prepared
@@ -340,14 +382,20 @@ class _EngineStopIterationPart01:
         for typ in value.type_set.members:
             if self._supports_len(typ):
                 continue
-            receiver_value = value.with_type_set(TypeSet.of(typ), origin="sequence __len__ receiver")
+            receiver_value = value.with_type_set(
+                TypeSet.of(typ), origin="sequence __len__ receiver"
+            )
             for class_def in self._dispatch_classes_for_type(typ):
                 for method in self._lookup_methods(class_def, "__len__"):
-                    prepared = self._prepare_method_call(method, receiver_value, [], (), current, class_def=class_def)
+                    prepared = self._prepare_method_call(
+                        method, receiver_value, [], (), current, class_def=class_def
+                    )
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, _ = prepared
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                        specialized
+                    ):
                         continue
                     call_args = [narrowed_receiver]
                     key = FunctionKey(

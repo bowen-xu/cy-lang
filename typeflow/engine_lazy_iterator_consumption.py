@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 4 个有界实现分片。"""
+"""TypeFlow lazy-iterator consumption responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["LazyIteratorConsumption"]
 
 from typeflow.domain import (
     AbstractValue,
@@ -19,8 +19,8 @@ from typeflow.types import (
 )
 
 
-class _EngineStopIterationPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class LazyIteratorConsumption:
+    """编排 lazy iterator consumption batch 与 builtin method effects。"""
 
     def _apply_lazy_iterator_current_stop_effects(
         self,
@@ -124,8 +124,12 @@ class _EngineStopIterationPart04:
             branch = TypeEnv.unreachable()
             prefix = env
             for callback_args in batch:
-                for source_expr, source_value in zip(self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True):
-                    if self._lazy_iterator_source_may_stop(source_value, prefix, next_source=next_source):
+                for source_expr, source_value in zip(
+                    self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True
+                ):
+                    if self._lazy_iterator_source_may_stop(
+                        source_value, prefix, next_source=next_source
+                    ):
                         branch = branch.join(
                             self._apply_lazy_iterator_source_effects(
                                 source_expr,
@@ -142,7 +146,9 @@ class _EngineStopIterationPart04:
                         prefix,
                         next_source=next_source,
                     )
-                if self._lazy_iterator_callback_may_raise_stop_iteration(effect, prefix, callback_args=callback_args):
+                if self._lazy_iterator_callback_may_raise_stop_iteration(
+                    effect, prefix, callback_args=callback_args
+                ):
                     branch = branch.join(
                         self._apply_lazy_iterator_callback_effect(
                             iterator_expr,
@@ -162,7 +168,9 @@ class _EngineStopIterationPart04:
             return branch
         current = env
         for callback_args in batch:
-            for source_expr, source_value in zip(self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True):
+            for source_expr, source_value in zip(
+                self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True
+            ):
                 current = self._apply_lazy_iterator_source_effects(
                     source_expr,
                     source_value,
@@ -177,7 +185,9 @@ class _EngineStopIterationPart04:
             )
         return current
 
-    def _builtin_consumed_iterable_indices(self, name: str, args: list[AbstractValue]) -> tuple[int, ...]:
+    def _builtin_consumed_iterable_indices(
+        self, name: str, args: list[AbstractValue]
+    ) -> tuple[int, ...]:
         if name in {"list", "set", "tuple", "reversed"} and len(args) == 1:
             return (0,)
         if name == "sorted" and len(args) in {1, 2, 3}:
@@ -218,13 +228,17 @@ class _EngineStopIterationPart04:
                     "difference_update",
                 }:
                     consumed.update(range(len(args)))
-                elif name in {
-                    "symmetric_difference_update",
-                    "symmetric_difference",
-                    "issubset",
-                    "issuperset",
-                    "isdisjoint",
-                } and len(args) == 1:
+                elif (
+                    name
+                    in {
+                        "symmetric_difference_update",
+                        "symmetric_difference",
+                        "issubset",
+                        "issuperset",
+                        "isdisjoint",
+                    }
+                    and len(args) == 1
+                ):
                     consumed.add(0)
                 continue
             if (
@@ -281,7 +295,9 @@ class _EngineStopIterationPart04:
         current = env
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
-            for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
+            for index in self._builtin_method_consumed_iterable_indices(
+                method_name, receiver, args
+            ):
                 if index >= len(args):
                     continue
                 iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
@@ -315,14 +331,15 @@ class _EngineStopIterationPart04:
         current = env or TypeEnv()
         if method_name == "sort":
             key, reverse = self._list_sort_key_reverse_args(args)
-            if (
-                reverse is not None
-                and self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", reverse, current)
+            if reverse is not None and self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                "bool", reverse, current
             ):
                 return True
             if reverse is not None:
                 current = self._apply_bool_like_value_effects(Literal(0), reverse, current)
-            if self._sort_key_callback_may_raise_stop_iteration("list.sort", key, receiver, current):
+            if self._sort_key_callback_may_raise_stop_iteration(
+                "list.sort", key, receiver, current
+            ):
                 return True
         for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
             if index >= len(args):

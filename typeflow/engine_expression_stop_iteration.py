@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 9 个有界实现分片。"""
+"""TypeFlow expression StopIteration responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpressionStopIteration"]
 
 from collections.abc import Iterable
 
@@ -35,8 +35,8 @@ from typeflow.model import (
 from typeflow.types import TypeKey
 
 
-class _EngineStopIterationPart09:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpressionStopIteration:
+    """判断表达式、operator、pattern 和 assignment 的 StopIteration 风险。"""
 
     def _type_object_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
         current = env or TypeEnv()

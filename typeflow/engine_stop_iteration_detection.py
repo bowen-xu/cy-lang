@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 12 个有界实现分片。"""
+"""TypeFlow explicit StopIteration raise detection responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StopIterationDetection"]
 
 from collections.abc import Iterable
 
@@ -32,20 +32,28 @@ from typeflow.model import (
 )
 
 
-class _EngineStopIterationPart12:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StopIterationDetection:
+    """检测 statement/expression 中显式 StopIteration raise。"""
 
     def _stmts_contain_stop_iteration_raise(self, statements: Iterable[Stmt]) -> bool:
         for stmt in statements:
-            if isinstance(stmt, Raise) and stmt.value is not None and self._is_stop_iteration_expr(stmt.value):
+            if (
+                isinstance(stmt, Raise)
+                and stmt.value is not None
+                and self._is_stop_iteration_expr(stmt.value)
+            ):
                 return True
-            if isinstance(stmt, IndexAssign) and self._index_assign_may_raise_stop_iteration(stmt, None):
+            if isinstance(stmt, IndexAssign) and self._index_assign_may_raise_stop_iteration(
+                stmt, None
+            ):
                 return True
             for expr in self._stmt_stop_iteration_effect_exprs(stmt):
                 if self._expr_may_raise_stop_iteration(expr, TypeEnv()):
                     return True
             if isinstance(stmt, If):
-                if self._stmts_contain_stop_iteration_raise(stmt.then_body) or self._stmts_contain_stop_iteration_raise(stmt.else_body):
+                if self._stmts_contain_stop_iteration_raise(
+                    stmt.then_body
+                ) or self._stmts_contain_stop_iteration_raise(stmt.else_body):
                     return True
             elif isinstance(stmt, (While, For)):
                 if self._stmts_contain_stop_iteration_raise(stmt.body):
@@ -53,7 +61,10 @@ class _EngineStopIterationPart12:
             elif isinstance(stmt, Try):
                 if (
                     self._stmts_contain_stop_iteration_raise(stmt.try_body)
-                    or any(self._stmts_contain_stop_iteration_raise(handler.body) for handler in stmt.handlers)
+                    or any(
+                        self._stmts_contain_stop_iteration_raise(handler.body)
+                        for handler in stmt.handlers
+                    )
                     or self._stmts_contain_stop_iteration_raise(stmt.finally_body)
                 ):
                     return True
@@ -110,5 +121,10 @@ class _EngineStopIterationPart12:
         if isinstance(expr, Name):
             return expr.name == "StopIteration"
         if isinstance(expr, Call):
-            return expr.name == "StopIteration" and not expr.args and not expr.kwargs and not expr.kwarg_unpacks
+            return (
+                expr.name == "StopIteration"
+                and not expr.args
+                and not expr.kwargs
+                and not expr.kwarg_unpacks
+            )
         return False

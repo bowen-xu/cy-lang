@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 7 个有界实现分片。"""
+"""TypeFlow static membership StopIteration effects."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StaticMembershipEffects"]
 
 from dataclasses import replace
 
@@ -18,8 +18,8 @@ from typeflow.model import (
 )
 
 
-class _EngineStopIterationPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StaticMembershipEffects:
+    """应用 static membership consumption 和 truth plans。"""
 
     def _apply_lazy_iterator_static_prefix_stop_effect(
         self,
@@ -51,7 +51,9 @@ class _EngineStopIterationPart07:
                 batch,
                 next_source=True,
             )
-            if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", entries[index], prefix):
+            if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                "bool", entries[index], prefix
+            ):
                 stopped = self._apply_bool_like_value_effects(
                     Literal(index),
                     entries[index],
@@ -254,7 +256,9 @@ class _EngineStopIterationPart07:
         plans.append((batch_count, True))
         return tuple(dict.fromkeys(plans))
 
-    def _static_membership_entry_match(self, item: AbstractValue, entry: AbstractValue) -> bool | None:
+    def _static_membership_entry_match(
+        self, item: AbstractValue, entry: AbstractValue
+    ) -> bool | None:
         if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
             return item.const_value == entry.const_value
         if not self._type_sets_may_overlap(item.type_set, entry.type_set):

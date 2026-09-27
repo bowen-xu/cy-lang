@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 6 个有界实现分片。"""
+"""TypeFlow bool-reduction StopIteration effect responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["BoolReductionEffects"]
 
 from dataclasses import replace
 
@@ -17,8 +17,8 @@ from typeflow.model import (
 )
 
 
-class _EngineStopIterationPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class BoolReductionEffects:
+    """处理 static/lazy iterator bool-reduction cursor effects。"""
 
     def _apply_static_iterator_bool_reduction_cursor_effects(
         self,

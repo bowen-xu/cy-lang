@@ -1,8 +1,8 @@
-"""EngineStopIteration 职责的第 8 个有界实现分片。"""
+"""TypeFlow lazy-iterator callback responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["LazyIteratorCallbacks"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -18,8 +18,8 @@ from typeflow.model import (
 )
 
 
-class _EngineStopIterationPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class LazyIteratorCallbacks:
+    """处理 lazy iterator source/callback effects 和 raise detection。"""
 
     def _apply_lazy_iterator_static_consumption_effect(
         self,
@@ -148,7 +148,9 @@ class _EngineStopIterationPart08:
             branch = TypeEnv.unreachable()
             prefix = env
             for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
-                if self._lazy_iterator_source_may_stop(source_value, prefix, next_source=next_source):
+                if self._lazy_iterator_source_may_stop(
+                    source_value, prefix, next_source=next_source
+                ):
                     branch = branch.join(
                         self._apply_lazy_iterator_source_effects(
                             source_expr,
@@ -165,7 +167,9 @@ class _EngineStopIterationPart08:
                     prefix,
                     next_source=next_source,
                 )
-            if self._lazy_iterator_callback_may_raise_stop_iteration(effect, prefix, callback_args=callback_args):
+            if self._lazy_iterator_callback_may_raise_stop_iteration(
+                effect, prefix, callback_args=callback_args
+            ):
                 branch = branch.join(
                     self._apply_lazy_iterator_callback_effect(
                         iterator_expr,
@@ -230,7 +234,10 @@ class _EngineStopIterationPart08:
         exprs = list(effect.source_exprs)
         while len(exprs) < len(effect.source_values):
             exprs.append(Literal(0))
-        return tuple(expr if isinstance(expr, Expr) else Literal(0) for expr in exprs[: len(effect.source_values)])
+        return tuple(
+            expr if isinstance(expr, Expr) else Literal(0)
+            for expr in exprs[: len(effect.source_values)]
+        )
 
     def _apply_lazy_iterator_callback_effect(
         self,
@@ -259,7 +266,10 @@ class _EngineStopIterationPart08:
         exprs = list(effect.arg_exprs)
         while len(exprs) < len(effect.args):
             exprs.append(Literal(len(exprs)))
-        return tuple(expr if isinstance(expr, Expr) else Literal(index) for index, expr in enumerate(exprs[: len(effect.args)]))
+        return tuple(
+            expr if isinstance(expr, Expr) else Literal(index)
+            for index, expr in enumerate(exprs[: len(effect.args)])
+        )
 
     def _lazy_iterator_effect_may_raise_stop_iteration(
         self,
@@ -267,7 +277,9 @@ class _EngineStopIterationPart08:
         env: TypeEnv | None,
     ) -> bool:
         current = env or TypeEnv()
-        for source_expr, source_value in zip(self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True):
+        for source_expr, source_value in zip(
+            self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True
+        ):
             if self._iterable_consumption_may_raise_stop_iteration(source_value, current):
                 return True
             current = self._apply_iterable_consumption_effects(source_expr, source_value, current)
@@ -283,7 +295,9 @@ class _EngineStopIterationPart08:
         if effect.kind == "filter_none":
             current = env or TypeEnv()
             for value in callback_args or effect.args:
-                if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, current):
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "bool", value, current
+                ):
                     return True
                 current = self._apply_bool_like_value_effects(Literal(0), value, current)
             return False
@@ -294,7 +308,9 @@ class _EngineStopIterationPart08:
             env,
         )
 
-    def _new_object_constructor_may_raise_stop_iteration(self, expr: NewObject, env: TypeEnv | None) -> bool:
+    def _new_object_constructor_may_raise_stop_iteration(
+        self, expr: NewObject, env: TypeEnv | None
+    ) -> bool:
         class_name = self._resolve_import_alias_name(expr.class_name)
         class_def = self._lookup_class_by_name(class_name)
         if class_def is None:
@@ -317,9 +333,15 @@ class _EngineStopIterationPart08:
         receiver = AbstractValue.of_type(class_name, origin=f"new {class_name}")
         saw_applicable = False
         for init in methods:
-            candidate = self._substitute_function_annotations(init, class_type_bindings) if class_type_bindings else init
+            candidate = (
+                self._substitute_function_annotations(init, class_type_bindings)
+                if class_type_bindings
+                else init
+            )
             ordered = self._complete_call_args(candidate.params[1:], args, kwargs, current)
-            ordered_exprs = self._complete_call_exprs(candidate.params[1:], tuple(arg_exprs), kwarg_exprs)
+            ordered_exprs = self._complete_call_exprs(
+                candidate.params[1:], tuple(arg_exprs), kwarg_exprs
+            )
             if ordered is None or ordered_exprs is None:
                 continue
             prepared_candidates = self._prepare_method_call_candidates(
@@ -336,7 +358,9 @@ class _EngineStopIterationPart08:
                     return True
         return env is None and not saw_applicable
 
-    def _function_call_may_raise_stop_iteration(self, lookup_name: str, expr: Call, env: TypeEnv | None) -> bool:
+    def _function_call_may_raise_stop_iteration(
+        self, lookup_name: str, expr: Call, env: TypeEnv | None
+    ) -> bool:
         current = env or TypeEnv()
         try:
             args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
@@ -350,10 +374,14 @@ class _EngineStopIterationPart08:
         saw_applicable = False
         for function in self.functions.get(lookup_name, ()):
             ordered = self._complete_call_args(function.params, args, kwargs, current)
-            ordered_exprs = self._complete_call_exprs(function.params, tuple(arg_exprs), kwarg_exprs)
+            ordered_exprs = self._complete_call_exprs(
+                function.params, tuple(arg_exprs), kwarg_exprs
+            )
             if ordered is None or ordered_exprs is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, current):
+            for narrowed_args in self._function_call_narrowed_candidates(
+                function, ordered, ordered_exprs, current
+            ):
                 saw_applicable = True
                 specialized = self._specialize_function(function, narrowed_args)
                 if self._function_may_raise_stop_iteration(specialized):
