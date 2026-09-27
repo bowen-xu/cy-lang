@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 
 __all__: list[str] = []
 
 
-def run(state: Any) -> Any:
+def run(state: object) -> object:
     """执行当前 gate 阶段。
 
     Args:

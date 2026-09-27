@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._compiler_gate_blockers import _remaining_track_evidence
 from tools._compiler_gate_policy import (
     MAINLINE_COMPLETION_STATEMENT,
@@ -22,7 +20,7 @@ from tools._compiler_gate_schema_runtime import (
 __all__: list[str] = []
 
 
-def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, Any]:
+def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
     """提供工具层的 combine_gate_summary 操作。"""
     result_names = {result.name for result in results}
     missing_commands = [

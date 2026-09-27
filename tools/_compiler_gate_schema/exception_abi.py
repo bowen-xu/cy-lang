@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from tools._compiler_gate_policy import (
     REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
@@ -16,7 +14,7 @@ from tools._compiler_gate_policy import (
 __all__: list[str] = []
 
 
-def validate(summary: dict[str, Any]) -> str | None:
+def validate(summary: dict[str, object]) -> str | None:
     """校验 gate 摘要。
 
     Args:

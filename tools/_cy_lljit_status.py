@@ -5,7 +5,6 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 from tools._cy_lljit_audit_scanning import scan_cy_lljit_backend_migration
 from tools._cy_lljit_migration_inventory import (
@@ -59,10 +58,10 @@ __all__: list[str] = []
 def cy_lljit_migration_status_dict(
     root: Path,
     *,
-    import_time_isolation: Callable[[Path], dict[str, Any]] = (
+    import_time_isolation: Callable[[Path], dict[str, object]] = (
         producer_ir_import_time_isolation_dict
     ),
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Return a machine-readable completion status for the Cy LLJIT migration.
 
     The source audit answers "what legacy surface is still present"; the
@@ -261,7 +260,7 @@ def _migration_progress_dict(
     producer_ir_remaining: bool,
     executable_linker_available: bool,
     shared_library_linker_available: bool,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Return a stable progress breakdown for user-facing status output.
 
     This is intentionally gate-based rather than an estimate. It answers how
@@ -269,7 +268,7 @@ def _migration_progress_dict(
     redefine the actual completion condition.
     """
 
-    items: dict[str, dict[str, Any]] = {
+    items: dict[str, dict[str, object]] = {
         "source_inventory_current": {
             "complete": source_inventory_current,
             "description": "source audit matches the current transitional inventory",
@@ -322,7 +321,7 @@ def _migration_progress_dict(
     }
 
 
-def _runtime_backend_capability_dict() -> dict[str, Any]:
+def _runtime_backend_capability_dict() -> dict[str, object]:
     try:
         from cyc.jit_backend import check_lljit_backend_capabilities
 
@@ -353,7 +352,7 @@ def _runtime_backend_capability_dict() -> dict[str, Any]:
         }
 
 
-def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
+def _build_linker_capability_dict(artifact_kind: str) -> dict[str, object]:
     try:
         from cyc.build_backend import (
             check_in_process_linker_capabilities,

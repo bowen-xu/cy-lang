@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
 
 
-def run(state: Any) -> Any:
+def run(state: object) -> object:
     """执行当前 gate 阶段。
 
     Args:

@@ -9,7 +9,6 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
 
 from tools._cy_lljit_audit_models import (
     CURRENT_ALLOWED_HITS,
@@ -21,7 +20,7 @@ from tools._cy_lljit_audit_models import (
 __all__: list[str] = []
 
 
-def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
+def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, object]:
     """Return whether key codegen/compiler imports avoid loading the llvmlite shim.
 
     This checks import-time behavior in fresh Python subprocesses. It proves the
@@ -31,7 +30,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
     """
 
     root = root.resolve()
-    targets: list[dict[str, Any]] = []
+    targets: list[dict[str, object]] = []
     for target in PRODUCER_IR_IMPORT_TIME_TARGETS:
         script = (
             "import importlib, json, sys\n"
@@ -64,7 +63,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
             capture_output=True,
             check=False,
         )
-        target_report: dict[str, Any]
+        target_report: dict[str, object]
         try:
             target_report = json.loads(result.stdout)
         except json.JSONDecodeError:
@@ -105,7 +104,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
     }
 
 
-def migration_summary_dict(hits: Iterable[BackendMigrationHit]) -> dict[str, Any]:
+def migration_summary_dict(hits: Iterable[BackendMigrationHit]) -> dict[str, object]:
     """提供工具层的 migration_summary_dict 操作。"""
     hit_tuple = tuple(hits)
     by_kind = Counter(hit.kind for hit in hit_tuple)
@@ -148,7 +147,7 @@ def external_build_tools_allowed(hits: Iterable[BackendMigrationHit]) -> bool:
 
 def external_build_tool_summary_dict(
     hits: Iterable[BackendMigrationHit],
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """提供工具层的 external_build_tool_summary_dict 操作。"""
     hit_tuple = external_build_tool_hits(hits)
     by_symbol = Counter(hit.symbol for hit in hit_tuple)

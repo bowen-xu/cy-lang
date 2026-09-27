@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._compiler_gate_evidence import (
     _callable_storage_stage_evidence,
     _destructor_policy_stage_evidence,
@@ -19,7 +17,7 @@ from tools._compiler_gate_schema_runtime import GateCommandResult
 __all__: list[str] = []
 
 
-def _stage_evidence_is_green(evidence: dict[str, Any]) -> bool:
+def _stage_evidence_is_green(evidence: dict[str, object]) -> bool:
     return (
         evidence.get("guard_present") is True
         and evidence.get("guard_passed") is True
@@ -31,8 +29,8 @@ def _stage_evidence_is_green(evidence: dict[str, Any]) -> bool:
 
 
 def _matrix_category_passed(
-    evidence: dict[str, Any], *categories: str
-) -> dict[str, Any]:
+    evidence: dict[str, object], *categories: str
+) -> dict[str, object]:
     matrix = evidence.get("completion_matrix")
     if not isinstance(matrix, dict):
         return {
@@ -56,9 +54,9 @@ def _blocker_stage_evidence(
     *,
     track_name: str,
     blocker_id: str,
-    track_evidence: dict[str, Any],
-    exception_summary: dict[str, Any] | None,
-) -> dict[str, Any]:
+    track_evidence: dict[str, object],
+    exception_summary: dict[str, object] | None,
+) -> dict[str, object]:
     if blocker_id in {
         "recursive_storage_full_coverage_matrix",
         "external_lifecycle_full_ownership_matrix",
@@ -134,7 +132,7 @@ def _blocker_stage_evidence(
     }
 
 
-def _blocker_status(blocker_id: str, blocker_evidence: dict[str, Any]) -> str:
+def _blocker_status(blocker_id: str, blocker_evidence: dict[str, object]) -> str:
     if (
         blocker_id == "legacy_storage_diagnostic_boundaries"
         and blocker_evidence.get("diagnostic_inventory_clean") is True
@@ -177,8 +175,8 @@ def _blocker_status(blocker_id: str, blocker_evidence: dict[str, Any]) -> str:
 def _blocker_stage_evidence_label(
     *,
     blocker_id: str,
-    track_evidence: dict[str, Any],
-    blocker_evidence: dict[str, Any],
+    track_evidence: dict[str, object],
+    blocker_evidence: dict[str, object],
 ) -> str:
     if (
         blocker_id == "legacy_storage_diagnostic_boundaries"
@@ -201,9 +199,9 @@ def _blocker_stage_evidence_label(
 def _remaining_track_evidence(
     *,
     command_passed: dict[str, bool],
-    exception_summary: dict[str, Any] | None,
+    exception_summary: dict[str, object] | None,
     result_by_name: dict[str, GateCommandResult],
-) -> list[dict[str, Any]]:
+) -> list[dict[str, object]]:
     payload_evidence = _payload_guard_stage_evidence(exception_summary)
     callable_summary = (
         result_by_name.get("callable_storage_abi").summary
@@ -268,7 +266,7 @@ def _remaining_track_evidence(
             "next_completion_step": "promote the external lifecycle matrix from sampled coverage to an explicit completion checklist",
         },
     }
-    track_evidence: list[dict[str, Any]] = []
+    track_evidence: list[dict[str, object]] = []
     for track in REMAINING_MAINLINE_TRACKS:
         track_name = track["track"]
         spec = specs[track_name]

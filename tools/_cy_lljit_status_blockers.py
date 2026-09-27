@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._cy_lljit_audit_models import ProducerIRShimImport, ProducerIRSurfaceUse
 from tools._cy_lljit_surface_contract import (
     producer_ir_factory_migration_groups_allowed,
@@ -20,7 +18,7 @@ from tools._cy_lljit_surface_contract import (
 __all__: list[str] = []
 
 
-def _producer_backend_capability_dict() -> dict[str, Any]:
+def _producer_backend_capability_dict() -> dict[str, object]:
     try:
         from cyc.codegen.ir_backend_registry import ir_backend_provider_capabilities
 
@@ -37,8 +35,8 @@ def _producer_backend_capability_dict() -> dict[str, Any]:
         }
 
 
-def _selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, Any]:
-    data: dict[str, Any] = {}
+def _selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object]:
+    data: dict[str, object] = {}
     for attr in attrs:
         value = getattr(obj, attr)
         if isinstance(value, tuple):
@@ -52,7 +50,7 @@ def _selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, Any]:
     return data
 
 
-def _capability_missing_lld(report: dict[str, Any]) -> bool:
+def _capability_missing_lld(report: dict[str, object]) -> bool:
     missing = set(report.get("missing") or ())
     details = dict(report.get("details") or {})
     return (
@@ -116,10 +114,10 @@ def _producer_ir_surface_current_or_complete(
 def _migration_blocker_details(
     gaps: list[str],
     *,
-    producer_backend: dict[str, Any],
-    runtime_backend: dict[str, Any],
-    executable_linker: dict[str, Any],
-    shared_library_linker: dict[str, Any],
+    producer_backend: dict[str, object],
+    runtime_backend: dict[str, object],
+    executable_linker: dict[str, object],
+    shared_library_linker: dict[str, object],
     producer_ir_remaining: bool,
     producer_ir_exports: tuple[str, ...],
     producer_ir_factory_surface_only: bool,
@@ -131,12 +129,12 @@ def _migration_blocker_details(
     producer_ir_provider_methods: tuple[str, ...],
     producer_ir_provider_targets: dict[str, str],
     producer_ir_provider_groups: dict[str, str],
-    producer_ir_plan: dict[str, Any],
-    producer_ir_import_time_isolation: dict[str, Any],
-) -> list[dict[str, Any]]:
+    producer_ir_plan: dict[str, object],
+    producer_ir_import_time_isolation: dict[str, object],
+) -> list[dict[str, object]]:
     """Return machine-readable details for the remaining migration gaps."""
 
-    blockers: list[dict[str, Any]] = []
+    blockers: list[dict[str, object]] = []
     for gap in gaps:
         if gap == "producer_codegen_llvmlite_ir_shim" and producer_ir_remaining:
             producer_summary = _producer_ir_blocker_summary(producer_ir_plan)
@@ -225,7 +223,7 @@ def _migration_blocker_details(
     return blockers
 
 
-def _producer_ir_blocker_summary(plan: dict[str, Any]) -> dict[str, Any]:
+def _producer_ir_blocker_summary(plan: dict[str, object]) -> dict[str, object]:
     """Return compact producer migration details suitable for status blockers."""
 
     scopes = {
@@ -249,8 +247,8 @@ def _producer_ir_blocker_summary(plan: dict[str, Any]) -> dict[str, Any]:
 
 
 def _linker_blocker_detail(
-    gap: str, artifact_kind: str, report: dict[str, Any]
-) -> dict[str, Any]:
+    gap: str, artifact_kind: str, report: dict[str, object]
+) -> dict[str, object]:
     return {
         "gap": gap,
         "kind": "build_linker",

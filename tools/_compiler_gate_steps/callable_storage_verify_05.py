@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 
 __all__: list[str] = []
 
 
 def _field_storage_metadata(
-    field_name: str, storage_abi: Any
+    field_name: str, storage_abi: object
 ) -> ClassCallableFieldStorageMetadata:
     """构造 class field fixture 使用的公开 callable ABI metadata。"""
 
@@ -27,7 +25,7 @@ def _field_storage_metadata(
     )
 
 
-def run(state: Any) -> Any:
+def run(state: object) -> object:
     """执行当前 gate 阶段。
 
     Args:

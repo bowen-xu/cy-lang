@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 __all__: list[str] = []
 
 
-def validate(summary: dict[str, Any]) -> str | None:
+def validate(summary: dict[str, object]) -> str | None:
     """校验 gate 摘要。
 
     Args:
@@ -22,7 +20,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         return "external_lifecycle summary JSON is missing object field: checks"
 
     def require_true_fields(
-        container: dict[str, Any], failure_prefix: str, fields: tuple[str, ...]
+        container: dict[str, object], failure_prefix: str, fields: tuple[str, ...]
     ) -> str | None:
         """提供工具层的 require_true_fields 操作。"""
         for field in fields:

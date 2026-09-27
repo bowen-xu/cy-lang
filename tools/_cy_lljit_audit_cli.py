@@ -6,7 +6,6 @@ import argparse
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 from tools._cy_lljit_audit_scanning import scan_cy_lljit_backend_migration
 from tools._cy_lljit_migration_inventory import (
@@ -63,7 +62,7 @@ __all__: list[str] = []
 def main(
     argv: list[str] | None = None,
     *,
-    migration_status_builder: Callable[[Path], dict[str, Any]] = (
+    migration_status_builder: Callable[[Path], dict[str, object]] = (
         cy_lljit_migration_status_dict
     ),
 ) -> int:
@@ -129,7 +128,7 @@ def main(
     args = parser.parse_args(argv)
 
     hits = scan_cy_lljit_backend_migration(args.root)
-    migration_status: dict[str, Any] | None = None
+    migration_status: dict[str, object] | None = None
     print(format_migration_summary(hits))
     if args.list_hits:
         for hit in hits:

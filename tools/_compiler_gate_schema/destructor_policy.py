@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
 
 __all__: list[str] = []
 
 
-def validate(summary: dict[str, Any]) -> str | None:
+def validate(summary: dict[str, object]) -> str | None:
     """校验 gate 摘要。
 
     Args:

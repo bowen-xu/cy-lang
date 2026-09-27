@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from tools._compiler_gate_sources import read_gate_source
@@ -78,7 +77,7 @@ def format_residual_summary(hits: list[ResidualHit]) -> str:
     return "\n".join(lines)
 
 
-def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, Any]:
+def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, object]:
     """将 residual 命中转换为机器可读摘要。"""
     counts = category_counts(hits)
     return {
@@ -97,7 +96,7 @@ def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, Any]:
     }
 
 
-def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, Any]:
+def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, object]:
     """构造旧 exception ABI API 使用摘要及违规明细。"""
     return {
         "total": len(hits),
@@ -126,7 +125,7 @@ def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, An
 
 def legacy_callable_adapter_inventory_summary_dict(
     hits: list[LegacyCallableAdapterInventoryHit],
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """构造剩余 callable adapter 迁移库存摘要。"""
     counts = Counter(hit.symbol for hit in hits)
     return {
@@ -147,14 +146,14 @@ def legacy_callable_adapter_inventory_summary_dict(
     }
 
 
-def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, Any]:
+def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, object]:
     """返回允许保留的旧 exception ABI 边界原因。"""
     return {
         "allowed_reasons": sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS),
     }
 
 
-def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, Any]:
+def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, object]:
     """检查用户异常 payload ownership 的源码保护模式。"""
     rel_path = "cyc/mir/exceptions.py"
     # 门面只负责组合；payload ownership 证明分布在按职责拆分的实现模块中。
@@ -174,7 +173,7 @@ def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, Any]:
     }
 
 
-def format_user_exception_payload_escape_guard(summary: dict[str, Any]) -> str:
+def format_user_exception_payload_escape_guard(summary: dict[str, object]) -> str:
     """将 payload escape guard 摘要格式化为可读文本。"""
     lines = ["User exception payload escape guard:"]
     checks = summary.get("checks")
@@ -254,7 +253,7 @@ def format_legacy_callable_adapter_inventory(
     return "\n".join(lines)
 
 
-def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction]:
+def mir_exception_abi_functions(mir_module: object) -> list[MirExceptionAbiFunction]:
     """从 MIR module 提取函数级 exception ABI 状态。"""
     functions: list[MirExceptionAbiFunction] = []
     for func in getattr(mir_module, "functions", []):
@@ -280,7 +279,7 @@ def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction
     return sorted(functions, key=lambda item: item.name)
 
 
-def format_mir_exception_abi_summary(mir_module: Any) -> str:
+def format_mir_exception_abi_summary(mir_module: object) -> str:
     """将 MIR exception ABI 函数状态格式化为摘要。"""
     functions = mir_exception_abi_functions(mir_module)
     counts = Counter(item.mode for item in functions)

@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 
 __all__: list[str] = []
 
 
-def run(state: Any) -> Any:
+def run(state: object) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -184,7 +182,7 @@ def run(state: Any) -> Any:
         and "vref_parameter_declared_type" in state.vref_wrappers_source
     )
 
-    def exception_scanner_clean_context_omissions() -> list[dict[str, Any]]:
+    def exception_scanner_clean_context_omissions() -> list[dict[str, object]]:
         """提供工具层的 exception_scanner_clean_context_omissions 操作。"""
         text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py")
         call_names = (
@@ -209,7 +207,7 @@ def run(state: Any) -> Any:
             "clean_callable_dict_view_iterator_names",
             "legacy_callable_boundary_names",
         )
-        omissions: list[dict[str, Any]] = []
+        omissions: list[dict[str, object]] = []
         for call_name in call_names:
             index = 0
             while True:

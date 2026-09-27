@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools._compiler_gate_policy import (
     DESTRUCTOR_POLICY_COMPLETION_MATRIX,
     PAYLOAD_OWNERSHIP_COMPLETION_MATRIX,
@@ -13,7 +11,7 @@ from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
 __all__: list[str] = []
 
 
-def _guard_check_evidence(summary: dict[str, Any] | None) -> dict[str, Any]:
+def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object]:
     checks = (summary or {}).get("checks")
     failing_checks = (
         sorted(name for name, value in checks.items() if value is not True)
@@ -32,8 +30,8 @@ def _guard_check_evidence(summary: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _payload_guard_stage_evidence(
-    exception_summary: dict[str, Any] | None,
-) -> dict[str, Any]:
+    exception_summary: dict[str, object] | None,
+) -> dict[str, object]:
     guard = (exception_summary or {}).get("user_exception_payload_escape_guard") or {}
     evidence = _guard_check_evidence(guard)
     checks = guard.get("checks") if isinstance(guard, dict) else None
@@ -43,7 +41,7 @@ def _payload_guard_stage_evidence(
             for check_names in PAYLOAD_OWNERSHIP_COMPLETION_MATRIX.values()
             for check_name in check_names
         }
-        matrix: dict[str, Any] = {}
+        matrix: dict[str, object] = {}
         for category, check_names in PAYLOAD_OWNERSHIP_COMPLETION_MATRIX.items():
             missing = sorted(
                 check_name for check_name in check_names if check_name not in checks
@@ -79,7 +77,7 @@ def _payload_guard_stage_evidence(
     return evidence
 
 
-def _destructor_policy_stage_evidence(summary: dict[str, Any] | None) -> dict[str, Any]:
+def _destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
     evidence = _guard_check_evidence(summary)
     checks = (summary or {}).get("checks")
     if isinstance(checks, dict):
@@ -88,7 +86,7 @@ def _destructor_policy_stage_evidence(summary: dict[str, Any] | None) -> dict[st
             for check_names in DESTRUCTOR_POLICY_COMPLETION_MATRIX.values()
             for check_name in check_names
         }
-        matrix: dict[str, Any] = {}
+        matrix: dict[str, object] = {}
         for category, check_names in DESTRUCTOR_POLICY_COMPLETION_MATRIX.items():
             missing = sorted(
                 check_name for check_name in check_names if check_name not in checks
@@ -219,7 +217,7 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
     return None
 
 
-def _callable_storage_stage_evidence(summary: dict[str, Any] | None) -> dict[str, Any]:
+def _callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
     evidence = _guard_check_evidence(summary)
     checks = (summary or {}).get("checks")
     categories = {
@@ -239,7 +237,7 @@ def _callable_storage_stage_evidence(summary: dict[str, Any] | None) -> dict[str
                 uncategorized.append(check_name)
             else:
                 categories[category].append(check_name)
-        matrix: dict[str, Any] = {}
+        matrix: dict[str, object] = {}
         for category, check_names in categories.items():
             failing = sorted(
                 check_name
@@ -265,8 +263,8 @@ def _callable_storage_stage_evidence(summary: dict[str, Any] | None) -> dict[str
 
 
 def _external_lifecycle_stage_evidence(
-    summary: dict[str, Any] | None,
-) -> dict[str, Any]:
+    summary: dict[str, object] | None,
+) -> dict[str, object]:
     evidence = _guard_check_evidence(summary)
     categories = {
         "normal_scope_exit": [],
@@ -298,7 +296,7 @@ def _external_lifecycle_stage_evidence(
             categories["module_global_rollback"].append(field)
         else:
             uncategorized_fields.append(field)
-    matrix: dict[str, Any] = {}
+    matrix: dict[str, object] = {}
     for category, fields in categories.items():
         failing_fields = []
         nested_check_count = 0

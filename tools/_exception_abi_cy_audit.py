@@ -5,7 +5,6 @@ from __future__ import annotations
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
 from tools._exception_abi_audit_models import CyFileExceptionAbiAudit
 from tools._exception_abi_audit_summary import (
@@ -217,7 +216,7 @@ def cy_file_exception_abi_batch_summary_dict(
     audits: list[CyFileExceptionAbiAudit],
     *,
     root: Path,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """提供工具层的 cy_file_exception_abi_batch_summary_dict 操作。"""
     explicit_files = 0
     marker_files = 0
@@ -229,7 +228,7 @@ def cy_file_exception_abi_batch_summary_dict(
     explicit_reason_counts: Counter[str] = Counter()
     marker_counts: Counter[str] = Counter()
     legacy_callable_storage_target_counts: Counter[str] = Counter()
-    files: list[dict[str, Any]] = []
+    files: list[dict[str, object]] = []
 
     for audit in audits:
         explicit_count = len(audit.explicit_functions)

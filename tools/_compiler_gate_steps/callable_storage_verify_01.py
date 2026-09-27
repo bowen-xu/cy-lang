@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
 
 
-def run(state: Any) -> Any:
+def run(state: object) -> object:
     """运行 callable storage ABI 组合探针并将证据写回 gate state。"""
     state.representative_shapes: dict[str, str] = {}
     state.abis = {

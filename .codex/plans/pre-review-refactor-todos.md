@@ -489,6 +489,11 @@ TypeFlow cross-module-private findings 已清零。
 访问，并补齐 boundary 类型与中文约束说明。compileall、Ruff、TypeFlow/adapter/bridge/fixture 相关单测
 2,351 passed / 587 subtests 通过；当前快照为 865 个模块、1,625 findings，TypeFlow dynamic-getattr findings 已清零。
 
+同日 tools deferred 类型边界批次：将 `tools/` 中 79 个仅用于容器/结果标注的 `typing.Any` 统一收窄为 `object`，不改变
+gate、exception ABI、LLJIT/native IR 或报告运行逻辑；`compileall`、tools Ruff 和规范/依赖/feature 相关 39 个单测通过。
+全仓手写 coding-standard 快照由 865 个模块、1,625 findings 降至 865 个模块、1,546 findings。剩余 4 个 `cyc/` Any、
+tools 私有模块/符号导入、动态访问、外部私有写入、长行和 composition-root/最终全量门禁继续登记为未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

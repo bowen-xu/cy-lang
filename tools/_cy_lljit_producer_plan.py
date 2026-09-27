@@ -6,7 +6,6 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
 
 from tools._cy_lljit_audit_models import (
     PRODUCER_IR_MIGRATION_GROUP_ORDER,
@@ -32,7 +31,7 @@ __all__: list[str] = []
 
 def producer_ir_surface_summary_dict(
     uses: Iterable[ProducerIRSurfaceUse], *, root: Path | None = None
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """提供工具层的 producer_ir_surface_summary_dict 操作。"""
     use_tuple = tuple(uses)
     by_symbol = Counter(use.symbol for use in use_tuple)
@@ -75,7 +74,7 @@ def producer_ir_surface_summary_dict(
 
 def producer_ir_shim_import_summary_dict(
     imports: Iterable[ProducerIRShimImport],
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """提供工具层的 producer_ir_shim_import_summary_dict 操作。"""
     import_tuple = tuple(imports)
     by_scope = Counter(item.scope for item in import_tuple)
@@ -92,7 +91,7 @@ def producer_ir_shim_import_summary_dict(
 
 def producer_ir_migration_plan_dict(
     uses: Iterable[ProducerIRSurfaceUse], *, root: Path
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """Return an actionable grouped plan for removing the producer IR shim.
 
     This report is intentionally migration-oriented rather than a raw audit:
@@ -137,7 +136,7 @@ def producer_ir_migration_plan_dict(
     group_order = [
         group for group in PRODUCER_IR_MIGRATION_GROUP_ORDER if group in by_group
     ] + remaining_groups
-    grouped_plan: list[dict[str, Any]] = []
+    grouped_plan: list[dict[str, object]] = []
     for group in group_order:
         symbols = sorted(
             (
@@ -170,7 +169,7 @@ def producer_ir_migration_plan_dict(
             }
         )
 
-    scoped_plan: list[dict[str, Any]] = []
+    scoped_plan: list[dict[str, object]] = []
     for scope, scope_uses in sorted(by_scope.items()):
         scope_uses_tuple = tuple(
             use for use in use_tuple if _scope_for_path(use.path) == scope
@@ -246,7 +245,7 @@ def producer_ir_migration_plan_dict(
 
 
 def format_producer_ir_migration_plan(
-    plan: dict[str, Any], *, top_files: int = 10
+    plan: dict[str, object], *, top_files: int = 10
 ) -> str:
     """Return a concise human-readable producer IR migration plan summary."""
 

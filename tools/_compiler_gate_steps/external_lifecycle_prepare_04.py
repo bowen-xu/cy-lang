@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import textwrap
-from typing import Any
 
 __all__: list[str] = []
 
 
-def run(state: Any) -> Any:
+def run(state: object) -> object:
     """执行当前 gate 阶段。
 
     Args:

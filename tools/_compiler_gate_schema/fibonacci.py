@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from typing import Any
 
 from tools._compiler_gate_policy import DEFAULT_EXTRA_IR_GUARD_OPTS
 from tools._compiler_gate_schema_runtime import (
@@ -16,7 +15,7 @@ from tools._compiler_gate_schema_runtime import (
 __all__: list[str] = []
 
 
-def validate(summary: dict[str, Any]) -> str | None:
+def validate(summary: dict[str, object]) -> str | None:
     """校验 gate 摘要。
 
     Args:
@@ -67,7 +66,7 @@ def validate(summary: dict[str, Any]) -> str | None:
     extra_guards = guards.get("ir_extra")
     if not isinstance(extra_guards, list):
         return "fibonacci summary JSON is missing array field: guards.ir_extra"
-    extra_by_opt: dict[str, dict[str, Any]] = {}
+    extra_by_opt: dict[str, dict[str, object]] = {}
     for index, guard in enumerate(extra_guards):
         ir_error = _validate_fibonacci_ir_guard(guard, f"guards.ir_extra[{index}]")
         if ir_error is not None:
