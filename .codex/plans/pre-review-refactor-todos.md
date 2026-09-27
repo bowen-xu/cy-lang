@@ -132,6 +132,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
 - [x] `TypeInferrer` 首个职责闭包：类/协议/类型别名绑定收集、`ilist` 结构检查和类型别名解析已迁入
   `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
+- [x] `TypeInferrer` session 初始化增量：将可变推断状态重置与模块级 class/protocol/type-alias binding 收集抽为
+  `_reset_inference_session` 与 `_prepare_module_bindings`；推断声明顺序和 mixin 递归调用保持不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。

@@ -456,3 +456,7 @@ gate 的动态兼容访问以及外部私有状态写入仍作为专项库存保
 同日又完成 MIR try-shape 的一个职责闭包：catch clause 的 binding、payload view 与 cleanup 判定已由独立 helper
 消费 `TryCallableContext`，并在 `ExceptionFinallyHost` 中登记静态契约。MIR EH 与 exception integration 共 `425 passed`；
 try body/nested-statement 扫描仍留在主编排方法，未将 PRE-010 整体标记为完成。
+
+随后完成 TypeInferrer 的 session 初始化增量：可变推断状态重置与模块级 class/protocol/type-alias binding 收集已从
+`infer()` 抽为显式 helper，保留原声明顺序和递归推断行为。对应语义单测/集成 `243 passed`；完整 semantic
+session/collaborator 解耦仍未完成。

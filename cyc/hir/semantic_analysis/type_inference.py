@@ -96,6 +96,7 @@ class TypeInferrer(
     }
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
+
     def __init__(self) -> None:
         self._type_error_cls: type[Exception] = TypeInferError
         self._assigned: set[str] = set()  # definitely assigned variables
@@ -144,34 +145,8 @@ class TypeInferrer(
         ModuleLoadError("Type error in ...")
         ```
         """
-        self._assigned = set()
-        self._deleted_refs = set()
-        self._destructor_local_constructor_receivers = set()
-        self._destructor_self_ref_receivers = set()
-        self._mono_instances = []
-        self._generic_class_instances = {}
-        self._module = module
-        self._current_function = None
-        self._const_method_self = False
-        self._inferred_functions = set()
-        self._inferring_functions = set()
-        self._inferred_classes = set()
-        self._inferring_classes = set()
-        self._inferred_protocols = set()
-        self._inferring_protocols = set()
-        self._except_depth = 0
-        self._match_narrowing_stack = []
-        self._unpack_temp_counter = 0
-        self._infer_current_return_none_seen = False
-        self._classes = collect_class_bindings(module)
-        self._class_aliases = {}
-        self._type_aliases = collect_type_alias_bindings(module)
-        self._resolving_type_aliases = set()
-        self._protocols = collect_protocol_bindings(module)
-        self._grounding = grounding_for_module(module.name)
-        self._module_assigned = {
-            decl.name for decl in module.declarations if isinstance(decl, HirVarDecl)
-        }
+        self._reset_inference_session(module)
+        self._prepare_module_bindings(module)
         for decl in module.declarations:
             if isinstance(decl, HirVarDecl):
                 self._assigned.add(decl.name)
@@ -201,6 +176,42 @@ class TypeInferrer(
                 module.declarations.append(func)
             index += 1
         return module
+
+    def _reset_inference_session(self, module: HirModule) -> None:
+        """重置一次模块推断的可变 session 状态。"""
+
+        self._assigned = set()
+        self._deleted_refs = set()
+        self._destructor_local_constructor_receivers = set()
+        self._destructor_self_ref_receivers = set()
+        self._mono_instances = []
+        self._generic_class_instances = {}
+        self._module = module
+        self._current_function = None
+        self._const_method_self = False
+        self._inferred_functions = set()
+        self._inferring_functions = set()
+        self._inferred_classes = set()
+        self._inferring_classes = set()
+        self._inferred_protocols = set()
+        self._inferring_protocols = set()
+        self._except_depth = 0
+        self._match_narrowing_stack = []
+        self._unpack_temp_counter = 0
+        self._infer_current_return_none_seen = False
+
+    def _prepare_module_bindings(self, module: HirModule) -> None:
+        """收集模块级类型、协议、别名和已初始化名称。"""
+
+        self._classes = collect_class_bindings(module)
+        self._class_aliases = {}
+        self._type_aliases = collect_type_alias_bindings(module)
+        self._resolving_type_aliases = set()
+        self._protocols = collect_protocol_bindings(module)
+        self._grounding = grounding_for_module(module.name)
+        self._module_assigned = {
+            decl.name for decl in module.declarations if isinstance(decl, HirVarDecl)
+        }
 
     def _infer_decl(self, node: HirNode) -> None:
         if isinstance(node, HirFunction):
