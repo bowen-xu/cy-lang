@@ -347,6 +347,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 TypeFlow type identity 规范批次 | 为 `TypeKind`、`TypeKey` 工厂、解析/成员转换函数和 `TypeAliasResolver` 公共方法补齐中文 docstring，并统一格式 | 只改善类型身份 contract 的文档和可读性，不改变 alias 循环检测、variant 展开、storage type 或类型字符串解析语义 | compileall；目标 Ruff；TypeKey/alias 精准测试 21 passed；全仓 coding-standard findings 5,503 → 5,478 | 待提交 |
 | 2026-09-27 | PRE-011 TypeFlow differential adapter 边界批次 | 将 HIR primitive、literal size 和 resolved type 读取从 `getattr` 改为显式 Protocol/cast contract；补齐差异模型、关系接口和 map 比较函数文档 | 保留结构化 HIR 适配、缺失字段的 ValueError 行为和类型差异分类；不改变 TypeFlow 独立核心或 Cy HIR ABI | compileall；目标 Ruff；差异/解析精准测试 13 passed；全仓 coding-standard findings 5,478 → 5,464 | 待提交 |
 | 2026-09-27 | PRE-002 TypeFlow control/CFG model 规范批次 | 为 `AbruptFlow`、`FlowResult`、CFG edge/block/graph 模型及查询属性补齐中文 docstring，并统一 CFG 格式 | 只改善控制流 contract 的文档和可读性，不改变 flow join、异常路由、终止判定或 CFG 构造行为 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 coding-standard findings 5,464 → 5,446 | 待提交 |
+| 2026-09-27 | PRE-002 TypeFlow engine result contract 批次 | 为 `TypeFlowResult`、`BlockResult`、`EffectContext` 及异常类型补齐中文 docstring；明确 lowering 校验、block join 和参数 effect 记录职责 | 只改善 engine result/state contract 的文档和可读性，不改变返回点合并、lowering validation 或 effect ownership | compileall；目标 Ruff；TypeFlow result/effect 精准测试 330 passed / 13 subtests；全仓 coding-standard findings 5,446 → 5,422 | 待提交 |
 
 ## 8. 例子程序规划与索引
 
