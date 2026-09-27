@@ -288,7 +288,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 35 subtests，container/vref integration 为 334 passed / 4 subtests。全量 `cyc` BasedPyright 仍为 5,683
 errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型债务批次。
 
-2026-09-27 tools 恢复批次补充：producer/support IR scanner 已完成 AST 坐标显式化，exception ABI summary 同步完成公共摘要函数文档和格式收口；producer factory inventory 随后排除 `@staticmethod` 内部转换 helper，恢复边界映射一致性；callable storage gate probe 补齐嵌套 codegen hook 的签名与文档；tooling-only LLVM IR helper 补齐 llvmlite 类型边界；primitive lowering gate 补齐 fixture 与 summary 文档。目标 compileall、Ruff、producer/support scanner 精准 10 项、exception residual 精准 47 项、显式依赖/ABI gate 精准 2 项、primitive gate 精准 4 项和完整 LLJIT backend audit（60 passed、2 subtests）均通过。全仓手写 coding-standard 快照为 864 模块、4,917 findings，生成代码与 `lljit/` 子模块仍排除。
+2026-09-27 tools 恢复批次补充：producer/support IR scanner 已完成 AST 坐标显式化，exception ABI summary 同步完成公共摘要函数文档和格式收口；producer factory inventory 随后排除 `@staticmethod` 内部转换 helper，恢复边界映射一致性；callable storage gate probe 补齐嵌套 codegen hook 的签名与文档；tooling-only LLVM IR helper 补齐 llvmlite 类型边界；primitive lowering gate 补齐 fixture 与 summary 文档；coding-standard AST visitor 补齐访问器职责文档。目标 compileall、Ruff、producer/support scanner 精准 10 项、exception residual 精准 47 项、显式依赖/ABI gate 精准 2 项、primitive gate 精准 4 项、coding-standard audit 精准 11 项和完整 LLJIT backend audit（60 passed、2 subtests）均通过。全仓手写 coding-standard 快照为 864 模块、4,904 findings，生成代码与 `lljit/` 子模块仍排除。
 
 ### 5.2 验证限制
 

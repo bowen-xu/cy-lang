@@ -370,6 +370,7 @@ IR backend provider 边界。
 | 2026-09-27 | PRE-002 tools callable storage lifecycle probe 规范批次 | 为 union/cleanup/lifecycle gate probe 及嵌套 RecordingCodeGen 补齐中文模块、类、函数和签名文档 | 只改善 gate fragment 的公共 contract 可读性，不改变 union extraction、cleanup metadata、exception scanner 或 callable ABI 判定 | compileall；目标 Ruff；显式依赖 gate 2 passed / 46 subtests；完整旧 callable summary 测试仍保留既有结构证据失败；全仓 coding-standard findings 4,952 → 4,945 | 已提交 `e9bbab43` |
 | 2026-09-27 | PRE-002 tools LLVM IR helper 边界规范批次 | 为 tooling-only LLVM IR 构造 helper 补齐 llvmlite 类型签名、可迭代参数类型和中文 API 文档 | 只改善 native/LLJIT fixture helper 的静态边界，不改变 LLVM IR 构造结果或生产 shim 使用规则 | compileall；目标 Ruff；tool helper 运行探针通过；全仓 coding-standard findings 4,945 → 4,926 | 已提交 `65b166bf` |
 | 2026-09-27 | PRE-002 tools primitive lowering gate 规范批次 | 为 primitive operator/conversion gate 的公开 fixture、目标映射和 IR summary 补齐中文文档，并拆分两处超长诊断 | 只改善 primitive gate 工具 contract 的可读性，不改变 grounding、O0 inline body 或优化 residual 判定 | compileall；目标 Ruff；primitive MIR/O0/optimized/conversion 精准 4 passed；全仓 coding-standard findings 4,926 → 4,917 | 已提交 `fbcf2703` |
+| 2026-09-27 | PRE-002 tools coding-standard visitor 文档批次 | 为 AST visitor 的模块、类、函数和赋值/import/异常访问器补齐中文职责文档 | 只改善规范审计器自身的可读性，不改变 finding 分类、policy 解析或 generated-source 边界 | compileall；目标 Ruff；`test_python_coding_standard_audit.py`：11 passed；全仓 coding-standard findings 4,917 → 4,904 | 已提交 `60c07c20` |
 
 ## 8. 例子程序规划与索引
 
