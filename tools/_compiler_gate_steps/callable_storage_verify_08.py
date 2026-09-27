@@ -1,3 +1,5 @@
+"""callable storage ABI gate 的 union、cleanup 与生命周期探针。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +11,7 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """运行 union、cleanup 和异常 scanner 的组合探针。"""
     state.array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)
     if state.abis["list_tuple"] is not None:
         state.layout_codegen._cleanup_fn_for_type(
@@ -78,7 +81,7 @@ def run(state: Any) -> Any:
     )
     state.original_thunk_llvm_type = state.thunk_codegen._llvm_type
 
-    def fail_thunk_llvm_type(_):
+    def fail_thunk_llvm_type(_: object) -> object:
         raise AssertionError(
             "callable thunk variant member selection must not use LLVM layout"
         )
@@ -100,8 +103,11 @@ def run(state: Any) -> Any:
     state.union_extract_abis: list[str | None] = []
 
     class UnionExtractRecordingCodeGen(state.LLVMCodeGen):
+        """记录 union extract 使用的递归 callable storage ABI。"""
 
-        def _llvm_type_for_callable_storage_abi(self, hir_type, callable_storage_abi):
+        def _llvm_type_for_callable_storage_abi(
+            self, hir_type: object, callable_storage_abi: object
+        ) -> object:
             if repr(hir_type) == repr(state.variant_type.members[0]):
                 state.union_extract_abis.append(
                     callable_storage_abi.describe()
