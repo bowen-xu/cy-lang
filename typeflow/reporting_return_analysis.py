@@ -23,7 +23,7 @@ from typeflow.reporting import (
 )
 from typeflow.types import TypeKey, TypeKind, parse_type
 
-from ._reporting_part_01 import (
+from .reporting_hir_selection import (
     analyze_semantic_hir_function_with_typeflow,
     semantic_hir_report_modules,
     semantic_hir_return_statements,

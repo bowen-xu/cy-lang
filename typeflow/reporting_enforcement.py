@@ -20,12 +20,12 @@ from typeflow.reporting import (
 )
 from typeflow.types import TypeKind
 
-from ._reporting_part_01 import (
+from .reporting_hir_selection import (
     semantic_hir_module_functions,
     semantic_hir_report_functions,
     semantic_hir_report_modules,
 )
-from ._reporting_part_02 import (
+from .reporting_return_analysis import (
     semantic_hir_function_return_report,
     semantic_hir_function_return_reports,
     semantic_hir_typeflow_incremental_session,

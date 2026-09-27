@@ -325,7 +325,18 @@ class _SemanticHIRTypeRelation(TypeRelation):
         )
 
 
-from ._reporting_part_01 import (
+from .reporting_enforcement import (
+    apply_semantic_hir_annotation_suggestions,
+    apply_semantic_hir_enforcement_plan,
+    semantic_hir_annotation_suggestion_from_report,
+    semantic_hir_enforcement_decision_from_suggestion,
+    semantic_hir_function_return_batch_report,
+    semantic_hir_module_return_batch_report,
+    semantic_hir_report_return_batch_report,
+    semantic_hir_return_annotation_suggestions,
+    semantic_hir_return_enforcement_plan,
+)
+from .reporting_hir_selection import (
     _is_default_semantic_hir_report_function,
     _semantic_hir_function_initial_env,
     _semantic_hir_method_owner,
@@ -338,7 +349,7 @@ from ._reporting_part_01 import (
     semantic_hir_report_modules,
     semantic_hir_return_statements,
 )
-from ._reporting_part_02 import (
+from .reporting_return_analysis import (
     _local_module_type_view,
     _selected_semantic_hir_returns,
     _semantic_hir_return_report_for_stmt,
@@ -351,17 +362,6 @@ from ._reporting_part_02 import (
     semantic_hir_function_return_report,
     semantic_hir_function_return_reports,
     semantic_hir_typeflow_incremental_session,
-)
-from ._reporting_part_03 import (
-    apply_semantic_hir_annotation_suggestions,
-    apply_semantic_hir_enforcement_plan,
-    semantic_hir_annotation_suggestion_from_report,
-    semantic_hir_enforcement_decision_from_suggestion,
-    semantic_hir_function_return_batch_report,
-    semantic_hir_module_return_batch_report,
-    semantic_hir_report_return_batch_report,
-    semantic_hir_return_annotation_suggestions,
-    semantic_hir_return_enforcement_plan,
 )
 
 __all__: list[str] = [
