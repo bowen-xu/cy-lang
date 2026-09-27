@@ -460,3 +460,6 @@ try body/nested-statement 扫描仍留在主编排方法，未将 PRE-010 整体
 随后完成 TypeInferrer 的 session 初始化增量：可变推断状态重置与模块级 class/protocol/type-alias binding 收集已从
 `infer()` 抽为显式 helper，保留原声明顺序和递归推断行为。对应语义单测/集成 `243 passed`；完整 semantic
 session/collaborator 解耦仍未完成。
+
+另完成手写 `CyLexerBase` 的规范增量：补齐公共 API 文档/返回标注，显式化 lexer 状态初始化并保留 token、缩进、括号
+行为；未修改 `cyc/grammar/antlr/` 生成目录。highlight 单测通过，全量规范审计降至 873 个模块、976 条 finding。

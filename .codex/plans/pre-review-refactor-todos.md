@@ -347,6 +347,11 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 判定抽为 `_catch_clauses_support_zero_cost_fast_path`，补齐 `ExceptionFinallyHost` 静态契约；body/nested-statement 扫描
 仍保留在主编排方法中。compileall、Ruff、BasedPyright 0 errors，MIR EH + exception integration `425 passed / 35 subtests`。
 
+2026-09-28 lexer base 规范增量：确认 `cyc/grammar/definition/CyLexerBase.py` 是手写 lexer base 而非生成目录，补齐模块/公共
+函数文档与返回标注，将静默 OSError fallback 和 4 处 `hasattr` 状态初始化改为显式 helper。Ruff、compileall、highlight
+单测通过；全量规范快照由 1,004 降至 976 条 finding。一次 scope integration 中的 const-eval 失败与本批 lexer 仅文档/状态
+初始化改动无关，未纳入通过项。
+
 ### PRE-011：清理宽异常捕获和动态访问边界
 
 - [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；当前全量审计仍有 17 条 broad exception catch（其中工具/TypeFlow 6 条）。

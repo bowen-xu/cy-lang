@@ -1,3 +1,5 @@
+"""ANTLR 生成 lexer 使用的手写缩进与括号状态基类。"""
+
 import re
 from pathlib import Path
 
@@ -30,87 +32,116 @@ def _generated_token(name: str, fallback: int) -> int:
             if sep and key == name:
                 return int(value)
     except OSError:
-        pass
+        return fallback
     return fallback
 
 
 INDENT = _generated_token("INDENT", 105)
 DEDENT = _generated_token("DEDENT", 106)
-NEW_LINE_PATTERN = re.compile(r'[^\r\n\f]+')
-SPACES_PATTERN = re.compile(r'[\r\n\f]+')
+NEW_LINE_PATTERN = re.compile(r"[^\r\n\f]+")
+SPACES_PATTERN = re.compile(r"[\r\n\f]+")
 
 
-def reset(self):
+def reset(self) -> None:
+    """重置 token、缩进和括号状态。"""
+
     self.tokens = []
     self.indents = []
     self.opened = 0
     super(type(self), self).reset()
 
 
-def emitToken(self, token):
+def emitToken(self, token: Token) -> None:
+    """把 token 放入待消费队列。"""
+
     self._token = token
     self.tokens.append(token)
 
 
-def nextToken(self):
-    if not hasattr(self, 'tokens'):
+def _ensure_lexer_state(self) -> None:
+    """确保生成 lexer 实例具备缩进处理所需的状态字段。"""
+
+    try:
+        _ = self.tokens
+    except AttributeError:
         self.tokens = []
         self.indents = []
         self.opened = 0
+
+
+def nextToken(self) -> Token:
+    """按缩进队列顺序返回下一个 token。"""
+
+    _ensure_lexer_state(self)
     if self._input.LA(1) == Token.EOF and self.indents:
         self.tokens = [token for token in self.tokens if token.type != Token.EOF]
-        self.emitToken(self.commonToken(self.NEWLINE, '\n'))
+        self.emitToken(self.commonToken(self.NEWLINE, "\n"))
         while self.indents:
             self.emitToken(self.createDedent())
             self.indents.pop()
-        self.emitToken(self.commonToken(Token.EOF, '<EOF>'))
+        self.emitToken(self.commonToken(Token.EOF, "<EOF>"))
     next_token = super(type(self), self).nextToken()
     return next_token if not self.tokens else self.tokens.pop(0)
 
 
-def createDedent(self):
-    return self.commonToken(self.DEDENT, '')
+def createDedent(self) -> CommonToken:
+    """创建一个空文本的 DEDENT token。"""
+
+    return self.commonToken(self.DEDENT, "")
 
 
-def commonToken(self, token_type: int, text: str):
+def commonToken(self, token_type: int, text: str) -> CommonToken:
+    """按当前 lexer 的 source pair 创建 token。"""
+
     stop = self.getCharIndex() - 1
-    start = stop if text == '' else stop - len(text) + 1
-    return CommonToken(self._tokenFactorySourcePair, token_type, Lexer.DEFAULT_TOKEN_CHANNEL, start, stop)
+    start = stop if text == "" else stop - len(text) + 1
+    return CommonToken(
+        self._tokenFactorySourcePair,
+        token_type,
+        Lexer.DEFAULT_TOKEN_CHANNEL,
+        start,
+        stop,
+    )
 
 
-def getIndentationCount(self, whitespace: str):
+def getIndentationCount(self, whitespace: str) -> int:
+    """计算空白前缀的缩进列数，tab 按八列制表位展开。"""
+
     count = 0
     for char in whitespace:
-        if char == '\t':
+        if char == "\t":
             count += 8 - count % 8
         else:
             count += 1
     return count
 
 
-def atStartOfInput(self):
+def atStartOfInput(self) -> bool:
+    """报告 lexer 是否仍处于输入开头。"""
+
     return self.getCharIndex() == 0
 
 
-def openBrace(self):
-    if not hasattr(self, 'opened'):
-        self.opened = 0
+def openBrace(self) -> None:
+    """记录一个开启的括号层级。"""
+
+    _ensure_lexer_state(self)
     self.opened += 1
 
 
-def closeBrace(self):
-    if not hasattr(self, 'opened'):
-        self.opened = 0
+def closeBrace(self) -> None:
+    """记录一个关闭的括号层级。"""
+
+    _ensure_lexer_state(self)
     self.opened -= 1
 
 
-def onNewLine(self):
-    if not hasattr(self, 'tokens'):
-        self.tokens = []
-        self.indents = []
-        self.opened = 0
-    new_line = self.NEW_LINE_PATTERN.sub('', self.text)
-    spaces = self.SPACES_PATTERN.sub('', self.text)
+def onNewLine(self) -> None:
+    """处理换行、缩进和 DEDENT token 的生成。"""
+
+    _ensure_lexer_state(self)
+    new_line = self.NEW_LINE_PATTERN.sub("", self.text)
+    spaces = self.SPACES_PATTERN.sub("", self.text)
     next_char = self._input.LA(1)
     next_next = self._input.LA(2)
     if self.opened > 0 or (next_next != Token.EOF and next_char in (10, 13, 35)):
