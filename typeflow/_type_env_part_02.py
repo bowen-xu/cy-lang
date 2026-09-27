@@ -18,6 +18,7 @@ class _TypeEnvPart02:
     """保留原值对象方法契约的内部实现。"""
 
     def escape_value(self, value: AbstractValue) -> TypeEnv:
+        """标记值及其关联对象逃逸，并清理确定字段事实。"""
         if not self.reachable or not (value.object_ids or value.contained_object_ids):
             return self
         escaped_ids = self.value_contained_object_ids(value)
@@ -60,13 +61,28 @@ class _TypeEnvPart02:
                 continue
             existing = maybe_field_facts.get(key)
             maybe_field_facts[key] = fact if existing is None else existing.join(fact)
-        return replace(self, bindings=bindings, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+        return replace(
+            self,
+            bindings=bindings,
+            field_facts=field_facts,
+            maybe_field_facts=maybe_field_facts,
+        )
 
     def value_local_ref_targets(self, value: AbstractValue) -> frozenset[str]:
-        return self._value_local_ref_targets(value, visited_objects=frozenset(), visited_values=frozenset())
+        """递归收集值及其字段中的 local-ref 目标。"""
+        return self._value_local_ref_targets(
+            value,
+            visited_objects=frozenset(),
+            visited_values=frozenset(),
+        )
 
     def value_contained_object_ids(self, value: AbstractValue) -> frozenset[str]:
-        return self._value_contained_object_ids(value, visited_objects=frozenset(), visited_values=frozenset())
+        """递归收集值及其字段包含的对象身份。"""
+        return self._value_contained_object_ids(
+            value,
+            visited_objects=frozenset(),
+            visited_values=frozenset(),
+        )
 
     def _value_local_ref_targets(
         self,
@@ -210,9 +226,11 @@ class _TypeEnvPart02:
         return frozenset(contained)
 
     def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
+        """返回值中由常量结构编码的静态子值。"""
         return tuple(_static_child_values(value))
 
     def mark_value_escaped(self, name: str) -> TypeEnv:
+        """按绑定名称标记值逃逸并传播 local-ref 事实。"""
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -236,7 +254,10 @@ class _TypeEnvPart02:
         )
         return replace(self, bindings=bindings)
 
-    def invalidate_value_fields(self, value: AbstractValue, *, preserve_possible: bool = False) -> TypeEnv:
+    def invalidate_value_fields(
+        self, value: AbstractValue, *, preserve_possible: bool = False
+    ) -> TypeEnv:
+        """使值关联字段失效，并按策略保留可能事实。"""
         if not self.reachable or not value.object_ids:
             return self
         invalidated_ids = value.object_ids

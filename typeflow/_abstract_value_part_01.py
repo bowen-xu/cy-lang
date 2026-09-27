@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
 
@@ -32,10 +32,17 @@ class _AbstractValuePart01:
 
     @classmethod
     def bottom(cls) -> AbstractValue:
+        """创建表示不可达值的 bottom abstract value。"""
         return cls(TypeSet.bottom(), certainty=TypeCertainty.UNKNOWN)
 
     @classmethod
-    def unknown(cls, *, origin: str | Origin | None = None, bound: TypeKey | str | None = None) -> AbstractValue:
+    def unknown(
+        cls,
+        *,
+        origin: str | Origin | None = None,
+        bound: TypeKey | str | None = None,
+    ) -> AbstractValue:
+        """创建带可选上界和来源说明的未知值。"""
         return cls(
             TypeSet.top(bound),
             storage_type="unknown",
@@ -53,14 +60,15 @@ class _AbstractValuePart01:
         contained_object_ids: Iterable[str] = (),
         ref_targets: Iterable[str] = (),
         borrow_targets: Iterable[str] = (),
-        lvalue_targets: Iterable[tuple[Any, ...]] = (),
+        lvalue_targets: Iterable[tuple[object, ...]] = (),
         local_ref_targets: Iterable[str] = (),
         param_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
         lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
-        const_value: Any = UNKNOWN_CONST,
+        const_value: object = UNKNOWN_CONST,
         origin: str | Origin | None = None,
     ) -> AbstractValue:
+        """根据类型键构造精确的 abstract value。"""
         type_key = parse_type(typ)
         return cls(
             TypeSet.of(type_key),
@@ -90,14 +98,19 @@ class _AbstractValuePart01:
         contained_object_ids: Iterable[str] = (),
         ref_targets: Iterable[str] = (),
         borrow_targets: Iterable[str] = (),
-        lvalue_targets: Iterable[tuple[Any, ...]] = (),
+        lvalue_targets: Iterable[tuple[object, ...]] = (),
         local_ref_targets: Iterable[str] = (),
         param_ref_targets: Iterable[str] = (),
         callable_ids: Iterable[str] = (),
         lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         origin: str | Origin | None = None,
     ) -> AbstractValue:
-        storage_type = _normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
+        """根据类型集合构造并保留 ownership/ref 元数据的值。"""
+        storage_type = (
+            _normalize_storage_type(storage_type)
+            if storage_type
+            else type_set.to_storage_type()
+        )
         current_type = type_set.singleton
         variant = _variant_fact_for_storage(storage_type, type_set)
         certainty = TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT
@@ -122,6 +135,7 @@ class _AbstractValuePart01:
         )
 
     def join(self, other: AbstractValue, *, max_members: int | None = None) -> AbstractValue:
+        """合并两个值的类型、所有权、引用和常量事实。"""
         if self.type_set.is_bottom:
             return other
         if other.type_set.is_bottom:
@@ -149,7 +163,11 @@ class _AbstractValuePart01:
                     other.lazy_iterator_effects,
                 ),
                 certainty=TypeCertainty.UNKNOWN,
-                origins=tuple(dict.fromkeys((*self.origins, *other.origins, *_origin_tuple(_join_origins(self, other))))),
+                origins=tuple(
+                    dict.fromkeys(
+                        (*self.origins, *other.origins, *_origin_tuple(_join_origins(self, other)))
+                    )
+                ),
             )
         storage_type = _join_storage_type(self.storage_type, other.storage_type, joined_set)
         variant = None
@@ -181,12 +199,23 @@ class _AbstractValuePart01:
             origins=tuple(dict.fromkeys((*self.origins, *other.origins))),
         )
 
-    def with_type_set(self, type_set: TypeSet, *, origin: str | Origin | None = None) -> AbstractValue:
+    def with_type_set(
+        self, type_set: TypeSet, *, origin: str | Origin | None = None
+    ) -> AbstractValue:
+        """以新类型集合复制当前值并更新相关派生事实。"""
         if type_set.is_bottom:
             return _domain.AbstractValue.bottom()
         storage_type = self.storage_type
         variant = _variant_fact_for_storage(storage_type, type_set)
-        certainty = TypeCertainty.UNKNOWN if type_set.is_top else (TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT)
+        certainty = (
+            TypeCertainty.UNKNOWN
+            if type_set.is_top
+            else (
+                TypeCertainty.EXACT
+                if type_set.is_singleton
+                else TypeCertainty.UNION_EXACT
+            )
+        )
         return _domain.AbstractValue(
             type_set=type_set,
             storage_type=storage_type,
@@ -199,7 +228,11 @@ class _AbstractValuePart01:
             local_ref_targets=self.local_ref_targets,
             param_ref_targets=self.param_ref_targets,
             callable_ids=self.callable_ids,
-            lazy_iterator_effects=self.lazy_iterator_effects if _type_set_may_be_iterator(type_set) else (),
+            lazy_iterator_effects=(
+                self.lazy_iterator_effects
+                if _type_set_may_be_iterator(type_set)
+                else ()
+            ),
             const_value=self.const_value if type_set == self.type_set else UNKNOWN_CONST,
             variant=variant,
             certainty=certainty,
