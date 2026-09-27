@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 2 个有界实现分片。"""
+"""TypeFlow 语句转移与异常边分析职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StatementTransferAnalysis"]
 
 from collections.abc import Iterable
 
@@ -27,8 +27,8 @@ from typeflow.types import (
 )
 
 
-class _EngineControlPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StatementTransferAnalysis:
+    """实现声明、返回和异常控制边的语句转移。"""
 
     def _transfer_exception_edge(self, edge: Edge, env: TypeEnv) -> TypeEnv:
         exception_value = edge.exception_value
@@ -198,9 +198,7 @@ class _EngineControlPart02:
             return TypeSet.bottom()
         if possible.is_top:
             return (
-                TypeSet.bottom()
-                if any(handler is None for handler in prior_handlers)
-                else possible
+                TypeSet.bottom() if any(handler is None for handler in prior_handlers) else possible
             )
         return TypeSet.from_iterable(
             raised_type

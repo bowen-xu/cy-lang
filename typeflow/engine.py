@@ -33,13 +33,6 @@ from typeflow._engine_builtins_part_16 import _EngineBuiltinsPart16
 from typeflow._engine_builtins_part_17 import _EngineBuiltinsPart17
 from typeflow._engine_builtins_part_18 import _EngineBuiltinsPart18
 from typeflow._engine_builtins_part_19 import _EngineBuiltinsPart19
-from typeflow._engine_control_part_01 import _EngineControlPart01
-from typeflow._engine_control_part_02 import _EngineControlPart02
-from typeflow._engine_control_part_03 import _EngineControlPart03
-from typeflow._engine_control_part_04 import _EngineControlPart04
-from typeflow._engine_control_part_05 import _EngineControlPart05
-from typeflow._engine_control_part_06 import _EngineControlPart06
-from typeflow._engine_control_part_07 import _EngineControlPart07
 from typeflow._engine_core_part_01 import _EngineCorePart01
 from typeflow._engine_core_part_02 import _EngineCorePart02
 from typeflow._engine_expression_part_01 import _EngineExpressionPart01
@@ -119,6 +112,13 @@ from typeflow._engine_values_part_12 import _EngineValuesPart12
 from typeflow._engine_values_part_13 import _EngineValuesPart13
 from typeflow._engine_values_part_14 import _EngineValuesPart14
 from typeflow._engine_values_part_15 import _EngineValuesPart15
+from typeflow.engine_control_flow import ControlFlowAnalysis
+from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
+from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
+from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
+from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
+from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
+from typeflow.engine_statement_transfer import StatementTransferAnalysis
 
 __all__: list[str] = ["TypeFlowEngine", "TypeFlowError", "TypeFlowResult"]
 
@@ -157,13 +157,13 @@ class TypeFlowEngine(
     _EngineBuiltinsPart17,
     _EngineBuiltinsPart18,
     _EngineBuiltinsPart19,
-    _EngineControlPart01,
-    _EngineControlPart02,
-    _EngineControlPart03,
-    _EngineControlPart04,
-    _EngineControlPart05,
-    _EngineControlPart06,
-    _EngineControlPart07,
+    ControlFlowAnalysis,
+    StatementTransferAnalysis,
+    ExpectedExpressionAnalysis,
+    ExpectedIndexCallAnalysis,
+    ExpectedMethodCallAnalysis,
+    ExpectedPredicateAnalysis,
+    ExpectedPatternAnalysis,
     _EngineExpressionPart01,
     _EngineExpressionPart02,
     _EngineExpressionPart03,

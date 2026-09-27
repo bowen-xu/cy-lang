@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 7 个有界实现分片。"""
+"""TypeFlow 模式 subject 的期望类型推导职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpectedPatternAnalysis"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -22,14 +22,20 @@ from typeflow.types import (
 )
 
 
-class _EngineControlPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpectedPatternAnalysis:
+    """推导 pattern、容器与解引用 subject 的期望类型。"""
 
-    def _match_pattern_subject_expected_annotation(self, pattern: MatchPattern, env: TypeEnv) -> str | None:
+    def _match_pattern_subject_expected_annotation(
+        self, pattern: MatchPattern, env: TypeEnv
+    ) -> str | None:
         if pattern.kind == "wildcard":
             return "unknown"
         if pattern.kind == "type":
-            return self._resolve_annotation(pattern.type_name) if pattern.type_name is not None else None
+            return (
+                self._resolve_annotation(pattern.type_name)
+                if pattern.type_name is not None
+                else None
+            )
         if pattern.kind == "literal":
             if pattern.literal is None:
                 return None
@@ -53,12 +59,16 @@ class _EngineControlPart07:
             return None
         return None if target.is_top or target.is_bottom else target.to_storage_type()
 
-    def _isinstance_subject_expected_annotation_from_expr(self, type_expr: Expr, env: TypeEnv) -> str | None:
+    def _isinstance_subject_expected_annotation_from_expr(
+        self, type_expr: Expr, env: TypeEnv
+    ) -> str | None:
         type_value = self._static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
             return None
         try:
-            target = self._type_object_target_type_set(type_value, "isinstance", allow_container=True)
+            target = self._type_object_target_type_set(
+                type_value, "isinstance", allow_container=True
+            )
         except TypeFlowError:
             return None
         if target is None or target.is_top or target.is_bottom:
@@ -66,21 +76,28 @@ class _EngineControlPart07:
         target = self._expand_target_type_set(target)
         return None if target.is_top or target.is_bottom else target.to_storage_type()
 
-    def _issubclass_subject_expected_annotation_from_expr(self, type_expr: Expr, env: TypeEnv) -> str | None:
+    def _issubclass_subject_expected_annotation_from_expr(
+        self, type_expr: Expr, env: TypeEnv
+    ) -> str | None:
         type_value = self._static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
             return None
         try:
-            target = self._type_object_target_type_set(type_value, "issubclass", allow_container=True)
+            target = self._type_object_target_type_set(
+                type_value, "issubclass", allow_container=True
+            )
         except TypeFlowError:
             return None
         if target is None or target.is_top or target.is_bottom:
             return None
         type_objects = TypeSet.from_iterable(
-            TypeKey(TypeKind.TYPE_OBJECT, args=(member,))
-            for member in target.members
+            TypeKey(TypeKind.TYPE_OBJECT, args=(member,)) for member in target.members
         )
-        return None if type_objects.is_top or type_objects.is_bottom else type_objects.to_storage_type()
+        return (
+            None
+            if type_objects.is_top or type_objects.is_bottom
+            else type_objects.to_storage_type()
+        )
 
     def _type_is_subject_expected_annotation(self, expr: TypeIs) -> str | None:
         try:
@@ -89,7 +106,9 @@ class _EngineControlPart07:
             return None
         return None if target.is_top or target.is_bottom else target.to_storage_type()
 
-    def _expected_tuple_element_annotations(self, expected: str, arity: int) -> tuple[str, ...] | None:
+    def _expected_tuple_element_annotations(
+        self, expected: str, arity: int
+    ) -> tuple[str, ...] | None:
         try:
             expected_type = parse_type(expected)
         except ValueError:
@@ -108,7 +127,9 @@ class _EngineControlPart07:
         if len(tuple_candidates) != len(candidates):
             return None
         return tuple(
-            TypeSet.from_iterable(candidate.args[index] for candidate in tuple_candidates).to_storage_type()
+            TypeSet.from_iterable(
+                candidate.args[index] for candidate in tuple_candidates
+            ).to_storage_type()
             for index in range(arity)
         )
 
@@ -154,8 +175,12 @@ class _EngineControlPart07:
         ]
         if len(dict_candidates) != len(candidates):
             return None
-        key_type = TypeSet.from_iterable(candidate.args[0] for candidate in dict_candidates).to_storage_type()
-        value_type = TypeSet.from_iterable(candidate.args[1] for candidate in dict_candidates).to_storage_type()
+        key_type = TypeSet.from_iterable(
+            candidate.args[0] for candidate in dict_candidates
+        ).to_storage_type()
+        value_type = TypeSet.from_iterable(
+            candidate.args[1] for candidate in dict_candidates
+        ).to_storage_type()
         return key_type, value_type
 
     def _deref_ref_expected_annotation(self, expected: str) -> str:

@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 6 个有界实现分片。"""
+"""TypeFlow 谓词与比较表达式的期望类型推导职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpectedPredicateAnalysis"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -30,8 +30,8 @@ from typeflow.types import (
 )
 
 
-class _EngineControlPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpectedPredicateAnalysis:
+    """推导谓词、比较和模式匹配的期望类型。"""
 
     def _pop_receiver_expected_annotation(
         self,
@@ -58,8 +58,14 @@ class _EngineControlPart06:
             return str(TypeKey(TypeKind.LIST, args=(expected_type,)))
         if any(name not in {"key", "default"} for name in keyword_names):
             return None
-        if len(projected_args) == 2 or keyword_names or (len(projected_args) == 1 and "default" in keyword_names):
-            key_expected = self._pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
+        if (
+            len(projected_args) == 2
+            or keyword_names
+            or (len(projected_args) == 1 and "default" in keyword_names)
+        ):
+            key_expected = self._pop_dict_key_expected_annotation(
+                projected_args, projected_kwargs, env
+            )
             if key_expected is None:
                 return None
             return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
@@ -100,7 +106,9 @@ class _EngineControlPart06:
             return None
         if len(projected_args) > 2 or any(name not in {"key", "default"} for name in keyword_names):
             return None
-        supplied_default = len(projected_args) >= 2 or any(name == "default" for name in keyword_names)
+        supplied_default = len(projected_args) >= 2 or any(
+            name == "default" for name in keyword_names
+        )
         if not supplied_default:
             return None
         key_expected = self._pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
@@ -108,7 +116,9 @@ class _EngineControlPart06:
             return None
         return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
 
-    def _str_method_receiver_expected_annotation(self, method_name: str, expected: str) -> str | None:
+    def _str_method_receiver_expected_annotation(
+        self, method_name: str, expected: str
+    ) -> str | None:
         if method_name in {
             "startswith",
             "endswith",
@@ -144,7 +154,14 @@ class _EngineControlPart06:
             return "str" if elements == ("str", "str", "str") else None
         if method_name == "byte_at":
             return "str" if self._expected_accepts_type(expected, "uint8") else None
-        if method_name in {"find", "rfind", "rindex", "codepoint_at", "codepoint_len", "grapheme_len"}:
+        if method_name in {
+            "find",
+            "rfind",
+            "rindex",
+            "codepoint_at",
+            "codepoint_len",
+            "grapheme_len",
+        }:
             return "str" if self._expected_accepts_type(expected, "int64") else None
         return None
 
@@ -168,15 +185,23 @@ class _EngineControlPart06:
         left_expected: str | None = None
         right_static = self._static_expected_binding_value_for_expr(expr.right, env)
         if right_static is not None:
-            left_expected = self._binop_operand_expected_annotation(expr.op, expected, right_static, known_side="right")
+            left_expected = self._binop_operand_expected_annotation(
+                expr.op, expected, right_static, known_side="right"
+            )
         if left_expected is not None:
-            left, current = self._infer_expr_for_statement_with_expected(expr.left, env, left_expected)
+            left, current = self._infer_expr_for_statement_with_expected(
+                expr.left, env, left_expected
+            )
         else:
             left, current = self._infer_expr_for_statement(expr.left, env)
         left = self._read_cref_value(left, current)
-        right_expected = self._binop_operand_expected_annotation(expr.op, expected, left, known_side="left")
+        right_expected = self._binop_operand_expected_annotation(
+            expr.op, expected, left, known_side="left"
+        )
         if right_expected is not None:
-            right, current = self._infer_expr_for_statement_with_expected(expr.right, current, right_expected)
+            right, current = self._infer_expr_for_statement_with_expected(
+                expr.right, current, right_expected
+            )
         else:
             right, current = self._infer_expr_for_statement(expr.right, current)
         right = self._read_cref_value(right, current)
@@ -205,7 +230,9 @@ class _EngineControlPart06:
         subject_expected = self._literal_pattern_subject_expected_annotation(expr.literal, env)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(expr.subject, env, subject_expected)
+        subject, current = self._infer_expr_for_statement_with_expected(
+            expr.subject, env, subject_expected
+        )
         literal, current = self._infer_expr_for_statement(expr.literal, current)
         return self._literal_pattern_match_value(subject, literal), current
 
@@ -220,7 +247,9 @@ class _EngineControlPart06:
         subject_expected = self._isinstance_subject_expected_annotation(expr)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+        subject, current = self._infer_expr_for_statement_with_expected(
+            expr.expr, env, subject_expected
+        )
         return self._infer_isinstance_expr(expr, subject, current), current
 
     def _infer_type_is_for_statement_with_expected(
@@ -234,7 +263,9 @@ class _EngineControlPart06:
         subject_expected = self._type_is_subject_expected_annotation(expr)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+        subject, current = self._infer_expr_for_statement_with_expected(
+            expr.expr, env, subject_expected
+        )
         return self._infer_type_is_expr(expr, subject, current), current
 
     def _infer_typeof_comparison_for_statement_with_expected(
@@ -264,7 +295,9 @@ class _EngineControlPart06:
         subject_expected = self._typeof_comparison_subject_expected_annotation(target_expr, env)
         if subject_expected is None:
             return None
-        subject_value, current = self._infer_expr_for_statement_with_expected(subject, env, subject_expected)
+        subject_value, current = self._infer_expr_for_statement_with_expected(
+            subject, env, subject_expected
+        )
         type_value = self._type_of_value(subject_value, current)
         other_value, current = self._infer_expr_for_statement(target_expr, current)
         left, right = (other_value, type_value) if reverse else (type_value, other_value)
@@ -293,12 +326,16 @@ class _EngineControlPart06:
             return expr.args[0]
         return None
 
-    def _typeof_comparison_subject_expected_annotation(self, type_expr: Expr, env: TypeEnv) -> str | None:
+    def _typeof_comparison_subject_expected_annotation(
+        self, type_expr: Expr, env: TypeEnv
+    ) -> str | None:
         type_value = self._static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
             return None
         try:
-            target = self._type_object_target_type_set(type_value, "type comparison", allow_container=True)
+            target = self._type_object_target_type_set(
+                type_value, "type comparison", allow_container=True
+            )
         except TypeFlowError:
             return None
         if target is None or target.is_top or target.is_bottom:
@@ -316,7 +353,9 @@ class _EngineControlPart06:
         subject_expected = self._tuple_pattern_subject_expected_annotation(expr.elements, env)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(expr.subject, env, subject_expected)
+        subject, current = self._infer_expr_for_statement_with_expected(
+            expr.subject, env, subject_expected
+        )
         current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
         return self._tuple_pattern_match_value(subject, expr.elements), current
 
@@ -331,9 +370,13 @@ class _EngineControlPart06:
         subject_expected = self._class_pattern_subject_expected_annotation(expr.pattern)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(expr.subject, env, subject_expected)
+        subject, current = self._infer_expr_for_statement_with_expected(
+            expr.subject, env, subject_expected
+        )
         current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
-        return self._class_pattern_match_value(expr.subject, subject, expr.pattern, current), current
+        return self._class_pattern_match_value(
+            expr.subject, subject, expr.pattern, current
+        ), current
 
     def _expected_accepts_bool(self, expected: str) -> bool:
         try:
@@ -347,7 +390,9 @@ class _EngineControlPart06:
         except (TypeFlowError, ValueError):
             return False
 
-    def _literal_pattern_subject_expected_annotation(self, literal_expr: Expr, env: TypeEnv) -> str | None:
+    def _literal_pattern_subject_expected_annotation(
+        self, literal_expr: Expr, env: TypeEnv
+    ) -> str | None:
         literal = self._static_expected_binding_value_for_expr(literal_expr, env)
         if literal is None or literal.type_set.is_top or literal.type_set.is_bottom:
             return None

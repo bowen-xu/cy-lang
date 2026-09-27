@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 1 个有界实现分片。"""
+"""TypeFlow 控制流图求解职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ControlFlowAnalysis"]
 
 from collections import deque
 
@@ -48,8 +48,8 @@ from typeflow.model import (
 )
 
 
-class _EngineControlPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ControlFlowAnalysis:
+    """实现语句块、CFG 边和迭代控制流分析。"""
 
     def _analyze_block(self, statements: list[Stmt], env: TypeEnv) -> BlockResult:
         current = env
@@ -71,7 +71,9 @@ class _EngineControlPart01:
                     value,
                     max_members=self.max_variant_members,
                 )
-                return_site_envs[id(stmt)] = return_site_envs.get(id(stmt), TypeEnv.unreachable()).join(
+                return_site_envs[id(stmt)] = return_site_envs.get(
+                    id(stmt), TypeEnv.unreachable()
+                ).join(
                     current,
                     max_members=self.max_variant_members,
                 )
@@ -81,7 +83,9 @@ class _EngineControlPart01:
             stmt_result = self._transfer_stmt(stmt, current)
             current = stmt_result.env
             returns = returns.join(stmt_result.returns, max_members=self.max_variant_members)
-            effect_env = effect_env.join(stmt_result.effect_env, max_members=self.max_variant_members)
+            effect_env = effect_env.join(
+                stmt_result.effect_env, max_members=self.max_variant_members
+            )
             return_sites = join_return_site_values(
                 return_sites,
                 stmt_result.return_sites,
@@ -207,7 +211,11 @@ class _EngineControlPart01:
                 if not env.reachable:
                     break
 
-            if env.reachable and block.raise_value is not None and not self._is_stop_iteration_expr(block.raise_value):
+            if (
+                env.reachable
+                and block.raise_value is not None
+                and not self._is_stop_iteration_expr(block.raise_value)
+            ):
                 env = self._infer_raise_value_for_statement(block.raise_value, env)
 
             if block.returns:
@@ -225,16 +233,24 @@ class _EngineControlPart01:
                         site_key,
                         AbstractValue.bottom(),
                     ).join(value, max_members=self.max_variant_members)
-                    return_site_envs[site_key] = return_site_envs.get(site_key, TypeEnv.unreachable()).join(
+                    return_site_envs[site_key] = return_site_envs.get(
+                        site_key, TypeEnv.unreachable()
+                    ).join(
                         env,
                         max_members=self.max_variant_members,
                     )
-                effect_envs[block_id] = effect_envs[block_id].join(env, max_members=self.max_variant_members)
+                effect_envs[block_id] = effect_envs[block_id].join(
+                    env, max_members=self.max_variant_members
+                )
                 out_new = TypeEnv.unreachable()
             elif block.raises:
-                if block.raise_value is not None and self._is_stop_iteration_expr(block.raise_value):
+                if block.raise_value is not None and self._is_stop_iteration_expr(
+                    block.raise_value
+                ):
                     self._record_stop_iteration_raise()
-                effect_envs[block_id] = effect_envs[block_id].join(env, max_members=self.max_variant_members)
+                effect_envs[block_id] = effect_envs[block_id].join(
+                    env, max_members=self.max_variant_members
+                )
                 out_new = TypeEnv.unreachable()
             else:
                 out_new = env
@@ -276,10 +292,13 @@ class _EngineControlPart01:
     def _transfer_edge(self, edge: object, env: TypeEnv) -> TypeEnv:
         stop_iteration_expr = getattr(edge, "stop_iteration_expr", None)
         stop_iteration_condition = getattr(edge, "stop_iteration_condition", False)
-        if stop_iteration_expr is not None and not self._stop_iteration_edge_may_raise_stop_iteration(
-            stop_iteration_expr,
-            env,
-            condition=stop_iteration_condition,
+        if (
+            stop_iteration_expr is not None
+            and not self._stop_iteration_edge_may_raise_stop_iteration(
+                stop_iteration_expr,
+                env,
+                condition=stop_iteration_condition,
+            )
         ):
             return TypeEnv.unreachable()
         if stop_iteration_expr is not None:
@@ -315,21 +334,35 @@ class _EngineControlPart01:
                 if truthy is True:
                     if cursor_nonempty is False:
                         return TypeEnv.unreachable()
-                    return self._apply_for_iteration_repeat_success_effects(condition.iterable, iterable_value, effect_env)
-                if cursor_nonempty is True and not self._for_iteration_may_stop(iterable_value, effect_env):
+                    return self._apply_for_iteration_repeat_success_effects(
+                        condition.iterable, iterable_value, effect_env
+                    )
+                if cursor_nonempty is True and not self._for_iteration_may_stop(
+                    iterable_value, effect_env
+                ):
                     return TypeEnv.unreachable()
-                return self._apply_for_iteration_repeat_stop_effects(condition.iterable, iterable_value, effect_env)
+                return self._apply_for_iteration_repeat_stop_effects(
+                    condition.iterable, iterable_value, effect_env
+                )
             if nonempty is True:
                 if truthy is True:
-                    return self._apply_for_iteration_success_effects(condition.iterable, iterable_value, effect_env)
+                    return self._apply_for_iteration_success_effects(
+                        condition.iterable, iterable_value, effect_env
+                    )
                 if self._for_iteration_may_stop(iterable_value, effect_env):
-                    return self._apply_for_iteration_stop_effects(condition.iterable, iterable_value, effect_env)
+                    return self._apply_for_iteration_stop_effects(
+                        condition.iterable, iterable_value, effect_env
+                    )
                 return TypeEnv.unreachable()
             if nonempty is False:
                 return TypeEnv.unreachable() if truthy is True else effect_env
             if truthy is True:
-                return self._apply_for_iteration_success_effects(condition.iterable, iterable_value, effect_env)
-            return self._apply_for_iteration_stop_effects(condition.iterable, iterable_value, effect_env)
+                return self._apply_for_iteration_success_effects(
+                    condition.iterable, iterable_value, effect_env
+                )
+            return self._apply_for_iteration_stop_effects(
+                condition.iterable, iterable_value, effect_env
+            )
             return effect_env
         true_env, false_env = self._refine_condition_for_statement(condition, env)
         return true_env if truthy is True else false_env
@@ -340,27 +373,41 @@ class _EngineControlPart01:
         iterator = self._explicit_iterator_protocol_value(iterable_value)
         return iterator is not None and self._iterator_next_may_raise_stop_iteration(iterator, env)
 
-    def _apply_for_iteration_repeat_success_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _apply_for_iteration_repeat_success_effects(
+        self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
-                self._apply_lazy_iterator_current_success_effects(iterable_expr, iterable_value, current)
+                self._apply_lazy_iterator_current_success_effects(
+                    iterable_expr, iterable_value, current
+                )
                 if self._can_assign_static_iterator_expr(iterable_expr)
-                else self._apply_lazy_iterator_remaining_success_effects(iterable_expr, iterable_value, current)
+                else self._apply_lazy_iterator_remaining_success_effects(
+                    iterable_expr, iterable_value, current
+                )
             )
         return current
 
-    def _apply_for_iteration_repeat_stop_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _apply_for_iteration_repeat_stop_effects(
+        self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
-                self._apply_lazy_iterator_current_stop_effects(iterable_expr, iterable_value, current)
+                self._apply_lazy_iterator_current_stop_effects(
+                    iterable_expr, iterable_value, current
+                )
                 if self._can_assign_static_iterator_expr(iterable_expr)
-                else self._apply_lazy_iterator_after_first_stop_effects(iterable_expr, iterable_value, current)
+                else self._apply_lazy_iterator_after_first_stop_effects(
+                    iterable_expr, iterable_value, current
+                )
             )
         return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, current)
 
-    def _apply_for_iteration_success_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _apply_for_iteration_success_effects(
+        self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         current = env
         if iterable_value.lazy_iterator_effects:
             current = self._apply_lazy_iterator_next_effects(iterable_expr, iterable_value, current)
@@ -370,7 +417,9 @@ class _EngineControlPart01:
             return current
         return self._apply_iterator_next_effects(iterable_expr, iterator, current)
 
-    def _apply_for_iteration_stop_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _apply_for_iteration_stop_effects(
+        self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         if iterable_value.lazy_iterator_effects:
             if not self._lazy_iterator_next_may_raise_stop_iteration(iterable_value, env):
                 return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, env)
@@ -388,4 +437,6 @@ class _EngineControlPart01:
             return env
         if not self._iterator_next_may_raise_stop_iteration(iterator, env):
             return env
-        return self._apply_iterator_next_effects(iterable_expr, iterator, env, stop_iteration_only=True)
+        return self._apply_iterator_next_effects(
+            iterable_expr, iterator, env, stop_iteration_only=True
+        )

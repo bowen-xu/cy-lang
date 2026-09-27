@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 5 个有界实现分片。"""
+"""TypeFlow 方法调用的期望类型推导职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpectedMethodCallAnalysis"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -22,8 +22,8 @@ from typeflow.types import (
 )
 
 
-class _EngineControlPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpectedMethodCallAnalysis:
+    """推导方法 receiver 与参数的期望类型。"""
 
     def _infer_method_call_for_statement_with_expected(
         self,
@@ -32,9 +32,13 @@ class _EngineControlPart05:
         expected_return: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         current = env
-        receiver_expected = self._method_call_receiver_expected_annotation(expr, current, expected_return)
+        receiver_expected = self._method_call_receiver_expected_annotation(
+            expr, current, expected_return
+        )
         if receiver_expected is not None:
-            receiver, current = self._infer_expr_for_statement_with_expected(expr.receiver, current, receiver_expected)
+            receiver, current = self._infer_expr_for_statement_with_expected(
+                expr.receiver, current, receiver_expected
+            )
         else:
             receiver, current = self._infer_expr_for_statement(expr.receiver, current)
         call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
@@ -88,7 +92,9 @@ class _EngineControlPart05:
             call_site=f"method:{id(expr)}",
         )
 
-    def _method_call_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+    def _method_call_receiver_expected_annotation(
+        self, expr: MethodCall, env: TypeEnv, expected: str
+    ) -> str | None:
         builtin_expected = self._builtin_method_receiver_expected_annotation(expr, env, expected)
         if builtin_expected is not None:
             return builtin_expected
@@ -139,7 +145,9 @@ class _EngineControlPart05:
         if len(storage_bindings) != len(class_def.type_params):
             return None
         try:
-            self._check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+            self._check_class_type_arg_bounds(
+                class_def, storage_bindings, len(class_def.type_params)
+            )
         except TypeFlowError:
             return None
         return self._closed_class_value_name(
@@ -148,7 +156,9 @@ class _EngineControlPart05:
             storage_bindings,
         )
 
-    def _builtin_method_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+    def _builtin_method_receiver_expected_annotation(
+        self, expr: MethodCall, env: TypeEnv, expected: str
+    ) -> str | None:
         projected_args = self._projected_positional_arg_exprs(expr.args)
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
@@ -170,16 +180,28 @@ class _EngineControlPart05:
                 return None
             return self._container_copy_receiver_expected_annotation(expected)
         if expr.method_name == "pop":
-            return self._pop_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+            return self._pop_receiver_expected_annotation(
+                expected, projected_args, projected_kwargs, env
+            )
         if expr.method_name in {"get", "setdefault"}:
-            return self._dict_value_method_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+            return self._dict_value_method_receiver_expected_annotation(
+                expected, projected_args, projected_kwargs, env
+            )
         str_expected = self._str_method_receiver_expected_annotation(expr.method_name, expected)
         if str_expected is not None:
             return str_expected
         if expr.method_name in {"issubset", "issuperset", "isdisjoint"}:
-            return self._set_relation_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
-        if expr.method_name in {"intersection_update", "difference_update", "symmetric_difference_update"}:
-            return self._set_inplace_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+            return self._set_relation_receiver_expected_annotation(
+                expected, projected_args, projected_kwargs, env
+            )
+        if expr.method_name in {
+            "intersection_update",
+            "difference_update",
+            "symmetric_difference_update",
+        }:
+            return self._set_inplace_receiver_expected_annotation(
+                expected, projected_args, projected_kwargs, env
+            )
         if expr.method_name in {"union", "intersection", "difference", "symmetric_difference"}:
             return self._set_result_receiver_expected_annotation(expected)
         return None
@@ -190,7 +212,9 @@ class _EngineControlPart05:
             for method in self._lookup_methods(class_def, method_name):
                 if method.return_annotation is None:
                     return True
-                if method.type_params or self._annotation_contains_generic(method.return_annotation, type_params):
+                if method.type_params or self._annotation_contains_generic(
+                    method.return_annotation, type_params
+                ):
                     return True
                 previous_module = self.current_module
                 if method.module is not None:
@@ -204,7 +228,9 @@ class _EngineControlPart05:
                     self.current_module = previous_module
         return False
 
-    def _dict_view_receiver_expected_annotation(self, method_name: str, expected: str) -> str | None:
+    def _dict_view_receiver_expected_annotation(
+        self, method_name: str, expected: str
+    ) -> str | None:
         try:
             expected_type = parse_type(expected)
         except ValueError:
@@ -312,7 +338,11 @@ class _EngineControlPart05:
                 return None
             try:
                 element_types = element_types.join(
-                    TypeSet.from_iterable(type_members_from_storage_type(self._iter_element_storage_type(source_value))),
+                    TypeSet.from_iterable(
+                        type_members_from_storage_type(
+                            self._iter_element_storage_type(source_value)
+                        )
+                    ),
                     max_members=self.max_variant_members,
                 )
             except (TypeFlowError, ValueError):

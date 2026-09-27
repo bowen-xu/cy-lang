@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 3 个有界实现分片。"""
+"""TypeFlow 期望类型驱动的表达式推导职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpectedExpressionAnalysis"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -47,8 +47,8 @@ from typeflow.types import (
 )
 
 
-class _EngineControlPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpectedExpressionAnalysis:
+    """依据语句上下文的期望类型推导表达式。"""
 
     def _infer_expr_for_statement_with_expected(
         self,
@@ -59,30 +59,42 @@ class _EngineControlPart03:
         if isinstance(expr, LambdaExpr):
             return self._infer_lambda(expr, env, self._expected_callable_type(expected)), env
         if isinstance(expr, LocalFunctionExpr):
-            return self._infer_local_function(expr, env, self._expected_callable_type(expected)), env
+            return self._infer_local_function(
+                expr, env, self._expected_callable_type(expected)
+            ), env
         if isinstance(expr, Invoke):
             return self._infer_invoke_for_statement(expr, env, expected_return=expected)
         if isinstance(expr, NewObject):
             expected_expr = self._new_object_expr_with_expected_class(expr, expected)
             if expected_expr is not None:
-                return self._infer_new_object_for_statement(expected_expr, env, allocation_site_key=expr)
-        if isinstance(expr, RefOf) and not isinstance(expr.target, (Name, FieldAccess, IndexAccess)):
+                return self._infer_new_object_for_statement(
+                    expected_expr, env, allocation_site_key=expr
+                )
+        if isinstance(expr, RefOf) and not isinstance(
+            expr.target, (Name, FieldAccess, IndexAccess)
+        ):
             target_expected = (
                 self._resolve_annotation(expr.target_type)
                 if expr.target_type is not None
                 else self._ref_of_target_expected_annotation(expected, expr.kind)
             )
             if target_expected is not None:
-                value, current = self._infer_expr_for_statement_with_expected(expr.target, env, target_expected)
+                value, current = self._infer_expr_for_statement_with_expected(
+                    expr.target, env, target_expected
+                )
                 return self._infer_rvalue_ref_of_with_value(expr, value), current
         if isinstance(expr, Deref):
             ref_expected = self._deref_ref_expected_annotation(expected)
-            ref_value, current = self._infer_expr_for_statement_with_expected(expr.ref, env, ref_expected)
+            ref_value, current = self._infer_expr_for_statement_with_expected(
+                expr.ref, env, ref_expected
+            )
             return self._deref_value(ref_value, current), current
         if isinstance(expr, TypeOf):
             subject_expected = self._typeof_subject_expected_annotation(expected)
             if subject_expected is not None:
-                value, current = self._infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+                value, current = self._infer_expr_for_statement_with_expected(
+                    expr.expr, env, subject_expected
+                )
                 return self._type_of_value(value, current), current
         if (
             isinstance(expr, Call)
@@ -93,7 +105,9 @@ class _EngineControlPart03:
         ):
             subject_expected = self._typeof_subject_expected_annotation(expected)
             if subject_expected is not None:
-                value, current = self._infer_expr_for_statement_with_expected(expr.args[0], env, subject_expected)
+                value, current = self._infer_expr_for_statement_with_expected(
+                    expr.args[0], env, subject_expected
+                )
                 return self._type_of_value(value, current), current
         if isinstance(expr, Call):
             value = self._infer_call_for_statement_with_expected(expr, env, expected)
@@ -110,7 +124,9 @@ class _EngineControlPart03:
         if isinstance(expr, UnaryOp):
             operand_expected = self._unary_operand_expected_annotation(expr.op, expected)
             if operand_expected is not None:
-                operand, current = self._infer_expr_for_statement_with_expected(expr.operand, env, operand_expected)
+                operand, current = self._infer_expr_for_statement_with_expected(
+                    expr.operand, env, operand_expected
+                )
                 operand = self._read_cref_value(operand, current)
                 value = self._infer_unaryop(expr.op, operand)
                 current = self._apply_unaryop_effects(
@@ -131,12 +147,16 @@ class _EngineControlPart03:
         if isinstance(expr, VariantCons):
             value_expected = self._variant_cons_value_expected_annotation(expr)
             if value_expected is not None:
-                value, current = self._infer_expr_for_statement_with_expected(expr.value, env, value_expected)
+                value, current = self._infer_expr_for_statement_with_expected(
+                    expr.value, env, value_expected
+                )
                 return self._infer_variant_cons(expr, value), current
         if isinstance(expr, UnsafeCast):
             target = self._resolve_annotation(expr.target_type)
             if target is not None:
-                value, current = self._infer_expr_for_statement_with_expected(expr.value, env, target)
+                value, current = self._infer_expr_for_statement_with_expected(
+                    expr.value, env, target
+                )
                 return self._infer_unsafe_cast(expr, value), current
         if isinstance(expr, IsInstance):
             value = self._infer_isinstance_for_statement_with_expected(expr, env, expected)
@@ -147,7 +167,9 @@ class _EngineControlPart03:
             if value is not None:
                 return value
         if isinstance(expr, LiteralPatternMatch):
-            value = self._infer_literal_pattern_match_for_statement_with_expected(expr, env, expected)
+            value = self._infer_literal_pattern_match_for_statement_with_expected(
+                expr, env, expected
+            )
             if value is not None:
                 return value
         if isinstance(expr, TuplePatternMatch):
@@ -165,11 +187,15 @@ class _EngineControlPart03:
             if value is not None:
                 return value
         if isinstance(expr, TupleLiteral):
-            element_expected = self._expected_tuple_element_annotations(expected, len(expr.elements))
+            element_expected = self._expected_tuple_element_annotations(
+                expected, len(expr.elements)
+            )
             if element_expected is not None:
                 current = env
                 element_values: list[AbstractValue] = []
-                for element, element_annotation in zip(expr.elements, element_expected, strict=True):
+                for element, element_annotation in zip(
+                    expr.elements, element_expected, strict=True
+                ):
                     element_value, current = self._infer_expr_for_statement_with_expected(
                         element,
                         current,
@@ -194,7 +220,9 @@ class _EngineControlPart03:
                     element_values.append(element_value)
                 return self._list_literal_from_values(expr, element_values, env=current), current
         if isinstance(expr, ArrayLiteral):
-            element_expected = self._expected_container_element_annotation(expected, {TypeKind.ARRAY})
+            element_expected = self._expected_container_element_annotation(
+                expected, {TypeKind.ARRAY}
+            )
             if element_expected is not None:
                 current = env
                 element_values: list[AbstractValue] = []
@@ -205,7 +233,9 @@ class _EngineControlPart03:
                         element_expected,
                     )
                     element_values.append(element_value)
-                return self._array_literal_from_values(expr, tuple(element_values), env=current), current
+                return self._array_literal_from_values(
+                    expr, tuple(element_values), env=current
+                ), current
         if isinstance(expr, SetLiteral):
             element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
             if element_expected is not None:
@@ -258,9 +288,15 @@ class _EngineControlPart03:
     ) -> tuple[AbstractValue, TypeEnv]:
         condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
         self._check_bool_like(condition_value, "conditional expression")
-        true_env, false_env = self._refine_condition_after_statement(expr.condition, condition_value, condition_env)
-        true_value, true_out = self._infer_expr_for_statement_with_expected(expr.true_expr, true_env, expected)
-        false_value, false_out = self._infer_expr_for_statement_with_expected(expr.false_expr, false_env, expected)
+        true_env, false_env = self._refine_condition_after_statement(
+            expr.condition, condition_value, condition_env
+        )
+        true_value, true_out = self._infer_expr_for_statement_with_expected(
+            expr.true_expr, true_env, expected
+        )
+        false_value, false_out = self._infer_expr_for_statement_with_expected(
+            expr.false_expr, false_env, expected
+        )
         value = true_value.join(false_value, max_members=self.max_variant_members)
         out = true_out.join(false_out, max_members=self.max_variant_members)
         return value, out
@@ -274,7 +310,9 @@ class _EngineControlPart03:
         receiver_expected = self._field_access_receiver_expected_annotation(expr, env, expected)
         if receiver_expected is None:
             return None
-        receiver, current = self._infer_expr_for_statement_with_expected(expr.receiver, env, receiver_expected)
+        receiver, current = self._infer_expr_for_statement_with_expected(
+            expr.receiver, env, receiver_expected
+        )
         value = self._field_access_with_value(expr, receiver, current)
         return value, current
 
@@ -326,7 +364,9 @@ class _EngineControlPart03:
         if len(storage_bindings) != len(class_def.type_params):
             return None
         try:
-            self._check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+            self._check_class_type_arg_bounds(
+                class_def, storage_bindings, len(class_def.type_params)
+            )
         except TypeFlowError:
             return None
         return self._closed_class_value_name(
@@ -335,7 +375,9 @@ class _EngineControlPart03:
             storage_bindings,
         )
 
-    def _constructor_receiver_candidate_class_name(self, receiver: Expr, env: TypeEnv) -> str | None:
+    def _constructor_receiver_candidate_class_name(
+        self, receiver: Expr, env: TypeEnv
+    ) -> str | None:
         if isinstance(receiver, NewObject):
             return self._resolve_import_alias_name(receiver.class_name)
         if isinstance(receiver, Call):

@@ -1,8 +1,8 @@
-"""EngineControl 职责的第 4 个有界实现分片。"""
+"""TypeFlow index、构造和调用的期望类型推导职责。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ExpectedIndexCallAnalysis"]
 
 from dataclasses import replace
 
@@ -29,8 +29,8 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineControlPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ExpectedIndexCallAnalysis:
+    """推导静态 index、slice、构造器和普通调用的期望类型。"""
 
     def _infer_static_index_access_for_statement_with_expected(
         self,
@@ -42,7 +42,9 @@ class _EngineControlPart04:
         if value is not None:
             return value
         if isinstance(expr.receiver, DictLiteral):
-            return self._infer_static_dict_index_access_for_statement_with_expected(expr, env, expected)
+            return self._infer_static_dict_index_access_for_statement_with_expected(
+                expr, env, expected
+            )
         position = self._static_int_index_position(expr.index, env)
         if position is None:
             return None
@@ -56,7 +58,9 @@ class _EngineControlPart04:
         element_values: list[AbstractValue] = []
         for index, element in enumerate(elements):
             if index == normalized:
-                element_value, current = self._infer_expr_for_statement_with_expected(element, current, expected)
+                element_value, current = self._infer_expr_for_statement_with_expected(
+                    element, current, expected
+                )
             else:
                 element_value, current = self._infer_expr_for_statement(element, current)
             element_values.append(element_value)
@@ -97,7 +101,9 @@ class _EngineControlPart04:
             if element_expected is None:
                 element_value, current = self._infer_expr_for_statement(element, current)
             else:
-                element_value, current = self._infer_expr_for_statement_with_expected(element, current, element_expected)
+                element_value, current = self._infer_expr_for_statement_with_expected(
+                    element, current, element_expected
+                )
             element_values.append(element_value)
         receiver = (
             self._tuple_literal_from_values(element_values, env=current)
@@ -109,12 +115,17 @@ class _EngineControlPart04:
         value = self._static_slice_result_with_expected(value, expected)
         return self._reject_deallocated_region_value(value, current, "index access"), current
 
-    def _static_slice_result_with_expected(self, value: AbstractValue, expected: str) -> AbstractValue:
+    def _static_slice_result_with_expected(
+        self, value: AbstractValue, expected: str
+    ) -> AbstractValue:
         try:
             expected_members = self._annotation_members(expected)
         except TypeFlowError:
             return value
-        if not expected_members or any(member.kind not in {TypeKind.LIST, TypeKind.ILIST, TypeKind.TUPLE} for member in expected_members):
+        if not expected_members or any(
+            member.kind not in {TypeKind.LIST, TypeKind.ILIST, TypeKind.TUPLE}
+            for member in expected_members
+        ):
             return value
         expected_set = TypeSet.from_iterable(expected_members)
         return replace(
@@ -124,11 +135,15 @@ class _EngineControlPart04:
             current_type=next(iter(expected_set.members)) if expected_set.is_singleton else None,
         )
 
-    def _static_slice_expr_for_expected_context(self, index_expr: Expr, env: TypeEnv) -> SliceExpr | None:
+    def _static_slice_expr_for_expected_context(
+        self, index_expr: Expr, env: TypeEnv
+    ) -> SliceExpr | None:
         slice_expr = index_expr if isinstance(index_expr, SliceExpr) else None
         if slice_expr is None:
             index_value = self._static_expected_binding_value_for_expr(index_expr, env)
-            if isinstance(index_value, AbstractValue) and isinstance(index_value.const_value, SliceExpr):
+            if isinstance(index_value, AbstractValue) and isinstance(
+                index_value.const_value, SliceExpr
+            ):
                 slice_expr = index_value.const_value
         if slice_expr is None or not self._slice_has_constant_bounds(slice_expr):
             return None
@@ -136,11 +151,21 @@ class _EngineControlPart04:
             return None
         return slice_expr
 
-    def _static_slice_selected_indices(self, length: int, slice_expr: SliceExpr) -> tuple[int, ...] | None:
+    def _static_slice_selected_indices(
+        self, length: int, slice_expr: SliceExpr
+    ) -> tuple[int, ...] | None:
         if not self._slice_has_constant_bounds(slice_expr):
             return None
         try:
-            return tuple(range(length)[slice(_slice_const(slice_expr.start), _slice_const(slice_expr.stop), _slice_const(slice_expr.step))])
+            return tuple(
+                range(length)[
+                    slice(
+                        _slice_const(slice_expr.start),
+                        _slice_const(slice_expr.stop),
+                        _slice_const(slice_expr.step),
+                    )
+                ]
+            )
         except ValueError:
             return None
 
@@ -161,7 +186,9 @@ class _EngineControlPart04:
         element_expected = self._expected_tuple_element_annotations(expected, len(selected))
         if element_expected is None:
             return None
-        return {index: annotation for index, annotation in zip(selected, element_expected, strict=True)}
+        return {
+            index: annotation for index, annotation in zip(selected, element_expected, strict=True)
+        }
 
     def _infer_static_dict_index_access_for_statement_with_expected(
         self,
@@ -179,7 +206,9 @@ class _EngineControlPart04:
         for index, (key_expr, value_expr) in enumerate(expr.receiver.entries):
             key_value, current = self._infer_expr_for_statement(key_expr, current)
             if index == target:
-                value, current = self._infer_expr_for_statement_with_expected(value_expr, current, expected)
+                value, current = self._infer_expr_for_statement_with_expected(
+                    value_expr, current, expected
+                )
             else:
                 value, current = self._infer_expr_for_statement(value_expr, current)
             entries.append((key_value, value))
@@ -208,7 +237,11 @@ class _EngineControlPart04:
 
     def _static_int_index_position(self, expr: Expr, env: TypeEnv) -> int | None:
         index = self._static_expected_binding_value_for_expr(expr, env)
-        if index is None or isinstance(index.const_value, bool) or not isinstance(index.const_value, int):
+        if (
+            index is None
+            or isinstance(index.const_value, bool)
+            or not isinstance(index.const_value, int)
+        ):
             return None
         return index.const_value
 
@@ -237,10 +270,14 @@ class _EngineControlPart04:
             kwarg_exprs,
             allocation_site_key=allocation_site_key,
         )
-        current = self._apply_constructor_effects(expr, value, arg_exprs, kwarg_exprs, args, kwargs, current)
+        current = self._apply_constructor_effects(
+            expr, value, arg_exprs, kwarg_exprs, args, kwargs, current
+        )
         return value, current
 
-    def _new_object_expr_with_expected_class(self, expr: NewObject, expected: str) -> NewObject | None:
+    def _new_object_expr_with_expected_class(
+        self, expr: NewObject, expected: str
+    ) -> NewObject | None:
         class_name = self._resolve_import_alias_name(expr.class_name)
         class_def = self._lookup_class_by_name(class_name)
         if (
@@ -261,7 +298,9 @@ class _EngineControlPart04:
             expected_class = self._lookup_class_by_name(expected_name)
             if expected_class is not class_def:
                 continue
-            if class_def.type_params and not self._class_type_name_has_explicit_args(expected_name, class_def):
+            if class_def.type_params and not self._class_type_name_has_explicit_args(
+                expected_name, class_def
+            ):
                 continue
             candidates.append(self._canonical_class_value_name(expected_name, class_def))
         candidates = list(dict.fromkeys(candidates))
@@ -299,7 +338,9 @@ class _EngineControlPart04:
             positional_expected=positional_expected,
             keyword_expected=keyword_expected,
         )
-        constructor_expr = self._type_object_constructor_expr_for_expected_call(expr.name, current, expected_return)
+        constructor_expr = self._type_object_constructor_expr_for_expected_call(
+            expr.name, current, expected_return
+        )
         if constructor_expr is not None:
             call_site = f"call:{id(expr)}"
             value = self._infer_new_object_with_values(
@@ -333,7 +374,9 @@ class _EngineControlPart04:
         if self._next_call_is_definitely_exhausted(expr, args, kwargs):
             return value, TypeEnv.unreachable()
         current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
-        current = self._advance_alloc_generations_for_call(expr.name, args, current, call_site=f"call:{id(expr)}")
+        current = self._advance_alloc_generations_for_call(
+            expr.name, args, current, call_site=f"call:{id(expr)}"
+        )
         return value, self._apply_call_effects_named(
             expr.name,
             arg_exprs,
@@ -353,7 +396,9 @@ class _EngineControlPart04:
         type_object = self._type_object_call_target(name, env)
         if type_object is None:
             return None
-        return self._type_object_constructor_expr_for_expected_value(name, type_object, expected_return)
+        return self._type_object_constructor_expr_for_expected_value(
+            name, type_object, expected_return
+        )
 
     def _type_object_constructor_expr_for_expected_value(
         self,
