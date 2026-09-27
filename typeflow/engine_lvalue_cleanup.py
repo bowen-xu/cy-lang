@@ -9,7 +9,7 @@ from dataclasses import replace
 from typeflow._engine_helpers import (
     _target_label,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     DELETED_CONST,
     UNKNOWN_CONST,

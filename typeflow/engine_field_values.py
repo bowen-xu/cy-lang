@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["FieldValues"]
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     DELETED_CONST,
     AbstractValue,

@@ -9,7 +9,7 @@ from dataclasses import replace
 from typeflow._engine_helpers import (
     _is_variant_candidate,
 )
-from typeflow._engine_model import (
+from typeflow.engine_model import (
     TypeFlowError,
     TypeFlowResult,
 )

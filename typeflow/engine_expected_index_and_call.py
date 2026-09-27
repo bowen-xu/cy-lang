@@ -10,7 +10,7 @@ from typeflow._engine_helpers import (
     _is_static_dict_key,
     _slice_const,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,

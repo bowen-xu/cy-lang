@@ -11,7 +11,7 @@ from typeflow._engine_helpers import (
     _summary_param_local_ref_id,
     _summary_param_object_id,
 )
-from typeflow._engine_model import (
+from typeflow.engine_model import (
     EffectContext,
     TypeFlowError,
 )

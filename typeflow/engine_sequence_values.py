@@ -12,7 +12,7 @@ from typeflow._engine_helpers import (
     _is_static_dict_key,
     _normalize_static_dict_entries,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,

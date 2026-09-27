@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["CallKwargs"]
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import AbstractValue
 from typeflow.engine_constants import (
     _DYNAMIC_KWARGS_NAME,

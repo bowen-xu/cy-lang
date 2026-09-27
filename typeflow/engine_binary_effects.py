@@ -10,7 +10,7 @@ from typeflow._engine_helpers import (
     _operator_method_names,
     _reflected_operator_method_names,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,

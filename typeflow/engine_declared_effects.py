@@ -7,7 +7,7 @@ __all__ = ["DeclaredEffects"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     BindingFact,

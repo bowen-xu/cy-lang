@@ -13,7 +13,7 @@ from typeflow._builtin_sequence_method_phase import (
 from typeflow._engine_helpers import (
     _is_static_dict_key,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine_constants import _STATIC_SEARCH_MISSING
 from typeflow.model import MethodCall

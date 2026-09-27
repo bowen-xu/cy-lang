@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-from typeflow._engine_model import (
-    TypeFlowError,
-    TypeFlowResult,
-)
 from typeflow.engine_access_conditions import AccessConditions
 from typeflow.engine_aggregate_builtins import AggregateBuiltins
 from typeflow.engine_allocation_calls import AllocationCalls
@@ -75,6 +71,10 @@ from typeflow.engine_method_effects import MethodEffects
 from typeflow.engine_method_expected_types import MethodExpectedTypes
 from typeflow.engine_method_surface import MethodSurface
 from typeflow.engine_method_values import MethodValues
+from typeflow.engine_model import (
+    TypeFlowError,
+    TypeFlowResult,
+)
 from typeflow.engine_named_call_effects import NamedCallEffects
 from typeflow.engine_numeric_builtins import NumericBuiltins
 from typeflow.engine_numeric_comparisons import NumericComparisons

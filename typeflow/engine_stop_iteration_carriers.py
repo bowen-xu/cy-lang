@@ -7,7 +7,7 @@ __all__ = ["StopIterationCarriers"]
 from typeflow._engine_helpers import (
     _kwstar_value,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,

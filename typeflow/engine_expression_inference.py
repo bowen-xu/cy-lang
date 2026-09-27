@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["ExpressionInference"]
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,

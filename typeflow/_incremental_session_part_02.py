@@ -9,9 +9,9 @@ from typing import Any
 
 __all__: list[str] = []
 
-from typeflow._engine_model import TypeFlowError
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine
+from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary, ModuleSummary
 from typeflow.incremental import (
     _NO_STATIC_CONST,

@@ -6,7 +6,7 @@ __all__ = ["AnalysisOrchestration"]
 
 from copy import deepcopy
 
-from typeflow._engine_model import (
+from typeflow.engine_model import (
     TypeFlowError,
     TypeFlowResult,
 )

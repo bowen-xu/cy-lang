@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["LazyIteratorCallbacks"]
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     AbstractValue,
     LazyIteratorEffect,

@@ -7,7 +7,7 @@ __all__ = ["ControlFlowAnalysis"]
 from collections import deque
 
 from typeflow._engine_helpers import _escape_subject
-from typeflow._engine_model import (
+from typeflow.engine_model import (
     BlockResult,
     TypeFlowError,
 )

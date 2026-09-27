@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["TypeAssignability"]
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import TypeSet
 from typeflow.type_key_analysis import type_key_contains, type_key_contains_storage_sum
 from typeflow.types import (

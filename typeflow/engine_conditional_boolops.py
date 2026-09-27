@@ -8,7 +8,7 @@ from typeflow._engine_helpers import (
     _dynamic_dict_key_type_set,
     _is_dynamic_dict_key_marker,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
 )
 from typeflow.engine_constants import _STR_PREDICATE_METHODS
+from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
 from typeflow.types import (
     TypeKind,

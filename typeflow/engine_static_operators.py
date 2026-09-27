@@ -9,7 +9,7 @@ import math
 from typeflow._engine_helpers import (
     _unary_operator_method_name,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,

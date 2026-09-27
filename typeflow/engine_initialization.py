@@ -7,7 +7,7 @@ __all__ = ["EngineInitialization"]
 from collections.abc import Iterable
 from dataclasses import replace
 
-from typeflow._engine_model import EffectContext
+from typeflow.engine_model import EffectContext
 from typeflow.classes import (
     ClassDef,
     InterfaceDef,

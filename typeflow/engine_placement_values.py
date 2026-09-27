@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["PlacementValues"]
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,

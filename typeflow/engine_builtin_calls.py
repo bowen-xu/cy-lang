@@ -6,7 +6,7 @@ __all__ = ["BuiltinCalls"]
 
 from collections.abc import Iterable
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,

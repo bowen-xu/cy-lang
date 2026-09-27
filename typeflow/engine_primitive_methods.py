@@ -14,7 +14,7 @@ from typeflow._engine_helpers import (
     _operator_method_reflected_binary_op,
     _operator_method_unary_op,
 )
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,

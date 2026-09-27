@@ -6,7 +6,7 @@ __all__ = ["StringMethods"]
 
 from collections.abc import Sequence
 
-from typeflow._engine_model import TypeFlowError
+from typeflow.engine_model import TypeFlowError
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
