@@ -109,7 +109,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-27 最新采样为 `864` 个手写模块、`4,788` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-27 最新采样为 `864` 个手写模块、`4,072` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -394,6 +394,13 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 provider helper、host contract 和 builder 返回值已统一，核心结构测试与 codegen IR factory 测试通过。
 `cyc` 全量 BasedPyright 仍有 5,683 errors / 16,762 warnings，属于后续独立类型债务批次，不能以根类
 0/0 代替全量完成证明。
+
+2026-09-27 deferred 收口批次：对 `typeflow` 20 个高密度编号分片执行 100 字符行宽格式化，
+并将 fixture 分片按职责重命名为 `fixture_state`、`fixture_nodes`、`fixture_effects`、
+`fixture_writes`、`fixture_runner`；跨分片改用公开别名 contract，旧编号生产引用为 0。
+`compileall`、Ruff、`tests/unit/test_typeflow.py`（2,129 passed / 383 subtests）通过；全仓
+coding-standard 快照由 4,788 降至 4,072。剩余 engine 私有分片、TypeFlow Any/类型债务、tools
+宽异常与最终全量 BasedPyright/ABI/LLJIT 门禁仍登记为未完成，不把本批次误报为最终收口。
 
 ## 8. 非目标与风险控制
 
