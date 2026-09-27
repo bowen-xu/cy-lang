@@ -288,7 +288,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 35 subtests，container/vref integration 为 334 passed / 4 subtests。全量 `cyc` BasedPyright 仍为 5,683
 errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型债务批次。
 
-2026-09-27 tools 恢复批次补充：producer/support IR scanner 已完成 AST 坐标显式化，避免扫描器自身依赖动态属性读取；目标 compileall、Ruff 与 10 项 producer/support 精准测试通过。完整 LLJIT audit 的 7 个失败属于现有 producer factory inventory 漂移（方法数量与清单不一致），不计为本次 scanner 回归；该清单校准仍列为后续工具边界工作。全仓手写 coding-standard 快照为 864 模块、5,003 findings，生成代码与 `lljit/` 子模块仍排除。
+2026-09-27 tools 恢复批次补充：producer/support IR scanner 已完成 AST 坐标显式化，避免扫描器自身依赖动态属性读取；exception ABI summary 同步完成公共摘要函数文档和格式收口。目标 compileall、Ruff、producer/support scanner 精准 10 项与 exception residual 精准 47 项均通过。完整 LLJIT audit 的 7 个失败属于现有 producer factory inventory 漂移（方法数量与清单不一致），不计为本次 scanner 回归；该清单校准仍列为后续工具边界工作。全仓手写 coding-standard 快照为 864 模块、4,987 findings，生成代码与 `lljit/` 子模块仍排除。
 
 ### 5.2 验证限制
 

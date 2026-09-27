@@ -71,7 +71,7 @@
 
 当前批次证据：`python -m compileall -q cyc`、compiler strict coding-standard gate、修改范围
 Ruff 和异常 ABI residual 精准测试均通过。2026-09-27 恢复全仓范围后，手写目录为 863 个模块、
-coding-standard findings 从 5,590 降至 5,003；Ruff（排除生成源）仍为 0。该全仓库存仍需继续分批收口。
+coding-standard findings 从 5,590 降至 4,987；Ruff（排除生成源）仍为 0。该全仓库存仍需继续分批收口。
 
 ### PRE-002：补齐全仓静态类型基线
 
@@ -109,7 +109,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-27 最新采样为 `864` 个手写模块、`5,003` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-27 最新采样为 `864` 个手写模块、`4,987` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
