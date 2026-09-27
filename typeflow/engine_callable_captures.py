@@ -1,16 +1,18 @@
-"""EngineBindings 职责的第 11 个有界实现分片。"""
+"""TypeFlow callable capture ownership responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallableCaptures"]
 
 from typeflow.domain import TypeEnv
 
 
-class _EngineBindingsPart11:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallableCaptures:
+    """计算 callable 捕获值的 contained-object ownership facts。"""
 
-    def _lambda_contained_object_ids(self, captures: frozenset[str], env: TypeEnv) -> frozenset[str]:
+    def _lambda_contained_object_ids(
+        self, captures: frozenset[str], env: TypeEnv
+    ) -> frozenset[str]:
         object_ids: set[str] = set()
         for name in captures:
             binding = env.lookup(name)

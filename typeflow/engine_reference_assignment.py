@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 6 个有界实现分片。"""
+"""TypeFlow reference assignment responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["ReferenceAssignment"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -28,8 +28,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart06:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class ReferenceAssignment:
+    """处理 ref/cref 左值、引用写入和 index assignability。"""
 
     def _check_index_assignable(
         self,

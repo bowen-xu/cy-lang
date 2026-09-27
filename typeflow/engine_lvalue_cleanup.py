@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 7 个有界实现分片。"""
+"""TypeFlow lvalue deletion, escape, and iteration responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["LvalueCleanup"]
 
 from dataclasses import replace
 
@@ -36,10 +36,12 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart07:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class LvalueCleanup:
+    """处理删除、escape、for binding 和 lvalue 生命周期事实。"""
 
-    def _assign_value_field(self, receiver_value: AbstractValue, field_name: str, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_value_field(
+        self, receiver_value: AbstractValue, field_name: str, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         storage_type = self._field_assignment_storage_type(receiver_value, field_name, value)
         self._check_assignable(storage_type, value)
         stored = AbstractValue.from_type_set(
@@ -70,18 +72,26 @@ class _EngineBindingsPart07:
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
         self._check_index_assignable(receiver, index, value, allow_tuple_index_assignment=True)
-        updated_receiver = self._indexed_receiver_value_after_assignment(receiver, index, value, env)
+        updated_receiver = self._indexed_receiver_value_after_assignment(
+            receiver, index, value, env
+        )
         return self._assign_lvalue_owner_value(owner, updated_receiver, env)
 
-    def _clear_value_index_lvalue_target(self, owner: object, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _clear_value_index_lvalue_target(
+        self, owner: object, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         receiver = self._lvalue_owner_value_from_target(owner, env)
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
         updated_receiver = replace(
             receiver,
             const_value=UNKNOWN_CONST,
-            local_ref_targets=self._updated_container_local_ref_targets(receiver, UNKNOWN_CONST, env, (value,)),
-            contained_object_ids=self._updated_container_contained_object_ids(receiver, UNKNOWN_CONST, env, (value,)),
+            local_ref_targets=self._updated_container_local_ref_targets(
+                receiver, UNKNOWN_CONST, env, (value,)
+            ),
+            contained_object_ids=self._updated_container_contained_object_ids(
+                receiver, UNKNOWN_CONST, env, (value,)
+            ),
         )
         return self._assign_lvalue_owner_value(owner, updated_receiver, env)
 
@@ -99,11 +109,15 @@ class _EngineBindingsPart07:
             declared_type=receiver.storage_type,
             storage_type=receiver.storage_type,
         )
-        updated_env = self._update_static_index_fact(Name(temp_name), receiver, index, value, temp_env)
+        updated_env = self._update_static_index_fact(
+            Name(temp_name), receiver, index, value, temp_env
+        )
         updated = updated_env.lookup(temp_name)
         return updated.value if updated is not None else receiver
 
-    def _assign_lvalue_owner_value(self, owner: object, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _assign_lvalue_owner_value(
+        self, owner: object, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         if isinstance(owner, tuple) and owner:
             kind = owner[0]
             if kind == "object" and len(owner) == 3 and isinstance(owner[1], tuple):
@@ -112,7 +126,9 @@ class _EngineBindingsPart07:
                 for name, binding in sorted(current.bindings.items()):
                     if not binding.value.object_ids & object_ids:
                         continue
-                    current = current.with_binding(replace(binding, value=value, version=binding.version + 1))
+                    current = current.with_binding(
+                        replace(binding, value=value, version=binding.version + 1)
+                    )
                 return current
             if kind == "field" and len(owner) == 3 and isinstance(owner[2], str):
                 owner_value = self._lvalue_owner_value_from_target(owner[1], env)
@@ -120,7 +136,11 @@ class _EngineBindingsPart07:
                     raise TypeFlowError("reference target is not statically known")
                 return self._assign_value_field(owner_value, owner[2], value, env)
             if kind == "index" and len(owner) == 3:
-                index = AbstractValue.of_type(literal_type(owner[2]), const_value=owner[2], origin="summary lvalue owner index")
+                index = AbstractValue.of_type(
+                    literal_type(owner[2]),
+                    const_value=owner[2],
+                    origin="summary lvalue owner index",
+                )
                 return self._assign_value_index_lvalue_target(owner[1], index, value, env)
         raise TypeFlowError("reference target is not statically known")
 
@@ -160,7 +180,9 @@ class _EngineBindingsPart07:
         self._check_deletable_ref(value)
         return current
 
-    def _mark_lvalue_slot_deleted(self, target: Expr, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _mark_lvalue_slot_deleted(
+        self, target: Expr, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         deleted = self._deleted_slot_value(value)
         if isinstance(target, FieldAccess):
             receiver_value = self.infer_expr(target.receiver, env)
@@ -168,7 +190,9 @@ class _EngineBindingsPart07:
         if isinstance(target, IndexAccess):
             receiver_value = self.infer_expr(target.receiver, env)
             index_value = self.infer_expr(target.index, env)
-            return self._update_static_index_fact(target.receiver, receiver_value, index_value, deleted, env)
+            return self._update_static_index_fact(
+                target.receiver, receiver_value, index_value, deleted, env
+            )
         return env
 
     def _deleted_slot_value(self, value: AbstractValue) -> AbstractValue:
@@ -182,7 +206,9 @@ class _EngineBindingsPart07:
             local_ref_targets=frozenset(),
         )
 
-    def _check_deletable_ref(self, value: AbstractValue, *, allow_owned_class_or_array: bool = False) -> None:
+    def _check_deletable_ref(
+        self, value: AbstractValue, *, allow_owned_class_or_array: bool = False
+    ) -> None:
         if value.type_set.is_top:
             return
         invalid: list[TypeKey] = []
@@ -299,7 +325,9 @@ class _EngineBindingsPart07:
                 return iterable.contained_object_ids
         return frozenset()
 
-    def _iter_tuple_target_values(self, iterable: AbstractValue, arity: int) -> tuple[AbstractValue, ...] | None:
+    def _iter_tuple_target_values(
+        self, iterable: AbstractValue, arity: int
+    ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_iterable_entries(iterable)
         if not entries:
             return None
@@ -310,10 +338,14 @@ class _EngineBindingsPart07:
             except TypeFlowError:
                 return None
             for index, entry_value in enumerate(entry_values):
-                values[index] = values[index].join(entry_value, max_members=self.max_variant_members)
+                values[index] = values[index].join(
+                    entry_value, max_members=self.max_variant_members
+                )
         return tuple(values)
 
-    def _tuple_target_element_sets(self, element_set: TypeSet, arity: int, *, context: str = "for") -> tuple[TypeSet, ...]:
+    def _tuple_target_element_sets(
+        self, element_set: TypeSet, arity: int, *, context: str = "for"
+    ) -> tuple[TypeSet, ...]:
         if element_set.is_top:
             return tuple(TypeSet.top() for _ in range(arity))
         if element_set.is_bottom:
@@ -325,7 +357,9 @@ class _EngineBindingsPart07:
                 invalid.append(typ)
                 continue
             for index, element_type in enumerate(typ.args):
-                result[index] = result[index].join(TypeSet.of(element_type), max_members=self.max_variant_members)
+                result[index] = result[index].join(
+                    TypeSet.of(element_type), max_members=self.max_variant_members
+                )
         if invalid:
             raise TypeFlowError(
                 f"tuple-target {context} expects tuple[{arity}] element(s), got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
@@ -339,10 +373,11 @@ class _EngineBindingsPart07:
         *,
         context: str = "for",
     ) -> tuple[AbstractValue, ...]:
-        element_sets = self._tuple_target_element_sets(element_value.type_set, arity, context=context)
+        element_sets = self._tuple_target_element_sets(
+            element_value.type_set, arity, context=context
+        )
         values = [
-            AbstractValue.from_type_set(element_set, origin=context)
-            for element_set in element_sets
+            AbstractValue.from_type_set(element_set, origin=context) for element_set in element_sets
         ]
         values = list(self._distribute_tuple_local_ref_targets(element_value, values))
         return self._distribute_tuple_contained_object_ids(element_value, values)
@@ -362,7 +397,8 @@ class _EngineBindingsPart07:
                     continue
                 values[index] = replace(
                     values[index],
-                    local_ref_targets=values[index].local_ref_targets | element_value.local_ref_targets,
+                    local_ref_targets=values[index].local_ref_targets
+                    | element_value.local_ref_targets,
                 )
         return tuple(values)
 

@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 9 个有界实现分片。"""
+"""TypeFlow lambda and local-function responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["CallableLiterals"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -32,8 +32,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart09:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class CallableLiterals:
+    """处理 lambda、局部函数和 callable capture metadata。"""
 
     def _dict_view_contained_object_ids(
         self,
@@ -46,7 +46,13 @@ class _EngineBindingsPart09:
         return self._values_contained_object_ids((value for _, value in entries), env)
 
     def _value_needs_static_tuple_fact(self, value: AbstractValue) -> bool:
-        return bool(value.object_ids or value.contained_object_ids or value.ref_targets or value.local_ref_targets or value.callable_ids)
+        return bool(
+            value.object_ids
+            or value.contained_object_ids
+            or value.ref_targets
+            or value.local_ref_targets
+            or value.callable_ids
+        )
 
     def _tuple_const_from_values(self, values: Iterable[AbstractValue]) -> object:
         element_values = tuple(values)
@@ -54,7 +60,9 @@ class _EngineBindingsPart09:
         has_unknown_const = any(value is UNKNOWN_CONST for value in runtime_const)
         if has_unknown_const:
             runtime_const = UNKNOWN_CONST
-        if has_unknown_const or any(self._value_needs_static_tuple_fact(value) for value in element_values):
+        if has_unknown_const or any(
+            self._value_needs_static_tuple_fact(value) for value in element_values
+        ):
             return ("tuple_static", runtime_const, element_values)
         return runtime_const
 
@@ -80,7 +88,9 @@ class _EngineBindingsPart09:
             self._next_lambda_site += 1
             self._lambda_sites[site_key] = callable_id
         params = self._callable_params_with_expected(expr.params, expected_callable)
-        return_annotation = self._callable_return_annotation_with_expected(expr.return_annotation, expected_callable)
+        return_annotation = self._callable_return_annotation_with_expected(
+            expr.return_annotation, expected_callable
+        )
         function = FunctionDef(
             name=callable_id,
             params=params,
@@ -120,7 +130,9 @@ class _EngineBindingsPart09:
             self._next_lambda_site += 1
             self._lambda_sites[site_key] = callable_id
         params = self._callable_params_with_expected(expr.params, expected_callable)
-        return_annotation = self._callable_return_annotation_with_expected(expr.return_annotation, expected_callable)
+        return_annotation = self._callable_return_annotation_with_expected(
+            expr.return_annotation, expected_callable
+        )
         function = FunctionDef(
             name=callable_id,
             params=params,
@@ -161,13 +173,19 @@ class _EngineBindingsPart09:
         params: tuple[FunctionParam, ...],
         expected_callable: TypeKey | None,
     ) -> tuple[FunctionParam, ...]:
-        if expected_callable is None or expected_callable.kind != TypeKind.CALLABLE or not expected_callable.args:
+        if (
+            expected_callable is None
+            or expected_callable.kind != TypeKind.CALLABLE
+            or not expected_callable.args
+        ):
             return tuple(params)
         expected_params = expected_callable.args[:-1]
         if len(expected_params) != len(params):
             return tuple(params)
         return tuple(
-            param if param.annotation is not None else replace(param, annotation=str(expected_param))
+            param
+            if param.annotation is not None
+            else replace(param, annotation=str(expected_param))
             for param, expected_param in zip(params, expected_params, strict=True)
         )
 
@@ -178,7 +196,11 @@ class _EngineBindingsPart09:
     ) -> str | None:
         if return_annotation is not None:
             return return_annotation
-        if expected_callable is None or expected_callable.kind != TypeKind.CALLABLE or not expected_callable.args:
+        if (
+            expected_callable is None
+            or expected_callable.kind != TypeKind.CALLABLE
+            or not expected_callable.args
+        ):
             return None
         expected_return = expected_callable.args[-1]
         if expected_return.kind == TypeKind.UNKNOWN:

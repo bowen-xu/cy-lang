@@ -2,18 +2,6 @@
 
 from __future__ import annotations
 
-from typeflow._engine_bindings_part_01 import _EngineBindingsPart01
-from typeflow._engine_bindings_part_02 import _EngineBindingsPart02
-from typeflow._engine_bindings_part_03 import _EngineBindingsPart03
-from typeflow._engine_bindings_part_04 import _EngineBindingsPart04
-from typeflow._engine_bindings_part_05 import _EngineBindingsPart05
-from typeflow._engine_bindings_part_06 import _EngineBindingsPart06
-from typeflow._engine_bindings_part_07 import _EngineBindingsPart07
-from typeflow._engine_bindings_part_08 import _EngineBindingsPart08
-from typeflow._engine_bindings_part_09 import _EngineBindingsPart09
-from typeflow._engine_bindings_part_11 import _EngineBindingsPart11
-from typeflow._engine_bindings_part_12 import _EngineBindingsPart12
-from typeflow._engine_bindings_part_13 import _EngineBindingsPart13
 from typeflow._engine_builtins_part_01 import _EngineBuiltinsPart01
 from typeflow._engine_builtins_part_02 import _EngineBuiltinsPart02
 from typeflow._engine_builtins_part_03 import _EngineBuiltinsPart03
@@ -103,6 +91,9 @@ from typeflow._engine_values_part_14 import _EngineValuesPart14
 from typeflow._engine_values_part_15 import _EngineValuesPart15
 from typeflow.engine_analysis import AnalysisOrchestration
 from typeflow.engine_assignability import Assignability
+from typeflow.engine_assignment_and_expected import AssignmentExpectedTypes
+from typeflow.engine_callable_captures import CallableCaptures
+from typeflow.engine_callable_literals import CallableLiterals
 from typeflow.engine_class_interface_relations import ClassInterfaceRelations
 from typeflow.engine_control_flow import ControlFlowAnalysis
 from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
@@ -110,13 +101,22 @@ from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
 from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
 from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
 from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
+from typeflow.engine_field_assignment import FieldAssignment
 from typeflow.engine_function_keys import FunctionKeyAnalysis
 from typeflow.engine_function_specialization import FunctionSpecialization
 from typeflow.engine_initialization import EngineInitialization
 from typeflow.engine_interface_validation import InterfaceValidation
+from typeflow.engine_invoke import InvokeAnalysis
+from typeflow.engine_literals_and_patterns import LiteralPatternAnalysis
+from typeflow.engine_lvalue_cleanup import LvalueCleanup
+from typeflow.engine_reference_assignment import ReferenceAssignment
+from typeflow.engine_sequence_mutation import SequenceMutation
+from typeflow.engine_set_mutation import SetMutation
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
+from typeflow.engine_string_methods import StringMethods
 from typeflow.engine_symbol_resolution import SymbolResolution
 from typeflow.engine_type_assignability import TypeAssignability
+from typeflow.engine_type_object_invoke import TypeObjectInvoke
 from typeflow.engine_value_coercion import ValueCoercion
 from typeflow.engine_widening_policy import WideningPolicy
 
@@ -126,18 +126,18 @@ __all__: list[str] = ["TypeFlowEngine", "TypeFlowError", "TypeFlowResult"]
 class TypeFlowEngine(
     EngineInitialization,
     AnalysisOrchestration,
-    _EngineBindingsPart01,
-    _EngineBindingsPart02,
-    _EngineBindingsPart03,
-    _EngineBindingsPart04,
-    _EngineBindingsPart05,
-    _EngineBindingsPart06,
-    _EngineBindingsPart07,
-    _EngineBindingsPart08,
-    _EngineBindingsPart09,
-    _EngineBindingsPart11,
-    _EngineBindingsPart12,
-    _EngineBindingsPart13,
+    AssignmentExpectedTypes,
+    FieldAssignment,
+    SequenceMutation,
+    StringMethods,
+    SetMutation,
+    ReferenceAssignment,
+    LvalueCleanup,
+    LiteralPatternAnalysis,
+    CallableLiterals,
+    CallableCaptures,
+    InvokeAnalysis,
+    TypeObjectInvoke,
     _EngineBuiltinsPart01,
     _EngineBuiltinsPart02,
     _EngineBuiltinsPart03,

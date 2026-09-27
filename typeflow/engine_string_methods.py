@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 4 个有界实现分片。"""
+"""TypeFlow string method and static string-result responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["StringMethods"]
 
 from collections.abc import Sequence
 
@@ -19,8 +19,8 @@ from typeflow.model import MethodCall
 from typeflow.types import TypeKind
 
 
-class _EngineBindingsPart04:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class StringMethods:
+    """推导字符串方法、索引、切片和搜索的静态结果。"""
 
     def _infer_str_method(
         self,

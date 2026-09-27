@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 5 个有界实现分片。"""
+"""TypeFlow static set mutation responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SetMutation"]
 
 from collections.abc import (
     Iterable,
@@ -28,8 +28,8 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
-class _EngineBindingsPart05:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SetMutation:
+    """处理 set 更新、关系查询和容器事实替换。"""
 
     def _static_set_update_entries(
         self,
@@ -40,7 +40,9 @@ class _EngineBindingsPart05:
         if updates is None:
             return self._static_set_prefix_update_entries(base_entries, update_value)
         updates = tuple(
-            self._static_set_maybe_present_entry(item) if item.const_value is UNKNOWN_CONST else item
+            self._static_set_maybe_present_entry(item)
+            if item.const_value is UNKNOWN_CONST
+            else item
             for item in updates
         )
         return _join_static_set_entries(base_entries, updates)
@@ -54,7 +56,9 @@ class _EngineBindingsPart05:
         if prefix is None:
             return None
         updates: list[AbstractValue] = [
-            self._static_set_maybe_present_entry(item) if item.const_value is UNKNOWN_CONST else item
+            self._static_set_maybe_present_entry(item)
+            if item.const_value is UNKNOWN_CONST
+            else item
             for item in prefix
         ]
         tail = self._iter_element_value_from_storage(update_value, "set prefix tail")
@@ -81,7 +85,9 @@ class _EngineBindingsPart05:
             return self._static_set_filter_entries(name, left_entries, right_entries)
         if any(value is UNKNOWN_CONST for value in (*left_values, *right_values)):
             if name == "symmetric_difference":
-                return self._static_set_symmetric_difference_dynamic_entries(left_entries, right_entries)
+                return self._static_set_symmetric_difference_dynamic_entries(
+                    left_entries, right_entries
+                )
             return None
         if name == "symmetric_difference":
             symmetric_values = set(left_values) ^ set(right_values)
@@ -102,11 +108,16 @@ class _EngineBindingsPart05:
         result = list(left_entries)
         for right_entry in right_entries:
             if right_entry.const_value is not UNKNOWN_CONST:
-                if any(left_entry.const_value == right_entry.const_value for left_entry in left_entries):
+                if any(
+                    left_entry.const_value == right_entry.const_value for left_entry in left_entries
+                ):
                     return None
                 result.append(right_entry)
                 continue
-            if any(self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set) for left_entry in left_entries):
+            if any(
+                self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set)
+                for left_entry in left_entries
+            ):
                 return None
             result.append(self._static_set_maybe_present_entry(right_entry))
         return _join_static_set_entries((), tuple(result))
@@ -143,7 +154,11 @@ class _EngineBindingsPart05:
             if name == "difference":
                 if definite_match:
                     continue
-                result.append(self._static_set_maybe_present_entry(left_entry) if possible_match else left_entry)
+                result.append(
+                    self._static_set_maybe_present_entry(left_entry)
+                    if possible_match
+                    else left_entry
+                )
                 continue
             return None
         return tuple(result)
@@ -219,10 +234,15 @@ class _EngineBindingsPart05:
         possible_overlap = False
         for left_entry in left_entries:
             for right_entry in right_entries:
-                if left_entry.const_value is not UNKNOWN_CONST and right_entry.const_value is not UNKNOWN_CONST:
+                if (
+                    left_entry.const_value is not UNKNOWN_CONST
+                    and right_entry.const_value is not UNKNOWN_CONST
+                ):
                     if left_entry.const_value != right_entry.const_value:
                         continue
-                    if self._static_set_entry_maybe_present(left_entry) or self._static_set_entry_maybe_present(right_entry):
+                    if self._static_set_entry_maybe_present(
+                        left_entry
+                    ) or self._static_set_entry_maybe_present(right_entry):
                         possible_overlap = True
                         continue
                     return False
@@ -230,13 +250,17 @@ class _EngineBindingsPart05:
                     possible_overlap = True
         return None if possible_overlap else True
 
-    def _static_set_value_present(self, receiver: AbstractValue, item: AbstractValue) -> bool | None:
+    def _static_set_value_present(
+        self, receiver: AbstractValue, item: AbstractValue
+    ) -> bool | None:
         entries = self._static_list_entries(receiver)
         if entries is None:
             return None
         return self._static_set_entries_value_present(entries, item)
 
-    def _static_set_entries_value_present(self, entries: tuple[AbstractValue, ...], item: AbstractValue) -> bool | None:
+    def _static_set_entries_value_present(
+        self, entries: tuple[AbstractValue, ...], item: AbstractValue
+    ) -> bool | None:
         possible_match = False
         for entry in entries:
             if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
@@ -283,9 +307,7 @@ class _EngineBindingsPart05:
             return env
         ids = receiver.object_ids
         target_names = {
-            name
-            for name, binding in env.bindings.items()
-            if ids and binding.value.object_ids & ids
+            name for name, binding in env.bindings.items() if ids and binding.value.object_ids & ids
         }
         if not target_names and isinstance(receiver_expr, Name):
             target_names.add(receiver_expr.name)
@@ -297,8 +319,12 @@ class _EngineBindingsPart05:
             updated_value = replace(
                 binding.value,
                 const_value=const_value,
-                local_ref_targets=self._updated_container_local_ref_targets(binding.value, const_value, current, extra_values),
-                contained_object_ids=self._updated_container_contained_object_ids(binding.value, const_value, current, extra_values),
+                local_ref_targets=self._updated_container_local_ref_targets(
+                    binding.value, const_value, current, extra_values
+                ),
+                contained_object_ids=self._updated_container_contained_object_ids(
+                    binding.value, const_value, current, extra_values
+                ),
             )
             current = current.with_binding(
                 replace(
@@ -312,16 +338,24 @@ class _EngineBindingsPart05:
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=self._updated_container_local_ref_targets(receiver, const_value, current, extra_values),
-                contained_object_ids=self._updated_container_contained_object_ids(receiver, const_value, current, extra_values),
+                local_ref_targets=self._updated_container_local_ref_targets(
+                    receiver, const_value, current, extra_values
+                ),
+                contained_object_ids=self._updated_container_contained_object_ids(
+                    receiver, const_value, current, extra_values
+                ),
             )
             current = current.with_value_field(owner_value, receiver_expr.field_name, updated_value)
         elif not isinstance(receiver_expr, Name):
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=self._updated_container_local_ref_targets(receiver, const_value, current, extra_values),
-                contained_object_ids=self._updated_container_contained_object_ids(receiver, const_value, current, extra_values),
+                local_ref_targets=self._updated_container_local_ref_targets(
+                    receiver, const_value, current, extra_values
+                ),
+                contained_object_ids=self._updated_container_contained_object_ids(
+                    receiver, const_value, current, extra_values
+                ),
             )
             try:
                 current = self._assign_lvalue_expr_value(receiver_expr, updated_value, current)
@@ -339,8 +373,15 @@ class _EngineBindingsPart05:
         if const_value is UNKNOWN_CONST:
             extra_targets = self._values_local_ref_targets(extra_values, env)
             return old_value.local_ref_targets | extra_targets
-        updated_value = replace(old_value, const_value=const_value, local_ref_targets=frozenset(), object_ids=frozenset())
-        return env.value_local_ref_targets(updated_value) | self._values_local_ref_targets(extra_values, env)
+        updated_value = replace(
+            old_value,
+            const_value=const_value,
+            local_ref_targets=frozenset(),
+            object_ids=frozenset(),
+        )
+        return env.value_local_ref_targets(updated_value) | self._values_local_ref_targets(
+            extra_values, env
+        )
 
     def _updated_container_contained_object_ids(
         self,
@@ -358,10 +399,14 @@ class _EngineBindingsPart05:
             contained_object_ids=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_contained_object_ids(updated_value) | self._values_contained_object_ids(extra_values, env)
+        return env.value_contained_object_ids(updated_value) | self._values_contained_object_ids(
+            extra_values, env
+        )
 
     def _value_has_type_kind(self, value: AbstractValue, kind: TypeKind) -> bool:
-        return not value.type_set.is_top and any(member.kind == kind for member in value.type_set.members)
+        return not value.type_set.is_top and any(
+            member.kind == kind for member in value.type_set.members
+        )
 
     def _is_list_like_kind(self, kind: TypeKind) -> bool:
         return kind in {TypeKind.LIST, TypeKind.ILIST}

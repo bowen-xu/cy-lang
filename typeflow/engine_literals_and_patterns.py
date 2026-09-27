@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 8 个有界实现分片。"""
+"""TypeFlow literal, pattern, and hashability responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["LiteralPatternAnalysis"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -39,8 +39,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart08:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class LiteralPatternAnalysis:
+    """处理模式绑定、literal 构造和容器 hashability。"""
 
     def _type_may_carry_local_ref_target(self, typ: TypeKey) -> bool:
         if typ.kind == TypeKind.PRIMITIVE:

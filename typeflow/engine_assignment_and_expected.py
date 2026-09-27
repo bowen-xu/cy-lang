@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 1 个有界实现分片。"""
+"""TypeFlow assignment and expected-annotation responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["AssignmentExpectedTypes"]
 
 from dataclasses import replace
 
@@ -41,8 +41,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class AssignmentExpectedTypes:
+    """处理赋值目标、表达式期望类型和全局/非局部绑定。"""
 
     def _ref_of_target_expected_annotation(self, expected: str, ref_kind: str) -> str | None:
         try:

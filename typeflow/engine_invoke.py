@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 12 个有界实现分片。"""
+"""TypeFlow invoke expression responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["InvokeAnalysis"]
 
 from typeflow._engine_model import TypeFlowError
 from typeflow.domain import (
@@ -21,8 +21,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart12:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class InvokeAnalysis:
+    """推导 callable invoke、参数期望和非 callable 诊断。"""
 
     def _infer_invoke(self, expr: Invoke, env: TypeEnv) -> AbstractValue:
         callable_value = self.infer_expr(expr.callable_expr, env)
@@ -119,7 +119,9 @@ class _EngineBindingsPart12:
                     [arg.type_set.to_storage_type() for arg in args]
                     + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
                 )
-                raise TypeFlowError(f"callable invoke does not accept argument type(s): {arg_types}")
+                raise TypeFlowError(
+                    f"callable invoke does not accept argument type(s): {arg_types}"
+                )
             type_object_result = self._infer_mixed_type_object_invoke_members(
                 callable_value,
                 args,
@@ -216,8 +218,14 @@ class _EngineBindingsPart12:
         storage_bindings = {name: value.to_storage_type() for name, value in bindings.items()}
         positional: list[str | None] = []
         for param in params:
-            expected_param = self._substitute_callable_type_key(param, storage_bindings) if storage_bindings else param
-            if type_key_contains(expected_param, lambda item: self._callable_generic_name(item) is not None):
+            expected_param = (
+                self._substitute_callable_type_key(param, storage_bindings)
+                if storage_bindings
+                else param
+            )
+            if type_key_contains(
+                expected_param, lambda item: self._callable_generic_name(item) is not None
+            ):
                 positional.append(None)
                 continue
             positional.append(str(expected_param))

@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 3 个有界实现分片。"""
+"""TypeFlow static sequence mutation responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["SequenceMutation"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -22,8 +22,8 @@ from typeflow.model import (
 )
 
 
-class _EngineBindingsPart03:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class SequenceMutation:
+    """处理 list/sequence 的静态切片、搜索和变更事实。"""
 
     def _static_list_slice_assignment(
         self,
@@ -33,7 +33,11 @@ class _EngineBindingsPart03:
     ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_list_entries(receiver)
         replacement = self._static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
-        if entries is None or replacement is None or not self._slice_has_constant_bounds(slice_expr):
+        if (
+            entries is None
+            or replacement is None
+            or not self._slice_has_constant_bounds(slice_expr)
+        ):
             return None
         start = _slice_const(slice_expr.start)
         stop = _slice_const(slice_expr.stop)
@@ -113,9 +117,13 @@ class _EngineBindingsPart03:
         env: TypeEnv,
         extra_values: Iterable[AbstractValue] = (),
     ) -> TypeEnv:
-        return self._replace_static_container_facts(receiver_expr, receiver, UNKNOWN_CONST, env, extra_values=extra_values)
+        return self._replace_static_container_facts(
+            receiver_expr, receiver, UNKNOWN_CONST, env, extra_values=extra_values
+        )
 
-    def _dynamic_static_list_pop_entries(self, entries: tuple[AbstractValue, ...]) -> tuple[AbstractValue, ...]:
+    def _dynamic_static_list_pop_entries(
+        self, entries: tuple[AbstractValue, ...]
+    ) -> tuple[AbstractValue, ...]:
         if not entries:
             return ()
         updated: list[AbstractValue] = []
@@ -141,7 +149,9 @@ class _EngineBindingsPart03:
             if position < len(entries):
                 possible = possible.join(entries[position], max_members=self.max_variant_members)
             if position > 0:
-                possible = possible.join(entries[position - 1], max_members=self.max_variant_members)
+                possible = possible.join(
+                    entries[position - 1], max_members=self.max_variant_members
+                )
             updated.append(possible)
         return tuple(updated)
 
@@ -158,7 +168,9 @@ class _EngineBindingsPart03:
             updated.append(possible)
         return tuple(updated)
 
-    def _dynamic_static_set_pop_entries(self, entries: tuple[AbstractValue, ...]) -> tuple[AbstractValue, ...]:
+    def _dynamic_static_set_pop_entries(
+        self, entries: tuple[AbstractValue, ...]
+    ) -> tuple[AbstractValue, ...]:
         if not entries:
             return ()
         possible = AbstractValue.bottom()
@@ -347,12 +359,16 @@ class _EngineBindingsPart03:
         if name == "count":
             for index in indices:
                 entry = entries[index]
-                if entry.const_value is UNKNOWN_CONST and self._type_sets_may_overlap(entry.type_set, target.type_set):
+                if entry.const_value is UNKNOWN_CONST and self._type_sets_may_overlap(
+                    entry.type_set, target.type_set
+                ):
                     return None
             return len(matches)
         return None
 
-    def _static_sequence_missing_search_message(self, receiver_name: str, target: AbstractValue) -> str:
+    def _static_sequence_missing_search_message(
+        self, receiver_name: str, target: AbstractValue
+    ) -> str:
         if target.const_value is UNKNOWN_CONST:
             return f"{receiver_name}.index missing value type {target.type_set.to_storage_type()} in static {receiver_name}"
         return f"{receiver_name}.index missing static value {target.const_value!r}"

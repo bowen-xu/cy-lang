@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 2 个有界实现分片。"""
+"""TypeFlow field assignment responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["FieldAssignment"]
 
 from dataclasses import replace
 
@@ -34,8 +34,8 @@ from typeflow.types import (
 )
 
 
-class _EngineBindingsPart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class FieldAssignment:
+    """处理字段左值、owner target 和字段 storage 校验。"""
 
     def _assign_field_value_with_receiver(
         self,
@@ -70,7 +70,9 @@ class _EngineBindingsPart02:
             return env.with_field(receiver.name, field_name, stored)
         return env.with_value_field(receiver_value, field_name, stored)
 
-    def _field_assignment_storage_type(self, receiver_value: AbstractValue, field_name: str, value: AbstractValue) -> str:
+    def _field_assignment_storage_type(
+        self, receiver_value: AbstractValue, field_name: str, value: AbstractValue
+    ) -> str:
         try:
             return self._field_storage_type(receiver_value, field_name)
         except TypeFlowError as exc:
@@ -91,7 +93,9 @@ class _EngineBindingsPart02:
             current = FieldAccess(current, field_name)
         return current
 
-    def _lvalue_owner_target_for_expr(self, expr: Expr, env: TypeEnv) -> str | tuple[object, ...] | None:
+    def _lvalue_owner_target_for_expr(
+        self, expr: Expr, env: TypeEnv
+    ) -> str | tuple[object, ...] | None:
         if isinstance(expr, Name):
             return expr.name
         if isinstance(expr, FieldAccess):
@@ -161,7 +165,9 @@ class _EngineBindingsPart02:
             if typ.kind in {TypeKind.LIST, TypeKind.ARRAY} and typ.args:
                 self._check_int_index(index, f"{typ} index assignment")
                 storage = self._single_container_element_storage(receiver, typ.kind)
-                expected.extend(self._annotation_members(storage) if storage is not None else (typ.args[0],))
+                expected.extend(
+                    self._annotation_members(storage) if storage is not None else (typ.args[0],)
+                )
                 continue
             if typ.kind == TypeKind.DICT and len(typ.args) == 2:
                 key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
@@ -186,7 +192,9 @@ class _EngineBindingsPart02:
         *,
         allow_tuple_index_assignment: bool = False,
     ) -> TypeEnv:
-        if isinstance(index_value.const_value, SliceExpr) and self._static_slice_step_is_zero(index_value.const_value):
+        if isinstance(index_value.const_value, SliceExpr) and self._static_slice_step_is_zero(
+            index_value.const_value
+        ):
             raise TypeFlowError("slice step cannot be 0")
         self._check_index_assignable(
             self._index_assignment_check_receiver(receiver_expr, receiver_value, env),
@@ -211,10 +219,16 @@ class _EngineBindingsPart02:
                 value,
                 current,
             )
-            if self._is_slice_value(index_value) and self._receiver_has_kind(receiver_value, TypeKind.LIST):
+            if self._is_slice_value(index_value) and self._receiver_has_kind(
+                receiver_value, TypeKind.LIST
+            ):
                 current = self._apply_iterable_consumption_effects(value_expr, value, current)
-        current = self._record_param_index_write_fact(receiver_expr, index_expr, index_value, value, current)
-        return self._update_static_index_fact(receiver_expr, receiver_value, index_value, value, current)
+        current = self._record_param_index_write_fact(
+            receiver_expr, index_expr, index_value, value, current
+        )
+        return self._update_static_index_fact(
+            receiver_expr, receiver_value, index_value, value, current
+        )
 
     def _index_assignment_check_receiver(
         self,
@@ -252,10 +266,14 @@ class _EngineBindingsPart02:
             if isinstance(index.const_value, SliceExpr):
                 updated = self._static_list_slice_assignment(receiver, index.const_value, value)
                 if updated is not None:
-                    return self._replace_static_container_facts(receiver_expr, receiver, updated, env)
+                    return self._replace_static_container_facts(
+                        receiver_expr, receiver, updated, env
+                    )
                 prefix = self._static_list_prefix_entries(receiver)
                 if prefix is not None:
-                    updated_prefix = self._static_list_prefix_slice_assignment(prefix, index.const_value, value)
+                    updated_prefix = self._static_list_prefix_slice_assignment(
+                        prefix, index.const_value, value
+                    )
                     if updated_prefix is not None:
                         return self._replace_static_container_facts(
                             receiver_expr,
@@ -263,7 +281,9 @@ class _EngineBindingsPart02:
                             self._list_prefix_const_preserving_tail(receiver, updated_prefix),
                             env,
                         )
-                    if self._list_prefix_tail_slice_assignment_preserves_prefix(prefix, index.const_value):
+                    if self._list_prefix_tail_slice_assignment_preserves_prefix(
+                        prefix, index.const_value
+                    ):
                         return self._replace_static_container_facts(
                             receiver_expr,
                             receiver,
@@ -271,7 +291,9 @@ class _EngineBindingsPart02:
                             env,
                             extra_values=(value,),
                         )
-                    safe_prefix = self._list_prefix_slice_assignment_safe_prefix_entries(prefix, index.const_value)
+                    safe_prefix = self._list_prefix_slice_assignment_safe_prefix_entries(
+                        prefix, index.const_value
+                    )
                     if safe_prefix is not None:
                         return self._replace_static_container_facts(
                             receiver_expr,
@@ -280,7 +302,9 @@ class _EngineBindingsPart02:
                             env,
                             extra_values=(value,),
                         )
-            return self._clear_static_container_facts(receiver_expr, receiver, env, extra_values=(value,))
+            return self._clear_static_container_facts(
+                receiver_expr, receiver, env, extra_values=(value,)
+            )
         if self._value_has_type_kind(receiver, TypeKind.TUPLE):
             tuple_entries = self._static_tuple_entries(receiver)
             if tuple_entries is not None and isinstance(index.const_value, int):
@@ -291,7 +315,9 @@ class _EngineBindingsPart02:
                     raise TypeFlowError(f"tuple index {index.const_value} is out of range")
                 updated = list(tuple_entries)
                 updated[position] = value
-                return self._replace_static_container_facts(receiver_expr, receiver, self._tuple_const_from_values(updated), env)
+                return self._replace_static_container_facts(
+                    receiver_expr, receiver, self._tuple_const_from_values(updated), env
+                )
             tuple_const = self._tuple_runtime_const(receiver)
             if isinstance(tuple_const, tuple) and isinstance(index.const_value, int):
                 position = index.const_value
@@ -302,13 +328,19 @@ class _EngineBindingsPart02:
                 if value.const_value is not UNKNOWN_CONST:
                     updated_const = list(tuple_const)
                     updated_const[position] = value.const_value
-                    return self._replace_static_container_facts(receiver_expr, receiver, tuple(updated_const), env)
+                    return self._replace_static_container_facts(
+                        receiver_expr, receiver, tuple(updated_const), env
+                    )
                 updated_entries = [
-                    AbstractValue.of_type(literal_type(item), const_value=item, origin="tuple index")
+                    AbstractValue.of_type(
+                        literal_type(item), const_value=item, origin="tuple index"
+                    )
                     for item in tuple_const
                 ]
                 updated_entries[position] = value
-                return self._replace_static_container_facts(receiver_expr, receiver, self._tuple_const_from_values(updated_entries), env)
+                return self._replace_static_container_facts(
+                    receiver_expr, receiver, self._tuple_const_from_values(updated_entries), env
+                )
         list_entries = self._static_list_entries(receiver)
         if list_entries is not None and isinstance(index.const_value, int):
             position = index.const_value
@@ -318,9 +350,15 @@ class _EngineBindingsPart02:
                 raise TypeFlowError(f"list index {index.const_value} is out of range")
             updated = list(list_entries)
             updated[position] = value
-            return self._replace_static_container_facts(receiver_expr, receiver, tuple(updated), env)
+            return self._replace_static_container_facts(
+                receiver_expr, receiver, tuple(updated), env
+            )
         list_prefix = self._static_list_prefix_entries(receiver)
-        if list_prefix is not None and isinstance(index.const_value, int) and index.const_value >= 0:
+        if (
+            list_prefix is not None
+            and isinstance(index.const_value, int)
+            and index.const_value >= 0
+        ):
             position = index.const_value
             if position < len(list_prefix):
                 updated = list(list_prefix)
@@ -351,11 +389,25 @@ class _EngineBindingsPart02:
         if dict_entries is not None and _is_static_dict_key(index.const_value):
             updated_dict = [(key, item) for key, item in dict_entries if key != index.const_value]
             updated_dict.append((index.const_value, value))
-            return self._replace_static_container_facts(receiver_expr, receiver, tuple(updated_dict), env)
-        if dict_entries is not None and index.const_value is UNKNOWN_CONST and not index.type_set.is_bottom:
-            updated_dict = _normalize_static_dict_entries((*dict_entries, (_dynamic_dict_key_marker(index), value)))
+            return self._replace_static_container_facts(
+                receiver_expr, receiver, tuple(updated_dict), env
+            )
+        if (
+            dict_entries is not None
+            and index.const_value is UNKNOWN_CONST
+            and not index.type_set.is_bottom
+        ):
+            updated_dict = _normalize_static_dict_entries(
+                (*dict_entries, (_dynamic_dict_key_marker(index), value))
+            )
             return self._replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
-        if dict_entries is not None and self._static_dict_dynamic_key_cannot_match(dict_entries, index):
-            updated_dict = _normalize_static_dict_entries((*dict_entries, (_dynamic_dict_key_marker(index), value)))
+        if dict_entries is not None and self._static_dict_dynamic_key_cannot_match(
+            dict_entries, index
+        ):
+            updated_dict = _normalize_static_dict_entries(
+                (*dict_entries, (_dynamic_dict_key_marker(index), value))
+            )
             return self._replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
-        return self._clear_static_container_facts(receiver_expr, receiver, env, extra_values=(value,))
+        return self._clear_static_container_facts(
+            receiver_expr, receiver, env, extra_values=(value,)
+        )

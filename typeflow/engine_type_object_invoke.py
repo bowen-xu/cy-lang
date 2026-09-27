@@ -1,8 +1,8 @@
-"""EngineBindings 职责的第 13 个有界实现分片。"""
+"""TypeFlow type-object invoke responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["TypeObjectInvoke"]
 
 from typeflow.domain import (
     AbstractValue,
@@ -13,8 +13,8 @@ from typeflow.model import Expr
 from typeflow.types import TypeKind
 
 
-class _EngineBindingsPart13:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class TypeObjectInvoke:
+    """处理 type-object invoke 的候选成员和构造调用。"""
 
     def _infer_mixed_type_object_invoke_members(
         self,
@@ -31,7 +31,9 @@ class _EngineBindingsPart13:
         for typ in self._callable_signature_members(callable_value):
             if typ.kind != TypeKind.TYPE_OBJECT:
                 continue
-            narrowed = callable_value.with_type_set(TypeSet.of(typ), origin=f"invoke type object {typ}")
+            narrowed = callable_value.with_type_set(
+                TypeSet.of(typ), origin=f"invoke type object {typ}"
+            )
             result = result.join(
                 self._infer_type_object_call_named(
                     str(typ),
