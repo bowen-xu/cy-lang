@@ -9,6 +9,7 @@ from typeflow.functions import FunctionParam
 
 __all__ = [
     "HIRAdapterContract",
+    "HIRAnnotationTargetContract",
     "HIRClassContract",
     "HIRFunctionContract",
     "HIRIfContract",
@@ -136,6 +137,14 @@ class HIRAdapterContract(Protocol):
     def adapt_protocols(self, node: object) -> Iterable[object]:
         """返回模块中的 TypeFlow 协议定义。"""
         ...
+
+
+class HIRAnnotationTargetContract(Protocol):
+    """描述 TypeFlow enforcement 允许写回的 HIR 注解字段。"""
+
+    resolved_type: object | None
+    return_type: object | None
+    type_annotation: object | None
 
 
 def has_resolved_type(value: object | None) -> bool:

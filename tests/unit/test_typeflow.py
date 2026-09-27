@@ -1,22 +1,22 @@
 import unittest
-from dataclasses import fields
-from dataclasses import replace
+from dataclasses import fields, replace
 
+from cyc.hir import nodes as hir
 from typeflow import (
-    Assign,
     ArrayLiteral,
+    Assign,
     BinOp,
     BoolLiteral,
     Break,
     Call,
-    ClassPatternMatch,
     ClassDef,
+    ClassPatternMatch,
     ConditionalExpr,
     Continue,
     Del,
+    Deref,
     DictLiteral,
     DifferentialCategory,
-    Deref,
     Escape,
     ExceptHandler,
     ExprStmt,
@@ -29,16 +29,17 @@ from typeflow import (
     GlobalDecl,
     HasAttr,
     HIRAdapter,
-    InterfaceDef,
+    If,
     IndexAccess,
     IndexAssign,
+    InterfaceDef,
     Invoke,
     IsInstance,
     KwStarArg,
     LambdaExpr,
+    ListLiteral,
     Literal,
     LiteralPatternMatch,
-    ListLiteral,
     LocalFunctionExpr,
     Match,
     MatchCase,
@@ -57,50 +58,54 @@ from typeflow import (
     RefAssign,
     RefOf,
     Return,
-    SetLiteral,
     SemanticHIRBatchReport,
     SemanticHIRFunctionReport,
+    SetLiteral,
     SliceExpr,
     StarArg,
     Try,
     TupleAssign,
     TupleLiteral,
     TuplePatternMatch,
-    TypeIs,
-    TypeLiteral,
-    TypeOf,
     TypeEnv,
     TypeFlowEngine,
     TypeFlowError,
     TypeFlowIncrementalSession,
     TypeFlowPolicy,
     TypeFlowResult,
+    TypeIs,
+    TypeLiteral,
+    TypeOf,
     TypeRelation,
     TypeSet,
     UnaryOp,
     UnsafeCast,
     UnsupportedHIRNode,
-    VariantPolicy,
-    VariantCons,
     VarDecl,
+    VariantCons,
+    VariantPolicy,
     While,
-    If,
+    apply_semantic_hir_annotation_suggestions,
+    apply_semantic_hir_enforcement_plan,
     classify_hir_resolved_type_differences,
     classify_type_difference,
     classify_type_map_differences,
-    apply_semantic_hir_annotation_suggestions,
-    apply_semantic_hir_enforcement_plan,
     hir_type_to_typeflow_type,
     resolved_hir_type_map,
-    semantic_hir_return_enforcement_plan,
     semantic_hir_return_annotation_suggestions,
+    semantic_hir_return_enforcement_plan,
 )
-from typeflow.domain import AbstractValue, BindingFact, LazyIteratorEffect, TypeCertainty, UNKNOWN_CONST
 from typeflow.adapters.cy_hir import CyHIRAdapter
+from typeflow.domain import (
+    UNKNOWN_CONST,
+    AbstractValue,
+    BindingFact,
+    LazyIteratorEffect,
+    TypeCertainty,
+)
 from typeflow.functions import EffectSet, FunctionKey, FunctionSummary, SummaryStatus
-from typeflow.reporting import _local_module_type_view
+from typeflow.reporting import local_module_type_view
 from typeflow.types import parse_type
-from cyc.hir import nodes as hir
 
 
 class TypeFlowEngineTests(unittest.TestCase):
@@ -359,12 +364,12 @@ class TypeFlowEngineTests(unittest.TestCase):
             resolved_hir_type_map({"x": unresolved})
 
     def test_report_comparison_strips_only_current_module_type_prefix(self):
-        self.assertEqual(_local_module_type_view("case.Box", "case"), "Box")
-        self.assertEqual(_local_module_type_view("case.Box[int64]", "case"), "Box[int64]")
-        self.assertEqual(_local_module_type_view("dict[int64, case.Box]", "case"), "dict[int64, Box]")
-        self.assertEqual(_local_module_type_view("type[case.Box]", "case"), "type[Box]")
-        self.assertEqual(_local_module_type_view("dict[int64, lib.Box]", "case"), "dict[int64, lib.Box]")
-        self.assertEqual(_local_module_type_view("case.Box", None), "case.Box")
+        self.assertEqual(local_module_type_view("case.Box", "case"), "Box")
+        self.assertEqual(local_module_type_view("case.Box[int64]", "case"), "Box[int64]")
+        self.assertEqual(local_module_type_view("dict[int64, case.Box]", "case"), "dict[int64, Box]")
+        self.assertEqual(local_module_type_view("type[case.Box]", "case"), "type[Box]")
+        self.assertEqual(local_module_type_view("dict[int64, lib.Box]", "case"), "dict[int64, lib.Box]")
+        self.assertEqual(local_module_type_view("case.Box", None), "case.Box")
 
     def test_semantic_hir_annotation_suggestions_preview_and_apply_typeflow_narrowing(self):
         current = hir.HirNameRef("value")

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from typing import cast
 
 __all__: list[str] = []
 
@@ -18,6 +19,7 @@ from typeflow.reporting import (
     SemanticHIREnforcementPlan,
     SemanticHIRFunctionReport,
 )
+from typeflow.reporting_hir_contract import HIRAnnotationTargetContract
 from typeflow.types import TypeKind
 
 from .reporting_hir_selection import (
@@ -94,7 +96,7 @@ def semantic_hir_function_return_batch_report(
                         incremental_session=session_for(module),
                     )
                 )
-        except Exception as exc:
+        except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
             if not continue_on_error:
                 raise
             failures.append(SemanticHIRBatchFailure(label, type(exc).__name__, str(exc)))
@@ -145,14 +147,14 @@ def semantic_hir_return_annotation_suggestions(
 def apply_semantic_hir_annotation_suggestions(
     suggestions: Iterable[SemanticHIRAnnotationSuggestion],
     *,
-    type_factory: callable,
+    type_factory: Callable[[str], object],
 ) -> int:
     """应用可自动执行的返回注释建议。"""
     applied = 0
     for suggestion in suggestions:
         if not suggestion.should_apply:
             continue
-        setattr(
+        _write_annotation_target(
             suggestion.target_node,
             suggestion.target_attribute,
             type_factory(suggestion.typeflow_type),
@@ -205,20 +207,34 @@ def semantic_hir_return_enforcement_plan(
 def apply_semantic_hir_enforcement_plan(
     plan: SemanticHIREnforcementPlan,
     *,
-    type_factory: callable,
+    type_factory: Callable[[str], object],
 ) -> int:
     """应用强制执行计划中的可执行决策。"""
     applied = 0
     for decision in plan.decisions:
         if not decision.can_apply:
             continue
-        setattr(
+        _write_annotation_target(
             decision.target_node,
             decision.target_attribute,
             type_factory(decision.typeflow_type),
         )
         applied += 1
     return applied
+
+
+def _write_annotation_target(target: object, attribute: str, value: object) -> None:
+    typed_target = cast(HIRAnnotationTargetContract, target)
+    if attribute == "resolved_type":
+        typed_target.resolved_type = value
+        return
+    if attribute == "return_type":
+        typed_target.return_type = value
+        return
+    if attribute == "type_annotation":
+        typed_target.type_annotation = value
+        return
+    raise ValueError(f"unsupported semantic HIR annotation target: {attribute}")
 
 def semantic_hir_module_return_batch_report(
     module: object,

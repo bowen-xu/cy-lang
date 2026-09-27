@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import cast
 
 __all__: list[str] = []
@@ -20,7 +20,7 @@ from typeflow.model import For, If, Match, Try, While
 from typeflow.model import Return as TypeFlowReturn
 from typeflow.reporting import (
     SemanticHIRFunctionReport,
-    _SemanticHIRTypeRelation,
+    SemanticHIRTypeRelation,
 )
 from typeflow.reporting_hir_contract import (
     HIRAdapterContract,
@@ -70,7 +70,7 @@ def _semantic_hir_type_relation(
 ) -> TypeRelation:
     modules = semantic_hir_report_modules(module)
     typed_adapter = cast(HIRAdapterContract, adapter)
-    return _SemanticHIRTypeRelation(
+    return SemanticHIRTypeRelation(
         (
             *tuple(builtin_classes),
             *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
@@ -79,21 +79,6 @@ def _semantic_hir_type_relation(
             interface for item in modules for interface in typed_adapter.adapt_protocols(item)
         ),
     )
-
-def _unique_by_short_name(
-    items: Iterable[object], *, key: Callable[[object], str]
-) -> dict[str, object]:
-    buckets: dict[str, list[object]] = {}
-    for item in items:
-        buckets.setdefault(_short_type_name(key(item)), []).append(item)
-    return {
-        short_name: matches[0]
-        for short_name, matches in buckets.items()
-        if len(matches) == 1
-    }
-
-def _short_type_name(name: str) -> str:
-    return name.rsplit(".", 1)[-1]
 
 def semantic_hir_function_return_report(
     module: object,
@@ -221,10 +206,10 @@ def _semantic_hir_return_report_for_stmt(
     current_node = typed_return.value
     module_name = typed_module.name
     current_types = {
-        key: _local_module_type_view(value, module_name)
+        key: local_module_type_view(value, module_name)
         for key, value in resolved_hir_type_map({label: current_node}).items()
     }
-    typeflow_types = {label: _local_module_type_view(
+    typeflow_types = {label: local_module_type_view(
         _semantic_hir_return_site_type(
             function,
             return_stmt,
@@ -279,7 +264,8 @@ def _typeflow_return_statements(statements: Iterable[object]) -> tuple[TypeFlowR
             returns.extend(_typeflow_return_statements(stmt.finally_body))
     return tuple(returns)
 
-def _local_module_type_view(type_text: str, module_name: str | None) -> str:
+def local_module_type_view(type_text: str, module_name: str | None) -> str:
+    """返回移除当前模块限定前缀后的类型文本。"""
     if module_name is None:
         return type_text
     try:

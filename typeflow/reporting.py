@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from typeflow.classes import ClassDef, InterfaceDef
@@ -13,6 +13,23 @@ from typeflow.differential import (
     TypeRelation,
 )
 from typeflow.engine import TypeFlowResult
+
+
+def _unique_by_short_name(
+    items: Iterable[object], *, key: Callable[[object], str]
+) -> dict[str, object]:
+    buckets: dict[str, list[object]] = {}
+    for item in items:
+        buckets.setdefault(_short_type_name(key(item)), []).append(item)
+    return {
+        short_name: matches[0]
+        for short_name, matches in buckets.items()
+        if len(matches) == 1
+    }
+
+
+def _short_type_name(name: str) -> str:
+    return name.rsplit(".", 1)[-1]
 
 
 @dataclass(frozen=True)
@@ -152,7 +169,9 @@ class SemanticHIRBatchReport:
         return len(self.failures)
 
 
-class _SemanticHIRTypeRelation(TypeRelation):
+class SemanticHIRTypeRelation(TypeRelation):
+    """按语义 HIR 类与协议定义判断 TypeFlow 子类型关系。"""
+
     def __init__(self, classes: Iterable[ClassDef], interfaces: Iterable[InterfaceDef]) -> None:
         class_by_qualified_name = {
             self._qualified_class_name(class_def): class_def for class_def in classes
@@ -178,6 +197,7 @@ class _SemanticHIRTypeRelation(TypeRelation):
         )
 
     def class_is_subtype(self, actual_name: str, expected_name: str) -> bool:
+        """判断实际类是否满足期望类或协议。"""
         if self._same_class_name(actual_name, expected_name):
             return True
         actual = self._lookup_class(actual_name)
@@ -337,11 +357,6 @@ from .reporting_enforcement import (
     semantic_hir_return_enforcement_plan,
 )
 from .reporting_hir_selection import (
-    _is_default_semantic_hir_report_function,
-    _semantic_hir_function_initial_env,
-    _semantic_hir_method_owner,
-    _semantic_hir_param_annotation_is_ref_boundary,
-    _semantic_hir_param_static_array_slots,
     analyze_semantic_hir_function_with_typeflow,
     last_semantic_hir_return,
     semantic_hir_module_functions,
@@ -350,15 +365,7 @@ from .reporting_hir_selection import (
     semantic_hir_return_statements,
 )
 from .reporting_return_analysis import (
-    _local_module_type_view,
-    _selected_semantic_hir_returns,
-    _semantic_hir_return_report_for_stmt,
-    _semantic_hir_return_site_type,
-    _semantic_hir_type_relation,
-    _short_type_name,
-    _strip_local_module_prefix,
-    _typeflow_return_statements,
-    _unique_by_short_name,
+    local_module_type_view,
     semantic_hir_function_return_report,
     semantic_hir_function_return_reports,
     semantic_hir_typeflow_incremental_session,
@@ -371,10 +378,12 @@ __all__: list[str] = [
     "SemanticHIREnforcementDecision",
     "SemanticHIREnforcementPlan",
     "SemanticHIRFunctionReport",
+    "SemanticHIRTypeRelation",
     "analyze_semantic_hir_function_with_typeflow",
     "apply_semantic_hir_annotation_suggestions",
     "apply_semantic_hir_enforcement_plan",
     "last_semantic_hir_return",
+    "local_module_type_view",
     "semantic_hir_annotation_suggestion_from_report",
     "semantic_hir_enforcement_decision_from_suggestion",
     "semantic_hir_function_return_batch_report",
@@ -391,46 +400,18 @@ __all__: list[str] = [
     "semantic_hir_typeflow_incremental_session",
 ]
 
-_PRIVATE_FRAGMENT_FUNCTIONS = (
-    _is_default_semantic_hir_report_function,
-    _semantic_hir_function_initial_env,
-    _semantic_hir_method_owner,
-    _semantic_hir_param_annotation_is_ref_boundary,
-    _semantic_hir_param_static_array_slots,
-    _local_module_type_view,
-    _selected_semantic_hir_returns,
-    _semantic_hir_return_report_for_stmt,
-    _semantic_hir_return_site_type,
-    _semantic_hir_type_relation,
-    _strip_local_module_prefix,
-    _typeflow_return_statements,
-)
-
 # 保持公开函数的模块身份，兼容基于限定名的诊断与序列化。
 for _function_name in [
     "semantic_hir_report_modules",
     "semantic_hir_module_functions",
     "semantic_hir_report_functions",
-    "_is_default_semantic_hir_report_function",
     "semantic_hir_return_statements",
     "last_semantic_hir_return",
-    "_semantic_hir_method_owner",
-    "_semantic_hir_function_initial_env",
-    "_semantic_hir_param_static_array_slots",
-    "_semantic_hir_param_annotation_is_ref_boundary",
     "analyze_semantic_hir_function_with_typeflow",
     "semantic_hir_typeflow_incremental_session",
-    "_semantic_hir_type_relation",
-    "_unique_by_short_name",
-    "_short_type_name",
     "semantic_hir_function_return_report",
     "semantic_hir_function_return_reports",
-    "_selected_semantic_hir_returns",
-    "_semantic_hir_return_report_for_stmt",
-    "_semantic_hir_return_site_type",
-    "_typeflow_return_statements",
-    "_local_module_type_view",
-    "_strip_local_module_prefix",
+    "local_module_type_view",
     "semantic_hir_function_return_batch_report",
     "semantic_hir_annotation_suggestion_from_report",
     "semantic_hir_return_annotation_suggestions",
