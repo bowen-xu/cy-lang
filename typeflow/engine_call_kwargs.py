@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import TypeVar
+
 __all__ = ["CallKwargs"]
+
+ValueT = TypeVar("ValueT")
 
 from typeflow.domain import AbstractValue
 from typeflow.engine_constants import (
@@ -23,7 +28,9 @@ from typeflow.model import (
 class CallKwargs:
     """规范化 dict/sorted/zip/print/min-max 的 builtin call kwargs。"""
 
-    def _normalize_builtin_call_keyword_aliases(self, name: str, kwargs):
+    def _normalize_builtin_call_keyword_aliases(
+        self, name: str, kwargs: tuple[tuple[str, ValueT], ...]
+    ) -> tuple[tuple[str, ValueT], ...]:
         aliases = self._builtin_call_keyword_aliases(name)
         if not aliases:
             return kwargs
@@ -41,9 +48,9 @@ class CallKwargs:
         call_name: str,
         names: tuple[str, ...],
         required_count: int,
-        positional,
-        kwargs,
-    ):
+        positional: Sequence[ValueT],
+        kwargs: tuple[tuple[str, ValueT], ...],
+    ) -> list[ValueT]:
         if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if len(positional) > len(names):
@@ -126,8 +133,11 @@ class CallKwargs:
         return result
 
     def _normalize_start_stop_step_call_kwargs(
-        self, call_name: str, positional, kwargs
-    ):
+        self,
+        call_name: str,
+        positional: Sequence[ValueT],
+        kwargs: tuple[tuple[str, ValueT], ...],
+    ) -> list[ValueT]:
         if any(name == DYNAMIC_KWARGS_NAME for name, _ in kwargs):
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if positional:

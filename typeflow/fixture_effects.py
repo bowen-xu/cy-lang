@@ -26,7 +26,6 @@ __all__ = [
     "return_param_index_param_field",
 ]
 
-from typing import Any
 
 from typeflow.model import Name
 
@@ -42,7 +41,7 @@ from .fixture_nodes import (
 
 
 def _return_param_field_path(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, tuple[str, ...]] | None:
     if item is None:
         return None
@@ -60,7 +59,7 @@ def _return_param_field_path(
 
 
 def _return_param_field_index(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, tuple[str, ...], object] | None:
     if item is None:
         return None
@@ -90,7 +89,7 @@ def _return_param_field_index(
 
 
 def _return_param_field_index_param(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, tuple[str, ...], int] | None:
     if item is None:
         return None
@@ -123,7 +122,7 @@ def _return_param_field_index_param(
 
 
 def _return_param_field_index_param_field(
-    item: Any,
+    item: object,
     param_names: tuple[str, ...],
 ) -> tuple[int, tuple[str, ...], int, tuple[str, ...]] | None:
     if item is None:
@@ -168,7 +167,7 @@ def _return_param_field_index_param_field(
 
 
 def _return_param_field_index_field(
-    item: Any,
+    item: object,
     param_names: tuple[str, ...],
 ) -> tuple[int, tuple[str, ...], object, tuple[str, ...]] | None:
     if item is None:
@@ -208,7 +207,7 @@ def _return_param_field_index_field(
 
 
 def _return_param_index(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, object] | None:
     if item is None:
         return None
@@ -223,7 +222,7 @@ def _return_param_index(
 
 
 def _return_param_index_param(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, int] | None:
     if item is None:
         return None
@@ -241,7 +240,7 @@ def _return_param_index_param(
 
 
 def _return_param_index_param_field(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, int, tuple[str, ...]] | None:
     if item is None:
         return None
@@ -274,7 +273,7 @@ def _return_param_index_param_field(
 
 
 def _return_param_index_field(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, object, tuple[str, ...]] | None:
     if item is None:
         return None
@@ -304,7 +303,7 @@ def _return_param_index_field(
 
 
 def _param_field_writes(
-    items: Any, param_names: tuple[str, ...]
+    items: object, param_names: tuple[str, ...]
 ) -> dict[tuple[int, str], str]:
     writes: dict[tuple[int, str], str] = {}
     if isinstance(items, dict):
@@ -333,7 +332,7 @@ def _param_field_writes(
 
 
 def _param_index_writes(
-    items: Any, param_names: tuple[str, ...]
+    items: object, param_names: tuple[str, ...]
 ) -> dict[tuple[int, object], str]:
     writes: dict[tuple[int, object], str] = {}
     if isinstance(items, dict):

@@ -387,7 +387,7 @@ class SetMutation:
                     receiver_expr, updated_value, current
                 )
             except TypeFlowError:
-                pass
+                return current
         return current
 
     def _updated_container_local_ref_targets(

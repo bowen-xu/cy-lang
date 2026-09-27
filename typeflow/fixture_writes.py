@@ -15,7 +15,6 @@ __all__ = [
     "return_field_writes",
 ]
 
-from typing import Any
 
 from typeflow.functions import EffectSet
 
@@ -49,7 +48,7 @@ from .fixture_nodes import (
 
 
 def _param_field_index_writes(
-    items: Any,
+    items: object,
     param_names: tuple[str, ...],
 ) -> dict[tuple[int, tuple[str, ...], object], str]:
     writes: dict[tuple[int, tuple[str, ...], object], str] = {}
@@ -79,7 +78,7 @@ def _param_field_index_writes(
 
 
 def _param_index_field_writes(
-    items: Any,
+    items: object,
     param_names: tuple[str, ...],
 ) -> dict[tuple[int, object, tuple[str, ...]], str]:
     writes: dict[tuple[int, object, tuple[str, ...]], str] = {}
@@ -109,7 +108,7 @@ def _param_index_field_writes(
 
 
 def _param_field_index_field_writes(
-    items: Any,
+    items: object,
     param_names: tuple[str, ...],
 ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str]:
     writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str] = {}
@@ -154,7 +153,7 @@ def _param_field_index_field_writes(
 
 
 def _param_field_deletes(
-    items: Any, param_names: tuple[str, ...]
+    items: object, param_names: tuple[str, ...]
 ) -> frozenset[tuple[int, tuple[str, ...]]]:
     deletes: set[tuple[int, tuple[str, ...]]] = set()
     for item in _delete_items(items):
@@ -172,7 +171,7 @@ def _param_field_deletes(
 
 
 def _param_index_deletes(
-    items: Any, param_names: tuple[str, ...]
+    items: object, param_names: tuple[str, ...]
 ) -> frozenset[tuple[int, object]]:
     deletes: set[tuple[int, object]] = set()
     for item in _delete_items(items):
@@ -189,7 +188,7 @@ def _param_index_deletes(
 
 
 def _param_field_index_deletes(
-    items: Any,
+    items: object,
     param_names: tuple[str, ...],
 ) -> frozenset[tuple[int, tuple[str, ...], object]]:
     deletes: set[tuple[int, tuple[str, ...], object]] = set()
@@ -210,7 +209,7 @@ def _param_field_index_deletes(
 
 
 def _param_index_field_deletes(
-    items: Any,
+    items: object,
     param_names: tuple[str, ...],
 ) -> frozenset[tuple[int, object, tuple[str, ...]]]:
     deletes: set[tuple[int, object, tuple[str, ...]]] = set()
@@ -231,7 +230,7 @@ def _param_index_field_deletes(
 
 
 def _param_field_index_field_deletes(
-    items: Any,
+    items: object,
     param_names: tuple[str, ...],
 ) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
     deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
@@ -267,7 +266,7 @@ def _param_field_index_field_deletes(
     return frozenset(deletes)
 
 
-def _delete_items(items: Any) -> Any:
+def _delete_items(items: object) -> object:
     if isinstance(items, dict):
         return items.keys()
     if isinstance(items, str):
@@ -297,13 +296,13 @@ def _delete_param_field_index_field_for_effect(
     return param, container_path, _compact_index_marker(index), field_path
 
 
-def _return_field_writes(items: Any) -> dict[str, Any]:
+def _return_field_writes(items: object) -> dict[str, object]:
     if isinstance(items, dict):
         return {
             str(field): _return_field_spec(annotation)
             for field, annotation in items.items()
         }
-    writes: dict[str, Any] = {}
+    writes: dict[str, object] = {}
     for item in items:
         if isinstance(item, dict):
             field = item["field"]
@@ -314,7 +313,7 @@ def _return_field_writes(items: Any) -> dict[str, Any]:
                 or item.get("return_field_writes")
             )
             if nested is not None:
-                spec: dict[str, Any] = {"fields": _return_field_writes(nested)}
+                spec: dict[str, object] = {"fields": _return_field_writes(nested)}
                 if annotation is not None:
                     spec["annotation"] = str(annotation)
                 writes[str(field)] = spec
@@ -327,7 +326,7 @@ def _return_field_writes(items: Any) -> dict[str, Any]:
     return writes
 
 
-def _return_field_spec(item: Any) -> Any:
+def _return_field_spec(item: object) -> object:
     if isinstance(item, dict):
         result = dict(item)
         for key in ("fields", "field_writes", "return_field_writes"):
@@ -342,7 +341,7 @@ def _return_field_spec(item: Any) -> Any:
 
 
 def _effects(
-    item: dict[str, Any] | None, param_names: tuple[str, ...]
+    item: dict[str, object] | None, param_names: tuple[str, ...]
 ) -> EffectSet | None:
     if item is None:
         return None

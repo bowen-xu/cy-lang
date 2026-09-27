@@ -8,6 +8,7 @@ __all__: list[str] = ["CyHIRAdapterPart03"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.classes import InterfaceDef
 from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.types import TypeKey, TypeKind, parse_type
@@ -23,13 +24,15 @@ class CyHIRAdapterPart03:
     ) -> str | None:
         if isinstance(value, cy.HirNameRef) and value.name in param_types:
             return param_types[value.name]
-        resolved = self.adapt_type(getattr(value, "resolved_type", None))
+        resolved = self.adapt_type(optional_attribute(value, "resolved_type", None))
         if resolved is not None:
             return resolved
         if isinstance(value, cy.HirNewExpr):
             return self.adapt_type(value.target_type)
         if isinstance(value, cy.HirGenericClassConsExpr):
-            resolved_name = self.adapt_type(getattr(value, "resolved_type", None))
+            resolved_name = self.adapt_type(
+                optional_attribute(value, "resolved_type", None)
+            )
             if resolved_name is not None and "Unresolved_" not in resolved_name:
                 return resolved_name
             return self._generic_class_name(value.class_name, value.type_args)
@@ -38,7 +41,7 @@ class CyHIRAdapterPart03:
     def _method_source_name(self, node: object) -> str:
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)
-        return getattr(node, "source_name", None) or node.name
+        return optional_attribute(node, "source_name", None) or node.name
 
     def adapt_protocol(
         self, node: object, *, module: str | None = None
@@ -311,6 +314,6 @@ class CyHIRAdapterPart03:
             node.name,
             self.adapt_type(node.type_annotation),
             self.adapt_expr(node.default) if node.default is not None else None,
-            bool(getattr(node, "is_args", False)),
-            bool(getattr(node, "is_kwargs", False)),
+            bool(optional_attribute(node, "is_args", False)),
+            bool(optional_attribute(node, "is_kwargs", False)),
         )

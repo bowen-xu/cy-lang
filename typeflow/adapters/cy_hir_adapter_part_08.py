@@ -10,6 +10,7 @@ from typeflow.adapters.cy_hir import (
     primitive_name,
 )
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.model import (
     ArrayLiteral,
     Assign,
@@ -187,7 +188,9 @@ class CyHIRAdapterPart08:
                 return RefOf(new_object, ref_kind, self.adapt_type(node.target_type))
             return new_object
         if isinstance(node, cy.HirGenericClassConsExpr):
-            resolved_name = self.adapt_type(getattr(node, "resolved_type", None))
+            resolved_name = self.adapt_type(
+                optional_attribute(node, "resolved_type", None)
+            )
             class_name = (
                 resolved_name
                 if resolved_name is not None and "Unresolved_" not in resolved_name
@@ -206,7 +209,7 @@ class CyHIRAdapterPart08:
         if isinstance(node, cy.HirTypeExpr):
             return TypeOf(self.adapt_expr(node.expr))
         if isinstance(node, cy.HirGenericClassTypeObjectExpr):
-            resolved_type = getattr(node, "resolved_type", None)
+            resolved_type = optional_attribute(node, "resolved_type", None)
             if isinstance(resolved_type, cy.HirTypeObjectType):
                 return TypeLiteral(
                     self.adapt_type(resolved_type.inner)
@@ -300,7 +303,7 @@ class CyHIRAdapterPart08:
         )
 
     def _new_expr_ref_kind(self, node: object) -> str | None:
-        resolved_type = getattr(node, "resolved_type", None)
+        resolved_type = optional_attribute(node, "resolved_type", None)
         if isinstance(resolved_type, cy.HirRefType):
             return "ref"
         if isinstance(resolved_type, cy.HirCrefType):
@@ -362,7 +365,9 @@ class CyHIRAdapterPart08:
             or target.kw_unpack_args
         ):
             raise UnsupportedHIRNode(target)
-        if not isinstance(getattr(target.callee, "resolved_type", None), cy.HirRefType):
+        if not isinstance(
+            optional_attribute(target.callee, "resolved_type", None), cy.HirRefType
+        ):
             raise UnsupportedHIRNode(target)
         return self.adapt_expr(target.callee)
 

@@ -302,8 +302,8 @@ class ControlFlowAnalysis:
         )
 
     def _transfer_edge(self, edge: object, env: TypeEnv) -> TypeEnv:
-        stop_iteration_expr = getattr(edge, "stop_iteration_expr", None)
-        stop_iteration_condition = getattr(edge, "stop_iteration_condition", False)
+        stop_iteration_expr = edge.stop_iteration_expr
+        stop_iteration_condition = edge.stop_iteration_condition
         if (
             stop_iteration_expr is not None
             and not self._stop_iteration_edge_may_raise_stop_iteration(

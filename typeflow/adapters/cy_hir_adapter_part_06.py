@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 __all__: list[str] = ["CyHIRAdapterPart06"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.model import Name
 
 
@@ -16,7 +15,7 @@ class CyHIRAdapterPart06:
     def _adapt_param_index_deletes(
         self, node: object, *, maybe: bool = False
     ) -> frozenset[tuple[int, object]]:
-        raw = getattr(
+        raw = optional_attribute(
             node,
             "_typeflow_maybe_param_index_deletes"
             if maybe
@@ -24,7 +23,7 @@ class CyHIRAdapterPart06:
             None,
         )
         if raw is None:
-            raw = getattr(
+            raw = optional_attribute(
                 node,
                 "maybe_param_index_deletes" if maybe else "param_index_deletes",
                 None,
@@ -52,7 +51,7 @@ class CyHIRAdapterPart06:
         *,
         maybe: bool = False,
     ) -> frozenset[tuple[int, tuple[str, ...], object]]:
-        raw = getattr(
+        raw = optional_attribute(
             node,
             "_typeflow_maybe_param_field_index_deletes"
             if maybe
@@ -60,7 +59,7 @@ class CyHIRAdapterPart06:
             None,
         )
         if raw is None:
-            raw = getattr(
+            raw = optional_attribute(
                 node,
                 "maybe_param_field_index_deletes"
                 if maybe
@@ -100,7 +99,7 @@ class CyHIRAdapterPart06:
         *,
         maybe: bool = False,
     ) -> frozenset[tuple[int, object, tuple[str, ...]]]:
-        raw = getattr(
+        raw = optional_attribute(
             node,
             "_typeflow_maybe_param_index_field_deletes"
             if maybe
@@ -108,7 +107,7 @@ class CyHIRAdapterPart06:
             None,
         )
         if raw is None:
-            raw = getattr(
+            raw = optional_attribute(
                 node,
                 "maybe_param_index_field_deletes"
                 if maybe
@@ -148,7 +147,7 @@ class CyHIRAdapterPart06:
         *,
         maybe: bool = False,
     ) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
-        raw = getattr(
+        raw = optional_attribute(
             node,
             "_typeflow_maybe_param_field_index_field_deletes"
             if maybe
@@ -156,7 +155,7 @@ class CyHIRAdapterPart06:
             None,
         )
         if raw is None:
-            raw = getattr(
+            raw = optional_attribute(
                 node,
                 "maybe_param_field_index_field_deletes"
                 if maybe
@@ -304,10 +303,10 @@ class CyHIRAdapterPart06:
 
     def _adapt_return_field_writes(
         self, node: object, private_name: str, public_name: str
-    ) -> dict[str, Any]:
-        raw = getattr(node, private_name, None)
+    ) -> dict[str, object]:
+        raw = optional_attribute(node, private_name, None)
         if raw is None:
-            raw = getattr(node, public_name, None)
+            raw = optional_attribute(node, public_name, None)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -315,7 +314,7 @@ class CyHIRAdapterPart06:
                 str(field): self._adapt_return_field_spec(annotation)
                 for field, annotation in raw.items()
             }
-        writes: dict[str, Any] = {}
+        writes: dict[str, object] = {}
         for item in raw:
             if isinstance(item, dict):
                 field = item.get("field")
@@ -328,7 +327,7 @@ class CyHIRAdapterPart06:
                 if field is None:
                     raise UnsupportedHIRNode(node)
                 if nested is not None:
-                    spec: dict[str, Any] = {
+                    spec: dict[str, object] = {
                         "fields": self._adapt_return_field_writes_from_raw(nested)
                     }
                     if annotation is not None:
@@ -342,14 +341,14 @@ class CyHIRAdapterPart06:
             writes[str(field)] = str(annotation)
         return writes
 
-    def _adapt_return_field_writes_from_raw(self, raw: object) -> dict[str, Any]:
+    def _adapt_return_field_writes_from_raw(self, raw: object) -> dict[str, object]:
         if isinstance(raw, dict):
             return {
                 str(field): self._adapt_return_field_spec(annotation)
                 for field, annotation in raw.items()
             }
-        writes: dict[str, Any] = {}
-        for item in raw:  # type: ignore[union-attr]
+        writes: dict[str, object] = {}
+        for item in raw:  # type: ignore[union-attr]  # 外部 HIR raw 边界仅在此处迭代。
             if isinstance(item, dict):
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
@@ -361,7 +360,7 @@ class CyHIRAdapterPart06:
                 if field is None:
                     raise UnsupportedHIRNode(item)
                 if nested is not None:
-                    spec: dict[str, Any] = {
+                    spec: dict[str, object] = {
                         "fields": self._adapt_return_field_writes_from_raw(nested)
                     }
                     if annotation is not None:

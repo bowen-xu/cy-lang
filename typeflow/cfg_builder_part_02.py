@@ -328,7 +328,7 @@ class CFGBuilderPart02:
         finally:
             self._case_cleanup_stack.pop()
 
-    def _match_case_condition(self, stmt: Match, case) -> Expr | None:
+    def _match_case_condition(self, stmt: Match, case: MatchCase) -> Expr | None:
         if case.type_name is not None:
             return IsInstance(stmt.subject, case.type_name)
         if case.literal is not None:
@@ -339,13 +339,15 @@ class CFGBuilderPart02:
             return ClassPatternMatch(stmt.subject, case.class_pattern)
         return None
 
-    def _match_case_bindings(self, stmt: Match, case) -> tuple[MatchBind, ...]:
+    def _match_case_bindings(
+        self, stmt: Match, case: MatchCase
+    ) -> tuple[MatchBind, ...]:
         pattern = self._match_case_pattern(case)
         if pattern is None or not match_pattern_has_binding(pattern):
             return ()
         return (MatchBind(stmt.subject, pattern),)
 
-    def _match_case_pattern(self, case) -> MatchPattern | None:
+    def _match_case_pattern(self, case: MatchCase) -> MatchPattern | None:
         if case.type_name is not None:
             return MatchPattern(
                 "type", type_name=case.type_name, bind_name=case.bind_name
@@ -396,7 +398,7 @@ class CFGBuilderPart02:
             cleanup_exits.append(cleanup)
         return tuple(cleanup_exits)
 
-    def _match_bound_names(self, case) -> tuple[str, ...]:
+    def _match_bound_names(self, case: MatchCase) -> tuple[str, ...]:
         pattern = self._match_case_pattern(case)
         if pattern is None:
             return ()

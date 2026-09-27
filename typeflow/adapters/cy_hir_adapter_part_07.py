@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 __all__: list[str] = ["CyHIRAdapterPart07"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.model import (
     Break,
     Continue,
@@ -35,7 +34,7 @@ from typeflow.model import (
 class CyHIRAdapterPart07:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_return_field_spec(self, item: object) -> Any:
+    def _adapt_return_field_spec(self, item: object) -> object:
         if isinstance(item, dict):
             result = dict(item)
             for key in ("fields", "field_writes", "return_field_writes"):
@@ -54,9 +53,9 @@ class CyHIRAdapterPart07:
         private_name: str = "_typeflow_global_writes",
         public_name: str = "global_writes",
     ) -> dict[str, str]:
-        raw = getattr(node, private_name, None)
+        raw = optional_attribute(node, private_name, None)
         if raw is None:
-            raw = getattr(node, public_name, None)
+            raw = optional_attribute(node, public_name, None)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -77,8 +76,8 @@ class CyHIRAdapterPart07:
         if isinstance(param, int):
             return param
         if isinstance(param, str):
-            for index, hir_param in enumerate(getattr(node, "params", ())):
-                if getattr(hir_param, "name", None) == param:
+            for index, hir_param in enumerate(optional_attribute(node, "params", ())):
+                if optional_attribute(hir_param, "name", None) == param:
                     return index
         raise UnsupportedHIRNode(node)
 
@@ -208,9 +207,9 @@ class CyHIRAdapterPart07:
         return self.adapt_type(annotation)
 
     def _adapt_match_pattern(self, case: object) -> MatchPattern:
-        if getattr(case, "guard", None) is not None:
+        if optional_attribute(case, "guard", None) is not None:
             raise UnsupportedHIRNode(case)
-        if getattr(case, "is_rest", False):
+        if optional_attribute(case, "is_rest", False):
             return MatchPattern("rest", bind_name=case.bind_name)
         if case.kind == "wildcard":
             return MatchPattern("wildcard", bind_name=case.bind_name)

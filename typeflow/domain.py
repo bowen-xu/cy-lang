@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
 
 from typeflow.diagnostics import Origin
 from typeflow.types import TypeKey
@@ -58,15 +57,15 @@ class LazyIteratorEffect:
     """Effect metadata that runs when a lazy iterator is consumed."""
 
     kind: str
-    callback: Any
-    args: tuple[Any, ...] = ()
-    arg_exprs: tuple[Any, ...] = ()
-    arg_groups: tuple[tuple[Any, ...], ...] = ()
-    arg_group_batches: tuple[tuple[tuple[Any, ...], ...], ...] = ()
-    pending_arg_groups: tuple[tuple[Any, ...], ...] = ()
-    stop_arg_groups: tuple[tuple[Any, ...], ...] = ()
-    source_values: tuple[Any, ...] = ()
-    source_exprs: tuple[Any, ...] = ()
+    callback: object
+    args: tuple[object, ...] = ()
+    arg_exprs: tuple[object, ...] = ()
+    arg_groups: tuple[tuple[object, ...], ...] = ()
+    arg_group_batches: tuple[tuple[tuple[object, ...], ...], ...] = ()
+    pending_arg_groups: tuple[tuple[object, ...], ...] = ()
+    stop_arg_groups: tuple[tuple[object, ...], ...] = ()
+    source_values: tuple[object, ...] = ()
+    source_exprs: tuple[object, ...] = ()
 
 
 from .abstract_value_part_01 import AbstractValuePart01
@@ -90,7 +89,7 @@ class AbstractValue(AbstractValuePart01):
 
     borrow_targets: frozenset[str] = field(default_factory=frozenset)
 
-    lvalue_targets: frozenset[tuple[Any, ...]] = field(default_factory=frozenset)
+    lvalue_targets: frozenset[tuple[object, ...]] = field(default_factory=frozenset)
 
     local_ref_targets: frozenset[str] = field(default_factory=frozenset)
 
@@ -100,7 +99,7 @@ class AbstractValue(AbstractValuePart01):
 
     lazy_iterator_effects: tuple[LazyIteratorEffect, ...] = ()
 
-    const_value: Any = UNKNOWN_CONST
+    const_value: object = UNKNOWN_CONST
 
     variant: VariantFact | None = None
 

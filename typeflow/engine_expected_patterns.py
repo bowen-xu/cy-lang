@@ -195,7 +195,7 @@ class ExpectedPatternAnalysis:
         try:
             self._validate_vref_annotation(vref)
         except TypeFlowError:
-            pass
+            return f"variant[{', '.join(members)}]"
         else:
             members.append(vref)
         return f"variant[{', '.join(members)}]"

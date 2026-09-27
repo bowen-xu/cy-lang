@@ -128,7 +128,8 @@ class CallableStopIteration:
                             return True
                         continue
             except TypeFlowError:
-                pass
+                # builtin 形状不适用时继续尝试用户定义方法分派。
+                member_builtin_arg_exprs = None
             for class_def in self._dispatch_classes_for_type(typ):
                 for method_owner, methods in self._lookup_method_layers(
                     class_def, expr.method_name

@@ -9,6 +9,7 @@ from typeflow.adapters.cy_hir import (
     cy,
 )
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.functions import ModuleDef
 from typeflow.model import Stmt
@@ -103,10 +104,10 @@ class CyHIRAdapterPart01:
     ) -> tuple[object, ...]:
         result: list[object] = []
         seen: set[str] = set()
-        for item in (*body, *getattr(node, "declarations", ())):
+        for item in (*body, *optional_attribute(node, "declarations", ())):
             if not isinstance(item, cy.HirFunction):
                 continue
-            if getattr(item, "captured_vars", ()):
+            if optional_attribute(item, "captured_vars", ()):
                 continue
             if item.provenance.imported_dependency:
                 continue
@@ -124,7 +125,7 @@ class CyHIRAdapterPart01:
             if isinstance(item, cy.HirImport):
                 module_name = item.module
             elif isinstance(item, cy.HirResolvedImport):
-                module_name = getattr(item.imported_module, "name", None)
+                module_name = optional_attribute(item.imported_module, "name", None)
             if module_name is None or module_name in seen:
                 continue
             seen.add(module_name)
@@ -148,7 +149,7 @@ class CyHIRAdapterPart01:
         symbols: dict[str, str] = {}
         for item in body:
             if isinstance(item, cy.HirResolvedImport):
-                module_name = getattr(item.imported_module, "name", None)
+                module_name = optional_attribute(item.imported_module, "name", None)
                 if module_name is not None:
                     symbols[item.local_name] = f"{module_name}.{item.source_name}"
                 continue
@@ -187,7 +188,10 @@ class CyHIRAdapterPart01:
     def _module_class_protocol_items(self, node: object) -> tuple[object, ...]:
         items: list[object] = []
         seen: set[int] = set()
-        for item in (*getattr(node, "body", ()), *getattr(node, "declarations", ())):
+        for item in (
+            *optional_attribute(node, "body", ()),
+            *optional_attribute(node, "declarations", ()),
+        ):
             if not isinstance(item, (cy.HirClass, cy.HirProtocol)):
                 continue
             marker = id(item)

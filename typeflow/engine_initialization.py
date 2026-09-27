@@ -47,7 +47,7 @@ class EngineInitialization:
         max_loop_iterations: int = 32,
         max_summary_iterations: int = 32,
         max_generic_specializations: int = 64,
-    ):
+    ) -> None:
         self.policy = policy or TypeFlowPolicy.research()
         self.max_variant_members = (
             self.policy.max_variant_members if policy else max_variant_members

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 __all__: list[str] = [
     "apply_cy_typeflow_local_variant_bootstrap",
@@ -14,6 +14,7 @@ __all__: list[str] = [
 ]
 
 from typeflow.adapters import CyHIRAdapter
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.cy_bridge import (
     CyTypeFlowBridgeError,
     CyTypeFlowReturnBootstrapDecision,
@@ -55,12 +56,12 @@ def apply_cy_typeflow_missing_return_type_bootstrap(
     for label, function in cy_typeflow_bootstrap_functions(module):
         match_names = {
             label,
-            getattr(function, "name", ""),
-            getattr(function, "source_name", "") or "",
+            optional_attribute(function, "name", ""),
+            optional_attribute(function, "source_name", "") or "",
         }
         if wanted is not None and not (wanted & match_names):
             continue
-        existing_return_type = getattr(function, "return_type", None)
+        existing_return_type = optional_attribute(function, "return_type", None)
         has_value_return = cy_typeflow_has_value_return(function)
         local_candidates = cy_typeflow_local_var_decls(function)
         if not has_value_return and not local_candidates:
@@ -152,10 +153,12 @@ def apply_cy_typeflow_local_variant_bootstrap(
     for index, decl in enumerate(
         local_candidates or cy_typeflow_local_var_decls(function), start=1
     ):
-        binding = cy_typeflow_result_binding(typeflow_result, getattr(decl, "name", ""))
+        binding = cy_typeflow_result_binding(
+            typeflow_result, optional_attribute(decl, "name", "")
+        )
         if binding is None:
             continue
-        typeflow_type = getattr(binding, "storage_type", None)
+        typeflow_type = optional_attribute(binding, "storage_type", None)
         if not cy_typeflow_bootstrap_local_storage_type(typeflow_type):
             continue
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
@@ -163,12 +166,12 @@ def apply_cy_typeflow_local_variant_bootstrap(
         target = decl.redefined_target
         if (
             type(target).__name__ == "HirVarDecl"
-            and getattr(target, "type_annotation", None) is None
+            and optional_attribute(target, "type_annotation", None) is None
         ):
             target.type_annotation = cy_hir_type_from_typeflow_type(typeflow_type)
         decisions.append(
             CyTypeFlowReturnBootstrapDecision(
-                f"{label}.{getattr(decl, 'name', '<var>')}#{index}",
+                f"{label}.{optional_attribute(decl, 'name', '<var>')}#{index}",
                 function,
                 typeflow_type,
                 "applied",
@@ -297,7 +300,9 @@ def single_inner(typ: TypeKey) -> object:
 
 
 def cy_hir_class_type_from_type_key(
-    typ: TypeKey, generic_class_type, unresolved_type
+    typ: TypeKey,
+    generic_class_type: Callable[..., object],
+    unresolved_type: Callable[..., object],
 ) -> object:
     """提供 Cy TypeFlow bridge 的 cy_hir_class_type_from_type_key 操作。"""
     name = typ.name or ""

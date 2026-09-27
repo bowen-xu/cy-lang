@@ -109,7 +109,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`1,701` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `865` 个手写模块、`1,625` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -483,6 +483,11 @@ summary phases 改为公开职责模块和 collaborator 名称；shared summary 
 route、incremental sentinels 与 adapter primitive helper 均提升为显式 contract，并补齐 fragment `__all__`。
 compileall、Ruff、TypeFlow/bridge/module 相关单测 2,171 passed / 383 subtests 通过；全仓快照由 1,772 降至 1,701，
 TypeFlow cross-module-private findings 已清零。
+
+同日 TypeFlow HIR metadata boundary 批次：新增 `adapters.metadata.optional_attribute` 作为唯一外部 HIR
+动态字段读取边界，将 adapter 分片和 Cy bridge 的 48 次重复 `getattr` 收敛到该 helper；CFG edge 已改用明确字段
+访问，并补齐 boundary 类型与中文约束说明。compileall、Ruff、TypeFlow/adapter/bridge/fixture 相关单测
+2,351 passed / 587 subtests 通过；当前快照为 865 个模块、1,625 findings，TypeFlow dynamic-getattr findings 已清零。
 
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。

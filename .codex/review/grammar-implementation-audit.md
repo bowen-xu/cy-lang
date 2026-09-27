@@ -307,6 +307,7 @@ errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型�
 2026-09-28 tools gate Docstring 收口补充：86 个工具模块已补齐模块职责 Docstring，重复的 gate `run`/`validate`/`main` 入口已补齐中文参数和返回契约。compileall、Ruff、规范审计相关单测 39 passed；全仓手写 coding-standard 快照更新为 864 模块、1,850 findings。工具私有模块导入、Any、动态访问和长行债务仍未完成。
 2026-09-28 TypeFlow CFG/adapter contract 收口补充：3 个 CFG builder 与 10 个 Cy HIR adapter 编号分片已改为公开职责模块和 collaborator 名称，fragment `__all__` 已补齐；`CFGBuilder`/`CyHIRAdapter` MRO 与方法顺序保持不变。compileall、Ruff、TypeFlow/adapter/bridge 相关单测 2,343 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、1,772 findings。剩余 phase/private host、动态属性和工具私有导入债务仍未完成。
 2026-09-28 TypeFlow bridge/domain/session contract 收口补充：Cy bridge、incremental session、domain fragments、builtin/summary phases 已改为公开职责模块和 collaborator 名称；shared summary identity、variant candidate、CFG exception route、incremental sentinels 与 adapter primitive helper 已提升为显式 contract，TypeFlow cross-module-private findings 清零。compileall、Ruff、TypeFlow/bridge/module 相关单测 2,171 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、1,701 findings。剩余动态属性、类型标注、tools 私有导入和 composition-root 解耦债务仍未完成。
+2026-09-28 TypeFlow HIR metadata boundary 收口补充：新增 `adapters.metadata.optional_attribute` 作为唯一外部 HIR 动态字段读取边界，adapter/Cy bridge 的 48 次重复 `getattr` 已收敛，CFG edge 已改为明确字段访问；TypeFlow dynamic-getattr findings 清零。compileall、Ruff、TypeFlow/adapter/bridge/fixture 相关单测 2,351 passed / 587 subtests 通过；全仓手写 coding-standard 快照更新为 865 模块、1,625 findings。剩余 broad exception、dynamic setattr、tools 私有导入/Any/长行和 composition-root 解耦债务仍未完成。
 
 ### 5.2 验证限制
 

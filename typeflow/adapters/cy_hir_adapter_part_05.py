@@ -5,16 +5,7 @@ from __future__ import annotations
 __all__: list[str] = ["CyHIRAdapterPart05"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
-
-
-def _optional_attribute(node: object, name: str) -> object | None:
-    """读取外部 Cy HIR 动态元数据；缺失字段统一映射为 ``None``。"""
-
-    # Cy HIR 元数据由语义阶段按兼容版本动态附加；仅在此 adapter 边界读取。
-    try:
-        return getattr(node, name)
-    except AttributeError:
-        return None
+from typeflow.adapters.metadata import optional_attribute
 
 
 class CyHIRAdapterPart05:
@@ -23,9 +14,9 @@ class CyHIRAdapterPart05:
     def _adapt_return_param_index_param_field(
         self, node: object
     ) -> tuple[int, int, tuple[str, ...]] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_index_param_field")
+        raw = optional_attribute(node, "_typeflow_return_param_index_param_field")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_index_param_field")
+            raw = optional_attribute(node, "return_param_index_param_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -52,9 +43,9 @@ class CyHIRAdapterPart05:
     def _adapt_return_param_index_field(
         self, node: object
     ) -> tuple[int, object, tuple[str, ...]] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_index_field")
+        raw = optional_attribute(node, "_typeflow_return_param_index_field")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_index_field")
+            raw = optional_attribute(node, "return_param_index_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -81,9 +72,9 @@ class CyHIRAdapterPart05:
         )
 
     def _adapt_return_deref_param(self, node: object) -> int | None:
-        raw = _optional_attribute(node, "_typeflow_return_deref_param")
+        raw = optional_attribute(node, "_typeflow_return_deref_param")
         if raw is None:
-            raw = _optional_attribute(node, "return_deref_param")
+            raw = optional_attribute(node, "return_deref_param")
         if raw is None:
             return None
         return self._adapt_param_index(node, raw)
@@ -94,9 +85,9 @@ class CyHIRAdapterPart05:
         private_name: str,
         public_name: str,
     ) -> dict[tuple[int, str], str]:
-        raw = _optional_attribute(node, private_name)
+        raw = optional_attribute(node, private_name)
         if raw is None:
-            raw = _optional_attribute(node, public_name)
+            raw = optional_attribute(node, public_name)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -128,9 +119,9 @@ class CyHIRAdapterPart05:
         private_name: str,
         public_name: str,
     ) -> dict[tuple[int, object], str]:
-        raw = _optional_attribute(node, private_name)
+        raw = optional_attribute(node, private_name)
         if raw is None:
-            raw = _optional_attribute(node, public_name)
+            raw = optional_attribute(node, public_name)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -164,9 +155,9 @@ class CyHIRAdapterPart05:
         private_name: str,
         public_name: str,
     ) -> dict[tuple[int, tuple[str, ...], object], str]:
-        raw = _optional_attribute(node, private_name)
+        raw = optional_attribute(node, private_name)
         if raw is None:
-            raw = _optional_attribute(node, public_name)
+            raw = optional_attribute(node, public_name)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -206,9 +197,9 @@ class CyHIRAdapterPart05:
         private_name: str,
         public_name: str,
     ) -> dict[tuple[int, object, tuple[str, ...]], str]:
-        raw = _optional_attribute(node, private_name)
+        raw = optional_attribute(node, private_name)
         if raw is None:
-            raw = _optional_attribute(node, public_name)
+            raw = optional_attribute(node, public_name)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -248,9 +239,9 @@ class CyHIRAdapterPart05:
         private_name: str,
         public_name: str,
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str]:
-        raw = _optional_attribute(node, private_name)
+        raw = optional_attribute(node, private_name)
         if raw is None:
-            raw = _optional_attribute(node, public_name)
+            raw = optional_attribute(node, public_name)
         if raw is None:
             return {}
         if isinstance(raw, dict):
@@ -298,9 +289,9 @@ class CyHIRAdapterPart05:
         return writes
 
     def _adapt_param_deletes(self, node: object) -> frozenset[int]:
-        raw = _optional_attribute(node, "_typeflow_maybe_param_deletes")
+        raw = optional_attribute(node, "_typeflow_maybe_param_deletes")
         if raw is None:
-            raw = _optional_attribute(node, "maybe_param_deletes")
+            raw = optional_attribute(node, "maybe_param_deletes")
         if raw is None:
             return frozenset()
         return frozenset(self._adapt_param_index(node, item) for item in raw)
@@ -311,14 +302,14 @@ class CyHIRAdapterPart05:
         *,
         maybe: bool = False,
     ) -> frozenset[tuple[int, tuple[str, ...]]]:
-        raw = _optional_attribute(
+        raw = optional_attribute(
             node,
             "_typeflow_maybe_param_field_deletes"
             if maybe
             else "_typeflow_param_field_deletes",
         )
         if raw is None:
-            raw = _optional_attribute(
+            raw = optional_attribute(
                 node,
                 "maybe_param_field_deletes" if maybe else "param_field_deletes",
             )

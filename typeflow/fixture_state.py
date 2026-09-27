@@ -4,7 +4,6 @@ from __future__ import annotations
 
 __all__ = ["assert_fixture_const", "initial_env", "policy"]
 
-from typing import Any
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -20,13 +19,13 @@ from typeflow.types import (
 )
 
 
-def _assert_fixture_const(label: str, value: AbstractValue, expected: Any) -> None:
+def _assert_fixture_const(label: str, value: AbstractValue, expected: object) -> None:
     actual = _fixture_const(value)
     if actual != expected:
         raise AssertionError(f"expected {label} const {expected!r}, got {actual!r}")
 
 
-def _fixture_const(value: Any) -> Any:
+def _fixture_const(value: object) -> object:
     if isinstance(value, AbstractValue):
         return _fixture_const(value.const_value)
     if value is UNKNOWN_CONST:
@@ -73,7 +72,7 @@ def _initial_value_for_storage(typ: str) -> AbstractValue:
     return AbstractValue.of_type(typ)
 
 
-def _policy(spec: dict[str, Any] | None) -> TypeFlowPolicy | None:
+def _policy(spec: dict[str, object] | None) -> TypeFlowPolicy | None:
     if spec is None:
         return None
     return TypeFlowPolicy(**spec)

@@ -5,17 +5,8 @@ from __future__ import annotations
 __all__: list[str] = ["CyHIRAdapterPart04"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.functions import EffectSet
-
-
-def _optional_attribute(node: object, name: str) -> object | None:
-    """读取外部 Cy HIR 动态元数据；缺失字段统一映射为 ``None``。"""
-
-    # Cy HIR 元数据由语义阶段按兼容版本动态附加；仅在此 adapter 边界读取。
-    try:
-        return getattr(node, name)
-    except AttributeError:
-        return None
 
 
 class CyHIRAdapterPart04:
@@ -23,9 +14,9 @@ class CyHIRAdapterPart04:
 
     def _adapt_declared_effects(self, node: object) -> EffectSet | None:
         raw = (
-            _optional_attribute(node, "_typeflow_declared_effects")
-            or _optional_attribute(node, "_typeflow_effects")
-            or _optional_attribute(node, "declared_effects")
+            optional_attribute(node, "_typeflow_declared_effects")
+            or optional_attribute(node, "_typeflow_effects")
+            or optional_attribute(node, "declared_effects")
         )
         if raw is None:
             return None
@@ -36,14 +27,14 @@ class CyHIRAdapterPart04:
             if isinstance(raw, dict):
                 source = raw.get(name, ())
             else:
-                source = _optional_attribute(raw, name) or ()
+                source = optional_attribute(raw, name) or ()
             return frozenset(self._adapt_param_index(node, value) for value in source)
 
         if isinstance(raw, dict):
             raises_stop_iteration = bool(raw.get("raises_stop_iteration", False))
         else:
             raises_stop_iteration = bool(
-                _optional_attribute(raw, "raises_stop_iteration")
+                optional_attribute(raw, "raises_stop_iteration")
             )
         return EffectSet(
             mutates_params=values("mutates_params"),
@@ -54,12 +45,12 @@ class CyHIRAdapterPart04:
         )
 
     def _adapt_generic_bindings(self, node: object) -> dict[str, str]:
-        raw = _optional_attribute(node, "_typeflow_generic_bindings")
+        raw = optional_attribute(node, "_typeflow_generic_bindings")
         if raw is None:
-            raw = _optional_attribute(node, "generic_bindings")
+            raw = optional_attribute(node, "generic_bindings")
         if raw is None:
             return {}
-        items_method = _optional_attribute(raw, "items")
+        items_method = optional_attribute(raw, "items")
         if callable(items_method):
             items = items_method()
         else:
@@ -77,9 +68,9 @@ class CyHIRAdapterPart04:
         return bindings
 
     def _adapt_return_param_field(self, node: object) -> tuple[int, str] | None:
-        raw = _optional_attribute(
+        raw = optional_attribute(
             node, "_typeflow_return_param_field"
-        ) or _optional_attribute(node, "return_param_field")
+        ) or optional_attribute(node, "return_param_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -96,9 +87,9 @@ class CyHIRAdapterPart04:
     def _adapt_return_param_field_path(
         self, node: object
     ) -> tuple[int, tuple[str, ...]] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_field_path")
+        raw = optional_attribute(node, "_typeflow_return_param_field_path")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_field_path")
+            raw = optional_attribute(node, "return_param_field_path")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -122,9 +113,9 @@ class CyHIRAdapterPart04:
     def _adapt_return_param_field_index(
         self, node: object
     ) -> tuple[int, tuple[str, ...], object] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_field_index")
+        raw = optional_attribute(node, "_typeflow_return_param_field_index")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_field_index")
+            raw = optional_attribute(node, "return_param_field_index")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -153,9 +144,9 @@ class CyHIRAdapterPart04:
     def _adapt_return_param_field_index_param(
         self, node: object
     ) -> tuple[int, tuple[str, ...], int] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_field_index_param")
+        raw = optional_attribute(node, "_typeflow_return_param_field_index_param")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_field_index_param")
+            raw = optional_attribute(node, "return_param_field_index_param")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -183,11 +174,9 @@ class CyHIRAdapterPart04:
         self,
         node: object,
     ) -> tuple[int, tuple[str, ...], int, tuple[str, ...]] | None:
-        raw = _optional_attribute(
-            node, "_typeflow_return_param_field_index_param_field"
-        )
+        raw = optional_attribute(node, "_typeflow_return_param_field_index_param_field")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_field_index_param_field")
+            raw = optional_attribute(node, "return_param_field_index_param_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -225,9 +214,9 @@ class CyHIRAdapterPart04:
         self,
         node: object,
     ) -> tuple[int, tuple[str, ...], object, tuple[str, ...]] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_field_index_field")
+        raw = optional_attribute(node, "_typeflow_return_param_field_index_field")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_field_index_field")
+            raw = optional_attribute(node, "return_param_field_index_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -263,9 +252,9 @@ class CyHIRAdapterPart04:
     def _adapt_return_param_contained_field(
         self, node: object
     ) -> tuple[int, str] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_contained_field")
+        raw = optional_attribute(node, "_typeflow_return_param_contained_field")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_contained_field")
+            raw = optional_attribute(node, "return_param_contained_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -280,25 +269,25 @@ class CyHIRAdapterPart04:
         return self._adapt_param_index(node, param), str(field)
 
     def _adapt_return_param(self, node: object) -> int | None:
-        raw = _optional_attribute(node, "_typeflow_return_param")
+        raw = optional_attribute(node, "_typeflow_return_param")
         if raw is None:
-            raw = _optional_attribute(node, "return_param")
+            raw = optional_attribute(node, "return_param")
         if raw is None:
             return None
         return self._adapt_param_index(node, raw)
 
     def _adapt_return_param_contained(self, node: object) -> int | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_contained")
+        raw = optional_attribute(node, "_typeflow_return_param_contained")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_contained")
+            raw = optional_attribute(node, "return_param_contained")
         if raw is None:
             return None
         return self._adapt_param_index(node, raw)
 
     def _adapt_return_param_index(self, node: object) -> tuple[int, object] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_index")
+        raw = optional_attribute(node, "_typeflow_return_param_index")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_index")
+            raw = optional_attribute(node, "return_param_index")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -318,9 +307,9 @@ class CyHIRAdapterPart04:
         return self._adapt_param_index(node, param), marker
 
     def _adapt_return_param_index_param(self, node: object) -> tuple[int, int] | None:
-        raw = _optional_attribute(node, "_typeflow_return_param_index_param")
+        raw = optional_attribute(node, "_typeflow_return_param_index_param")
         if raw is None:
-            raw = _optional_attribute(node, "return_param_index_param")
+            raw = optional_attribute(node, "return_param_index_param")
         if raw is None:
             return None
         if isinstance(raw, str):

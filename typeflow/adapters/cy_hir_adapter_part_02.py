@@ -6,6 +6,7 @@ __all__: list[str] = ["CyHIRAdapterPart02"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.classes import ClassDef, FieldDef
 from typeflow.functions import FunctionDef, FunctionParam
 
@@ -47,9 +48,9 @@ class CyHIRAdapterPart02:
             generic_bindings=self._adapt_generic_bindings(node),
             declared_effects=self._adapt_declared_effects(node),
             external=bool(
-                getattr(node, "is_ellipsis_body", False)
+                optional_attribute(node, "is_ellipsis_body", False)
                 or (
-                    getattr(node, "is_interface_abi", False)
+                    optional_attribute(node, "is_interface_abi", False)
                     and bool(node.params)
                     and node.params[0].name == "self"
                 )
@@ -252,16 +253,16 @@ class CyHIRAdapterPart02:
             implements=implements,
             associated_types=associated_types,
             type_params=tuple(
-                param.name for param in getattr(node, "generic_params", ())
+                param.name for param in optional_attribute(node, "generic_params", ())
             ),
             type_param_bounds={
                 param.name: self.adapt_type(param.constraint)
-                for param in getattr(node, "generic_params", ())
+                for param in optional_attribute(node, "generic_params", ())
                 if param.constraint is not None
             },
             type_param_defaults={
                 param.name: self.adapt_type(param.default)
-                for param in getattr(node, "generic_params", ())
+                for param in optional_attribute(node, "generic_params", ())
                 if param.default is not None
             },
             module=module,

@@ -11,7 +11,6 @@ from dataclasses import (
     is_dataclass,
     replace,
 )
-from typing import Any
 
 from typeflow.domain import (
     AbstractValue,
@@ -330,9 +329,9 @@ class FunctionSpecialization:
 
     def _substitute_declared_write_annotations(
         self,
-        writes: dict[Any, str],
+        writes: dict[object, str],
         bindings: dict[str, str],
-    ) -> dict[Any, str]:
+    ) -> dict[object, str]:
         return {
             key: self._substitute_annotation(annotation, bindings) or annotation
             for key, annotation in writes.items()

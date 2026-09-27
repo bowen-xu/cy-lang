@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import Any
 
 __all__: list[str] = [
     "TypeFlowIncrementalSessionPart02",
@@ -277,7 +276,7 @@ class TypeFlowIncrementalSessionPart02:
             return None
         return self._module_summary_signature(cached.summary)
 
-    def _binding_map_signature(self, values: dict[Any, Any]) -> object:
+    def _binding_map_signature(self, values: dict[object, object]) -> object:
         return tuple(
             sorted(
                 (
@@ -288,7 +287,7 @@ class TypeFlowIncrementalSessionPart02:
             )
         )
 
-    def _value_map_signature(self, values: dict[Any, AbstractValue]) -> object:
+    def _value_map_signature(self, values: dict[object, AbstractValue]) -> object:
         return tuple(
             sorted(
                 ((key, self._value_signature(value)) for key, value in values.items()),
@@ -296,10 +295,10 @@ class TypeFlowIncrementalSessionPart02:
             )
         )
 
-    def _stable_set_signature(self, values: Iterable[Any]) -> object:
+    def _stable_set_signature(self, values: Iterable[object]) -> object:
         return tuple(sorted(values, key=repr))
 
-    def _plain_map_signature(self, values: dict[Any, Any]) -> object:
+    def _plain_map_signature(self, values: dict[object, object]) -> object:
         return tuple(sorted(values.items(), key=lambda item: repr(item[0])))
 
     def _module_summary_signature(self, summary: ModuleSummary) -> object:

@@ -12,7 +12,6 @@ __all__ = [
     "stmts",
 ]
 
-from typing import Any
 
 from typeflow.functions import FunctionParam
 from typeflow.model import (
@@ -77,11 +76,11 @@ from typeflow.model import (
 )
 
 
-def _stmts(items: Any) -> list[Any]:
+def _stmts(items: object) -> list[object]:
     return [_stmt(item) for item in items]
 
 
-def _stmt(item: dict[str, Any]) -> Any:
+def _stmt(item: dict[str, object]) -> object:
     kind = item["kind"]
     if kind == "pass":
         return Pass()
@@ -168,7 +167,7 @@ def _stmt(item: dict[str, Any]) -> Any:
     raise ValueError(f"unsupported fixture statement: {kind}")
 
 
-def _expr(item: Any) -> Any:
+def _expr(item: object) -> object:
     if not isinstance(item, dict):
         return Literal(item)
     kind = item["kind"]
@@ -310,7 +309,7 @@ def _expr(item: Any) -> Any:
     raise ValueError(f"unsupported fixture expression: {kind}")
 
 
-def _pattern(item: Any) -> MatchPattern:
+def _pattern(item: object) -> MatchPattern:
     if item == "_":
         return MatchPattern("wildcard")
     if item == "*_":
@@ -348,7 +347,7 @@ def _pattern(item: Any) -> MatchPattern:
     raise ValueError(f"unsupported fixture match pattern: {kind}")
 
 
-def _param(item: dict[str, Any]) -> FunctionParam:
+def _param(item: dict[str, object]) -> FunctionParam:
     default = _expr(item["default"]) if "default" in item else None
     return FunctionParam(
         item["name"],
@@ -359,11 +358,11 @@ def _param(item: dict[str, Any]) -> FunctionParam:
     )
 
 
-def _optional_param_index(item: Any, param_names: tuple[str, ...]) -> int | None:
+def _optional_param_index(item: object, param_names: tuple[str, ...]) -> int | None:
     return None if item is None else _param_index(item, param_names)
 
 
-def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
+def _param_index(item: object, param_names: tuple[str, ...]) -> int:
     if isinstance(item, str):
         if item in param_names:
             return param_names.index(item)
@@ -372,7 +371,7 @@ def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
 
 
 def _return_param_field(
-    item: Any, param_names: tuple[str, ...]
+    item: object, param_names: tuple[str, ...]
 ) -> tuple[int, str] | None:
     if item is None:
         return None
@@ -386,7 +385,7 @@ def _return_param_field(
     return _param_index(param, param_names), str(field)
 
 
-def _field_path(item: Any) -> tuple[str, ...]:
+def _field_path(item: object) -> tuple[str, ...]:
     if isinstance(item, str):
         return tuple(part for part in item.split(".") if part)
     return tuple(str(part) for part in item)

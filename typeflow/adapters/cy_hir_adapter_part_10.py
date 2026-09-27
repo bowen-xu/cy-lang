@@ -6,6 +6,7 @@ __all__: list[str] = ["CyHIRAdapterPart10"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.model import Expr, KwStarArg, StarArg
 
 
@@ -56,7 +57,7 @@ class CyHIRAdapterPart10:
         obj = node.obj
         if not isinstance(obj, cy.HirNameRef):
             return None, None
-        target = getattr(obj, "resolved_def", None)
+        target = optional_attribute(obj, "resolved_def", None)
         if (
             not isinstance(target, cy.HirVarDecl)
             or not target.is_synthetic_call_unpack_temp
@@ -108,8 +109,8 @@ class CyHIRAdapterPart10:
         if isinstance(size, cy.HirLiteral) and isinstance(size.value, int):
             return int(size.value)
         if isinstance(size, cy.HirNameRef):
-            resolved = getattr(size, "resolved_def", None)
-            initializer = getattr(resolved, "initializer", None)
+            resolved = optional_attribute(size, "resolved_def", None)
+            initializer = optional_attribute(resolved, "initializer", None)
             if isinstance(initializer, cy.HirLiteral) and isinstance(
                 initializer.value, int
             ):

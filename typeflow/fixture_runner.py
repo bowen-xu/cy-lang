@@ -4,7 +4,6 @@ from __future__ import annotations
 
 __all__ = ["run_fixture"]
 
-from typing import Any
 
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.engine import TypeFlowEngine, TypeFlowError
@@ -100,7 +99,7 @@ from .fixture_writes import (
 )
 
 
-def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
+def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
     """运行一个声明式 TypeFlow fixture 并返回分析结果。"""
     engine = TypeFlowEngine(
         functions=tuple(_function(item) for item in spec.get("functions", ())),
@@ -183,7 +182,7 @@ def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
     )
 
 
-def _function(item: dict[str, Any]) -> FunctionDef:
+def _function(item: dict[str, object]) -> FunctionDef:
     params = tuple(_param(param) for param in item.get("params", ()))
     param_names = tuple(param.name for param in params)
     return FunctionDef(
@@ -330,11 +329,11 @@ def _function(item: dict[str, Any]) -> FunctionDef:
     )
 
 
-def _optional_int(item: Any) -> int | None:
+def _optional_int(item: object) -> int | None:
     return None if item is None else int(item)
 
 
-def _module(item: dict[str, Any]) -> ModuleDef:
+def _module(item: dict[str, object]) -> ModuleDef:
     return ModuleDef(
         name=item["name"],
         functions=tuple(_function(function) for function in item.get("functions", ())),
@@ -347,7 +346,7 @@ def _module(item: dict[str, Any]) -> ModuleDef:
     )
 
 
-def _class(item: dict[str, Any]) -> ClassDef:
+def _class(item: dict[str, object]) -> ClassDef:
     return ClassDef(
         name=item["name"],
         fields=tuple(
@@ -365,7 +364,7 @@ def _class(item: dict[str, Any]) -> ClassDef:
     )
 
 
-def _interface(item: dict[str, Any]) -> InterfaceDef:
+def _interface(item: dict[str, object]) -> InterfaceDef:
     return InterfaceDef(
         name=item["name"],
         methods=tuple(_function(method) for method in item.get("methods", ())),

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
 
 __all__: list[str] = [
     "TypeFlowIncrementalSessionPart03",
@@ -18,7 +17,7 @@ from typeflow.incremental import (
 class TypeFlowIncrementalSessionPart03:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _function_summary_signature(self, summary: Any) -> object:
+    def _function_summary_signature(self, summary: object) -> object:
         return (
             summary.key,
             summary.status,
@@ -71,7 +70,7 @@ class TypeFlowIncrementalSessionPart03:
             self._stable_set_signature(summary.maybe_param_field_index_field_deletes),
         )
 
-    def _binding_signature(self, binding: Any) -> object:
+    def _binding_signature(self, binding: object) -> object:
         return (
             binding.name,
             binding.declared_type,
@@ -87,7 +86,7 @@ class TypeFlowIncrementalSessionPart03:
             binding.version,
         )
 
-    def _value_signature(self, value: Any) -> object:
+    def _value_signature(self, value: object) -> object:
         return (
             value.type_set,
             value.storage_type,

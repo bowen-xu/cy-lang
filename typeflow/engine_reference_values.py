@@ -390,7 +390,8 @@ class ReferenceValues:
             try:
                 hash(index.const_value)
             except TypeError:
-                pass
+                if index_expr is not None:
+                    return ("index_dynamic", owner, index_expr)
             else:
                 return ("index", owner, index.const_value)
         if index_expr is not None:
