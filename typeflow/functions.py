@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
 
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv
 from typeflow.model import Expr, Stmt
@@ -25,6 +24,8 @@ __all__: list[str] = [
 
 @dataclass(frozen=True)
 class EffectSet:
+    """Represent side effects inferred for a function call summary."""
+
     mutates_params: frozenset[int] = frozenset()
     escapes_params: frozenset[int] = frozenset()
     consumes_params: frozenset[int] = frozenset()
@@ -33,9 +34,13 @@ class EffectSet:
 
     @classmethod
     def empty(cls) -> EffectSet:
+        """Return an effect set with no recorded side effects."""
+
         return cls()
 
     def join(self, other: EffectSet) -> EffectSet:
+        """Combine this effect set with another effect set."""
+
         return EffectSet(
             mutates_params=self.mutates_params | other.mutates_params,
             escapes_params=self.escapes_params | other.escapes_params,
@@ -47,6 +52,8 @@ class EffectSet:
 
 @dataclass(frozen=True)
 class FunctionParam:
+    """Describe one function parameter and its default or variadic role."""
+
     name: str
     annotation: str | None = None
     default: Expr | None = None
@@ -56,6 +63,8 @@ class FunctionParam:
 
 @dataclass(frozen=True)
 class FunctionDef:
+    """Store the TypeFlow-relevant definition and declared effects of a function."""
+
     name: str
     params: tuple[FunctionParam, ...]
     body: tuple[Stmt, ...]
@@ -73,8 +82,12 @@ class FunctionDef:
     declared_return_param_field_path: tuple[int, tuple[str, ...]] | None = None
     declared_return_param_field_index: tuple[int, tuple[str, ...], object] | None = None
     declared_return_param_field_index_param: tuple[int, tuple[str, ...], int] | None = None
-    declared_return_param_field_index_param_field: tuple[int, tuple[str, ...], int, tuple[str, ...]] | None = None
-    declared_return_param_field_index_field: tuple[int, tuple[str, ...], object, tuple[str, ...]] | None = None
+    declared_return_param_field_index_param_field: (
+        tuple[int, tuple[str, ...], int, tuple[str, ...]] | None
+    ) = None
+    declared_return_param_field_index_field: (
+        tuple[int, tuple[str, ...], object, tuple[str, ...]] | None
+    ) = None
     declared_return_param_contained_field: tuple[int, str] | None = None
     declared_return_param_index: tuple[int, object] | None = None
     declared_return_param_index_param: tuple[int, int] | None = None
@@ -85,10 +98,18 @@ class FunctionDef:
     declared_maybe_param_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
     declared_param_index_writes: dict[tuple[int, object], str] = field(default_factory=dict)
     declared_maybe_param_index_writes: dict[tuple[int, object], str] = field(default_factory=dict)
-    declared_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(default_factory=dict)
-    declared_maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(default_factory=dict)
-    declared_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(default_factory=dict)
-    declared_maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(default_factory=dict)
+    declared_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(
+        default_factory=dict
+    )
+    declared_maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(
+        default_factory=dict
+    )
+    declared_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(
+        default_factory=dict
+    )
+    declared_maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(
+        default_factory=dict
+    )
     declared_param_field_index_field_writes: dict[
         tuple[int, tuple[str, ...], object, tuple[str, ...]], str
     ] = field(default_factory=dict)
@@ -96,30 +117,38 @@ class FunctionDef:
         tuple[int, tuple[str, ...], object, tuple[str, ...]], str
     ] = field(default_factory=dict)
     declared_param_contained_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
-    declared_maybe_param_contained_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
+    declared_maybe_param_contained_field_writes: dict[tuple[int, str], str] = field(
+        default_factory=dict
+    )
     declared_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     declared_param_index_deletes: frozenset[tuple[int, object]] = frozenset()
     declared_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
     declared_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
-    declared_param_field_index_field_deletes: frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = (
-        frozenset()
-    )
+    declared_param_field_index_field_deletes: frozenset[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]]
+    ] = frozenset()
     declared_maybe_param_deletes: frozenset[int] = frozenset()
     declared_maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     declared_maybe_param_index_deletes: frozenset[tuple[int, object]] = frozenset()
-    declared_maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
-    declared_maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
+    declared_maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = (
+        frozenset()
+    )
+    declared_maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = (
+        frozenset()
+    )
     declared_maybe_param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ] = frozenset()
-    declared_return_field_writes: dict[str, Any] = field(default_factory=dict)
-    declared_maybe_return_field_writes: dict[str, Any] = field(default_factory=dict)
+    declared_return_field_writes: dict[str, object] = field(default_factory=dict)
+    declared_maybe_return_field_writes: dict[str, object] = field(default_factory=dict)
     declared_global_writes: dict[str, str] = field(default_factory=dict)
     declared_maybe_global_writes: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class ModuleDef:
+    """Store functions, globals, aliases, and import metadata for one module."""
+
     name: str
     functions: tuple[FunctionDef, ...] = ()
     imports: tuple[str, ...] = ()
@@ -175,6 +204,8 @@ def _import_symbol_modules(
 
 @dataclass(frozen=True)
 class FunctionKey:
+    """Identify a specialized function summary by module and argument storage."""
+
     name: str
     arg_storage_types: tuple[str, ...]
     module: str | None = None
@@ -183,6 +214,8 @@ class FunctionKey:
 
 
 class SummaryStatus(str, Enum):
+    """Describe the lifecycle state of a function summary computation."""
+
     UNSEEN = "unseen"
     IN_PROGRESS = "in_progress"
     SOLVED = "solved"
@@ -191,6 +224,8 @@ class SummaryStatus(str, Enum):
 
 @dataclass
 class FunctionSummary:
+    """Store inferred return, effect, write, and deletion facts for a function."""
+
     key: FunctionKey
     return_value: AbstractValue = field(default_factory=AbstractValue.bottom)
     return_param: int | None = None
@@ -199,8 +234,12 @@ class FunctionSummary:
     return_param_field_path: tuple[int, tuple[str, ...]] | None = None
     return_param_field_index: tuple[int, tuple[str, ...], object] | None = None
     return_param_field_index_param: tuple[int, tuple[str, ...], int] | None = None
-    return_param_field_index_param_field: tuple[int, tuple[str, ...], int, tuple[str, ...]] | None = None
-    return_param_field_index_field: tuple[int, tuple[str, ...], object, tuple[str, ...]] | None = None
+    return_param_field_index_param_field: (
+        tuple[int, tuple[str, ...], int, tuple[str, ...]] | None
+    ) = None
+    return_param_field_index_field: tuple[int, tuple[str, ...], object, tuple[str, ...]] | None = (
+        None
+    )
     return_param_contained_field: tuple[int, str] | None = None
     return_param_index: tuple[int, object] | None = None
     return_param_index_param: tuple[int, int] | None = None
@@ -216,13 +255,17 @@ class FunctionSummary:
     maybe_param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
     param_index_writes: dict[tuple[int, object], AbstractValue] = field(default_factory=dict)
     maybe_param_index_writes: dict[tuple[int, object], AbstractValue] = field(default_factory=dict)
-    param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = field(default_factory=dict)
-    maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = field(
+    param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = field(
         default_factory=dict
     )
-    param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = field(default_factory=dict)
-    maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = field(
+    maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = (
+        field(default_factory=dict)
+    )
+    param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = field(
         default_factory=dict
+    )
+    maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = (
+        field(default_factory=dict)
     )
     param_field_index_field_writes: dict[
         tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
@@ -231,7 +274,9 @@ class FunctionSummary:
         tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
     ] = field(default_factory=dict)
     param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
-    maybe_param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
+    maybe_param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(
+        default_factory=dict
+    )
     return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     maybe_return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     param_deletes: frozenset[int] = frozenset()
@@ -240,22 +285,24 @@ class FunctionSummary:
     param_index_deletes: frozenset[tuple[int, object]] = frozenset()
     param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
     param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
-    param_field_index_field_deletes: frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = (
-        frozenset()
-    )
+    param_field_index_field_deletes: frozenset[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]]
+    ] = frozenset()
     maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     maybe_param_index_deletes: frozenset[tuple[int, object]] = frozenset()
     maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
     maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
-    maybe_param_field_index_field_deletes: frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = (
-        frozenset()
-    )
+    maybe_param_field_index_field_deletes: frozenset[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]]
+    ] = frozenset()
     status: SummaryStatus = SummaryStatus.UNSEEN
     iterations: int = 0
 
 
 @dataclass(frozen=True)
 class ModuleSummary:
+    """Store the TypeFlow summary produced for one module."""
+
     name: str
     env: TypeEnv
     imports: tuple[str, ...] = ()
