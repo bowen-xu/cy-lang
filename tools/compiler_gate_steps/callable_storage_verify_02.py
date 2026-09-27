@@ -221,7 +221,7 @@ def run(state: object) -> object:
                     "%array_contains_elem",
                 )
             )
-            and (getattr(instr.dest, "callable_storage_abi", None) is not None)
+            and instr.dest.callable_storage_abi is not None
         ]
         state.array_iterator_shapes = [
             instr.dest.callable_storage_abi.describe()
@@ -229,13 +229,13 @@ def run(state: object) -> object:
             for instr in block.instructions
             if instr.dest is not None
             and instr.dest.name.startswith(("%array_iter", "%array_iter_array_slot"))
-            and (getattr(instr.dest, "callable_storage_abi", None) is not None)
+            and instr.dest.callable_storage_abi is not None
         ]
         state.array_read_target_shapes = [
             local.callable_storage_abi.describe()
             for local in state.lowered_func.locals
             if local.name in {"%item_addr", "%loop_item_addr", "%saved_loop_item_addr"}
-            and getattr(local, "callable_storage_abi", None) is not None
+            and local.callable_storage_abi is not None
         ]
         state.array_read_lowering_ok = (
             state.array_read_shapes.count("tuple(callable(clean))") >= 8
@@ -314,7 +314,7 @@ def run(state: object) -> object:
             for instr in block.instructions
             if instr.dest is not None
             and instr.dest.name.startswith("%array")
-            and (getattr(instr.dest, "callable_storage_abi", None) is not None)
+            and instr.dest.callable_storage_abi is not None
         ]
         state.array_mutation_addr_shapes = [
             instr.dest.callable_storage_abi.describe()
@@ -322,7 +322,7 @@ def run(state: object) -> object:
             for instr in block.instructions
             if instr.dest is not None
             and instr.dest.name.startswith(("%arr_gep", "%arr_elem"))
-            and (getattr(instr.dest, "callable_storage_abi", None) is not None)
+            and instr.dest.callable_storage_abi is not None
         ]
         state.array_mutation_store_shapes = [
             instr.lhs.value.callable_storage_abi.describe()
@@ -330,9 +330,9 @@ def run(state: object) -> object:
             for instr in block.instructions
             if instr.opcode == state.Opcode.STORE
             and instr.lhs.kind == "var"
-            and (getattr(instr.lhs.value, "callable_storage_abi", None) is not None)
+            and instr.lhs.value.callable_storage_abi is not None
             and (instr.rhs.kind == "var")
-            and getattr(instr.rhs.value, "name", "").startswith(
+            and instr.rhs.value.name.startswith(
                 ("%arr_gep", "%arr_elem")
             )
         ]

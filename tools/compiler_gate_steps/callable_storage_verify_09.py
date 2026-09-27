@@ -38,9 +38,7 @@ def run(state: object) -> object:
             == (("clean",),)
             and state.set_fields.get("elem_tuple_elem_tuple_elem_callable_abis") == (("clean",),)
             and (state.ref_fields.get("ref_inner_tuple_elem_callable_abis") == ("clean",)),
-            "tuple_ref_inner_metadata_binding_preserves_recursive_abi": getattr(
-                state.tuple_ref_bound_value, "tuple_elem_ref_inner_callable_abis", None
-            )
+            "tuple_ref_inner_metadata_binding_preserves_recursive_abi": state.tuple_ref_bound_value.tuple_elem_ref_inner_callable_abis
             == ("clean", None),
             "variant_model_retains_clean_children": state.representative_shapes.get("variant")
             == "variant(tuple(callable(clean)), list(callable(clean)))",
@@ -49,9 +47,7 @@ def run(state: object) -> object:
             )
             == "array(callable(clean))"
             and "i64 (i8*, i64)*" in state.array_callable_layout,
-            "array_storage_value_binding_preserves_recursive_abi": getattr(
-                state.array_bound_value, "callable_storage_abi", None
-            )
+            "array_storage_value_binding_preserves_recursive_abi": state.array_bound_value.callable_storage_abi
             is state.abis["array_callable"],
             "array_lifecycle_lowering_consumes_recursive_abi": state.array_lifecycle_abis.count(
                 "array(callable(clean))"

@@ -671,3 +671,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `MirLowerer` 增加 `set_probe_function_state()`，为 `LLVMCodeGen` 增加 `register_hir_classes()` 与 `set_llvm_type_probe()`；callable-storage gate 不再跨对象写入 `_current_func`、`_current_block`、`_var_map`、`_hir_class_map` 或 `_llvm_type`。
 - 验证：目标 compileall、Ruff、BasedPyright 通过；结构 gate `2 passed / 46 subtests`；callable-storage ABI `202 passed / 3 subtests`。
 - 全量规范快照由 939 降至 927 条 finding，`external-private-attribute-write` 已清零。剩余动态 getattr、长行、宽异常、工具 ignore 与最终全量门禁继续登记为未完成。
+
+### 2026-09-28 callable-storage dynamic access 收口批次
+
+- 将 callable-storage gate 中对已建模 MIR storage metadata 的动态 `getattr` 改为明确字段访问，并把 legacy LLVM cleanup 的可选 `closed` capability 改为窄 `AttributeError` 分支。
+- 验证：目标 compileall、Ruff、结构 gate `2 passed / 46 subtests`、callable-storage ABI `202 passed / 3 subtests`。
+- 全量规范快照由 927 降至 909 条 finding；动态 getattr 由 65 降至 56。剩余动态访问主要集中在 profile snapshot、ANTLR/highlight parser 兼容边界和少量 gate payload，继续登记为专项项。

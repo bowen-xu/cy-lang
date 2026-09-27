@@ -19,6 +19,10 @@ def reset_jit_state(*, shutdown_llvm: bool = False) -> None:
     """Release retained legacy engine-like objects without touching LLVM global state."""
     while JIT_ENGINES:
         engine = JIT_ENGINES.pop()
-        if not getattr(engine, "closed", False):
+        try:
+            closed = engine.closed
+        except AttributeError:
+            closed = False
+        if not closed:
             with suppress(Exception):
                 engine.close()

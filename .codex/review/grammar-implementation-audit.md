@@ -475,3 +475,7 @@ BasedPyright 属性错误仍作为专项类型债务登记。
 随后完成 callable-storage state injection boundary：通过 `MirLowerer.set_probe_function_state()`、`LLVMCodeGen.register_hir_classes()`
 和 `set_llvm_type_probe()` 收敛 gate 的最小装配需求，`external-private-attribute-write` 已清零。结构 gate 与 callable-storage
 ABI 回归通过，全量规范审计降至 927 条；动态兼容访问、宽异常、长行和最终全量验证仍未完成。
+
+随后完成 callable-storage dynamic access 收口：gate 对已建模 MIR storage metadata 改用明确字段访问，legacy LLVM cleanup
+改用显式 `AttributeError` capability 分支。相关结构与 ABI 回归通过，全量规范审计降至 909 条；剩余动态访问集中在
+profile snapshot、ANTLR/highlight parser 兼容和少量 gate payload，仍未将 PRE-011 整体标记为完成。

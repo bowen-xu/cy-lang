@@ -126,8 +126,7 @@ def run(state: object) -> object:
             state.array_copy_abi is not None
             and state.array_copy_abi.describe() == "array(tuple(callable(clean)))"
             and (
-                getattr(state.array_copy_instr.dest, "callable_storage_abi", None)
-                is not None
+                state.array_copy_instr.dest.callable_storage_abi is not None
             )
             and (
                 state.array_copy_instr.dest.callable_storage_abi.describe()
@@ -220,7 +219,7 @@ def run(state: object) -> object:
                 else {}
             )
             payload_abi = payload.get("callable_storage_abi")
-            dest_abi = getattr(copy_instr.dest, "callable_storage_abi", None)
+            dest_abi = copy_instr.dest.callable_storage_abi
             return (
                 payload_abi.describe() if payload_abi is not None else None,
                 dest_abi.describe() if dest_abi is not None else None,

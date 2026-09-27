@@ -126,10 +126,10 @@ def run(state: object) -> object:
             state.array_elem, state.ref_dict_dict_type, state.array_slot
         )
         state.projected_child_ref_inner_storage_metadata_is_applied = (
-            getattr(state.list_elem, "callable_storage_abi", None) is not None
-            and getattr(state.list_elem, "ref_inner_callable_storage_abi", None) is not None
-            and (getattr(state.dict_value, "callable_storage_abi", None) is not None)
-            and (getattr(state.dict_value, "ref_inner_callable_storage_abi", None) is not None)
+            state.list_elem.callable_storage_abi is not None
+            and state.list_elem.ref_inner_callable_storage_abi is not None
+            and state.dict_value.callable_storage_abi is not None
+            and state.dict_value.ref_inner_callable_storage_abi is not None
             and (
                 state.list_elem.callable_storage_abi.describe()
                 == "ref(dict_value(dict_value(callable(clean))))"
@@ -148,10 +148,10 @@ def run(state: object) -> object:
             )
         )
         state.projected_tuple_array_ref_inner_storage_metadata_is_applied = (
-            getattr(state.tuple_elem, "callable_storage_abi", None) is not None
-            and getattr(state.tuple_elem, "ref_inner_callable_storage_abi", None) is not None
-            and (getattr(state.array_elem, "callable_storage_abi", None) is not None)
-            and (getattr(state.array_elem, "ref_inner_callable_storage_abi", None) is not None)
+            state.tuple_elem.callable_storage_abi is not None
+            and state.tuple_elem.ref_inner_callable_storage_abi is not None
+            and state.array_elem.callable_storage_abi is not None
+            and state.array_elem.ref_inner_callable_storage_abi is not None
             and (
                 state.tuple_elem.callable_storage_abi.describe()
                 == "ref(dict_value(dict_value(callable(clean))))"
