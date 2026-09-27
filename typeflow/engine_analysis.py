@@ -1,8 +1,8 @@
-"""EngineCore 职责的第 2 个有界实现分片。"""
+"""TypeFlow analysis entry points and CFG orchestration responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["AnalysisOrchestration"]
 
 from copy import deepcopy
 
@@ -40,8 +40,8 @@ from typeflow.types import (
 )
 
 
-class _EngineCorePart02:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class AnalysisOrchestration:
+    """编排公开分析入口、模块环境和异常路由。"""
 
     def _annotation_mentions_associated_placeholder(
         self,
@@ -70,9 +70,16 @@ class _EngineCorePart02:
         if typ.kind == TypeKind.CLASS and typ.name is not None:
             if typ.name in associated_names:
                 return True
-            if any(typ.name == f"{owner_ref}.{name}" for owner_ref in owner_refs for name in associated_names):
+            if any(
+                typ.name == f"{owner_ref}.{name}"
+                for owner_ref in owner_refs
+                for name in associated_names
+            ):
                 return True
-        return any(self._type_mentions_associated_placeholder(arg, associated_names, owner_refs) for arg in typ.args)
+        return any(
+            self._type_mentions_associated_placeholder(arg, associated_names, owner_refs)
+            for arg in typ.args
+        )
 
     def analyze(
         self,
@@ -113,9 +120,7 @@ class _EngineCorePart02:
             if binding is not None
         }
         summaries = tuple(
-            summary
-            for summary in self._summaries.values()
-            if summary.key.module == module_name
+            summary for summary in self._summaries.values() if summary.key.module == module_name
         )
         return ModuleSummary(
             module_name,
@@ -175,7 +180,9 @@ class _EngineCorePart02:
             self._select_exception_route,
         ).build(statements)
 
-    def _select_exception_route(self, value: Expr | None, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute:
+    def _select_exception_route(
+        self, value: Expr | None, handlers: tuple[ExceptHandler, ...]
+    ) -> ExceptionRoute:
         raised_types = self._static_exception_types(value)
         if raised_types is None:
             return self._conservative_exception_route(handlers)
@@ -199,7 +206,9 @@ class _EngineCorePart02:
                 return ExceptionRoute(tuple(candidates), may_unhandled=False)
         return ExceptionRoute(tuple(candidates), may_unhandled=True)
 
-    def _first_matching_exception_handler(self, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]) -> int | None:
+    def _first_matching_exception_handler(
+        self, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]
+    ) -> int | None:
         for index, handler in enumerate(handlers):
             if handler.type_name is None:
                 return index
@@ -220,7 +229,9 @@ class _EngineCorePart02:
         if isinstance(value, Call):
             return self._static_exception_class_types(value.name)
         if isinstance(value, UnsafeCast):
-            return self._exception_surface_members_from_types(self._annotation_members(value.target_type))
+            return self._exception_surface_members_from_types(
+                self._annotation_members(value.target_type)
+            )
         return None
 
     def _static_exception_class_types(self, name: str) -> tuple[TypeKey, ...] | None:
@@ -235,7 +246,7 @@ class _EngineCorePart02:
             return cached
         if module_name in stack:
             cycle = " -> ".join((*stack, module_name))
-            cycle_members = stack[stack.index(module_name):]
+            cycle_members = stack[stack.index(module_name) :]
             if not any(self.modules[name].globals for name in cycle_members):
                 return TypeEnv()
             raise TypeFlowError(f"cyclic module initialization: {cycle}")

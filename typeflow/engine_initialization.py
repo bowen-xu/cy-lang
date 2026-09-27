@@ -1,8 +1,8 @@
-"""EngineCore 职责的第 1 个有界实现分片。"""
+"""TypeFlow engine state and declaration initialization responsibilities."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__ = ["EngineInitialization"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -31,8 +31,8 @@ from typeflow.types import (
 )
 
 
-class _EngineCorePart01:
-    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+class EngineInitialization:
+    """初始化 TypeFlow policy、声明索引和类型解析上下文。"""
 
     def __init__(
         self,
@@ -49,17 +49,22 @@ class _EngineCorePart01:
         max_generic_specializations: int = 64,
     ):
         self.policy = policy or TypeFlowPolicy.research()
-        self.max_variant_members = self.policy.max_variant_members if policy else max_variant_members
-        self.max_loop_iterations = self.policy.max_loop_iterations if policy else max_loop_iterations
+        self.max_variant_members = (
+            self.policy.max_variant_members if policy else max_variant_members
+        )
+        self.max_loop_iterations = (
+            self.policy.max_loop_iterations if policy else max_loop_iterations
+        )
         self.max_static_iter_entries = self.policy.max_union_combinations
         self.max_summary_iterations = max_summary_iterations
         self.max_generic_specializations = (
             self.policy.max_generic_specializations if policy else max_generic_specializations
         )
-        prepared_classes = tuple(self._class_with_declaring_module_methods(class_def) for class_def in classes)
+        prepared_classes = tuple(
+            self._class_with_declaring_module_methods(class_def) for class_def in classes
+        )
         self.classes = {
-            self._qualified_class_name(class_def): class_def
-            for class_def in prepared_classes
+            self._qualified_class_name(class_def): class_def for class_def in prepared_classes
         }
         self._classes_by_short_name: dict[str, list[ClassDef]] = {}
         for class_def in self.classes.values():
@@ -74,7 +79,9 @@ class _EngineCorePart01:
         for short_name, matches in self._classes_by_short_name.items():
             if len(matches) == 1 and short_name not in self.classes:
                 self.classes[short_name] = matches[0]
-        prepared_interfaces = tuple(self._interface_with_declaring_module_methods(interface) for interface in interfaces)
+        prepared_interfaces = tuple(
+            self._interface_with_declaring_module_methods(interface) for interface in interfaces
+        )
         self.interfaces = {
             self._qualified_interface_name(interface): interface
             for interface in prepared_interfaces
@@ -93,7 +100,9 @@ class _EngineCorePart01:
             if len(matches) == 1 and short_name not in self.interfaces:
                 self.interfaces[short_name] = matches[0]
         self.modules = {module.name: module for module in modules}
-        self.type_resolver = TypeAliasResolver(self._combined_type_aliases(type_aliases, self.modules.values()))
+        self.type_resolver = TypeAliasResolver(
+            self._combined_type_aliases(type_aliases, self.modules.values())
+        )
         self.current_module: str | None = None
         self._validate_type_aliases()
         self._module_envs: dict[str, TypeEnv] = {}
@@ -124,8 +133,14 @@ class _EngineCorePart01:
             self._register_function(self._function_lookup_name(function), function)
         for module in modules:
             for function in module.functions:
-                module_function = function if function.module == module.name else replace(function, module=module.name)
-                self._register_function(self._function_lookup_name(module_function), module_function)
+                module_function = (
+                    function
+                    if function.module == module.name
+                    else replace(function, module=module.name)
+                )
+                self._register_function(
+                    self._function_lookup_name(module_function), module_function
+                )
         self._validate_class_inheritance()
         self._validate_interface_inheritance()
         self._validate_interface_implementations()
@@ -190,7 +205,8 @@ class _EngineCorePart01:
 
     def _class_type_base_matches(self, base: str, class_def: ClassDef) -> bool:
         return (
-            self._canonical_class_identity_name(base) == self._canonical_class_identity_name(class_def.name)
+            self._canonical_class_identity_name(base)
+            == self._canonical_class_identity_name(class_def.name)
             or self._lookup_class_by_name(base) is class_def
         )
 
@@ -200,7 +216,9 @@ class _EngineCorePart01:
         if direct is not None:
             return direct
         if "[" in name and name.endswith("]"):
-            concrete = self._lookup_direct_class_name(self._canonical_class_identity_name(name), module=module)
+            concrete = self._lookup_direct_class_name(
+                self._canonical_class_identity_name(name), module=module
+            )
             if concrete is not None:
                 return concrete
         parsed_name: TypeKey | None = None
@@ -212,7 +230,9 @@ class _EngineCorePart01:
             generic_base = parsed_name.name.split("[", 1)[0] if "[" in parsed_name.name else None
             if parsed_name.args:
                 generic_base = parsed_name.name
-            generic = self._lookup_class_by_name(generic_base, module=module) if generic_base else None
+            generic = (
+                self._lookup_class_by_name(generic_base, module=module) if generic_base else None
+            )
             if generic is not None:
                 return generic
         if "__" in name:
@@ -247,7 +267,9 @@ class _EngineCorePart01:
             return interface.name
         return f"{interface.module}.{interface.name}"
 
-    def _lookup_interface_by_name(self, name: str, module: str | None = None) -> InterfaceDef | None:
+    def _lookup_interface_by_name(
+        self, name: str, module: str | None = None
+    ) -> InterfaceDef | None:
         name = self._resolve_import_alias_name(name)
         direct = self.interfaces.get(name)
         if direct is not None:
@@ -299,10 +321,16 @@ class _EngineCorePart01:
                 self._check_storage_hashability(field.annotation)
             for associated_type in (class_def.associated_types or {}).values():
                 self._check_storage_hashability(associated_type)
-            associated_types = self._soft_interface_associated_types(class_def) if self._is_soft_interface_class(class_def) else (class_def.associated_types or {})
+            associated_types = (
+                self._soft_interface_associated_types(class_def)
+                if self._is_soft_interface_class(class_def)
+                else (class_def.associated_types or {})
+            )
             owner_refs = {class_def.name, self._qualified_class_name(class_def), "Self"}
             for method in class_def.methods:
-                self._validate_owner_method_storage_annotations(method, associated_types, owner_refs)
+                self._validate_owner_method_storage_annotations(
+                    method, associated_types, owner_refs
+                )
         finally:
             self.current_module = previous_module
 
@@ -312,10 +340,14 @@ class _EngineCorePart01:
         try:
             for associated_type in (interface.associated_types or {}).values():
                 self._check_storage_hashability(associated_type)
-            associated_types = self._interface_associated_types(self._qualified_interface_name(interface))
+            associated_types = self._interface_associated_types(
+                self._qualified_interface_name(interface)
+            )
             owner_refs = {interface.name, self._qualified_interface_name(interface), "Self"}
             for method in interface.methods:
-                self._validate_owner_method_storage_annotations(method, associated_types, owner_refs)
+                self._validate_owner_method_storage_annotations(
+                    method, associated_types, owner_refs
+                )
         finally:
             self.current_module = previous_module
 
@@ -343,10 +375,16 @@ class _EngineCorePart01:
             if annotation is not None
         }
         for bound in function.type_param_bounds.values():
-            self._check_owner_method_storage_hashability(bound, bindings, set(associated_types), owner_refs)
+            self._check_owner_method_storage_hashability(
+                bound, bindings, set(associated_types), owner_refs
+            )
         for param in function.params:
-            self._check_owner_method_storage_hashability(param.annotation, bindings, set(associated_types), owner_refs)
-        self._check_owner_method_storage_hashability(function.return_annotation, bindings, set(associated_types), owner_refs)
+            self._check_owner_method_storage_hashability(
+                param.annotation, bindings, set(associated_types), owner_refs
+            )
+        self._check_owner_method_storage_hashability(
+            function.return_annotation, bindings, set(associated_types), owner_refs
+        )
 
     def _check_owner_method_storage_hashability(
         self,

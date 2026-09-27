@@ -33,8 +33,6 @@ from typeflow._engine_builtins_part_16 import _EngineBuiltinsPart16
 from typeflow._engine_builtins_part_17 import _EngineBuiltinsPart17
 from typeflow._engine_builtins_part_18 import _EngineBuiltinsPart18
 from typeflow._engine_builtins_part_19 import _EngineBuiltinsPart19
-from typeflow._engine_core_part_01 import _EngineCorePart01
-from typeflow._engine_core_part_02 import _EngineCorePart02
 from typeflow._engine_expression_part_01 import _EngineExpressionPart01
 from typeflow._engine_expression_part_02 import _EngineExpressionPart02
 from typeflow._engine_expression_part_03 import _EngineExpressionPart03
@@ -112,20 +110,22 @@ from typeflow._engine_values_part_12 import _EngineValuesPart12
 from typeflow._engine_values_part_13 import _EngineValuesPart13
 from typeflow._engine_values_part_14 import _EngineValuesPart14
 from typeflow._engine_values_part_15 import _EngineValuesPart15
+from typeflow.engine_analysis import AnalysisOrchestration
 from typeflow.engine_control_flow import ControlFlowAnalysis
 from typeflow.engine_expected_expression import ExpectedExpressionAnalysis
 from typeflow.engine_expected_index_and_call import ExpectedIndexCallAnalysis
 from typeflow.engine_expected_method_call import ExpectedMethodCallAnalysis
 from typeflow.engine_expected_patterns import ExpectedPatternAnalysis
 from typeflow.engine_expected_predicates import ExpectedPredicateAnalysis
+from typeflow.engine_initialization import EngineInitialization
 from typeflow.engine_statement_transfer import StatementTransferAnalysis
 
 __all__: list[str] = ["TypeFlowEngine", "TypeFlowError", "TypeFlowResult"]
 
 
 class TypeFlowEngine(
-    _EngineCorePart01,
-    _EngineCorePart02,
+    EngineInitialization,
+    AnalysisOrchestration,
     _EngineBindingsPart01,
     _EngineBindingsPart02,
     _EngineBindingsPart03,
