@@ -467,3 +467,7 @@ session/collaborator 解耦仍未完成。
 随后将 LLJIT capability、profile snapshot 可选字段和 highlight parser context 的可选方法改为显式 try/Protocol
 分支，动态 `hasattr` 已清零。JIT 与 profile/highlight 精准回归通过，全量审计降至 964 条；highlight 的 parser-stub
 BasedPyright 属性错误仍作为专项类型债务登记。
+
+随后完成 callable-storage probe boundary 收口：`LLVMCodeGen` 新增公开 `set_codegen_builder()`，gate 脚本不再直接
+写入 `_builder`。目标 compileall、Ruff、BasedPyright 均通过，结构 gate `2 passed / 46 subtests`；全量规范审计降至
+939 条，剩余私有状态注入（MirLowerer 执行状态、HIR class map、LLVM type probe）与宽异常/长行仍明确列为未完成项。

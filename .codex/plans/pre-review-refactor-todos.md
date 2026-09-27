@@ -659,3 +659,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 support runtime、LLJIT loader 的 capability 探测、AST 审计位置读取和 TypeFlow return-gate 写回改为显式字段/Protocol 分支，保留旧 report 缺省字段和旧 loader seam。
 - 验证：目标 Ruff、BasedPyright（相关模块 0 errors）、`build_backend`/`jit_backend`/`support_runtime_policy`/`lljit_loader`/TypeFlow bridge/adhoc audit 单测 `142 passed, 13 subtests passed`。
 - 全量规范快照由 1,035 降至 1,004 条 finding（873 模块）；动态 setattr 已清零，动态 getattr/hasattr 继续集中在 profile snapshot、ANTLR/highlight、LLJIT capability 兼容和 callable-storage gate，外部私有 gate 状态与宽异常仍未完成。
+
+### 2026-09-28 callable-storage probe boundary 收口批次
+
+- 为 `LLVMCodeGen` 增加公开 `set_codegen_builder()`，将 callable-storage gate 中 codegen builder 私有状态写入改为显式 probe contract；保留 IR builder 生命周期与生成行为。
+- 验证：目标 compileall、Ruff、BasedPyright 均通过；compiler runtime optimization gate 结构测试 `2 passed / 46 subtests`。
+- 全量规范快照由 964 降至 939 条 finding；外部私有状态写入由 34 降至 9。剩余执行状态、HIR class map、LLVM type probe 注入，以及宽异常、长行和最终全量门禁仍登记为未完成。

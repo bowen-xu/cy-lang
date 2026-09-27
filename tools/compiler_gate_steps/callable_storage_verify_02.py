@@ -57,7 +57,9 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_array_lifecycle",
         )
         state.block = state.array_lifecycle_fn.append_basic_block("entry")
-        state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
+        state.layout_codegen.set_codegen_builder(
+            state.ll.create_ir_builder_at(state.block)
+        )
         state.array_meta = {
             "array_type": state.array_callable_type,
             "callable_storage_abi": state.abis["array_callable"],
@@ -93,17 +95,27 @@ def run(state: object) -> object:
             )
         )
         state.layout_codegen._builder.ret_void()
-    state.array_lifecycle_abis = state.seen_array_layout_abis[state.array_lifecycle_seen_offset :]
+    state.array_lifecycle_abis = state.seen_array_layout_abis[
+        state.array_lifecycle_seen_offset :
+    ]
     state.array_iterator_layout_seen_offset = len(state.seen_array_layout_abis)
-    state.array_iterator_layout_type = state.HirUnresolvedType(name="array.iterator.storage")
-    state.array_iterator_layout_type.iterator_metadata.inner = state.array_callable_type.inner
-    state.array_iterator_layout_type.iterator_metadata.array_size = state.array_callable_type.size
+    state.array_iterator_layout_type = state.HirUnresolvedType(
+        name="array.iterator.storage"
+    )
+    state.array_iterator_layout_type.iterator_metadata.inner = (
+        state.array_callable_type.inner
+    )
+    state.array_iterator_layout_type.iterator_metadata.array_size = (
+        state.array_callable_type.size
+    )
     state.array_iterator_layout_var = state.MirVar(
         name="%array_iterator_layout", type=state.array_iterator_layout_type
     )
     state.array_iterator_layout_var.callable_storage_abi = state.abis["array_callable"]
     state.array_iterator_layout = (
-        str(state.layout_codegen._llvm_type_for_mir_var(state.array_iterator_layout_var))
+        str(
+            state.layout_codegen._llvm_type_for_mir_var(state.array_iterator_layout_var)
+        )
         if state.abis["array_callable"] is not None
         else ""
     )
@@ -113,7 +125,9 @@ def run(state: object) -> object:
     state.array_read_lowering_ok = False
     try:
         state.array_read_elem_type = state.HirTupleType(elements=[state.callable_int])
-        state.array_read_type = state.HirArrayType(inner=state.array_read_elem_type, size=2)
+        state.array_read_type = state.HirArrayType(
+            inner=state.array_read_elem_type, size=2
+        )
         state.values_ref = state.HirNameRef(name="values")
         state.values_ref.resolved_type = state.array_read_type
         state.index = state.HirLiteral(value=0, kind="int")
@@ -128,7 +142,9 @@ def run(state: object) -> object:
         state.item_decl.resolved_type = state.array_read_elem_type
         state.loop_values_ref = state.HirNameRef(name="values")
         state.loop_values_ref.resolved_type = state.array_read_type
-        state.loop = state.HirFor(target="loop_item", iterable=state.loop_values_ref, body=[])
+        state.loop = state.HirFor(
+            target="loop_item", iterable=state.loop_values_ref, body=[]
+        )
         state.iter_type = state.HirUnresolvedType(name="array.iterator")
         state.iter_type.iterator_metadata.inner = state.array_read_elem_type
         state.iter_type.iterator_metadata.array_size = 2
@@ -144,7 +160,9 @@ def run(state: object) -> object:
         state.iter_decl.resolved_type = state.iter_type
         state.iter_ref = state.HirNameRef(name="it")
         state.iter_ref.resolved_type = state.iter_type
-        state.saved_loop = state.HirFor(target="saved_loop_item", iterable=state.iter_ref, body=[])
+        state.saved_loop = state.HirFor(
+            target="saved_loop_item", iterable=state.iter_ref, body=[]
+        )
         state.needle_ref = state.HirNameRef(name="needle")
         state.needle_ref.resolved_type = state.array_read_elem_type
         state.membership_values_ref = state.HirNameRef(name="values")
@@ -152,7 +170,9 @@ def run(state: object) -> object:
         state.contains = state.HirBinOp(
             op="in", left=state.needle_ref, right=state.membership_values_ref
         )
-        state.contains.resolved_type = state.HirPrimitiveType(kind=state.PrimitiveKind.BOOL)
+        state.contains.resolved_type = state.HirPrimitiveType(
+            kind=state.PrimitiveKind.BOOL
+        )
         state.contains_decl = state.HirVarDecl(
             name="has_item",
             type_annotation=state.contains.resolved_type,
@@ -165,7 +185,9 @@ def run(state: object) -> object:
             name="callable_storage_abi_gate_array_read",
             params=[
                 state.HirParam(name="values", type_annotation=state.array_read_type),
-                state.HirParam(name="needle", type_annotation=state.array_read_elem_type),
+                state.HirParam(
+                    name="needle", type_annotation=state.array_read_elem_type
+                ),
             ],
             return_type=state.int64_type,
             body=[
@@ -226,8 +248,12 @@ def run(state: object) -> object:
         )
     state.array_constructor_assignment_lowering_ok = False
     try:
-        state.array_mutation_elem_type = state.HirTupleType(elements=[state.callable_int])
-        state.array_mutation_type = state.HirArrayType(inner=state.array_mutation_elem_type, size=1)
+        state.array_mutation_elem_type = state.HirTupleType(
+            elements=[state.callable_int]
+        )
+        state.array_mutation_type = state.HirArrayType(
+            inner=state.array_mutation_elem_type, size=1
+        )
 
         def array_callable_tuple_value() -> object:
             """提供工具层的 array_callable_tuple_value 操作。"""
@@ -273,7 +299,9 @@ def run(state: object) -> object:
             ],
         )
         state.lowered = state.MirLowerer().lower_module(
-            state.HirModule(name="array_constructor_assignment_gate", declarations=[state.func])
+            state.HirModule(
+                name="array_constructor_assignment_gate", declarations=[state.func]
+            )
         )
         state.lowered_func = next(
             item
@@ -304,7 +332,9 @@ def run(state: object) -> object:
             and instr.lhs.kind == "var"
             and (getattr(instr.lhs.value, "callable_storage_abi", None) is not None)
             and (instr.rhs.kind == "var")
-            and getattr(instr.rhs.value, "name", "").startswith(("%arr_gep", "%arr_elem"))
+            and getattr(instr.rhs.value, "name", "").startswith(
+                ("%arr_gep", "%arr_elem")
+            )
         ]
         state.array_constructor_assignment_lowering_ok = (
             "array(tuple(callable(clean)))" in state.array_constructor_shapes

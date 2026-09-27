@@ -148,6 +148,11 @@ class LLVMCodeGen(
 
         self._builder = builder
 
+    def set_codegen_builder(self, builder: object | None) -> None:
+        """为外部 probe 或装配边界设置当前 IR builder。"""
+
+        self._set_codegen_builder(builder)
+
     def _initialize_primitive_types(self) -> None:
         """创建 codegen 全程复用的 primitive LLVM 类型。"""
 

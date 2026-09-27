@@ -42,7 +42,9 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_set_array_retain",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen._builder = state.ll.create_ir_builder_at(state.block)
+        state.layout_codegen.set_codegen_builder(
+            state.ll.create_ir_builder_at(state.block)
+        )
         super(state.RecordingCodeGen, state.layout_codegen)._emit_set_copy_value(
             state.container_ptr,
             state.set_array_type,
@@ -50,9 +52,15 @@ def run(state: object) -> object:
             callable_storage_abi=state.abis["set_array"].children[0],
         )
         state.layout_codegen._builder.ret_void()
-    state.set_array_retain_abis = state.seen_array_retain_abis[state.set_array_retain_seen_offset :]
-    state.runtime_lifecycle_layout_seen_offset = len(state.seen_layout_variant_member_abis)
-    state.runtime_lifecycle_destroy_seen_offset = len(state.seen_variant_destroy_member_abis)
+    state.set_array_retain_abis = state.seen_array_retain_abis[
+        state.set_array_retain_seen_offset :
+    ]
+    state.runtime_lifecycle_layout_seen_offset = len(
+        state.seen_layout_variant_member_abis
+    )
+    state.runtime_lifecycle_destroy_seen_offset = len(
+        state.seen_variant_destroy_member_abis
+    )
     if state.abis["lifecycle_variant"] is not None:
         state.layout_codegen._hash_lifecycle_callbacks_for_type(
             state.lifecycle_variant_type,
@@ -61,15 +69,21 @@ def run(state: object) -> object:
     state.runtime_lifecycle_layout_member_abis = state.seen_layout_variant_member_abis[
         state.runtime_lifecycle_layout_seen_offset :
     ]
-    state.runtime_lifecycle_destroy_member_abis = state.seen_variant_destroy_member_abis[
-        state.runtime_lifecycle_destroy_seen_offset :
-    ]
+    state.runtime_lifecycle_destroy_member_abis = (
+        state.seen_variant_destroy_member_abis[
+            state.runtime_lifecycle_destroy_seen_offset :
+        ]
+    )
     state.thunk_member_selection_uses_hir_key = False
-    state.thunk_codegen = state.LLVMCodeGen("callable_storage_abi_gate_thunk_member_selection")
+    state.thunk_codegen = state.LLVMCodeGen(
+        "callable_storage_abi_gate_thunk_member_selection"
+    )
     state.original_thunk_llvm_type = state.thunk_codegen._llvm_type
 
     def fail_thunk_llvm_type(_: object) -> object:
-        raise AssertionError("callable thunk variant member selection must not use LLVM layout")
+        raise AssertionError(
+            "callable thunk variant member selection must not use LLVM layout"
+        )
 
     state.fail_thunk_llvm_type = fail_thunk_llvm_type
     try:
@@ -95,9 +109,13 @@ def run(state: object) -> object:
         ) -> object:
             if repr(hir_type) == repr(state.variant_type.members[0]):
                 state.union_extract_abis.append(
-                    callable_storage_abi.describe() if callable_storage_abi is not None else None
+                    callable_storage_abi.describe()
+                    if callable_storage_abi is not None
+                    else None
                 )
-            return super()._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
+            return super()._llvm_type_for_callable_storage_abi(
+                hir_type, callable_storage_abi
+            )
 
     state.UnionExtractRecordingCodeGen = UnionExtractRecordingCodeGen
     state.union_codegen = state.UnionExtractRecordingCodeGen(
@@ -113,7 +131,9 @@ def run(state: object) -> object:
             "probe",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.union_codegen._builder = state.ll.create_ir_builder_at(state.block)
+        state.union_codegen.set_codegen_builder(
+            state.ll.create_ir_builder_at(state.block)
+        )
         state.union_value = state.ll.create_constant(
             state.union_codegen._llvm_variant_type(
                 state.union_type, callable_storage_abi=state.union_abi
@@ -129,7 +149,9 @@ def run(state: object) -> object:
     try:
         state.union_value_ref = state.HirNameRef(name="f")
         state.union_value_ref.resolved_type = state.callable_int
-        state.union_tuple_value = state.HirTupleLiteral(elements=[state.union_value_ref])
+        state.union_tuple_value = state.HirTupleLiteral(
+            elements=[state.union_value_ref]
+        )
         state.union_tuple_value.resolved_type = state.union_type.members[0]
         state.union_constructor = state.HirVariantConsExpr(
             variant_type=state.union_type,
@@ -137,8 +159,10 @@ def run(state: object) -> object:
             selected_index=0,
         )
         state.union_constructor.resolved_type = state.union_type
-        state.union_constructor_match_ok = state.MirLowerer()._expr_matches_clean_callable_storage(
-            state.union_constructor, state.union_type, state.union_abi, {"f"}
+        state.union_constructor_match_ok = (
+            state.MirLowerer()._expr_matches_clean_callable_storage(
+                state.union_constructor, state.union_type, state.union_abi, {"f"}
+            )
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -150,5 +174,7 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_union_runtime_callable_storage"
         )._variant_contains_runtime_callable_storage(state.union_type)
     )
-    state.exception_scanner_context_omissions = state.exception_scanner_clean_context_omissions()
+    state.exception_scanner_context_omissions = (
+        state.exception_scanner_clean_context_omissions()
+    )
     state.checks = {}

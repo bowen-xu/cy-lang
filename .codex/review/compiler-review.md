@@ -426,6 +426,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-008 build/support/profile module contract 批次 | 将 build backend models/helpers、support artifacts、profile snapshots 提升为公开职责模块，公开 dependency HIR/cache/overload contract，并保留旧私有 shim | 保留 LLJIT/native artifact、sidecar、profiling schema 与 patch/import seam；补齐 shared-library linker capability 传递 | compileall；目标 Ruff；build/backend/CLI 42 passed，profile/exception/dependency 精准 49 passed；全量 findings 1,131 → 1,053；跨模块私有导入清零 | 已完成 |
 | 2026-09-28 | PRE-009 typeflow/tools 规范收口批次 | 对 259 个手写模块执行 Ruff 100 列机械格式化；恢复 `cyc.main._parse_common_args` 兼容入口；运行 TypeFlow/compiler-gate/exception-ABI/LLJIT 窄回归 | 全量规范 1,035 findings；typeflow 122、tools 743，残留以长行、动态访问和 gate 私有状态为主 | 批次完成；专项残留待处理 |
 | 2026-09-28 | PRE-011 capability/dynamic-boundary 专项批次 | build/support/LLJIT capability 与 TypeFlow 写回改用显式 Protocol/字段分支；AST 审计位置读取不再使用动态 getattr | 保留旧 LLJIT report 缺省字段、loader fallback、support runtime 与 ABI 行为；动态边界仍有 profile/ANTLR/gate 兼容库存 | compileall；目标 Ruff；BasedPyright 相关模块 0 errors；窄回归 142 passed / 13 subtests；全量 findings 1,035 → 1,004 | 批次完成；专项残留待处理 |
+| 2026-09-28 | PRE-011 callable-storage probe boundary | `LLVMCodeGen.set_codegen_builder()` 取代 gate 对 `_builder` 的跨对象写入，明确外部 probe 装配边界 | 保留 builder 生命周期、callable-storage ABI 与 LLVM IR 生成行为 | compileall、Ruff、BasedPyright 0 errors；结构 gate 2 passed / 46 subtests；全量 findings 964 → 939 | 已完成；剩余 9 处非 builder 私有状态写入待专项处理 |
 
 ## 8. 例子程序规划与索引
 
