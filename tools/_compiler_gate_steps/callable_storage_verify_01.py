@@ -1,3 +1,5 @@
+"""callable storage ABI gate 的大型组合探针；状态由 gate runner 提供。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -6,9 +8,8 @@ from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
 
-
-
 def run(state: Any) -> Any:
+    """运行 callable storage ABI 组合探针并将证据写回 gate state。"""
     state.representative_shapes: dict[str, str] = {}
     state.abis = {
         "deep": state.clean_callable_storage_abi_for_type(state.deep_type),
@@ -291,7 +292,8 @@ def run(state: Any) -> Any:
         []
     )
 
-    def describe_member_abis(member_abis):
+    def describe_member_abis(member_abis: object) -> tuple[str | None, ...] | None:
+        """将成员 storage ABI 转换为稳定的描述元组。"""
         if member_abis is None:
             return None
         return tuple(
@@ -301,8 +303,9 @@ def run(state: Any) -> Any:
     state.describe_member_abis = describe_member_abis
 
     class RecordingCodeGen(state.LLVMCodeGen):
+        """记录 codegen 传递的 callable storage ABI 元数据。"""
 
-        def _bind_mir_var(self, var, value):
+        def _bind_mir_var(self, var: object, value: object) -> object:
             if getattr(var, "name", None) == "%vref_dynamic_return_result":
                 storage_abi = getattr(var, "callable_storage_abi", None)
                 state.seen_vref_dynamic_return_bindings.append(
@@ -321,7 +324,7 @@ def run(state: Any) -> Any:
                 )
             return super()._bind_mir_var(var, value)
 
-        def _llvm_variant_type(self, hir_type, **kwargs):
+        def _llvm_variant_type(self, hir_type: object, **kwargs: object) -> object:
             variant_abi = kwargs.get("callable_storage_abi")
             state.seen_layout_variant_abis.append(
                 variant_abi.describe() if variant_abi is not None else None
@@ -331,14 +334,16 @@ def run(state: Any) -> Any:
             )
             return super()._llvm_variant_type(hir_type, **kwargs)
 
-        def _llvm_variant_member_value_type(self, value_type, **kwargs):
+        def _llvm_variant_member_value_type(self, value_type: object, **kwargs: object) -> object:
             member_abi = kwargs.get("callable_storage_abi")
             state.seen_variant_member_value_abis.append(
                 member_abi.describe() if member_abi is not None else None
             )
             return super()._llvm_variant_member_value_type(value_type, **kwargs)
 
-        def _llvm_type_for_callable_storage_abi(self, hir_type, callable_storage_abi):
+        def _llvm_type_for_callable_storage_abi(
+            self, hir_type: object, callable_storage_abi: object
+        ) -> object:
             if isinstance(hir_type, state.HirArrayType):
                 state.seen_array_layout_abis.append(
                     callable_storage_abi.describe()
@@ -349,7 +354,9 @@ def run(state: Any) -> Any:
                 hir_type, callable_storage_abi
             )
 
-        def _emit_variant_copy_value(self, variant_value, variant_type, **kwargs):
+        def _emit_variant_copy_value(
+            self, variant_value: object, variant_type: object, **kwargs: object
+        ) -> object:
             state.seen_variant_copy_member_abis.append(
                 state.describe_member_abis(kwargs.get("member_callable_storage_abis"))
             )
@@ -357,7 +364,9 @@ def run(state: Any) -> Any:
                 variant_value, variant_type, **kwargs
             )
 
-        def _emit_variant_destroy_for_ptr(self, variant_ptr, variant_type, **kwargs):
+        def _emit_variant_destroy_for_ptr(
+            self, variant_ptr: object, variant_type: object, **kwargs: object
+        ) -> object:
             state.seen_variant_destroy_member_abis.append(
                 state.describe_member_abis(kwargs.get("member_callable_storage_abis"))
             )
@@ -365,7 +374,9 @@ def run(state: Any) -> Any:
                 variant_ptr, variant_type, **kwargs
             )
 
-        def _emit_tuple_copy_value(self, tuple_value, tuple_type, **kwargs):
+        def _emit_tuple_copy_value(
+            self, tuple_value: object, tuple_type: object, **kwargs: object
+        ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_tuple_copy_abis.append(
                 storage_abi.describe() if storage_abi is not None else None
@@ -373,8 +384,12 @@ def run(state: Any) -> Any:
             return super()._emit_tuple_copy_value(tuple_value, tuple_type, **kwargs)
 
         def _retain_array_for_value_boundary(
-            self, value, array_type, source_var=None, **kwargs
-        ):
+            self,
+            value: object,
+            array_type: object,
+            source_var: object | None = None,
+            **kwargs: object,
+        ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_array_retain_abis.append(
                 storage_abi.describe() if storage_abi is not None else None
@@ -383,41 +398,53 @@ def run(state: Any) -> Any:
                 value, array_type, source_var, **kwargs
             )
 
-        def _emit_owned_value_cleanup_from_ptr(self, typed_ptr, member_type, **kwargs):
+        def _emit_owned_value_cleanup_from_ptr(
+            self, typed_ptr: object, member_type: object, **kwargs: object
+        ) -> None:
             storage_abi = kwargs.get("callable_storage_abi")
             if isinstance(member_type, state.HirTupleType):
                 state.seen_array_cleanup_abis.append(
                     storage_abi.describe() if storage_abi is not None else None
                 )
 
-        def _emit_container_free_value(self, ptr, kind, container_type, **kwargs):
+        def _emit_container_free_value(
+            self, ptr: object, kind: str, container_type: object, **kwargs: object
+        ) -> None:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_cleanup_abis.append(
                 (kind, storage_abi.describe() if storage_abi is not None else None)
             )
 
-        def _emit_list_copy_value(self, list_ptr, list_type, name, **kwargs):
+        def _emit_list_copy_value(
+            self, list_ptr: object, list_type: object, name: str, **kwargs: object
+        ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_retain_abis.append(
                 ("list", storage_abi.describe() if storage_abi is not None else None)
             )
             return list_ptr
 
-        def _emit_dict_copy_value(self, dict_ptr, dict_type, name, **kwargs):
+        def _emit_dict_copy_value(
+            self, dict_ptr: object, dict_type: object, name: str, **kwargs: object
+        ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_retain_abis.append(
                 ("dict", storage_abi.describe() if storage_abi is not None else None)
             )
             return dict_ptr
 
-        def _emit_set_copy_value(self, set_ptr, set_type, name, **kwargs):
+        def _emit_set_copy_value(
+            self, set_ptr: object, set_type: object, name: str, **kwargs: object
+        ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_retain_abis.append(
                 ("set", storage_abi.describe() if storage_abi is not None else None)
             )
             return set_ptr
 
-        def _vref_method_index(self, method, target_type=None):
+        def _vref_method_index(
+            self, method: object, target_type: object | None = None
+        ) -> int:
             return 0
 
     state.RecordingCodeGen = RecordingCodeGen
