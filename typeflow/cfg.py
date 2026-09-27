@@ -126,14 +126,14 @@ def _is_stop_iteration_raise(stmt: Raise) -> bool:
     return False
 
 
-from ._cfg_builder_part_01 import _CFGBuilderPart01
-from ._cfg_builder_part_02 import _CFGBuilderPart02
-from ._cfg_builder_part_03 import _CFGBuilderPart03
+from .cfg_builder_part_01 import CFGBuilderPart01
+from .cfg_builder_part_02 import CFGBuilderPart02
+from .cfg_builder_part_03 import CFGBuilderPart03
 
 
 class CFGBuilder(
-    _CFGBuilderPart01,
-    _CFGBuilderPart02,
-    _CFGBuilderPart03,
+    CFGBuilderPart01,
+    CFGBuilderPart02,
+    CFGBuilderPart03,
 ):
     """通过有界职责分片组合原有 CFGBuilder 行为。"""

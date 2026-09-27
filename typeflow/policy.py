@@ -9,6 +9,8 @@ __all__: list[str] = ["TypeFlowPolicy", "VariantPolicy"]
 
 
 class VariantPolicy(str, Enum):
+    """表示 TypeFlow 的 VariantPolicy 领域对象或协作职责。"""
+
     ALLOW = "allow"
     SUGGEST = "suggest"
     REJECT = "reject"
@@ -16,6 +18,8 @@ class VariantPolicy(str, Enum):
 
 @dataclass(frozen=True)
 class TypeFlowPolicy:
+    """表示 TypeFlow 的 TypeFlowPolicy 领域对象或协作职责。"""
+
     implicit_local_variant: VariantPolicy = VariantPolicy.ALLOW
     implicit_return_variant: VariantPolicy = VariantPolicy.ALLOW
     implicit_field_variant: VariantPolicy = VariantPolicy.REJECT
@@ -29,6 +33,7 @@ class TypeFlowPolicy:
 
     @classmethod
     def research(cls) -> TypeFlowPolicy:
+        """提供 TypeFlow 的 research 操作。"""
         return cls(
             implicit_local_variant=VariantPolicy.ALLOW,
             implicit_return_variant=VariantPolicy.ALLOW,
@@ -36,6 +41,7 @@ class TypeFlowPolicy:
 
     @classmethod
     def cy_strict(cls) -> TypeFlowPolicy:
+        """提供 TypeFlow 的 cy_strict 操作。"""
         return cls(
             implicit_local_variant=VariantPolicy.REJECT,
             implicit_return_variant=VariantPolicy.REJECT,

@@ -91,6 +91,7 @@ class AnalysisOrchestration:
         *,
         initial_env: TypeEnv | None = None,
     ) -> TypeFlowResult:
+        """提供 TypeFlow 的 analyze 操作。"""
         return self.analyze_cfg(statements, initial_env=initial_env)
 
     def analyze_module(
@@ -100,6 +101,7 @@ class AnalysisOrchestration:
         *,
         initial_env: TypeEnv | None = None,
     ) -> TypeFlowResult:
+        """提供 TypeFlow 的 analyze_module 操作。"""
         if module_name not in self.modules:
             raise TypeFlowError(f"unknown module '{module_name}'")
         previous_module = self.current_module
@@ -112,6 +114,7 @@ class AnalysisOrchestration:
             self.current_module = previous_module
 
     def module_summary(self, module_name: str) -> ModuleSummary:
+        """提供 TypeFlow 的 module_summary 操作。"""
         module = self.modules.get(module_name)
         if module is None:
             raise TypeFlowError(f"unknown module '{module_name}'")

@@ -369,6 +369,7 @@ def _match_pattern_expression_children(
 
 
 def kwstar_value(expr: Expr) -> Expr:
+    """提供 TypeFlow 的 kwstar_value 操作。"""
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr

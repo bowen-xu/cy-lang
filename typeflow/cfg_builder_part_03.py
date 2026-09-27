@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["CFGBuilderPart03"]
 
 from typeflow.cfg import (
     BasicBlock,
@@ -13,7 +13,7 @@ from typeflow.cfg import (
 from typeflow.model import ExceptHandler, Expr, MatchPattern, MatchUnbind, Raise, Stmt
 
 
-class _CFGBuilderPart03:
+class CFGBuilderPart03:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _collect_pattern_bound_names(

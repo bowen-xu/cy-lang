@@ -300,15 +300,11 @@ class CallKwargs:
         result = [*positional]
         if "sep" in values:
             result.append(
-                self._print_keyword_marker(
-                    PRINT_SEP_MARKER, values["sep"], "print sep"
-                )
+                self._print_keyword_marker(PRINT_SEP_MARKER, values["sep"], "print sep")
             )
         if "end" in values:
             result.append(
-                self._print_keyword_marker(
-                    PRINT_END_MARKER, values["end"], "print end"
-                )
+                self._print_keyword_marker(PRINT_END_MARKER, values["end"], "print end")
             )
         return result
 

@@ -12,6 +12,8 @@ __all__: list[str] = ["ValidationIssue", "validate_lowering_ready"]
 
 @dataclass(frozen=True)
 class ValidationIssue:
+    """表示 TypeFlow 的 ValidationIssue 领域对象或协作职责。"""
+
     subject: str
     message: str
     origin: str | None = None
@@ -25,6 +27,7 @@ def validate_lowering_ready(
     return_site_contexts: dict[int, tuple[AbstractValue, TypeEnv]] | None = None,
     escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] | None = None,
 ) -> tuple[ValidationIssue, ...]:
+    """提供 TypeFlow 的 validate_lowering_ready 操作。"""
     issues: list[ValidationIssue] = []
     if escape_site_contexts:
         for subject, value, escape_env in escape_site_contexts.values():

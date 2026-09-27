@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart08"]
 
 from typeflow.adapters.cy_hir import (
     BUILTIN_EXCEPTIONS,
@@ -48,10 +48,11 @@ from typeflow.model import (
 )
 
 
-class _CyHIRAdapterPart08:
+class CyHIRAdapterPart08:
     """保留原协作类方法契约的内部实现分片。"""
 
     def adapt_expr(self, node: object) -> Expr:
+        """提供 TypeFlow 的 adapt_expr 操作。"""
         if (
             isinstance(node, cy.HirGenericClassTypeObjectExpr)
             and node.subscript_fallback is not None
@@ -219,6 +220,7 @@ class _CyHIRAdapterPart08:
         raise UnsupportedHIRNode(node)
 
     def adapt_type(self, node: object | None) -> str | None:
+        """提供 TypeFlow 的 adapt_type 操作。"""
         if node is None:
             return None
         if isinstance(node, str):

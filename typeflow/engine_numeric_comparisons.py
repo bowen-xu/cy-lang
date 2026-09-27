@@ -244,10 +244,7 @@ class NumericComparisons:
     def _modulo_result_type(
         self, left_type: TypeKey, right_type: TypeKey
     ) -> str | None:
-        if (
-            left_type not in INTEGER_PRIMITIVES
-            or right_type not in INTEGER_PRIMITIVES
-        ):
+        if left_type not in INTEGER_PRIMITIVES or right_type not in INTEGER_PRIMITIVES:
             return None
         left_signed, left_bits = self._integer_primitive_shape(left_type)
         right_signed, right_bits = self._integer_primitive_shape(right_type)

@@ -440,9 +440,8 @@ class DictIndexValues:
             for key, value in entries:
                 if not self._static_dict_entry_key_may_match(key, key_value):
                     continue
-                if (
-                    key_value.const_value is UNKNOWN_CONST
-                    or is_dynamic_dict_key_marker(key)
+                if key_value.const_value is UNKNOWN_CONST or is_dynamic_dict_key_marker(
+                    key
                 ):
                     value = replace(value, const_value=UNKNOWN_CONST)
                 latest_by_key[key] = value

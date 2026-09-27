@@ -558,6 +558,7 @@ def _free_names_in_call_parts(
 
 
 def kwstar_value(expr: Expr) -> Expr:
+    """提供 TypeFlow 的 kwstar_value 操作。"""
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr

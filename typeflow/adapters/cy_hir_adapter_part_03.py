@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart03"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -13,7 +13,7 @@ from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.types import TypeKey, TypeKind, parse_type
 
 
-class _CyHIRAdapterPart03:
+class CyHIRAdapterPart03:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _constructor_field_value_type(
@@ -43,6 +43,7 @@ class _CyHIRAdapterPart03:
     def adapt_protocol(
         self, node: object, *, module: str | None = None
     ) -> InterfaceDef:
+        """提供 TypeFlow 的 adapt_protocol 操作。"""
         if not isinstance(node, cy.HirProtocol):
             raise UnsupportedHIRNode(node)
         associated_types = {
@@ -303,6 +304,7 @@ class _CyHIRAdapterPart03:
         )
 
     def adapt_param(self, node: object) -> FunctionParam:
+        """提供 TypeFlow 的 adapt_param 操作。"""
         if not isinstance(node, cy.HirParam):
             raise UnsupportedHIRNode(node)
         return FunctionParam(

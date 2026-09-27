@@ -24,6 +24,7 @@ class _VariantFactPart01:
         members: Iterable[TypeKey | str],
         possible: Iterable[TypeKey | str] | None = None,
     ) -> VariantFact:
+        """提供 TypeFlow 的 from_types 操作。"""
         storage_members = tuple(parse_type(member) for member in members)
         possible_keys = tuple(
             parse_type(member) for member in (possible or storage_members)
@@ -37,6 +38,7 @@ class _VariantFactPart01:
 
     @property
     def tag_state(self) -> str:
+        """提供 TypeFlow 的 tag_state 操作。"""
         if len(self.possible_indices) == 1:
             return "known"
         if self.possible_indices:
@@ -45,12 +47,14 @@ class _VariantFactPart01:
 
     @property
     def known_type(self) -> TypeKey | None:
+        """提供 TypeFlow 的 known_type 操作。"""
         if len(self.possible_indices) != 1:
             return None
         index = next(iter(self.possible_indices))
         return self.storage_members[index]
 
     def join(self, other: VariantFact) -> VariantFact | None:
+        """提供 TypeFlow 的 join 操作。"""
         if self.storage_members != other.storage_members:
             return None
         return _domain.VariantFact(

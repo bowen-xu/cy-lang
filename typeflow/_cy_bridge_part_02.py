@@ -174,6 +174,7 @@ def _apply_cy_typeflow_local_variant_bootstrap(
 
 
 def cy_hir_type_from_typeflow_type(value: TypeKey | str) -> object:
+    """提供 TypeFlow 的 cy_hir_type_from_typeflow_type 操作。"""
     typ = parse_type(value)
     return _cy_hir_type_from_type_key(typ)
 

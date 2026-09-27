@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart09"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -32,7 +32,7 @@ def _optional_attribute(node: object, name: str) -> object | None:
         return None
 
 
-class _CyHIRAdapterPart09:
+class CyHIRAdapterPart09:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_call(self, node: object) -> Expr:

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart06"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.model import Name
 
 
-class _CyHIRAdapterPart06:
+class CyHIRAdapterPart06:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_param_index_deletes(

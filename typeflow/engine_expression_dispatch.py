@@ -55,6 +55,7 @@ class ExpressionDispatch:
     """分派通用表达式推导入口。"""
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
+        """提供 TypeFlow 的 infer_expr 操作。"""
         if not env.reachable:
             return AbstractValue.bottom()
         if isinstance(expr, BoolLiteral):

@@ -158,29 +158,29 @@ def _primitive_name(kind: object) -> str:
     return kind.name.lower()
 
 
-from ._cy_hir_adapter_part_01 import _CyHIRAdapterPart01
-from ._cy_hir_adapter_part_02 import _CyHIRAdapterPart02
-from ._cy_hir_adapter_part_03 import _CyHIRAdapterPart03
-from ._cy_hir_adapter_part_04 import _CyHIRAdapterPart04
-from ._cy_hir_adapter_part_05 import _CyHIRAdapterPart05
-from ._cy_hir_adapter_part_06 import _CyHIRAdapterPart06
-from ._cy_hir_adapter_part_07 import _CyHIRAdapterPart07
-from ._cy_hir_adapter_part_08 import _CyHIRAdapterPart08
-from ._cy_hir_adapter_part_09 import _CyHIRAdapterPart09
-from ._cy_hir_adapter_part_10 import _CyHIRAdapterPart10
+from .cy_hir_adapter_part_01 import CyHIRAdapterPart01
+from .cy_hir_adapter_part_02 import CyHIRAdapterPart02
+from .cy_hir_adapter_part_03 import CyHIRAdapterPart03
+from .cy_hir_adapter_part_04 import CyHIRAdapterPart04
+from .cy_hir_adapter_part_05 import CyHIRAdapterPart05
+from .cy_hir_adapter_part_06 import CyHIRAdapterPart06
+from .cy_hir_adapter_part_07 import CyHIRAdapterPart07
+from .cy_hir_adapter_part_08 import CyHIRAdapterPart08
+from .cy_hir_adapter_part_09 import CyHIRAdapterPart09
+from .cy_hir_adapter_part_10 import CyHIRAdapterPart10
 
 
 class CyHIRAdapter(
-    _CyHIRAdapterPart01,
-    _CyHIRAdapterPart02,
-    _CyHIRAdapterPart03,
-    _CyHIRAdapterPart04,
-    _CyHIRAdapterPart05,
-    _CyHIRAdapterPart06,
-    _CyHIRAdapterPart07,
-    _CyHIRAdapterPart08,
-    _CyHIRAdapterPart09,
-    _CyHIRAdapterPart10,
+    CyHIRAdapterPart01,
+    CyHIRAdapterPart02,
+    CyHIRAdapterPart03,
+    CyHIRAdapterPart04,
+    CyHIRAdapterPart05,
+    CyHIRAdapterPart06,
+    CyHIRAdapterPart07,
+    CyHIRAdapterPart08,
+    CyHIRAdapterPart09,
+    CyHIRAdapterPart10,
 ):
     """通过有界职责分片组合原有 CyHIRAdapter 行为。"""
 

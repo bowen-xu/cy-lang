@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart10"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.model import Expr, KwStarArg, StarArg
 
 
-class _CyHIRAdapterPart10:
+class CyHIRAdapterPart10:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_call_args_for_call(self, node: object) -> tuple[Expr, ...]:

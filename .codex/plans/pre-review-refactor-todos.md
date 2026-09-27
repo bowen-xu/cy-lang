@@ -109,7 +109,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`1,850` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。2026-09-28 最新采样为 `864` 个手写模块、`1,772` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；全仓 strict 已重新纳入后续收口验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -472,6 +472,11 @@ tools/typeflow/cyc 的 Docstring、动态边界、私有导入与高风险类型
 `main` 入口补齐中文参数和返回契约；不改变 gate 状态结构、CLI 退出码或审计扫描路径。compileall、Ruff、
 规范审计相关单测 39 passed；全仓快照由 2,057 降至 1,850。剩余工具私有模块导入、Any、动态访问和长行继续
 按职责边界处理。
+
+同日 TypeFlow CFG/adapter contract 批次：将 3 个 CFG builder 与 10 个 Cy HIR adapter 编号分片改为公开职责
+模块和 collaborator 名称，补齐 fragment `__all__`，保持 `CFGBuilder`/`CyHIRAdapter` 的 MRO 与方法顺序。
+compileall、Ruff、TypeFlow/adapter/bridge 相关单测 2,343 passed / 383 subtests 通过；全仓快照由 1,798 降至
+1,772。
 
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。

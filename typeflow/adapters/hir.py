@@ -15,16 +15,22 @@ __all__: list[str] = ["HIRAdapter", "UnsupportedHIRNode"]
 
 
 class UnsupportedHIRNode(TypeError):
-    pass
+    """表示 TypeFlow 的 UnsupportedHIRNode 领域对象或协作职责。"""
+
 
 
 @runtime_checkable
 class HIRAdapter(Protocol):
+    """表示 TypeFlow 的 HIRAdapter 领域对象或协作职责。"""
+
     def adapt_stmt(self, node: object) -> Stmt:
+        """提供 TypeFlow 的 adapt_stmt 操作。"""
         raise UnsupportedHIRNode(node)
 
     def adapt_expr(self, node: object) -> Expr:
+        """提供 TypeFlow 的 adapt_expr 操作。"""
         raise UnsupportedHIRNode(node)
 
     def adapt_module_body(self, nodes: object) -> list[Stmt]:
+        """提供 TypeFlow 的 adapt_module_body 操作。"""
         raise UnsupportedHIRNode(nodes)

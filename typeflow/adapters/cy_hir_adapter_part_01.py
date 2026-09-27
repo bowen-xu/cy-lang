@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart01"]
 
 from typeflow.adapters.cy_hir import (
     _IMPORT_ERROR,
@@ -14,7 +14,7 @@ from typeflow.functions import ModuleDef
 from typeflow.model import Stmt
 
 
-class _CyHIRAdapterPart01:
+class CyHIRAdapterPart01:
     """保留原协作类方法契约的内部实现分片。"""
 
     def __init__(self) -> None:
@@ -25,6 +25,7 @@ class _CyHIRAdapterPart01:
         self._type_alias_scopes: list[dict[str, str]] = []
 
     def adapt_module_body(self, nodes: object) -> list[Stmt]:
+        """提供 TypeFlow 的 adapt_module_body 操作。"""
         if isinstance(nodes, cy.HirModule):
             nodes = nodes.body or nodes.declarations
         if not isinstance(nodes, list):
@@ -50,6 +51,7 @@ class _CyHIRAdapterPart01:
             self._pop_alias_scope()
 
     def adapt_module(self, node: object) -> ModuleDef:
+        """提供 TypeFlow 的 adapt_module 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = node.body or node.declarations
@@ -161,6 +163,7 @@ class _CyHIRAdapterPart01:
         return symbols
 
     def adapt_classes(self, node: object) -> tuple[ClassDef, ...]:
+        """提供 TypeFlow 的 adapt_classes 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = self._module_class_protocol_items(node)
@@ -171,6 +174,7 @@ class _CyHIRAdapterPart01:
         )
 
     def adapt_protocols(self, node: object) -> tuple[InterfaceDef, ...]:
+        """提供 TypeFlow 的 adapt_protocols 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = self._module_class_protocol_items(node)

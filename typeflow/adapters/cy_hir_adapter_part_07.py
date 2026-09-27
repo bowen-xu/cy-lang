@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart07"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -32,7 +32,7 @@ from typeflow.model import (
 )
 
 
-class _CyHIRAdapterPart07:
+class CyHIRAdapterPart07:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_return_field_spec(self, item: object) -> Any:
@@ -83,6 +83,7 @@ class _CyHIRAdapterPart07:
         raise UnsupportedHIRNode(node)
 
     def adapt_stmt(self, node: object) -> Stmt:
+        """提供 TypeFlow 的 adapt_stmt 操作。"""
         if isinstance(node, cy.HirTypeAlias):
             return ExprStmt(Literal(None))
         if isinstance(node, cy.HirVarDecl):
@@ -260,6 +261,7 @@ class _CyHIRAdapterPart07:
         raise UnsupportedHIRNode(case)
 
     def adapt_stmts(self, nodes: list[object]) -> list[Stmt]:
+        """提供 TypeFlow 的 adapt_stmts 操作。"""
         local_functions = frozenset(
             node.name for node in nodes if isinstance(node, cy.HirFunction)
         )

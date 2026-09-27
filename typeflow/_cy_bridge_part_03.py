@@ -30,6 +30,7 @@ def run_cy_typeflow_return_gate(
     include_imported: bool = True,
     continue_on_error: bool = True,
 ) -> CyTypeFlowReturnGateResult | None:
+    """提供 TypeFlow 的 run_cy_typeflow_return_gate 操作。"""
     normalized = normalize_cy_typeflow_return_gate_mode(mode)
     if normalized == "off":
         return None
@@ -86,6 +87,7 @@ def run_cy_typeflow_return_gate(
 def apply_cy_typeflow_return_gate_writes(
     plan_or_result: SemanticHIREnforcementPlan | CyTypeFlowReturnGateResult,
 ) -> int:
+    """提供 TypeFlow 的 apply_cy_typeflow_return_gate_writes 操作。"""
     plan = (
         plan_or_result.enforcement_plan
         if isinstance(plan_or_result, CyTypeFlowReturnGateResult)

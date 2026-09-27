@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable as TypingCallable
 from collections.abc import Iterable
 
-__all__: list[str] = []
+__all__: list[str] = ["CFGBuilderPart01"]
 
 from typeflow.cfg import (
     BasicBlock,
@@ -52,7 +52,7 @@ from typeflow.model import (
 )
 
 
-class _CFGBuilderPart01:
+class CFGBuilderPart01:
     """保留原协作类方法契约的内部实现分片。"""
 
     def __init__(
@@ -82,6 +82,7 @@ class _CFGBuilderPart01:
         self._exception_route = exception_route or _conservative_exception_route
 
     def build(self, statements: Iterable[Stmt]) -> ControlFlowGraph:
+        """提供 TypeFlow 的 build 操作。"""
         entry = self._new_block()
         exits = self._build_sequence(list(statements), (entry,))
         exit_block = self._new_block()

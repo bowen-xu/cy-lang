@@ -15,6 +15,8 @@ DELETED_CONST = object()
 
 
 class TypeCertainty(str, Enum):
+    """表示 TypeFlow 的 TypeCertainty 领域对象或协作职责。"""
+
     EXACT = "exact"
     UNION_EXACT = "union_exact"
     CONSERVATIVE = "conservative"
@@ -112,6 +114,8 @@ from ._binding_fact_part_01 import _BindingFactPart01
 
 @dataclass(frozen=True)
 class BindingFact(_BindingFactPart01):
+    """表示 TypeFlow 的 BindingFact 领域对象或协作职责。"""
+
     name: str
 
     declared_type: str | None
@@ -139,12 +143,15 @@ class BindingFact(_BindingFactPart01):
 
 @dataclass(frozen=True)
 class OwnershipFact:
+    """表示 TypeFlow 的 OwnershipFact 领域对象或协作职责。"""
+
     object_id: str
     owners: frozenset[str] = field(default_factory=frozenset)
     escaped: bool = False
 
     @property
     def unique(self) -> bool:
+        """提供 TypeFlow 的 unique 操作。"""
         return len(self.owners) == 1 and not self.escaped
 
 
@@ -156,6 +163,8 @@ from ._type_env_part_04 import _TypeEnvPart04
 
 @dataclass(frozen=True)
 class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):
+    """表示 TypeFlow 的 TypeEnv 领域对象或协作职责。"""
+
     bindings: dict[str, BindingFact] = field(default_factory=dict)
 
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)

@@ -51,10 +51,12 @@ class _TypeFlowIncrementalSessionPart01:
 
     @property
     def dirty_modules(self) -> tuple[str, ...]:
+        """提供 TypeFlow 的 dirty_modules 操作。"""
         return tuple(sorted(self._dirty_modules))
 
     @property
     def module_revisions(self) -> dict[str, int]:
+        """提供 TypeFlow 的 module_revisions 操作。"""
         return {name: self._revisions.get(name, 0) for name in sorted(self._modules)}
 
     def update_module(self, module: ModuleDef) -> None:

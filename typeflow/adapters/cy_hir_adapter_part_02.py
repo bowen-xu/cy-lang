@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["CyHIRAdapterPart02"]
 
 from typeflow.adapters.cy_hir import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -10,7 +10,7 @@ from typeflow.classes import ClassDef, FieldDef
 from typeflow.functions import FunctionDef, FunctionParam
 
 
-class _CyHIRAdapterPart02:
+class CyHIRAdapterPart02:
     """保留原协作类方法契约的内部实现分片。"""
 
     def adapt_function(
@@ -21,6 +21,7 @@ class _CyHIRAdapterPart02:
         name: str | None = None,
         owner_class: str | None = None,
     ) -> FunctionDef:
+        """提供 TypeFlow 的 adapt_function 操作。"""
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)
         params = tuple(self.adapt_param(param) for param in node.params)
@@ -198,6 +199,7 @@ class _CyHIRAdapterPart02:
         return (FunctionParam("self", owner_class, params[0].default), *params[1:])
 
     def adapt_class(self, node: object, *, module: str | None = None) -> ClassDef:
+        """提供 TypeFlow 的 adapt_class 操作。"""
         if not isinstance(node, cy.HirClass):
             raise UnsupportedHIRNode(node)
         fields = []
