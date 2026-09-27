@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import re
@@ -10,6 +12,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.mir_list_dict_set_child_metadata_sources = (
         "cyc/mir/expression_constructors.py",
         "cyc/mir/dict_views.py",

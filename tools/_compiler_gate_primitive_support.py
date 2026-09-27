@@ -24,10 +24,12 @@ __all__: list[str] = []
 def native_runtime_inline_primitive_exports(
     runtime_symbols: dict[str, int], symbols: frozenset[str]
 ) -> list[str]:
+    """提供工具层的 native_runtime_inline_primitive_exports 操作。"""
     return sorted(set(runtime_symbols) & set(symbols))
 
 
 def generated_primitive_registry_summary(*, root: Path) -> dict[str, Any]:
+    """提供工具层的 generated_primitive_registry_summary 操作。"""
     generator_path = root / "generate_basictype_ops.py"
     checked_in_path = root / "cyc" / "grounding" / "primitive_types.py"
     with tempfile.TemporaryDirectory(prefix="cy-primitive-registry-") as tmp:
@@ -52,6 +54,7 @@ def generated_primitive_registry_summary(*, root: Path) -> dict[str, Any]:
 
 
 def primitive_support_guard_summary() -> dict[str, Any]:
+    """提供工具层的 primitive_support_guard_summary 操作。"""
     from cyc.grounding.grounding_space import support_sources
     from cyc.lljit_loader import load_lljit
     from cyc.optimization import inline_primitive_symbols
@@ -192,6 +195,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
 
 
 def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, Any]:
+    """提供工具层的 primitive_grounding_lookup_index_summary 操作。"""
     source = (root / "cyc" / "grounding" / "grounding_space.py").read_text(
         encoding="utf-8"
     )
@@ -255,6 +259,7 @@ def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, 
 def primitive_numeric_opcode_fallback_guard_summary(
     *, root: Path = ROOT
 ) -> dict[str, Any]:
+    """提供工具层的 primitive_numeric_opcode_fallback_guard_summary 操作。"""
     expressions_source = read_gate_source(root, "cyc/mir/expressions.py")
     expr_utils_source = read_gate_source(root, "cyc/mir/expr_utils.py")
     expression_contract_source = (root / "cyc/mir/expression_contract.py").read_text(

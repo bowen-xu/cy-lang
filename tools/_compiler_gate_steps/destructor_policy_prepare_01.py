@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +11,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.checks = {
         "allows_direct_raise": False,
         "allows_direct_user_exception_constructor_raise": False,
@@ -250,6 +259,7 @@ def run(state: Any) -> Any:
     ).read_text(encoding="utf-8")
 
     def method_source(source: str, name: str) -> str:
+        """提供工具层的 method_source 操作。"""
         start = source.find(f"    def {name}(")
         if start < 0:
             return ""

@@ -19,6 +19,7 @@ __all__: list[str] = []
 def lower_cy_file_to_mir(
     path: Path, *, root: Path, search_paths: list[str] | None = None
 ):
+    """提供工具层的 lower_cy_file_to_mir 操作。"""
     root_path = str(root.resolve())
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
@@ -42,6 +43,7 @@ def lower_cy_file_to_mir(
 def compile_cy_file_to_ir(
     path: Path, *, root: Path, search_paths: list[str] | None = None
 ) -> str:
+    """提供工具层的 compile_cy_file_to_ir 操作。"""
     root_path = str(root.resolve())
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
@@ -59,6 +61,7 @@ def audit_cy_file_exception_abi(
     root: Path,
     search_paths: list[str] | None = None,
 ) -> CyFileExceptionAbiAudit:
+    """提供工具层的 audit_cy_file_exception_abi 操作。"""
     mir_module = lower_cy_file_to_mir(path, root=root, search_paths=search_paths)
     functions = mir_exception_abi_functions(mir_module)
     legacy_callable_storage_targets = tuple(
@@ -86,6 +89,7 @@ def audit_cy_file_exception_abi_catching_error(
     root: Path,
     search_paths: list[str] | None = None,
 ) -> CyFileExceptionAbiAudit:
+    """提供工具层的 audit_cy_file_exception_abi_catching_error 操作。"""
     try:
         return audit_cy_file_exception_abi(path, root=root, search_paths=search_paths)
     # 批量审计必须把任意单文件编译失败记录到摘要，不能中止其余输入。
@@ -112,6 +116,7 @@ def format_cy_file_exception_abi_batch_summary(
     root: Path,
     include_files: bool = True,
 ) -> str:
+    """提供工具层的 format_cy_file_exception_abi_batch_summary 操作。"""
     lines = ["Cy source exception ABI summary:"]
     explicit_files = 0
     marker_files = 0
@@ -213,6 +218,7 @@ def cy_file_exception_abi_batch_summary_dict(
     *,
     root: Path,
 ) -> dict[str, Any]:
+    """提供工具层的 cy_file_exception_abi_batch_summary_dict 操作。"""
     explicit_files = 0
     marker_files = 0
     error_files = 0

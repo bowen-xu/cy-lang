@@ -106,6 +106,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
 
 
 def migration_summary_dict(hits: Iterable[BackendMigrationHit]) -> dict[str, Any]:
+    """提供工具层的 migration_summary_dict 操作。"""
     hit_tuple = tuple(hits)
     by_kind = Counter(hit.kind for hit in hit_tuple)
     by_scope = Counter(hit.scope for hit in hit_tuple)
@@ -148,6 +149,7 @@ def external_build_tools_allowed(hits: Iterable[BackendMigrationHit]) -> bool:
 def external_build_tool_summary_dict(
     hits: Iterable[BackendMigrationHit],
 ) -> dict[str, Any]:
+    """提供工具层的 external_build_tool_summary_dict 操作。"""
     hit_tuple = external_build_tool_hits(hits)
     by_symbol = Counter(hit.symbol for hit in hit_tuple)
     by_scope = Counter(hit.scope for hit in hit_tuple)
@@ -160,6 +162,7 @@ def external_build_tool_summary_dict(
 
 
 def format_migration_summary(hits: Iterable[BackendMigrationHit]) -> str:
+    """提供工具层的 format_migration_summary 操作。"""
     data = migration_summary_dict(hits)
     lines = [
         "Cy LLJIT backend migration source audit:",

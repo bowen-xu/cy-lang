@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -22,6 +24,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     try:
         state.normal_dict_variant_list_ir, state.normal_dict_variant_list_scope_ir = (
             state.compile_externalized(

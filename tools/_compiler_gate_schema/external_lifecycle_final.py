@@ -1,3 +1,5 @@
+"""编译器 gate 输出 schema 校验。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -8,6 +10,13 @@ __all__: list[str] = []
 
 
 def validate(summary: dict[str, Any]) -> str | None:
+    """校验 gate 摘要。
+
+    Args:
+        summary: 待校验的 gate 摘要。
+
+    Returns:
+        错误信息；校验通过时返回 None。"""
     checks = summary["checks"]
     dynamic_check_failures = _failing_strict_true_checks(checks)
     if dynamic_check_failures:

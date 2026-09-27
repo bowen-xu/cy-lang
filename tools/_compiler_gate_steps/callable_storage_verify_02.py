@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -8,6 +10,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     if "cy_alloc" not in state.layout_codegen._llvm_module.globals:
         state.ll.create_function(
             state.layout_codegen._llvm_module,
@@ -247,6 +256,7 @@ def run(state: Any) -> Any:
         )
 
         def array_callable_tuple_value():
+            """提供工具层的 array_callable_tuple_value 操作。"""
             f_ref = state.HirNameRef(name="f")
             f_ref.resolved_type = state.callable_int
             tuple_value = state.HirTupleLiteral(elements=[f_ref])

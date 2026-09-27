@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -6,6 +8,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.checks["match_pattern_bindings_invalidate_receiver_proofs"] = (
         "case_local_receivers = set(local_receivers)" in state.for_stmt_source
         and "case_self_ref_receivers = set(self_ref_receivers)" in state.for_stmt_source

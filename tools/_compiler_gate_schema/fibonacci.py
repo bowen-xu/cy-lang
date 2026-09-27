@@ -1,3 +1,5 @@
+"""编译器 gate 输出 schema 校验。"""
+
 from __future__ import annotations
 
 import math
@@ -15,6 +17,13 @@ __all__: list[str] = []
 
 
 def validate(summary: dict[str, Any]) -> str | None:
+    """校验 gate 摘要。
+
+    Args:
+        summary: 待校验的 gate 摘要。
+
+    Returns:
+        错误信息；校验通过时返回 None。"""
     cpp_error = _validate_fibonacci_timing_section(summary.get("cpp"), "cpp")
     if cpp_error is not None:
         return cpp_error

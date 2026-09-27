@@ -23,6 +23,7 @@ __all__: list[str] = []
 
 
 def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, Any]:
+    """提供工具层的 combine_gate_summary 操作。"""
     result_names = {result.name for result in results}
     missing_commands = [
         name for name in REQUIRED_GATE_COMMANDS if name not in result_names

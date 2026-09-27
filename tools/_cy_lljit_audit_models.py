@@ -119,6 +119,8 @@ PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class BackendMigrationHit:
+    """表示工具层的 BackendMigrationHit 数据或行为。"""
+
     path: str
     line: int
     column: int
@@ -130,6 +132,8 @@ class BackendMigrationHit:
 
 @dataclass(frozen=True)
 class ProducerIRSurfaceUse:
+    """表示工具层的 ProducerIRSurfaceUse 数据或行为。"""
+
     path: str
     line: int
     column: int
@@ -140,6 +144,8 @@ class ProducerIRSurfaceUse:
 
 @dataclass(frozen=True)
 class ProducerIRShimImport:
+    """表示工具层的 ProducerIRShimImport 数据或行为。"""
+
     path: str
     line: int
     column: int
@@ -150,6 +156,8 @@ class ProducerIRShimImport:
 
 @dataclass(frozen=True)
 class SupportIRHotPathHit:
+    """表示工具层的 SupportIRHotPathHit 数据或行为。"""
+
     path: str
     line: int
     column: int
@@ -160,6 +168,8 @@ class SupportIRHotPathHit:
 
 @dataclass(frozen=True)
 class SupportIRFileReferenceHit:
+    """表示工具层的 SupportIRFileReferenceHit 数据或行为。"""
+
     path: str
     line: int
     column: int
@@ -171,6 +181,8 @@ class SupportIRFileReferenceHit:
 
 @dataclass(frozen=True)
 class SupportIRCacheAPIHit:
+    """表示工具层的 SupportIRCacheAPIHit 数据或行为。"""
+
     path: str
     line: int
     column: int

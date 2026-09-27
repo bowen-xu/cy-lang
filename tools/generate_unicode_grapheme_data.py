@@ -71,6 +71,7 @@ class GraphemeBreakTestCase:
 def parse_property_ranges(
     text: str, wanted_properties: Iterable[str]
 ) -> dict[str, list[Range]]:
+    """提供工具层的 parse_property_ranges 操作。"""
     wanted = set(wanted_properties)
     ranges: dict[str, list[Range]] = {prop: [] for prop in wanted}
     for raw_line in text.splitlines():
@@ -97,6 +98,7 @@ def _parse_codepoint_range(text: str) -> Range:
 
 
 def merge_ranges(ranges: Iterable[Range]) -> list[Range]:
+    """提供工具层的 merge_ranges 操作。"""
     merged: list[Range] = []
     for low, high in sorted(ranges):
         if not merged or low > merged[-1][1] + 1:
@@ -155,6 +157,7 @@ def validate_grapheme_break_tests(
     tables: dict[str, list[Range]],
     cases: Sequence[GraphemeBreakTestCase],
 ) -> list[str]:
+    """提供工具层的 validate_grapheme_break_tests 操作。"""
     failures: list[str] = []
     for case in cases:
         actual = grapheme_cluster_count(case.codepoints, tables)
@@ -321,6 +324,7 @@ def collect_grapheme_tables(
     emoji_data_text: str,
     derived_core_properties_text: str = "",
 ) -> dict[str, list[Range]]:
+    """提供工具层的 collect_grapheme_tables 操作。"""
     gcb = parse_property_ranges(
         grapheme_break_property_text,
         CR_GCB_PROPERTIES
@@ -379,6 +383,7 @@ def collect_grapheme_tables(
 
 
 def named_ranges(ranges: Sequence[Range], prefix: str) -> list[NamedRange]:
+    """提供工具层的 named_ranges 操作。"""
     return [(low, high, _range_label(prefix, low, high)) for low, high in ranges]
 
 
@@ -389,6 +394,7 @@ def _range_label(prefix: str, low: int, high: int) -> str:
 
 
 def format_python_module(tables: dict[str, list[Range]]) -> str:
+    """提供工具层的 format_python_module 操作。"""
     constant_specs = (
         ("GRAPHEME_CR_RANGES", "grapheme_cr"),
         ("GRAPHEME_LF_RANGES", "grapheme_lf"),
@@ -436,6 +442,10 @@ def _format_constant(name: str, ranges: Sequence[NamedRange]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """执行命令行入口。
+
+    Returns:
+        进程退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--grapheme-break-property", required=True, type=Path)
     parser.add_argument("--emoji-data", required=True, type=Path)

@@ -28,6 +28,7 @@ __all__: list[str] = []
 def support_ir_hot_path_summary_dict(
     hits: Iterable[SupportIRHotPathHit],
 ) -> dict[str, object]:
+    """提供工具层的 support_ir_hot_path_summary_dict 操作。"""
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -40,6 +41,7 @@ def support_ir_hot_path_summary_dict(
 def support_ir_file_reference_summary_dict(
     hits: Iterable[SupportIRFileReferenceHit],
 ) -> dict[str, object]:
+    """提供工具层的 support_ir_file_reference_summary_dict 操作。"""
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -52,6 +54,7 @@ def support_ir_file_reference_summary_dict(
 def support_ir_cache_api_summary_dict(
     hits: Iterable[SupportIRCacheAPIHit],
 ) -> dict[str, object]:
+    """提供工具层的 support_ir_cache_api_summary_dict 操作。"""
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     by_name = Counter(hit.name for hit in hit_tuple)
@@ -123,6 +126,7 @@ def producer_ir_provider_contract_methods(root: Path) -> tuple[str, ...]:
     classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
 
     def base_class_names(node: ast.ClassDef) -> tuple[str, ...]:
+        """提供工具层的 base_class_names 操作。"""
         names: list[str] = []
         for base in node.bases:
             if isinstance(base, ast.Name):
@@ -132,6 +136,7 @@ def producer_ir_provider_contract_methods(root: Path) -> tuple[str, ...]:
         return tuple(names)
 
     def collect_methods(class_name: str, visiting: set[str] | None = None) -> set[str]:
+        """提供工具层的 collect_methods 操作。"""
         visiting = visiting or set()
         if class_name in visiting:
             return set()

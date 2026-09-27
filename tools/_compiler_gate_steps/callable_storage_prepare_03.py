@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +11,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.vref_wrapper_symbol_uses_slot_identity_for_overloads = (
         "slot_key: VrefInterfaceSlotKey | None = None" in state.vref_abi_source
         and "abi_identity_hash(repr(slot_key))" in state.vref_abi_source
@@ -176,6 +185,7 @@ def run(state: Any) -> Any:
     )
 
     def exception_scanner_clean_context_omissions() -> list[dict[str, Any]]:
+        """提供工具层的 exception_scanner_clean_context_omissions 操作。"""
         text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py")
         call_names = (
             "_stmt_calls_explicit_exception_abi_function(",

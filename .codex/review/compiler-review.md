@@ -391,6 +391,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-008 TypeFlow engine model contract 批次 | 将 `_engine_model.py` 提升为公开 `engine_model.py`，并统一 89 个 TypeFlow 模块的 model 导入边界 | 保留 TypeFlow result/error 公共 contract 与所有推导行为；消除 `typeflow.engine` 对私有 model module 的反向依赖 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,129 passed / 383 subtests；全仓 findings 2,516 → 2,428；`typeflow.engine` cross-module-private findings 为 0 | 已提交 `bb89f211` |
 | 2026-09-28 | PRE-002 TypeFlow/tools 简单规范批次 | 对 `typeflow/` 与 `tools/` 共 272 个手写模块执行 Ruff format，并自动修复 85 个可机械 lint 问题；同步修复方法依赖审计器对新职责文件名的漏扫 | 仅改变排版、导入排序和静态审计覆盖，不改变编译、TypeFlow、gate、ABI 或 LLJIT 行为 | compileall；全量目标 Ruff；相关单测 2,478 passed / 587 subtests；全仓 findings 2,428 → 2,212 | 已提交 `c4137c35` |
 | 2026-09-28 | PRE-008 TypeFlow shared contract 批次 | 将 `engine_constants` 的 19 个共享 marker/primitive 集合提升为显式公共导出；将 19 个跨 feature helper 从 `_engine_helpers.py` 迁入 `engine_helpers.py` 并补齐中文 Docstring | 保留动态字典 marker、运算符映射、切片和 escape 诊断语义；仅收敛导入边界，不改变 TypeFlow 行为 | compileall；目标 Ruff；`tests/unit/test_typeflow.py`：2,131 passed / 383 subtests；全仓 findings 2,212 → 2,057 | 待提交 |
+| 2026-09-28 | PRE-002 tools gate Docstring 批次 | 为 86 个工具模块补齐模块职责 Docstring，并为重复的 gate `run`/`validate`/`main` 入口补齐中文参数和返回契约 | 仅补充规范文档，不改变 gate 状态、CLI、ABI 或审计行为 | compileall；目标 Ruff；规范审计相关单测 39 passed；全仓 findings 2,057 → 1,850 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

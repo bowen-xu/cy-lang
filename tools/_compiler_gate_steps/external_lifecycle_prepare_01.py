@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import textwrap
@@ -11,6 +13,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
     # 本 gate 的声明、call、resume 等检查锁定 legacy typed-pointer IR 形状。
@@ -28,6 +37,7 @@ def run(state: Any) -> Any:
     )
 
     def method_source(source: str, name: str) -> str:
+        """提供工具层的 method_source 操作。"""
         start = source.find(f"    def {name}(")
         if start < 0:
             return ""

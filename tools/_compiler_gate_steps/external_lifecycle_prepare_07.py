@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import subprocess
@@ -10,6 +12,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.dependency_module_global_variant_list_rollback_ir_checks = {
         "has_module_init": False,
         "init_has_clean_signature": False,
@@ -125,6 +134,7 @@ def run(state: Any) -> Any:
     def write_case(
         case_dir: Path, source: str, *, dependency: str = state.dependency_source
     ) -> Path:
+        """提供工具层的 write_case 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         (case_dir / "dep.cy").write_text(dependency, encoding="utf-8")
         path = case_dir / "case.cy"
@@ -140,6 +150,7 @@ def run(state: Any) -> Any:
         dependency: str = state.dependency_source,
         allow_stderr: bool = False,
     ) -> int | None:
+        """提供工具层的 run_executable 操作。"""
         path = state.write_case(case_dir, source, dependency=dependency)
         output = case_dir / "case"
         build_result = subprocess.run(
@@ -176,6 +187,7 @@ def run(state: Any) -> Any:
     def compile_externalized(
         case_dir: Path, source: str, function_name: str = "scope"
     ) -> tuple[str, str]:
+        """提供工具层的 compile_externalized 操作。"""
         path = state.write_case(case_dir, source)
         ir = state.compile_file(
             str(path),
@@ -189,6 +201,7 @@ def run(state: Any) -> Any:
     state.compile_externalized = compile_externalized
 
     def fill_common_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
+        """提供工具层的 fill_common_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_make_declaration"] = (
             'declare i8* @"dep__make_nested"' in ir
@@ -217,6 +230,7 @@ def run(state: Any) -> Any:
     def fill_dict_list_ir_checks(
         ir: str, scope_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_dict_list_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_dict_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_list"' in ir
@@ -244,6 +258,7 @@ def run(state: Any) -> Any:
     def fill_dict_list_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_dict_list_parameter_ir_checks 操作。"""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_dict_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_list"' in ir
@@ -274,6 +289,7 @@ def run(state: Any) -> Any:
     def fill_list_tuple_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_list_tuple_parameter_ir_checks 操作。"""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_list_tuple_make_declaration"] = (
             'declare i8* @"dep__make_list_tuple"' in ir
@@ -304,6 +320,7 @@ def run(state: Any) -> Any:
     def fill_list_tuple_ir_checks(
         ir: str, scope_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_list_tuple_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_list_tuple_make_declaration"] = (
             'declare i8* @"dep__make_list_tuple"' in ir
@@ -331,6 +348,7 @@ def run(state: Any) -> Any:
     def fill_dict_variant_list_ir_checks(
         ir: str, scope_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_dict_variant_list_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_dict_variant_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_variant_list"' in ir
@@ -358,6 +376,7 @@ def run(state: Any) -> Any:
     def fill_dict_variant_list_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_dict_variant_list_parameter_ir_checks 操作。"""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_dict_variant_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_variant_list"' in ir
@@ -390,6 +409,7 @@ def run(state: Any) -> Any:
     def fill_tuple_set_ir_checks(
         ir: str, scope_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_tuple_set_ir_checks 操作。"""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_tuple_set_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_set"' in ir
@@ -413,6 +433,7 @@ def run(state: Any) -> Any:
     def fill_tuple_set_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
+        """提供工具层的 fill_tuple_set_parameter_ir_checks 操作。"""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_tuple_set_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_set"' in ir

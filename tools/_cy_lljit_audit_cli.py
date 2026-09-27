@@ -67,6 +67,10 @@ def main(
         cy_lljit_migration_status_dict
     ),
 ) -> int:
+    """执行命令行入口。
+
+    Returns:
+        进程退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--root", type=Path, default=Path(__file__).resolve().parents[1]

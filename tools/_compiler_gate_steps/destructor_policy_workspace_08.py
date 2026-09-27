@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import textwrap
@@ -15,6 +17,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.cleanup_owning_nested_helper_field_alias_path.write_text(
         textwrap.dedent(
             '\n                class Leaf:\n                    def __del__(self):\n                        pass\n\n                    def fail(self):\n                        raise RuntimeError("bad cleanup-owning nested helper field alias")\n\n                class Helper:\n                    leaf: Leaf\n\n                    def __init__(self):\n                        self.leaf = Leaf()\n\n                class Box:\n                    def outer(self):\n                        h = Helper()\n                        leaf = h.leaf\n                        leaf.fail()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '

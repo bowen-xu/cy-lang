@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import textwrap
@@ -14,6 +16,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.hidden_helper_boundary_path.write_text(
         textwrap.dedent(
             '\n                class Helper:\n                    def __init__(self):\n                        raise RuntimeError("bad hidden constructor")\n\n                def make_helper():\n                    h = Helper()\n\n                class Box:\n                    def __del__(self):\n                        make_helper()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '

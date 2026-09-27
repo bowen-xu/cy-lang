@@ -167,12 +167,14 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     @override
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        """提供工具层的 visit_ClassDef 操作。"""
         self._scope.append(node.name)
         self.generic_visit(node)
         _ = self._scope.pop()
 
     @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        """提供工具层的 visit_FunctionDef 操作。"""
         self._record_known_special_case(node)
         self._scope.append(node.name)
         self.generic_visit(node)
@@ -180,12 +182,14 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     @override
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        """提供工具层的 visit_AsyncFunctionDef 操作。"""
         self._scope.append(node.name)
         self.generic_visit(node)
         _ = self._scope.pop()
 
     @override
     def visit_Call(self, node: ast.Call) -> None:
+        """提供工具层的 visit_Call 操作。"""
         self._record_repr_contract(node)
         self._record_llvm_type_string_contract(node)
         self._record_dynamic_metadata_lookup(node)
@@ -196,23 +200,27 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     @override
     def visit_Attribute(self, node: ast.Attribute) -> None:
+        """提供工具层的 visit_Attribute 操作。"""
         if node.attr in _DYNAMIC_HIR_METADATA and isinstance(node.ctx, ast.Load):
             self._record("dynamic_hir_metadata_read", node)
         self.generic_visit(node)
 
     @override
     def visit_Assign(self, node: ast.Assign) -> None:
+        """提供工具层的 visit_Assign 操作。"""
         for target in node.targets:
             self._record_metadata_target(target, node)
         self.generic_visit(node)
 
     @override
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        """提供工具层的 visit_AnnAssign 操作。"""
         self._record_metadata_target(node.target, node)
         self.generic_visit(node)
 
     @override
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        """提供工具层的 visit_ExceptHandler 操作。"""
         if (
             self._is_semantic_exception_path()
             and _exception_name(node.type) == "Exception"

@@ -205,6 +205,7 @@ def _root_cy_paths() -> tuple[str, ...]:
 
 
 def default_gates() -> tuple[TypeFlowGate, ...]:
+    """提供工具层的 default_gates 操作。"""
     gates: list[TypeFlowGate] = [
         TypeFlowGate(
             "unit-core",
@@ -342,6 +343,7 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
 
 
 def gate_map(gates: Iterable[TypeFlowGate] | None = None) -> dict[str, TypeFlowGate]:
+    """提供工具层的 gate_map 操作。"""
     return {
         gate.name: gate
         for gate in (tuple(gates) if gates is not None else default_gates())
@@ -351,6 +353,7 @@ def gate_map(gates: Iterable[TypeFlowGate] | None = None) -> dict[str, TypeFlowG
 def default_presets(
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> tuple[TypeFlowGatePreset, ...]:
+    """提供工具层的 default_presets 操作。"""
     available = tuple(gates) if gates is not None else default_gates()
     all_gate_names = tuple(gate.name for gate in available)
     integration_gate_names = tuple(
@@ -437,6 +440,7 @@ def preset_map(
     presets: Iterable[TypeFlowGatePreset] | None = None,
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> dict[str, TypeFlowGatePreset]:
+    """提供工具层的 preset_map 操作。"""
     return {
         preset.name: preset
         for preset in (
@@ -452,6 +456,7 @@ def select_gates(
     presets: Sequence[str] = (),
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> tuple[TypeFlowGate, ...]:
+    """提供工具层的 select_gates 操作。"""
     available = tuple(gates) if gates is not None else default_gates()
     if not names and not categories and not presets:
         return available
@@ -461,6 +466,7 @@ def select_gates(
     seen: set[str] = set()
 
     def add_gate(name: str) -> None:
+        """提供工具层的 add_gate 操作。"""
         try:
             gate = by_name[name]
         except KeyError as exc:
@@ -473,6 +479,7 @@ def select_gates(
             seen.add(gate.name)
 
     def add_category(category: str) -> None:
+        """提供工具层的 add_category 操作。"""
         for gate in available:
             if gate.category == category and gate.name not in seen:
                 selected.append(gate)
@@ -498,6 +505,10 @@ def select_gates(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """执行命令行入口。
+
+    Returns:
+        进程退出码。"""
     parser = argparse.ArgumentParser(
         description="Run pinned TypeFlow verification gates."
     )

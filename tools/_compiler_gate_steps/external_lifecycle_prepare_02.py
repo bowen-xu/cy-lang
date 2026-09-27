@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import textwrap
@@ -7,6 +9,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.dependency_module_global_array_list_fini_source = textwrap.dedent(
         '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("array list fini ran")\n\n        items: array[list[Box], 1] = array[list[Box], 1]([[Box()]])\n        '
     ).lstrip()

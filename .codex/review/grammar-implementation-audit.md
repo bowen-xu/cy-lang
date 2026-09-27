@@ -304,6 +304,7 @@ errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型�
 2026-09-28 TypeFlow engine model contract 收口补充：`_engine_model.py` 已提升为公开 `engine_model.py`，89 个 TypeFlow 模块统一改用公开 model contract，`typeflow.engine` 的 cross-module-private findings 已清零。compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、2,428 findings。phase/private host 边界、开放式 mixin self 类型债务和最终全量 gate 仍未完成。
 2026-09-28 TypeFlow/tools 简单规范收口补充：`typeflow/` 与 `tools/` 共 272 个手写模块已执行 Ruff format，并自动修复 85 个可机械 lint 问题；方法依赖审计器已兼容职责重命名后的 `engine_*.py` 文件。相关单测 2,478 passed / 587 subtests；全仓手写 coding-standard 快照更新为 864 模块、2,212 findings。剩余 Docstring、动态边界、私有导入和 composition-root 解耦债务仍未完成。
 2026-09-28 TypeFlow shared contract 收口补充：`engine_constants` 的 19 个跨模块 marker/primitive 集合已提升为显式公共导出；19 个跨 feature helper 已从 `_engine_helpers.py` 迁入 `engine_helpers.py` 并补齐中文 API Docstring，保留 summary/target 等模块内 helper 为私有。compileall、Ruff、TypeFlow 2,131 passed / 383 subtests 通过；全仓手写 coding-standard 快照更新为 864 模块、2,057 findings。剩余 phase/private host 边界、动态属性和 composition-root 解耦债务仍未完成。
+2026-09-28 tools gate Docstring 收口补充：86 个工具模块已补齐模块职责 Docstring，重复的 gate `run`/`validate`/`main` 入口已补齐中文参数和返回契约。compileall、Ruff、规范审计相关单测 39 passed；全仓手写 coding-standard 快照更新为 864 模块、1,850 findings。工具私有模块导入、Any、动态访问和长行债务仍未完成。
 
 ### 5.2 验证限制
 

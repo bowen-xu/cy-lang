@@ -35,6 +35,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def main(argv: list[str] | None = None) -> int:
+    """执行命令行入口。
+
+    Returns:
+        进程退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "paths",

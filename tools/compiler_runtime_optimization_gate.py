@@ -277,6 +277,7 @@ def run_gate(
     cy_globs: list[str],
     cpp_exe: Path | None = None,
 ) -> dict[str, object]:
+    """提供工具层的 run_gate 操作。"""
     with tempfile.TemporaryDirectory(prefix="cy-compiler-runtime-gate-") as tmp:
         tmp_path = Path(tmp)
         exception_summary = tmp_path / "exception_abi.json"

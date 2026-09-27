@@ -46,11 +46,14 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
             class Visitor(ast.NodeVisitor):
+                """表示工具层的 Visitor 数据或行为。"""
+
                 def __init__(self, module_path: str) -> None:
                     self.module_path = module_path
                     self.function_stack: list[str] = []
 
                 def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+                    """提供工具层的 visit_FunctionDef 操作。"""
                     self.function_stack.append(node.name)
                     self.generic_visit(node)
                     self.function_stack.pop()
@@ -58,10 +61,12 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
                 visit_AsyncFunctionDef = visit_FunctionDef
 
                 def visit_Assign(self, node: ast.Assign) -> None:
+                    """提供工具层的 visit_Assign 操作。"""
                     self._record_targets(node.targets, node.lineno)
                     self.generic_visit(node)
 
                 def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+                    """提供工具层的 visit_AnnAssign 操作。"""
                     self._record_targets([node.target], node.lineno)
                     self.generic_visit(node)
 

@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -8,6 +10,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.dict_iterator_type.iterator_metadata.value = state.int64_type
     state.dict_values_iterator_type = state.HirUnresolvedType(
         name="dict.values.iterator"
@@ -184,6 +193,7 @@ def run(state: Any) -> Any:
         def return_copy_abi_description(
             return_type, opcode, func_name: str
         ) -> tuple[str | None, str | None]:
+            """提供工具层的 return_copy_abi_description 操作。"""
             value_ref = state.HirNameRef(name="value")
             value_ref.resolved_type = return_type
             func = state.HirFunction(

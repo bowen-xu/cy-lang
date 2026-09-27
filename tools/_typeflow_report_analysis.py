@@ -43,6 +43,7 @@ def analyze_path_to_jsonable(
     include_lowering_issues: bool = False,
     validate_annotation_apply: bool = False,
 ) -> dict[str, object]:
+    """提供工具层的 analyze_path_to_jsonable 操作。"""
     module = load_semantic_hir_for_report(path, search_paths=search_paths)
     adapter = CyHIRAdapter()
     builtin_classes = _builtin_exception_classes()
@@ -181,6 +182,7 @@ def analyze_path_to_jsonable_with_timeout(
     include_lowering_issues: bool = False,
     validate_annotation_apply: bool = False,
 ) -> dict[str, object]:
+    """提供工具层的 analyze_path_to_jsonable_with_timeout 操作。"""
     if timeout is None:
         return analyze_path_to_jsonable(
             path,

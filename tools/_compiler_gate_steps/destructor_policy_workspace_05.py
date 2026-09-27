@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import textwrap
@@ -23,6 +25,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
     state.local_constructor_field_method_call_path.write_text(
         textwrap.dedent(
             '\n                class Leaf:\n                    def fail(self):\n                        raise RuntimeError("bad destructor local field method")\n\n                class Helper:\n                    leaf: Leaf\n\n                    def __init__(self):\n                        self.leaf = Leaf()\n\n                class Box:\n                    def __del__(self):\n                        h = Helper()\n                        h.leaf.fail()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '

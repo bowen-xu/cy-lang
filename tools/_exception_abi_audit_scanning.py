@@ -82,6 +82,7 @@ def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | No
 
 
 def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
+    """提供工具层的 scan_exception_abi_residuals 操作。"""
     root = root.resolve()
     hits: list[ResidualHit] = []
     for path in sorted((root / "cyc").rglob("*.py")):
@@ -341,10 +342,12 @@ def scan_remaining_legacy_callable_adapter_inventory(
 
 
 def uncategorized_residuals(hits: list[ResidualHit]) -> list[ResidualHit]:
+    """提供工具层的 uncategorized_residuals 操作。"""
     return [hit for hit in hits if hit.category is None]
 
 
 def category_counts(hits: list[ResidualHit]) -> Counter[str]:
+    """提供工具层的 category_counts 操作。"""
     return Counter(hit.category or "uncategorized" for hit in hits)
 
 
@@ -352,6 +355,7 @@ def source_residual_budget_violations(
     hits: list[ResidualHit],
     budget: dict[str, int] | None = None,
 ) -> list[str]:
+    """提供工具层的 source_residual_budget_violations 操作。"""
     budget = DEFAULT_SOURCE_RESIDUAL_BUDGET if budget is None else budget
     counts = category_counts(hits)
     violations: list[str] = []

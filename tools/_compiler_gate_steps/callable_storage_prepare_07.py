@@ -1,3 +1,5 @@
+"""编译器 gate 的一个阶段实现。"""
+
 from __future__ import annotations
 
 import textwrap
@@ -11,6 +13,13 @@ __all__: list[str] = []
 
 
 def run(state: Any) -> Any:
+    """执行当前 gate 阶段。
+
+    Args:
+        state: gate 阶段共享状态。
+
+    Returns:
+        更新后的 gate 状态。"""
 
     def check_type_object_constructor_ref_container_callable_param(
         case_dir: Path,
@@ -19,6 +28,7 @@ def run(state: Any) -> Any:
         target: dict[str, bool],
         detail_name: str = "type_object_constructor_ref_container_callable_param",
     ) -> None:
+        """提供工具层的 check_type_object_constructor_ref_container_callable_param 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -60,6 +70,7 @@ def run(state: Any) -> Any:
     def check_type_object_static_ref_container_callable_return_immediate_call(
         case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
     ) -> None:
+        """提供工具层的 check_type_object_static_ref_container_callable_return_immediate_call 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -99,6 +110,7 @@ def run(state: Any) -> Any:
     def check_variant_method_ref_container_callable_return_immediate_call(
         case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
     ) -> None:
+        """提供工具层的 check_variant_method_ref_container_callable_return_immediate_call 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -132,6 +144,7 @@ def run(state: Any) -> Any:
     def check_vref_dynamic_ref_container_callable_return_immediate_call(
         case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
     ) -> None:
+        """提供工具层的 check_vref_dynamic_ref_container_callable_return_immediate_call 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
