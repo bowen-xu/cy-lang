@@ -31,33 +31,53 @@ __all__: list[str] = [
 
 
 class LexerError(Exception):
-    def __init__(self, msg: str, line: int, col: int):
+    """表示 lexer 阶段发现的源码错误及其位置。"""
+
+    def __init__(self, msg: str, line: int, col: int) -> None:
         self.line = line
         self.col = col
         super().__init__(f"Lexer error at line {line}:{col}: {msg}")
 
 
 class ParseError(Exception):
-    def __init__(self, msg: str, line: int, col: int):
+    """表示 parser 阶段发现的源码错误及其位置。"""
+
+    def __init__(self, msg: str, line: int, col: int) -> None:
         self.line = line
         self.col = col
         super().__init__(f"Parse error at line {line}:{col}: {msg}")
 
 
 class ErrorListener:
-    """Custom error listener that raises exceptions instead of printing."""
-    
-    def syntaxError(self, recognizer, offendingSymbol, line, col, msg, e):
-        raise ParseError(msg, line, col)
-    
-    def reportAmbiguity(self, *args):
-        pass
-    
-    def reportAttemptingFullContext(self, *args):
-        pass
-    
-    def reportContextSensitivity(self, *args):
-        pass
+    """将 ANTLR 错误回调转换为 Cy 异常而不是直接打印。"""
+
+    def syntaxError(
+        self,
+        recognizer: object,
+        offendingSymbol: object,
+        line: int,
+        col: int,
+        msg: object,
+        e: object,
+    ) -> None:
+        """将 lexer/parser 的语法错误转换为 ParseError。"""
+
+        raise ParseError(str(msg), line, col)
+
+    def reportAmbiguity(self, *args: object) -> None:
+        """忽略 ANTLR 的非致命 ambiguity 报告。"""
+
+        return
+
+    def reportAttemptingFullContext(self, *args: object) -> None:
+        """忽略 ANTLR 的 full-context 回退报告。"""
+
+        return
+
+    def reportContextSensitivity(self, *args: object) -> None:
+        """忽略 ANTLR 的 context-sensitivity 报告。"""
+
+        return
 
 
 def lex(source: str) -> CommonTokenStream:
@@ -71,7 +91,7 @@ def lex(source: str) -> CommonTokenStream:
     return token_stream
 
 
-def parse(source: str):
+def parse(source: str) -> AntlrCyParser.ModuleContext:
     """Parse Cy source code and return the parse tree."""
     input_stream = InputStream(source)
     lexer = AntlrCyLexer(input_stream)

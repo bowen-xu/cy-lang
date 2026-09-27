@@ -575,6 +575,11 @@ passed；全仓手写 coding-standard 快照由 865 个模块、1,252 findings �
 由 865 个模块、1,248 findings 降至 865 个模块、1,200 findings。ANTLR 动态 visitor 边界、`typing.Any` 和 CLI 宽异常
 仍登记为后续项。
 
+随后完成 lexer facade contract 批次：为 `LexerError`、`ParseError` 与 ANTLR `ErrorListener` 回调补齐中文文档、
+参数/返回标注，并保持非致命 parser diagnostics 的忽略行为；`parse()` 返回类型明确为 parser module context。
+compileall、目标 Ruff、lexer/parse smoke 通过；全仓手写 coding-standard 快照由 865 个模块、1,200 findings 降至
+865 个模块、1,183 findings。
+
 随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
 artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
 runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归

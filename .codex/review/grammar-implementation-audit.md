@@ -388,6 +388,10 @@ coding-standard 快照为 865 个模块、1,248 findings，包版本/文件路�
 拆分 15 条超长行，JSON 输出改为显式字段序列化；`test_highlight.py` 1 passed。全仓手写 coding-standard 快照为
 865 个模块、1,200 findings。ANTLR 动态 visitor、`typing.Any` 与 CLI 宽异常仍未完成。
 
+2026-09-28 lexer facade 收口补充：`LexerError`、`ParseError` 与 ANTLR `ErrorListener` 回调已补齐中文文档、参数/返回
+标注，`parse()` 返回类型明确为 parser module context；保留非致命 diagnostics 忽略行为。compileall、目标 Ruff 与
+lexer/parse smoke 通过；全仓手写 coding-standard 快照为 865 个模块、1,183 findings。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root
