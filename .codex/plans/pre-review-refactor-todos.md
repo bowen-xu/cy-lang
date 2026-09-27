@@ -558,6 +558,12 @@ snapshot/artifact 文件布局。compileall、目标 Ruff、profile JSON snapsho
 coding-standard 快照由 865 个模块、1,326 findings 降至 865 个模块、1,301 findings。snapshot helper 私有模块边界、
 `typing.Any` 及 broad exception 仍登记为后续项。
 
+随后完成 support facade contract 批次：新增最小 `_SupportProfiler` protocol，为 support linking、JIT 执行、native
+artifact 入口补齐中文文档和 profiler/linker 参数标注，拆分 7 条超长行；保留 LLJIT/native IR、zero-cost EH、
+runtime symbol policy 和 build artifact 行为。compileall、目标 Ruff、support runtime policy/LLJIT 精准回归
+39 passed / 43 subtests；全仓手写 coding-standard 快照由 865 个模块、1,301 findings 降至 865 个模块、1,276
+findings。私有 artifact facade 导入、动态 capability 读取和宽异常边界仍未完成。
+
 同日 TypeFlow summaries family 批次：将 10 个 summaries 编号分片按 call/effect、argument completion、function
 candidate、summary solving、declared effects、materialization、writes 和 joins 职责重命名，旧编号生产引用为 0。
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有

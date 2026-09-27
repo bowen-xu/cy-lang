@@ -370,6 +370,11 @@ optimization/dependency-source 精准测试 25 passed / 3 subtests；全仓手�
 全仓手写 coding-standard 快照为 865 个模块、1,301 findings。snapshot helper 私有模块边界、`typing.Any` 与 broad
 exception 仍未完成。
 
+2026-09-28 support facade 收口补充：新增最小 `_SupportProfiler` protocol，linking/JIT/build artifact 入口已补齐中文
+文档与参数标注并拆除 7 条超长行；support runtime policy/LLJIT 精准回归 39 passed / 43 subtests。全仓手写
+coding-standard 快照为 865 个模块、1,276 findings。私有 artifact facade 导入、动态 runtime capability、宽异常和
+后续 composition-root 解耦仍未完成。
+
 2026-09-28 `cyc.vref_abi` 规范收口补充：27 个公开 vref/type-object ABI 符号构造函数已补齐中文 contract 文档，
 并拆分 4 条超长行；compileall、目标 Ruff、vref/codegen 单测 21 passed / 16 subtests 通过。全仓手写
 coding-standard 快照为 865 个模块、1,357 findings。其余 `cyc` 公共 API 文档、类型标注、动态边界、composition-root

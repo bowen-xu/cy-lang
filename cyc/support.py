@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 import re
+from contextlib import AbstractContextManager
+from typing import Protocol
 
 from cyc import legacy_llvm_backend
 from cyc._support_artifacts import (
@@ -82,6 +84,26 @@ ZERO_COST_EH_PERSONALITY_RE = re.compile(
 )
 
 
+class _SupportProfiler(Protocol):
+    """描述 support linking/JIT 所需的最小 profiler 协议。"""
+
+    def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
+        """返回 support 阶段上下文。"""
+
+    def event(self, name: str, **meta: object) -> None:
+        """记录 support 事件。"""
+
+    def snapshot(
+        self,
+        name: str,
+        obj: object,
+        *,
+        kind: str,
+        meta: dict[str, object] | None = None,
+    ) -> None:
+        """记录 support 产物 snapshot。"""
+
+
 def link_support_into_module(
     main_ir: str,
     *,
@@ -90,7 +112,7 @@ def link_support_into_module(
     linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
-    profiler=None,
+    profiler: _SupportProfiler | None = None,
 ) -> str:
     """Link compiler-emitted IR with dependency IR and interface ABI metadata.
 
@@ -109,7 +131,12 @@ def link_support_into_module(
     )
     abi_only_irs = list(interface_abi_ir_modules or ())
     with profiler.stage("support.interface_abi.validate"):
-        interface_abi_inputs = [main_ir, *dependency_irs, *materialization_abi_irs, *abi_only_irs]
+        interface_abi_inputs = [
+            main_ir,
+            *dependency_irs,
+            *materialization_abi_irs,
+            *abi_only_irs,
+        ]
         interface_abi = collect_interface_abi_manifests(interface_abi_inputs)
         profiler.event(
             "support.interface_abi.manifests",
@@ -142,7 +169,9 @@ def link_support_into_module(
         if dependency_irs or materialization_abi_irs:
             if main_interface_abi is None:
                 main_interface_abi = collect_interface_abi_manifests([main_ir])
-            linkable_interface_abi = collect_interface_abi_manifests([main_ir, *dependency_irs, *materialization_abi_irs])
+            linkable_interface_abi = collect_interface_abi_manifests(
+                [main_ir, *dependency_irs, *materialization_abi_irs]
+            )
             materialized_main_ir = materialize_linked_type_object_static_tables(
                 main_ir,
                 main_collection=main_interface_abi,
@@ -175,7 +204,10 @@ def link_support_into_module(
 
     capabilities = check_lljit_backend_capabilities(profiler=profiler)
     if not capabilities.available:
-        raise RuntimeError(f"LLJIT backend unavailable during support linking: {capabilities.message}")
+        raise RuntimeError(
+            "LLJIT backend unavailable during support linking: "
+            f"{capabilities.message}"
+        )
     lljit = load_lljit()
     runtime_symbols = (
         lljit.cy_support_runtime_symbols()
@@ -250,7 +282,10 @@ def _interface_abi_materialization_inputs(
 ) -> list[str]:
     """Normalize the new materialization-only ABI input name and old alias."""
 
-    if interface_abi_materialization_ir_modules is not None and linkable_interface_abi_ir_modules is not None:
+    if (
+        interface_abi_materialization_ir_modules is not None
+        and linkable_interface_abi_ir_modules is not None
+    ):
         raise ValueError(
             "pass only interface_abi_materialization_ir_modules; "
             "linkable_interface_abi_ir_modules is a deprecated compatibility alias"
@@ -263,16 +298,34 @@ def _interface_abi_materialization_inputs(
 
 
 def init_llvm() -> None:
-    raise RuntimeError("legacy llvmlite/MCJIT initialization has been removed; use the native LLJIT backend")
+    """拒绝已移除的旧 llvmlite 初始化路径。"""
+
+    raise RuntimeError(
+        "legacy llvmlite/MCJIT initialization has been removed; "
+        "use the native LLJIT backend"
+    )
 
 
 def reset_jit_state(*, shutdown_llvm: bool = False) -> None:
+    """重置 legacy facade 的状态，并拒绝旧 LLVM shutdown 语义。"""
+
     if shutdown_llvm:
-        raise RuntimeError("legacy llvmlite shutdown has been removed; use LLJIT resource teardown")
+        raise RuntimeError(
+            "legacy llvmlite shutdown has been removed; "
+            "use LLJIT resource teardown"
+        )
     legacy_llvm_backend.reset_jit_state(shutdown_llvm=shutdown_llvm)
 
 
-def jit_execute(ir_str: str, module_name: str, *, opt_level: str | int | None = 0, profiler=None) -> int:
+def jit_execute(
+    ir_str: str,
+    module_name: str,
+    *,
+    opt_level: str | int | None = 0,
+    profiler: _SupportProfiler | None = None,
+) -> int:
+    """通过当前 LLJIT backend 执行已链接的 LLVM IR。"""
+
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
     return _execute_with_lljit_backend(
@@ -306,7 +359,7 @@ def _execute_with_lljit_backend(
     *,
     opt_level: int,
     require_eh: bool,
-    profiler,
+    profiler: _SupportProfiler,
 ) -> int:
     from cyc.jit_backend import CyJITOptions, execute_linked_ir_with_lljit
 
@@ -340,10 +393,22 @@ def _execute_with_lljit_backend(
         raise RuntimeError(f"LLJIT backend failed for {module_name}") from exc
 
 
-def execute_linked_ir(ir_str: str, module_name: str, *, opt_level: str | int | None = 0, profiler=None) -> int:
+def execute_linked_ir(
+    ir_str: str,
+    module_name: str,
+    *,
+    opt_level: str | int | None = 0,
+    profiler: _SupportProfiler | None = None,
+) -> int:
+    """选择 zero-cost EH 要求并执行已链接的 LLVM IR。"""
+
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
-    with profiler.stage("support.execution.select", module=module_name, opt_level=normalized_opt_level):
+    with profiler.stage(
+        "support.execution.select",
+        module=module_name,
+        opt_level=normalized_opt_level,
+    ):
         needs_zero_cost_eh = ir_needs_zero_cost_eh_execution(ir_str)
         profiler.event(
             "support.execution.selected",
@@ -375,9 +440,11 @@ def compile_to_exe(
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
-    linker_capability=None,
-    profiler=None,
+    linker_capability: object | None = None,
+    profiler: _SupportProfiler | None = None,
 ) -> str:
+    """编译 Cy 模块并生成 executable 产物。"""
+
     return _artifact_compile_to_exe(
         filepath,
         output,
@@ -406,8 +473,7 @@ def compile_to_shared_library(
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
-    linker_capability=None,
-    profiler=None,
+    profiler: _SupportProfiler | None = None,
 ) -> str:
     """Compile a Cy module to a shared library without invoking external tools."""
     return _artifact_compile_to_shared_library(
@@ -421,7 +487,6 @@ def compile_to_shared_library(
         dependency_object_paths=dependency_object_paths,
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
-        linker_capability=linker_capability,
         profiler=profiler,
     )
 
@@ -437,7 +502,7 @@ def compile_to_object(
     interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
-    profiler=None,
+    profiler: _SupportProfiler | None = None,
 ) -> str:
     """Compile a Cy module to a native object without invoking external tools."""
     return _artifact_compile_to_object(
@@ -466,7 +531,7 @@ def compile_to_static_archive(
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
-    profiler=None,
+    profiler: _SupportProfiler | None = None,
 ) -> str:
     """Compile a Cy module and dependency objects into a static archive."""
     return _artifact_compile_to_static_archive(
@@ -484,7 +549,14 @@ def compile_to_static_archive(
     )
 
 
-def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
+def emit_object(
+    ir_str: str,
+    output_path: str,
+    *,
+    opt_level: str | int | None = 0,
+) -> None:
+    """将 LLVM IR 编译为 native object 文件。"""
+
     return _artifact_emit_object(
         ir_str,
         output_path,
@@ -498,8 +570,10 @@ def link_exe(
     *,
     extra_sources: list[str] | None = None,
     extra_objects: list[str] | None = None,
-    profiler=None,
+    profiler: _SupportProfiler | None = None,
 ) -> None:
+    """使用进程内 linker 将 object 文件链接为 executable。"""
+
     link_executable_in_process(
         obj_path,
         exe_path,
@@ -515,8 +589,10 @@ def link_shared_library(
     *,
     extra_sources: list[str] | None = None,
     extra_objects: list[str] | None = None,
-    profiler=None,
+    profiler: _SupportProfiler | None = None,
 ) -> None:
+    """使用进程内 linker 将 object 文件链接为 shared library。"""
+
     link_shared_library_in_process(
         obj_path,
         shared_library_path,
