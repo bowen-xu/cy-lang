@@ -441,7 +441,10 @@ def _internalize_dependency_source_non_abi_definitions(
         return f"define internal {match.group('body')}"
 
     return re.sub(
-        r'\bdefine\s+(?!internal\b)(?P<body>[^@\n]*@(?:"(?P<quoted>[^"]+)"|(?P<bare>[A-Za-z_.$][\w.$]*))\s*\()',
+        (
+            r'\bdefine\s+(?!internal\b)(?P<body>[^@\n]*@(?:'
+            r'"(?P<quoted>[^"]+)"|(?P<bare>[A-Za-z_.$][\w.$]*))\s*\()'
+        ),
         replace,
         ir,
     )

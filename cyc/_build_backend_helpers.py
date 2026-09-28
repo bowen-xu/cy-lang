@@ -37,7 +37,9 @@ def __getattr__(name: str) -> object:
         "_reject_source_like_link_inputs": reject_source_like_link_inputs,
         "_support_runtime_archive_status": support_runtime_archive_status,
         "_with_cy_support_runtime_link_artifacts": with_cy_support_runtime_link_artifacts,
-        "_with_existing_cy_support_runtime_link_artifacts": with_existing_cy_support_runtime_link_artifacts,
+        "_with_existing_cy_support_runtime_link_artifacts": (
+            with_existing_cy_support_runtime_link_artifacts
+        ),
     }
     if name in compatibility:
         return compatibility[name]

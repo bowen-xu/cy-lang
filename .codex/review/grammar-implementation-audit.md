@@ -487,3 +487,7 @@ gate payload 动态边界仍列为未完成项。
 随后完成 profile snapshot compatibility boundary：HIR/MIR 快照的可选字段读取集中到 `_optional_attribute()`，并清理
 callable-storage gate 中最后的动态 MIR var 读取。相关结构与 ABI 回归通过，全量规范审计降至 832 条，动态 `getattr`
 清零；剩余问题已收敛为长行、宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终门禁。
+
+随后完成 core backend/CLI line contract：build backend helper、依赖 IR 正则、CLI usage 与 support artifact diagnostic
+的超长行已拆分，相关 build/JIT 回归通过；全量规范审计降至 823 条。剩余长行集中在 tools/typeflow gate 脚本，未把
+格式批次误报为整体规范完成。

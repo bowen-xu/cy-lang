@@ -689,3 +689,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 在 `cyc.profile_snapshots` 建立 `_optional_attribute()` 单一兼容边界，将 HIR/MIR snapshot 的可选字段读取集中处理；callable-storage gate 的 `RecordingCodeGen` 改用明确 `MirVar` 类型与字段访问。
 - 验证：compileall、目标 Ruff、结构 gate `2 passed / 46 subtests`、callable-storage ABI `202 passed / 3 subtests`。
 - 全量规范快照由 903 降至 832 条，动态 `getattr` 已清零。剩余 112 条长行、15 处宽异常、6 处工具 ignore、3 处 `typing.Any`，以及 composition-root 解耦和最终全量门禁继续保留在待办。
+
+### 2026-09-28 core backend/CLI line contract 批次
+
+- 拆分 build backend helper、dependency IR regex、CLI usage、support artifact diagnostic 的超长行；不改变 regex、命令行示例或 linker 错误信息语义。
+- 验证：compileall、目标 Ruff；build backend/build emit/JIT 单测 `79 passed / 5 subtests`。
+- 全量规范快照由 832 降至 823 条，剩余长行主要集中在 tools/typeflow gate 脚本；宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终全量门禁仍登记为未完成。

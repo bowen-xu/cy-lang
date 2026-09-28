@@ -203,7 +203,10 @@ def _with_existing_cy_support_runtime_link_artifacts(
             artifact_kind=artifact_kind,
             available=False,
             missing=missing,
-            message=f"in-process {artifact_kind} linker planning requires a package-built Cy support runtime archive",
+            message=(
+                f"in-process {artifact_kind} linker planning requires a "
+                "package-built Cy support runtime archive"
+            ),
             details=details,
         )
         raise RuntimeError(
@@ -287,7 +290,10 @@ def _linker_diagnostic_hint(
     if "lljit" in missing:
         return "install or build the lljit native backend before requesting final artifact linking"
     if "cy_support_runtime_archive" in missing:
-        return "rebuild lljit so the package includes liblljit_cy_support_runtime.a for final Cy artifact linking"
+        return (
+            "rebuild lljit so the package includes liblljit_cy_support_runtime.a "
+            "for final Cy artifact linking"
+        )
     if "in_process_lld" in missing or _lld_probe_incomplete(details):
         return (
             "install an LLVM/LLD build that includes LLD headers and libraries, "
@@ -305,7 +311,8 @@ def _lld_probe_incomplete(details: dict[str, object]) -> bool:
     return any(details.get(key) is False for key in lld_keys)
 
 
-# 公开职责别名：旧私有实现继续保留，避免改变 helper 内部调用与历史 patch seam。
+# 公开职责别名：旧私有实现继续保留，避免改变 helper 内部调用与历史
+# patch seam。
 emit_capability_event = _emit_capability_event
 emit_link_plan_event = _emit_link_plan_event
 format_unavailable_linker_message = _format_unavailable_linker_message

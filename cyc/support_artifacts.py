@@ -80,7 +80,8 @@ def _compile_to_exe(
         )
     elif not linker_capability.available:
         raise RuntimeError(
-            f"cy build executable generation requires in-process executable linking: {linker_capability.message}"
+            "cy build executable generation requires in-process executable "
+            f"linking: {linker_capability.message}"
         )
     dependency_objects = tuple(
         os.path.abspath(path) for path in (dependency_object_paths or ())

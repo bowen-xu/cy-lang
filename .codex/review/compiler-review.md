@@ -431,6 +431,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-011 callable-storage dynamic access 收口 | 对 gate 中已建模 `MirVar`/operand metadata 使用明确字段访问；legacy LLVM cleanup 对可选 `closed` 字段采用显式兼容分支 | 保留 callable-storage 断言与旧 engine cleanup 行为 | compileall、Ruff；结构 gate 2 passed / 46 subtests；callable-storage ABI 202 passed / 3 subtests；全量 findings 927 → 909 | 已完成；profile/ANTLR/highlight 动态边界仍待专项处理 |
 | 2026-09-28 | PRE-011 highlight parser capability boundary | 高亮 parser context 的 `symbol`、`getSymbol`、`children`、`type_name` 可选访问改为显式 `AttributeError` 分支 | 保留 ANTLR parser stub 缺字段时的 token/children fallback 与高亮输出 | compileall、Ruff、`test_highlight.py` 1 passed；全量 findings 909 → 903 | 已完成；profile snapshot 与剩余 gate payload 动态边界仍待处理 |
 | 2026-09-28 | PRE-011 profile snapshot compatibility boundary | 以 `_optional_attribute()` 集中 HIR/MIR snapshot 可选字段读取，并将 gate `RecordingCodeGen` 参数收窄为 `MirVar` | 保留跨语义阶段 snapshot schema、缺字段默认值与 callable-storage ABI 断言 | compileall、Ruff；结构 gate 2 passed / 46 subtests；callable-storage ABI 202 passed / 3 subtests；全量 findings 903 → 832；动态 getattr 清零 | 已完成；剩余规范与 composition-root 解耦仍待处理 |
+| 2026-09-28 | PRE-002 core backend/CLI line contract | 拆分 build backend helper、dependency regex、CLI usage 与 support artifact diagnostic 的超长行 | 保留依赖 IR 符号匹配、CLI usage、linker diagnostic 与 artifact 行为 | compileall、目标 Ruff；build/backend/emit/JIT 79 passed / 5 subtests；全量 findings 832 → 823 | 已完成；tools/typeflow 长行与其他专项仍待处理 |
 
 ## 8. 例子程序规划与索引
 
