@@ -701,3 +701,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 在 `tools/compiler_gate_schema/exception_abi.py` 提取统一 `_missing_field()` 错误构造，收敛重复 schema 校验文案并拆分剩余长字符串；不改变 gate 返回值或判定逻辑。
 - 验证：compileall、Ruff、`test_exception_abi.py` `18 passed`。
 - 全量规范快照由 823 降至 800 条；剩余 106 个长行模块主要位于其他 tools/typeflow gate schema，宽异常、工具 ignore、少量 `Any` 和 composition-root 解耦仍未完成。
+
+### 2026-09-28 destructor-policy schema contract 批次
+
+- 在 `tools/compiler_gate_schema/destructor_policy.py` 提取统一 `_missing_field()`，收敛 destructor-policy schema 的重复缺失字段错误构造；不改变 zero-cost cleanup/析构 IR gate 判定。
+- 验证：compileall、Ruff；compiler runtime optimization gate 过滤测试 `14 passed / 665 subtests`。
+- 全量规范快照由 800 降至 781 条；其余 gate schema 长行、宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终全量门禁仍登记为未完成。

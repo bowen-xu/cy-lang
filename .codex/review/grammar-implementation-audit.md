@@ -495,3 +495,6 @@ callable-storage gate 中最后的动态 MIR var 读取。相关结构与 ABI �
 随后完成 exception-ABI schema contract：缺失字段错误由 `_missing_field()` 统一构造，并拆分 schema 长字符串；exception
 ABI 精准测试 `18 passed`，全量规范审计降至 800 条。剩余长行集中在其他 gate schema/steps，未改变 exception ABI 与
 zero-cost EH 判定边界。
+
+随后完成 destructor-policy schema contract：重复缺失字段错误由 `_missing_field()` 统一构造，zero-cost cleanup 与析构
+传播 gate 过滤测试通过；全量规范审计降至 781 条，未改变异常 ABI、cleanup 或 active-unwind 判定。
