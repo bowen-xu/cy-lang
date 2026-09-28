@@ -548,5 +548,4 @@ F821/suppression 三项均以 0 finding 证据收口。
 随后对此前暂缓的 `tools/` 与 `typeflow/` 进行 100 列机械格式批次，共调整 14 个
 compiler-gate、audit 和 TypeFlow bridge 模块，不改变 schema、callable-storage ABI、native IR 或
 TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714 条 finding；联合回归
-通过 178 项与 745 个 subtest，3 个失败均指向本批次未修改的 callable-storage iterator
-cleanup probe 清空活动 MIR block，已登记为紧随的独立修复，不将格式批次误报为全量门禁通过。
+通过 178 项与 745 个 subtest；状态 probe 修复后异常已清零，但 callable-storage 总结仍有 8 个既有 ABI 断言未满足，包括 MIR layout、legacy signature/layout、cleanup helper clean 约束、codegen variant metadata/owned cleanup 与 variant runtime lifecycle。这些已单独登记，不将格式批次误报为全量门禁通过。

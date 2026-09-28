@@ -783,5 +783,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-09-28 deferred tools/typeflow 100-column 格式批次
 
 - 对 14 个仍未符合项目 100 列格式的 compiler-gate、LLJIT audit、adhoc audit 与 TypeFlow bridge 模块执行 Ruff 机械格式化；不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 行为。
-- 验证：目标 Ruff 与 compileall 通过；联合精准回归中 `178 passed / 745 subtests`，3 个失败均由未在本批次差异内的 callable-storage iterator cleanup probe 清空活动 MIR block 引起，已作为紧随的独立修复项。
+- 验证：目标 Ruff 与 compileall 通过；修复 probe 状态注入后，精准回归已通过 `178 passed / 745 subtests`，但 callable-storage 总结仍由 8 个既有 ABI 检查未满足而为失败（MIR layout、legacy signature/layout、cleanup helper、codegen metadata与 variant lifecycle）；已单独登记，不与本批次格式化混合。
 - 全量规范快照由 722 降至 714 条 finding（3 处 `typing.Any` 导入仍保留）；未将格式化批次误报为全量规范或结构解耦完成。
+
+### 2026-09-28 callable-storage probe 状态与残余 ABI 登记
+
+- 修正 `callable_storage_verify_01` 在设置 iterator slot 时重置 `_current_func/_current_block` 导致 cleanup lowering 失去活动 MIR block 的问题，使用已建立的 probe contract 同时传入 function、block 与 var map。
+- 修复后精准 gate 的异常已清零，但仍有 8 个既有 callable-storage 断言未通过：`mir_var_layout_consumes_recursive_storage_abi`、legacy callable layout/signature 分支、cleanup helper clean 约束、codegen variant metadata/owned cleanup 以及 variant runtime lifecycle。这些属于特殊 ABI 实现任务，暂不以格式批次强行修改。

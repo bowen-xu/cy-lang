@@ -189,8 +189,8 @@ def run(state: object) -> object:
             state.HirListType(inner=state.callable_int)
         )
         state.lowerer.set_probe_function_state(
-            None,
-            None,
+            state.cleanup_func,
+            state.cleanup_block,
             {"it": state.iterator_slot},
         )
         state.lowerer._emit_iterator_free("it", state.list_iterator_type)

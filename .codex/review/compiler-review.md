@@ -445,7 +445,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-011 profiler exception-state | 将 `CompilerProfiler.stage()` 的错误记录改为 `finally + sys.exc_info()`，不再依赖宽泛异常捕获 | 保留异常自然传播、阶段错误摘要、耗时计算和嵌套 stage 栈清理 | Ruff、compileall；exception/interface ABI 51 passed；coding-standard 771 → 770 findings | 批次完成；backend 外部边界随后在 LLJIT/provider 批次收口 |
 | 2026-09-28 | PRE-011 LLJIT/provider exception boundary | 将 build/JIT/support/artifact/highlight 外部边界改为显式异常集合，loader 延迟解析 LLJIT 错误基类 | 保留 capability fail-closed、uncaught Cy exception、active-unwind、link/object emission 和 parser fallback；不改 `lljit/` | Ruff、compileall；build/JIT + LLJIT integration 82 passed / 40 subtests；broad catch/ignore 0 | PRE-011 宽异常边界完成 |
 | 2026-09-28 | PRE-002 compiler-gate policy line contract | 将 31 个超长策略常量改为等价相邻字面量分行 | 不改变 blocker/track/completion matrix、JSON 文案或 gate 判定 | Ruff、compileall；gate policy/completion 10 passed / 11 subtests；coding-standard 753 → 722 findings | 批次完成；剩余 105 个长行模块和 3 个 Any import |
-| 2026-09-28 | PRE-002 deferred tools/typeflow 100-column formatting | 机械格式化 14 个 compiler-gate、audit 与 TypeFlow bridge 模块 | 不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 语义 | Ruff、compileall 通过；联合精准回归 178 passed / 745 subtests，3 个失败定位到本批次未修改的 iterator cleanup probe；coding-standard 722 → 714 findings | 格式批次完成；probe 独立修复待紧随提交 |
+| 2026-09-28 | PRE-002 deferred tools/typeflow 100-column formatting | 机械格式化 14 个 compiler-gate、audit 与 TypeFlow bridge 模块 | 不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 语义 | Ruff、compileall 通过；状态 probe 修复后精准回归 178 passed / 745 subtests；全量总结仍有 8 个既有 callable-storage ABI 断言未满足；coding-standard 722 → 714 findings | 格式批次完成；8 个 ABI 断言单独登记 |
 
 ## 8. 例子程序规划与索引
 
