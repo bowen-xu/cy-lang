@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -172,11 +173,13 @@ class CompilerProfiler:
         try:
             yield
             record["status"] = "ok"
-        except Exception as exc:
-            record["status"] = "error"
-            record["error"] = f"{type(exc).__name__}: {exc}"
-            raise
         finally:
+            active_exception = sys.exc_info()[1]
+            if active_exception is not None:
+                record["status"] = "error"
+                record["error"] = (
+                    f"{type(active_exception).__name__}: {active_exception}"
+                )
             record["duration_ms"] = round(
                 (time.perf_counter() - started_perf) * 1000.0, 3
             )

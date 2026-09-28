@@ -530,3 +530,7 @@ nested-statement shape 扫描仍保留在主方法，PRE-010 未整体完成。
 worker 与 exception ABI audit CLI 使用显式异常集合，保留 strict/keep-going、fail-closed 和错误摘要行为。
 TypeFlow `2168 passed / 383 subtests`、exception ABI residual `47 passed`；规范审计由 779 降至 771 条 finding。
 剩余 LLJIT/provider 外部边界宽捕获、长行和 composition-root/session 解耦仍登记为未完成。
+
+随后完成 profiler exception-state 批次：`CompilerProfiler.stage()` 使用 `finally + sys.exc_info()` 记录活动异常并自然
+传播，不再捕获宽泛 `Exception`。exception/interface ABI `51 passed`，规范审计由 771 降至 770 条 finding；剩余
+LLJIT/provider/CLI 外部边界宽捕获、长行和 composition-root/session 解耦仍未完成。
