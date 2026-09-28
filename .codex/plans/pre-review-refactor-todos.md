@@ -786,6 +786,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 raise 捕获判定、nested try 边界、clean callable 证明推进、explicit exception ABI 与 zero-cost no-unwind 调用路径；未新增 host 宽能力或更改 payload/cleanup 语义。
 - 验证：Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR EH 与 exception integration `425 passed / 35 subtests`。
 
+### 2026-09-28 catch-body fast-path 职责闭包批次
+
+- 将 `_zero_cost_catch_body_supports_fast_path` 拆为 catch statement contract、loop callable metadata、if 分支证明合并、match case 路径和普通 statement 推进辅助；所有分支仍通过 `TryCallableContext` 复制/交集。
+- 保持 loop/if/match 证明不泄漏、无 else 的隐式入口路径、catch binding/payload 检查和 legacy callable boundary 推进。
+- 验证：Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR EH 与 exception integration `425 passed / 35 subtests`。
+
 ### 2026-09-28 deferred tools/typeflow 100-column 格式批次
 
 - 对 14 个仍未符合项目 100 列格式的 compiler-gate、LLJIT audit、adhoc audit 与 TypeFlow bridge 模块执行 Ruff 机械格式化；不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 行为。
