@@ -90,15 +90,11 @@ class FunctionModuleOrchestrationMixin:
             if isinstance(decl, HirModule):
                 yield from decl.declarations
 
-    def lower_module(self: FunctionLoweringHost, hir_module: HirModule) -> MirModule:
-        """把完成语义分析的 HIR 模块降低为 MIR。
-
-        Args:
-            hir_module: 待降低的 HIR 模块。
-
-        Returns:
-            保持函数、生命周期与 ABI 元数据的 MIR 模块。
-        """
+    def _prepare_module_lowering(
+        self: FunctionLoweringHost,
+        hir_module: HirModule,
+    ) -> None:
+        """安装模块级 class、dependency、lifecycle 与 vref lowering 状态。"""
 
         module_state = self.capture_function_module_state()
         self.apply_function_module_state(
@@ -161,6 +157,18 @@ class FunctionModuleOrchestrationMixin:
                 ),
             )
         )
+
+    def lower_module(self: FunctionLoweringHost, hir_module: HirModule) -> MirModule:
+        """把完成语义分析的 HIR 模块降低为 MIR。
+
+        Args:
+            hir_module: 待降低的 HIR 模块。
+
+        Returns:
+            保持函数、生命周期与 ABI 元数据的 MIR 模块。
+        """
+
+        self._prepare_module_lowering(hir_module)
         mir = MirModule(
             name=hir_module.name,
             callable_abi_metadata=MirCallableAbiMetadata(

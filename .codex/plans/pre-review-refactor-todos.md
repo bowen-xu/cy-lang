@@ -140,6 +140,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
 - [x] MIR function/exception lowering 的静态 host contract 已与真实 exception state、可空函数上下文和共享能力边界对齐；完整 lowerer session 拆分仍未完成。
+- [x] `MirLowerer` module orchestration 增量：将模块名、class fields、dependency origins、lifecycle、callable-storage 与
+  vref 状态准备抽为 `_prepare_module_lowering()`，并在 `FunctionLoweringHost` 登记静态 contract；完整 lowerer session/state
+  owner 迁移仍未完成。
 - [x] `LLVMCodeGen` composition root 已通过显式 feature host view 收口 dispatcher；IR factory、type mapper、EH、container 和 call ABI 的静态消费边界已按窄 contract 对齐。完整 codegen session/collaborator 迁移仍作为后续架构优化保留。
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为
@@ -729,3 +732,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `generate()` 的 MIR metadata/类型与符号声明准备、module-level vref/type-object ABI index/manifest 发射拆为两个独立 helper，保留中间函数 body 发射阶段和三阶段顺序。
 - 验证：Ruff、compileall、BasedPyright 0 errors；LLVM type/codegen identity/interface ABI `41 passed / 12 subtests`。
 - 扩展结构组合测试中仍有一个既存 LLVMType host MRO 位置断言失败；该失败不经过本次 `generate()` helper 拆分，继续作为独立结构债务登记。完整 codegen session/collaborator 迁移仍未完成。
+
+### 2026-09-28 MirLowerer module preparation 批次
+
+- 将 `lower_module()` 的模块准备阶段抽为 `_prepare_module_lowering()`，集中安装 class/dependency/lifecycle/callable/vref 状态，并将该窄边界登记到 `FunctionLoweringHost`。
+- 验证：Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 精准回归 `66 passed`。
+- 仅完成模块准备职责闭包；声明 lowering、nested function、cleanup/EH 与 ownership 状态仍由完整 lowerer session 承担，未将 PRE-004 标记为完成。
