@@ -316,15 +316,21 @@ def run(state: object) -> object:
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.method_source(state.codegen_container_utils_text, "_hash_wrapper_for_variant")
+            in state.implementation_method_source(
+                state.codegen_container_utils_text, "_hash_wrapper_for_variant"
+            )
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.method_source(state.codegen_container_utils_text, "_eq_wrapper_for_variant")
+            in state.implementation_method_source(
+                state.codegen_container_utils_text, "_eq_wrapper_for_variant"
+            )
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.method_source(state.codegen_container_utils_text, "_dtor_wrapper_for_variant")
+            in state.implementation_method_source(
+                state.codegen_container_utils_text, "_dtor_wrapper_for_variant"
+            )
         )
         and (
             'abi_suffix = "_clean" if member_callable_storage_abis is not None else ""'

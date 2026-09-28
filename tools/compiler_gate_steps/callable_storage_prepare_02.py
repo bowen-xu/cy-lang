@@ -35,11 +35,11 @@ def run(state: object) -> object:
             in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
         )
         and (
-            '_reject_legacy_callable_value_generation("callable copy helper")'
+            'reject_legacy_callable_value_generation("callable copy helper")'
             in state.method_source(state.codegen_calls_source, "_emit_callable_copy_value")
         )
         and (
-            '_reject_legacy_callable_value_generation("callable free helper")'
+            'reject_legacy_callable_value_generation("callable free helper")'
             in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
         )
         and (
@@ -65,7 +65,7 @@ def run(state: object) -> object:
             )
         )
         and (
-            '_reject_legacy_callable_value_generation("callable destructor wrapper")'
+            'reject_legacy_callable_value_generation("callable destructor wrapper")'
             in state.method_source(
                 state.codegen_container_cleanup_source, "_callable_dtor_for_type"
             )
@@ -202,7 +202,7 @@ def run(state: object) -> object:
             )
         )
         and "if is_variant_family_type(hir_type):" in state.llvm_legacy_signature_source
-        and "return self._llvm_legacy_variant_type(variant_type)"
+        and "return self._llvm_legacy_variant_type(hir_type)"
         in state.llvm_legacy_signature_source
     )
     state.legacy_signature_variant_precedes_generic_type_fallback = (

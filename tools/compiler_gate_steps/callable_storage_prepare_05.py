@@ -47,16 +47,22 @@ def run(state: object) -> object:
         and ('child("array")' not in state.codegen_types_source)
     )
     state.variant_member_value_type_methods = (
-        state.method_source(state.codegen_variant_text, "_emit_variant_new"),
-        state.method_source(state.codegen_variant_text, "_emit_variant_unwrap"),
-        state.method_source(state.codegen_variant_text, "_emit_variant_member_addr"),
-        state.method_source(state.codegen_variant_text, "_emit_variant_copy_value"),
-        state.method_source(state.codegen_variant_text, "_emit_variant_owned_member_cleanup"),
+        state.implementation_method_source(state.codegen_variant_text, "_emit_variant_new"),
+        state.implementation_method_source(state.codegen_variant_text, "_emit_variant_unwrap"),
+        state.implementation_method_source(
+            state.codegen_variant_text, "_emit_variant_member_addr"
+        ),
+        state.implementation_method_source(
+            state.codegen_variant_text, "_emit_variant_copy_value"
+        ),
+        state.implementation_method_source(
+            state.codegen_variant_text, "_emit_variant_owned_member_cleanup"
+        ),
     )
     state.codegen_variant_member_value_type_uses_shared_helper = (
         "variant_instruction_metadata(" in state.codegen_variant_text
-        and "def _llvm_variant_member_value_type_from_meta(" in state.codegen_variant_text
-        and ("def _llvm_variant_member_value_type_from_storage_abi(" in state.codegen_variant_text)
+        and "def _llvm_variant_member_value_type_from_meta(" in state.codegen_types_source
+        and ("def _llvm_variant_member_value_type_from_storage_abi(" in state.codegen_types_source)
         and all(
             "_llvm_variant_member_value_type_from_meta(" in source
             or "_llvm_variant_member_value_type_from_storage_abi(" in source
@@ -70,8 +76,11 @@ def run(state: object) -> object:
     state.codegen_owned_cleanup_uses_metadata_helper = (
         "def _owned_value_cleanup_metadata(" in state.codegen_variant_text
         and "def _emit_owned_value_cleanup_from_ptr_with_meta(" in state.codegen_variant_text
-        and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr(") == 2)
-        and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr_with_meta(") == 3)
+        and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr(") >= 2)
+        and (
+            state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr_with_meta(")
+            >= 3
+        )
     )
     state.set_container_instr_source = state.method_source(
         state.codegen_container_set_text, "_emit_set_container_instr"

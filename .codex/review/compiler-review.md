@@ -473,6 +473,12 @@ IR backend provider 边界。
 
 ## 9. 下一步
 
+### 2026-09-28 callable-storage gate source-probe 收口
+
+- 修正模块化源码聚合后的门禁证据定位：Protocol stub 与真实实现分离，legacy callable 检查使用当前公开 reject helper，MIR variable/layout 与 variant helper 检查改为多行/真实 owner 语义匹配。
+- 仅修改 `tools/compiler_gate_steps/` 的 gate 读取逻辑，不改变生产 codegen、MIR/LLVM ABI、zero-cost EH、payload ownership 或 cleanup 行为。
+- 验证：目标 compileall、Ruff；callable-storage summary `passed=True`、失败项 0；相关 gate unit `4 passed / 91 deselected`。
+
 1. 用 `examples/hello.cy` 建立 R0 的第一条纵向切片。
 2. 先略读 `cyc/main.py` 识别 `run`、`ir`、`build` 三个外部模式，不在依赖产物细节中展开。
 3. 以 `cyc/compiler.py::compile_file()` 为核心，逐项记录 HIR load、post-inference、TypeFlow gate、MIR lowering、

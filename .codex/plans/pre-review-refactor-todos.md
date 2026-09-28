@@ -634,6 +634,13 @@ candidate、summary solving、declared effects、materialization、writes 和 jo
 compileall、Ruff、TypeFlow 2,129 passed / 383 subtests 通过；全仓快照由 3,649 降至 3,549。engine 剩余私有
 family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
+### 2026-09-28 callable-storage gate source-probe 收口
+
+- 修正门禁在模块化源码聚合后取到 Protocol stub、旧函数名和过窄单行匹配的问题：新增实现方法提取器，改用实际 `reject_legacy_callable_value_generation()` contract，按 `variable.callable_storage_abi` 与多行 `isinstance` 结构检查 MIR layout，并从 LLVM type owner 检查 variant member helper。
+- 不修改生产 codegen、MIR storage ABI、zero-cost EH、payload ownership 或 cleanup；仅修正 gate 证据读取，避免把已存在的实现误报为失败。
+- 验证：compileall、Ruff；`callable_storage_abi_guard_summary()` 现为 `passed=True` 且 0 个失败项；`test_compiler_runtime_optimization_gate.py -k 'callable_storage_abi_guard_summary or callable_storage_abi'`：4 passed / 91 deselected。
+- 剩余工作集中为 PRE-004 完整 session/collaborator 解耦、PRE-009/010 其余大模块与长函数、全量规范快照（当前仍为 714 条 finding）及 PRE-013 最终全量/LLJIT/native ABI 验证。
+
 ## 8. 非目标与风险控制
 
 - 不因 mixin 数量或文件长度单独判定设计失败；以签名冲突、状态所有权、变化原因和依赖方向为证据。

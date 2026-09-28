@@ -185,7 +185,22 @@ def run(state: object) -> object:
         end = source.find("\n    def ", start + 1)
         return source[start:] if end < 0 else source[start:end]
 
+    def implementation_method_source(source: str, name: str) -> str:
+        """从聚合源码中提取最后一个实现，跳过前置 Protocol 声明。"""
+        marker = f"    def {name}("
+        starts: list[int] = []
+        offset = 0
+        while (start := source.find(marker, offset)) >= 0:
+            starts.append(start)
+            offset = start + 1
+        if not starts:
+            return ""
+        start = starts[-1]
+        end = source.find("\n    def ", start + 1)
+        return source[start:] if end < 0 else source[start:end]
+
     state.method_source = method_source
+    state.implementation_method_source = implementation_method_source
     state.llvm_type_source = state.method_source(state.codegen_types_source, "_llvm_type")
     state.llvm_clean_callable_type_source = state.method_source(
         state.codegen_types_source,
@@ -293,7 +308,7 @@ def run(state: object) -> object:
     )
     state.legacy_callable_layout_clean_false_uses_are_isolated = (
         "def _legacy_callable_thunk(" not in state.codegen_calls_source
-        and "def _reject_legacy_callable_value_generation(" in state.codegen_calls_source
+        and "reject_legacy_callable_value_generation(" in state.codegen_calls_source
         and "_legacy_callable_thunk" not in state.function_ptr_value_source
         and "_legacy_callable_thunk" not in state.closure_value_source
         and "_llvm_callable_type_for_abi(" not in state.codegen_clean_false_inventory_source

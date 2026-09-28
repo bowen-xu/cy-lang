@@ -143,10 +143,13 @@ def run(state: object) -> object:
                 '"callable_storage_abi": declared_storage_abi'
                 in state.method_source(state.mir_variables_source, "_lower_var_decl")
             ),
-            "mir_var_layout_consumes_recursive_storage_abi": "var.callable_storage_abi"
+            "mir_var_layout_consumes_recursive_storage_abi": "variable.callable_storage_abi"
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
-            and "if callable_storage_abi is not None and not isinstance("
+            and "callable_storage_abi is not None"
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
+            and "not isinstance(" in state.method_source(
+                state.codegen_types_source, "_llvm_type_for_mir_var"
+            )
             and (
                 "return self._llvm_type_for_callable_storage_abi("
                 in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
