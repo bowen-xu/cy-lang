@@ -525,3 +525,8 @@ ownership session 单一 owner 迁移仍未完成。
 随后完成 MIR try-body effect 增量：body effect 汇总、静态 thrown type 收集和 callable proof 推进集中到
 `_try_body_thrown_names()`，并补齐 host 静态契约。MIR EH `143 passed`、exception integration `282 passed / 35 subtests`；
 nested-statement shape 扫描仍保留在主方法，PRE-010 未整体完成。
+
+随后完成 TypeFlow/tools 异常边界批次：module initialization 使用成功标志 + `finally` 回滚，TypeFlow bridge/report
+worker 与 exception ABI audit CLI 使用显式异常集合，保留 strict/keep-going、fail-closed 和错误摘要行为。
+TypeFlow `2168 passed / 383 subtests`、exception ABI residual `47 passed`；规范审计由 779 降至 771 条 finding。
+剩余 LLJIT/provider 外部边界宽捕获、长行和 composition-root/session 解耦仍登记为未完成。

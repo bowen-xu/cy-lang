@@ -20,6 +20,7 @@ from typeflow.cy_bridge import (
     CyTypeFlowReturnBootstrapDecision,
     CyTypeFlowReturnBootstrapResult,
 )
+from typeflow.engine_model import TypeFlowError
 from typeflow.reporting import analyze_semantic_hir_function_with_typeflow
 from typeflow.types import TypeKey, TypeKind, parse_type
 
@@ -90,7 +91,14 @@ def apply_cy_typeflow_missing_return_type_bootstrap(
                 typeflow_result,
                 local_candidates=local_candidates,
             )
-        except Exception as exc:
+        except (
+            AttributeError,
+            CyTypeFlowBridgeError,
+            KeyError,
+            TypeError,
+            TypeFlowError,
+            ValueError,
+        ) as exc:
             if not continue_on_error:
                 raise
             decisions.append(

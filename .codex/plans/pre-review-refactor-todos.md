@@ -371,7 +371,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 ### PRE-011：清理宽异常捕获和动态访问边界
 
-- [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；当前全量审计仍有 17 条 broad exception catch（其中工具/TypeFlow 6 条）。
+- [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；本批已收窄工具/TypeFlow 6 条，当前全量审计仍有 9 条 broad exception catch（主要是 LLJIT/CLI fail-closed 外部边界）。
 - [ ] `typeflow/` 的 B009 等动态访问改为显式字段、映射或协议；当前 TypeFlow 动态 setattr 已清零，剩余动态访问集中在 compiler facade、profile/ANTLR/highlight 和 gate 兼容边界。
 - [ ] F821 不得通过声明伪全局或 suppression 处理；动态 gate fragments 应改为显式输入对象。
 
@@ -755,3 +755,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 nested function/value 补集去重、module lifecycle 函数追加、nested function 合并与 type-object ABI 表收尾分别抽为 `_lower_module_function_values()` 和 `_finalize_module_lowering()`，并登记 `FunctionLoweringHost` contract。
 - 验证：Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 精准回归 `66 passed`。
 - lowerer 的 cleanup/EH/ownership 状态仍由共享 session 持有，完整单一 owner 迁移仍未完成。
+
+### 2026-09-28 typeflow/tools 宽异常边界批次
+
+- 将 TypeFlow module initialization 的失败清理改为显式成功标志 + `finally`，避免宽捕获只为回滚状态。
+- 将 TypeFlow bridge、report worker/CLI 和 exception ABI audit CLI 的失败边界改为命名异常集合；保留批量审计继续执行、strict 模式重新抛出和语法/编译失败摘要行为。
+- 验证：目标 Ruff、compileall 通过；`tests/unit/test_typeflow.py tests/unit/test_typeflow_cy_bridge.py`：`2168 passed / 383 subtests`；exception ABI residual audit 精准回归 `47 passed`。
+- 全量规范快照由 779 降至 771 条 finding；剩余 9 条 broad catch、4 条 broad tool ignore 和 106 个长行仍待专项处理。

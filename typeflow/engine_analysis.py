@@ -273,13 +273,13 @@ class AnalysisOrchestration:
         self.current_module = module_name
         self._initializing_module_globals = True
         self._module_envs[module_name] = env
+        succeeded = False
         try:
             result = self._analyze_cfg(self._build_cfg(list(module.globals)), env)
-        except Exception:
-            if self._module_envs.get(module_name) == env:
-                del self._module_envs[module_name]
-            raise
+            succeeded = True
         finally:
+            if not succeeded and self._module_envs.get(module_name) == env:
+                del self._module_envs[module_name]
             self.current_module = previous_module
             self._initializing_module_globals = previous_initializing
         self._module_envs[module_name] = result.env

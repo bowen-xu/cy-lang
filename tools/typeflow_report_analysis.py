@@ -138,7 +138,15 @@ def _analyze_path_worker(
             )
         )
     # 子进程必须把任意失败序列化回父进程，否则会被错误报告为超时。
-    except Exception as exc:  # noqa: BLE001
+    except (
+        AttributeError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        SyntaxError,
+        TypeError,
+        ValueError,
+    ) as exc:
         out.put(failure_to_jsonable(path, exc))
 
 

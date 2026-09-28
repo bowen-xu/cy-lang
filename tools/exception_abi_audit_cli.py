@@ -30,6 +30,7 @@ from tools.exception_abi_audit_summary import (
     user_exception_payload_escape_guard_summary,
 )
 from tools.exception_abi_cy_audit import (
+    CY_FILE_AUDIT_EXCEPTIONS,
     audit_cy_file_exception_abi,
     audit_cy_file_exception_abi_catching_error,
     compile_cy_file_to_ir,
@@ -126,6 +127,7 @@ def main() -> int:
         print(format_residual_details(hits))
     cy_files = dedupe_paths((args.cy_file or []) + expand_cy_globs(args.root, args.cy_glob))
     single_file_audit: CyFileExceptionAbiAudit | None = None
+    audits: list[CyFileExceptionAbiAudit] = []
     cy_audits: list[CyFileExceptionAbiAudit] = []
     if len(cy_files) == 1 and not args.cy_glob:
         print()
@@ -165,13 +167,12 @@ def main() -> int:
     elif cy_files:
         print()
         search_paths = args.search_path if args.search_path else None
-        audits: list[CyFileExceptionAbiAudit] = []
         for path in cy_files:
             try:
                 audits.append(
                     audit_cy_file_exception_abi(path, root=args.root, search_paths=search_paths)
                 )
-            except Exception as exc:
+            except CY_FILE_AUDIT_EXCEPTIONS as exc:
                 if not args.keep_going:
                     raise
                 audits.append(

@@ -6,14 +6,20 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from cyc.compiler import CompileError
+from cyc.grammar.lexer import LexerError, ParseError
+from cyc.hir.modules import ModuleLoadError
+from cyc.hir.semantic_analysis import NameResolutionError, TypeInferError
 from cyc.mir.ir import MirModule
 from tools.exception_abi_audit_models import CyFileExceptionAbiAudit
 from tools.exception_abi_audit_summary import (
     ir_legacy_exception_marker_functions,
     mir_exception_abi_functions,
 )
+from typeflow.engine_model import TypeFlowError
 
 __all__: list[str] = [
+    "CY_FILE_AUDIT_EXCEPTIONS",
     "audit_cy_file_exception_abi",
     "audit_cy_file_exception_abi_catching_error",
     "compile_cy_file_to_ir",
@@ -23,6 +29,23 @@ __all__: list[str] = [
     "format_cy_file_exception_abi_batch_summary",
     "lower_cy_file_to_mir",
 ]
+
+CY_FILE_AUDIT_EXCEPTIONS: tuple[type[Exception], ...] = (
+    AttributeError,
+    CompileError,
+    KeyError,
+    LexerError,
+    ModuleLoadError,
+    NameResolutionError,
+    OSError,
+    ParseError,
+    RuntimeError,
+    SyntaxError,
+    TypeError,
+    TypeFlowError,
+    TypeInferError,
+    ValueError,
+)
 
 
 def lower_cy_file_to_mir(
@@ -97,7 +120,7 @@ def audit_cy_file_exception_abi_catching_error(
     try:
         return audit_cy_file_exception_abi(path, root=root, search_paths=search_paths)
     # 批量审计必须把任意单文件编译失败记录到摘要，不能中止其余输入。
-    except Exception as exc:  # noqa: BLE001
+    except CY_FILE_AUDIT_EXCEPTIONS as exc:
         return CyFileExceptionAbiAudit(
             path=path,
             total_functions=0,

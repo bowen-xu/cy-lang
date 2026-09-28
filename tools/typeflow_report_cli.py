@@ -261,7 +261,15 @@ def main(argv: list[str] | None = None) -> int:
                 include_lowering_issues=args.include_lowering_issues or args.fail_on_lowering_issue,
                 validate_annotation_apply=args.validate_annotation_apply,
             )
-        except Exception as exc:
+        except (
+            AttributeError,
+            KeyError,
+            OSError,
+            RuntimeError,
+            SyntaxError,
+            TypeError,
+            ValueError,
+        ) as exc:
             if args.strict:
                 raise
             report_json = failure_to_jsonable(abs_path, exc)
