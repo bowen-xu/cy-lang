@@ -498,3 +498,6 @@ zero-cost EH 判定边界。
 
 随后完成 destructor-policy schema contract：重复缺失字段错误由 `_missing_field()` 统一构造，zero-cost cleanup 与析构
 传播 gate 过滤测试通过；全量规范审计降至 781 条，未改变异常 ABI、cleanup 或 active-unwind 判定。
+
+随后完成 primitive-support schema contract：核心 object/array 缺失字段错误由统一 helper 构造，primitive grounding、
+inline registry 与 numeric conversion gate 回归通过；全量规范审计降至 779 条。

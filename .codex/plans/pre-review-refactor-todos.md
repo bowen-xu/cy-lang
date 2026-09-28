@@ -707,3 +707,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 在 `tools/compiler_gate_schema/destructor_policy.py` 提取统一 `_missing_field()`，收敛 destructor-policy schema 的重复缺失字段错误构造；不改变 zero-cost cleanup/析构 IR gate 判定。
 - 验证：compileall、Ruff；compiler runtime optimization gate 过滤测试 `14 passed / 665 subtests`。
 - 全量规范快照由 800 降至 781 条；其余 gate schema 长行、宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终全量门禁仍登记为未完成。
+
+### 2026-09-28 primitive-support schema contract 批次
+
+- 在 `tools/compiler_gate_schema/primitive_support.py` 统一 primitive-support schema 的核心 object/array 缺失字段错误构造；不改变 grounding lookup、inline registry、numeric conversion 或 residual gate 判定。
+- 验证：compileall、Ruff；primitive 相关 compiler-runtime gate `24 passed / 5 subtests`。
+- 全量规范快照由 781 降至 779 条；其他 gate schema/steps 长行、宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终全量门禁仍未完成。

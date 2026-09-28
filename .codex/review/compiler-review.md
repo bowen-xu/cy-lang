@@ -434,6 +434,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-002 core backend/CLI line contract | 拆分 build backend helper、dependency regex、CLI usage 与 support artifact diagnostic 的超长行 | 保留依赖 IR 符号匹配、CLI usage、linker diagnostic 与 artifact 行为 | compileall、目标 Ruff；build/backend/emit/JIT 79 passed / 5 subtests；全量 findings 832 → 823 | 已完成；tools/typeflow 长行与其他专项仍待处理 |
 | 2026-09-28 | PRE-002 exception-ABI schema contract | 提取 `_missing_field()` 统一 schema 缺失字段错误构造并拆分长字符串 | 保留 exception ABI gate 错误文案语义、摘要判定与 payload guard 约束 | compileall、Ruff；`test_exception_abi.py` 18 passed；全量 findings 823 → 800 | 已完成；其他 gate schema 长行与专项问题仍待处理 |
 | 2026-09-28 | PRE-002 destructor-policy schema contract | 提取 `_missing_field()` 收敛 destructor-policy schema 重复缺失字段构造 | 保留 zero-cost cleanup、析构传播与 active-unwind gate 判定 | compileall、Ruff；compiler runtime optimization gate 14 passed / 665 subtests；全量 findings 800 → 781 | 已完成；其他 gate schema 长行与专项问题仍待处理 |
+| 2026-09-28 | PRE-002 primitive-support schema contract | 统一 primitive-support schema 核心 object/array 缺失字段错误构造 | 保留 grounding lookup、inline registry、numeric conversion 与 residual gate 判定 | compileall、Ruff；primitive gate 24 passed / 5 subtests；全量 findings 781 → 779 | 已完成；其他 gate schema 长行与专项问题仍待处理 |
 
 ## 8. 例子程序规划与索引
 
