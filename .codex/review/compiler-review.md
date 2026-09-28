@@ -436,6 +436,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-002 destructor-policy schema contract | 提取 `_missing_field()` 收敛 destructor-policy schema 重复缺失字段构造 | 保留 zero-cost cleanup、析构传播与 active-unwind gate 判定 | compileall、Ruff；compiler runtime optimization gate 14 passed / 665 subtests；全量 findings 800 → 781 | 已完成；其他 gate schema 长行与专项问题仍待处理 |
 | 2026-09-28 | PRE-002 primitive-support schema contract | 统一 primitive-support schema 核心 object/array 缺失字段错误构造 | 保留 grounding lookup、inline registry、numeric conversion 与 residual gate 判定 | compileall、Ruff；primitive gate 24 passed / 5 subtests；全量 findings 781 → 779 | 已完成；其他 gate schema 长行与专项问题仍待处理 |
 | 2026-09-28 | PRE-004 TypeInferrer module orchestration | 从 `infer()` 提取模块声明/协议检查和单态化函数追加阶段，使 composition root 只保留稳定阶段顺序 | 保留声明顺序、runtime protocol cache 时点与递归单态化行为 | Ruff、compileall、BasedPyright 0 errors；相关语义 63 passed / 35 subtests | 增量完成；完整 semantic session/collaborator 迁移仍待处理 |
+| 2026-09-28 | PRE-004 LLVMCodeGen module orchestration | 从 `generate()` 提取 MIR metadata/声明准备与 module ABI index/manifest 发射阶段 | 保留声明→body→index 三阶段顺序、MIR/LLVM ABI 与 vref/type-object manifest 行为 | Ruff、compileall、BasedPyright 0 errors；LLVM type/codegen/interface ABI 41 passed / 12 subtests | 增量完成；完整 codegen session/collaborator 迁移仍待处理 |
 
 ## 8. 例子程序规划与索引
 

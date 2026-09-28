@@ -263,6 +263,22 @@ class LLVMCodeGen(
 
     def generate(self, mir: MirModule) -> object:
         """生成完整 MIR module 对应的 backend module。"""
+
+        self._prepare_module_declarations(mir)
+
+        # 第二步：仅在所有 symbol 可见后生成函数体，确保递归与跨函数引用稳定。
+        for func in mir.functions:
+            if func.is_external_declaration:
+                continue
+            self._generate_function(func)
+
+        # 第三步：函数体收集完 descriptor 后，再生成 module-level ABI 索引与 manifest。
+        self._emit_module_abi_indexes()
+        return self._llvm_module
+
+    def _prepare_module_declarations(self, mir: MirModule) -> None:
+        """安装 MIR metadata，并声明模块级类型、全局量与函数壳。"""
+
         self._callable_abi_metadata = mir.callable_abi_metadata
         self._external_dependency_value_type_origins = dict(
             mir.external_dependency_value_type_origins
@@ -278,18 +294,13 @@ class LLVMCodeGen(
         # 每个 feature fragment 通过自己的窄 host view 消费 composition root。
         cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(mir)
 
-        # 第二步：仅在所有 symbol 可见后生成函数体，确保递归与跨函数引用稳定。
-        for func in mir.functions:
-            if func.is_external_declaration:
-                continue
-            self._generate_function(func)
+    def _emit_module_abi_indexes(self) -> None:
+        """发射 module-level vref/type-object ABI 索引与 manifest。"""
 
-        # 第三步：函数体收集完 descriptor 后，再生成 module-level ABI 索引与 manifest。
         vref_host = cast(VrefTableCodegenHost, cast(object, self))
         vref_host._emit_vref_witness_lookup_index()
         vref_host._emit_vref_witness_descriptor_index()
         vref_host._emit_interface_abi_module_manifest()
-        return self._llvm_module
 
     def generate_ir(self, mir: MirModule) -> str:
         """生成包含 EH metadata 的 LLVM IR 文本。"""

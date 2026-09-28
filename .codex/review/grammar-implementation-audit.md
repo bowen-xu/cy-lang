@@ -505,3 +505,7 @@ inline registry 与 numeric conversion gate 回归通过；全量规范审计降
 随后完成 TypeInferrer module orchestration 增量：模块声明/协议检查和单态化追加由两个独立 helper 承担，`infer()`
 仅保留稳定阶段顺序。相关语义测试 `63 passed / 35 subtests`，BasedPyright 0 errors；完整 semantic session/collaborator
 迁移仍未完成。
+
+随后完成 LLVMCodeGen module orchestration 增量：MIR metadata/声明准备和 module-level ABI index/manifest 发射分别
+迁入独立 helper，`generate()` 保留声明、body、index 三阶段顺序。相关 LLVM type/codegen/interface ABI 测试
+`41 passed / 12 subtests`，BasedPyright 0 errors；完整 codegen session/collaborator 迁移仍未完成。

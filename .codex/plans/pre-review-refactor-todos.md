@@ -142,6 +142,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] MIR function/exception lowering 的静态 host contract 已与真实 exception state、可空函数上下文和共享能力边界对齐；完整 lowerer session 拆分仍未完成。
 - [x] `LLVMCodeGen` composition root 已通过显式 feature host view 收口 dispatcher；IR factory、type mapper、EH、container 和 call ABI 的静态消费边界已按窄 contract 对齐。完整 codegen session/collaborator 迁移仍作为后续架构优化保留。
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
+- [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为
+  `_prepare_module_declarations`、`_emit_module_abi_indexes`；`generate()` 仅保留声明、body、index 三阶段顺序。
 - [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
 
@@ -721,3 +723,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将模块声明/类型别名预处理、显式协议检查与单态化函数追加从 `infer()` 抽为 `_infer_module_declarations()` 和 `_append_monomorphized_functions()`，保持声明顺序、runtime protocol cache 时点和递归单态化行为。
 - 验证：Ruff、compileall、BasedPyright 0 errors；ref/typeflow bridge `48 passed`，semantic/protocol/generic rewrite `15 passed / 35 subtests`。
 - 扩展结构组合测试中仍有一个既存 GenericCall MRO 断言失败；该失败不经过本次 `type_inference.py` 改动，继续作为独立结构债务登记。TypeInferrer 完整 semantic session/collaborator 解耦仍未完成。
+
+### 2026-09-28 LLVMCodeGen module orchestration 批次
+
+- 将 `generate()` 的 MIR metadata/类型与符号声明准备、module-level vref/type-object ABI index/manifest 发射拆为两个独立 helper，保留中间函数 body 发射阶段和三阶段顺序。
+- 验证：Ruff、compileall、BasedPyright 0 errors；LLVM type/codegen identity/interface ABI `41 passed / 12 subtests`。
+- 扩展结构组合测试中仍有一个既存 LLVMType host MRO 位置断言失败；该失败不经过本次 `generate()` helper 拆分，继续作为独立结构债务登记。完整 codegen session/collaborator 迁移仍未完成。
