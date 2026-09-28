@@ -517,3 +517,7 @@ inline registry 与 numeric conversion gate 回归通过；全量规范审计降
 随后完成 MirLowerer declaration lowering 增量：顶层 function/class/protocol 与 namespace class lowering 集中到
 `_lower_module_declarations()`，保留模板过滤、dependency externalization 和声明顺序；同一 MIR/exception/ref/typeflow
 bridge 回归 `66 passed`，nested function/lifecycle/cleanup session 仍未完成。
+
+随后完成 MirLowerer function-value/finalization 增量：nested function/value 补集去重与 lifecycle/ABI 表收尾由独立 helper
+负责，保持 function-value 去重和 type-object 表顺序；MIR/exception/ref/typeflow bridge 仍 `66 passed`，cleanup/EH/
+ownership session 单一 owner 迁移仍未完成。

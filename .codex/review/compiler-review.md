@@ -439,6 +439,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-004 LLVMCodeGen module orchestration | 从 `generate()` 提取 MIR metadata/声明准备与 module ABI index/manifest 发射阶段 | 保留声明→body→index 三阶段顺序、MIR/LLVM ABI 与 vref/type-object manifest 行为 | Ruff、compileall、BasedPyright 0 errors；LLVM type/codegen/interface ABI 41 passed / 12 subtests | 增量完成；完整 codegen session/collaborator 迁移仍待处理 |
 | 2026-09-28 | PRE-004 MirLowerer module preparation | 从 `lower_module()` 提取模块级 class/dependency/lifecycle/callable/vref 状态准备，并登记 `FunctionLoweringHost` contract | 保留 lowering 顺序、cleanup/EH、ownership 与 imported dependency externalization | Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 66 passed | 增量完成；完整 lowerer session/state owner 迁移仍待处理 |
 | 2026-09-28 | PRE-004 MirLowerer declaration lowering | 将顶层 function/class/protocol 与 namespace class lowering 提取到 `_lower_module_declarations()` | 保留模板跳过、dependency externalization、默认实现与声明顺序 | Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 66 passed | 增量完成；nested function/lifecycle/cleanup session 仍待处理 |
+| 2026-09-28 | PRE-004 MirLowerer function-value/finalization | 提取 nested function/value 补集去重与 module lifecycle/ABI 表收尾 helper | 保留 function-value 去重、lifecycle 顺序、nested functions 与 type-object ABI 表 | Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 66 passed | 增量完成；cleanup/EH/ownership session 单一 owner 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

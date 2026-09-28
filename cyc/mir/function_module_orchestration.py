@@ -186,6 +186,17 @@ class FunctionModuleOrchestrationMixin:
         )
         mir.global_vars.extend(self._collect_module_globals(hir_module))
         self._lower_module_declarations(hir_module, mir)
+        self._lower_module_function_values(hir_module, mir)
+        self._finalize_module_lowering(mir)
+        return mir
+
+    def _lower_module_function_values(
+        self: FunctionLoweringHost,
+        hir_module: HirModule,
+        mir: MirModule,
+    ) -> None:
+        """补齐逃逸 function-value 目标并避免重复 lowering。"""
+
         # Step 1: 普通声明在 mir.functions，本地函数在遍历外层函数时先进入
         # _nested_functions。function-value 补集必须同时看见两者，否则逃逸的
         # 本地函数会被再次 lowering，并产生同名 ABI 定义。
@@ -203,6 +214,13 @@ class FunctionModuleOrchestrationMixin:
             else:
                 mir.functions.append(self._lower_function(target))
             lowered_function_names.add(lowered_name)
+
+    def _finalize_module_lowering(
+        self: FunctionLoweringHost,
+        mir: MirModule,
+    ) -> None:
+        """追加 module lifecycle、nested functions 与 type-object ABI 表。"""
+
         if self._needs_module_lifecycle_functions():
             mir.functions.append(self._lower_module_init_function())
             mir.functions.append(self._lower_module_fini_function())
@@ -211,8 +229,6 @@ class FunctionModuleOrchestrationMixin:
             self._type_object_static_witness_tables
         )
         mir.type_object_constructor_tables.extend(self._type_object_constructor_tables)
-        return mir
-
     def _lower_module_declarations(
         self: FunctionLoweringHost,
         hir_module: HirModule,
