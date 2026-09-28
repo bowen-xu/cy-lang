@@ -14,6 +14,7 @@ from antlr4.error.ErrorListener import ErrorListener
 from cyc.grammar.antlr.CyLexer import CyLexer
 from cyc.grammar.antlr.CyListener import CyListener
 from cyc.grammar.antlr.CyParser import CyParser
+from cyc.grammar.lexer import LexerError, ParseError
 from cyc.hir.builtin_symbols import builtin_semantic_type
 
 __all__: list[str] = [
@@ -680,7 +681,16 @@ def main() -> int:
         sys.stdout.write(json.dumps(result, ensure_ascii=False))
         return 0
     # CLI 必须返回可解析结果，即使输入或 parser 出现未预期错误。
-    except Exception as exc:  # noqa: BLE001  # pragma: no cover
+    except (
+        AttributeError,
+        json.JSONDecodeError,
+        KeyError,
+        LexerError,
+        OSError,
+        ParseError,
+        TypeError,
+        ValueError,
+    ) as exc:  # pragma: no cover
         sys.stdout.write(
             json.dumps(
                 {

@@ -371,7 +371,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 ### PRE-011：清理宽异常捕获和动态访问边界
 
-- [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；工具/TypeFlow 已收窄 6 条，profiler stage 已移除 1 条，当前全量审计仍有 8 条 broad exception catch（主要是 LLJIT/CLI fail-closed 外部边界）。
+- [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；工具/TypeFlow、profiler 和 LLJIT/provider 外部边界已收窄，当前 broad exception 与 broad tool ignore 均为 0。
 - [ ] `typeflow/` 的 B009 等动态访问改为显式字段、映射或协议；当前 TypeFlow 动态 setattr 已清零，剩余动态访问集中在 compiler facade、profile/ANTLR/highlight 和 gate 兼容边界。
 - [ ] F821 不得通过声明伪全局或 suppression 处理；动态 gate fragments 应改为显式输入对象。
 
@@ -766,4 +766,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-09-28 profiler exception-state 批次
 
 - 将 `CompilerProfiler.stage()` 的异常记录改为 `finally + sys.exc_info()`，移除宽泛 `except Exception`，保持异常自然传播、阶段错误记录和耗时/栈清理顺序。
-- 验证：目标 Ruff、compileall；exception/interface ABI 单测 `51 passed`；全量规范快照由 771 降至 770 条 finding，剩余 8 条 broad catch、4 条 broad tool ignore 和 106 个长行仍待专项处理。
+- 验证：目标 Ruff、compileall；exception/interface ABI 单测 `51 passed`；全量规范快照由 771 降至 770 条 finding；当时剩余的 backend broad catch 已在后续 LLJIT/provider 批次收口。
+
+### 2026-09-28 LLJIT/provider exception boundary 批次
+
+- 将 build backend、JIT capability/EH probe、support link/execute、artifact emission 和 highlight CLI 的宽捕获改为显式异常集合；LLJIT 错误基类通过 `lljit_backend_error_types()` 延迟解析，避免 workspace/submodule 与已安装包的异常类型身份不一致。
+- 保留缺失 main、uncaught Cy exception、destructor active-unwind、native link/object emission 和 parser fallback 的结构化错误行为；未修改 `lljit/` 子模块。
+- 验证：目标 Ruff、compileall；build/JIT 单测与 LLJIT backend integration `82 passed / 40 subtests`；规范审计 753 条 finding，broad exception/broad tool ignore 均为 0。

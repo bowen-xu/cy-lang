@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from cyc.grounding.grounding_space import support_sources
-from cyc.lljit_loader import load_lljit
+from cyc.lljit_loader import lljit_backend_error_types, load_lljit
 from cyc.optimization import parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
 
@@ -28,6 +28,20 @@ __all__: list[str] = [
     "lljit_available",
     "probe_cy_eh_support",
 ]
+
+def _native_backend_failures() -> tuple[type[Exception], ...]:
+    """返回 LLJIT capability/EH 探测允许转换为报告的错误类型。"""
+
+    return (
+        AttributeError,
+        ImportError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        *lljit_backend_error_types(),
+    )
 
 
 @dataclass(frozen=True)
@@ -206,7 +220,7 @@ def check_lljit_backend_capabilities(
     profiler = profiler or NULL_COMPILER_PROFILER
     try:
         module = load_lljit()
-    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
+    except _native_backend_failures() as exc:
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -242,7 +256,7 @@ def check_lljit_backend_capabilities(
 
     try:
         runtime_symbols = bool(module.cy_support_runtime_symbols())
-    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
+    except _native_backend_failures() as exc:
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -273,7 +287,7 @@ def check_lljit_backend_capabilities(
 
     try:
         runtime_info = module.cy_support_runtime_info()
-    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
+    except _native_backend_failures() as exc:
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -395,7 +409,7 @@ def probe_cy_eh_support(*, profiler: _JITProfiler | None = None) -> CyJITEHRepor
         try:
             lljit = _load_lljit()
             report = lljit.probe_cy_eh_support()
-        except Exception as exc:  # noqa: BLE001 - 外部 EH 探测必须返回结构化不可用结果。
+        except _native_backend_failures() as exc:
             return CyJITEHReport(
                 supported=False,
                 jitlink=False,

@@ -9,6 +9,7 @@ from importlib import import_module
 from types import ModuleType
 from typing import Protocol
 
+from cyc.lljit_loader import lljit_backend_error_types
 from cyc.optimization import parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
 
@@ -19,6 +20,19 @@ __all__: list[str] = [
     "compile_to_static_archive",
     "emit_object",
 ]
+
+def _native_backend_failures() -> tuple[type[Exception], ...]:
+    """返回 artifact emission 边界允许转换为 runtime error 的类型。"""
+
+    return (
+        AttributeError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        *lljit_backend_error_types(),
+    )
 
 
 class _ArtifactProfiler(Protocol):
@@ -322,7 +336,7 @@ def _emit_object(
             module_name=os.path.basename(output_path) or "<cy-object>",
         )
         return
-    except Exception as exc:
+    except _native_backend_failures() as exc:
         raise RuntimeError("native LLJIT object emission failed") from exc
 
 

@@ -442,7 +442,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-004 MirLowerer function-value/finalization | 提取 nested function/value 补集去重与 module lifecycle/ABI 表收尾 helper | 保留 function-value 去重、lifecycle 顺序、nested functions 与 type-object ABI 表 | Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 66 passed | 增量完成；cleanup/EH/ownership session 单一 owner 仍待处理 |
 | 2026-09-28 | PRE-010 try-body effect 增量 | 将 try body effect 汇总、静态 thrown type 收集和 callable proof 推进抽为 `_try_body_thrown_names`，补齐 host contract | 保留 nested-statement 检查顺序、payload narrowing、cleanup 与 zero-cost EH 行为 | Ruff、compileall、BasedPyright 0 errors；MIR EH 143 passed；exception integration 282 passed / 35 subtests | 增量完成；nested-statement shape 扫描仍待处理 |
 | 2026-09-28 | PRE-011 typeflow/tools exception boundary | 将 TypeFlow module rollback、bridge/report worker 与 exception ABI audit CLI 的宽捕获改为显式异常集合；保留 fail-closed 与 strict/keep-going 语义 | 不改变 TypeFlow 结果合并、批量审计摘要、语法/编译错误归档或异常 ABI 判定 | Ruff、compileall；TypeFlow 2168 passed / 383 subtests；exception ABI residual 47 passed；coding-standard 779 → 771 findings | 批次完成；LLJIT/provider 外部边界的 9 条 broad catch 仍待专项复核 |
-| 2026-09-28 | PRE-011 profiler exception-state | 将 `CompilerProfiler.stage()` 的错误记录改为 `finally + sys.exc_info()`，不再依赖宽泛异常捕获 | 保留异常自然传播、阶段错误摘要、耗时计算和嵌套 stage 栈清理 | Ruff、compileall；exception/interface ABI 51 passed；coding-standard 771 → 770 findings | 批次完成；8 条 LLJIT/provider/CLI 外部边界 broad catch 仍待专项复核 |
+| 2026-09-28 | PRE-011 profiler exception-state | 将 `CompilerProfiler.stage()` 的错误记录改为 `finally + sys.exc_info()`，不再依赖宽泛异常捕获 | 保留异常自然传播、阶段错误摘要、耗时计算和嵌套 stage 栈清理 | Ruff、compileall；exception/interface ABI 51 passed；coding-standard 771 → 770 findings | 批次完成；backend 外部边界随后在 LLJIT/provider 批次收口 |
 
 ## 8. 例子程序规划与索引
 

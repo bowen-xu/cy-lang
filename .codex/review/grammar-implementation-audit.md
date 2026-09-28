@@ -534,3 +534,8 @@ TypeFlow `2168 passed / 383 subtests`、exception ABI residual `47 passed`；规
 随后完成 profiler exception-state 批次：`CompilerProfiler.stage()` 使用 `finally + sys.exc_info()` 记录活动异常并自然
 传播，不再捕获宽泛 `Exception`。exception/interface ABI `51 passed`，规范审计由 771 降至 770 条 finding；剩余
 LLJIT/provider/CLI 外部边界宽捕获、长行和 composition-root/session 解耦仍未完成。
+
+随后完成 LLJIT/provider exception boundary 批次：build/JIT/support/artifact/highlight 的外部错误改为显式异常集合，
+`lljit_backend_error_types()` 在 loader 边界延迟解析 workspace LLJIT 错误基类，避免异常类型身份漂移。LLJIT backend
+集成及 build/JIT 单测 `82 passed / 40 subtests`；规范审计 753 条，broad exception/broad tool ignore 均已清零，
+剩余长行、`typing.Any` 和 composition-root/session 解耦仍登记为未完成。

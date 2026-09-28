@@ -30,7 +30,7 @@ from cyc.interface_abi import (
     materialize_linked_vref_witness_lookup_index,
     skipped_linked_type_object_constructor_entries,
 )
-from cyc.lljit_loader import load_lljit
+from cyc.lljit_loader import lljit_backend_error_types, load_lljit
 from cyc.optimization import assert_no_inline_primitive_calls, parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
 from cyc.support_artifacts import (
@@ -54,6 +54,20 @@ from cyc.support_runtime_policy import (
     validate_native_runtime_symbol_table,
     validate_native_runtime_symbols,
 )
+
+
+def _native_backend_failures() -> tuple[type[Exception], ...]:
+    """返回 support link/execute 边界允许转换为 runtime error 的类型。"""
+
+    return (
+        AttributeError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        *lljit_backend_error_types(),
+    )
 
 __all__: list[str] = [
     # 保留构建产物编排器使用的窄 facade contract 与历史 patch seam。
@@ -271,7 +285,7 @@ def link_support_into_module(
                 opt_level=normalized_opt_level,
                 module_name="<cy-support>",
             )
-    except Exception as exc:
+    except _native_backend_failures() as exc:
         profiler.event(
             "support.native_link_ir_failed",
             error=f"{type(exc).__name__}: {exc}",
@@ -409,7 +423,7 @@ def _execute_with_lljit_backend(
             profiler=profiler,
         )
         return result.exit_code
-    except Exception as exc:
+    except _native_backend_failures() as exc:
         profiler.event(
             "support.execution.lljit_failed",
             module=module_name,

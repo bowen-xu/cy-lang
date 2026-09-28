@@ -22,7 +22,7 @@ from cyc.build_backend_helpers import (
     with_existing_cy_support_runtime_link_artifacts,
 )
 from cyc.build_backend_models import CyBuildLinkCapabilityReport
-from cyc.lljit_loader import load_lljit
+from cyc.lljit_loader import lljit_backend_error_types, load_lljit
 from cyc.profiler import NULL_COMPILER_PROFILER
 
 __all__: list[str] = [
@@ -37,6 +37,20 @@ __all__: list[str] = [
     "require_in_process_linker",
     "require_in_process_shared_library_linker",
 ]
+
+def _native_backend_failures() -> tuple[type[Exception], ...]:
+    """返回 capability 探测边界允许转换为报告的错误类型。"""
+
+    return (
+        AttributeError,
+        ImportError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        *lljit_backend_error_types(),
+    )
 
 # 保持历史反射路径，实际模型定义独立于 backend 编排。
 CyBuildLinkCapabilityReport.__module__ = __name__
@@ -187,7 +201,7 @@ def _check_final_artifact_linker_capabilities(
     profiler = profiler or NULL_COMPILER_PROFILER
     try:
         lljit = load_lljit()
-    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
+    except _native_backend_failures() as exc:
         report = CyBuildLinkCapabilityReport(
             available=False,
             backend="lljit",

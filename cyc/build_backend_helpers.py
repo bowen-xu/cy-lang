@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Protocol, cast
 
 from cyc.build_backend_models import CyBuildLinkCapabilityReport
+from cyc.lljit_loader import lljit_backend_error_types
 
 __all__: list[str] = [
     "emit_capability_event",
@@ -19,6 +20,19 @@ __all__: list[str] = [
     "with_cy_support_runtime_link_artifacts",
     "with_existing_cy_support_runtime_link_artifacts",
 ]
+
+def _native_backend_failures() -> tuple[type[Exception], ...]:
+    """返回 runtime artifact capability 允许转换为诊断的错误类型。"""
+
+    return (
+        AttributeError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        *lljit_backend_error_types(),
+    )
 
 
 _SOURCE_LIKE_LINK_SUFFIXES = {
@@ -129,7 +143,7 @@ def _support_runtime_archive_status(
 
     try:
         artifacts = _cy_support_runtime_link_artifacts(lljit)
-    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
+    except _native_backend_failures() as exc:
         return (
             ("cy_support_runtime_archive",),
             {

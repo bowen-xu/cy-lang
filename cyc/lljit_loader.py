@@ -14,6 +14,7 @@ from typing import Protocol, cast
 __all__: list[str] = [
     "LLJITNativeBindings",
     "NativeCall",
+    "lljit_backend_error_types",
     "load_lljit",
     "load_lljit_native_bindings",
     "probe_lljit_native_ir_builder",
@@ -170,6 +171,16 @@ def load_lljit() -> ModuleType:
     raise ModuleNotFoundError(
         "lljit is not installed and the lljit/src submodule package was not found"
     ) from None
+
+
+def lljit_backend_error_types() -> tuple[type[Exception], ...]:
+    """返回 native LLJIT backend 的统一错误基类（缺失时为空）。"""
+
+    try:
+        from lljit.errors import LLJITError
+    except (ImportError, OSError):
+        return ()
+    return (LLJITError,)
 
 
 def load_lljit_native_bindings(symbols: Iterable[str]) -> LLJITNativeBindings:
