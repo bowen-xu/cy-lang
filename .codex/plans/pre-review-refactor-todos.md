@@ -134,6 +134,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
 - [x] `TypeInferrer` session 初始化增量：将可变推断状态重置与模块级 class/protocol/type-alias binding 收集抽为
   `_reset_inference_session` 与 `_prepare_module_bindings`；推断声明顺序和 mixin 递归调用保持不变。
+- [x] `TypeInferrer` module orchestration 增量：将模块声明/协议检查与单态化函数推断追加拆为独立 helper，`infer()`
+  仅保留 session 初始化、阶段顺序和结果返回；完整 semantic session/collaborator 迁移仍未完成。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
@@ -713,3 +715,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 在 `tools/compiler_gate_schema/primitive_support.py` 统一 primitive-support schema 的核心 object/array 缺失字段错误构造；不改变 grounding lookup、inline registry、numeric conversion 或 residual gate 判定。
 - 验证：compileall、Ruff；primitive 相关 compiler-runtime gate `24 passed / 5 subtests`。
 - 全量规范快照由 781 降至 779 条；其他 gate schema/steps 长行、宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终全量门禁仍未完成。
+
+### 2026-09-28 TypeInferrer module orchestration 批次
+
+- 将模块声明/类型别名预处理、显式协议检查与单态化函数追加从 `infer()` 抽为 `_infer_module_declarations()` 和 `_append_monomorphized_functions()`，保持声明顺序、runtime protocol cache 时点和递归单态化行为。
+- 验证：Ruff、compileall、BasedPyright 0 errors；ref/typeflow bridge `48 passed`，semantic/protocol/generic rewrite `15 passed / 35 subtests`。
+- 扩展结构组合测试中仍有一个既存 GenericCall MRO 断言失败；该失败不经过本次 `type_inference.py` 改动，继续作为独立结构债务登记。TypeInferrer 完整 semantic session/collaborator 解耦仍未完成。

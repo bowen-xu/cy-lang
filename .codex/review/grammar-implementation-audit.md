@@ -501,3 +501,7 @@ zero-cost EH 判定边界。
 
 随后完成 primitive-support schema contract：核心 object/array 缺失字段错误由统一 helper 构造，primitive grounding、
 inline registry 与 numeric conversion gate 回归通过；全量规范审计降至 779 条。
+
+随后完成 TypeInferrer module orchestration 增量：模块声明/协议检查和单态化追加由两个独立 helper 承担，`infer()`
+仅保留稳定阶段顺序。相关语义测试 `63 passed / 35 subtests`，BasedPyright 0 errors；完整 semantic session/collaborator
+迁移仍未完成。

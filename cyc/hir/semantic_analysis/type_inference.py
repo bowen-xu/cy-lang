@@ -147,6 +147,14 @@ class TypeInferrer(
         """
         self._reset_inference_session(module)
         self._prepare_module_bindings(module)
+        self._infer_module_declarations(module)
+        self._cache_protocol_runtime_classes()
+        self._append_monomorphized_functions(module)
+        return module
+
+    def _infer_module_declarations(self, module: HirModule) -> None:
+        """按声明顺序完成模块级别的类型别名、声明和协议检查。"""
+
         for decl in module.declarations:
             if isinstance(decl, HirVarDecl):
                 self._assigned.add(decl.name)
@@ -157,7 +165,10 @@ class TypeInferrer(
         for decl in module.declarations:
             if isinstance(decl, HirClass):
                 self._check_explicit_protocol_impls(decl)
-        self._cache_protocol_runtime_classes()
+
+    def _append_monomorphized_functions(self, module: HirModule) -> None:
+        """推断新增单态化函数并按稳定顺序追加到模块声明。"""
+
         # Register and infer monomorphized instances. Some instances are created
         # for callable runtime dispatch rather than direct call sites, so no
         # caller inference pass will otherwise force their bodies.
@@ -175,7 +186,6 @@ class TypeInferrer(
             ]:
                 module.declarations.append(func)
             index += 1
-        return module
 
     def _reset_inference_session(self, module: HirModule) -> None:
         """重置一次模块推断的可变 session 状态。"""
