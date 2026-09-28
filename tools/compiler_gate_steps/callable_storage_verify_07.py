@@ -20,9 +20,7 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_array_initializer_values",
         )
         state.block = state.array_fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.variant_arg = state.MirVar(name="%array_variant", type=state.variant_type)
         state.layout_codegen._bind_mir_var(
             state.variant_arg,
@@ -43,9 +41,7 @@ def run(state: object) -> object:
         ):
             array_type = state.HirArrayType(inner=arg.type, size=1)
             array_abi = state.clean_callable_storage_abi_for_type(array_type)
-            array_dest = state.MirVar(
-                name=f"%array_initializer_dest_{index}", type=array_type
-            )
+            array_dest = state.MirVar(name=f"%array_initializer_dest_{index}", type=array_type)
             state.layout_codegen._emit_new_array(
                 state.MirInstr(
                     opcode=state.Opcode.NEW_ARRAY,
@@ -68,12 +64,8 @@ def run(state: object) -> object:
     state.array_initializer_container_abis = state.seen_container_retain_abis[
         state.array_initializer_container_seen_offset :
     ]
-    state.variant_new_member_variant_seen_offset = len(
-        state.seen_variant_copy_member_abis
-    )
-    state.variant_new_member_container_seen_offset = len(
-        state.seen_container_retain_abis
-    )
+    state.variant_new_member_variant_seen_offset = len(state.seen_variant_copy_member_abis)
+    state.variant_new_member_container_seen_offset = len(state.seen_container_retain_abis)
     if state.abis["variant"] is not None:
         state.variant_new_fn = state.ll.create_function(
             state.layout_codegen._llvm_module,
@@ -81,12 +73,8 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_variant_new_member_values",
         )
         state.block = state.variant_new_fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
-        state.variant_source = state.MirVar(
-            name="%variant_new_variant", type=state.variant_type
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+        state.variant_source = state.MirVar(name="%variant_new_variant", type=state.variant_type)
         state.variant_source.callable_storage_abi = state.abis["variant"]
         state.layout_codegen._bind_mir_var(
             state.variant_source,
@@ -97,17 +85,11 @@ def run(state: object) -> object:
                 None,
             ),
         )
-        state.list_source = state.MirVar(
-            name="%variant_new_list", type=state.list_tuple_type
-        )
+        state.list_source = state.MirVar(name="%variant_new_list", type=state.list_tuple_type)
         state.list_source.callable_storage_abi = state.abis["list_tuple"]
-        state.dict_source = state.MirVar(
-            name="%variant_new_dict", type=state.dict_tuple_type
-        )
+        state.dict_source = state.MirVar(name="%variant_new_dict", type=state.dict_tuple_type)
         state.dict_source.callable_storage_abi = state.abis["dict_tuple"]
-        state.set_source = state.MirVar(
-            name="%variant_new_set", type=state.set_tuple_type
-        )
+        state.set_source = state.MirVar(name="%variant_new_set", type=state.set_tuple_type)
         state.set_source.callable_storage_abi = state.abis["set_tuple"]
         for source in (state.list_source, state.dict_source, state.set_source):
             state.layout_codegen._bind_mir_var(source, state.container_ptr)
@@ -119,12 +101,8 @@ def run(state: object) -> object:
                 (state.set_source, state.abis["set_tuple"]),
             )
         ):
-            target_variant_type = state.HirVariantType(
-                members=[source.type, state.int64_type]
-            )
-            dest = state.MirVar(
-                name=f"%variant_new_dest_{index}", type=target_variant_type
-            )
+            target_variant_type = state.HirVariantType(members=[source.type, state.int64_type])
+            dest = state.MirVar(name=f"%variant_new_dest_{index}", type=target_variant_type)
             state.layout_codegen._emit_variant_new(
                 state.MirInstr(
                     opcode=state.Opcode.VARIANT_NEW,
@@ -148,9 +126,7 @@ def run(state: object) -> object:
     state.variant_new_member_container_abis = state.seen_container_retain_abis[
         state.variant_new_member_container_seen_offset :
     ]
-    state.variant_selected_member_seen_offset = len(
-        state.seen_variant_member_value_abis
-    )
+    state.variant_selected_member_seen_offset = len(state.seen_variant_member_value_abis)
     if state.abis["variant"] is not None:
         state.variant_selected_fn = state.ll.create_function(
             state.layout_codegen._llvm_module,
@@ -158,12 +134,8 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_variant_selected_member_clean",
         )
         state.block = state.variant_selected_fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
-        state.source = state.MirVar(
-            name="%variant_selected_callable", type=state.callable_int
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+        state.source = state.MirVar(name="%variant_selected_callable", type=state.callable_int)
         state.source.callable_abi = "clean"
         state.layout_codegen._bind_mir_var(
             state.source,
@@ -205,25 +177,17 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_store_source",
         )
         state.block = state.store_fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
-        state.variant_source = state.MirVar(
-            name="%store_variant", type=state.variant_type
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+        state.variant_source = state.MirVar(name="%store_variant", type=state.variant_type)
         state.variant_source.callable_storage_abi = state.abis["variant"]
-        state.variant_llvm_type = (
-            state.layout_codegen._llvm_type_for_callable_storage_abi(
-                state.variant_type, state.abis["variant"]
-            )
+        state.variant_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(
+            state.variant_type, state.abis["variant"]
         )
         state.layout_codegen._bind_mir_var(
             state.variant_source,
             state.ll.create_constant(state.variant_llvm_type, None),
         )
-        state.variant_target = state.MirVar(
-            name="%store_variant_target", type=state.variant_type
-        )
+        state.variant_target = state.MirVar(name="%store_variant_target", type=state.variant_type)
         state.layout_codegen._bind_mir_var(
             state.variant_target,
             state.layout_codegen._builder.alloca(
@@ -257,18 +221,14 @@ def run(state: object) -> object:
                 else state.container_ptr
             )
             target_type = (
-                state.layout_codegen._llvm_type_for_callable_storage_abi(
-                    source_type, source_abi
-                )
+                state.layout_codegen._llvm_type_for_callable_storage_abi(source_type, source_abi)
                 if isinstance(source_type, state.HirArrayType)
                 else state.ll.create_pointer_type(state.layout_codegen._int8)
             )
             state.layout_codegen._bind_mir_var(source, source_value)
             state.layout_codegen._bind_mir_var(
                 target,
-                state.layout_codegen._builder.alloca(
-                    target_type, name=f"store_{label}_target"
-                ),
+                state.layout_codegen._builder.alloca(target_type, name=f"store_{label}_target"),
             )
             state.layout_codegen._emit_memory_instr(
                 state.MirInstr(
@@ -288,12 +248,8 @@ def run(state: object) -> object:
         state.store_source_array_seen_offset :
     ]
     state.store_target_fallback_tuple_seen_offset = len(state.seen_tuple_copy_abis)
-    state.store_target_fallback_variant_seen_offset = len(
-        state.seen_variant_copy_member_abis
-    )
-    state.store_target_fallback_container_seen_offset = len(
-        state.seen_container_retain_abis
-    )
+    state.store_target_fallback_variant_seen_offset = len(state.seen_variant_copy_member_abis)
+    state.store_target_fallback_container_seen_offset = len(state.seen_container_retain_abis)
     state.store_target_fallback_array_seen_offset = len(state.seen_array_retain_abis)
     if state.abis["variant"] is not None:
         state.store_target_fn = state.ll.create_function(
@@ -302,9 +258,7 @@ def run(state: object) -> object:
             "callable_storage_abi_gate_store_target_fallback",
         )
         state.block = state.store_target_fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.tuple_source = state.MirVar(
             name="%store_target_tuple_source",
             type=state.HirTupleType(elements=[state.callable_int]),
@@ -312,13 +266,11 @@ def run(state: object) -> object:
         state.tuple_target = state.MirVar(
             name="%store_target_tuple_target", type=state.tuple_source.type
         )
-        state.tuple_target.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(state.tuple_source.type)
+        state.tuple_target.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.tuple_source.type
         )
-        state.tuple_llvm_type = (
-            state.layout_codegen._llvm_type_for_callable_storage_abi(
-                state.tuple_source.type, state.tuple_target.callable_storage_abi
-            )
+        state.tuple_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(
+            state.tuple_source.type, state.tuple_target.callable_storage_abi
         )
         state.layout_codegen._bind_mir_var(
             state.tuple_source, state.ll.create_constant(state.tuple_llvm_type, None)
@@ -343,10 +295,8 @@ def run(state: object) -> object:
             name="%store_target_variant_target", type=state.variant_type
         )
         state.variant_target.callable_storage_abi = state.abis["variant"]
-        state.variant_llvm_type = (
-            state.layout_codegen._llvm_type_for_callable_storage_abi(
-                state.variant_type, state.abis["variant"]
-            )
+        state.variant_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(
+            state.variant_type, state.abis["variant"]
         )
         state.layout_codegen._bind_mir_var(
             state.variant_source,
@@ -398,12 +348,8 @@ def run(state: object) -> object:
                 ),
             ),
         ):
-            source = state.MirVar(
-                name=f"%store_target_{label}_source", type=source_type
-            )
-            target = state.MirVar(
-                name=f"%store_target_{label}_target", type=source_type
-            )
+            source = state.MirVar(name=f"%store_target_{label}_source", type=source_type)
+            target = state.MirVar(name=f"%store_target_{label}_target", type=source_type)
             target.callable_storage_abi = target_abi
             source_value = (
                 state.ll.create_constant(target_llvm_type, None)
@@ -428,11 +374,9 @@ def run(state: object) -> object:
     state.store_target_fallback_tuple_abis = state.seen_tuple_copy_abis[
         state.store_target_fallback_tuple_seen_offset :
     ]
-    state.store_target_fallback_variant_member_abis = (
-        state.seen_variant_copy_member_abis[
-            state.store_target_fallback_variant_seen_offset :
-        ]
-    )
+    state.store_target_fallback_variant_member_abis = state.seen_variant_copy_member_abis[
+        state.store_target_fallback_variant_seen_offset :
+    ]
     state.store_target_fallback_container_abis = state.seen_container_retain_abis[
         state.store_target_fallback_container_seen_offset :
     ]

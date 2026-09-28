@@ -544,3 +544,9 @@ LLJIT/provider/CLI 外部边界宽捕获、长行和 composition-root/session �
 completion matrix、JSON 文案和 gate 判定。policy/completion 精准回归 `10 passed / 11 subtests`，规范审计由 753
 降至 722 条 finding；当前只剩长行与 3 个 `typing.Any` 导入类别，PRE-011 的 broad exception、dynamic access、
 F821/suppression 三项均以 0 finding 证据收口。
+
+随后对此前暂缓的 `tools/` 与 `typeflow/` 进行 100 列机械格式批次，共调整 14 个
+compiler-gate、audit 和 TypeFlow bridge 模块，不改变 schema、callable-storage ABI、native IR 或
+TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714 条 finding；联合回归
+通过 178 项与 745 个 subtest，3 个失败均指向本批次未修改的 callable-storage iterator
+cleanup probe 清空活动 MIR block，已登记为紧随的独立修复，不将格式批次误报为全量门禁通过。

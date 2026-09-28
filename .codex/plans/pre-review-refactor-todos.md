@@ -779,3 +779,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `tools/compiler_gate_policy.py` 中 31 个超长策略字符串改为等价相邻字面量分行；不改变 blocker id、track、completion matrix、JSON 文案或 gate 判定。
 - 验证：目标 Ruff、compileall；compiler runtime gate policy/completion 精准回归 `10 passed / 11 subtests`；规范审计由 753 降至 722 条 finding。
 - 当前 coding-standard 仅剩 105 个长行模块和 3 个 `typing.Any` 导入类别；PRE-011 的 broad exception、dynamic access、F821/suppression 三项已具备 0 finding 证据并标记完成。
+
+### 2026-09-28 deferred tools/typeflow 100-column 格式批次
+
+- 对 14 个仍未符合项目 100 列格式的 compiler-gate、LLJIT audit、adhoc audit 与 TypeFlow bridge 模块执行 Ruff 机械格式化；不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 行为。
+- 验证：目标 Ruff 与 compileall 通过；联合精准回归中 `178 passed / 745 subtests`，3 个失败均由未在本批次差异内的 callable-storage iterator cleanup probe 清空活动 MIR block 引起，已作为紧随的独立修复项。
+- 全量规范快照由 722 降至 714 条 finding（3 处 `typing.Any` 导入仍保留）；未将格式化批次误报为全量规范或结构解耦完成。

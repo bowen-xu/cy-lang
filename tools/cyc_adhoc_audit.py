@@ -140,10 +140,7 @@ class AdhocAuditResult:
         grouped: dict[str, Counter[str]] = defaultdict(Counter)
         for finding in self.findings:
             grouped[finding.rule][finding.path] += 1
-        return {
-            rule: dict(sorted(counts.items()))
-            for rule, counts in sorted(grouped.items())
-        }
+        return {rule: dict(sorted(counts.items())) for rule, counts in sorted(grouped.items())}
 
 
 class _AdhocContractVisitor(ast.NodeVisitor):
@@ -221,10 +218,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
     @override
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
         """提供工具层的 visit_ExceptHandler 操作。"""
-        if (
-            self._is_semantic_exception_path()
-            and _exception_name(node.type) == "Exception"
-        ):
+        if self._is_semantic_exception_path() and _exception_name(node.type) == "Exception":
             self._record("broad_semantic_exception", node)
         self.generic_visit(node)
 
@@ -237,10 +231,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         ancestors = tuple(self._ancestors(node, limit=4))
         if any(isinstance(ancestor, ast.Compare) for ancestor in ancestors):
             rule = "repr_type_semantic_decision"
-        elif any(
-            _is_named_call(ancestor, {"abi_identity_hash", "hash"})
-            for ancestor in ancestors
-        ):
+        elif any(_is_named_call(ancestor, {"abi_identity_hash", "hash"}) for ancestor in ancestors):
             rule = "repr_type_abi_identity"
         else:
             rule = "repr_type_diagnostic_or_key"
@@ -283,9 +274,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         receiver, attribute, fallback = node.args[:3]
         if not isinstance(receiver, ast.Name) or receiver.id != "self":
             return
-        if not isinstance(attribute, ast.Constant) or not isinstance(
-            attribute.value, str
-        ):
+        if not isinstance(attribute, ast.Constant) or not isinstance(attribute.value, str):
             return
         is_lambda_fallback = isinstance(fallback, ast.Lambda)
         is_critical_default = (
@@ -293,9 +282,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
             and isinstance(fallback, ast.Constant)
             and fallback.value in {None, False}
         )
-        if not attribute.value.startswith("_") or not (
-            is_lambda_fallback or is_critical_default
-        ):
+        if not attribute.value.startswith("_") or not (is_lambda_fallback or is_critical_default):
             return
         self._record("silent_capability_fallback", node)
 
@@ -341,10 +328,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
             and node.name == "_try_rewrite_identity_base_cases"
         ):
             self._record("benchmark_shape_canonicalization", node)
-        if (
-            self._path == "cyc/codegen/eh.py"
-            and node.name == "_inject_function_personality"
-        ):
+        if self._path == "cyc/codegen/eh.py" and node.name == "_inject_function_personality":
             self._record("llvm_text_personality_fallback", node)
 
     def _record(self, rule: str, node: ast.AST) -> None:
@@ -370,8 +354,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     def _is_semantic_exception_path(self) -> bool:
         return any(
-            self._path == root or self._path.startswith(root)
-            for root in _SEMANTIC_EXCEPTION_ROOTS
+            self._path == root or self._path.startswith(root) for root in _SEMANTIC_EXCEPTION_ROOTS
         )
 
 
@@ -486,11 +469,7 @@ def _is_name_call(node: ast.Call, name: str) -> bool:
 
 
 def _is_named_call(node: ast.AST, names: set[str]) -> bool:
-    return (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id in names
-    )
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in names
 
 
 def _exception_name(node: ast.expr | None) -> str | None:

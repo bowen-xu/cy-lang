@@ -291,9 +291,9 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                                 source_lines=source_lines,
                             )
                         )
-                    elif (
-                        module == "llvmlite" and alias.name == "ir"
-                    ) or _is_llvmlite_ir_module(imported):
+                    elif (module == "llvmlite" and alias.name == "ir") or _is_llvmlite_ir_module(
+                        imported
+                    ):
                         hits.append(
                             _hit(
                                 path=rel,
@@ -331,7 +331,5 @@ def scan_cy_lljit_backend_migration(root: Path) -> tuple[BackendMigrationHit, ..
                         )
                     )
     return tuple(
-        sorted(
-            hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.kind, hit.symbol)
-        )
+        sorted(hits, key=lambda hit: (hit.path, hit.line, hit.column, hit.kind, hit.symbol))
     )

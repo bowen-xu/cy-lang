@@ -254,12 +254,10 @@ REMAINING_MAINLINE_TRACKS = (
     {
         "track": "exception_payload_ownership",
         "goal": (
-            "complete user exception payload lifetime, record-view aliasing, and "
-            "ref-escape rules"
+            "complete user exception payload lifetime, record-view aliasing, and ref-escape rules"
         ),
         "next_slice_shape": (
-            "open one payload access pattern with executable tests and a negative "
-            "escape test"
+            "open one payload access pattern with executable tests and a negative escape test"
         ),
         "avoid": "turning ambiguous payload aliases into implicit legacy-state fallbacks",
     },
@@ -270,8 +268,7 @@ REMAINING_MAINLINE_TRACKS = (
             "current statically proven helper slice"
         ),
         "next_slice_shape": (
-            "only widen a destructor boundary when ownership and cleanup ordering "
-            "are explicit"
+            "only widen a destructor boundary when ownership and cleanup ordering are explicit"
         ),
         "avoid": (
             "treating arbitrary dynamic calls from __del__ as supported before the "
@@ -285,8 +282,7 @@ REMAINING_MAINLINE_TRACKS = (
             "without hidden exception state"
         ),
         "next_slice_shape": (
-            "add one lifecycle ownership matrix case and lock both normal and "
-            "unwind cleanup IR"
+            "add one lifecycle ownership matrix case and lock both normal and unwind cleanup IR"
         ),
         "avoid": "using externalized dependency handling as a back door for broad fallback logic",
     },
