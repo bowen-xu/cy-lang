@@ -28,6 +28,19 @@ __all__: list[str] = [
 SCHEMA_VERSION = 1
 
 
+def _optional_attribute(node: Any, name: str, default: Any = None) -> Any:
+    """读取 profile snapshot 外部节点的可选字段。
+
+    HIR/MIR snapshot 同时服务于多个语义阶段；字段集合可能随阶段或兼容
+    版本变化。动态读取集中在此序列化边界，避免把兼容探测散落到快照逻辑。
+    """
+
+    try:
+        return getattr(node, name)
+    except AttributeError:
+        return default
+
+
 class _SnapshotArtifactWriter(Protocol):
     """描述 LLVM snapshot 写入 artifact 时依赖的最小边界。"""
 
@@ -85,14 +98,14 @@ def _base_snapshot(
 
 def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
     module = {
-        "name": getattr(hir_module, "name", None),
-        "path": getattr(hir_module, "source_path", None),
-        "is_entry": getattr(hir_module, "include_entry_declarations", None),
+        "name": _optional_attribute(hir_module, "name", None),
+        "path": _optional_attribute(hir_module, "source_path", None),
+        "is_entry": _optional_attribute(hir_module, "include_entry_declarations", None),
     }
     data = _base_snapshot(kind="hir", stage=name, module=module)
-    declarations = list(getattr(hir_module, "declarations", []) or [])
-    body = list(getattr(hir_module, "body", []) or [])
-    imports = list(getattr(hir_module, "imports", []) or [])
+    declarations = list(_optional_attribute(hir_module, "declarations", []) or [])
+    body = list(_optional_attribute(hir_module, "body", []) or [])
+    imports = list(_optional_attribute(hir_module, "imports", []) or [])
     nodes = []
     edges = []
     by_kind: dict[str, list[str]] = {}
@@ -109,7 +122,7 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
                 {"from": node["parent_id"], "to": node["id"], "kind": "contains"}
             )
 
-    if getattr(hir_module, "scope", None) is not None:
+    if _optional_attribute(hir_module, "scope", None) is not None:
         scope_node, scope_edges = _hir_scope_summary(hir_module, hir_module.scope)
         nodes.append(scope_node)
         edges.extend(scope_edges)
@@ -119,10 +132,16 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
         "body_count": len(body),
         "import_count": len(imports),
         "scope_symbol_count": len(
-            getattr(getattr(hir_module, "scope", None), "symbols", {}) or {}
+            _optional_attribute(
+                _optional_attribute(hir_module, "scope", None), "symbols", {}
+            )
+            or {}
         ),
         "scope_overload_count": len(
-            getattr(getattr(hir_module, "scope", None), "overloads", {}) or {}
+            _optional_attribute(
+                _optional_attribute(hir_module, "scope", None), "overloads", {}
+            )
+            or {}
         ),
     }
     data["nodes"] = nodes
@@ -134,15 +153,15 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
 
 
 def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
-    module_name = getattr(hir_module, "name", "module")
+    module_name = _optional_attribute(hir_module, "name", "module")
     provenance = decl.provenance
     origin = provenance.origin_module_name or module_name
     module_order = (
         provenance.module_order if provenance.module_order is not None else index
     )
     name = (
-        getattr(decl, "source_name", None)
-        or getattr(decl, "name", None)
+        _optional_attribute(decl, "source_name", None)
+        or _optional_attribute(decl, "name", None)
         or f"decl_{index}"
     )
     kind = _hir_decl_kind(decl)
@@ -150,15 +169,17 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
         "id": f"hir:{module_name}:decl:{origin}:{name}:{module_order}",
         "kind": kind,
         "name": name,
-        "internal_name": getattr(decl, "name", None),
+        "internal_name": _optional_attribute(decl, "name", None),
         "origin_module": origin,
         "module_order": module_order,
         "type": _type_text(
-            getattr(decl, "resolved_type", None)
-            or getattr(decl, "type_annotation", None)
+            _optional_attribute(decl, "resolved_type", None)
+            or _optional_attribute(decl, "type_annotation", None)
         ),
-        "decorators": _simple_names(getattr(decl, "decorators", []) or []),
-        "generic_params": _json_safe(getattr(decl, "generic_params", []) or []),
+        "decorators": _simple_names(_optional_attribute(decl, "decorators", []) or []),
+        "generic_params": _json_safe(
+            _optional_attribute(decl, "generic_params", []) or []
+        ),
     }
     try:
         params = decl.params
@@ -167,16 +188,16 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
     if params is not None:
         node["params"] = [
             {
-                "name": getattr(param, "name", None),
+                "name": _optional_attribute(param, "name", None),
                 "type": _type_text(
-                    getattr(param, "resolved_type", None)
-                    or getattr(param, "type_annotation", None)
+                    _optional_attribute(param, "resolved_type", None)
+                    or _optional_attribute(param, "type_annotation", None)
                 ),
             }
             for param in params or []
         ]
-        node["return_type"] = _type_text(getattr(decl, "return_type", None))
-        node["is_overload"] = bool(getattr(decl, "is_overload", False))
+        node["return_type"] = _type_text(_optional_attribute(decl, "return_type", None))
+        node["is_overload"] = bool(_optional_attribute(decl, "is_overload", False))
     try:
         members = decl.members
     except AttributeError:
@@ -184,16 +205,17 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
     if members is not None:
         node["member_count"] = len(members or [])
         node["fields"] = [
-            getattr(member, "name", None)
+            _optional_attribute(member, "name", None)
             for member in members or []
             if _hir_decl_kind(member) == "var"
         ]
         node["methods"] = [
-            getattr(member, "source_name", None) or getattr(member, "name", None)
+            _optional_attribute(member, "source_name", None)
+            or _optional_attribute(member, "name", None)
             for member in members or []
             if _hir_decl_kind(member) == "function"
         ]
-    import_metadata = getattr(decl, "import_metadata", None)
+    import_metadata = _optional_attribute(decl, "import_metadata", None)
     if import_metadata is not None:
         node["resolved_imports"] = _simple_names(import_metadata.resolved_imports)
     return node
@@ -202,10 +224,10 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
 def _hir_scope_summary(
     hir_module: Any, scope: Any
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
-    module_name = getattr(hir_module, "name", "module")
+    module_name = _optional_attribute(hir_module, "name", "module")
     scope_id = f"hir:{module_name}:scope:module"
-    symbols = getattr(scope, "symbols", {}) or {}
-    overloads = getattr(scope, "overloads", {}) or {}
+    symbols = _optional_attribute(scope, "symbols", {}) or {}
+    overloads = _optional_attribute(scope, "overloads", {}) or {}
     node = {
         "id": scope_id,
         "kind": "scope",
@@ -218,7 +240,7 @@ def _hir_scope_summary(
             )
         },
         "overload_kinds": {
-            str(name): getattr(candidates, "kind", None)
+            str(name): _optional_attribute(candidates, "kind", None)
             for name, candidates in sorted(
                 overloads.items(), key=lambda item: str(item[0])
             )
@@ -226,9 +248,9 @@ def _hir_scope_summary(
     }
     edges = []
     for name, target in symbols.items():
-        target_name = getattr(target, "source_name", None) or getattr(
-            target, "name", None
-        )
+        target_name = _optional_attribute(
+            target, "source_name", None
+        ) or _optional_attribute(target, "name", None)
         if target_name:
             edges.append(
                 {
@@ -242,7 +264,7 @@ def _hir_scope_summary(
 
 
 def _overload_count(value: Any) -> int:
-    funcs = getattr(value, "funcs", None)
+    funcs = _optional_attribute(value, "funcs", None)
     if funcs is not None:
         return len(funcs)
     try:
@@ -252,45 +274,49 @@ def _overload_count(value: Any) -> int:
 
 
 def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
-    module = {"name": getattr(mir_module, "name", None)}
+    module = {"name": _optional_attribute(mir_module, "name", None)}
     data = _base_snapshot(kind="mir", stage=name, module=module)
     nodes = []
     edges = []
-    functions = list(getattr(mir_module, "functions", []) or [])
-    global_vars = list(getattr(mir_module, "global_vars", []) or [])
+    functions = list(_optional_attribute(mir_module, "functions", []) or [])
+    global_vars = list(_optional_attribute(mir_module, "global_vars", []) or [])
     instruction_count = 0
     block_count = 0
     eh_region_count = 0
     for func in functions:
         func_id = f"mir:{mir_module.name}:func:{func.name}"
-        blocks = getattr(func, "blocks", {}) or {}
-        exception_mode = getattr(func, "exception_lowering_mode", None)
-        uses_legacy_exception_state = getattr(
+        blocks = _optional_attribute(func, "blocks", {}) or {}
+        exception_mode = _optional_attribute(func, "exception_lowering_mode", None)
+        uses_legacy_exception_state = _optional_attribute(
             exception_mode, "name", None
         ) == "LEGACY_STATE" and any(
-            getattr(param, "name", None) == "%__cy_legacy_exc_state"
-            for param in getattr(func, "params", []) or []
+            _optional_attribute(param, "name", None) == "%__cy_legacy_exc_state"
+            for param in _optional_attribute(func, "params", []) or []
         )
         nodes.append(
             {
                 "id": func_id,
                 "kind": "function",
-                "name": getattr(func, "name", None),
-                "param_count": len(getattr(func, "params", []) or []),
-                "return_type": _type_text(getattr(func, "return_type", None)),
+                "name": _optional_attribute(func, "name", None),
+                "param_count": len(_optional_attribute(func, "params", []) or []),
+                "return_type": _type_text(
+                    _optional_attribute(func, "return_type", None)
+                ),
                 "uses_explicit_exception_state_abi": uses_legacy_exception_state,
                 "exception_lowering_mode": _type_text(exception_mode),
-                "personality": getattr(func, "personality", None),
+                "personality": _optional_attribute(func, "personality", None),
                 "block_count": len(blocks),
-                "eh_region_count": len(getattr(func, "eh_regions", []) or []),
+                "eh_region_count": len(
+                    _optional_attribute(func, "eh_regions", []) or []
+                ),
             }
         )
-        eh_region_count += len(getattr(func, "eh_regions", []) or [])
+        eh_region_count += len(_optional_attribute(func, "eh_regions", []) or [])
         for block_label, block in blocks.items():
             block_count += 1
             block_id = f"{func_id}:block:{block_label}"
-            instructions = list(getattr(block, "instructions", []) or [])
-            terminator = getattr(block, "terminator", None)
+            instructions = list(_optional_attribute(block, "instructions", []) or [])
+            terminator = _optional_attribute(block, "terminator", None)
             instruction_count += len(instructions) + (
                 1 if terminator is not None else 0
             )
@@ -299,14 +325,16 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
                     "id": block_id,
                     "kind": "basic_block",
                     "name": block_label,
-                    "function": getattr(func, "name", None),
+                    "function": _optional_attribute(func, "name", None),
                     "instruction_count": len(instructions),
                     "terminator": _mir_instr_summary(terminator),
-                    "predecessors": list(getattr(block, "predecessors", []) or []),
+                    "predecessors": list(
+                        _optional_attribute(block, "predecessors", []) or []
+                    ),
                 }
             )
             edges.append({"from": func_id, "to": block_id, "kind": "contains"})
-            for pred in getattr(block, "predecessors", []) or []:
+            for pred in _optional_attribute(block, "predecessors", []) or []:
                 edges.append(
                     {"from": f"{func_id}:block:{pred}", "to": block_id, "kind": "cfg"}
                 )
@@ -346,14 +374,14 @@ def _mir_instr_summary(instr: Any) -> dict[str, Any] | None:
     if instr is None:
         return None
     return {
-        "opcode": getattr(
-            getattr(instr, "opcode", None),
+        "opcode": _optional_attribute(
+            _optional_attribute(instr, "opcode", None),
             "name",
-            _type_text(getattr(instr, "opcode", None)),
+            _type_text(_optional_attribute(instr, "opcode", None)),
         ),
-        "dest": _mir_var_name(getattr(instr, "dest", None)),
-        "lhs": _mir_operand_summary(getattr(instr, "lhs", None)),
-        "rhs": _mir_operand_summary(getattr(instr, "rhs", None)),
+        "dest": _mir_var_name(_optional_attribute(instr, "dest", None)),
+        "lhs": _mir_operand_summary(_optional_attribute(instr, "lhs", None)),
+        "rhs": _mir_operand_summary(_optional_attribute(instr, "rhs", None)),
     }
 
 
@@ -407,7 +435,9 @@ def _hir_decl_kind(obj: Any) -> str:
 def _simple_names(values: list[Any]) -> list[str]:
     result = []
     for value in values:
-        name = getattr(value, "source_name", None) or getattr(value, "name", None)
+        name = _optional_attribute(value, "source_name", None) or _optional_attribute(
+            value, "name", None
+        )
         if name is None:
             name = _type_text(value)
         result.append(name)
@@ -433,16 +463,16 @@ def _type_text(value: Any) -> str | None:
 def _mir_var_name(value: Any) -> str | None:
     if value is None:
         return None
-    return getattr(value, "name", None) or _type_text(value)
+    return _optional_attribute(value, "name", None) or _type_text(value)
 
 
 def _mir_operand_summary(value: Any) -> dict[str, Any] | None:
     if value is None:
         return None
     return {
-        "kind": getattr(value, "kind", None),
-        "value": _json_safe(getattr(value, "value", None), max_depth=2),
-        "type": _type_text(getattr(value, "type", None)),
+        "kind": _optional_attribute(value, "kind", None),
+        "value": _json_safe(_optional_attribute(value, "value", None), max_depth=2),
+        "type": _type_text(_optional_attribute(value, "type", None)),
     }
 
 
@@ -481,7 +511,7 @@ def _json_safe(value: Any, *, max_depth: int = 4, _seen: set[int] | None = None)
             for field in dataclasses.fields(value):
                 if field.name.startswith("_"):
                     continue
-                item = getattr(value, field.name, None)
+                item = _optional_attribute(value, field.name, None)
                 if callable(item):
                     continue
                 result[field.name] = _json_safe(

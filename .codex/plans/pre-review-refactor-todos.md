@@ -683,3 +683,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将高亮模块对 ANTLR `symbol`、`getSymbol`、`children` 与 `type_name` 的可选访问改为显式 `AttributeError` 分支，保留 parser stub 缺字段时的兼容行为。
 - 验证：compileall、Ruff、`test_highlight.py`（1 passed）通过；BasedPyright 仍仅剩该模块既有 parser-stub 属性错误，未新增错误。
 - 全量规范快照由 909 降至 903 条，动态 getattr 由 56 降至 50；profile snapshot 与剩余 gate payload 动态边界继续登记为专项项。
+
+### 2026-09-28 profile snapshot compatibility boundary 批次
+
+- 在 `cyc.profile_snapshots` 建立 `_optional_attribute()` 单一兼容边界，将 HIR/MIR snapshot 的可选字段读取集中处理；callable-storage gate 的 `RecordingCodeGen` 改用明确 `MirVar` 类型与字段访问。
+- 验证：compileall、目标 Ruff、结构 gate `2 passed / 46 subtests`、callable-storage ABI `202 passed / 3 subtests`。
+- 全量规范快照由 903 降至 832 条，动态 `getattr` 已清零。剩余 112 条长行、15 处宽异常、6 处工具 ignore、3 处 `typing.Any`，以及 composition-root 解耦和最终全量门禁继续保留在待办。

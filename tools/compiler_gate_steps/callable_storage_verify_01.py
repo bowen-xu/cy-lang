@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.mir.ir import MirVar
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
@@ -258,17 +259,17 @@ def run(state: object) -> object:
     class RecordingCodeGen(state.LLVMCodeGen):
         """记录 codegen 传递的 callable storage ABI 元数据。"""
 
-        def _bind_mir_var(self, var: object, value: object) -> object:
-            if getattr(var, "name", None) == "%vref_dynamic_return_result":
-                storage_abi = getattr(var, "callable_storage_abi", None)
+        def _bind_mir_var(self, var: MirVar, value: object) -> object:
+            if var.name == "%vref_dynamic_return_result":
+                storage_abi = var.callable_storage_abi
                 state.seen_vref_dynamic_return_bindings.append(
                     (
                         storage_abi.describe() if storage_abi is not None else None,
                         str(value.type),
                     )
                 )
-            if getattr(var, "name", None) == "%type_object_ctor_recursive_result":
-                storage_abi = getattr(var, "callable_storage_abi", None)
+            if var.name == "%type_object_ctor_recursive_result":
+                storage_abi = var.callable_storage_abi
                 state.seen_type_object_constructor_result_bindings.append(
                     (
                         storage_abi.describe() if storage_abi is not None else None,

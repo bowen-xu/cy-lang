@@ -483,3 +483,7 @@ profile snapshot、ANTLR/highlight parser 兼容和少量 gate payload，仍未�
 随后完成 highlight parser capability boundary：对 ANTLR 节点的可选字段访问改用显式 `AttributeError` 分支，保留
 缺字段 fallback。highlight 精准测试通过，全量规范审计降至 903 条，动态 getattr 降至 50；profile snapshot 与剩余
 gate payload 动态边界仍列为未完成项。
+
+随后完成 profile snapshot compatibility boundary：HIR/MIR 快照的可选字段读取集中到 `_optional_attribute()`，并清理
+callable-storage gate 中最后的动态 MIR var 读取。相关结构与 ABI 回归通过，全量规范审计降至 832 条，动态 `getattr`
+清零；剩余问题已收敛为长行、宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终门禁。
