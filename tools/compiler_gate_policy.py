@@ -201,13 +201,21 @@ UNPROVEN_FULL_GOAL_REQUIREMENTS = (
     "full zero-cost exception coverage for every currently unsupported language boundary",
     "complete user exception payload ownership, ref-escape, and cleanup semantics",
     "complete destructor exception propagation beyond the current direct-helper slice",
-    "full recursive callable/vref/container storage ABI consumption across lvalue, subscript, copy, cleanup, and codegen",
-    "complete externalized dependency and module lifecycle ownership cleanup matrix outside the audited sample set",
+    (
+        "full recursive callable/vref/container storage ABI consumption across "
+        "lvalue, subscript, copy, cleanup, and codegen"
+    ),
+    (
+        "complete externalized dependency and module lifecycle ownership cleanup "
+        "matrix outside the audited sample set"
+    ),
 )
 MAINLINE_COMPLETION_STATEMENT = (
-    "Audited compiler/runtime mainline is clean for the tracked corpus: ordinary functions, direct calls, "
-    "basic raise/try/except/finally slices, Fibonacci hot path, and registry-derived inline primitives are guarded. "
-    "Remaining work is long-tail language-boundary migration and semantic completion, not the old hidden-state "
+    "Audited compiler/runtime mainline is clean for the tracked corpus: ordinary "
+    "functions, direct calls, basic raise/try/except/finally slices, Fibonacci hot "
+    "path, and registry-derived inline primitives are guarded. Remaining work is "
+    "long-tail language-boundary migration and semantic completion, not the old "
+    "hidden-state "
     "ABI as a default hot-path fallback."
 )
 REMAINING_WORK_BANDS = (
@@ -223,7 +231,10 @@ REMAINING_WORK_BANDS = (
     },
     {
         "band": "L",
-        "scope": "full semantic model changes such as payload ownership transfer, destructor unwinding, or broad recursive storage migration",
+        "scope": (
+            "full semantic model changes such as payload ownership transfer, "
+            "destructor unwinding, or broad recursive storage migration"
+        ),
         "estimate": "1-2+ weeks per subsystem",
     },
 )
@@ -231,25 +242,52 @@ REMAINING_MAINLINE_TRACKS = (
     {
         "track": "dynamic_dispatch_storage_abi",
         "goal": "make callable/vref/container storage use recursive clean metadata end to end",
-        "next_slice_shape": "pick one storage projection or cleanup boundary, prove clean IR, then add it to the callable_storage_abi gate",
-        "avoid": "adding another fixed-depth metadata field unless recursive metadata cannot represent the case yet",
+        "next_slice_shape": (
+            "pick one storage projection or cleanup boundary, prove clean IR, then "
+            "add it to the callable_storage_abi gate"
+        ),
+        "avoid": (
+            "adding another fixed-depth metadata field unless recursive metadata "
+            "cannot represent the case yet"
+        ),
     },
     {
         "track": "exception_payload_ownership",
-        "goal": "complete user exception payload lifetime, record-view aliasing, and ref-escape rules",
-        "next_slice_shape": "open one payload access pattern with executable tests and a negative escape test",
+        "goal": (
+            "complete user exception payload lifetime, record-view aliasing, and "
+            "ref-escape rules"
+        ),
+        "next_slice_shape": (
+            "open one payload access pattern with executable tests and a negative "
+            "escape test"
+        ),
         "avoid": "turning ambiguous payload aliases into implicit legacy-state fallbacks",
     },
     {
         "track": "destructor_unwind_policy",
-        "goal": "define and implement destructor exception propagation beyond the current statically proven helper slice",
-        "next_slice_shape": "only widen a destructor boundary when ownership and cleanup ordering are explicit",
-        "avoid": "treating arbitrary dynamic calls from __del__ as supported before the unwind policy is settled",
+        "goal": (
+            "define and implement destructor exception propagation beyond the "
+            "current statically proven helper slice"
+        ),
+        "next_slice_shape": (
+            "only widen a destructor boundary when ownership and cleanup ordering "
+            "are explicit"
+        ),
+        "avoid": (
+            "treating arbitrary dynamic calls from __del__ as supported before the "
+            "unwind policy is settled"
+        ),
     },
     {
         "track": "external_lifecycle_cleanup",
-        "goal": "prove imported module, module-global, and dependency cleanup matrices without hidden exception state",
-        "next_slice_shape": "add one lifecycle ownership matrix case and lock both normal and unwind cleanup IR",
+        "goal": (
+            "prove imported module, module-global, and dependency cleanup matrices "
+            "without hidden exception state"
+        ),
+        "next_slice_shape": (
+            "add one lifecycle ownership matrix case and lock both normal and "
+            "unwind cleanup IR"
+        ),
         "avoid": "using externalized dependency handling as a back door for broad fallback logic",
     },
 )
@@ -257,49 +295,97 @@ REMAINING_TRACK_COMPLETION_BLOCKERS = {
     "dynamic_dispatch_storage_abi": (
         {
             "id": "recursive_storage_full_coverage_matrix",
-            "description": "replace representative recursive storage samples with an explicit lvalue/subscript/copy/cleanup/codegen coverage matrix",
-            "close_when": "the matrix enumerates final recursive storage requirements and every required cell is proved by gate evidence",
+            "description": (
+                "replace representative recursive storage samples with an explicit "
+                "lvalue/subscript/copy/cleanup/codegen coverage matrix"
+            ),
+            "close_when": (
+                "the matrix enumerates final recursive storage requirements and "
+                "every required cell is proved by gate evidence"
+            ),
         },
         {
             "id": "legacy_storage_diagnostic_boundaries",
-            "description": "prove unsupported legacy callable/vref storage boundaries are diagnostics, not hidden-state fallback paths",
-            "close_when": "legacy callable/vref storage boundaries are covered by diagnostics or migration tests and cannot generate hidden-state ABI",
+            "description": (
+                "prove unsupported legacy callable/vref storage boundaries are "
+                "diagnostics, not hidden-state fallback paths"
+            ),
+            "close_when": (
+                "legacy callable/vref storage boundaries are covered by diagnostics "
+                "or migration tests and cannot generate hidden-state ABI"
+            ),
         },
     ),
     "exception_payload_ownership": (
         {
             "id": "borrowed_payload_ref_ownership_model",
-            "description": "define the final borrowed payload ref ownership model, including allowed read-only use and rejected escapes",
-            "close_when": "allowed payload reads and rejected escapes are specified, tested, and represented in the payload matrix",
+            "description": (
+                "define the final borrowed payload ref ownership model, including "
+                "allowed read-only use and rejected escapes"
+            ),
+            "close_when": (
+                "allowed payload reads and rejected escapes are specified, tested, "
+                "and represented in the payload matrix"
+            ),
         },
         {
             "id": "payload_cleanup_alias_lifetime",
-            "description": "prove payload cleanup and alias lifetime rules for every supported catch binding shape",
-            "close_when": "cleanup and alias lifetime behavior is verified for supported catch bindings and ambiguous escapes remain diagnostic boundaries",
+            "description": (
+                "prove payload cleanup and alias lifetime rules for every supported "
+                "catch binding shape"
+            ),
+            "close_when": (
+                "cleanup and alias lifetime behavior is verified for supported catch "
+                "bindings and ambiguous escapes remain diagnostic boundaries"
+            ),
         },
     ),
     "destructor_unwind_policy": (
         {
             "id": "complete_destructor_exception_policy",
-            "description": "define the complete destructor exception propagation policy, including nested cleanup and terminate boundaries",
-            "close_when": "destructor propagation, nested cleanup, active-unwind double-exception, and terminate boundaries are specified and tested",
+            "description": (
+                "define the complete destructor exception propagation policy, "
+                "including nested cleanup and terminate boundaries"
+            ),
+            "close_when": (
+                "destructor propagation, nested cleanup, active-unwind "
+                "double-exception, and terminate boundaries are specified and tested"
+            ),
         },
         {
             "id": "destructor_dynamic_and_alias_boundaries",
-            "description": "separate supported static helper propagation from dynamic calls and ownership-ambiguous receiver aliases",
-            "close_when": "dynamic calls and ownership-ambiguous aliases are either supported with cleanup ordering evidence or rejected by diagnostics",
+            "description": (
+                "separate supported static helper propagation from dynamic calls and "
+                "ownership-ambiguous receiver aliases"
+            ),
+            "close_when": (
+                "dynamic calls and ownership-ambiguous aliases are either supported "
+                "with cleanup ordering evidence or rejected by diagnostics"
+            ),
         },
     ),
     "external_lifecycle_cleanup": (
         {
             "id": "external_lifecycle_full_ownership_matrix",
-            "description": "turn imported dependency/module-global cleanup samples into an explicit lifecycle ownership matrix",
-            "close_when": "the matrix enumerates final external lifecycle ownership requirements and every required cell is proved by gate evidence",
+            "description": (
+                "turn imported dependency/module-global cleanup samples into an "
+                "explicit lifecycle ownership matrix"
+            ),
+            "close_when": (
+                "the matrix enumerates final external lifecycle ownership "
+                "requirements and every required cell is proved by gate evidence"
+            ),
         },
         {
             "id": "external_lifecycle_no_hidden_state_entries",
-            "description": "prove normal, rollback, scope-exit, by-value parameter, and unwind cleanup entries without hidden state",
-            "close_when": "all external lifecycle entry classes are verified to use clean signatures, cleanup IR, and no hidden-state fallback",
+            "description": (
+                "prove normal, rollback, scope-exit, by-value parameter, and unwind "
+                "cleanup entries without hidden state"
+            ),
+            "close_when": (
+                "all external lifecycle entry classes are verified to use clean "
+                "signatures, cleanup IR, and no hidden-state fallback"
+            ),
         },
     ),
 }

@@ -443,6 +443,8 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-010 try-body effect 增量 | 将 try body effect 汇总、静态 thrown type 收集和 callable proof 推进抽为 `_try_body_thrown_names`，补齐 host contract | 保留 nested-statement 检查顺序、payload narrowing、cleanup 与 zero-cost EH 行为 | Ruff、compileall、BasedPyright 0 errors；MIR EH 143 passed；exception integration 282 passed / 35 subtests | 增量完成；nested-statement shape 扫描仍待处理 |
 | 2026-09-28 | PRE-011 typeflow/tools exception boundary | 将 TypeFlow module rollback、bridge/report worker 与 exception ABI audit CLI 的宽捕获改为显式异常集合；保留 fail-closed 与 strict/keep-going 语义 | 不改变 TypeFlow 结果合并、批量审计摘要、语法/编译错误归档或异常 ABI 判定 | Ruff、compileall；TypeFlow 2168 passed / 383 subtests；exception ABI residual 47 passed；coding-standard 779 → 771 findings | 批次完成；LLJIT/provider 外部边界的 9 条 broad catch 仍待专项复核 |
 | 2026-09-28 | PRE-011 profiler exception-state | 将 `CompilerProfiler.stage()` 的错误记录改为 `finally + sys.exc_info()`，不再依赖宽泛异常捕获 | 保留异常自然传播、阶段错误摘要、耗时计算和嵌套 stage 栈清理 | Ruff、compileall；exception/interface ABI 51 passed；coding-standard 771 → 770 findings | 批次完成；backend 外部边界随后在 LLJIT/provider 批次收口 |
+| 2026-09-28 | PRE-011 LLJIT/provider exception boundary | 将 build/JIT/support/artifact/highlight 外部边界改为显式异常集合，loader 延迟解析 LLJIT 错误基类 | 保留 capability fail-closed、uncaught Cy exception、active-unwind、link/object emission 和 parser fallback；不改 `lljit/` | Ruff、compileall；build/JIT + LLJIT integration 82 passed / 40 subtests；broad catch/ignore 0 | PRE-011 宽异常边界完成 |
+| 2026-09-28 | PRE-002 compiler-gate policy line contract | 将 31 个超长策略常量改为等价相邻字面量分行 | 不改变 blocker/track/completion matrix、JSON 文案或 gate 判定 | Ruff、compileall；gate policy/completion 10 passed / 11 subtests；coding-standard 753 → 722 findings | 批次完成；剩余 105 个长行模块和 3 个 Any import |
 
 ## 8. 例子程序规划与索引
 

@@ -539,3 +539,8 @@ LLJIT/provider/CLI 外部边界宽捕获、长行和 composition-root/session �
 `lljit_backend_error_types()` 在 loader 边界延迟解析 workspace LLJIT 错误基类，避免异常类型身份漂移。LLJIT backend
 集成及 build/JIT 单测 `82 passed / 40 subtests`；规范审计 753 条，broad exception/broad tool ignore 均已清零，
 剩余长行、`typing.Any` 和 composition-root/session 解耦仍登记为未完成。
+
+随后完成 compiler-gate policy 长行批次：31 个超长策略字符串已改为等价相邻字面量分行，保持 blocker、track、
+completion matrix、JSON 文案和 gate 判定。policy/completion 精准回归 `10 passed / 11 subtests`，规范审计由 753
+降至 722 条 finding；当前只剩长行与 3 个 `typing.Any` 导入类别，PRE-011 的 broad exception、dynamic access、
+F821/suppression 三项均以 0 finding 证据收口。

@@ -371,9 +371,9 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 ### PRE-011：清理宽异常捕获和动态访问边界
 
-- [ ] `tools/` 的宽异常按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；工具/TypeFlow、profiler 和 LLJIT/provider 外部边界已收窄，当前 broad exception 与 broad tool ignore 均为 0。
-- [ ] `typeflow/` 的 B009 等动态访问改为显式字段、映射或协议；当前 TypeFlow 动态 setattr 已清零，剩余动态访问集中在 compiler facade、profile/ANTLR/highlight 和 gate 兼容边界。
-- [ ] F821 不得通过声明伪全局或 suppression 处理；动态 gate fragments 应改为显式输入对象。
+- [x] `tools/` 的宽异常已按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文；当前 broad exception 与 broad tool ignore 均为 0。
+- [x] `typeflow/` 的 B009 等动态访问已改为显式字段、映射或协议；当前 dynamic getattr/hasattr/setattr 均为 0。
+- [x] F821 未通过声明伪全局或 suppression 处理；动态 gate fragments 已改为显式输入对象，当前 Ruff/F821 与 coding-standard 对应类别均为 0。
 
 验收：相关 Ruff 类别为 0；异常边界测试覆盖错误传播和 fail-closed 行为。
 
@@ -773,3 +773,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 build backend、JIT capability/EH probe、support link/execute、artifact emission 和 highlight CLI 的宽捕获改为显式异常集合；LLJIT 错误基类通过 `lljit_backend_error_types()` 延迟解析，避免 workspace/submodule 与已安装包的异常类型身份不一致。
 - 保留缺失 main、uncaught Cy exception、destructor active-unwind、native link/object emission 和 parser fallback 的结构化错误行为；未修改 `lljit/` 子模块。
 - 验证：目标 Ruff、compileall；build/JIT 单测与 LLJIT backend integration `82 passed / 40 subtests`；规范审计 753 条 finding，broad exception/broad tool ignore 均为 0。
+
+### 2026-09-28 compiler-gate policy 长行批次
+
+- 将 `tools/compiler_gate_policy.py` 中 31 个超长策略字符串改为等价相邻字面量分行；不改变 blocker id、track、completion matrix、JSON 文案或 gate 判定。
+- 验证：目标 Ruff、compileall；compiler runtime gate policy/completion 精准回归 `10 passed / 11 subtests`；规范审计由 753 降至 722 条 finding。
+- 当前 coding-standard 仅剩 105 个长行模块和 3 个 `typing.Any` 导入类别；PRE-011 的 broad exception、dynamic access、F821/suppression 三项已具备 0 finding 证据并标记完成。
