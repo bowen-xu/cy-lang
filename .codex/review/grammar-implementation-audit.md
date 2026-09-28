@@ -479,3 +479,7 @@ ABI 回归通过，全量规范审计降至 927 条；动态兼容访问、宽�
 随后完成 callable-storage dynamic access 收口：gate 对已建模 MIR storage metadata 改用明确字段访问，legacy LLVM cleanup
 改用显式 `AttributeError` capability 分支。相关结构与 ABI 回归通过，全量规范审计降至 909 条；剩余动态访问集中在
 profile snapshot、ANTLR/highlight parser 兼容和少量 gate payload，仍未将 PRE-011 整体标记为完成。
+
+随后完成 highlight parser capability boundary：对 ANTLR 节点的可选字段访问改用显式 `AttributeError` 分支，保留
+缺字段 fallback。highlight 精准测试通过，全量规范审计降至 903 条，动态 getattr 降至 50；profile snapshot 与剩余
+gate payload 动态边界仍列为未完成项。

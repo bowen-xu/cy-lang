@@ -677,3 +677,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 callable-storage gate 中对已建模 MIR storage metadata 的动态 `getattr` 改为明确字段访问，并把 legacy LLVM cleanup 的可选 `closed` capability 改为窄 `AttributeError` 分支。
 - 验证：目标 compileall、Ruff、结构 gate `2 passed / 46 subtests`、callable-storage ABI `202 passed / 3 subtests`。
 - 全量规范快照由 927 降至 909 条 finding；动态 getattr 由 65 降至 56。剩余动态访问主要集中在 profile snapshot、ANTLR/highlight parser 兼容边界和少量 gate payload，继续登记为专项项。
+
+### 2026-09-28 highlight parser capability boundary 批次
+
+- 将高亮模块对 ANTLR `symbol`、`getSymbol`、`children` 与 `type_name` 的可选访问改为显式 `AttributeError` 分支，保留 parser stub 缺字段时的兼容行为。
+- 验证：compileall、Ruff、`test_highlight.py`（1 passed）通过；BasedPyright 仍仅剩该模块既有 parser-stub 属性错误，未新增错误。
+- 全量规范快照由 909 降至 903 条，动态 getattr 由 56 降至 50；profile snapshot 与剩余 gate payload 动态边界继续登记为专项项。

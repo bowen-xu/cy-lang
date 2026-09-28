@@ -6,7 +6,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from antlr4 import CommonTokenStream, InputStream, ParseTreeWalker, Token
 from antlr4.error.ErrorListener import ErrorListener
@@ -98,10 +98,16 @@ class CollectingErrorListener(ErrorListener):
 def _terminal_token(node: Any) -> Token | None:
     if node is None:
         return None
-    symbol = getattr(node, "symbol", None)
+    try:
+        symbol = node.symbol
+    except AttributeError:
+        symbol = None
     if symbol is not None:
-        return symbol
-    get_symbol = getattr(node, "getSymbol", None)
+        return cast(Token, symbol)
+    try:
+        get_symbol = node.getSymbol
+    except AttributeError:
+        get_symbol = None
     if callable(get_symbol):
         return get_symbol()
     return None
@@ -113,7 +119,10 @@ def _first_terminal_token(node: Any) -> Token | None:
     token = _terminal_token(node)
     if token is not None and token.type != Token.EOF and token.text:
         return token
-    children = getattr(node, "children", None) or []
+    try:
+        children = node.children or []
+    except AttributeError:
+        children = []
     for child in children:
         found = _first_terminal_token(child)
         if found is not None:
@@ -133,7 +142,10 @@ def _first_name_token(node: Any) -> Token | None:
     token = _terminal_token(node)
     if token is not None and token.text and token.text.isidentifier():
         return token
-    children = getattr(node, "children", None) or []
+    try:
+        children = node.children or []
+    except AttributeError:
+        children = []
     for child in children:
         found = _first_name_token(child)
         if found is not None:
@@ -399,7 +411,10 @@ class SymbolUseListener(CyListener):
         if ctx is None:
             return []
         pairs: list[tuple[Token, Token | None]] = []
-        children = getattr(ctx, "children", None) or []
+        try:
+            children = ctx.children or []
+        except AttributeError:
+            children = []
         index = 0
         while index < len(children):
             token = _terminal_token(children[index])
@@ -504,7 +519,10 @@ class SymbolUseListener(CyListener):
     ) -> None:
         """标记 class match pattern 的类型名称。"""
 
-        token = getattr(ctx, "type_name", None)
+        try:
+            token = ctx.type_name
+        except AttributeError:
+            token = None
         self._add_symbol_use(token)
         self._add_builtin_use(token, {"class", "type"})
 
