@@ -491,3 +491,7 @@ callable-storage gate 中最后的动态 MIR var 读取。相关结构与 ABI �
 随后完成 core backend/CLI line contract：build backend helper、依赖 IR 正则、CLI usage 与 support artifact diagnostic
 的超长行已拆分，相关 build/JIT 回归通过；全量规范审计降至 823 条。剩余长行集中在 tools/typeflow gate 脚本，未把
 格式批次误报为整体规范完成。
+
+随后完成 exception-ABI schema contract：缺失字段错误由 `_missing_field()` 统一构造，并拆分 schema 长字符串；exception
+ABI 精准测试 `18 passed`，全量规范审计降至 800 条。剩余长行集中在其他 gate schema/steps，未改变 exception ABI 与
+zero-cost EH 判定边界。

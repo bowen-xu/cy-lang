@@ -695,3 +695,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 拆分 build backend helper、dependency IR regex、CLI usage、support artifact diagnostic 的超长行；不改变 regex、命令行示例或 linker 错误信息语义。
 - 验证：compileall、目标 Ruff；build backend/build emit/JIT 单测 `79 passed / 5 subtests`。
 - 全量规范快照由 832 降至 823 条，剩余长行主要集中在 tools/typeflow gate 脚本；宽异常、工具 ignore、少量 `Any`、composition-root 解耦和最终全量门禁仍登记为未完成。
+
+### 2026-09-28 exception-ABI schema contract 批次
+
+- 在 `tools/compiler_gate_schema/exception_abi.py` 提取统一 `_missing_field()` 错误构造，收敛重复 schema 校验文案并拆分剩余长字符串；不改变 gate 返回值或判定逻辑。
+- 验证：compileall、Ruff、`test_exception_abi.py` `18 passed`。
+- 全量规范快照由 823 降至 800 条；剩余 106 个长行模块主要位于其他 tools/typeflow gate schema，宽异常、工具 ignore、少量 `Any` 和 composition-root 解耦仍未完成。
