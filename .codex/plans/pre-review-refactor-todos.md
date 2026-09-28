@@ -780,6 +780,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 Ruff、compileall；compiler runtime gate policy/completion 精准回归 `10 passed / 11 subtests`；规范审计由 753 降至 722 条 finding。
 - 当前 coding-standard 仅剩 105 个长行模块和 3 个 `typing.Any` 导入类别；PRE-011 的 broad exception、dynamic access、F821/suppression 三项已具备 0 finding 证据并标记完成。
 
+### 2026-09-28 try/except unwind 職责闭包批次
+
+- 将 `exception_try_except_unwind_analysis.py` 原先约 313 行的单一总控拆为 try-body/catch-body 扫描、单语句判定与调用 unwind 辅助函数，统一消费现有 `TryCallableContext`。
+- 保持 raise 捕获判定、nested try 边界、clean callable 证明推进、explicit exception ABI 与 zero-cost no-unwind 调用路径；未新增 host 宽能力或更改 payload/cleanup 语义。
+- 验证：Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR EH 与 exception integration `425 passed / 35 subtests`。
+
 ### 2026-09-28 deferred tools/typeflow 100-column 格式批次
 
 - 对 14 个仍未符合项目 100 列格式的 compiler-gate、LLJIT audit、adhoc audit 与 TypeFlow bridge 模块执行 Ruff 机械格式化；不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 行为。

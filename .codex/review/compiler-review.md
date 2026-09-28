@@ -446,6 +446,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-011 LLJIT/provider exception boundary | 将 build/JIT/support/artifact/highlight 外部边界改为显式异常集合，loader 延迟解析 LLJIT 错误基类 | 保留 capability fail-closed、uncaught Cy exception、active-unwind、link/object emission 和 parser fallback；不改 `lljit/` | Ruff、compileall；build/JIT + LLJIT integration 82 passed / 40 subtests；broad catch/ignore 0 | PRE-011 宽异常边界完成 |
 | 2026-09-28 | PRE-002 compiler-gate policy line contract | 将 31 个超长策略常量改为等价相邻字面量分行 | 不改变 blocker/track/completion matrix、JSON 文案或 gate 判定 | Ruff、compileall；gate policy/completion 10 passed / 11 subtests；coding-standard 753 → 722 findings | 批次完成；剩余 105 个长行模块和 3 个 Any import |
 | 2026-09-28 | PRE-002 deferred tools/typeflow 100-column formatting | 机械格式化 14 个 compiler-gate、audit 与 TypeFlow bridge 模块 | 不改变 gate schema、callable-storage ABI、native IR 或 TypeFlow 语义 | Ruff、compileall 通过；状态 probe 修复后精准回归 178 passed / 745 subtests；全量总结仍有 8 个既有 callable-storage ABI 断言未满足；coding-standard 722 → 714 findings | 格式批次完成；8 个 ABI 断言单独登记 |
+| 2026-09-28 | PRE-010 try/except unwind 職责闭包 | 将 313 行总控拆为 try/catch 扫描、单语句判定与 call unwind 辅助函数，消费 `TryCallableContext` | 保持 raise/catch、nested try、clean callable proof、explicit exception ABI 与 zero-cost no-unwind 判定；未改 payload/cleanup 语义 | Ruff、compileall、BasedPyright 0/0；MIR EH + exception integration 425 passed / 35 subtests | 完成该长函数職责拆分；PRE-010 其他长函数仍待处理 |
 
 ## 8. 例子程序规划与索引
 

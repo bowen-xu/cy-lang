@@ -549,3 +549,5 @@ F821/suppression 三项均以 0 finding 证据收口。
 compiler-gate、audit 和 TypeFlow bridge 模块，不改变 schema、callable-storage ABI、native IR 或
 TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714 条 finding；联合回归
 通过 178 项与 745 个 subtest；状态 probe 修复后异常已清零，但 callable-storage 总结仍有 8 个既有 ABI 断言未满足，包括 MIR layout、legacy signature/layout、cleanup helper clean 约束、codegen variant metadata/owned cleanup 与 variant runtime lifecycle。这些已单独登记，不将格式批次误报为全量门禁通过。
+
+另完成 `exception_try_except_unwind_analysis.py` 的 PRE-010 职责闭包拆分：原超长总控改为 try/catch body 扫描、单语句判定和调用 unwind 辅助，共享现有 `TryCallableContext`。Ruff、compileall、BasedPyright 0/0，MIR EH 与 exception integration 共 425 passed / 35 subtests；zero-cost EH、payload ownership 与 cleanup 语义保持不变。

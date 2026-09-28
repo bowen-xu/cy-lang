@@ -9,14 +9,343 @@ from cyc.hir.nodes import (
     HirFunction,
     HirRaise,
     HirReturn,
+    HirStatement,
     HirTry,
     HirVarDecl,
     HirWhile,
 )
+from cyc.mir.exception_contract import TryCallableContext
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
 from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 
 __all__: list[str] = ["ExceptionTryExceptUnwindAnalysisMixin"]
+
+
+def _try_statement_call_may_unwind(
+    host: ExceptionUnwindHost,
+    statement: HirStatement,
+    owner: HirTry,
+    current_func: HirFunction,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    context: TryCallableContext,
+) -> bool:
+    """判断 try body 中单条语句的调用是否可能向外 unwind。"""
+
+    if host._statement_dynamic_call_effect_summary(
+        statement,
+        clean_callable_names=context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=(
+            context.clean_callable_tuple_iterator_names
+        ),
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+        legacy_callable_boundary_names=context.legacy_callable_boundary_names,
+        allow_clean_vref_dispatch=True,
+    ).dynamic_call_boundary:
+        return True
+    if host._stmt_calls_explicit_exception_abi_function(
+        statement,
+        current_func,
+        clean_callable_names=context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=(
+            context.clean_callable_tuple_iterator_names
+        ),
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+        legacy_callable_boundary_names=context.legacy_callable_boundary_names,
+    ) and not host._stmt_call_unwinds_are_caught_by_except_clauses(
+        statement,
+        owner.except_clauses,
+        visiting,
+        current_func=current_func,
+        **context.as_mutable_support_kwargs(),
+    ):
+        return True
+    return (
+        host._stmt_contains_call_expr(statement)
+        and not host._stmt_calls_only_zero_cost_no_unwind_functions(statement, visiting)
+        and not host._stmt_call_unwinds_are_caught_by_except_clauses(
+            statement,
+            owner.except_clauses,
+            visiting,
+            current_func=current_func,
+            clean_callable_names=context.clean_callable_names,
+            clean_callable_list_names=context.clean_callable_list_names,
+            clean_callable_dict_names=context.clean_callable_dict_names,
+            clean_callable_set_names=context.clean_callable_set_names,
+            clean_callable_tuple_names=context.clean_callable_tuple_names,
+            clean_callable_array_names=context.clean_callable_array_names,
+            clean_callable_list_iterator_names=(
+                context.clean_callable_list_iterator_names
+            ),
+            clean_callable_set_iterator_names=(
+                context.clean_callable_set_iterator_names
+            ),
+            clean_callable_tuple_iterator_names=(
+                context.clean_callable_tuple_iterator_names
+            ),
+            clean_callable_array_iterator_names=(
+                context.clean_callable_array_iterator_names
+            ),
+            clean_callable_dict_view_iterator_names=(
+                context.clean_callable_dict_view_iterator_names
+            ),
+        )
+    )
+
+
+def _try_body_statement_may_unwind(
+    host: ExceptionUnwindHost,
+    statement: HirStatement,
+    owner: HirTry,
+    current_func: HirFunction,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    context: TryCallableContext,
+) -> bool:
+    """判断 try body 中单条语句是否可能越过本层 catch。"""
+
+    if statement is owner:
+        return False
+    if isinstance(statement, HirRaise):
+        return not host._raise_supports_zero_cost_fast_path(
+            statement,
+            visiting=visiting,
+            current_func=current_func,
+            **context.as_mutable_support_kwargs(),
+        ) or not host._raise_is_caught_by_except_clauses(
+            statement,
+            owner.except_clauses,
+        )
+    if isinstance(statement, HirReturn | HirBreak | HirContinue):
+        return False
+    if isinstance(statement, HirTry):
+        return not host._nested_try_unwinds_are_caught_by_except_clauses(
+            statement,
+            owner.except_clauses,
+            current_func,
+            visiting,
+        )
+    if isinstance(statement, HirFor | HirWhile | HirFunction):
+        return True
+    if isinstance(
+        statement,
+        HirVarDecl,
+    ) and not host._local_var_decl_supports_zero_cost_fast_path(
+        statement,
+        current_func,
+        **context.as_mutable_support_kwargs(),
+    ):
+        return True
+    if _try_statement_call_may_unwind(
+        host,
+        statement,
+        owner,
+        current_func,
+        visiting,
+        context,
+    ):
+        return True
+    host._update_clean_callable_context_from_stmt(
+        statement,
+        context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=context.clean_callable_tuple_iterator_names,
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+    )
+    return False
+
+
+def _try_body_may_unwind(
+    host: ExceptionUnwindHost,
+    statement: HirTry,
+    current_func: HirFunction,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    context: TryCallableContext,
+) -> bool:
+    """按源码顺序扫描 try body 并推进 callable 证明。"""
+
+    return any(
+        _try_body_statement_may_unwind(
+            host,
+            nested,
+            statement,
+            current_func,
+            visiting,
+            context,
+        )
+        for nested in host._walk_try_body_statements_skipping_caught_nested_try(
+            statement.body,
+            statement.except_clauses,
+            current_func,
+            visiting,
+        )
+    )
+
+
+def _catch_statement_call_may_unwind(
+    host: ExceptionUnwindHost,
+    statement: HirStatement,
+    current_func: HirFunction,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    context: TryCallableContext,
+) -> bool:
+    """判断 catch body 中单条语句的调用是否可能 unwind。"""
+
+    if host._statement_dynamic_call_effect_summary(
+        statement,
+        clean_callable_names=context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=(
+            context.clean_callable_tuple_iterator_names
+        ),
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+        legacy_callable_boundary_names=context.legacy_callable_boundary_names,
+        allow_clean_vref_dispatch=True,
+    ).dynamic_call_boundary:
+        return True
+    if host._stmt_calls_explicit_exception_abi_function(
+        statement,
+        current_func,
+        clean_callable_names=context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=(
+            context.clean_callable_tuple_iterator_names
+        ),
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+        legacy_callable_boundary_names=context.legacy_callable_boundary_names,
+    ):
+        return True
+    return host._stmt_contains_call_expr(
+        statement
+    ) and not host._stmt_calls_only_zero_cost_no_unwind_functions(statement, visiting)
+
+
+def _catch_statement_may_unwind(
+    host: ExceptionUnwindHost,
+    statement: HirStatement,
+    current_func: HirFunction,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    context: TryCallableContext,
+) -> bool:
+    """判断 catch body 中单条语句是否可能向外 unwind。"""
+
+    if isinstance(statement, HirReturn):
+        return False
+    if isinstance(statement, HirRaise):
+        return True
+    if isinstance(statement, HirTry):
+        return not host._nested_try_does_not_unwind_in_zero_cost_context(
+            statement,
+            current_func,
+            visiting,
+        )
+    if isinstance(statement, HirBreak | HirContinue | HirFor | HirWhile | HirFunction):
+        return True
+    if isinstance(
+        statement,
+        HirVarDecl,
+    ) and not host._var_decl_supports_zero_cost_fast_path(
+        statement,
+        current_func,
+        clean_callable_names=context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=(
+            context.clean_callable_tuple_iterator_names
+        ),
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+        legacy_callable_boundary_names=context.legacy_callable_boundary_names,
+    ):
+        return True
+    if _catch_statement_call_may_unwind(
+        host,
+        statement,
+        current_func,
+        visiting,
+        context,
+    ):
+        return True
+    host._update_clean_callable_context_from_stmt(
+        statement,
+        context.clean_callable_names,
+        clean_callable_list_names=context.clean_callable_list_names,
+        clean_callable_dict_names=context.clean_callable_dict_names,
+        clean_callable_set_names=context.clean_callable_set_names,
+        clean_callable_tuple_names=context.clean_callable_tuple_names,
+        clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=context.clean_callable_tuple_iterator_names,
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
+    )
+    return False
+
+
+def _catch_body_may_unwind(
+    host: ExceptionUnwindHost,
+    body: list[HirStatement],
+    current_func: HirFunction,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    context: TryCallableContext,
+) -> bool:
+    """扫描一个 catch body 并推进该分支的 callable 证明。"""
+
+    return any(
+        _catch_statement_may_unwind(
+            host,
+            nested,
+            current_func,
+            visiting,
+            context,
+        )
+        for nested in host._walk_statements_skipping_supported_nested_try(
+            body,
+            current_func=current_func,
+            visiting=visiting,
+        )
+    )
 
 
 class ExceptionTryExceptUnwindAnalysisMixin:
@@ -38,300 +367,22 @@ class ExceptionTryExceptUnwindAnalysisMixin:
             **clean_context,
         ):
             return True
-        clean_callable_names = set(clean_context["clean_callable_names"])
-        clean_callable_list_names = set(clean_context["clean_callable_list_names"])
-        clean_callable_dict_names = set(clean_context["clean_callable_dict_names"])
-        clean_callable_set_names = set(clean_context["clean_callable_set_names"])
-        clean_callable_tuple_names = set(clean_context["clean_callable_tuple_names"])
-        clean_callable_array_names = set(clean_context["clean_callable_array_names"])
-        clean_callable_list_iterator_names = set(
-            clean_context["clean_callable_list_iterator_names"]
-        )
-        clean_callable_set_iterator_names = set(
-            clean_context["clean_callable_set_iterator_names"]
-        )
-        clean_callable_tuple_iterator_names = set(
-            clean_context["clean_callable_tuple_iterator_names"]
-        )
-        clean_callable_array_iterator_names = set(
-            clean_context["clean_callable_array_iterator_names"]
-        )
-        clean_callable_dict_view_iterator_names = set(
-            clean_context["clean_callable_dict_view_iterator_names"]
-        )
-        legacy_callable_boundary_names = set(
-            clean_context.get("legacy_callable_boundary_names", set())
-        )
-        for nested in self._walk_try_body_statements_skipping_caught_nested_try(
-            stmt.body,
-            stmt.except_clauses,
+        base_context = TryCallableContext.from_normalized_context(clean_context, None)
+        if _try_body_may_unwind(
+            self,
+            stmt,
             current_func,
             visiting,
+            base_context.copy(),
         ):
-            if nested is stmt:
-                continue
-            if isinstance(nested, HirRaise):
-                if not self._raise_supports_zero_cost_fast_path(
-                    nested,
-                    visiting=visiting,
-                    current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                ) or not self._raise_is_caught_by_except_clauses(
-                    nested, stmt.except_clauses
-                ):
-                    return True
-                continue
-            if isinstance(nested, HirReturn):
-                continue
-            if isinstance(nested, HirTry):
-                if not self._nested_try_unwinds_are_caught_by_except_clauses(
-                    nested,
-                    stmt.except_clauses,
-                    current_func,
-                    visiting,
-                ):
-                    return True
-                continue
-            if isinstance(nested, (HirBreak, HirContinue)):
-                continue
-            if isinstance(nested, (HirFor, HirWhile, HirFunction)):
-                return True
-            if isinstance(
-                nested,
-                HirVarDecl,
-            ) and not self._local_var_decl_supports_zero_cost_fast_path(
-                nested,
-                current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_array_names=clean_callable_array_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
-            ):
-                return True
-            if self._statement_dynamic_call_effect_summary(
-                nested,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
-                allow_clean_vref_dispatch=True,
-            ).dynamic_call_boundary:
-                return True
-            if self._stmt_calls_explicit_exception_abi_function(
-                nested,
-                current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
-            ) and not self._stmt_call_unwinds_are_caught_by_except_clauses(
-                nested,
-                stmt.except_clauses,
-                visiting,
-                current_func=current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
-            ):
-                return True
-            if (
-                self._stmt_contains_call_expr(nested)
-                and not self._stmt_calls_only_zero_cost_no_unwind_functions(
-                    nested, visiting
-                )
-                and not self._stmt_call_unwinds_are_caught_by_except_clauses(
-                    nested,
-                    stmt.except_clauses,
-                    visiting,
-                    current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                )
-            ):
-                return True
-            self._update_clean_callable_context_from_stmt(
-                nested,
-                clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            )
-        for _, _, except_body in stmt.except_clauses:
-            catch_clean_callable_names = set(clean_context["clean_callable_names"])
-            catch_clean_callable_list_names = set(
-                clean_context["clean_callable_list_names"]
-            )
-            catch_clean_callable_dict_names = set(
-                clean_context["clean_callable_dict_names"]
-            )
-            catch_clean_callable_set_names = set(
-                clean_context["clean_callable_set_names"]
-            )
-            catch_clean_callable_tuple_names = set(
-                clean_context["clean_callable_tuple_names"]
-            )
-            catch_clean_callable_list_iterator_names = set(
-                clean_context["clean_callable_list_iterator_names"]
-            )
-            catch_clean_callable_set_iterator_names = set(
-                clean_context["clean_callable_set_iterator_names"]
-            )
-            catch_clean_callable_tuple_iterator_names = set(
-                clean_context["clean_callable_tuple_iterator_names"]
-            )
-            catch_clean_callable_dict_view_iterator_names = set(
-                clean_context["clean_callable_dict_view_iterator_names"]
-            )
-            for nested in self._walk_statements_skipping_supported_nested_try(
+            return True
+        return any(
+            _catch_body_may_unwind(
+                self,
                 except_body,
-                current_func=current_func,
-                visiting=visiting,
-            ):
-                if isinstance(nested, HirReturn):
-                    continue
-                if isinstance(nested, HirRaise):
-                    return True
-                if isinstance(nested, HirTry):
-                    if not self._nested_try_does_not_unwind_in_zero_cost_context(
-                        nested,
-                        current_func,
-                        visiting,
-                    ):
-                        return True
-                    continue
-                if isinstance(
-                    nested, (HirBreak, HirContinue, HirFor, HirWhile, HirFunction)
-                ):
-                    return True
-                if isinstance(
-                    nested, HirVarDecl
-                ) and not self._var_decl_supports_zero_cost_fast_path(
-                    nested,
-                    current_func,
-                    clean_callable_names=catch_clean_callable_names,
-                    clean_callable_list_names=catch_clean_callable_list_names,
-                    clean_callable_dict_names=catch_clean_callable_dict_names,
-                    clean_callable_set_names=catch_clean_callable_set_names,
-                    clean_callable_tuple_names=catch_clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=catch_clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=(
-                        catch_clean_callable_dict_view_iterator_names
-                    ),
-                    legacy_callable_boundary_names=clean_context[
-                        "legacy_callable_boundary_names"
-                    ],
-                ):
-                    return True
-                if self._statement_dynamic_call_effect_summary(
-                    nested,
-                    clean_callable_names=catch_clean_callable_names,
-                    clean_callable_list_names=catch_clean_callable_list_names,
-                    clean_callable_dict_names=catch_clean_callable_dict_names,
-                    clean_callable_set_names=catch_clean_callable_set_names,
-                    clean_callable_tuple_names=catch_clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=catch_clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=(
-                        catch_clean_callable_dict_view_iterator_names
-                    ),
-                    legacy_callable_boundary_names=clean_context[
-                        "legacy_callable_boundary_names"
-                    ],
-                    allow_clean_vref_dispatch=True,
-                ).dynamic_call_boundary:
-                    return True
-                if self._stmt_calls_explicit_exception_abi_function(
-                    nested,
-                    current_func,
-                    clean_callable_names=catch_clean_callable_names,
-                    clean_callable_list_names=catch_clean_callable_list_names,
-                    clean_callable_dict_names=catch_clean_callable_dict_names,
-                    clean_callable_set_names=catch_clean_callable_set_names,
-                    clean_callable_tuple_names=catch_clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=catch_clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=(
-                        catch_clean_callable_dict_view_iterator_names
-                    ),
-                    legacy_callable_boundary_names=clean_context[
-                        "legacy_callable_boundary_names"
-                    ],
-                ):
-                    return True
-                if self._stmt_contains_call_expr(
-                    nested
-                ) and not self._stmt_calls_only_zero_cost_no_unwind_functions(
-                    nested, visiting
-                ):
-                    return True
-                self._update_clean_callable_context_from_stmt(
-                    nested,
-                    catch_clean_callable_names,
-                    clean_callable_list_names=catch_clean_callable_list_names,
-                    clean_callable_dict_names=catch_clean_callable_dict_names,
-                    clean_callable_set_names=catch_clean_callable_set_names,
-                    clean_callable_tuple_names=catch_clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=catch_clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=(
-                        catch_clean_callable_dict_view_iterator_names
-                    ),
-                )
-        return False
+                current_func,
+                visiting,
+                base_context.copy(),
+            )
+            for _, _, except_body in stmt.except_clauses
+        )
