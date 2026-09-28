@@ -438,6 +438,7 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-004 TypeInferrer module orchestration | 从 `infer()` 提取模块声明/协议检查和单态化函数追加阶段，使 composition root 只保留稳定阶段顺序 | 保留声明顺序、runtime protocol cache 时点与递归单态化行为 | Ruff、compileall、BasedPyright 0 errors；相关语义 63 passed / 35 subtests | 增量完成；完整 semantic session/collaborator 迁移仍待处理 |
 | 2026-09-28 | PRE-004 LLVMCodeGen module orchestration | 从 `generate()` 提取 MIR metadata/声明准备与 module ABI index/manifest 发射阶段 | 保留声明→body→index 三阶段顺序、MIR/LLVM ABI 与 vref/type-object manifest 行为 | Ruff、compileall、BasedPyright 0 errors；LLVM type/codegen/interface ABI 41 passed / 12 subtests | 增量完成；完整 codegen session/collaborator 迁移仍待处理 |
 | 2026-09-28 | PRE-004 MirLowerer module preparation | 从 `lower_module()` 提取模块级 class/dependency/lifecycle/callable/vref 状态准备，并登记 `FunctionLoweringHost` contract | 保留 lowering 顺序、cleanup/EH、ownership 与 imported dependency externalization | Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 66 passed | 增量完成；完整 lowerer session/state owner 迁移仍待处理 |
+| 2026-09-28 | PRE-004 MirLowerer declaration lowering | 将顶层 function/class/protocol 与 namespace class lowering 提取到 `_lower_module_declarations()` | 保留模板跳过、dependency externalization、默认实现与声明顺序 | Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 66 passed | 增量完成；nested function/lifecycle/cleanup session 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

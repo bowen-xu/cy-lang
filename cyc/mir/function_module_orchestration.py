@@ -185,6 +185,41 @@ class FunctionModuleOrchestrationMixin:
             ),
         )
         mir.global_vars.extend(self._collect_module_globals(hir_module))
+        self._lower_module_declarations(hir_module, mir)
+        # Step 1: 普通声明在 mir.functions，本地函数在遍历外层函数时先进入
+        # _nested_functions。function-value 补集必须同时看见两者，否则逃逸的
+        # 本地函数会被再次 lowering，并产生同名 ABI 定义。
+        lowered_function_names = {
+            func.name for func in (*mir.functions, *self._nested_functions)
+        }
+        for target in self._collect_function_value_targets(hir_module):
+            lowered_name = self._lowered_function_name(target)
+            if lowered_name in lowered_function_names:
+                continue
+            if self._module_function_lowering_should_skip(target):
+                continue
+            if self._should_externalize_imported_dependency(target):
+                self._append_external_function_declaration(target, mir)
+            else:
+                mir.functions.append(self._lower_function(target))
+            lowered_function_names.add(lowered_name)
+        if self._needs_module_lifecycle_functions():
+            mir.functions.append(self._lower_module_init_function())
+            mir.functions.append(self._lower_module_fini_function())
+        mir.functions.extend(self._nested_functions)
+        mir.type_object_static_witness_tables.extend(
+            self._type_object_static_witness_tables
+        )
+        mir.type_object_constructor_tables.extend(self._type_object_constructor_tables)
+        return mir
+
+    def _lower_module_declarations(
+        self: FunctionLoweringHost,
+        hir_module: HirModule,
+        mir: MirModule,
+    ) -> None:
+        """降低顶层 function/class/protocol 与 namespace class 声明。"""
+
         for decl in hir_module.declarations:
             if isinstance(decl, HirFunction):
                 if decl.symbol_identity.owner_name or self._is_class_member_alias(decl):
@@ -224,32 +259,6 @@ class FunctionModuleOrchestrationMixin:
                 self._declare_external_class_methods_once(decl, mir)
                 continue
             self._lower_class_once(decl, mir)
-        # Step 1: 普通声明在 mir.functions，本地函数在遍历外层函数时先进入
-        # _nested_functions。function-value 补集必须同时看见两者，否则逃逸的
-        # 本地函数会被再次 lowering，并产生同名 ABI 定义。
-        lowered_function_names = {
-            func.name for func in (*mir.functions, *self._nested_functions)
-        }
-        for target in self._collect_function_value_targets(hir_module):
-            lowered_name = self._lowered_function_name(target)
-            if lowered_name in lowered_function_names:
-                continue
-            if self._module_function_lowering_should_skip(target):
-                continue
-            if self._should_externalize_imported_dependency(target):
-                self._append_external_function_declaration(target, mir)
-            else:
-                mir.functions.append(self._lower_function(target))
-            lowered_function_names.add(lowered_name)
-        if self._needs_module_lifecycle_functions():
-            mir.functions.append(self._lower_module_init_function())
-            mir.functions.append(self._lower_module_fini_function())
-        mir.functions.extend(self._nested_functions)
-        mir.type_object_static_witness_tables.extend(
-            self._type_object_static_witness_tables
-        )
-        mir.type_object_constructor_tables.extend(self._type_object_constructor_tables)
-        return mir
 
     def _should_externalize_imported_dependency(
         self: FunctionLoweringHost,

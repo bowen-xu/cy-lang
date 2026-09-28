@@ -738,3 +738,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `lower_module()` 的模块准备阶段抽为 `_prepare_module_lowering()`，集中安装 class/dependency/lifecycle/callable/vref 状态，并将该窄边界登记到 `FunctionLoweringHost`。
 - 验证：Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 精准回归 `66 passed`。
 - 仅完成模块准备职责闭包；声明 lowering、nested function、cleanup/EH 与 ownership 状态仍由完整 lowerer session 承担，未将 PRE-004 标记为完成。
+
+### 2026-09-28 MirLowerer declaration lowering 批次
+
+- 将顶层 function/class/protocol 与 namespace class 的 lowering 抽为 `_lower_module_declarations()`，并登记到 `FunctionLoweringHost`；保持模板跳过、imported dependency externalization、class/protocol 默认实现和声明顺序。
+- 验证：Ruff、compileall、BasedPyright 0 errors；MIR/exception/ref/typeflow bridge 精准回归 `66 passed`。
+- nested function/value 补集、module lifecycle、cleanup/EH 与 ownership session 仍未拆完。

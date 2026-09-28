@@ -513,3 +513,7 @@ inline registry 与 numeric conversion gate 回归通过；全量规范审计降
 随后完成 MirLowerer module preparation 增量：模块级 class/dependency/lifecycle/callable/vref 状态准备集中到
 `_prepare_module_lowering()`，并登记到 `FunctionLoweringHost` 静态 contract。相关 MIR/exception/ref/typeflow bridge
 回归 `66 passed`；完整 lowerer session/state owner 迁移仍未完成。
+
+随后完成 MirLowerer declaration lowering 增量：顶层 function/class/protocol 与 namespace class lowering 集中到
+`_lower_module_declarations()`，保留模板过滤、dependency externalization 和声明顺序；同一 MIR/exception/ref/typeflow
+bridge 回归 `66 passed`，nested function/lifecycle/cleanup session 仍未完成。
