@@ -58,6 +58,14 @@ class ExceptionFinallyHost(
         current_func: HirFunction,
         visiting: set[int],
     ) -> bool: ...
+    def _try_body_thrown_names(
+        self,
+        statement: HirTry,
+        *,
+        current_func: HirFunction,
+        visiting: set[int],
+        context: TryCallableContext,
+    ) -> set[str] | None: ...
     def _preallocate_variant_union_locals(self, statement: HirTry) -> None: ...
     def _lower_zero_cost_try(
         self,

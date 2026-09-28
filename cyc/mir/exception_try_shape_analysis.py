@@ -98,13 +98,12 @@ class ExceptionTryShapeAnalysisMixin:
             context.clean_callable_dict_view_iterator_names
         )
         legacy_callable_boundary_names = context.legacy_callable_boundary_names
-        body_effect = self._zero_cost_try_body_effect_summary(
+        thrown_names = self._try_body_thrown_names(
             stmt,
-            current_func,
-            visiting,
-            **context.as_mutable_support_kwargs(),
+            current_func=current_func,
+            visiting=visiting,
+            context=context,
         )
-        thrown_names = self._legacy_thrown_names_from_summary(body_effect)
         # 未知 thrown type 仍可使用 zero-cost EH：runtime landing pad 会按
         # 实际 type id 匹配 handler，并把未匹配异常继续 resume。它只影响
         # 静态 payload narrowing，不能被误判为 dynamic ABI 不兼容。
@@ -253,6 +252,24 @@ class ExceptionTryShapeAnalysisMixin:
             current_func=current_func,
             visiting=visiting,
         )
+
+    def _try_body_thrown_names(
+        self: ExceptionFinallyHost,
+        stmt: HirTry,
+        *,
+        current_func: HirFunction,
+        visiting: set[int],
+        context: TryCallableContext,
+    ) -> set[str] | None:
+        """汇总 try body 的静态 thrown type，并推进 callable 证明状态。"""
+
+        body_effect = self._zero_cost_try_body_effect_summary(
+            stmt,
+            current_func,
+            visiting,
+            **context.as_mutable_support_kwargs(),
+        )
+        return self._legacy_thrown_names_from_summary(body_effect)
 
     def _catch_clauses_support_zero_cost_fast_path(
         self: ExceptionFinallyHost,

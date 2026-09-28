@@ -521,3 +521,7 @@ bridge 回归 `66 passed`，nested function/lifecycle/cleanup session 仍未完�
 随后完成 MirLowerer function-value/finalization 增量：nested function/value 补集去重与 lifecycle/ABI 表收尾由独立 helper
 负责，保持 function-value 去重和 type-object 表顺序；MIR/exception/ref/typeflow bridge 仍 `66 passed`，cleanup/EH/
 ownership session 单一 owner 迁移仍未完成。
+
+随后完成 MIR try-body effect 增量：body effect 汇总、静态 thrown type 收集和 callable proof 推进集中到
+`_try_body_thrown_names()`，并补齐 host 静态契约。MIR EH `143 passed`、exception integration `282 passed / 35 subtests`；
+nested-statement shape 扫描仍保留在主方法，PRE-010 未整体完成。

@@ -342,7 +342,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [ ] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）
 - [ ] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）
 - [x] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）：已拆为状态准备、prologue、condition、body、step 和 metadata helper；保持 list callable metadata、target binding restore 与 loop cleanup 语义。
-- [ ] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行；已抽出 special-form/context 初始化，body/catch 扫描仍待后续职责批次）
+- [ ] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行；已抽出 special-form/context 初始化、body thrown-summary 与 catch clause，nested-statement 扫描仍待后续职责批次）
 - [ ] TypeFlow summary/builtin/StopIteration 大方法。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
@@ -353,6 +353,11 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 2026-09-28 PRE-010 增量：将 `exception_try_shape_analysis.py` 的 catch clause binding、payload view 和 catch-body cleanup
 判定抽为 `_catch_clauses_support_zero_cost_fast_path`，补齐 `ExceptionFinallyHost` 静态契约；body/nested-statement 扫描
 仍保留在主编排方法中。compileall、Ruff、BasedPyright 0 errors，MIR EH + exception integration `425 passed / 35 subtests`。
+
+同日 try-body effect 增量：将 body effect 汇总、静态 thrown type 收集与 callable proof 推进抽为
+`_try_body_thrown_names`，并登记 `ExceptionFinallyHost` contract；nested-statement shape 扫描仍留在主方法，未将
+PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `143 passed`，exception integration
+`282 passed / 35 subtests`。
 
 2026-09-28 lexer base 规范增量：确认 `cyc/grammar/definition/CyLexerBase.py` 是手写 lexer base 而非生成目录，补齐模块/公共
 函数文档与返回标注，将静默 OSError fallback 和 4 处 `hasattr` 状态初始化改为显式 helper。Ruff、compileall、highlight
