@@ -227,7 +227,8 @@ class TypeAssignability:
         unknown = sorted(name for name in bindings if name not in allowed)
         if unknown:
             raise TypeFlowError(
-                f"interface '{interface_name}' has no associated type binding(s): {', '.join(unknown)}"
+                f"interface '{interface_name}' has no associated "
+                f"type binding(s): {', '.join(unknown)}"
             )
 
     def _generic_type_args_assignable(

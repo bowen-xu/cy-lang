@@ -202,8 +202,7 @@ def run(state: object) -> object:
             )
         )
         and "if is_variant_family_type(hir_type):" in state.llvm_legacy_signature_source
-        and "return self._llvm_legacy_variant_type(hir_type)"
-        in state.llvm_legacy_signature_source
+        and "return self._llvm_legacy_variant_type(hir_type)" in state.llvm_legacy_signature_source
     )
     state.legacy_signature_variant_precedes_generic_type_fallback = (
         state.legacy_signature_handles_variant_family_explicitly
@@ -267,7 +266,8 @@ def run(state: object) -> object:
         "self._update_zero_cost_support_context_from_for_targets(stmt, body_context)"
     )
     state.for_expr_check_index = state.for_stmt_support_source.find(
-        "if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, body_context):"
+        "if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, "
+        "func, body_context):"
     )
     state.runtime_callable_source = state.method_source(
         state.mir_functions_source, "_expr_uses_runtime_callable_call"

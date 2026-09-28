@@ -248,7 +248,8 @@ class MethodDispatch:
                 continue
         if invalid:
             raise TypeFlowError(
-                f"field '{field_name}' is not available for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"field '{field_name}' is not available for possible "
+                f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         return field_types.to_storage_type()
 

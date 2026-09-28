@@ -90,8 +90,8 @@ def run(state: object) -> object:
         "in_runtime_container" in state.collect_external_origin_source
         and "origins.setdefault(typ.name, origin_module)" in state.collect_external_origin_source
         and (
-            "collect_type(typ.inner, origin_module=origin_module, in_runtime_container=in_runtime_container)"
-            in state.collect_external_origin_source
+            "collect_type(typ.inner, origin_module=origin_module, "
+            "in_runtime_container=in_runtime_container)" in state.collect_external_origin_source
         )
         and (
             "collect_type(typ.inner, origin_module=origin_module, in_runtime_container=True)"

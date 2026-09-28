@@ -106,7 +106,8 @@ def resolve_cpp_baseline_exe(cpp_exe: Path | None) -> Path:
     if not selected.is_file():
         raise FileNotFoundError(
             f"C++ fibonacci baseline executable not found: {selected}. "
-            "Build it outside this benchmark script and pass --cpp-exe, or set CY_FIBONACCI_CPP_EXE."
+            "Build it outside this benchmark script and pass "
+            "--cpp-exe, or set CY_FIBONACCI_CPP_EXE."
         )
     return selected
 
@@ -274,7 +275,8 @@ def inline_primitive_o0_body_summary(
         preview = ", ".join(bad_defs[:8])
         more = "" if len(bad_defs) <= 8 else f", ... ({len(bad_defs)} total)"
         raise RuntimeError(
-            f"Inline primitive O0 definition is missing required attrs {required_attrs}: {preview}{more}"
+            f"Inline primitive O0 definition is missing required attrs {required_attrs}: "
+            f"{preview}{more}"
         )
 
     return {
@@ -545,7 +547,9 @@ def main() -> int:
         "--extra-ir-guard-opt",
         action="append",
         default=[],
-        help="Additional optimization level for the fibonacci IR cleanliness check. Can be repeated.",
+        help=(
+            "Additional optimization level for the fibonacci IR cleanliness check. Can be repeated."
+        ),
     )
     parser.add_argument(
         "--skip-ir-guard",
@@ -561,7 +565,10 @@ def main() -> int:
         "--max-ratio",
         type=float,
         default=None,
-        help="Fail if the best reported Cy time divided by the best reported C++ time exceeds this value.",
+        help=(
+            "Fail if the best reported Cy time divided by the best reported C++ time "
+            "exceeds this value."
+        ),
     )
     parser.add_argument(
         "--cpp-exe",

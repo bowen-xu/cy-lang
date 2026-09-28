@@ -125,7 +125,8 @@ class StaticOperators:
                         result = result.join(overloaded, max_members=self.max_variant_members)
             if invalid:
                 raise TypeFlowError(
-                    f"unary '{op}' is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                    f"unary '{op}' is not valid for possible type(s): "
+                    f"{', '.join(str(item) for item in sorted(invalid))}"
                 )
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         if op == "~":
@@ -155,7 +156,8 @@ class StaticOperators:
                         result = result.join(overloaded, max_members=self.max_variant_members)
             if invalid:
                 raise TypeFlowError(
-                    f"unary '~' is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                    f"unary '~' is not valid for possible type(s): "
+                    f"{', '.join(str(item) for item in sorted(invalid))}"
                 )
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         raise TypeFlowError(f"unsupported unary operator '{op}'")

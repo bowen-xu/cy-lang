@@ -60,13 +60,19 @@ def main() -> int:
         "--cy-file",
         action="append",
         type=Path,
-        help="Also lower a Cy source file and print its MIR exception ABI mode inventory. Can be passed more than once.",
+        help=(
+            "Also lower a Cy source file and print its MIR exception ABI mode inventory. "
+            "Can be passed more than once."
+        ),
     )
     parser.add_argument(
         "--cy-glob",
         action="append",
         default=None,
-        help="Repository-root-relative glob of Cy source files to audit. Can be passed more than once.",
+        help=(
+            "Repository-root-relative glob of Cy source files to audit. Can be passed "
+            "more than once."
+        ),
     )
     parser.add_argument(
         "--keep-going",
@@ -82,12 +88,17 @@ def main() -> int:
     parser.add_argument(
         "--summary-only",
         action="store_true",
-        help="For Cy file audits, print only aggregate totals, fallback reasons, and marker counts.",
+        help=(
+            "For Cy file audits, print only aggregate totals, fallback reasons, and marker counts."
+        ),
     )
     parser.add_argument(
         "--list-residuals",
         action="store_true",
-        help="Print categorized compiler-source residual hits with file, line, token, and category reason.",
+        help=(
+            "Print categorized compiler-source residual hits with file, line, token, "
+            "and category reason."
+        ),
     )
     parser.add_argument(
         "--summary-json",

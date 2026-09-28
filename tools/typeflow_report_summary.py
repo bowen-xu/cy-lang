@@ -256,7 +256,8 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
         or not isinstance(suggestions, list)
     ):
         raise TypeError(
-            "summary entries, diagnostics, lowering issues, failures, and annotation suggestions must be lists"
+            "summary entries, diagnostics, lowering issues, failures, and annotation "
+            "suggestions must be lists"
         )
     path = str(report.get("path", ""))
     for entry in report.get("entries", ()):

@@ -105,7 +105,8 @@ class TypeObjectMethodValues:
                 invalid.append(typ)
         if invalid:
             raise TypeFlowError(
-                f"method '{method_name}' is not available for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"method '{method_name}' is not available for possible "
+                f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         return result
 

@@ -171,7 +171,8 @@ class CallEffectAnalysis:
         callable_borrowers = self._live_callable_capture_borrowers_for(name, env)
         if callable_borrowers:
             raise TypeFlowError(
-                f"cannot consume binding '{name}' while captured by {', '.join(sorted(callable_borrowers))}"
+                f"cannot consume binding '{name}' while captured "
+                f"by {', '.join(sorted(callable_borrowers))}"
             )
         unique_ids = env.unique_owned_object_ids(name)
         if binding.value.object_ids - unique_ids:
@@ -249,7 +250,8 @@ class CallEffectAnalysis:
             arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
             arities = sorted({len(function.params) for function in self.functions[name]})
             raise TypeFlowError(
-                f"no overload of function '{name}' accepts argument type(s): {arg_types}; arity candidates: {arities}"
+                f"no overload of function '{name}' accepts argument type(s): {arg_types}; "
+                f"arity candidates: {arities}"
             )
         result = AbstractValue.bottom()
         for function, narrowed_args in candidates:
@@ -292,7 +294,8 @@ class CallEffectAnalysis:
             )
             arities = sorted({len(function.params) for function in self.functions[name]})
             raise TypeFlowError(
-                f"no overload of function '{name}' accepts argument type(s): {arg_types}; arity candidates: {arities}"
+                f"no overload of function '{name}' accepts argument type(s): {arg_types}; "
+                f"arity candidates: {arities}"
             )
         result = AbstractValue.bottom()
         for function, narrowed_args in candidates:

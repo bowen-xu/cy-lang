@@ -397,7 +397,8 @@ class RuntimeTypeValues:
             value = self._solve_method_summary(class_def, method, narrowed[0], [], env=env)
             if not self._type_set_assignable_to(value.type_set, "int64"):
                 raise TypeFlowError(
-                    f"hash(...) method '__hash__' must return int64, got {value.type_set.to_storage_type()}"
+                    f"hash(...) method '__hash__' must return int64, "
+                    f"got {value.type_set.to_storage_type()}"
                 )
             result = result.join(
                 self._coerce_value_for_declared_storage("int64", value).with_type_set(

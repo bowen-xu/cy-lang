@@ -33,7 +33,8 @@ class ConditionalBoolOps:
     def _expand_kwstar_arg(self, value: AbstractValue) -> list[tuple[str, AbstractValue]]:
         if value.type_set.is_top:
             raise TypeFlowError(
-                "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
+                "dynamic **kwargs requires dict[str, T] or a statically known string-key "
+                "dict literal"
             )
         if any(member.kind != TypeKind.DICT for member in value.type_set.members):
             raise TypeFlowError(
@@ -89,7 +90,8 @@ class ConditionalBoolOps:
                 or storage.args[0] != parse_type("str")
             ):
                 raise TypeFlowError(
-                    "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
+                    "dynamic **kwargs requires dict[str, T] or a statically known string-key "
+                    "dict literal"
                 )
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(storage.args[1])),
@@ -107,7 +109,8 @@ class ConditionalBoolOps:
                 or member.args[0] != parse_type("str")
             ):
                 raise TypeFlowError(
-                    "dynamic **kwargs requires dict[str, T] or a statically known string-key dict literal"
+                    "dynamic **kwargs requires dict[str, T] or a statically known string-key "
+                    "dict literal"
                 )
             result = result.join(
                 TypeSet.from_iterable(type_members_from_storage_type(member.args[1])),

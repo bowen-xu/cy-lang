@@ -25,7 +25,17 @@ def run(state: object) -> object:
         更新后的 gate 状态。"""
     state.cleanup_owning_nested_helper_field_alias_path.write_text(
         textwrap.dedent(
-            '\n                class Leaf:\n                    def __del__(self):\n                        pass\n\n                    def fail(self):\n                        raise RuntimeError("bad cleanup-owning nested helper field alias")\n\n                class Helper:\n                    leaf: Leaf\n\n                    def __init__(self):\n                        self.leaf = Leaf()\n\n                class Box:\n                    def outer(self):\n                        h = Helper()\n                        leaf = h.leaf\n                        leaf.fail()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+            "\n                class Leaf:\n                    def __del__(self):\n "
+            "                       pass\n\n                    def fail(self):\n  "
+            '                      raise RuntimeError("bad cleanup-owning nested helper '
+            'field alias")\n\n                class Helper:\n                    leaf: '
+            "Leaf\n\n                    def __init__(self):\n                     "
+            "   self.leaf = Leaf()\n\n                class Box:\n                 "
+            "   def outer(self):\n                        h = Helper()\n           "
+            "             leaf = h.leaf\n                        leaf.fail()\n\n   "
+            "                 def __del__(self):\n                        self.outer()\n\n "
+            "               def main() -> int64:\n                    b = Box()\n  "
+            "                  return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -48,14 +58,19 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected cleanup-owning nested-helper field-alias exception: {type(exc).__name__}: {exc}"
+            f"unexpected cleanup-owning nested-helper field-alias exception: {type(exc).__name__}: "
+            f"{exc}"
         )
     state.cleanup_owning_constructor_path = (
         state.tmp_path / "cleanup_owning_constructor_destructor.cy"
     )
     state.cleanup_owning_constructor_path.write_text(
         textwrap.dedent(
-            "\n                class Helper:\n                    def __del__(self):\n                        pass\n\n                class Box:\n                    def __del__(self):\n                        h = Helper()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                "
+            "\n                class Helper:\n                    def __del__(self):\n "
+            "                       pass\n\n                class Box:\n           "
+            "         def __del__(self):\n                        h = Helper()\n\n "
+            "               def main() -> int64:\n                    b = Box()\n  "
+            "                  return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -79,7 +94,13 @@ def run(state: object) -> object:
     state.active_unwind_path = state.tmp_path / "active_unwind_destructor.cy"
     state.active_unwind_path.write_text(
         textwrap.dedent(
-            '\n                class Box:\n                    def __del__(self):\n                        raise RuntimeError("bad destructor")\n\n                def main() -> int64:\n                    try:\n                        b = Box()\n                        raise ValueError("original")\n                    except RuntimeError:\n                        return 7\n                    except ValueError:\n                        return 9\n                '
+            "\n                class Box:\n                    def __del__(self):\n "
+            '                       raise RuntimeError("bad destructor")\n\n       '
+            "         def main() -> int64:\n                    try:\n             "
+            '           b = Box()\n                        raise ValueError("original")\n '
+            "                   except RuntimeError:\n                        return "
+            "7\n                    except ValueError:\n                        return "
+            "9\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -114,7 +135,8 @@ def run(state: object) -> object:
         state.active_unwind_ir_checks["has_no_call_exc_flag"] = "call_exc_flag" not in state.main_ir
         if not all(state.active_unwind_ir_checks.values()):
             state.errors.append(
-                "active-unwind destructor double-exception policy did not produce expected terminate-style cleanup IR"
+                "active-unwind destructor double-exception policy did not produce expected "
+                "terminate-style cleanup IR"
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -123,7 +145,11 @@ def run(state: object) -> object:
     state.clean_path = state.tmp_path / "clean_destructor.cy"
     state.clean_path.write_text(
         textwrap.dedent(
-            "\n                def helper() -> int64:\n                    return 1\n\n                class Box:\n                    def __del__(self):\n                        helper()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                "
+            "\n                def helper() -> int64:\n                    return 1\n\n "
+            "               class Box:\n                    def __del__(self):\n   "
+            "                     helper()\n\n                def main() -> int64:\n "
+            "                   b = Box()\n                    return 0\n          "
+            "      "
         ).lstrip(),
         encoding="utf-8",
     )

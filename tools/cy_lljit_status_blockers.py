@@ -185,7 +185,10 @@ def migration_blocker_details(
                 {
                     "gap": gap,
                     "kind": "producer_codegen",
-                    "message": "compiler/codegen imports load the transitional llvmlite.ir shim at import time",
+                    "message": (
+                        "compiler/codegen imports load the transitional llvmlite.ir shim at import "
+                        "time"
+                    ),
                     "leaked_modules": list(
                         producer_ir_import_time_isolation.get("leaked_modules") or ()
                     ),

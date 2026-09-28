@@ -199,7 +199,8 @@ class TypeObjectBuiltins:
                 str_value = self._solve_method_summary(class_def, method, narrowed[0], [])
                 if not self._type_set_assignable_to(str_value.type_set, "str"):
                     raise TypeFlowError(
-                        f"{builtin_name}(...) method '{method_name}' must return str, got {str_value.type_set.to_storage_type()}"
+                        f"{builtin_name}(...) method '{method_name}' must "
+                        f"return str, got {str_value.type_set.to_storage_type()}"
                     )
                 result = result.join(str_value, max_members=self.max_variant_members)
         return result if matched else None
@@ -320,7 +321,8 @@ class TypeObjectBuiltins:
             invalid.append(str(member))
         if invalid:
             raise TypeFlowError(
-                f"type-object call target '{name}' contains non-constructible type object(s): {', '.join(invalid)}"
+                f"type-object call target '{name}' contains non-constructible type object(s): "
+                f"{', '.join(invalid)}"
             )
         return tuple(dict.fromkeys(class_names))
 

@@ -13,6 +13,90 @@ def run(state: object) -> object:
 
     Returns:
         更新后的 gate 状态。"""
+    _value_00 = state.mir_ref_deref_storage_scanner_consumes_recursive_abi
+    _value_01 = state.array_constructor_assignment_lowering_ok
+    _value_02 = state.array_scope_cleanup_lowering_ok
+    _value_03 = state.dynamic_dispatch_array_param_ok
+    _value_04 = state.array_callable_loop_context_preserves_clean_abi
+    _value_05 = state.runtime_callable_scanner_resolved_param_type_fallback
+    _value_06 = state.vref_callable_param_metadata_resolved_type_fallback
+    _value_07 = state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi
+    _value_08 = state.call_param_type_helper_resolved_type_fallback
+    _value_09 = state.call_site_expected_type_resolved_type_fallback
+    _value_10 = state.vref_wrapper_symbol_uses_slot_identity_for_overloads
+    _value_11 = state.method_dispatch_declared_type_resolved_type_fallback
+    _value_12 = state.runtime_vref_target_scanner_resolved_member_type_fallback
+    _value_13 = state.type_object_static_param_resolved_type_fallback
+    _value_14 = state.type_object_constructor_param_resolved_type_fallback
+    _value_15 = state.exception_clean_callable_static_binding_resolved_type_fallback
+    _value_16 = state.function_param_entry_resolved_type_fallback
+    _value_17 = state.vref_method_matching_resolved_type_fallback
+    _value_18 = state.callable_type_helper_requires_explicit_clean_flag
+    _value_19 = state.generic_llvm_type_rejects_callable_fallback
+    _value_20 = state.legacy_exception_state_type_is_private_codegen_helper
+    _value_21 = state.legacy_callable_layout_clean_false_uses_are_isolated
+    _value_22 = state.callable_value_uses_clean_storage_metadata
+    _value_23 = state.type_object_dispatch_param_consumes_recursive_storage_abi
+    _value_24 = state.callable_cleanup_helpers_require_explicit_clean
+    _value_25 = state.tuple_child_storage_abi_precedes_legacy_fallback
+    _value_26 = state.legacy_signature_handles_variant_family_explicitly
+    _value_27 = state.legacy_signature_variant_precedes_generic_type_fallback
+    _value_28 = state.thunk_member_selection_uses_hir_key
+    _value_29 = state.union_runtime_callable_storage_ok
+    _value_30 = state.exception_finally_support_predicates_preserve_clean_iterator_context
+    _value_31 = state.projected_child_ref_inner_metadata_is_applied
+    _value_32 = state.projected_child_ref_inner_storage_metadata_is_applied
+    _value_33 = state.projected_tuple_array_ref_inner_storage_metadata_is_applied
+    _value_34 = state.dict_items_preserves_value_ref_inner_metadata
+    _entry_00 = (
+        state.representative_shapes.get("dict_dict") == "dict_value(dict_value(callable(clean)))"
+        and state.dict_dict_fields == {}
+    )
+    _entry_01 = (
+        state.representative_shapes.get("cref_dict_dict")
+        == "ref(dict_value(dict_value(callable(clean))))"
+    )
+    _entry_02 = state.tuple_ref_bound_value.tuple_elem_ref_inner_callable_abis == ("clean", None)
+    _entry_03 = state.array_bound_value.callable_storage_abi is state.abis["array_callable"]
+    _entry_04 = (
+        "self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)"
+        in state.mir_lifetimes_source
+        and "self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)"
+        in state.mir_lifetimes_source
+    )
+    _entry_05 = (
+        "array_var.ref_inner_callable_storage_abi" in state.mir_expr_utils_source
+        and "self._ref_inner_callable_storage_abi(" in state.mir_expr_utils_source
+    )
+    _entry_06 = (
+        "metadata = callable_storage_metadata_for_abi(field_storage_abi)"
+        in state.method_source(
+            state.mir_expr_utils_source,
+            "_apply_class_field_callable_storage_metadata",
+        )
+        and "self._apply_projected_callable_storage_metadata("
+        in state.method_source(
+            state.mir_expr_utils_source,
+            "_apply_class_field_callable_storage_metadata",
+        )
+    )
+    _entry_07 = state.function_array_signature_abis.count("array(tuple(callable(clean)))") >= 2
+    _entry_08 = (
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.seen_layout_variant_abis
+    )
+    _entry_09 = not state.exception_scanner_context_omissions
+    _entry_10 = (
+        state.ref_literal_storage_abi_source_guard
+        and state.ref_literal_storage_abi_matches_recursive_model
+    )
+    _entry_11 = (
+        state.iterator_cleanup_payload_source_guard
+        and state.iterator_cleanup_payload_consumes_container_metadata
+    )
+    _entry_12 = (
+        state.variant_selected_member_source_guard
+        and "callable(clean)" in state.variant_selected_member_value_abis
+    )
     state.checks.update(
         {
             "recursive_model_present": state.all_representative_abis_present,
@@ -22,24 +106,16 @@ def run(state: object) -> object:
                 state.representative_shapes.get("deep")
                 == "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))"
             ),
-            "nested_dict_shape_stays_recursive_without_fixed_projection": state.representative_shapes.get(
-                "dict_dict"
-            )
-            == "dict_value(dict_value(callable(clean)))"
-            and state.dict_dict_fields == {},
-            "cref_nested_dict_shape_preserves_recursive_inner_storage_abi": state.representative_shapes.get(
-                "cref_dict_dict"
-            )
-            == "ref(dict_value(dict_value(callable(clean))))",
-            "ref_deref_storage_scanner_consumes_recursive_abi": state.mir_ref_deref_storage_scanner_consumes_recursive_abi,
+            "nested_dict_shape_stays_recursive_without_fixed_projection": _entry_00,
+            "cref_nested_dict_shape_preserves_recursive_inner_storage_abi": _entry_01,
+            "ref_deref_storage_scanner_consumes_recursive_abi": _value_00,
             "representative_projection_fields": state.list_fields.get(
                 "elem_tuple_elem_tuple_elem_callable_abis"
             )
             == (("clean",),)
             and state.set_fields.get("elem_tuple_elem_tuple_elem_callable_abis") == (("clean",),)
             and (state.ref_fields.get("ref_inner_tuple_elem_callable_abis") == ("clean",)),
-            "tuple_ref_inner_metadata_binding_preserves_recursive_abi": state.tuple_ref_bound_value.tuple_elem_ref_inner_callable_abis
-            == ("clean", None),
+            "tuple_ref_inner_metadata_binding_preserves_recursive_abi": _entry_02,
             "variant_model_retains_clean_children": state.representative_shapes.get("variant")
             == "variant(tuple(callable(clean)), list(callable(clean)))",
             "array_layout_consumes_recursive_element_abi": state.representative_shapes.get(
@@ -47,8 +123,7 @@ def run(state: object) -> object:
             )
             == "array(callable(clean))"
             and "i64 (i8*, i64)*" in state.array_callable_layout,
-            "array_storage_value_binding_preserves_recursive_abi": state.array_bound_value.callable_storage_abi
-            is state.abis["array_callable"],
+            "array_storage_value_binding_preserves_recursive_abi": _entry_03,
             "array_lifecycle_lowering_consumes_recursive_abi": state.array_lifecycle_abis.count(
                 "array(callable(clean))"
             )
@@ -127,7 +202,7 @@ def run(state: object) -> object:
                 "self._call_returns_clean_callable_storage_matching(expr, expected)"
                 in state.clean_array_value_source
             ),
-            "array_constructor_and_assignment_lowering_consumes_recursive_abi": state.array_constructor_assignment_lowering_ok,
+            "array_constructor_and_assignment_lowering_consumes_recursive_abi": _value_01,
             "local_var_decl_initializes_recursive_storage_abi": (
                 "declared_storage_abi ="
                 in state.method_source(state.mir_variables_source, "_lower_var_decl")
@@ -147,9 +222,8 @@ def run(state: object) -> object:
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
             and "callable_storage_abi is not None"
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
-            and "not isinstance(" in state.method_source(
-                state.codegen_types_source, "_llvm_type_for_mir_var"
-            )
+            and "not isinstance("
+            in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
             and (
                 "return self._llvm_type_for_callable_storage_abi("
                 in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
@@ -162,23 +236,9 @@ def run(state: object) -> object:
             and "self._type_can_use_clean_callable_storage_context(" in state.mir_lifetimes_source
             and "target_type.inner" in state.mir_lifetimes_source
             and ("allow_clean_callable=allow_clean_elem" in state.mir_lifetimes_source),
-            "new_array_result_marks_ref_inner_recursive_storage": "self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)"
-            in state.mir_lifetimes_source
-            and "self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)"
-            in state.mir_lifetimes_source,
-            "array_element_metadata_consumes_ref_inner_storage_abi": "array_var.ref_inner_callable_storage_abi"
-            in state.mir_expr_utils_source
-            and "self._ref_inner_callable_storage_abi(" in state.mir_expr_utils_source,
-            "class_field_ref_inner_storage_metadata_is_projected": "metadata = callable_storage_metadata_for_abi(field_storage_abi)"
-            in state.method_source(
-                state.mir_expr_utils_source,
-                "_apply_class_field_callable_storage_metadata",
-            )
-            and "self._apply_projected_callable_storage_metadata("
-            in state.method_source(
-                state.mir_expr_utils_source,
-                "_apply_class_field_callable_storage_metadata",
-            ),
+            "new_array_result_marks_ref_inner_recursive_storage": _entry_04,
+            "array_element_metadata_consumes_ref_inner_storage_abi": _entry_05,
+            "class_field_ref_inner_storage_metadata_is_projected": _entry_06,
             "class_field_ref_return_marks_ref_inner_storage_abi": "if isinstance(expr, HirAttr):"
             in state.method_source(
                 state.mir_functions_source, "_expr_is_clean_ref_callable_storage_value"
@@ -214,47 +274,43 @@ def run(state: object) -> object:
                 state.mir_expr_utils_source,
                 "_mark_ref_inner_clean_callable_storage_abi",
             ),
-            "array_scope_cleanup_lowering_consumes_recursive_abi": state.array_scope_cleanup_lowering_ok,
-            "function_array_signature_consumes_recursive_abi": state.function_array_signature_abis.count(
-                "array(tuple(callable(clean)))"
-            )
-            >= 2,
+            "array_scope_cleanup_lowering_consumes_recursive_abi": _value_02,
+            "function_array_signature_consumes_recursive_abi": _entry_07,
             "array_return_value_boundary_consumes_recursive_abi": state.array_return_boundary_ok,
             "array_cleanup_consumes_recursive_element_abi": state.array_cleanup_ok,
             "array_cleanup_wrapper_consumes_recursive_element_abi": "tuple(callable(clean))"
             in state.array_cleanup_wrapper_abis,
-            "dynamic_dispatch_array_param_marks_clean_callable_storage_abi": state.dynamic_dispatch_array_param_ok,
-            "array_callable_loop_context_preserves_clean_abi": state.array_callable_loop_context_preserves_clean_abi,
-            "runtime_callable_scanner_resolved_param_type_fallback": state.runtime_callable_scanner_resolved_param_type_fallback,
-            "vref_callable_param_metadata_resolved_type_fallback": state.vref_callable_param_metadata_resolved_type_fallback,
-            "vref_dispatch_param_retain_consumes_clean_callable_storage_abi": state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi,
-            "call_param_type_helper_resolved_type_fallback": state.call_param_type_helper_resolved_type_fallback,
-            "call_site_expected_type_resolved_type_fallback": state.call_site_expected_type_resolved_type_fallback,
-            "vref_wrapper_symbol_uses_slot_identity_for_overloads": state.vref_wrapper_symbol_uses_slot_identity_for_overloads,
-            "method_dispatch_declared_type_resolved_type_fallback": state.method_dispatch_declared_type_resolved_type_fallback,
-            "runtime_vref_target_scanner_resolved_member_type_fallback": state.runtime_vref_target_scanner_resolved_member_type_fallback,
-            "type_object_static_param_resolved_type_fallback": state.type_object_static_param_resolved_type_fallback,
-            "type_object_constructor_param_resolved_type_fallback": state.type_object_constructor_param_resolved_type_fallback,
-            "exception_clean_callable_static_binding_resolved_type_fallback": state.exception_clean_callable_static_binding_resolved_type_fallback,
-            "function_param_entry_resolved_type_fallback": state.function_param_entry_resolved_type_fallback,
-            "vref_method_matching_resolved_type_fallback": state.vref_method_matching_resolved_type_fallback,
-            "callable_type_helper_requires_explicit_clean_flag": state.callable_type_helper_requires_explicit_clean_flag,
-            "generic_llvm_type_rejects_callable_fallback": state.generic_llvm_type_rejects_callable_fallback,
-            "legacy_exception_state_type_is_private_codegen_helper": state.legacy_exception_state_type_is_private_codegen_helper,
-            "legacy_callable_layout_clean_false_uses_are_isolated": state.legacy_callable_layout_clean_false_uses_are_isolated,
-            "callable_value_uses_clean_storage_metadata": state.callable_value_uses_clean_storage_metadata,
-            "type_object_dispatch_param_consumes_recursive_storage_abi": state.type_object_dispatch_param_consumes_recursive_storage_abi,
-            "callable_cleanup_helpers_require_explicit_clean": state.callable_cleanup_helpers_require_explicit_clean,
-            "tuple_child_storage_abi_precedes_legacy_fallback": state.tuple_child_storage_abi_precedes_legacy_fallback,
-            "legacy_signature_handles_variant_family_explicitly": state.legacy_signature_handles_variant_family_explicitly,
-            "legacy_signature_variant_precedes_generic_type_fallback": state.legacy_signature_variant_precedes_generic_type_fallback,
-            "ref_variant_layout_consumes_recursive_abi": "variant(tuple(callable(clean)), list(callable(clean)))"
-            in state.seen_layout_variant_abis,
+            "dynamic_dispatch_array_param_marks_clean_callable_storage_abi": _value_03,
+            "array_callable_loop_context_preserves_clean_abi": _value_04,
+            "runtime_callable_scanner_resolved_param_type_fallback": _value_05,
+            "vref_callable_param_metadata_resolved_type_fallback": _value_06,
+            "vref_dispatch_param_retain_consumes_clean_callable_storage_abi": _value_07,
+            "call_param_type_helper_resolved_type_fallback": _value_08,
+            "call_site_expected_type_resolved_type_fallback": _value_09,
+            "vref_wrapper_symbol_uses_slot_identity_for_overloads": _value_10,
+            "method_dispatch_declared_type_resolved_type_fallback": _value_11,
+            "runtime_vref_target_scanner_resolved_member_type_fallback": _value_12,
+            "type_object_static_param_resolved_type_fallback": _value_13,
+            "type_object_constructor_param_resolved_type_fallback": _value_14,
+            "exception_clean_callable_static_binding_resolved_type_fallback": _value_15,
+            "function_param_entry_resolved_type_fallback": _value_16,
+            "vref_method_matching_resolved_type_fallback": _value_17,
+            "callable_type_helper_requires_explicit_clean_flag": _value_18,
+            "generic_llvm_type_rejects_callable_fallback": _value_19,
+            "legacy_exception_state_type_is_private_codegen_helper": _value_20,
+            "legacy_callable_layout_clean_false_uses_are_isolated": _value_21,
+            "callable_value_uses_clean_storage_metadata": _value_22,
+            "type_object_dispatch_param_consumes_recursive_storage_abi": _value_23,
+            "callable_cleanup_helpers_require_explicit_clean": _value_24,
+            "tuple_child_storage_abi_precedes_legacy_fallback": _value_25,
+            "legacy_signature_handles_variant_family_explicitly": _value_26,
+            "legacy_signature_variant_precedes_generic_type_fallback": _value_27,
+            "ref_variant_layout_consumes_recursive_abi": _entry_08,
             "tuple_variant_layout_consumes_recursive_abi": state.seen_layout_variant_abis.count(
                 "variant(tuple(callable(clean)), list(callable(clean)))"
             )
             >= 2,
-            "callable_thunk_variant_member_selection_uses_hir_key": state.thunk_member_selection_uses_hir_key,
+            "callable_thunk_variant_member_selection_uses_hir_key": _value_28,
             "callable_thunk_variant_return_consumes_recursive_abi": (
                 "tuple(callable(clean))",
                 "list(callable(clean))",
@@ -264,7 +320,7 @@ def run(state: object) -> object:
             "callable_union_extract_consumes_member_recursive_abi": "tuple(callable(clean))"
             in state.union_extract_abis,
             "union_variant_constructor_matches_recursive_storage": state.union_constructor_match_ok,
-            "union_runtime_callable_storage_detection_matches_variant_family": state.union_runtime_callable_storage_ok,
+            "union_runtime_callable_storage_detection_matches_variant_family": _value_29,
             "codegen_value_boundary_uses_variant_family_helper": not any(
                 state.variant_family_value_boundary_raw_checks.values()
             ),
@@ -274,14 +330,11 @@ def run(state: object) -> object:
             "variant_family_core_helpers_use_shared_helper": not any(
                 state.variant_family_core_helper_raw_checks.values()
             ),
-            "exception_scanner_clean_context_is_complete": not state.exception_scanner_context_omissions,
-            "exception_finally_support_predicates_preserve_clean_iterator_context": state.exception_finally_support_predicates_preserve_clean_iterator_context,
-            "ref_literal_storage_abi_matches_recursive_model": state.ref_literal_storage_abi_source_guard
-            and state.ref_literal_storage_abi_matches_recursive_model,
-            "iterator_cleanup_payload_consumes_container_metadata": state.iterator_cleanup_payload_source_guard
-            and state.iterator_cleanup_payload_consumes_container_metadata,
-            "variant_new_selected_member_infers_clean_callable_abi": state.variant_selected_member_source_guard
-            and "callable(clean)" in state.variant_selected_member_value_abis,
+            "exception_scanner_clean_context_is_complete": _entry_09,
+            "exception_finally_support_predicates_preserve_clean_iterator_context": _value_30,
+            "ref_literal_storage_abi_matches_recursive_model": _entry_10,
+            "iterator_cleanup_payload_consumes_container_metadata": _entry_11,
+            "variant_new_selected_member_infers_clean_callable_abi": _entry_12,
             "array_element_metadata_uses_shared_helper": not any(
                 state.array_element_metadata_raw_checks.values()
             ),
@@ -289,9 +342,9 @@ def run(state: object) -> object:
                 state.mir_list_dict_set_child_metadata_raw_checks.values()
             )
             and (not state.mir_literal_set_child_metadata_raw_shape_check),
-            "projected_child_ref_inner_metadata_is_applied": state.projected_child_ref_inner_metadata_is_applied,
-            "projected_child_ref_inner_storage_metadata_is_applied": state.projected_child_ref_inner_storage_metadata_is_applied,
-            "projected_tuple_array_ref_inner_storage_metadata_is_applied": state.projected_tuple_array_ref_inner_storage_metadata_is_applied,
-            "dict_items_preserves_value_ref_inner_metadata": state.dict_items_preserves_value_ref_inner_metadata,
+            "projected_child_ref_inner_metadata_is_applied": _value_31,
+            "projected_child_ref_inner_storage_metadata_is_applied": _value_32,
+            "projected_tuple_array_ref_inner_storage_metadata_is_applied": _value_33,
+            "dict_items_preserves_value_ref_inner_metadata": _value_34,
         }
     )

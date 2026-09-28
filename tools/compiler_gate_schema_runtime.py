@@ -130,7 +130,10 @@ def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
         )
     median_seconds = value.get("median_seconds")
     if not is_positive_finite_number(median_seconds):
-        return f"fibonacci summary JSON must report positive finite median_seconds: {path}.median_seconds"
+        return (
+            f"fibonacci summary JSON must report positive finite "
+            f"median_seconds: {path}.median_seconds"
+        )
     if not math.isclose(
         float(best_seconds),
         min(float(sample) for sample in samples),
@@ -144,7 +147,10 @@ def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
             f"fibonacci summary JSON median_seconds does not match samples: {path}.median_seconds"
         )
     if float(median_seconds) < float(best_seconds):
-        return f"fibonacci summary JSON median_seconds is less than best_seconds: {path}.median_seconds"
+        return (
+            f"fibonacci summary JSON median_seconds is less "
+            f"than best_seconds: {path}.median_seconds"
+        )
     return None
 
 
@@ -185,7 +191,10 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
     ):
         return f"fibonacci hot-path IR detailed check must report residual symbols: {path}"
     if residual_symbols:
-        return f"fibonacci hot-path IR detailed check reports inline primitive residual symbols: {path}"
+        return (
+            f"fibonacci hot-path IR detailed check reports inline primitive residual "
+            f"symbols: {path}"
+        )
     violations = hot_path_checks.get("violations")
     if not isinstance(violations, list) or not all(
         isinstance(violation, str) for violation in violations
@@ -197,7 +206,10 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
         return f"fibonacci inline primitive module residual check did not pass: {path}"
     symbol_count = checks.get("inline_primitive_symbol_count")
     if not isinstance(symbol_count, int) or symbol_count <= 0:
-        return f"fibonacci inline primitive module residual check must report a positive symbol count: {path}"
+        return (
+            f"fibonacci inline primitive module residual check must report a positive "
+            f"symbol count: {path}"
+        )
     dynamic_check_failures = _failing_bool_checks(checks)
     if dynamic_check_failures:
         return f"fibonacci IR guard dynamic check did not pass: {path}." + ", ".join(
@@ -237,7 +249,10 @@ def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | N
     if not isinstance(used_count, int) or used_count <= 0:
         return f"fibonacci O0 inline body guard must report a positive used symbol count: {path}"
     if used_count > registry_count:
-        return f"fibonacci O0 inline body guard used symbol count exceeds registry symbol count: {path}"
+        return (
+            f"fibonacci O0 inline body guard used symbol count exceeds registry symbol "
+            f"count: {path}"
+        )
     used_symbols = checks.get("used_inline_primitive_symbols")
     if not isinstance(used_symbols, list) or not all(
         isinstance(symbol, str) for symbol in used_symbols

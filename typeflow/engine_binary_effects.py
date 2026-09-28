@@ -66,7 +66,8 @@ class BinaryEffects:
                         ">=",
                     } and not self._type_set_assignable_to(value.type_set, "bool"):
                         raise TypeFlowError(
-                            f"operator '{op}' method '{method_name}' must return bool, got {value.type_set.to_storage_type()}"
+                            f"operator '{op}' method '{method_name}' must return "
+                            f"bool, got {value.type_set.to_storage_type()}"
                         )
                     result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
@@ -112,7 +113,8 @@ class BinaryEffects:
                         ">=",
                     } and not self._type_set_assignable_to(value.type_set, "bool"):
                         raise TypeFlowError(
-                            f"operator '{op}' method '{method_name}' must return bool, got {value.type_set.to_storage_type()}"
+                            f"operator '{op}' method '{method_name}' must return "
+                            f"bool, got {value.type_set.to_storage_type()}"
                         )
                     result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None

@@ -144,7 +144,10 @@ def validate(summary: dict[str, object]) -> str | None:
         return error
     error = require_object_true_fields(
         "dependency_module_global_tuple_dict_list_lifecycle_ir",
-        "external_lifecycle dependency module-global tuple-dict-list lifecycle IR check did not pass",
+        (
+            "external_lifecycle dependency module-global tuple-dict-list lifecycle "
+            "IR check did not pass"
+        ),
         (
             "has_module_init",
             "has_module_fini",
@@ -159,7 +162,10 @@ def validate(summary: dict[str, object]) -> str | None:
         return error
     error = require_object_true_fields(
         "dependency_module_global_tuple_dict_list_rollback_ir",
-        "external_lifecycle dependency module-global tuple-dict-list rollback IR check did not pass",
+        (
+            "external_lifecycle dependency module-global tuple-dict-list rollback IR "
+            "check did not pass"
+        ),
         (
             "has_module_init",
             "init_has_clean_signature",

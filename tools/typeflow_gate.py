@@ -320,7 +320,10 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
             TypeFlowGate(
                 f"enforce-integration-chunk-{offset}",
                 "integration-enforce",
-                f"Selected enforcement audit for tests/integration embedded Cy corpus chunk at offset {offset}.",
+                (
+                    f"Selected enforcement audit for tests/integration embedded Cy corpus "
+                    f"chunk at offset {offset}."
+                ),
                 _integration_chunk_enforcement_gate(offset),
             )
         )
@@ -329,7 +332,10 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
             TypeFlowGate(
                 f"apply-validate-integration-chunk-{offset}",
                 "integration-apply-validation",
-                f"In-memory annotation-apply validation for tests/integration embedded Cy corpus chunk at offset {offset}.",
+                (
+                    f"In-memory annotation-apply validation for tests/integration embedded "
+                    f"Cy corpus chunk at offset {offset}."
+                ),
                 _integration_chunk_apply_validation_gate(offset),
             )
         )
@@ -364,12 +370,18 @@ def default_presets(
     return (
         TypeFlowGatePreset(
             "smoke",
-            "Fast local and pull-request gate: core unit coverage plus smallest real-source report gates.",
+            (
+                "Fast local and pull-request gate: core unit coverage plus smallest real-source "
+                "report gates."
+            ),
             ("hir-coverage", "unit-core", "report-builtins", "report-root-cy"),
         ),
         TypeFlowGatePreset(
             "smoke-plus",
-            "Expanded local gate: smoke plus one embedded integration corpus and all stable integration chunks.",
+            (
+                "Expanded local gate: smoke plus one embedded integration corpus and all "
+                "stable integration chunks."
+            ),
             (
                 "hir-coverage",
                 "unit-core",
@@ -413,7 +425,10 @@ def default_presets(
         ),
         TypeFlowGatePreset(
             "integration-apply",
-            "In-memory TypeFlow annotation-apply validation gates for known pending integration chunks.",
+            (
+                "In-memory TypeFlow annotation-apply validation gates for known pending "
+                "integration chunks."
+            ),
             integration_apply_validation_gate_names,
         ),
         TypeFlowGatePreset(

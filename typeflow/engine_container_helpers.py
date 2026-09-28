@@ -275,7 +275,8 @@ class ContainerHelpers:
                     continue
                 actual = arg.storage_type or arg.type_set.to_storage_type()
                 raise TypeFlowError(
-                    f"{name}(...) callback may receive {actual} but parameter '{param.name}' expects {param_annotation}"
+                    f"{name}(...) callback may receive {actual} but parameter '{param.name}' "
+                    f"expects {param_annotation}"
                 )
         finally:
             self.current_module = previous_module

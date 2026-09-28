@@ -29,12 +29,17 @@ CATEGORIES: tuple[ResidualCategory, ...] = (
     ResidualCategory(
         name="central_abi_definition",
         paths=frozenset({"cyc/mir/exception_abi.py"}),
-        reason="uncategorized central explicit exception ABI definitions; split before accepting growth",
+        reason=(
+            "uncategorized central explicit exception ABI definitions; split before "
+            "accepting growth"
+        ),
     ),
     ResidualCategory(
         name="central_hidden_state_param",
         paths=frozenset(),
-        reason="central hidden explicit-state parameter name and hidden parameter helper definitions",
+        reason=(
+            "central hidden explicit-state parameter name and hidden parameter helper definitions"
+        ),
     ),
     ResidualCategory(
         name="central_exception_state_layout",

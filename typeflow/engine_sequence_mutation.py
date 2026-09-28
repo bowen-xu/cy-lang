@@ -370,5 +370,8 @@ class SequenceMutation:
         self, receiver_name: str, target: AbstractValue
     ) -> str:
         if target.const_value is UNKNOWN_CONST:
-            return f"{receiver_name}.index missing value type {target.type_set.to_storage_type()} in static {receiver_name}"
+            return (
+                f"{receiver_name}.index missing value type {target.type_set.to_storage_type()} "
+                f"in static {receiver_name}"
+            )
         return f"{receiver_name}.index missing static value {target.const_value!r}"

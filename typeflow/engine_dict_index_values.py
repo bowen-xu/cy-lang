@@ -186,7 +186,8 @@ class DictIndexValues:
                 value_type = str(value_type_key)
                 if not self._type_set_assignable_to(index.type_set, key_type):
                     raise TypeFlowError(
-                        f"dict index expects key type {key_type_key}, got {index.type_set.to_storage_type()}"
+                        f"dict index expects key type {key_type_key}, got "
+                        f"{index.type_set.to_storage_type()}"
                     )
                 self._check_hashable_value(index, "dict key")
                 precise = self._static_dict_key_value(receiver, index)
@@ -208,7 +209,8 @@ class DictIndexValues:
                     result = result.join(sequence_value, max_members=self.max_variant_members)
         if invalid:
             raise TypeFlowError(
-                f"index access is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"index access is not valid for possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         self._reject_deleted_slot_value(result, "index slot")
         return result

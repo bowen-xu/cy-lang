@@ -199,7 +199,8 @@ class CallableValues:
         narrowed_args = self._narrow_or_bind_args_for_params(function, args, arg_exprs, call_env)
         if narrowed_args is None:
             raise TypeFlowError(
-                f"callable '{function.name}' does not accept argument type(s): {', '.join(arg.type_set.to_storage_type() for arg in args)}"
+                f"callable '{function.name}' does not accept argument "
+                f"type(s): {', '.join(arg.type_set.to_storage_type() for arg in args)}"
             )
         original = function
         function = self._specialize_function(function, narrowed_args)
@@ -282,7 +283,8 @@ class CallableValues:
             )
         if result.is_bottom and invalid:
             raise TypeFlowError(
-                f"callable invoke is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"callable invoke is not valid for possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return AbstractValue.from_type_set(result, origin="invoke")
 

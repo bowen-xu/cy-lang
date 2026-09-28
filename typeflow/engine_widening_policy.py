@@ -86,7 +86,10 @@ class WideningPolicy:
                 continue
             self._handle_variant_policy(
                 self.policy.implicit_local_variant,
-                f"implicit local variant inferred for '{name}': {binding.value.type_set.to_storage_type()}",
+                (
+                    f"implicit local variant inferred for '{name}': "
+                    f"{binding.value.type_set.to_storage_type()}"
+                ),
             )
         if is_variant_candidate(result.return_value):
             self._handle_variant_policy(

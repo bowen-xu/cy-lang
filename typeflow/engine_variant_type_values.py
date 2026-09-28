@@ -259,7 +259,8 @@ class VariantTypeValues:
             )
             if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
                 raise TypeFlowError(
-                    f"variant constructor selected index {expr.selected_index} is out of range for {variant_type}"
+                    f"variant constructor selected index {expr.selected_index} is out of range "
+                    f"for {variant_type}"
                 )
             selected_type = (
                 self._resolve_annotation(str(source_order_members[expr.selected_index]))
@@ -283,7 +284,8 @@ class VariantTypeValues:
         if active_set.is_bottom:
             target = str(selected_type) if selected_type is not None else variant_type
             raise TypeFlowError(
-                f"cannot construct {variant_type} from {value.type_set.to_storage_type()} for {target}"
+                f"cannot construct {variant_type} from {value.type_set.to_storage_type()} "
+                f"for {target}"
             )
         constructed = AbstractValue.from_type_set(
             active_set,

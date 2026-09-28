@@ -36,7 +36,10 @@ def validate(summary: dict[str, object]) -> str | None:
         return "fibonacci summary JSON is missing boolean field: ratio.passed"
     ratio_value = ratio.get("cy_best_over_cpp_best")
     if not is_positive_finite_number(ratio_value):
-        return "fibonacci summary JSON must report a positive finite ratio: ratio.cy_best_over_cpp_best"
+        return (
+            "fibonacci summary JSON must report a positive "
+            "finite ratio: ratio.cy_best_over_cpp_best"
+        )
     max_allowed = ratio.get("max_allowed")
     if max_allowed is not None and (not is_positive_finite_number(max_allowed)):
         return "fibonacci summary JSON must report a positive finite max ratio when present"

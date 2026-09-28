@@ -49,12 +49,8 @@ def run(state: object) -> object:
     state.variant_member_value_type_methods = (
         state.implementation_method_source(state.codegen_variant_text, "_emit_variant_new"),
         state.implementation_method_source(state.codegen_variant_text, "_emit_variant_unwrap"),
-        state.implementation_method_source(
-            state.codegen_variant_text, "_emit_variant_member_addr"
-        ),
-        state.implementation_method_source(
-            state.codegen_variant_text, "_emit_variant_copy_value"
-        ),
+        state.implementation_method_source(state.codegen_variant_text, "_emit_variant_member_addr"),
+        state.implementation_method_source(state.codegen_variant_text, "_emit_variant_copy_value"),
         state.implementation_method_source(
             state.codegen_variant_text, "_emit_variant_owned_member_cleanup"
         ),
@@ -77,10 +73,7 @@ def run(state: object) -> object:
         "def _owned_value_cleanup_metadata(" in state.codegen_variant_text
         and "def _emit_owned_value_cleanup_from_ptr_with_meta(" in state.codegen_variant_text
         and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr(") >= 2)
-        and (
-            state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr_with_meta(")
-            >= 3
-        )
+        and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr_with_meta(") >= 3)
     )
     state.set_container_instr_source = state.method_source(
         state.codegen_container_set_text, "_emit_set_container_instr"

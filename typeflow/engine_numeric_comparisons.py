@@ -290,11 +290,13 @@ class NumericComparisons:
                 continue
             if not self._type_set_assignable_to(bool_result.type_set, "bool"):
                 raise TypeFlowError(
-                    f"{context} method '__bool__' must return bool, got {bool_result.type_set.to_storage_type()}"
+                    f"{context} method '__bool__' must return bool, "
+                    f"got {bool_result.type_set.to_storage_type()}"
                 )
         if invalid:
             raise TypeFlowError(
-                f"{context} expects bool, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"{context} expects bool, got possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
 
     def _static_bool_like_value_truth(self, value: AbstractValue) -> bool | None:
@@ -363,7 +365,8 @@ class NumericComparisons:
         ]
         if invalid:
             raise TypeFlowError(
-                f"{context} expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"{context} expects numeric, got possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
 
     def _infer_class_bool_overload(

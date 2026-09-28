@@ -218,7 +218,8 @@ class AggregateBuiltins:
                     result = result.join(overloaded, max_members=self.max_variant_members)
         if invalid:
             raise TypeFlowError(
-                f"abs(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"abs(...) expects numeric, got possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
@@ -252,7 +253,8 @@ class AggregateBuiltins:
             )
         if invalid:
             raise TypeFlowError(
-                f"round(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"round(...) expects numeric, got possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 

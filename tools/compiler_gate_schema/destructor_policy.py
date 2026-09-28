@@ -118,7 +118,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_staticmethod_ir.get(field) is not True:
-            return f"destructor_policy throwing nested staticmethod destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested staticmethod destructor IR check did "
+                f"not pass: {field}"
+            )
     self_method_ir = summary.get("self_method_exception_propagating_call_ir")
     if not isinstance(self_method_ir, dict):
         return _missing_field("object", "self_method_exception_propagating_call_ir")
@@ -144,7 +147,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if self_ref_method_ir.get(field) is not True:
-            return f"destructor_policy throwing self-ref-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing self-ref-method destructor IR check did not "
+                f"pass: {field}"
+            )
     branch_local_self_ref_alias_ir = summary.get(
         "branch_local_self_ref_alias_exception_propagating_call_ir"
     )
@@ -158,7 +164,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if branch_local_self_ref_alias_ir.get(field) is not True:
-            return f"destructor_policy throwing branch-local self-ref alias destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing branch-local self-ref alias destructor IR "
+                f"check did not pass: {field}"
+            )
     self_cref_method_ir = summary.get("self_cref_method_exception_propagating_call_ir")
     if not isinstance(self_cref_method_ir, dict):
         return _missing_field("object", "self_cref_method_exception_propagating_call_ir")
@@ -170,7 +179,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if self_cref_method_ir.get(field) is not True:
-            return f"destructor_policy throwing self-cref-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing self-cref-method destructor IR check did "
+                f"not pass: {field}"
+            )
     nested_self_method_ir = summary.get("nested_self_method_exception_propagating_call_ir")
     if not isinstance(nested_self_method_ir, dict):
         return _missing_field("object", "nested_self_method_exception_propagating_call_ir")
@@ -183,7 +195,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_self_method_ir.get(field) is not True:
-            return f"destructor_policy throwing nested self-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested self-method destructor IR check did "
+                f"not pass: {field}"
+            )
     nested_self_ref_method_ir = summary.get("nested_self_ref_method_exception_propagating_call_ir")
     if not isinstance(nested_self_ref_method_ir, dict):
         return _missing_field("object", "nested_self_ref_method_exception_propagating_call_ir")
@@ -196,7 +211,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_self_ref_method_ir.get(field) is not True:
-            return f"destructor_policy throwing nested self-ref-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested self-ref-method destructor IR check "
+                f"did not pass: {field}"
+            )
     nested_self_cref_method_ir = summary.get(
         "nested_self_cref_method_exception_propagating_call_ir"
     )
@@ -211,7 +229,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_self_cref_method_ir.get(field) is not True:
-            return f"destructor_policy throwing nested self-cref-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested self-cref-method destructor IR check "
+                f"did not pass: {field}"
+            )
     self_field_method_ir = summary.get("self_field_method_exception_propagating_call_ir")
     if not isinstance(self_field_method_ir, dict):
         return _missing_field("object", "self_field_method_exception_propagating_call_ir")
@@ -223,7 +244,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if self_field_method_ir.get(field) is not True:
-            return f"destructor_policy throwing self-field-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing self-field-method destructor IR check did "
+                f"not pass: {field}"
+            )
     nested_self_field_method_ir = summary.get(
         "nested_self_field_method_exception_propagating_call_ir"
     )
@@ -238,7 +262,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_self_field_method_ir.get(field) is not True:
-            return f"destructor_policy throwing nested self-field-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested self-field-method destructor IR check "
+                f"did not pass: {field}"
+            )
     local_constructor_method_ir = summary.get(
         "local_constructor_method_exception_propagating_call_ir"
     )
@@ -252,7 +279,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if local_constructor_method_ir.get(field) is not True:
-            return f"destructor_policy throwing local-constructor-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing local-constructor-method destructor IR check "
+                f"did not pass: {field}"
+            )
     nested_helper_local_constructor_method_ir = summary.get(
         "nested_helper_local_constructor_method_exception_propagating_call_ir"
     )
@@ -270,7 +300,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_helper_local_constructor_method_ir.get(field) is not True:
-            return f"destructor_policy throwing nested-helper-local-constructor-method IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested-helper-local-constructor-method IR "
+                f"check did not pass: {field}"
+            )
     nested_helper_local_constructor_field_method_ir = summary.get(
         "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
     )
@@ -288,7 +321,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_helper_local_constructor_field_method_ir.get(field) is not True:
-            return f"destructor_policy throwing nested-helper-local-constructor-field-method IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested-helper-local-constructor-field-method "
+                f"IR check did not pass: {field}"
+            )
     nested_helper_local_constructor_field_alias_ir = summary.get(
         "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
     )
@@ -306,7 +342,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_helper_local_constructor_field_alias_ir.get(field) is not True:
-            return f"destructor_policy throwing nested-helper-local-constructor-field-alias IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested-helper-local-constructor-field-alias "
+                f"IR check did not pass: {field}"
+            )
     local_constructor_field_method_ir = summary.get(
         "local_constructor_field_method_exception_propagating_call_ir"
     )
@@ -322,7 +361,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if local_constructor_field_method_ir.get(field) is not True:
-            return f"destructor_policy throwing local-constructor-field-method destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing local-constructor-field-method destructor "
+                f"IR check did not pass: {field}"
+            )
     local_constructor_field_alias_ir = summary.get(
         "local_constructor_field_alias_exception_propagating_call_ir"
     )
@@ -338,7 +380,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if local_constructor_field_alias_ir.get(field) is not True:
-            return f"destructor_policy throwing local-constructor-field-alias destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing local-constructor-field-alias destructor "
+                f"IR check did not pass: {field}"
+            )
     local_constructor_alias_ir = summary.get(
         "local_constructor_alias_exception_propagating_call_ir"
     )
@@ -352,7 +397,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if local_constructor_alias_ir.get(field) is not True:
-            return f"destructor_policy throwing local-constructor-alias destructor IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing local-constructor-alias destructor IR check "
+                f"did not pass: {field}"
+            )
     nested_helper_local_constructor_alias_ir = summary.get(
         "nested_helper_local_constructor_alias_exception_propagating_call_ir"
     )
@@ -370,7 +418,10 @@ def validate(summary: dict[str, object]) -> str | None:
         "has_no_call_exc_flag",
     ):
         if nested_helper_local_constructor_alias_ir.get(field) is not True:
-            return f"destructor_policy throwing nested-helper local-constructor-alias IR check did not pass: {field}"
+            return (
+                f"destructor_policy throwing nested-helper local-constructor-alias IR "
+                f"check did not pass: {field}"
+            )
     no_unwind_constructor_ir = summary.get("static_no_unwind_constructor_ir")
     if not isinstance(no_unwind_constructor_ir, dict):
         return _missing_field("object", "static_no_unwind_constructor_ir")

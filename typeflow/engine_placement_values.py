@@ -374,7 +374,8 @@ class PlacementValues:
             array_type,
             env,
             origin=f"placement new {array_type}",
-            error_message="placement array target must be ref[array[T, N]] or writable array lvalue",
+            error_message="placement array target must be ref[array[T, N]] "
+            "or writable array lvalue",
         )
 
     def _class_type_arg_bindings(self, class_name: str, class_def: ClassDef) -> dict[str, str]:

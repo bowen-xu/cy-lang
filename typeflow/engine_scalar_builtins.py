@@ -140,7 +140,8 @@ class ScalarBuiltins:
                                 )
         if invalid:
             raise TypeFlowError(
-                f"pow(...) with modulo expects integer primitive arguments, got possible type(s): {', '.join(sorted(set(invalid)))}"
+                f"pow(...) with modulo expects integer primitive arguments, got possible "
+                f"type(s): {', '.join(sorted(set(invalid)))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
@@ -236,7 +237,8 @@ class ScalarBuiltins:
         invalid = [member for member in value.type_set.members if member not in valid]
         if invalid:
             raise TypeFlowError(
-                f"print {name} expects str or NoneType, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"print {name} expects str or NoneType, got possible "
+                f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
 
     def _direct_primitive_constructor_type(self, name: str) -> TypeKey | None:
@@ -299,7 +301,8 @@ class ScalarBuiltins:
                 continue
             if not self._type_set_assignable_to(overloaded.type_set, "bool"):
                 raise TypeFlowError(
-                    f"bool(...) method '__bool__' must return bool, got {overloaded.type_set.to_storage_type()}"
+                    f"bool(...) method '__bool__' must return bool, "
+                    f"got {overloaded.type_set.to_storage_type()}"
                 )
             result = result.join(
                 overloaded.with_type_set(overloaded.type_set, origin="bool constructor"),
@@ -307,7 +310,8 @@ class ScalarBuiltins:
             )
         if invalid:
             raise TypeFlowError(
-                f"bool(...) expects numeric primitive or __bool__ method, got {', '.join(str(item) for item in sorted(invalid))}"
+                f"bool(...) expects numeric primitive or __bool__ "
+                f"method, got {', '.join(str(item) for item in sorted(invalid))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
@@ -364,7 +368,8 @@ class ScalarBuiltins:
                 overloaded = self._infer_class_str_like_overload(name, "__repr__", narrowed, member)
                 if overloaded is None:
                     raise TypeFlowError(
-                        f"{name}(...) is not valid for class {member}; missing __repr__(self) -> str"
+                        f"{name}(...) is not valid for class {member}; missing __repr__(self) "
+                        f"-> str"
                     )
                 if name == "ascii" and isinstance(overloaded.const_value, str):
                     overloaded = replace(

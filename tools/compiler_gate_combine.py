@@ -165,14 +165,17 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
             item["full_track_complete"] = True
     full_goal_requirements = [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
     completion_reason = (
-        "The compiler/runtime optimization goal is covered by the current audited gate: all required "
+        "The compiler/runtime optimization goal is covered by the current audited "
+        "gate: all required "
         "commands passed, Fibonacci performance/IR guards passed, primitive inline support passed, "
         "and every tracked zero-cost exception / dynamic storage / payload / destructor / external "
         "lifecycle completion blocker is stage-closed by machine-readable evidence."
         if full_goal_complete
         else (
-            "This gate proves the current audited mainline sample set, Fibonacci performance/IR guards, "
-            "and inline primitive support boundaries. It does not prove the full zero-cost exception ABI migration."
+            "This gate proves the current audited mainline sample set, Fibonacci "
+            "performance/IR guards, "
+            "and inline primitive support boundaries. It does not prove the full "
+            "zero-cost exception ABI migration."
         )
     )
     return {

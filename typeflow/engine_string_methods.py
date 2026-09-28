@@ -345,7 +345,8 @@ class StringMethods:
             item = self._iter_element_value_from_storage(args[0], "str.join item")
             if not self._type_set_assignable_to(item.type_set, "str"):
                 raise TypeFlowError(
-                    f"str.join cannot accept element type {item.type_set.to_storage_type()} for str iterable"
+                    f"str.join cannot accept element type {item.type_set.to_storage_type()} "
+                    f"for str iterable"
                 )
             const_value = self._static_str_join_result(receiver, args[0])
             return (

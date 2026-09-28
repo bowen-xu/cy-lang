@@ -345,7 +345,8 @@ class SymbolResolution:
                 ]
                 if missing:
                     raise TypeFlowError(
-                        f"vref target '{inner}' is not closed; missing associated type binding(s): {', '.join(missing)}"
+                        f"vref target '{inner}' is not closed; missing associated type binding(s): "
+                        f"{', '.join(missing)}"
                     )
 
     def _check_type_annotation_visible(self, annotation: str) -> None:

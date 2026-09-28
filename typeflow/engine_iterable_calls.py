@@ -244,7 +244,8 @@ class IterableCalls:
             )
         if invalid:
             raise TypeFlowError(
-                f"next(...) expects iterator, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"next(...) expects iterator, got possible type(s): "
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         entries = self._static_iter_entries(iterator)
         if entries is not None:

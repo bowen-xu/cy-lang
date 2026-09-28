@@ -809,3 +809,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 修正 `callable_storage_verify_01` 在设置 iterator slot 时重置 `_current_func/_current_block` 导致 cleanup lowering 失去活动 MIR block 的问题，使用已建立的 probe contract 同时传入 function、block 与 var map。
 - 修复后精准 gate 的异常已清零，但仍有 8 个既有 callable-storage 断言未通过：`mir_var_layout_consumes_recursive_storage_abi`、legacy callable layout/signature 分支、cleanup helper clean 约束、codegen variant metadata/owned cleanup 以及 variant runtime lifecycle。这些属于特殊 ABI 实现任务，暂不以格式批次强行修改。
+
+### 2026-09-29 tools/typeflow deferred formatting and report-boundary batch
+
+- 按用户确认的提速策略，批量处理此前暂缓的 `tools/` 与 `typeflow/` 简单规范问题：对 gate schema/steps、TypeFlow engine/bridge、LLJIT/exception audit 辅助模块执行等价 100 列分行与局部状态读取收束；不改变 gate schema、MIR/LLVM ABI、native IR、zero-cost EH 或 TypeFlow 结果。
+- 修复 TypeFlow report CLI 对明确的 `ModuleLoadError` 漏接，继续保持非 strict 模式将文件加载失败归档为 JSON、strict 模式原样抛出。
+- 验证：compileall、Ruff；TypeFlow 组合回归 `2335 passed / 383 subtests`。全量手写 coding-standard 快照为 `873 modules / 311 findings`，其中 49 个长行类别和 3 个 `typing.Any` 导入仍保留。
+- BasedPyright 对整个 `typeflow/` 仍暴露既有 mixin/facade 类型库存，未将该既有库存误报为本批次完成；PRE-004 composition-root/session 解耦、PRE-009 大模块拆分、PRE-010 其余长函数和 PRE-013 最终全量门禁继续列为未完成。

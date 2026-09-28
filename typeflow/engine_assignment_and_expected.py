@@ -437,12 +437,14 @@ class AssignmentExpectedTypes:
         borrowers = env.live_ref_borrowers_for(expr.target.name)
         if borrowers:
             raise TypeFlowError(
-                f"cannot move binding '{expr.target.name}' while borrowed by {', '.join(sorted(borrowers))}"
+                f"cannot move binding '{expr.target.name}' while "
+                f"borrowed by {', '.join(sorted(borrowers))}"
             )
         callable_borrowers = self._live_callable_capture_borrowers_for(expr.target.name, env)
         if callable_borrowers:
             raise TypeFlowError(
-                f"cannot move binding '{expr.target.name}' while captured by {', '.join(sorted(callable_borrowers))}"
+                f"cannot move binding '{expr.target.name}' while "
+                f"captured by {', '.join(sorted(callable_borrowers))}"
             )
         unique_ids = env.unique_owned_object_ids(expr.target.name)
         if binding.value.object_ids - unique_ids:

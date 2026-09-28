@@ -223,7 +223,10 @@ def build_remaining_track_evidence(
                 and callable_evidence.get("matrix_complete") is True
             ),
             "evidence": callable_evidence,
-            "next_completion_step": "turn recursive callable/vref/container storage coverage into an explicit full-track completion matrix",
+            "next_completion_step": (
+                "turn recursive callable/vref/container storage coverage into an explicit "
+                "full-track completion matrix"
+            ),
         },
         "exception_payload_ownership": {
             "stage_evidence_passed": (
@@ -232,7 +235,10 @@ def build_remaining_track_evidence(
                 and payload_evidence.get("missing_patterns_empty") is True
             ),
             "evidence": payload_evidence,
-            "next_completion_step": "close the remaining borrowed payload ownership matrix or keep unsupported escapes explicit",
+            "next_completion_step": (
+                "close the remaining borrowed payload ownership matrix or keep unsupported "
+                "escapes explicit"
+            ),
         },
         "destructor_unwind_policy": {
             "stage_evidence_passed": (
@@ -241,7 +247,10 @@ def build_remaining_track_evidence(
                 and destructor_evidence.get("matrix_complete") is True
             ),
             "evidence": destructor_evidence,
-            "next_completion_step": "define the complete destructor exception propagation policy beyond the proven helper slice",
+            "next_completion_step": (
+                "define the complete destructor exception propagation policy beyond the "
+                "proven helper slice"
+            ),
         },
         "external_lifecycle_cleanup": {
             "stage_evidence_passed": (
@@ -251,7 +260,10 @@ def build_remaining_track_evidence(
                 and external_evidence.get("matrix_complete") is True
             ),
             "evidence": external_evidence,
-            "next_completion_step": "promote the external lifecycle matrix from sampled coverage to an explicit completion checklist",
+            "next_completion_step": (
+                "promote the external lifecycle matrix from sampled coverage to an explicit "
+                "completion checklist"
+            ),
         },
     }
     track_evidence: list[dict[str, object]] = []

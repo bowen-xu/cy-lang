@@ -53,7 +53,8 @@ class CallKwargs:
             raise TypeFlowError(f"{call_name} does not accept dynamic **kwargs")
         if len(positional) > len(names):
             raise TypeFlowError(
-                f"{call_name} does not accept keyword argument layout with {len(positional)} positional arguments"
+                f"{call_name} does not accept keyword argument layout with {len(positional)} "
+                f"positional arguments"
             )
         ordered = [None] * len(names)
         for index, value in enumerate(positional):
@@ -160,7 +161,8 @@ class CallKwargs:
             raise TypeFlowError("sorted does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sorted does not accept keyword argument layout with {len(positional)} positional arguments"
+                f"sorted does not accept keyword argument layout with {len(positional)} "
+                f"positional arguments"
             )
         values: dict[str, AbstractValue] = {}
         for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
@@ -194,7 +196,8 @@ class CallKwargs:
             raise TypeFlowError("sorted does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sorted does not accept keyword argument layout with {len(positional)} positional arguments"
+                f"sorted does not accept keyword argument layout with {len(positional)} "
+                f"positional arguments"
             )
         values: dict[str, Expr] = {}
         for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
@@ -324,7 +327,8 @@ class CallKwargs:
         if "iterable" in values:
             if len(positional) > 1:
                 raise TypeFlowError(
-                    f"{name} does not accept keyword argument layout with {len(positional)} positional arguments"
+                    f"{name} does not accept keyword argument layout with {len(positional)} "
+                    f"positional arguments"
                 )
             if positional:
                 raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
@@ -356,7 +360,8 @@ class CallKwargs:
         if "iterable" in values:
             if len(positional) > 1:
                 raise TypeFlowError(
-                    f"{name} does not accept keyword argument layout with {len(positional)} positional arguments"
+                    f"{name} does not accept keyword argument layout with {len(positional)} "
+                    f"positional arguments"
                 )
             if positional:
                 raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")

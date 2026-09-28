@@ -449,6 +449,8 @@ IR backend provider 边界。
 | 2026-09-28 | PRE-010 try/except unwind 職责闭包 | 将 313 行总控拆为 try/catch 扫描、单语句判定与 call unwind 辅助函数，消费 `TryCallableContext` | 保持 raise/catch、nested try、clean callable proof、explicit exception ABI 与 zero-cost no-unwind 判定；未改 payload/cleanup 语义 | Ruff、compileall、BasedPyright 0/0；MIR EH + exception integration 425 passed / 35 subtests | 完成该长函数職责拆分；PRE-010 其他长函数仍待处理 |
 | 2026-09-28 | PRE-010 catch-body fast-path 職责闭包 | 将 catch body 总控拆为 statement contract、loop metadata、if/match 路径分析和 context merge | 保持 loop/if/match 证明隔离、无 else 路径、catch binding/payload 与 legacy callable boundary | Ruff、compileall、BasedPyright 0/0；MIR EH + exception integration 425 passed / 35 subtests | 完成 catch-body 总控拆分；其他 PRE-010 长函数仍待处理 |
 
+| 2026-09-29 | PRE-002 deferred tools/typeflow simple cleanup | 批量拆分 gate/bridge/engine 辅助模块超长字面量和表达式，收束 callable-storage gate 局部状态读取；补齐 report CLI 的 `ModuleLoadError` 加载失败边界 | 保持 gate schema、TypeFlow 报告合并、MIR/LLVM ABI、native IR 与 zero-cost EH 行为 | compileall、Ruff；TypeFlow 组合回归 2335 passed / 383 subtests；coding-standard 873 modules / 311 findings | 简单库存收口；49 个长行类别、3 个 `typing.Any`、composition-root/session 解耦与最终全量门禁仍待处理 |
+
 ## 8. 例子程序规划与索引
 
 例子应小而完整，并至少包含以下信息：

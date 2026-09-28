@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 
+from cyc.hir.modules import ModuleLoadError
 from tools.typeflow_report_analysis import analyze_path_to_jsonable_with_timeout
 from tools.typeflow_report_core import (
     expand_cy_paths,
@@ -49,7 +50,9 @@ def main(argv: list[str] | None = None) -> int:
         "--paths-from",
         action="append",
         default=[],
-        help="Read Cy source paths from a newline-delimited file, or '-' for stdin. May be repeated.",
+        help=(
+            "Read Cy source paths from a newline-delimited file, or '-' for stdin. May be repeated."
+        ),
     )
     parser.add_argument(
         "--python-test-corpus",
@@ -59,7 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         metavar="PATH",
         help=(
             "Extract positive embedded Cy source strings from Python test files or directories. "
-            "May be repeated; calls inside unittest assertRaises/assertRaisesRegex blocks are skipped."
+            "May be repeated; calls inside unittest assertRaises/assertRaisesRegex "
+            "blocks are skipped."
         ),
     )
     parser.add_argument(
@@ -102,7 +106,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-imports",
         action="store_true",
-        help="Only report functions declared by the root module, not imported semantic HIR modules.",
+        help=(
+            "Only report functions declared by the root module, not imported semantic HIR modules."
+        ),
     )
     parser.add_argument(
         "--all-return-sites",
@@ -146,7 +152,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Audit selected HIR return resolved_type entries as if TypeFlow were authoritative. "
-            "This emits enforcement decisions and exits non-zero on any pending write, manual review, "
+            "This emits enforcement decisions and exits non-zero on any pending write, "
+            "manual review, "
             "current-more-precise result, or blocked result. It does not mutate HIR."
         ),
     )
@@ -155,7 +162,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Apply pending TypeFlow-more-precise return annotations to the in-memory semantic HIR, "
-            "then re-run the report to verify the applied annotations converge to accepted results. "
+            "then re-run the report to verify the applied annotations converge to "
+            "accepted results. "
             "This does not write source files."
         ),
     )
@@ -264,6 +272,7 @@ def main(argv: list[str] | None = None) -> int:
         except (
             AttributeError,
             KeyError,
+            ModuleLoadError,
             OSError,
             RuntimeError,
             SyntaxError,

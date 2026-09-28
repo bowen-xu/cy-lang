@@ -31,7 +31,8 @@ class BuiltinKwargs:
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
+                f"sort does not accept keyword argument layout with {len(positional)} "
+                f"positional arguments"
             )
         values: dict[str, Expr] = {}
         for name, value in kwargs:

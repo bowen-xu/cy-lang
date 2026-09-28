@@ -207,7 +207,8 @@ class MethodValues:
             )
         if invalid:
             raise TypeFlowError(
-                f"method '{expr.method_name}' is not available for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"method '{expr.method_name}' is not available "
+                f"for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         return result
 
@@ -412,7 +413,8 @@ class MethodValues:
                     f"cannot call mutating method '{expr.method_name}' through cref receiver"
                 )
             raise TypeFlowError(
-                f"method '{expr.method_name}' is not available for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                f"method '{expr.method_name}' is not available "
+                f"for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         if result.type_set.is_bottom:
             if readonly_blocked:

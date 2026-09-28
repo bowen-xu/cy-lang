@@ -177,7 +177,10 @@ def classify_type_difference(
         current,
         typeflow,
         DifferentialCategory.POLICY_DIFFERENCE,
-        f"results are incomparable under top-level variant comparison: current={current}, TypeFlow={typeflow}",
+        (
+            f"results are incomparable under top-level variant comparison: current={current}, "
+            f"TypeFlow={typeflow}"
+        ),
     )
 
 
