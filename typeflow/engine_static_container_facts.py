@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["StaticContainerFacts"]
 
+from collections.abc import Iterable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -33,11 +35,94 @@ from typeflow.types import (
 )
 
 
+class _StaticContainerFactsHost(Protocol):
+    """静态 iterable/dict/range facts 所需的最小宿主协作契约。"""
+
+    max_static_iter_entries: int
+    max_variant_members: int
+
+    def _values_local_ref_targets(self, values: Iterable[AbstractValue], env: TypeEnv | None = None) -> frozenset[str]: ...
+
+    def _values_contained_object_ids(self, values: Iterable[AbstractValue], env: TypeEnv | None = None) -> frozenset[str]: ...
+
+    def _static_iterable_prefix_tail_child_facts(self, value: AbstractValue) -> tuple[frozenset[str], frozenset[str]] | None: ...
+
+    def _iter_element_local_ref_targets(self, iterable: AbstractValue) -> frozenset[str]: ...
+
+    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]: ...
+
+    def _static_len_value(self, value: AbstractValue, typ: TypeKey) -> int | None: ...
+
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+
+    def _static_iter_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_tuple_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _tuple_runtime_const(self, receiver: AbstractValue) -> object: ...
+
+    def _static_dict_entries(self, receiver: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _tuple_const_from_values(self, values: Iterable[AbstractValue]) -> object: ...
+
+    def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool: ...
+
+    def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
+
+    def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[object, ...]: ...
+
+    def _lookup_method(self, class_def: object, method_name: str) -> object | None: ...
+
+    def _narrow_args_for_params(self, function: object, args: list[AbstractValue]) -> list[AbstractValue] | None: ...
+
+    def _solve_method_summary(self, class_def: object, method: object, receiver: AbstractValue, args: list[AbstractValue]) -> AbstractValue: ...
+
+    def _static_iterable_child_facts_after_prefix(
+        self: _StaticContainerFactsHost,
+        value: AbstractValue,
+        prefix_entries: tuple[AbstractValue, ...],
+        consumed_prefix_count: int,
+        env: TypeEnv | None = None,
+    ) -> tuple[frozenset[str], frozenset[str]]: ...
+
+    def _static_iterable_len(self, value: AbstractValue) -> int | None: ...
+
+    def _static_iterable_nonempty(self, expr: Expr, env: TypeEnv) -> bool | None: ...
+
+    def _static_iterable_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_dict_entry_key_value(self, key: object, key_storage_type: str, *, origin: str) -> AbstractValue: ...
+
+    def _static_dict_entries_have_dynamic_remove_marker(self, entries: tuple[tuple[object, AbstractValue], ...]) -> bool: ...
+
+    def _static_dict_remove_marker_may_affect_entry(self, marker_key: object, entry_key: object) -> bool: ...
+
+    def _static_dict_remove_marker_may_affect_any_entry(self, marker_key: object, entries: tuple[tuple[object, AbstractValue], ...]) -> bool: ...
+
+    def _static_dict_entry_may_be_absent_from_remove_markers(self, entry_key: object, entries: tuple[tuple[object, AbstractValue], ...]) -> bool: ...
+
+    def _static_dict_popitem_updated_entries(self, entries: tuple[tuple[object, AbstractValue], ...]) -> tuple[tuple[object, AbstractValue], ...]: ...
+
+    def _apply_static_dict_update_entries(self, target_entries: tuple[tuple[object, AbstractValue], ...], update_entries: tuple[tuple[object, AbstractValue], ...]) -> tuple[tuple[object, AbstractValue], ...]: ...
+
+    def _static_entries_within_limit(self, entries: tuple[object, ...] | None) -> bool: ...
+
+    def _static_range_const(self, args: list[AbstractValue]) -> object: ...
+
+    def _static_range_bounds(self, value: AbstractValue) -> tuple[int, int, int] | None: ...
+
+    def _static_range_search_result(self, name: str, bounds: tuple[int, int, int], target: AbstractValue) -> int | object | None: ...
+
+    def _static_dict_view_entries(self, value: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+
 class StaticContainerFacts:
     """计算静态 iterable/dict/range/sequence facts。"""
 
     def _static_iterable_child_facts_after_prefix(
-        self,
+        self: _StaticContainerFactsHost,
         value: AbstractValue,
         prefix_entries: tuple[AbstractValue, ...],
         consumed_prefix_count: int,
@@ -59,7 +144,7 @@ class StaticContainerFacts:
         object_ids.update(tail_object_ids)
         return frozenset(local_refs), frozenset(object_ids)
 
-    def _static_iterable_len(self, value: AbstractValue) -> int | None:
+    def _static_iterable_len(self: _StaticContainerFactsHost, value: AbstractValue) -> int | None:
         if value.type_set.is_top or value.type_set.is_bottom:
             return None
         lengths: list[int] = []
@@ -72,14 +157,14 @@ class StaticContainerFacts:
             return None
         return lengths[0]
 
-    def _static_iterable_nonempty(self, expr: Expr, env: TypeEnv) -> bool | None:
+    def _static_iterable_nonempty(self: _StaticContainerFactsHost, expr: Expr, env: TypeEnv) -> bool | None:
         value = self.infer_expr(expr, env)
         length = self._static_iterable_len(value)
         if length is None:
             return None
         return length > 0
 
-    def _static_iterable_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_iterable_entries(self: _StaticContainerFactsHost, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
         if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
@@ -171,7 +256,7 @@ class StaticContainerFacts:
         return None
 
     def _static_dict_entry_key_value(
-        self, key: object, key_storage_type: str, *, origin: str
+        self: _StaticContainerFactsHost, key: object, key_storage_type: str, *, origin: str
     ) -> AbstractValue:
         if is_dynamic_dict_key_marker(key):
             key_set = dynamic_dict_key_type_set(key)
@@ -183,12 +268,12 @@ class StaticContainerFacts:
         return AbstractValue.of_type(key_storage_type, const_value=key, origin=origin)
 
     def _static_dict_entries_have_dynamic_remove_marker(
-        self, entries: tuple[tuple[object, AbstractValue], ...]
+        self: _StaticContainerFactsHost, entries: tuple[tuple[object, AbstractValue], ...]
     ) -> bool:
         return any(is_dynamic_dict_remove_key_marker(key) for key, _ in entries)
 
     def _static_dict_remove_marker_may_affect_entry(
-        self, marker_key: object, entry_key: object
+        self: _StaticContainerFactsHost, marker_key: object, entry_key: object
     ) -> bool:
         if not is_dynamic_dict_remove_key_marker(marker_key):
             return False
@@ -208,7 +293,7 @@ class StaticContainerFacts:
         return self._type_sets_may_overlap(dynamic_dict_key_type_set(marker_key), entry_type)
 
     def _static_dict_remove_marker_may_affect_any_entry(
-        self,
+        self: _StaticContainerFactsHost,
         marker_key: object,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
@@ -219,7 +304,7 @@ class StaticContainerFacts:
         )
 
     def _static_dict_entry_may_be_absent_from_remove_markers(
-        self,
+        self: _StaticContainerFactsHost,
         entry_key: object,
         remove_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
@@ -229,7 +314,7 @@ class StaticContainerFacts:
         )
 
     def _static_dict_popitem_updated_entries(
-        self,
+        self: _StaticContainerFactsHost,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]:
         if not entries:
@@ -278,7 +363,7 @@ class StaticContainerFacts:
         )
 
     def _apply_static_dict_update_entries(
-        self,
+        self: _StaticContainerFactsHost,
         target_entries: tuple[tuple[object, AbstractValue], ...],
         update_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]:
@@ -352,10 +437,10 @@ class StaticContainerFacts:
             updated = normalize_static_dict_entries((*updated, *dynamic_possible_writes))
         return updated
 
-    def _static_entries_within_limit(self, entries: tuple[object, ...] | None) -> bool:
+    def _static_entries_within_limit(self: _StaticContainerFactsHost, entries: tuple[object, ...] | None) -> bool:
         return entries is not None and len(entries) <= self.max_static_iter_entries
 
-    def _static_range_const(self, args: list[AbstractValue]) -> object:
+    def _static_range_const(self: _StaticContainerFactsHost, args: list[AbstractValue]) -> object:
         if not all(
             isinstance(arg.const_value, int) and not isinstance(arg.const_value, bool)
             for arg in args
@@ -371,7 +456,7 @@ class StaticContainerFacts:
             return UNKNOWN_CONST
         return ("range", *bounds)
 
-    def _static_range_bounds(self, value: AbstractValue) -> tuple[int, int, int] | None:
+    def _static_range_bounds(self: _StaticContainerFactsHost, value: AbstractValue) -> tuple[int, int, int] | None:
         if not isinstance(value.const_value, tuple) or len(value.const_value) != 4:
             return None
         marker, start, stop, step = value.const_value
@@ -386,7 +471,10 @@ class StaticContainerFacts:
         return start, stop, step
 
     def _static_range_search_result(
-        self, name: str, receiver: AbstractValue, target: AbstractValue
+        self: _StaticContainerFactsHost,
+        name: str,
+        receiver: AbstractValue,
+        target: AbstractValue,
     ) -> int | object | None:
         bounds = self._static_range_bounds(receiver)
         if bounds is None:
@@ -411,7 +499,7 @@ class StaticContainerFacts:
         return None
 
     def _static_dict_view_entries(
-        self, value: AbstractValue
+        self: _StaticContainerFactsHost, value: AbstractValue
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         if not isinstance(value.const_value, tuple) or len(value.const_value) != 3:
             return None
@@ -422,7 +510,7 @@ class StaticContainerFacts:
         return self._static_dict_entries(pseudo_dict)
 
     def _infer_sequence_len(
-        self, receiver: AbstractValue, receiver_type: TypeKey
+        self: _StaticContainerFactsHost, receiver: AbstractValue, receiver_type: TypeKey
     ) -> AbstractValue | None:
         result = AbstractValue.bottom()
         matched = False
