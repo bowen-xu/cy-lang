@@ -736,6 +736,13 @@ values/items/enumerate 的 callable storage metadata、ownership、cleanup 和 M
 standard `876 modules / 0 findings`、feature ownership `0 findings`、dict-view/container 精准 integration
 `40 passed / 87 deselected`；其余大型职责模块、composition-root session owner 和 PRE-013 最终长测仍未完成。
 
+随后完成 PRE-009 saved dict-view iterator loop 批次：将 `DictViewIteratorLoweringMixin._lower_dict_view_iterator_loop`
+按 target binding、enumerate index 初始化、控制流块、condition、body 和 step 回边拆分，入口保留阶段编排与
+merge/旧 binding 收尾；保持 `iter(dict.values())`、`iter(dict.items())`、enumerate 的 callable storage metadata、
+ownership、index 更新、cleanup 与 MIR block 顺序。compileall、Ruff、coding-standard `876 modules / 0 findings`、
+feature ownership `0 findings`、dict-view/container 精准 integration `40 passed / 87 deselected`；其余大型职责模块、
+composition-root session owner 和 PRE-013 最终长测仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

@@ -1052,3 +1052,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 dict values/items/enumerate 的 target binding、callable storage metadata、key/value/item tuple ownership、loop cleanup 和 MIR block 顺序；仅对 `dict.items` 的理论性缺失 key 增加 fail-fast 保护。
 - 验证：compileall、Ruff、coding-standard `876 modules / 0 findings`、feature ownership `0 findings`；dict-view/container 精准 integration `40 passed / 87 deselected`。
 - 仍未完成：其余大型 MIR/HIR/codegen 职责模块、三大 composition-root 完整 session owner 迁移和 PRE-013 最终长测。
+
+### 2026-09-29 PRE-009 saved dict-view iterator loop batch
+
+- 将 `DictViewIteratorLoweringMixin._lower_dict_view_iterator_loop` 按目标 binding、enumerate index 初始化、控制流块、condition、body 和 step 回边拆分；入口只保留阶段顺序与 merge/旧 binding 收尾。
+- 保持 `iter(dict.values())`、`iter(dict.items())` 以及 enumerate 的 callable storage metadata、key/value/item tuple ownership、迭代器 index 更新和 loop cleanup 顺序。
+- 验证：compileall、Ruff、coding-standard `876 modules / 0 findings`、feature ownership `0 findings`；dict-view/container 精准 integration `40 passed / 87 deselected`。
+- 仍未完成：其余大型职责模块、三大 composition-root 完整 session owner 迁移和 PRE-013 最终长测。
