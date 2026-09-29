@@ -4,16 +4,21 @@ from __future__ import annotations
 
 __all__ = ["BuiltinMethodEffects"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     MethodCall,
 )
+from typeflow.policy import TypeFlowPolicy
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -21,11 +26,68 @@ from typeflow.types import (
 )
 
 
+class _BuiltinMethodEffectsHost(Protocol):
+    """builtin method effect 应用所需的最小宿主协作契约。"""
+
+    policy: TypeFlowPolicy
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _apply_method_call_effects: Callable[..., TypeEnv]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _is_type_object_value: Callable[[AbstractValue], bool]
+    _apply_type_object_method_call_effects: Callable[..., TypeEnv]
+    _normalize_builtin_method_kwargs: Callable[..., list[AbstractValue] | None]
+    _normalize_builtin_method_expr_kwargs: Callable[..., list[Expr] | None]
+    _method_receiver_dispatch_types: Callable[[AbstractValue], tuple[TypeKey, ...]]
+    _infer_builtin_method: Callable[..., AbstractValue | None]
+    _builtin_method_mutates_receiver: Callable[..., bool]
+    _list_sort_key_reverse_args: Callable[..., tuple[AbstractValue | None, AbstractValue | None]]
+    _arg_expr_for_value_slot: Callable[..., Expr]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sort_key_callback_effects: Callable[..., TypeEnv]
+    _apply_builtin_method_iterable_consumption_effects: Callable[..., TypeEnv]
+    _field_assignment_root_name: Callable[[Expr], str | None]
+    _record_param_mutation: Callable[[str], None]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _clear_static_container_facts: Callable[..., TypeEnv]
+    _builtin_mutation_written_values: Callable[..., tuple[AbstractValue, ...]]
+    _update_static_builtin_method_fact: Callable[..., TypeEnv]
+    _apply_builtin_readonly_method_effects: Callable[..., TypeEnv]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_method_layers: Callable[
+        [ClassDef, str], tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
+    _substitute_method_for_receiver_type: Callable[..., FunctionDef]
+    _method_expects_receiver: Callable[[FunctionDef], bool]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _specialize_function: Callable[..., FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _method_specialization_owner: Callable[..., str]
+    _method_key: Callable[..., FunctionKey]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _solve_static_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _is_interface_type: Callable[[TypeKey], bool]
+    _prepare_method_call_candidates: Callable[..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]]
+    _arg_storage_signature: Callable[[list[AbstractValue]], tuple[str, ...]]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _dict_constructor_pair_type: Callable[[TypeKey], tuple[TypeKey, TypeKey] | None]
+    _dict_receiver_key_value_types: Callable[..., tuple[TypeKey, TypeKey]]
+    _dict_update_source_key_value_types: Callable[..., tuple[TypeKey, TypeKey] | None]
+    _builtin_method_consumed_iterable_indices: Callable[..., tuple[int, ...]]
+    _apply_membership_effects: Callable[..., TypeEnv]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+
+
 class BuiltinMethodEffects:
     """应用 builtin method receiver mutation 和 dictionary effects。"""
 
     def _apply_method_call_effects_named(
-        self,
+        self: _BuiltinMethodEffectsHost,
         expr: MethodCall,
         positional_exprs: tuple[Expr, ...],
         kwarg_exprs: tuple[tuple[str, Expr], ...],
@@ -349,7 +411,9 @@ class BuiltinMethodEffects:
                         break
         return current if matched else env
 
-    def _builtin_method_mutates_receiver(self, name: str, receiver: AbstractValue) -> bool:
+    def _builtin_method_mutates_receiver(
+        self: _BuiltinMethodEffectsHost, name: str, receiver: AbstractValue
+    ) -> bool:
         if receiver.type_set.is_top:
             return False
         for typ in receiver.type_set.members:
@@ -388,7 +452,7 @@ class BuiltinMethodEffects:
         return False
 
     def _builtin_mutation_written_values(
-        self, name: str, args: list[AbstractValue]
+        self: _BuiltinMethodEffectsHost, name: str, args: list[AbstractValue]
     ) -> tuple[AbstractValue, ...]:
         if name in {"append", "extend", "add", "symmetric_difference_update"} and len(args) == 1:
             return (args[0],)
@@ -408,7 +472,7 @@ class BuiltinMethodEffects:
         return ()
 
     def _dict_receiver_key_value_types(
-        self, receiver: AbstractValue, typ: TypeKey
+        self: _BuiltinMethodEffectsHost, receiver: AbstractValue, typ: TypeKey
     ) -> tuple[TypeKey, TypeKey]:
         if receiver.storage_type is not None:
             storage = parse_type(receiver.storage_type)
@@ -417,7 +481,7 @@ class BuiltinMethodEffects:
         return typ.args[0], typ.args[1]
 
     def _dict_update_source_key_value_types(
-        self,
+        self: _BuiltinMethodEffectsHost,
         source: AbstractValue,
         member: TypeKey,
     ) -> tuple[TypeKey, TypeKey] | None:
