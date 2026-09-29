@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["SummaryValues"]
 
+from collections.abc import Iterable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -18,7 +20,7 @@ from typeflow.engine_helpers import (
     summary_return_object_id,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     Literal,
@@ -27,11 +29,130 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
+class _SummaryValuesHost(Protocol):
+    """summary value materialization 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    def _replace_static_container_facts(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        const_value: object,
+        env: TypeEnv,
+        extra_values: Iterable[AbstractValue] = (),
+    ) -> TypeEnv: ...
+
+    def _lookup_value_field_path(
+        self,
+        receiver_value: AbstractValue,
+        field_path: tuple[str, ...],
+        env: TypeEnv,
+    ) -> AbstractValue | None: ...
+
+    def _assign_value_field_path(
+        self,
+        receiver: AbstractValue,
+        field_path: tuple[str, ...],
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv: ...
+
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_list_prefix_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_tuple_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_dict_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_list_index_value(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _static_tuple_index_value(
+        self, receiver: AbstractValue, position: int
+    ) -> AbstractValue | None: ...
+
+    def _static_dict_key_value(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _materialize_summary_param_ref_read(
+        self,
+        value: AbstractValue,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        env: TypeEnv | None,
+    ) -> AbstractValue | None: ...
+
+    def _possible_static_index_values(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...]: ...
+
+    def _materialize_summary_return(
+        self,
+        value: AbstractValue,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        *,
+        env: TypeEnv | None = None,
+        materialization_site: str | None = None,
+    ) -> AbstractValue: ...
+
+    def _materialize_summary_lvalue_targets(
+        self,
+        targets: frozenset[tuple[object, ...]],
+        key: FunctionKey,
+        args: list[AbstractValue],
+    ) -> frozenset[tuple[object, ...]]: ...
+
+    def _materialize_summary_lvalue_target(
+        self,
+        target: tuple[object, ...],
+        param_names: tuple[str, ...],
+        args: list[AbstractValue],
+    ) -> tuple[object, ...]: ...
+
+    def _materialize_summary_dynamic_index(
+        self,
+        marker: object,
+        param_names: tuple[str, ...],
+        args: list[AbstractValue],
+    ) -> object | None: ...
+
+    def _materialize_summary_lvalue_owner(
+        self,
+        owner: object,
+        param_names: tuple[str, ...],
+        args: list[AbstractValue],
+    ) -> object: ...
+
+    def _materialize_summary_const_value(
+        self,
+        const_value: object,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        *,
+        env: TypeEnv | None = None,
+        materialization_site: str | None = None,
+    ) -> object: ...
+
+
 class SummaryValues:
     """恢复 static container facts 并物化 summary values/lvalues。"""
 
     def _restore_static_container_fact(
-        self,
+        self: _SummaryValuesHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         env: TypeEnv,
@@ -43,7 +164,7 @@ class SummaryValues:
         )
 
     def _mark_possible_index_field_values_maybe_deleted(
-        self,
+        self: _SummaryValuesHost,
         receiver: AbstractValue,
         field_path: tuple[str, ...],
         env: TypeEnv,
@@ -59,7 +180,7 @@ class SummaryValues:
         return current
 
     def _maybe_update_unknown_index_field_static_facts(
-        self,
+        self: _SummaryValuesHost,
         receiver: AbstractValue,
         field_path: tuple[str, ...],
         value: AbstractValue,
@@ -79,7 +200,9 @@ class SummaryValues:
             current = self._assign_value_field_path(owner_value, field_path, joined, current)
         return current
 
-    def _possible_static_index_values(self, receiver: AbstractValue) -> tuple[AbstractValue, ...]:
+    def _possible_static_index_values(
+        self: _SummaryValuesHost, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...]:
         entries = self._static_list_entries(receiver)
         if entries is not None:
             return entries
@@ -95,7 +218,7 @@ class SummaryValues:
         return ()
 
     def _existing_static_index_fact(
-        self,
+        self: _SummaryValuesHost,
         receiver: AbstractValue,
         index: AbstractValue,
     ) -> AbstractValue | None:
@@ -128,7 +251,7 @@ class SummaryValues:
         return result if found else None
 
     def _materialize_summary_return(
-        self,
+        self: _SummaryValuesHost,
         value: AbstractValue,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -242,7 +365,7 @@ class SummaryValues:
         return value
 
     def _materialize_summary_lvalue_targets(
-        self,
+        self: _SummaryValuesHost,
         targets: frozenset[tuple[object, ...]],
         key: FunctionKey,
         args: list[AbstractValue],
@@ -257,7 +380,7 @@ class SummaryValues:
         return frozenset(mapped)
 
     def _materialize_summary_lvalue_target(
-        self,
+        self: _SummaryValuesHost,
         target: tuple[object, ...],
         param_names: tuple[str, ...],
         args: list[AbstractValue],
@@ -301,7 +424,7 @@ class SummaryValues:
         return None
 
     def _materialize_summary_lvalue_owner(
-        self,
+        self: _SummaryValuesHost,
         owner: object,
         param_names: tuple[str, ...],
         args: list[AbstractValue],
@@ -331,7 +454,7 @@ class SummaryValues:
         return owner
 
     def _materialize_summary_const_value(
-        self,
+        self: _SummaryValuesHost,
         const_value: object,
         key: FunctionKey,
         args: list[AbstractValue],
