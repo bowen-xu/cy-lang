@@ -1156,3 +1156,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-09-30 TypeFlow context warning closeout
 
 - `cy_hir_context.py` 的节点 inventory 显式收窄为 `Mapping[str, object]` 后，模块 BasedPyright/Ruff 均为 0；全目录快照更新为 `5861 errors / 15730 warnings / 0 notes`。
+
+### 2026-09-30 Cy bridge context diagnostics closeout
+
+- 将 bridge context 的隐式字符串拼接改为显式状态片段，并把 enforcement error 标为 final；context BasedPyright/Ruff 继续 `0/0`，Cy bridge `39 passed`。
+- 全目录 TypeFlow 快照更新为 `5861 errors / 15728 warnings / 0 notes`；剩余为既有 fragment/engine/context 库存。

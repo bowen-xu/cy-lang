@@ -806,3 +806,5 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 随后完成 bridge part02 HIR conversion typing：统一 `HirType` 返回契约并对 bootstrap 写入目标做 Protocol 收窄，目标 BasedPyright/ruff 全绿，Cy bridge 全量 `39 passed`；全目录静态快照更新为 `5861 errors / 15731 warnings / 0 notes`，其余 TypeFlow 库存和最终 ABI/LLJIT/native 门禁仍未完成。
 
 随后收口 `cy_hir_context.py` 节点 inventory 的 Any warning：改用 `Mapping[str, object]` 显式收窄，模块 BasedPyright/Ruff 0/0；全目录快照为 `5861 errors / 15730 warnings / 0 notes`。
+
+随后收口 `cy_bridge_context.py` 的隐式拼接和 enforcement error 属性 warning；context BasedPyright/Ruff 0/0，Cy bridge `39 passed`，全目录快照更新为 `5861 errors / 15728 warnings / 0 notes`。
