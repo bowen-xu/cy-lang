@@ -1728,6 +1728,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   adapter/StopIteration carrier、tools BasedPyright 类型债务、composition-root session/collaborator 迁移、
   长函数拆分、PRE-011 动态边界及 PRE-013 最终 ABI/LLJIT/native 全量门禁仍未完成。
 
+### 2026-09-30 PRE-002 tools ownership audit contract
+
+- 完成 `tools/audit_compiler_feature_ownership.py` 的类型边界收紧：manifest payload、AST import 行号、CLI
+  namespace 与未使用协作者参数均显式建模；不改变 ownership/import-policy 审计结果。
+- 验证：tools 目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、`test_compiler_feature_ownership.py`
+  `2 passed`，ownership audit `passed=true`。
+- 该批次只覆盖 ownership 门禁脚本本身；其余 tools 模块的静态债务、动态访问和 facade 清理仍未完成。
+
 ### 2026-09-30 PRE-002 aggregate builtins host contract
 
 - 为 `typeflow/engine_aggregate_builtins.py` 建立 filter/abs/round/min-max、lazy iterator effect、callback 与
