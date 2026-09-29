@@ -1360,3 +1360,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 重新启用此前暂缓的 feature-ownership 门禁；HIR/MIR/codegen ownership manifest、composition-root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 与未分类模块审计均通过，`findings=[]`。
 - 验证：ownership unit `2 passed`；工具 compileall 与 Ruff 通过。此项仅证明边界审计通过，不等于 TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 迁移已完成。
+
+### 2026-09-30 PRE-008 TypeFlow function-parameter model boundary
+
+- 将 `FunctionParam` 从 `typeflow/functions.py` 下沉到 `typeflow/model.py`，作为 Lambda/LocalFunction 与 FunctionDef 共同消费的独立模型值对象；`typeflow.functions.FunctionParam` 继续通过兼容导入公开，消除 `functions ↔ model` 静态导入环。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录 TypeFlow 快照更新为 `4926 errors / 14738 warnings / 0 notes`。
+- 仍未完成：TypeFlow 其余 engine/context 类型库存、三大 composition-root session/collaborator 完整迁移及 PRE-013 最终门禁。
