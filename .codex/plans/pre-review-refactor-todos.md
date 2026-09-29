@@ -77,9 +77,10 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 剩余库存主要是长行、动态属性兼容、gate 外部私有状态、宽异常和生成代码排除项。上面的历史快照保留
 作为迁移轨迹，不作为当前状态判断。
 
-2026-09-29 当前手写 Python 规范快照已收口为 `873 modules / 0 findings`：tools gate 长行 53 条已批量分行，
+2026-09-29 当前手写 Python 规范快照已收口为 `876 modules / 0 findings`：tools gate 长行 53 条已批量分行，
 `cyc.profile_snapshots`、`cyc.profiler` 与 `cyc.tools.highlight` 的显式 `typing.Any` 边界已改为 `object`。
-该快照只证明 coding-standard 库存清零，不等价于 BasedPyright 全仓、composition-root session 或最终 PRE-013 门禁完成。
+随后通过 `--scope all --strict` 复核仍为 `876 modules / 0 findings`；该结果只证明 Python coding-standard 门禁已绿，
+不等价于 BasedPyright 全仓、composition-root session 或最终 PRE-013 门禁完成。
 
 ### PRE-002：补齐全仓静态类型基线
 

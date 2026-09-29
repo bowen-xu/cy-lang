@@ -749,6 +749,11 @@ named class 与 variant/union 类型族拆为无状态 helper，公开入口仅�
 coding-standard `876 modules / 0 findings`、typed-direct/ref-model 精准 integration `17 passed / 257 deselected`；其余
 大型职责模块、composition-root session owner 和 PRE-013 最终长测仍未完成。
 
+当前全手写 Python 规范复核：`python tools/audit_python_coding_standard.py --scope all --strict --json` 报告
+`876 modules / 0 findings`；同时 compileall、feature ownership 和 feature dependency audits 均通过。该证据只覆盖
+Python 规范与依赖边界，不替代全仓 BasedPyright、完整 integration、ABI/LLJIT/native 和三大 composition-root session
+owner 的最终验收。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
