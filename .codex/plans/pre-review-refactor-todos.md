@@ -1213,3 +1213,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `external_function_summary_phase.py` 引入声明 metadata 协作 Protocol，明确 external return、parameter/return/global writes 的转换边界；不改变外部函数 summary 的 effect、ownership、delete/write 集合或 SOLVED 状态迁移。
 - 验证：目标 BasedPyright `0 errors / 17 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5574 errors / 15478 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+### 2026-09-30 PRE-004 builtin sequence method host contract
+
+- 为 `builtin_sequence_method_phase.py` 建立最小宿主 Protocol，明确 container copy/site、静态 list/dict facts、string dispatch、element storage/assignability、iterator element 和 index validation 协作边界；不改变 copy、字符串方法、list/set/dict 参数校验或静态事实传播。
+- 验证：目标 BasedPyright `0 errors / 17 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5558 errors / 15462 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
