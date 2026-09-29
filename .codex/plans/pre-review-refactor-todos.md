@@ -1067,3 +1067,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持所有直接初始化诊断文本、默认值、引用目标、generic class 参数、variant storage 和 unresolved call HIR 结果不变。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings`、coding-standard `876 modules / 0 findings`；typed-direct/ref-model 精准 integration `17 passed / 257 deselected`。
 - 仍未完成：其余大型职责模块、三大 composition-root 完整 session owner 迁移和 PRE-013 最终长测。
+
+### 2026-09-30 PRE-002 VariantFact fragment contract batch
+
+- 为 `typeflow/variant_fact_part_01.py` 补齐最终 `VariantFact` dataclass 的字段、构造器和 self 类型契约；fragment 不再被 BasedPyright 误判为无字段、无参数的独立空类。
+- 保持 `from_types`、tag state、known type、join 的抽象域结果和 `VariantFact` dataclass 继承关系不变。
+- 验证：BasedPyright `0 errors / 0 warnings`（目标 fragment）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`；coding-standard strict `876 modules / 0 findings`。
+- 全仓 BasedPyright 仍有大量其他 fragment/host contract 诊断，未将该单点修复误报为 PRE-002 完成。

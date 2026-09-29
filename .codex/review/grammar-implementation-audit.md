@@ -754,6 +754,12 @@ coding-standard `876 modules / 0 findings`、typed-direct/ref-model 精准 integ
 Python 规范与依赖边界，不替代全仓 BasedPyright、完整 integration、ABI/LLJIT/native 和三大 composition-root session
 owner 的最终验收。
 
+2026-09-30 完成 PRE-002 VariantFact fragment contract 批次：为 `typeflow/variant_fact_part_01.py` 补齐最终
+`VariantFact` dataclass 的字段、构造器和 self 类型契约，目标 BasedPyright 达到 `0 errors / 0 warnings`；保持
+`from_types`、tag state、known type、join 与抽象域结果不变。Ruff、compileall、完整 TypeFlow 单测
+`2129 passed / 383 subtests`、coding-standard strict `876 modules / 0 findings` 通过；其他 fragment/host contract
+与全仓 BasedPyright 仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
