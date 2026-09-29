@@ -870,3 +870,8 @@ PRE-013 项继续登记为未完成。
 `Edge` 参数改用 CFG 公共模型，保留原有 block/loop/StopIteration 处理顺序。目标 BasedPyright `0 errors`、
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
 通过；TypeFlow 全目录快照降至 `4715 errors / 14450 warnings`，不宣称全仓类型门禁完成。
+2026-09-30 完成 PRE-002 membership conditions host contract：条件收窄模块改用显式
+`_MembershipConditionsHost` 协作契约，保留 bool/membership/issubclass/type-object identity 语义。
+目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
+TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `4632 errors / 14334 warnings`，其余
+类型、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。

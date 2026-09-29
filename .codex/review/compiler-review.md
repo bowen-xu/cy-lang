@@ -609,3 +609,8 @@ Protocol，并将 CFG `Edge` 收窄为公共模型类型；不改变 block trans
 效果。目标 BasedPyright `0 errors / 77 warnings`、Ruff/compileall、coding-standard strict
 `876 modules / 0 findings` 和 TypeFlow `2129 passed / 383 subtests` 通过；两个宿主批次后 TypeFlow
 静态快照为 `4715 errors / 14450 warnings`。
+2026-09-30 完成 PRE-002 membership conditions host contract：为 `engine_membership_conditions.py` 建立
+`_MembershipConditionsHost` Protocol，明确 access refinement、membership/issubclass/type-object identity
+协作边界，不改变条件收窄和诊断行为。目标 BasedPyright `0 errors / 80 warnings`、Ruff/compileall、
+coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；三批后
+TypeFlow 静态快照为 `4632 errors / 14334 warnings`。

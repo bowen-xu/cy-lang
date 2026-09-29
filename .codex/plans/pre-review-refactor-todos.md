@@ -121,6 +121,16 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - 两个宿主契约批次后的 `basedpyright typeflow` 快照为 `4715 errors / 14450 warnings / 0 notes`；
   其余 engine/context、composition-root 和 PRE-013 仍未完成。
 
+### 2026-09-30 PRE-002 membership conditions host contract
+
+- 为 `typeflow/engine_membership_conditions.py` 建立 `_MembershipConditionsHost` Protocol，明确表达式推导、
+  access refinement、membership/type-object 目标集合和 identity 判断协作；保持 bool/membership/issubclass
+  分支收窄、常量值和诊断行为不变。
+- 验证：目标 BasedPyright `0 errors`（80 warnings）、Ruff、compileall、coding-standard strict
+  `876 modules / 0 findings`，完整 TypeFlow `2129 passed / 383 subtests`。
+- 三个宿主契约批次后的 `basedpyright typeflow` 快照为 `4632 errors / 14334 warnings / 0 notes`；
+  其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |
