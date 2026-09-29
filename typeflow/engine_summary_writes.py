@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["SummaryWrites"]
 
 from collections.abc import Iterable
@@ -11,19 +13,54 @@ from typeflow.domain import (
     AbstractValue,
     BindingFact,
     TypeEnv,
+    TypeSet,
 )
 from typeflow.engine_helpers import (
     summary_param_contained_object_id,
     summary_param_object_id,
 )
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionKey, FunctionSummary
+from typeflow.types import TypeKey
+
+
+class _SummaryWritesHost(Protocol):
+    """summary write/delete 提取所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    def _is_ref_like_type(self, typ: TypeKey) -> bool: ...
+
+    def _read_ref_like_value(
+        self, value: AbstractValue, env: TypeEnv | None = None
+    ) -> AbstractValue: ...
+
+    def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
+
+    def _materialize_summary_return(
+        self,
+        value: AbstractValue,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        *,
+        env: TypeEnv | None = None,
+        materialization_site: str | None = None,
+    ) -> AbstractValue: ...
+
+    def _summary_param_index_for_object_id(
+        self, key: FunctionKey, object_id: str
+    ) -> int | None: ...
+
+    def _summary_param_contained_index_for_object_id(
+        self, key: FunctionKey, object_id: str
+    ) -> int | None: ...
 
 
 class SummaryWrites:
     """从 summary result 提取 global、captured、parameter writes/deletes。"""
 
     def _materialize_summary_param_ref_read(
-        self,
+        self: _SummaryWritesHost,
         value: AbstractValue,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -56,7 +93,7 @@ class SummaryWrites:
         return result.with_type_set(result.type_set, origin="summary param ref read")
 
     def _materialize_summary_binding(
-        self,
+        self: _SummaryWritesHost,
         binding: BindingFact,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -96,7 +133,7 @@ class SummaryWrites:
         return writes
 
     def _param_field_writes_from_result(
-        self,
+        self: _SummaryWritesHost,
         key: FunctionKey,
         result_env: TypeEnv,
         *,
@@ -112,7 +149,7 @@ class SummaryWrites:
         return writes
 
     def _param_contained_field_writes_from_result(
-        self,
+        self: _SummaryWritesHost,
         key: FunctionKey,
         result_env: TypeEnv,
         *,
@@ -134,7 +171,7 @@ class SummaryWrites:
         return writes
 
     def _param_index_writes_from_result(
-        self,
+        self: _SummaryWritesHost,
         param_indices: dict[str, int],
         result_env: TypeEnv,
         *,
@@ -163,7 +200,7 @@ class SummaryWrites:
         return writes
 
     def _param_field_index_writes_from_result(
-        self,
+        self: _SummaryWritesHost,
         param_indices: dict[str, int],
         result_env: TypeEnv,
         *,
@@ -192,7 +229,7 @@ class SummaryWrites:
         return writes
 
     def _param_index_field_writes_from_result(
-        self,
+        self: _SummaryWritesHost,
         param_indices: dict[str, int],
         result_env: TypeEnv,
         *,
@@ -221,7 +258,7 @@ class SummaryWrites:
         return writes
 
     def _param_field_index_field_writes_from_result(
-        self,
+        self: _SummaryWritesHost,
         param_indices: dict[str, int],
         result_env: TypeEnv,
         *,
@@ -306,6 +343,12 @@ class SummaryWrites:
         field_index_deletes: set[tuple[int, tuple[str, ...], object]] = set()
         index_field_deletes: set[tuple[int, object, tuple[str, ...]]] = set()
         field_index_field_deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
+
+        def field_path(value: object) -> tuple[str, ...] | None:
+            if not isinstance(value, tuple) or not all(isinstance(item, str) for item in value):
+                return None
+            return value
+
         for path in paths:
             if len(path) < 2:
                 continue
@@ -317,15 +360,26 @@ class SummaryWrites:
             if index is None:
                 continue
             if kind == "field" and len(path) == 3:
-                field_deletes.add((index, path[2]))
+                resolved_path = field_path(path[2])
+                if resolved_path is not None:
+                    field_deletes.add((index, resolved_path))
             elif kind == "index" and len(path) == 3:
                 index_deletes.add((index, path[2]))
             elif kind == "field_index" and len(path) == 4:
-                field_index_deletes.add((index, path[2], path[3]))
+                resolved_path = field_path(path[2])
+                if resolved_path is not None:
+                    field_index_deletes.add((index, resolved_path, path[3]))
             elif kind == "index_field" and len(path) == 4:
-                index_field_deletes.add((index, path[2], path[3]))
+                resolved_path = field_path(path[3])
+                if resolved_path is not None:
+                    index_field_deletes.add((index, path[2], resolved_path))
             elif kind == "field_index_field" and len(path) == 5:
-                field_index_field_deletes.add((index, path[2], path[3], path[4]))
+                container_path = field_path(path[2])
+                field_path_value = field_path(path[4])
+                if container_path is not None and field_path_value is not None:
+                    field_index_field_deletes.add(
+                        (index, container_path, path[3], field_path_value)
+                    )
         return (
             frozenset(field_deletes),
             frozenset(index_deletes),
@@ -401,7 +455,7 @@ class SummaryWrites:
         return None
 
     def _join_global_writes(
-        self,
+        self: _SummaryWritesHost,
         left: dict[str, BindingFact],
         right: dict[str, BindingFact],
     ) -> dict[str, BindingFact]:
