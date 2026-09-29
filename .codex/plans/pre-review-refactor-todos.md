@@ -1183,3 +1183,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_stop_iteration_detection.py`、`engine_builtin_kwargs.py` 和 `engine_type_object_invoke.py` 引入最小 Protocol 协作契约，并将跨 mixin 的宿主属性/方法访问收窄到契约边界；不改变 StopIteration 检测、dict/list keyword 归一化或 type-object 调用语义。
 - 验证：三个目标模块 BasedPyright `0 errors`（分别保留 11/7/2 条动态协作 warning）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5649 errors / 15541 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+### 2026-09-30 PRE-002 TypeFlow summary/method keyword host contracts
+
+- 为 `engine_summary_joins.py` 和 `engine_builtin_method_kwargs.py` 引入最小 Protocol 协作契约，收窄 summary join、builtin method signature/keyword normalization 对宿主属性与方法的依赖；不改变 summary join、dict/list/set/string keyword 归一化语义。
+- 验证：目标 BasedPyright `0 errors`、Ruff；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5637 errors / 15513 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
