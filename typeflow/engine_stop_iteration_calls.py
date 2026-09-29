@@ -4,26 +4,116 @@ from __future__ import annotations
 
 __all__ = ["StopIterationCalls"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     Call,
     Expr,
     Literal,
 )
-from typeflow.types import TypeKind
+from typeflow.types import TypeKey, TypeKind
+
+
+class _StopIterationCallsHost(Protocol):
+    """builtin/iterator call 的 StopIteration 风险与 effect 协作契约。"""
+
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _dunder_backed_builtin_method_name: Callable[[str], str | None]
+    _dunder_backed_builtin_needs_method: Callable[[str, TypeKey], bool]
+    _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
+    _normalize_builtin_call_kwargs: Callable[..., list[AbstractValue] | None]
+    _normalize_builtin_call_expr_kwargs: Callable[..., list[Expr] | None]
+    _read_cref_value: Callable[..., AbstractValue]
+    _binop_candidate_types: Callable[..., tuple[TypeKey, ...]]
+    _operator_methods_may_raise_stop_iteration: Callable[..., bool]
+    _apply_dunder_backed_builtin_call_effects: Callable[..., TypeEnv]
+    _print_call_parts: Callable[
+        ...,
+        tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None],
+    ]
+    _builtin_consumed_iterable_indices: Callable[..., tuple[int, ...]]
+    _zip_call_parts: Callable[..., tuple[list[AbstractValue], AbstractValue | None]]
+    _iterable_bool_reduction_may_raise_stop_iteration: Callable[..., bool]
+    _iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _apply_iterable_consumption_effects: Callable[..., TypeEnv]
+    _min_max_call_parts: Callable[
+        ...,
+        tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None, bool],
+    ]
+    _min_max_key_callback_may_raise_stop_iteration: Callable[..., bool]
+    _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
+    _sorted_key_reverse_args: Callable[
+        ..., tuple[AbstractValue, AbstractValue | None, AbstractValue | None]
+    ]
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _lazy_iterator_static_bool_reduction_plans: Callable[
+        ..., tuple[tuple[int, bool], ...]
+    ]
+    _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _is_builtin_iterable_type: Callable[..., bool]
+    _is_ref_like_type: Callable[..., bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _iterator_iter_may_raise_stop_iteration: Callable[..., bool]
+    _iterator_next_may_raise_stop_iteration: Callable[..., bool]
+    _lazy_iterator_effect_may_raise_stop_iteration: Callable[..., bool]
+    _sequence_protocol_element_type_set: Callable[..., TypeSet | None]
+    _sequence_len_may_raise_stop_iteration: Callable[..., bool]
+    _sequence_getitem_may_raise_stop_iteration: Callable[..., bool]
+    _iterator_protocol_iter_value: Callable[..., AbstractValue | None]
+    _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _prepare_method_call: Callable[
+        ..., tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None
+    ]
+    _static_iter_len_value: Callable[..., int | None]
+    _static_iter_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _apply_iterator_iter_effects: Callable[..., TypeEnv]
+    _apply_sequence_len_effects: Callable[..., TypeEnv]
+    _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
+    _apply_lazy_iterator_effect: Callable[..., TypeEnv]
+    _apply_lazy_iterator_effect_batch: Callable[..., TypeEnv]
+    _lazy_iterator_current_arg_group_batch: Callable[
+        ..., tuple[tuple[AbstractValue, ...], ...]
+    ]
+    _arg_storage_signature: Callable[..., tuple[str, ...]]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+
+    _dunder_backed_builtin_call_may_raise_stop_iteration: Callable[..., bool]
+    _print_call_may_raise_stop_iteration: Callable[..., bool]
+    _builtin_iterable_consumption_call_may_raise_stop_iteration: Callable[..., bool]
+    _apply_lazy_iterator_next_effect: Callable[..., TypeEnv]
+    _lazy_iterator_next_may_raise_stop_iteration: Callable[..., bool]
 
 
 class StopIterationCalls:
     """分析 builtin/iterator call 的 StopIteration 和 prefix effects。"""
 
     def _dunder_backed_builtin_call_may_raise_stop_iteration(
-        self, expr: Call, env: TypeEnv | None
+        self: _StopIterationCallsHost, expr: Call, env: TypeEnv | None
     ) -> bool:
         method_name = self._dunder_backed_builtin_method_name(expr.name)
         if method_name is None:
@@ -39,7 +129,9 @@ class StopIterationCalls:
                 current,
             )
             ordered = (
-                self._normalize_builtin_call_kwargs(expr.name, args, kwargs) if kwargs else args
+                self._normalize_builtin_call_kwargs(expr.name, args, kwargs)
+                if kwargs
+                else args
             )
         except TypeFlowError:
             return False
@@ -50,17 +142,23 @@ class StopIterationCalls:
             return False
         for member in value.type_set.members:
             for operand_type in self._binop_candidate_types(member):
-                if not self._dunder_backed_builtin_needs_method(expr.name, operand_type):
+                if not self._dunder_backed_builtin_needs_method(
+                    expr.name, operand_type
+                ):
                     continue
                 if self._operator_methods_may_raise_stop_iteration(
                     (method_name,),
-                    value.with_type_set(TypeSet.of(operand_type), origin=f"{expr.name} receiver"),
+                    value.with_type_set(
+                        TypeSet.of(operand_type), origin=f"{expr.name} receiver"
+                    ),
                     None,
                 ):
                     return True
         return False
 
-    def _print_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
+    def _print_call_may_raise_stop_iteration(
+        self: _StopIterationCallsHost, expr: Call, env: TypeEnv | None
+    ) -> bool:
         if expr.name != "print":
             return False
         if env is None:
@@ -73,14 +171,20 @@ class StopIterationCalls:
                 expr.kwarg_unpacks,
                 current,
             )
-            ordered = self._normalize_builtin_call_kwargs("print", args, kwargs) if kwargs else args
+            ordered = (
+                self._normalize_builtin_call_kwargs("print", args, kwargs)
+                if kwargs
+                else args
+            )
         except TypeFlowError:
             return False
         if ordered is None:
             return False
         ordinary_args, _, _ = self._print_call_parts(ordered)
         for arg in ordinary_args:
-            if self._dunder_backed_builtin_value_may_raise_stop_iteration("str", arg, current):
+            if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                "str", arg, current
+            ):
                 return True
             current = self._apply_dunder_backed_builtin_call_effects(
                 "str", (Literal(0),), [arg], current
@@ -88,21 +192,27 @@ class StopIterationCalls:
         return False
 
     def _builtin_iterable_consumption_call_may_raise_stop_iteration(
-        self, expr: Call, env: TypeEnv | None
+        self: _StopIterationCallsHost, expr: Call, env: TypeEnv | None
     ) -> bool:
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
+            args, arg_exprs, kwargs, kwarg_exprs, current = (
+                self._infer_call_parts_for_statement(
+                    expr.args,
+                    expr.kwargs,
+                    expr.kwarg_unpacks,
+                    current,
+                )
             )
             ordered = (
-                self._normalize_builtin_call_kwargs(expr.name, args, kwargs) if kwargs else args
+                self._normalize_builtin_call_kwargs(expr.name, args, kwargs)
+                if kwargs
+                else args
             )
             ordered_exprs = (
-                self._normalize_builtin_call_expr_kwargs(expr.name, tuple(arg_exprs), kwarg_exprs)
+                self._normalize_builtin_call_expr_kwargs(
+                    expr.name, tuple(arg_exprs), kwarg_exprs
+                )
                 if kwargs
                 else list(arg_exprs)
             )
@@ -129,12 +239,17 @@ class StopIterationCalls:
                 iterable, key, reverse = self._sorted_key_reverse_args(ordered)
             except TypeFlowError:
                 return env is None
-            if reverse is not None and self._dunder_backed_builtin_value_may_raise_stop_iteration(
-                "bool", reverse, current
+            if (
+                reverse is not None
+                and self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "bool", reverse, current
+                )
             ):
                 return True
             if reverse is not None:
-                current = self._apply_bool_like_value_effects(Literal(0), reverse, current)
+                current = self._apply_bool_like_value_effects(
+                    Literal(0), reverse, current
+                )
             iterable = self._read_ref_like_value(iterable, current)
             if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
@@ -150,7 +265,9 @@ class StopIterationCalls:
                 return env is None
             if is_single_iterable and candidates:
                 iterable = self._read_ref_like_value(candidates[0], current)
-                if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
+                if self._iterable_consumption_may_raise_stop_iteration(
+                    iterable, current
+                ):
                     return True
                 return self._min_max_key_callback_may_raise_stop_iteration(
                     expr.name, key, [iterable], True, current
@@ -164,12 +281,16 @@ class StopIterationCalls:
             iterable = self._read_ref_like_value(ordered[index], current)
             if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
-            iterable_expr = ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
-            current = self._apply_iterable_consumption_effects(iterable_expr, iterable, current)
+            iterable_expr = (
+                ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
+            )
+            current = self._apply_iterable_consumption_effects(
+                iterable_expr, iterable, current
+            )
         return False
 
     def _iterable_bool_reduction_may_raise_stop_iteration(
-        self,
+        self: _StopIterationCallsHost,
         name: str,
         iterable: AbstractValue,
         env: TypeEnv | None,
@@ -181,7 +302,9 @@ class StopIterationCalls:
         if entries is None:
             entries = self._static_iter_entries(iterable)
         if entries is not None:
-            plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
+            plans = self._lazy_iterator_static_bool_reduction_plans(
+                name, entries, len(entries)
+            )
             max_checked = max((count for count, _ in plans), default=0)
             prefix = current
             for entry in entries[:max_checked]:
@@ -195,10 +318,14 @@ class StopIterationCalls:
             item = self._iter_element_value_from_storage(iterable, f"{name} item")
         except TypeFlowError:
             return env is None
-        return self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, current)
+        return self._dunder_backed_builtin_value_may_raise_stop_iteration(
+            "bool", item, current
+        )
 
     def _iterable_consumption_may_raise_stop_iteration(
-        self, iterable: AbstractValue, env: TypeEnv | None
+        self: _StopIterationCallsHost,
+        iterable: AbstractValue,
+        env: TypeEnv | None,
     ) -> bool:
         if iterable.type_set.is_top:
             return True
@@ -219,30 +346,45 @@ class StopIterationCalls:
                 if self._iterable_consumption_may_raise_stop_iteration(inner, current):
                     return True
                 continue
-            if self._sequence_protocol_element_type_set(member_iterable, iterable_type) is not None:
-                index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
-                if self._sequence_len_may_raise_stop_iteration(member_iterable, current):
+            if (
+                self._sequence_protocol_element_type_set(member_iterable, iterable_type)
+                is not None
+            ):
+                index = AbstractValue.of_type(
+                    "int64", origin="iterable consumption sequence index"
+                )
+                if self._sequence_len_may_raise_stop_iteration(
+                    member_iterable, current
+                ):
                     return True
-                len_current = self._apply_sequence_len_effects(Literal(0), member_iterable, current)
+                len_current = self._apply_sequence_len_effects(
+                    Literal(0), member_iterable, current
+                )
                 if self._sequence_getitem_may_raise_stop_iteration(
                     member_iterable, index, len_current
                 ):
                     return True
                 continue
-            iterator = self._iterator_protocol_iter_value(member_iterable, iterable_type)
+            iterator = self._iterator_protocol_iter_value(
+                member_iterable, iterable_type
+            )
             if iterator is None:
                 continue
             if self._iterator_iter_may_raise_stop_iteration(
                 member_iterable, iterable_type, current
             ):
                 return True
-            iter_current = self._apply_iterator_iter_effects(Literal(0), member_iterable, current)
+            iter_current = self._apply_iterator_iter_effects(
+                Literal(0), member_iterable, current
+            )
             if self._iterator_next_may_raise_stop_iteration(iterator, iter_current):
                 return True
         return False
 
     def _iterator_next_may_raise_stop_iteration(
-        self, iterator: AbstractValue, env: TypeEnv | None
+        self: _StopIterationCallsHost,
+        iterator: AbstractValue,
+        env: TypeEnv | None,
     ) -> bool:
         if iterator.type_set.is_top:
             return True
@@ -293,7 +435,7 @@ class StopIterationCalls:
         return env is None and not saw_applicable
 
     def _apply_iterator_next_effects(
-        self,
+        self: _StopIterationCallsHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,
@@ -329,8 +471,9 @@ class StopIterationCalls:
                         if prepared is None:
                             continue
                         specialized, narrowed_receiver, _ = prepared
-                        if stop_iteration_only and not self._function_may_raise_stop_iteration(
-                            specialized
+                        if (
+                            stop_iteration_only
+                            and not self._function_may_raise_stop_iteration(specialized)
                         ):
                             continue
                         call_args = [narrowed_receiver]
@@ -338,7 +481,9 @@ class StopIterationCalls:
                             name=f"{class_def.name}.{specialized.name}",
                             arg_storage_types=self._arg_storage_signature(call_args),
                             module=specialized.module,
-                            param_signature=tuple(param.annotation for param in specialized.params),
+                            param_signature=tuple(
+                                param.annotation for param in specialized.params
+                            ),
                         )
                         summary = self._summaries.get(key)
                         if summary is None:
@@ -357,7 +502,9 @@ class StopIterationCalls:
         return current
 
     def _lazy_iterator_next_may_raise_stop_iteration(
-        self, iterator: AbstractValue, env: TypeEnv | None
+        self: _StopIterationCallsHost,
+        iterator: AbstractValue,
+        env: TypeEnv | None,
     ) -> bool:
         entries = self._static_iter_entries(iterator)
         if entries is None:
@@ -393,7 +540,7 @@ class StopIterationCalls:
         return self._iterable_consumption_may_raise_stop_iteration(iterator, env)
 
     def _apply_lazy_iterator_next_effects(
-        self,
+        self: _StopIterationCallsHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,
