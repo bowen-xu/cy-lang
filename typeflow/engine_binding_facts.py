@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["BindingFacts"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -13,6 +15,7 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_model import EffectContext
 from typeflow.model import (
     Expr,
     FieldAccess,
@@ -20,6 +23,48 @@ from typeflow.model import (
     Literal,
     Name,
 )
+
+
+class _BindingFactsHost(Protocol):
+    """binding refinement 与 parameter effect 记录所需的最小宿主契约。"""
+
+    max_variant_members: int
+    _effect_stack: list[EffectContext]
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
+    _type_has_attr_state: Callable[[TypeKey, str], bool | None]
+    _vref_runtime_target_type_set: Callable[..., TypeSet | None]
+    _field_access_path: Callable[[Expr], tuple[Name | None, tuple[str, ...]]]
+    _field_index_param_field_access_path: Callable[
+        [Expr], tuple[Name | None, tuple[str, ...], str | None, tuple[str, ...]]
+    ]
+    _field_index_field_access_path: Callable[
+        [Expr], tuple[Name | None, tuple[str, ...], object, tuple[str, ...]]
+    ]
+    _index_param_field_access_path: Callable[
+        [Expr], tuple[Name | None, str | None, tuple[str, ...]]
+    ]
+    _index_field_access_path: Callable[
+        [Expr], tuple[Name | None, object, tuple[str, ...]]
+    ]
+    _param_child_delete_path: Callable[[Expr], tuple[object, ...] | None]
+    _typeof_equality_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _type_is_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _hasattr_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _runtime_storage_candidate_members: Callable[[TypeSet], tuple[TypeKey, ...]]
+    _type_of_storage_member_reflection_type_set: Callable[..., TypeSet]
+    _is_singleton_literal_type_set: Callable[[TypeSet], bool]
+    _refine_binding: Callable[..., TypeEnv]
+    _record_param_mutation: Callable[[str], None]
+    _record_param_index_write_fact: Callable[..., TypeEnv]
+    _record_param_field_index_write_fact: Callable[..., TypeEnv]
+    _record_param_index_field_write_fact: Callable[..., TypeEnv]
+    _param_index_write_marker: Callable[..., object | None]
+    _record_param_escape: Callable[[str], None]
+    _record_param_consume: Callable[[str], None]
+    _record_param_delete: Callable[[str], None]
+    _record_param_child_delete: Callable[..., None]
+    _param_child_delete_index_marker: Callable[[str], Name | None]
+    _mark_param_child_delete_fact: Callable[..., TypeEnv]
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -32,7 +77,7 @@ class BindingFacts:
     """收窄 binding 并记录 parameter mutation/escape/delete facts。"""
 
     def _typeof_equality_refined_type_sets(
-        self,
+        self: _BindingFactsHost,
         value: AbstractValue,
         target: TypeSet,
         env: TypeEnv | None,
@@ -69,7 +114,7 @@ class BindingFacts:
         return equal_set, not_equal_set
 
     def _type_is_refined_type_sets(
-        self,
+        self: _BindingFactsHost,
         value: AbstractValue,
         target: TypeSet,
         env: TypeEnv | None,
@@ -98,7 +143,7 @@ class BindingFacts:
         return true_set, false_set
 
     def _hasattr_refined_type_sets(
-        self, value: AbstractValue, attr_name: str
+        self: _BindingFactsHost, value: AbstractValue, attr_name: str
     ) -> tuple[TypeSet, TypeSet]:
         if value.type_set.is_top:
             return value.type_set, value.type_set
@@ -114,7 +159,9 @@ class BindingFacts:
                 false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
         return true_set, false_set
 
-    def _runtime_storage_candidate_members(self, type_set: TypeSet) -> tuple[TypeKey, ...]:
+    def _runtime_storage_candidate_members(
+        self: _BindingFactsHost, type_set: TypeSet
+    ) -> tuple[TypeKey, ...]:
         if type_set.is_top or type_set.is_bottom:
             return ()
         candidates: list[TypeKey] = []
@@ -126,7 +173,7 @@ class BindingFacts:
         return tuple(dict.fromkeys(candidates))
 
     def _type_of_storage_member_reflection_type_set(
-        self,
+        self: _BindingFactsHost,
         value: AbstractValue,
         member: TypeKey,
         env: TypeEnv | None,
@@ -139,11 +186,13 @@ class BindingFacts:
             return self._vref_runtime_target_type_set(value, env) or TypeSet.of(member.args[0])
         return TypeSet.of(member)
 
-    def _is_singleton_literal_type_set(self, type_set: TypeSet) -> bool:
+    def _is_singleton_literal_type_set(
+        self: _BindingFactsHost, type_set: TypeSet
+    ) -> bool:
         return type_set.is_singleton and type_set.singleton == parse_type("NoneType")
 
     def _refine_binding(
-        self,
+        self: _BindingFactsHost,
         env: TypeEnv,
         binding: BindingFact,
         type_set: TypeSet,
@@ -172,12 +221,12 @@ class BindingFacts:
         )
         return env.with_binding(refined)
 
-    def _record_param_mutation(self, name: str) -> None:
+    def _record_param_mutation(self: _BindingFactsHost, name: str) -> None:
         if self._effect_stack:
             self._effect_stack[-1].record_mutation(name)
 
     def _record_param_index_write_fact(
-        self,
+        self: _BindingFactsHost,
         receiver_expr: Expr,
         index_expr: Expr,
         index_value: AbstractValue,
@@ -196,7 +245,7 @@ class BindingFacts:
         return env.with_param_index_write(receiver_expr.name, marker, value)
 
     def _record_param_field_index_write_fact(
-        self,
+        self: _BindingFactsHost,
         receiver_expr: Expr,
         index_expr: Expr,
         index_value: AbstractValue,
@@ -214,7 +263,7 @@ class BindingFacts:
         return env.with_param_field_index_write(root.name, field_path, marker, value)
 
     def _record_param_index_field_write_fact(
-        self,
+        self: _BindingFactsHost,
         receiver_expr: Expr,
         field_name: str,
         value: AbstractValue,
@@ -298,7 +347,7 @@ class BindingFacts:
         )
 
     def _param_index_write_marker(
-        self, index_expr: Expr, index_value: AbstractValue
+        self: _BindingFactsHost, index_expr: Expr, index_value: AbstractValue
     ) -> object | None:
         if (
             isinstance(index_expr, Name)
@@ -316,19 +365,19 @@ class BindingFacts:
             return None
         return index_value.const_value
 
-    def _record_param_escape(self, name: str) -> None:
+    def _record_param_escape(self: _BindingFactsHost, name: str) -> None:
         if self._effect_stack:
             self._effect_stack[-1].record_escape(name)
 
-    def _record_param_consume(self, name: str) -> None:
+    def _record_param_consume(self: _BindingFactsHost, name: str) -> None:
         if self._effect_stack:
             self._effect_stack[-1].record_consume(name)
 
-    def _record_param_delete(self, name: str) -> None:
+    def _record_param_delete(self: _BindingFactsHost, name: str) -> None:
         if self._effect_stack:
             self._effect_stack[-1].record_delete(name)
 
-    def _record_param_child_delete(self, expr: Expr) -> None:
+    def _record_param_child_delete(self: _BindingFactsHost, expr: Expr) -> None:
         if not self._effect_stack:
             return
         if isinstance(expr, FieldAccess):
@@ -403,14 +452,18 @@ class BindingFacts:
                     root.name, field_path, expr.index.value
                 )
 
-    def _param_child_delete_index_marker(self, name: str) -> Name | None:
+    def _param_child_delete_index_marker(
+        self: _BindingFactsHost, name: str
+    ) -> Name | None:
         if not self._effect_stack:
             return None
         if name not in self._effect_stack[-1].param_indices:
             return None
         return Name(name)
 
-    def _mark_param_child_delete_fact(self, expr: Expr, env: TypeEnv) -> TypeEnv:
+    def _mark_param_child_delete_fact(
+        self: _BindingFactsHost, expr: Expr, env: TypeEnv
+    ) -> TypeEnv:
         if not self._effect_stack:
             return env
         path = self._param_child_delete_path(expr)
