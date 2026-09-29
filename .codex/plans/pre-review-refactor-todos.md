@@ -1325,3 +1325,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_static_container_facts.py` 建立静态 iterable/dict/range/sequence facts 的最小宿主 Protocol，明确 child ownership facts、静态长度/迭代、dict remove/update marker、range search 与自定义 `__len__` summary 协作边界；不改变静态事实、动态 marker、长度推导或 ownership 语义。
 - 验证：目标 BasedPyright `0 errors / 68 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5077 errors / 14949 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 iterator values host contract
+
+- 为 `engine_iterator_values.py` 建立 enumerate/zip/lazy-iterator value materialization 的最小宿主 Protocol，明确 iterable/prefix/tail child facts、tuple materialization、ownership 集合和 lazy effect batch 截断协作边界；对 `LazyIteratorEffect` 的历史 object payload 做类型收窄，不改变 iterator、stop-effect 或 ownership 语义。
+- 验证：目标 BasedPyright `0 errors / 87 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5048 errors / 14917 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
