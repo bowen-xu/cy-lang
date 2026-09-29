@@ -2,13 +2,47 @@
 
 from __future__ import annotations
 
-from typeflow.domain import AbstractValue
+from typing import Protocol
+
+from typeflow.domain import AbstractValue, BindingFact
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
     FunctionSummary,
     SummaryStatus,
 )
+
+
+class _ExternalFunctionSummaryHost(Protocol):
+    """外部 summary 物化所需的声明 metadata 协作契约。"""
+
+    def _external_function_return(self, function: FunctionDef) -> AbstractValue: ...
+
+    def _declared_param_field_writes(
+        self, writes: dict[tuple[int, str], str]
+    ) -> dict[tuple[int, str], AbstractValue]: ...
+
+    def _declared_param_index_writes(
+        self, writes: dict[tuple[int, object], str]
+    ) -> dict[tuple[int, object], AbstractValue]: ...
+
+    def _declared_param_field_index_writes(
+        self, writes: dict[tuple[int, tuple[str, ...], object], str]
+    ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]: ...
+
+    def _declared_param_index_field_writes(
+        self, writes: dict[tuple[int, object, tuple[str, ...]], str]
+    ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]: ...
+
+    def _declared_param_field_index_field_writes(
+        self, writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str]
+    ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]: ...
+
+    def _declared_return_field_writes(
+        self, writes: dict[str, object], *, root_annotation: str | None = None
+    ) -> dict[tuple[str, str], AbstractValue]: ...
+
+    def _declared_global_writes(self, writes: dict[str, str]) -> dict[str, BindingFact]: ...
 
 __all__: list[str] = [
     "ExternalFunctionSummaryPhase",
@@ -19,7 +53,9 @@ class ExternalFunctionSummaryPhase:
     """把外部声明中的 ABI effect 复制到可消费摘要。"""
 
     def _solve_external_function_summary(
-        self, function: FunctionDef, summary: FunctionSummary
+        self: _ExternalFunctionSummaryHost,
+        function: FunctionDef,
+        summary: FunctionSummary,
     ) -> AbstractValue:
         return_value = self._external_function_return(function)
 
