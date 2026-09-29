@@ -36,31 +36,50 @@ class _ConditionalBoolOpsHost(Protocol):
 
     def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
 
-    def _refine_condition(self, expr: object, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+    def _refine_condition(
+        self, expr: object, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv]: ...
 
-    def infer_expr(self, expr: object, env: TypeEnv) -> AbstractValue: ...
+    def infer_expr(self, expr: object, env: TypeEnv) -> AbstractValue:
+        """推导表达式值，供条件和短路分析读取。"""
 
-    def _infer_expr_for_statement(self, expr: object, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]: ...
+        ...
+
+    def _infer_expr_for_statement(
+        self, expr: object, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]: ...
 
     def _check_bool_like(self, value: AbstractValue, context: str) -> None: ...
 
-    def _refine_condition_after_statement(self, expr: object, value: AbstractValue, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+    def _refine_condition_after_statement(
+        self, expr: object, value: AbstractValue, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv]: ...
 
     def _dynamic_kwstar_value(self, value: AbstractValue) -> AbstractValue: ...
 
-    def _infer_conditional_expr(self, expr: ConditionalExpr, env: TypeEnv) -> AbstractValue: ...
+    def _infer_conditional_expr(
+        self, expr: ConditionalExpr, env: TypeEnv
+    ) -> AbstractValue: ...
 
-    def _infer_conditional_expr_for_statement(self, expr: ConditionalExpr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]: ...
+    def _infer_conditional_expr_for_statement(
+        self, expr: ConditionalExpr, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]: ...
 
-    def _infer_short_circuit_boolop(self, expr: BinOp, env: TypeEnv) -> AbstractValue: ...
+    def _infer_short_circuit_boolop(
+        self, expr: BinOp, env: TypeEnv
+    ) -> AbstractValue: ...
 
-    def _infer_short_circuit_boolop_for_statement(self, expr: BinOp, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]: ...
+    def _infer_short_circuit_boolop_for_statement(
+        self, expr: BinOp, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]: ...
 
 
 class ConditionalBoolOps:
     """推导 conditional expression 与 short-circuit boolean effects。"""
 
-    def _expand_kwstar_arg(self: _ConditionalBoolOpsHost, value: AbstractValue) -> list[tuple[str, AbstractValue]]:
+    def _expand_kwstar_arg(
+        self: _ConditionalBoolOpsHost, value: AbstractValue
+    ) -> list[tuple[str, AbstractValue]]:
         if value.type_set.is_top:
             raise TypeFlowError(
                 "dynamic **kwargs requires dict[str, T] or a statically known string-key "
@@ -106,14 +125,20 @@ class ConditionalBoolOps:
             kwargs.append((name, arg))
         return kwargs
 
-    def _dynamic_kwstar_value(self: _ConditionalBoolOpsHost, value: AbstractValue) -> AbstractValue:
+    def _dynamic_kwstar_value(
+        self: _ConditionalBoolOpsHost, value: AbstractValue
+    ) -> AbstractValue:
         current_storage = (
             value.type_set.to_storage_type()
             if not value.type_set.is_top and not value.type_set.is_bottom
             else None
         )
         storage_type = value.storage_type
-        if storage_type is not None and storage_type != "unknown" and storage_type != current_storage:
+        if (
+            storage_type is not None
+            and storage_type != "unknown"
+            and storage_type != current_storage
+        ):
             storage = parse_type(storage_type)
             if (
                 storage.kind != TypeKind.DICT
@@ -155,7 +180,9 @@ class ConditionalBoolOps:
             origin="dynamic **kwargs",
         )
 
-    def _infer_conditional_expr(self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv) -> AbstractValue:
+    def _infer_conditional_expr(
+        self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
+    ) -> AbstractValue:
         true_env, false_env = self._refine_condition(expr.condition, env)
         true_value = self.infer_expr(expr.true_expr, true_env)
         false_value = self.infer_expr(expr.false_expr, false_env)
@@ -164,18 +191,24 @@ class ConditionalBoolOps:
     def _infer_conditional_expr_for_statement(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
+        condition_value, condition_env = self._infer_expr_for_statement(
+            expr.condition, env
+        )
         self._check_bool_like(condition_value, "conditional expression")
         true_env, false_env = self._refine_condition_after_statement(
             expr.condition, condition_value, condition_env
         )
         true_value, true_out = self._infer_expr_for_statement(expr.true_expr, true_env)
-        false_value, false_out = self._infer_expr_for_statement(expr.false_expr, false_env)
+        false_value, false_out = self._infer_expr_for_statement(
+            expr.false_expr, false_env
+        )
         value = true_value.join(false_value, max_members=self.max_variant_members)
         out = true_out.join(false_out, max_members=self.max_variant_members)
         return value, out
 
-    def _infer_short_circuit_boolop(self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv) -> AbstractValue:
+    def _infer_short_circuit_boolop(
+        self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
+    ) -> AbstractValue:
         left = self.infer_expr(expr.left, env)
         self._check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":

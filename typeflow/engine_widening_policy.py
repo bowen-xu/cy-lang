@@ -46,6 +46,10 @@ class WideningPolicy:
     """执行环境 widening、诊断和 lowering policy。"""
 
     def _widen_env(self: _WideningPolicyHost, env: TypeEnv) -> TypeEnv:
+        widen_bound_for_binding = (
+            # 私有 widening 协作者通过 Protocol 暴露。
+            self._widen_bound_for_binding  # pyright: ignore[reportPrivateUsage]
+        )
         widened = env
         for site_key, generation in env.allocation_generations.items():
             if 0 < generation < WIDENED_ALLOC_GENERATION:
@@ -59,10 +63,7 @@ class WideningPolicy:
             if binding.value.type_set.is_top:
                 continue
             if len(binding.value.type_set.members) > self.max_variant_members:
-                # Host protocol intentionally delegates to this private policy helper.
-                bound = self._widen_bound_for_binding(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有策略助手
-                    binding
-                )
+                bound = widen_bound_for_binding(binding)
                 value = replace(
                     AbstractValue.unknown(origin=f"widen {name}", bound=bound),
                     storage_type=binding.storage_type or "unknown",
@@ -102,12 +103,16 @@ class WideningPolicy:
             return None
 
     def _apply_policy(self: _WideningPolicyHost, result: TypeFlowResult) -> None:
+        handle_variant_policy = (
+            # 私有 variant 协作者通过 Protocol 暴露。
+            self._handle_variant_policy  # pyright: ignore[reportPrivateUsage]
+        )
         for name, binding in sorted(result.env.bindings.items()):
             if binding.declared_type is not None:
                 continue
             if not is_variant_candidate(binding.value):
                 continue
-            self._handle_variant_policy(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有策略助手
+            handle_variant_policy(
                 self.policy.implicit_local_variant,
                 (
                     f"implicit local variant inferred for '{name}': "
@@ -115,7 +120,7 @@ class WideningPolicy:
                 ),
             )
         if is_variant_candidate(result.return_value):
-            self._handle_variant_policy(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有策略助手
+            handle_variant_policy(
                 self.policy.implicit_return_variant,
                 (
                     "implicit return variant inferred: "
@@ -126,19 +131,21 @@ class WideningPolicy:
     def _handle_variant_policy(
         self: _WideningPolicyHost, policy: VariantPolicy, message: str
     ) -> None:
+        append_diagnostic_once = (
+            # 私有 diagnostic 协作者通过 Protocol 暴露。
+            self._append_diagnostic_once  # pyright: ignore[reportPrivateUsage]
+        )
         if policy == VariantPolicy.ALLOW:
             return
         if policy == VariantPolicy.SUGGEST:
-            self._append_diagnostic_once(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有诊断助手
+            append_diagnostic_once(
                 f"{message}; add an explicit variant annotation to materialize it"
             )
             return
         if policy == VariantPolicy.REJECT:
             raise TypeFlowError(f"{message}; explicit variant annotation required")
 
-    def _append_diagnostic_once(
-        self: _WideningPolicyHost, message: str
-    ) -> None:
+    def _append_diagnostic_once(self: _WideningPolicyHost, message: str) -> None:
         if message not in self.diagnostics:
             self.diagnostics.append(message)
 

@@ -103,7 +103,10 @@ class _SetMutationHost(Protocol):
 
     def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool: ...
 
-    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
+        """推导表达式值，供 set mutation 分析读取。"""
+
+        ...
 
     def _assign_lvalue_expr_value(
         self, target: Expr, value: AbstractValue, env: TypeEnv

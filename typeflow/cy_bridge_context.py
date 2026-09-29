@@ -30,7 +30,9 @@ except ImportError:  # pragma: no cover - keeps the bridge importable outside Cy
     _exception_matches: Callable[[str, str], bool] = _unavailable_exception_matches
 else:
     _builtin_exceptions = _cy_exceptions.BUILTIN_EXCEPTIONS
-    _exception_matches = cast(Callable[[str, str], bool], _cy_exceptions.exception_matches)
+    _exception_matches = cast(
+        Callable[[str, str], bool], _cy_exceptions.exception_matches
+    )
 
 BUILTIN_EXCEPTIONS: frozenset[str] = _builtin_exceptions
 exception_matches: Callable[[str, str], bool] = _exception_matches
@@ -109,7 +111,9 @@ class CyTypeFlowReturnGateResult:
             if not decision.is_violation:
                 continue
             status = f"{decision.label}: {decision.enforcement_status}"
-            details.append(f"{status} current={decision.current_type} typeflow={decision.typeflow_type}")
+            details.append(
+                f"{status} current={decision.current_type} typeflow={decision.typeflow_type}"
+            )
             if len(details) >= 6:
                 break
         if details:

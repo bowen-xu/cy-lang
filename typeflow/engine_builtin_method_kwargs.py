@@ -23,7 +23,9 @@ from typeflow.types import (
 class _BuiltinMethodKwargsHost(Protocol):
     """builtin method keyword normalization 所需的最小宿主协作契约。"""
 
-    def _dict_type_object_has_builtin_method(self, target: TypeKey, name: str) -> bool: ...
+    def _dict_type_object_has_builtin_method(
+        self, target: TypeKey, name: str
+    ) -> bool: ...
 
     def _builtin_method_keyword_signature(
         self, receiver: AbstractValue, name: str
@@ -66,12 +68,14 @@ class BuiltinMethodKwargs:
     def _builtin_method_keyword_signature_for_type(
         self: _BuiltinMethodKwargsHost, typ: TypeKey, name: str
     ) -> tuple[tuple[str, ...], int] | None:
+        dict_type_object_has_builtin_method = (
+            # 私有 type-object 协作者通过 Protocol 暴露。
+            self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
         if (
             typ.kind == TypeKind.TYPE_OBJECT
             and typ.args
-            and self._dict_type_object_has_builtin_method(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 type-object 查询
-                typ.args[0], name
-            )
+            and dict_type_object_has_builtin_method(typ.args[0], name)
         ):
             return ("iterable", "value"), 1
         if name == "contains" and (
@@ -217,23 +221,33 @@ class BuiltinMethodKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue] | None:
+        receiver_has_only_dict_types = (
+            # 私有 receiver 协作者通过 Protocol 暴露。
+            self._receiver_has_only_dict_types  # pyright: ignore[reportPrivateUsage]
+        )
+        receiver_has_only_list_types = (
+            # 私有 receiver 协作者通过 Protocol 暴露。
+            self._receiver_has_only_list_types  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_dict_update_method_kwargs = (
+            # 私有 kwargs 协作者通过 Protocol 暴露。
+            self._normalize_dict_update_method_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_list_sort_method_kwargs = (
+            # 私有 kwargs 协作者通过 Protocol 暴露。
+            self._normalize_list_sort_method_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_keyword_signature = (
+            # 私有签名协作者通过 Protocol 暴露。
+            self._builtin_method_keyword_signature  # pyright: ignore[reportPrivateUsage]
+        )
         if not kwargs:
             return positional
-        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
-            receiver
-        ):
-            return self._normalize_dict_update_method_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
-                receiver, positional, kwargs
-            )
-        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
-            receiver
-        ):
-            return self._normalize_list_sort_method_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
-                positional, kwargs
-            )
-        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有签名查询
-            receiver, method_name
-        )
+        if method_name == "update" and receiver_has_only_dict_types(receiver):
+            return normalize_dict_update_method_kwargs(receiver, positional, kwargs)
+        if method_name == "sort" and receiver_has_only_list_types(receiver):
+            return normalize_list_sort_method_kwargs(positional, kwargs)
+        signature = builtin_method_keyword_signature(receiver, method_name)
         if signature is None:
             return None
         names, required_count = signature
@@ -248,13 +262,19 @@ class BuiltinMethodKwargs:
         for name, value in kwargs:
             index = name_to_index.get(name)
             if index is None:
-                raise TypeFlowError(f"{method_name} does not accept keyword argument '{name}'")
+                raise TypeFlowError(
+                    f"{method_name} does not accept keyword argument '{name}'"
+                )
             if ordered[index] is not None:
-                raise TypeFlowError(f"{method_name} got multiple values for argument '{name}'")
+                raise TypeFlowError(
+                    f"{method_name} got multiple values for argument '{name}'"
+                )
             ordered[index] = value
         for index, value in enumerate(ordered[:required_count]):
             if value is None:
-                raise TypeFlowError(f"{method_name} missing required argument '{names[index]}'")
+                raise TypeFlowError(
+                    f"{method_name} missing required argument '{names[index]}'"
+                )
         last_value_index = -1
         for index, value in enumerate(ordered):
             if value is not None:
@@ -273,23 +293,35 @@ class BuiltinMethodKwargs:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr] | None:
+        receiver_has_only_dict_types = (
+            # 私有 receiver 协作者通过 Protocol 暴露。
+            self._receiver_has_only_dict_types  # pyright: ignore[reportPrivateUsage]
+        )
+        receiver_has_only_list_types = (
+            # 私有 receiver 协作者通过 Protocol 暴露。
+            self._receiver_has_only_list_types  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_dict_update_method_expr_kwargs = (
+            # 私有 kwargs 协作者通过 Protocol 暴露。
+            self._normalize_dict_update_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_list_sort_method_expr_kwargs = (
+            # 私有 kwargs 协作者通过 Protocol 暴露。
+            self._normalize_list_sort_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_keyword_signature = (
+            # 私有签名协作者通过 Protocol 暴露。
+            self._builtin_method_keyword_signature  # pyright: ignore[reportPrivateUsage]
+        )
         if not kwargs:
             return list(positional)
-        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
-            receiver
-        ):
-            return self._normalize_dict_update_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
+        if method_name == "update" and receiver_has_only_dict_types(receiver):
+            return normalize_dict_update_method_expr_kwargs(
                 receiver, positional, kwargs
             )
-        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
-            receiver
-        ):
-            return self._normalize_list_sort_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
-                positional, kwargs
-            )
-        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有签名查询
-            receiver, method_name
-        )
+        if method_name == "sort" and receiver_has_only_list_types(receiver):
+            return normalize_list_sort_method_expr_kwargs(positional, kwargs)
+        signature = builtin_method_keyword_signature(receiver, method_name)
         if signature is None:
             return None
         names, required_count = signature
@@ -304,13 +336,19 @@ class BuiltinMethodKwargs:
         for name, value in kwargs:
             index = name_to_index.get(name)
             if index is None:
-                raise TypeFlowError(f"{method_name} does not accept keyword argument '{name}'")
+                raise TypeFlowError(
+                    f"{method_name} does not accept keyword argument '{name}'"
+                )
             if ordered[index] is not None:
-                raise TypeFlowError(f"{method_name} got multiple values for argument '{name}'")
+                raise TypeFlowError(
+                    f"{method_name} got multiple values for argument '{name}'"
+                )
             ordered[index] = value
         for index, value in enumerate(ordered[:required_count]):
             if value is None:
-                raise TypeFlowError(f"{method_name} missing required argument '{names[index]}'")
+                raise TypeFlowError(
+                    f"{method_name} missing required argument '{names[index]}'"
+                )
         last_value_index = -1
         for index, value in enumerate(ordered):
             if value is not None:
@@ -339,14 +377,16 @@ class BuiltinMethodKwargs:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         return all(
-            member.kind == TypeKind.LIST and member.args for member in receiver.type_set.members
+            member.kind == TypeKind.LIST and member.args
+            for member in receiver.type_set.members
         )
 
     def _receiver_has_only_set_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         return all(
-            member.kind == TypeKind.SET and member.args for member in receiver.type_set.members
+            member.kind == TypeKind.SET and member.args
+            for member in receiver.type_set.members
         )
 
     def _normalize_list_sort_method_kwargs(
@@ -358,7 +398,8 @@ class BuiltinMethodKwargs:
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
+                "sort does not accept keyword argument layout with "
+                + f"{len(positional)} positional arguments"
             )
         values: dict[str, AbstractValue] = {}
         for name, value in kwargs:

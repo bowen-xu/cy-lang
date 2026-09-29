@@ -30,7 +30,10 @@ class _CallCompletionHost(Protocol):
     max_variant_members: int
     diagnostics: list[str]
 
-    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
+        """推导表达式值，供参数 completion 读取。"""
+
+        ...
 
     def _narrow_type_set_to_annotation(
         self, actual: TypeSet, expected: str

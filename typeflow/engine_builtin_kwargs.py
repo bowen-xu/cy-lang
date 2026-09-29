@@ -30,9 +30,13 @@ class _BuiltinKwargsHost(Protocol):
         self, values: Sequence[AbstractValue]
     ) -> frozenset[str]: ...
 
-    def _values_contained_object_ids(self, values: Sequence[AbstractValue]) -> frozenset[str]: ...
+    def _values_contained_object_ids(
+        self, values: Sequence[AbstractValue]
+    ) -> frozenset[str]: ...
 
-    def _dict_update_dynamic_kwargs_source(self, value: AbstractValue) -> AbstractValue: ...
+    def _dict_update_dynamic_kwargs_source(
+        self, value: AbstractValue
+    ) -> AbstractValue: ...
 
     def _dict_update_static_kwargs_source(
         self, items: Sequence[tuple[str, AbstractValue]]
@@ -51,7 +55,8 @@ class BuiltinKwargs:
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
+                "sort does not accept keyword argument layout with "
+                + f"{len(positional)} positional arguments"
             )
         values: dict[str, Expr] = {}
         for name, value in kwargs:
@@ -74,6 +79,14 @@ class BuiltinKwargs:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
+        dict_update_dynamic_kwargs_source = (
+            # 私有 kwargs 协作者通过 Protocol 暴露。
+            self._dict_update_dynamic_kwargs_source  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_update_static_kwargs_source = (
+            # 私有 kwargs 协作者通过 Protocol 暴露。
+            self._dict_update_static_kwargs_source  # pyright: ignore[reportPrivateUsage]
+        )
         if len(positional) > 1:
             return [*positional]
         if len(kwargs) == 1 and kwargs[0][0] == "source" and not positional:
@@ -82,19 +95,11 @@ class BuiltinKwargs:
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
             if name == DYNAMIC_KWARGS_NAME:
-                result.append(
-                    self._dict_update_dynamic_kwargs_source(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 转换器
-                        value
-                    )
-                )
+                result.append(dict_update_dynamic_kwargs_source(value))
             else:
                 static_items.append((name, value))
         if static_items:
-            result.append(
-                self._dict_update_static_kwargs_source(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 转换器
-                    static_items
-                )
-            )
+            result.append(dict_update_static_kwargs_source(static_items))
         return result
 
     def _normalize_dict_update_method_expr_kwargs(
@@ -116,28 +121,36 @@ class BuiltinKwargs:
                 static_items.append((name, value))
         if static_items:
             result.append(
-                DictLiteral(tuple((Literal(name), value) for name, value in static_items))
+                DictLiteral(
+                    tuple((Literal(name), value) for name, value in static_items)
+                )
             )
         return result
 
     def _dict_update_static_kwargs_source(
         self: _BuiltinKwargsHost, items: Sequence[tuple[str, AbstractValue]]
     ) -> AbstractValue:
+        values_local_ref_targets = (
+            # 私有 ownership 协作者通过 Protocol 暴露。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 私有 ownership 协作者通过 Protocol 暴露。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         value_set = TypeSet.bottom()
         values: list[AbstractValue] = []
         for _, value in items:
-            value_set = value_set.join(value.type_set, max_members=self.max_variant_members)
+            value_set = value_set.join(
+                value.type_set, max_members=self.max_variant_members
+            )
             values.append(value)
         value_type = value_set.to_storage_type() if values else "NoneType"
         return AbstractValue.of_type(
             f"dict[str, {value_type}]",
             const_value=tuple(items),
-            local_ref_targets=self._values_local_ref_targets(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有所有权助手
-                values
-            ),
-            contained_object_ids=self._values_contained_object_ids(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有所有权助手
-                values
-            ),
+            local_ref_targets=values_local_ref_targets(values),
+            contained_object_ids=values_contained_object_ids(values),
             origin="dict.update keyword arguments",
         )
 

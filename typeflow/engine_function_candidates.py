@@ -79,45 +79,67 @@ class FunctionCandidates:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue:
+        specialize_function = (
+            # 私有 specialization 协作者通过 Protocol 暴露。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        record_generic_specialization = (
+            # 私有 specialization 协作者通过 Protocol 暴露。
+            self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+        )
+        function_key = (
+            # 私有 key 协作者通过 Protocol 暴露。
+            self._function_key  # pyright: ignore[reportPrivateUsage]
+        )
+        # 私有 summary cache 通过 Protocol 暴露。
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage]
+        # 私有递归状态通过 Protocol 暴露。
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage]
+        # 私有 seeded 状态通过 Protocol 暴露。
+        seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
+        materialize_summary_return = (
+            # 私有 materializer 通过 Protocol 暴露。
+            self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_function_summary = (
+            # 私有 solver 通过 Protocol 暴露。
+            self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        module_init_summary_base_env = (
+            # 私有 module env 协作者通过 Protocol 暴露。
+            self._module_init_summary_base_env  # pyright: ignore[reportPrivateUsage]
+        )
         original = function
-        function = self._specialize_function(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 specialization 助手
-            function, args
-        )
-        self._record_generic_specialization(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 specialization 记录器
-            original, function, args
-        )
-        key = self._function_key(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 key 构造器
-            function, args
-        )
-        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 访问私有 summary cache
+        function = specialize_function(function, args)
+        record_generic_specialization(original, function, args)
+        key = function_key(function, args)
+        summary = summaries.get(key)
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 写入私有 summary cache
-        if key in self._active_summaries:  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 访问递归 summary 状态
-            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 materializer
+            summaries[key] = summary
+        if key in active_summaries:
+            return materialize_summary_return(
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 访问 seeded summary 状态
-            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 materializer
+        if key in seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
+            return materialize_summary_return(
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 summary solver
+        value = solve_function_summary(
             function,
             key,
             args,
-            base_env=self._module_init_summary_base_env(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 module env builder
-                function, env
-            ),
+            base_env=module_init_summary_base_env(function, env),
         )
-        return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 materializer
+        return materialize_summary_return(
             summary,
             key,
             args,

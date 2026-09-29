@@ -20,7 +20,9 @@ class _TypeObjectInvokeHost(Protocol):
 
     max_variant_members: int
 
-    def _callable_signature_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
+    def _callable_signature_members(
+        self, value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
 
     def _infer_type_object_call_named(
         self,
@@ -50,18 +52,23 @@ class TypeObjectInvoke:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
+        callable_signature_members = (
+            # 私有签名协作者通过 Protocol 暴露。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_object_call_named = (
+            # 私有构造协作者通过 Protocol 暴露。
+            self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage]
+        )
         result = AbstractValue.bottom()
-        # Protocol boundary intentionally invokes the engine's private resolver.
-        for typ in self._callable_signature_members(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有签名解析器
-            callable_value
-        ):
+        for typ in callable_signature_members(callable_value):
             if typ.kind != TypeKind.TYPE_OBJECT:
                 continue
             narrowed = callable_value.with_type_set(
                 TypeSet.of(typ), origin=f"invoke type object {typ}"
             )
             result = result.join(
-                self._infer_type_object_call_named(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有构造解析器
+                infer_type_object_call_named(
                     str(typ),
                     narrowed,
                     args,

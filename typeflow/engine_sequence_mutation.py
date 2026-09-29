@@ -35,33 +35,70 @@ class _SequenceMutationHost(Protocol):
 
     max_variant_members: int
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
-    def _static_list_prefix_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_prefix_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
-    def _static_or_dynamic_sized_iterable_entries(self, source: AbstractValue, origin: str) -> tuple[AbstractValue, ...] | None: ...
+    def _static_or_dynamic_sized_iterable_entries(
+        self, source: AbstractValue, origin: str
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
 
-    def _replace_static_container_facts(self, receiver_expr: Expr, receiver: AbstractValue, const_value: object, env: TypeEnv, extra_values: Iterable[AbstractValue] = ()) -> TypeEnv: ...
+    def _replace_static_container_facts(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        const_value: object,
+        env: TypeEnv,
+        extra_values: Iterable[AbstractValue] = (),
+    ) -> TypeEnv: ...
 
     def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool: ...
 
     def _list_prefix_const(
         self, entries: Iterable[AbstractValue]
-    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[
-        str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]
-    ]: ...
+    ) -> (
+        tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
+    ): ...
 
-    def _infer_static_callable_item(self, callback: AbstractValue, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue: ...
+    def _infer_static_callable_item(
+        self,
+        callback: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+    ) -> AbstractValue: ...
 
-    def _check_orderable_candidates(self, name: str, candidates: tuple[AbstractValue, ...]) -> None: ...
+    def _check_orderable_candidates(
+        self, name: str, candidates: tuple[AbstractValue, ...]
+    ) -> None: ...
 
-    def _static_list_prefix_search_result(self, name: str, prefix: tuple[AbstractValue, ...], target: AbstractValue, bounds: tuple[int, ...] = ()) -> int | object | None: ...
+    def _static_list_prefix_search_result(
+        self,
+        name: str,
+        prefix: tuple[AbstractValue, ...],
+        target: AbstractValue,
+        bounds: tuple[int, ...] = (),
+    ) -> int | object | None: ...
 
-    def _list_prefix_search_bounds_within_prefix(self, prefix: tuple[AbstractValue, ...], bounds: tuple[int, ...]) -> bool: ...
+    def _list_prefix_search_bounds_within_prefix(
+        self, prefix: tuple[AbstractValue, ...], bounds: tuple[int, ...]
+    ) -> bool: ...
 
-    def _static_sequence_search_result(self, name: str, entries: tuple[AbstractValue, ...] | None, target: AbstractValue, bounds: tuple[int, ...] = ()) -> int | object | None: ...
+    def _static_sequence_search_result(
+        self,
+        name: str,
+        entries: tuple[AbstractValue, ...] | None,
+        target: AbstractValue,
+        bounds: tuple[int, ...] = (),
+    ) -> int | object | None: ...
 
 
 class SequenceMutation:
@@ -74,7 +111,9 @@ class SequenceMutation:
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_list_entries(receiver)
-        replacement = self._static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
+        replacement = self._static_or_dynamic_sized_iterable_entries(
+            value, "list slice assignment"
+        )
         if (
             entries is None
             or replacement is None
@@ -86,7 +125,11 @@ class SequenceMutation:
         step = slice_const(slice_expr.step)
         updated = list(entries)
         selection = slice(start, stop, step)
-        if step is not None and step != 1 and len(updated[selection]) != len(replacement):
+        if (
+            step is not None
+            and step != 1
+            and len(updated[selection]) != len(replacement)
+        ):
             return None
         updated[selection] = list(replacement)
         return tuple(updated)
@@ -97,7 +140,9 @@ class SequenceMutation:
         slice_expr: SliceExpr,
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        replacement = self._static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
+        replacement = self._static_or_dynamic_sized_iterable_entries(
+            value, "list slice assignment"
+        )
         if replacement is None or not self._slice_has_constant_bounds(slice_expr):
             return None
         start = slice_const(slice_expr.start)
@@ -129,7 +174,11 @@ class SequenceMutation:
             return False
         start = slice_const(slice_expr.start)
         step = slice_const(slice_expr.step)
-        return isinstance(start, int) and start >= len(prefix) and (step is None or step > 0)
+        return (
+            isinstance(start, int)
+            and start >= len(prefix)
+            and (step is None or step > 0)
+        )
 
     def _list_prefix_slice_assignment_safe_prefix_entries(
         self: _SequenceMutationHost,
@@ -176,7 +225,9 @@ class SequenceMutation:
                     source = position
                 else:
                     source = position + 1
-                possible = possible.join(entries[source], max_members=self.max_variant_members)
+                possible = possible.join(
+                    entries[source], max_members=self.max_variant_members
+                )
             updated.append(possible)
         return tuple(updated)
 
@@ -189,7 +240,9 @@ class SequenceMutation:
         for position in range(len(entries) + 1):
             possible = item
             if position < len(entries):
-                possible = possible.join(entries[position], max_members=self.max_variant_members)
+                possible = possible.join(
+                    entries[position], max_members=self.max_variant_members
+                )
             if position > 0:
                 possible = possible.join(
                     entries[position - 1], max_members=self.max_variant_members
@@ -206,7 +259,9 @@ class SequenceMutation:
         for position in range(len(prefix)):
             possible = item.join(prefix[position], max_members=self.max_variant_members)
             if position > 0:
-                possible = possible.join(prefix[position - 1], max_members=self.max_variant_members)
+                possible = possible.join(
+                    prefix[position - 1], max_members=self.max_variant_members
+                )
             updated.append(possible)
         return tuple(updated)
 
@@ -221,7 +276,9 @@ class SequenceMutation:
         possible = replace(possible, const_value=UNKNOWN_CONST)
         return tuple(possible for _ in range(len(entries) - 1))
 
-    def _normalize_list_insert_index(self: _SequenceMutationHost, index: int, length: int) -> int:
+    def _normalize_list_insert_index(
+        self: _SequenceMutationHost, index: int, length: int
+    ) -> int:
         if index < 0:
             index += length
         if index < 0:
@@ -301,7 +358,9 @@ class SequenceMutation:
             if key_value.const_value is UNKNOWN_CONST:
                 return None
             keyed_entries.append((key_value, entry))
-        self._check_orderable_candidates("sort key", tuple(key for key, _ in keyed_entries))
+        self._check_orderable_candidates(
+            "sort key", tuple(key for key, _ in keyed_entries)
+        )
         try:
             return tuple(
                 entry
@@ -396,7 +455,8 @@ class SequenceMutation:
             index
             for index in indices
             for entry in (entries[index],)
-            if entry.const_value is not UNKNOWN_CONST and entry.const_value == target.const_value
+            if entry.const_value is not UNKNOWN_CONST
+            and entry.const_value == target.const_value
         ]
         if name == "index":
             possible_prior_match = False
