@@ -4,9 +4,13 @@ from __future__ import annotations
 
 __all__ = ["NumericComparisons"]
 
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
     TypeSet,
 )
 from typeflow.engine_constants import (
@@ -16,6 +20,7 @@ from typeflow.engine_constants import (
     INTEGER_PRIMITIVES,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -23,10 +28,117 @@ from typeflow.types import (
 )
 
 
+class _NumericComparisonsHost(Protocol):
+    """numeric comparison/builtin keyword analysis 所需的最小宿主契约。"""
+
+    max_variant_members: int
+
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_dict_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_dict_view_entries(
+        self, value: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_tuple_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _tuple_runtime_const(self, receiver: AbstractValue) -> object: ...
+
+    def _integer_literal_fits_primitive(self, value: int, typ: TypeKey) -> bool: ...
+
+    def _type_set_assignable_to(
+        self,
+        actual: TypeSet,
+        expected: str,
+        *,
+        allow_storage_container_variance: bool = False,
+    ) -> bool: ...
+
+    def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
+
+    def _lookup_methods(
+        self, class_def: ClassDef, method_name: str
+    ) -> tuple[FunctionDef, ...]: ...
+
+    def _narrow_args_for_params(
+        self,
+        function: FunctionDef,
+        args: list[AbstractValue],
+        *,
+        allow_owned_to_ref: bool = False,
+    ) -> list[AbstractValue] | None: ...
+
+    def _solve_method_summary(
+        self,
+        class_def: ClassDef,
+        method: FunctionDef,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        *,
+        env: TypeEnv | None = None,
+        materialization_site: str | None = None,
+    ) -> AbstractValue: ...
+
+    def _builtin_method_keyword_signature_for_type(
+        self, typ: TypeKey, name: str
+    ) -> tuple[tuple[str, ...], int] | None: ...
+
+    def _static_equality_key(self, value: AbstractValue, typ: TypeKey | None) -> object: ...
+
+    def _static_abstract_value_equality_keys(
+        self, values: tuple[AbstractValue, ...]
+    ) -> object: ...
+
+    def _raw_const_equality_key(self, value: object) -> object: ...
+
+    def _is_static_numeric_const(self, value: object) -> bool: ...
+
+    def _numeric_binop_result_type(
+        self, op: str, left_type: TypeKey, right_type: TypeKey
+    ) -> str | None: ...
+
+    def _types_support_comparison(
+        self, op: str, left_type: TypeKey, right_type: TypeKey
+    ) -> bool: ...
+
+    def _primitive_is_numeric(self, typ: TypeKey) -> bool: ...
+
+    def _promote_integer_primitive(
+        self, left_type: TypeKey, right_type: TypeKey
+    ) -> str: ...
+
+    def _promote_float_primitive(
+        self, left_type: TypeKey, right_type: TypeKey
+    ) -> str: ...
+
+    def _modulo_result_type(
+        self, left_type: TypeKey, right_type: TypeKey
+    ) -> str | None: ...
+
+    def _integer_primitive_shape(self, typ: TypeKey) -> tuple[bool, int]: ...
+
+    def _infer_class_bool_overload(
+        self, value: AbstractValue, value_type: TypeKey
+    ) -> AbstractValue | None: ...
+
+    def _value_is_none(self, value: AbstractValue) -> bool: ...
+
+    def _value_is_bool_storage(self, value: AbstractValue) -> bool: ...
+
+
 class NumericComparisons:
     """处理 numeric promotion、comparison、bool-like 和 builtin kwargs。"""
 
-    def _static_equality_key(self, value: AbstractValue, typ: TypeKey | None) -> object:
+    def _static_equality_key(
+        self: _NumericComparisonsHost, value: AbstractValue, typ: TypeKey | None
+    ) -> object:
         if typ is None and value.type_set.is_singleton:
             typ = value.type_set.singleton
         if typ is None:
@@ -45,6 +157,8 @@ class NumericComparisons:
                 return UNKNOWN_CONST
             entry_keys = self._static_abstract_value_equality_keys(entries)
             if entry_keys is UNKNOWN_CONST:
+                return UNKNOWN_CONST
+            if not isinstance(entry_keys, tuple):
                 return UNKNOWN_CONST
             return ("set", frozenset(entry_keys))
         if typ.kind == TypeKind.DICT and len(typ.args) == 2:
@@ -92,13 +206,17 @@ class NumericComparisons:
             return self._raw_const_equality_key(runtime_const)
         return self._raw_const_equality_key(value.const_value)
 
-    def _static_abstract_value_equality_keys(self, values: tuple[AbstractValue, ...]) -> object:
+    def _static_abstract_value_equality_keys(
+        self: _NumericComparisonsHost, values: tuple[AbstractValue, ...]
+    ) -> object:
         keys = tuple(self._static_equality_key(value, None) for value in values)
         if any(key is UNKNOWN_CONST for key in keys):
             return UNKNOWN_CONST
         return keys
 
-    def _raw_const_equality_key(self, value: object) -> object:
+    def _raw_const_equality_key(
+        self: _NumericComparisonsHost, value: object
+    ) -> object:
         if value is UNKNOWN_CONST:
             return UNKNOWN_CONST
         if isinstance(value, tuple):
@@ -113,13 +231,19 @@ class NumericComparisons:
     def _is_static_int_const(self, value: object) -> bool:
         return isinstance(value, int) and not isinstance(value, bool)
 
-    def _is_static_numeric_const(self, value: object) -> bool:
+    def _is_static_numeric_const(
+        self: _NumericComparisonsHost, value: object
+    ) -> bool:
         return isinstance(value, (int, float)) and not isinstance(value, bool)
 
-    def _const_value_fits_type(self, value: object, typ: TypeKey) -> bool:
+    def _const_value_fits_type(
+        self: _NumericComparisonsHost, value: object, typ: TypeKey
+    ) -> bool:
         if typ in INTEGER_PRIMITIVES:
-            return self._is_static_int_const(value) and self._integer_literal_fits_primitive(
-                value, typ
+            return (
+                isinstance(value, int)
+                and not isinstance(value, bool)
+                and self._integer_literal_fits_primitive(value, typ)
             )
         if typ in FLOAT_PRIMITIVES:
             return self._is_static_numeric_const(value)
@@ -129,7 +253,12 @@ class NumericComparisons:
             return isinstance(value, str)
         return True
 
-    def _binop_result_type(self, op: str, left_type: TypeKey, right_type: TypeKey) -> str | None:
+    def _binop_result_type(
+        self: _NumericComparisonsHost,
+        op: str,
+        left_type: TypeKey,
+        right_type: TypeKey,
+    ) -> str | None:
         int64 = parse_type("int64")
         string = parse_type("str")
         if op in {"+", "-", "*", "/", "//", "%", "**"}:
@@ -178,7 +307,9 @@ class NumericComparisons:
             return "bool"
         return None
 
-    def _types_support_comparison(self, op: str, left_type: TypeKey, right_type: TypeKey) -> bool:
+    def _types_support_comparison(
+        self: _NumericComparisonsHost, op: str, left_type: TypeKey, right_type: TypeKey
+    ) -> bool:
         if op in {"==", "!="}:
             if left_type.kind == TypeKind.TYPE_OBJECT and right_type.kind == TypeKind.TYPE_OBJECT:
                 return True
@@ -203,11 +334,11 @@ class NumericComparisons:
             return True
         return self._primitive_is_numeric(left_type) and self._primitive_is_numeric(right_type)
 
-    def _primitive_is_numeric(self, typ: TypeKey) -> bool:
+    def _primitive_is_numeric(self: _NumericComparisonsHost, typ: TypeKey) -> bool:
         return typ in INTEGER_LIKE_PRIMITIVES or typ in FLOAT_PRIMITIVES
 
     def _numeric_binop_result_type(
-        self, op: str, left_type: TypeKey, right_type: TypeKey
+        self: _NumericComparisonsHost, op: str, left_type: TypeKey, right_type: TypeKey
     ) -> str | None:
         if op == "%":
             return self._modulo_result_type(left_type, right_type)
@@ -225,7 +356,9 @@ class NumericComparisons:
             return self._promote_integer_primitive(left_type, right_type)
         return None
 
-    def _modulo_result_type(self, left_type: TypeKey, right_type: TypeKey) -> str | None:
+    def _modulo_result_type(
+        self: _NumericComparisonsHost, left_type: TypeKey, right_type: TypeKey
+    ) -> str | None:
         if left_type not in INTEGER_PRIMITIVES or right_type not in INTEGER_PRIMITIVES:
             return None
         left_signed, left_bits = self._integer_primitive_shape(left_type)
@@ -235,12 +368,16 @@ class NumericComparisons:
         prefix = "int" if left_signed else "uint"
         return f"{prefix}{max(left_bits, right_bits)}"
 
-    def _promote_float_primitive(self, left_type: TypeKey, right_type: TypeKey) -> str:
+    def _promote_float_primitive(
+        self: _NumericComparisonsHost, left_type: TypeKey, right_type: TypeKey
+    ) -> str:
         if left_type == parse_type("float64") or right_type == parse_type("float64"):
             return "float64"
         return "float32"
 
-    def _promote_integer_primitive(self, left_type: TypeKey, right_type: TypeKey) -> str:
+    def _promote_integer_primitive(
+        self: _NumericComparisonsHost, left_type: TypeKey, right_type: TypeKey
+    ) -> str:
         if left_type == BOOL_PRIMITIVE and right_type == BOOL_PRIMITIVE:
             return "int8"
         if left_type == BOOL_PRIMITIVE:
@@ -254,7 +391,9 @@ class NumericComparisons:
             return f"{prefix}{max(left_bits, right_bits)}"
         return f"int{max(left_bits, right_bits)}"
 
-    def _integer_primitive_shape(self, typ: TypeKey) -> tuple[bool, int]:
+    def _integer_primitive_shape(
+        self: _NumericComparisonsHost, typ: TypeKey
+    ) -> tuple[bool, int]:
         if typ.name is None:
             raise TypeFlowError(f"invalid integer primitive {typ}")
         signed = typ.name.startswith("int")
@@ -267,7 +406,9 @@ class NumericComparisons:
                 return width
         return 64
 
-    def _integer_literal_fits_primitive(self, value: int, typ: TypeKey) -> bool:
+    def _integer_literal_fits_primitive(
+        self: _NumericComparisonsHost, value: int, typ: TypeKey
+    ) -> bool:
         if typ not in INTEGER_PRIMITIVES:
             return False
         if typ.name is None:
@@ -277,7 +418,9 @@ class NumericComparisons:
             return -(2 ** (bits - 1)) <= value <= 2 ** (bits - 1) - 1
         return 0 <= value <= 2**bits - 1
 
-    def _check_bool_like(self, value: AbstractValue, context: str) -> None:
+    def _check_bool_like(
+        self: _NumericComparisonsHost, value: AbstractValue, context: str
+    ) -> None:
         if value.type_set.is_top:
             return
         invalid: list[TypeKey] = []
@@ -299,7 +442,9 @@ class NumericComparisons:
                 f"{', '.join(str(item) for item in sorted(invalid))}"
             )
 
-    def _static_bool_like_value_truth(self, value: AbstractValue) -> bool | None:
+    def _static_bool_like_value_truth(
+        self: _NumericComparisonsHost, value: AbstractValue
+    ) -> bool | None:
         if isinstance(value.const_value, bool):
             return value.const_value
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -314,14 +459,18 @@ class NumericComparisons:
             truths.add(bool_result.const_value)
         return next(iter(truths)) if len(truths) == 1 else None
 
-    def _value_is_none(self, value: AbstractValue) -> bool:
+    def _value_is_none(
+        self: _NumericComparisonsHost, value: AbstractValue
+    ) -> bool:
         return value.type_set == TypeSet.of("NoneType") and value.const_value is None
 
-    def _value_is_bool_storage(self, value: AbstractValue) -> bool:
+    def _value_is_bool_storage(
+        self: _NumericComparisonsHost, value: AbstractValue
+    ) -> bool:
         return not value.type_set.is_top and self._type_set_assignable_to(value.type_set, "bool")
 
     def _list_sort_key_reverse_args(
-        self,
+        self: _NumericComparisonsHost,
         args: list[AbstractValue],
     ) -> tuple[AbstractValue | None, AbstractValue | None]:
         if not args:
@@ -339,7 +488,7 @@ class NumericComparisons:
         raise TypeFlowError("list.sort expects key and/or reverse")
 
     def _sorted_key_reverse_args(
-        self,
+        self: _NumericComparisonsHost,
         args: list[AbstractValue],
     ) -> tuple[AbstractValue, AbstractValue | None, AbstractValue | None]:
         if not args:
@@ -357,7 +506,9 @@ class NumericComparisons:
             return args[0], key, args[2]
         raise TypeFlowError("sorted(...) expects iterable, key, and/or reverse")
 
-    def _check_numeric_like(self, value: AbstractValue, context: str) -> None:
+    def _check_numeric_like(
+        self: _NumericComparisonsHost, value: AbstractValue, context: str
+    ) -> None:
         if value.type_set.is_top:
             return
         invalid = [
@@ -370,7 +521,7 @@ class NumericComparisons:
             )
 
     def _infer_class_bool_overload(
-        self, value: AbstractValue, value_type: TypeKey
+        self: _NumericComparisonsHost, value: AbstractValue, value_type: TypeKey
     ) -> AbstractValue | None:
         receiver = value.with_type_set(TypeSet.of(value_type), origin="bool-like receiver")
         result = AbstractValue.bottom()
@@ -389,7 +540,7 @@ class NumericComparisons:
         return result if matched else None
 
     def _builtin_method_keyword_signature(
-        self, receiver: AbstractValue, name: str
+        self: _NumericComparisonsHost, receiver: AbstractValue, name: str
     ) -> tuple[tuple[str, ...], int] | None:
         signatures: set[tuple[tuple[str, ...], int]] = set()
         for typ in receiver.type_set.members:
