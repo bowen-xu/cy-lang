@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["CallEffectAnalysis"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -29,14 +31,63 @@ from typeflow.model import (
 from typeflow.type_key_analysis import (
     type_key_contains_named_generic_in_invariant_position,
 )
-from typeflow.types import TypeKind
+from typeflow.types import TypeAliasResolver, TypeKey, TypeKind
+
+
+class _CallEffectAnalysisHost(Protocol):
+    """声明 call effects 与 user-call candidate 分析所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    current_module: str | None
+    type_resolver: TypeAliasResolver
+    functions: dict[str, list[FunctionDef]]
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+    _lambda_captures: dict[str, frozenset[str]]
+    _effect_stack: list[object]
+    _effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]]
+    _record_param_mutation: Callable[..., None]
+    _record_param_consume: Callable[..., None]
+    _mark_param_child_delete_fact: Callable[..., TypeEnv]
+    _mark_region_deleted: Callable[..., TypeEnv]
+    _record_param_escape: Callable[..., None]
+    _escape_value: Callable[..., TypeEnv]
+    _updated_container_local_ref_targets: Callable[..., frozenset[str]]
+    _assign_lvalue_expr_value: Callable[..., TypeEnv]
+    _clear_static_container_facts: Callable[..., TypeEnv]
+    _is_writable_typed_ref_value: Callable[..., bool]
+    _writable_ref_value_type_set: Callable[..., TypeSet | None]
+    _check_assignable: Callable[..., None]
+    _assign_ref_lvalue_target: Callable[..., TypeEnv]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
+    _infer_function_candidate: Callable[..., AbstractValue]
+    _narrow_or_bind_args_for_params: Callable[..., list[AbstractValue] | None]
+    _effective_param_annotation: Callable[..., str | None]
+    _annotation_contains_generic: Callable[..., bool]
+    _resolve_import_alias_type: Callable[..., TypeKey]
+    _generic_actual_members: Callable[..., tuple[TypeKey, ...]]
+    _bind_generic_member: Callable[..., bool]
+
+    _apply_effect_set: Callable[..., TypeEnv]
+    _record_effect_escape_site: Callable[..., None]
+    _effect_escape_subject: Callable[..., str]
+    _invalidate_mutated_argument_value: Callable[..., TypeEnv]
+    _apply_ref_argument_mutation: Callable[..., TypeEnv]
+    _consume_argument: Callable[..., TypeEnv]
+    _live_callable_capture_borrowers_for: Callable[..., frozenset[str]]
+    _callable_captures_binding: Callable[..., bool]
+    _infer_user_call: Callable[..., AbstractValue]
+    _infer_user_call_named: Callable[..., AbstractValue]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _generic_invariant_variant_branch_args: Callable[..., tuple[list[AbstractValue], ...]]
+    _generic_invariant_variant_arg_candidates: Callable[..., tuple[AbstractValue, ...] | None]
 
 
 class CallEffectAnalysis:
     """分析调用 effects、参数消费和 user-call candidates。"""
 
     def _apply_effect_set(
-        self,
+        self: _CallEffectAnalysisHost,
         effects: EffectSet,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
@@ -56,9 +107,10 @@ class CallEffectAnalysis:
         for index in sorted(effects.consumes_params):
             if index >= len(args):
                 continue
-            if isinstance(arg_exprs[index], Name):
-                self._record_param_consume(arg_exprs[index].name)
-                current = self._consume_argument(arg_exprs[index].name, current)
+            arg_expr = arg_exprs[index]
+            if isinstance(arg_expr, Name):
+                self._record_param_consume(arg_expr.name)
+                current = self._consume_argument(arg_expr.name, current)
         for index in sorted(effects.deletes_params):
             if index >= len(args):
                 continue
@@ -67,9 +119,10 @@ class CallEffectAnalysis:
         for index in sorted(effects.escapes_params):
             if index >= len(args):
                 continue
-            if isinstance(arg_exprs[index], Name):
-                self._record_param_escape(arg_exprs[index].name)
-                current = current.mark_value_escaped(arg_exprs[index].name)
+            arg_expr = arg_exprs[index]
+            if isinstance(arg_expr, Name):
+                self._record_param_escape(arg_expr.name)
+                current = current.mark_value_escaped(arg_expr.name)
             else:
                 root_name = lvalue_expression_root_name(arg_exprs[index])
                 if root_name is not None:
@@ -79,7 +132,10 @@ class CallEffectAnalysis:
         return current
 
     def _record_effect_escape_site(
-        self, arg_expr: Expr, value: AbstractValue, env: TypeEnv
+        self: _CallEffectAnalysisHost,
+        arg_expr: Expr,
+        value: AbstractValue,
+        env: TypeEnv,
     ) -> None:
         if self._effect_stack:
             return
@@ -96,7 +152,9 @@ class CallEffectAnalysis:
             existing_env.join(env, max_members=self.max_variant_members),
         )
 
-    def _effect_escape_subject(self, arg_expr: Expr) -> str:
+    def _effect_escape_subject(
+        self: _CallEffectAnalysisHost, arg_expr: Expr
+    ) -> str:
         if isinstance(arg_expr, Name):
             return arg_expr.name
         if isinstance(arg_expr, FieldAccess):
@@ -110,7 +168,10 @@ class CallEffectAnalysis:
         return "escape"
 
     def _invalidate_mutated_argument_value(
-        self, arg_expr: Expr, arg: AbstractValue, env: TypeEnv
+        self: _CallEffectAnalysisHost,
+        arg_expr: Expr,
+        arg: AbstractValue,
+        env: TypeEnv,
     ) -> TypeEnv:
         updated = replace(
             arg,
@@ -126,7 +187,9 @@ class CallEffectAnalysis:
         current = self._clear_static_container_facts(arg_expr, arg, current)
         return current.invalidate_value_fields(arg, preserve_possible=True)
 
-    def _apply_ref_argument_mutation(self, arg: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _apply_ref_argument_mutation(
+        self: _CallEffectAnalysisHost, arg: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         if not self._is_writable_typed_ref_value(arg):
             return env
         item_set = self._writable_ref_value_type_set(arg)
@@ -153,7 +216,7 @@ class CallEffectAnalysis:
             )
         return current
 
-    def _consume_argument(self, name: str, env: TypeEnv) -> TypeEnv:
+    def _consume_argument(self: _CallEffectAnalysisHost, name: str, env: TypeEnv) -> TypeEnv:
         binding = env.lookup(name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{name}' is not definitely initialized")
@@ -179,7 +242,9 @@ class CallEffectAnalysis:
             raise TypeFlowError(f"cannot consume non-unique or escaped binding '{name}'")
         return env.mark_moved(name)
 
-    def _live_callable_capture_borrowers_for(self, name: str, env: TypeEnv) -> frozenset[str]:
+    def _live_callable_capture_borrowers_for(
+        self: _CallEffectAnalysisHost, name: str, env: TypeEnv
+    ) -> frozenset[str]:
         source = env.lookup(name)
         if source is None or not source.initialized or source.deleted or source.moved:
             return frozenset()
@@ -197,7 +262,7 @@ class CallEffectAnalysis:
         return frozenset(borrowers)
 
     def _callable_captures_binding(
-        self,
+        self: _CallEffectAnalysisHost,
         callable_id: str,
         name: str,
         source_object_ids: frozenset[str],
@@ -230,7 +295,7 @@ class CallEffectAnalysis:
         return False
 
     def _infer_user_call(
-        self,
+        self: _CallEffectAnalysisHost,
         name: str,
         args: list[AbstractValue],
         env: TypeEnv,
@@ -264,7 +329,7 @@ class CallEffectAnalysis:
         return result
 
     def _infer_user_call_named(
-        self,
+        self: _CallEffectAnalysisHost,
         name: str,
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -308,7 +373,7 @@ class CallEffectAnalysis:
         return result
 
     def _function_call_narrowed_candidates(
-        self,
+        self: _CallEffectAnalysisHost,
         function: FunctionDef,
         ordered: list[AbstractValue],
         ordered_exprs: tuple[Expr | None, ...] | None,
@@ -324,11 +389,15 @@ class CallEffectAnalysis:
                 if branch_narrowed is not None:
                     narrowed.append(branch_narrowed)
             return tuple(narrowed)
-        narrowed = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
-        return (narrowed,) if narrowed is not None else ()
+        single_narrowed = self._narrow_or_bind_args_for_params(
+            function, ordered, ordered_exprs, env
+        )
+        if single_narrowed is None:
+            return ()
+        return (single_narrowed,)
 
     def _generic_invariant_variant_branch_args(
-        self,
+        self: _CallEffectAnalysisHost,
         function: FunctionDef,
         ordered: list[AbstractValue],
     ) -> tuple[list[AbstractValue], ...]:
@@ -337,7 +406,7 @@ class CallEffectAnalysis:
         type_params = set(function.type_params)
         previous_module = self.current_module
         if function.module is not None:
-            self.current_module = function.module
+            object.__setattr__(self, "current_module", function.module)
         try:
             candidate_sets: list[tuple[AbstractValue, ...]] = []
             saw_branch = False
@@ -362,15 +431,15 @@ class CallEffectAnalysis:
                     return ()
             branches: list[list[AbstractValue]] = [[]]
             for candidates in candidate_sets:
-                branches = [(*prefix, candidate) for prefix in branches for candidate in candidates]
-            return tuple([*branch] for branch in branches)
+                branches = [[*prefix, candidate] for prefix in branches for candidate in candidates]
+            return tuple(branch for branch in branches)
         except (TypeFlowError, ValueError):
             return ()
         finally:
-            self.current_module = previous_module
+            object.__setattr__(self, "current_module", previous_module)
 
     def _generic_invariant_variant_arg_candidates(
-        self,
+        self: _CallEffectAnalysisHost,
         param_annotation: str | None,
         arg: AbstractValue,
         type_params: set[str],
