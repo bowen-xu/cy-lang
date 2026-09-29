@@ -1608,7 +1608,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 59 warnings`；完整 TypeFlow `2129 passed /
   383 subtests`；全目录 TypeFlow 静态快照降至 `3487 errors / 12698 warnings`。
 - `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分及 PRE-013 最终 ABI/LLJIT/native 门禁
- 仍列为后续项。
+  仍列为后续项。
+
+### 2026-09-30 PRE-002 builtin method effects host contract
+
+- 为 `typeflow/engine_builtin_method_effects.py` 建立 builtin method mutation/read、method-layer dispatch、
+  iterable consumption、summary materialization 与 dictionary type boundary 的显式宿主 Protocol；不改变
+  receiver mutation、静态容器事实、StopIteration 分支或 ownership 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 60 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3424 errors / 12600 warnings`。
+- `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
+  仍保持为后续项。
 
 ### 2026-09-30 PRE-002 tools ownership gate closure
 

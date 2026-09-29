@@ -704,3 +704,8 @@ Protocol 声明 builtin dispatch、iterable consumption、StopIteration prefix�
 external call 协作；保持 builtin effect 顺序、ownership 与 zero-cost EH 语义。目标 BasedPyright
 `0 errors / 59 warnings`、Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow
 全目录静态快照降至 `3487 errors / 12698 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 builtin method effects host contract：`engine_builtin_method_effects.py` 以显式
+宿主 Protocol 声明 builtin mutation/read、method-layer dispatch、iterable consumption、summary materialization
+与 dictionary type boundary 协作；保持 receiver mutation、静态 facts、StopIteration 和 ownership 语义。目标
+BasedPyright `0 errors / 60 warnings`、Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；
+TypeFlow 全目录静态快照降至 `3424 errors / 12600 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
