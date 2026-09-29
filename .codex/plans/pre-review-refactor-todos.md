@@ -1198,3 +1198,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_call_kwargs.py` 增加 builtin call keyword layout 的最小 Protocol 宿主契约，显式标注 generic ordered/keyword value 容器，并收窄 dict/zip/print helper 的跨职责调用；修正一次错误插入造成的运行时覆盖后，保持所有 builtin keyword 行为不变。
 - 验证：目标 BasedPyright `0 errors / 13 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5613 errors / 15492 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+### 2026-09-30 PRE-004 TypeFlow function-candidate session contract
+
+- 为 `engine_function_candidates.py` 建立最小 session/collaborator Protocol，显式承载 specialization、generic recording、function key、summary cache/active/seeded 状态、return materialization 与 solver 调用边界；不改变递归 summary、单态化或返回值 materialization 语义。
+- 验证：目标 BasedPyright `0 errors / 12 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5601 errors / 15482 warnings / 0 notes`；仍有其他 engine/context contract、三大 Cy composition-root 完整 session owner 和 PRE-013 最终门禁未完成。
