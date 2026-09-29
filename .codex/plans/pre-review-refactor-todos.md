@@ -1411,3 +1411,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 为本轮五个 TypeFlow collaborator Protocol 文件中的局部 `pyright` 忽略标注补充中文边界原因，确保动态/私有协作者诊断不会形成新的 unexplained-tool-ignore 规范债务。
 - 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；TypeFlow coding-standard 子审计无 unexplained-tool-ignore；完整 TypeFlow `2129 passed / 383 subtests`；静态快照保持 `4926 errors / 14692 warnings / 0 notes`。
+
+### 2026-09-30 PRE-013 TypeFlow strict formatting closure
+
+- 统一本轮 TypeFlow Protocol/adapter/fixture 文件的长签名与长错误文案格式，补齐新增 host Protocol 的公共契约 docstring，并将私有协作者的 pyright 忽略收敛到带中文原因的局部边界。
+- 验证：全仓 Python coding-standard strict `876 modules / 0 findings`；目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；TypeFlow 静态快照为 `4926 errors / 14692 warnings / 0 notes`。
+- 该批次仅收口规范门禁，不宣称 TypeFlow engine/context 的全部静态类型债务、三大 composition-root 完整 session/collaborator 迁移或 PRE-013 ABI/LLJIT/native 长测已完成。
