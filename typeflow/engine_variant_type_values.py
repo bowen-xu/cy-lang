@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["VariantTypeValues"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -13,7 +15,7 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionDef
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     NewObject,
@@ -22,6 +24,58 @@ from typeflow.model import (
     UnsafeCast,
     VariantCons,
 )
+
+
+class _VariantTypeValuesHost(Protocol):
+    """variant/unsafe-cast/type reflection 分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _substitute_annotation: Callable[..., str | None]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _type_set_assignable_to: Callable[..., bool]
+    _resolve_annotation: Callable[..., str | None]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _substitute_ir_type_annotations: Callable[..., object]
+    _substitute_declared_field_write_annotations: Callable[
+        ..., dict[tuple[int, str], str]
+    ]
+    _substitute_declared_index_write_annotations: Callable[
+        ..., dict[tuple[int, object], str]
+    ]
+    _substitute_declared_write_annotations: Callable[..., dict[object, str]]
+    _substitute_declared_return_field_specs: Callable[..., dict[str, object]]
+    _substitute_declared_global_write_annotations: Callable[..., dict[str, str]]
+    _is_ref_like_type: Callable[..., bool]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _resolve_import_alias_name: Callable[..., str]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
+    _prepare_method_call_candidates: Callable[
+        ..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]
+    ]
+    _method_key: Callable[..., FunctionKey]
+    _function_may_raise_stop_iteration: Callable[..., bool]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _narrow_type_set_to_annotation: Callable[..., TypeSet]
+    _check_assignable: Callable[..., None]
+    _type_assignable_to: Callable[..., bool]
+    _validate_vref_annotation: Callable[..., None]
+    infer_expr: Callable[..., AbstractValue]
+    _type_of_value: Callable[..., AbstractValue]
+    _type_is_subject_type_set: Callable[..., TypeSet]
+    _apply_constructor_effects: Callable[..., TypeEnv]
+    _infer_variant_cons: Callable[..., AbstractValue]
+    _variant_selected_ref_storage_upcast_assignable: Callable[..., bool]
+    _infer_unsafe_cast: Callable[..., AbstractValue]
+    _unsafe_cast_source_can_be_reference: Callable[..., bool]
+    _infer_type_of: Callable[..., AbstractValue]
+    _infer_type_is_expr: Callable[..., AbstractValue]
+    _partition_mangled_type_args: Callable[..., list[tuple[str, ...]]]
+    _mangled_type_arg_is_plausible: Callable[..., bool]
+    _substitute_function_annotations: Callable[..., FunctionDef]
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -35,7 +89,7 @@ class VariantTypeValues:
     """处理 variant construction、unsafe cast 和 type-of/type-is values。"""
 
     def _check_class_type_arg_bounds(
-        self,
+        self: _VariantTypeValuesHost,
         class_def: ClassDef,
         storage_bindings: dict[str, str],
         explicit_count: int,
@@ -62,7 +116,7 @@ class VariantTypeValues:
             )
 
     def _split_mangled_class_type_args(
-        self, raw_args: str, expected_count: int
+        self: _VariantTypeValuesHost, raw_args: str, expected_count: int
     ) -> tuple[str, ...]:
         if expected_count <= 1:
             return (raw_args,) if raw_args else ()
@@ -73,7 +127,7 @@ class VariantTypeValues:
         return candidates[0] if candidates else ()
 
     def _partition_mangled_type_args(
-        self, parts: list[str], count: int
+        self: _VariantTypeValuesHost, parts: list[str], count: int
     ) -> list[tuple[str, ...]]:
         if count == 1:
             candidate = "_".join(parts)
@@ -89,7 +143,9 @@ class VariantTypeValues:
                 result.append((head, *tail))
         return result
 
-    def _mangled_type_arg_is_plausible(self, value: str) -> bool:
+    def _mangled_type_arg_is_plausible(
+        self: _VariantTypeValuesHost, value: str
+    ) -> bool:
         try:
             parse_type(self._resolve_annotation(value) or value)
             return True
@@ -97,7 +153,9 @@ class VariantTypeValues:
             return self._lookup_class_by_name(value) is not None
 
     def _substitute_function_annotations(
-        self, function: FunctionDef, bindings: dict[str, str]
+        self: _VariantTypeValuesHost,
+        function: FunctionDef,
+        bindings: dict[str, str],
     ) -> FunctionDef:
         if not bindings:
             return function
@@ -189,7 +247,7 @@ class VariantTypeValues:
         )
 
     def _substitute_method_for_receiver_type(
-        self,
+        self: _VariantTypeValuesHost,
         method: FunctionDef,
         receiver_type: TypeKey,
         class_def: ClassDef,
@@ -203,7 +261,7 @@ class VariantTypeValues:
         return self._substitute_function_annotations(method, bindings)
 
     def _apply_constructor_effects(
-        self,
+        self: _VariantTypeValuesHost,
         expr: NewObject,
         receiver: AbstractValue,
         positional_exprs: tuple[Expr, ...],
@@ -267,7 +325,7 @@ class VariantTypeValues:
         return current if matched else env
 
     def _infer_variant_cons(
-        self, expr: VariantCons, value: AbstractValue
+        self: _VariantTypeValuesHost, expr: VariantCons, value: AbstractValue
     ) -> AbstractValue:
         variant_type = self._resolve_annotation(expr.variant_type)
         if variant_type is None:
@@ -337,7 +395,7 @@ class VariantTypeValues:
         return replace(constructed, const_value=value.const_value)
 
     def _variant_selected_ref_storage_upcast_assignable(
-        self, value: AbstractValue, selected_type: TypeKey
+        self: _VariantTypeValuesHost, value: AbstractValue, selected_type: TypeKey
     ) -> bool:
         if (
             selected_type.kind not in {TypeKind.REF, TypeKind.CREF}
@@ -354,7 +412,7 @@ class VariantTypeValues:
         return True
 
     def _infer_unsafe_cast(
-        self, expr: UnsafeCast, value: AbstractValue
+        self: _VariantTypeValuesHost, expr: UnsafeCast, value: AbstractValue
     ) -> AbstractValue:
         target = self._resolve_annotation(expr.target_type)
         if target is None:
@@ -411,7 +469,9 @@ class VariantTypeValues:
             origin=f"unsafe_cast {target}",
         )
 
-    def _unsafe_cast_source_can_be_reference(self, value: AbstractValue) -> bool:
+    def _unsafe_cast_source_can_be_reference(
+        self: _VariantTypeValuesHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top:
             return True
         if value.type_set.is_bottom:
@@ -421,12 +481,17 @@ class VariantTypeValues:
             for member in value.type_set.members
         )
 
-    def _infer_type_of(self, expr: TypeOf, env: TypeEnv) -> AbstractValue:
+    def _infer_type_of(
+        self: _VariantTypeValuesHost, expr: TypeOf, env: TypeEnv
+    ) -> AbstractValue:
         value = self.infer_expr(expr.expr, env)
         return self._type_of_value(value, env)
 
     def _infer_type_is_expr(
-        self, expr: TypeIs, value: AbstractValue, env: TypeEnv | None = None
+        self: _VariantTypeValuesHost,
+        expr: TypeIs,
+        value: AbstractValue,
+        env: TypeEnv | None = None,
     ) -> AbstractValue:
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
