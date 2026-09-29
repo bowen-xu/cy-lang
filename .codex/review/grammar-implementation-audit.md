@@ -911,3 +911,8 @@ call/method、pattern、container literal、generic receiver 和 type-object 边
 环境 join 行为。目标 BasedPyright `0 errors / 90 warnings`、Ruff/compileall、coding-standard strict
 `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为
 `4023 errors / 13366 warnings`，其余 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 method effects host contract：方法调用 effect 模块改用显式宿主协作契约，覆盖
+builtin、method-layer、summary、StopIteration、cleanup 与 mutation 边界；保持 receiver 分派和环境 join 行为。
+目标 BasedPyright `0 errors / 65 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
+与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `3953 errors / 13268 warnings`，其余
+TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。

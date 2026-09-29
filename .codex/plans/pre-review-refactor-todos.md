@@ -1530,3 +1530,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
 - TypeFlow 全目录静态快照降至 `4023 errors / 13366 warnings`；其余 engine/context、`tools/`、composition-root
   完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-002 method effects host contract
+
+- 为 `typeflow/engine_method_effects.py` 建立方法调用 effect 的显式宿主 Protocol，覆盖 builtin mutation/read、
+  method-layer dispatch、summary materialization、StopIteration、container cleanup 与 parameter mutation 协作；
+  不改变 receiver 分派、环境 join、cleanup 或异常 effect 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 65 warnings`；全仓 coding-standard strict
+  `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
+- TypeFlow 全目录静态快照降至 `3953 errors / 13268 warnings`；其余 engine/context、`tools/`、composition-root
+  完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
