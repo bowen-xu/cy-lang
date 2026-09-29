@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["ReferenceValues"]
 
 from dataclasses import replace
 
+from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -27,12 +31,65 @@ from typeflow.types import (
     TypeKind,
     type_members_from_storage_type,
 )
+class _ReferenceValuesHost(Protocol):
+    """声明 ref/vref/lvalue 分析所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    infer_expr: Callable[..., AbstractValue]
+    _resolve_annotation: Callable[..., str | None]
+    _check_assignable: Callable[..., None]
+    _validate_vref_annotation: Callable[..., None]
+    _lvalue_owner_target_for_expr: Callable[..., str | tuple[object, ...] | None]
+    _field_storage_type: Callable[..., str]
+    _is_slice_value: Callable[..., bool]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _apply_sequence_getitem_effects: Callable[..., TypeEnv]
+    _reject_deallocated_region_value: Callable[..., AbstractValue]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _interface_constraint: Callable[..., tuple[str, dict[str, str]]]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _lookup_interface_by_name: Callable[..., InterfaceDef | None]
+    _lookup_soft_interface_class_by_name: Callable[..., ClassDef | None]
+    _type_assignable_to: Callable[..., bool]
+    _class_satisfies_interface: Callable[..., bool]
+    _infer_sequence_getitem_raw: Callable[..., AbstractValue | None]
+    _writable_ref_value_type_set: Callable[..., TypeSet | None]
+    _has_derefable_ref_type: Callable[..., bool]
+    _read_ref_lvalue_target: Callable[..., AbstractValue | None]
+    _deref_storage_value: Callable[..., AbstractValue]
+
+    _infer_ref_of: Callable[..., AbstractValue]
+    _infer_rvalue_ref_of: Callable[..., AbstractValue]
+    _infer_rvalue_ref_of_with_value: Callable[..., AbstractValue]
+    _infer_field_ref_of: Callable[..., AbstractValue]
+    _infer_field_ref_of_with_value: Callable[..., AbstractValue]
+    _infer_field_ref_of_with_lvalue: Callable[..., AbstractValue]
+    _infer_index_ref_of: Callable[..., AbstractValue]
+    _infer_index_ref_of_with_index: Callable[..., AbstractValue]
+    _infer_index_ref_of_with_values: Callable[..., AbstractValue]
+    _infer_index_ref_of_with_lvalue: Callable[..., AbstractValue]
+    _infer_lvalue_expr_for_statement: Callable[
+        ...,
+        tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None],
+    ]
+    _ref_value_for_lvalue: Callable[..., AbstractValue]
+    _vref_interface_target_allows_runtime_value: Callable[..., bool]
+    _vref_runtime_value_type: Callable[..., TypeKey | None]
+    _vref_runtime_type_assignable_to_target: Callable[..., bool]
+    _index_lvalue_target: Callable[..., tuple[object, ...]]
+    _index_reference_target_is_addressable: Callable[..., bool]
+    _infer_deref: Callable[..., AbstractValue]
+    _deref_value: Callable[..., AbstractValue]
 
 
 class ReferenceValues:
     """推导 ref/cref/vref、deref 和 addressable lvalue values。"""
 
-    def _infer_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue:
+    def _infer_ref_of(
+        self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
+    ) -> AbstractValue:
         if isinstance(expr.target, FieldAccess):
             return self._infer_field_ref_of(expr, env)
         if isinstance(expr.target, IndexAccess):
@@ -74,11 +131,15 @@ class ReferenceValues:
             ref_value = replace(ref_value, const_value=binding.value.const_value)
         return ref_value
 
-    def _infer_rvalue_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue:
+    def _infer_rvalue_ref_of(
+        self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
+    ) -> AbstractValue:
         value = self.infer_expr(expr.target, env)
         return self._infer_rvalue_ref_of_with_value(expr, value)
 
-    def _infer_rvalue_ref_of_with_value(self, expr: RefOf, value: AbstractValue) -> AbstractValue:
+    def _infer_rvalue_ref_of_with_value(
+        self: _ReferenceValuesHost, expr: RefOf, value: AbstractValue
+    ) -> AbstractValue:
         target_type = (
             self._resolve_annotation(expr.target_type)
             if expr.target_type is not None
@@ -104,14 +165,16 @@ class ReferenceValues:
             ref_value = replace(ref_value, const_value=value.const_value)
         return ref_value
 
-    def _infer_field_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue:
+    def _infer_field_ref_of(
+        self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
+    ) -> AbstractValue:
         if not isinstance(expr.target, FieldAccess):
             raise TypeFlowError("field reference target requires a named receiver")
         receiver_value = self.infer_expr(expr.target.receiver, env)
         return self._infer_field_ref_of_with_value(expr, receiver_value, env)
 
     def _infer_field_ref_of_with_value(
-        self,
+        self: _ReferenceValuesHost,
         expr: RefOf,
         receiver_value: AbstractValue,
         env: TypeEnv,
@@ -125,7 +188,7 @@ class ReferenceValues:
         )
 
     def _infer_field_ref_of_with_lvalue(
-        self,
+        self: _ReferenceValuesHost,
         expr: RefOf,
         receiver_value: AbstractValue,
         receiver_name: str | None,
@@ -156,14 +219,16 @@ class ReferenceValues:
             origin=f"{expr.kind} {receiver_name}.{expr.target.field_name}",
         )
 
-    def _infer_index_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue:
+    def _infer_index_ref_of(
+        self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
+    ) -> AbstractValue:
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         index = self.infer_expr(expr.target.index, env)
         return self._infer_index_ref_of_with_index(expr, index, env)
 
     def _infer_index_ref_of_with_index(
-        self, expr: RefOf, index: AbstractValue, env: TypeEnv
+        self: _ReferenceValuesHost, expr: RefOf, index: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
@@ -172,7 +237,7 @@ class ReferenceValues:
         return self._infer_index_ref_of_with_values(expr, receiver, index, env)
 
     def _infer_index_ref_of_with_values(
-        self,
+        self: _ReferenceValuesHost,
         expr: RefOf,
         receiver: AbstractValue,
         index: AbstractValue,
@@ -188,7 +253,7 @@ class ReferenceValues:
         )
 
     def _infer_index_ref_of_with_lvalue(
-        self,
+        self: _ReferenceValuesHost,
         expr: RefOf,
         receiver: AbstractValue,
         index: AbstractValue,
@@ -221,7 +286,7 @@ class ReferenceValues:
         )
 
     def _infer_lvalue_expr_for_statement(
-        self,
+        self: _ReferenceValuesHost,
         expr: Expr,
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]:
@@ -259,7 +324,7 @@ class ReferenceValues:
         return value, current, None, None
 
     def _ref_value_for_lvalue(
-        self,
+        self: _ReferenceValuesHost,
         *,
         kind: str,
         target_type: str | None,
@@ -294,7 +359,7 @@ class ReferenceValues:
         )
 
     def _vref_interface_target_allows_runtime_value(
-        self, target_type: str, value: AbstractValue
+        self: _ReferenceValuesHost, target_type: str, value: AbstractValue
     ) -> bool:
         target_members = self._annotation_members(target_type)
         if len(target_members) != 1:
@@ -320,7 +385,9 @@ class ReferenceValues:
             if runtime_type is not None
         )
 
-    def _vref_runtime_value_type(self, member: TypeKey) -> TypeKey | None:
+    def _vref_runtime_value_type(
+        self: _ReferenceValuesHost, member: TypeKey
+    ) -> TypeKey | None:
         if (
             member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
             and member.args
@@ -329,7 +396,7 @@ class ReferenceValues:
         return member
 
     def _vref_runtime_type_assignable_to_target(
-        self, runtime_type: TypeKey, target_type: TypeKey
+        self: _ReferenceValuesHost, runtime_type: TypeKey, target_type: TypeKey
     ) -> bool:
         if runtime_type.kind != TypeKind.CLASS or target_type.kind != TypeKind.CLASS:
             return False
@@ -347,7 +414,7 @@ class ReferenceValues:
         return self._lookup_soft_interface_class_by_name(target_name) is not None
 
     def _index_lvalue_target(
-        self,
+        self: _ReferenceValuesHost,
         owner: str | tuple[object, ...],
         index: AbstractValue,
         index_expr: Expr | None = None,
@@ -365,7 +432,7 @@ class ReferenceValues:
         return ("index_dynamic", owner)
 
     def _index_reference_target_is_addressable(
-        self, receiver: AbstractValue, index: AbstractValue
+        self: _ReferenceValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> bool:
         if receiver.type_set.is_top:
             return True
@@ -390,11 +457,15 @@ class ReferenceValues:
             return False
         return True
 
-    def _infer_deref(self, expr: Deref, env: TypeEnv) -> AbstractValue:
+    def _infer_deref(
+        self: _ReferenceValuesHost, expr: Deref, env: TypeEnv
+    ) -> AbstractValue:
         ref_value = self.infer_expr(expr.ref, env)
         return self._deref_value(ref_value, env)
 
-    def _deref_value(self, ref_value: AbstractValue, env: TypeEnv) -> AbstractValue:
+    def _deref_value(
+        self: _ReferenceValuesHost, ref_value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue:
         self._reject_deallocated_region_value(ref_value, env, "deref")
         if ref_value.ref_targets and self._has_derefable_ref_type(ref_value):
             value = AbstractValue.bottom()
