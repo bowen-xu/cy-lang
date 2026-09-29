@@ -1015,3 +1015,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `callable_storage_meta.py` 中 recursive ABI 的 projection、child lookup、variant member 和 array element 查询抽到 `callable_storage_projection.py`；原 facade 仅 re-export 兼容公开入口并保留 MIR variable metadata binding。
 - 保持旧 import 路径、callable storage ABI identity、legacy fixed-depth projection 和 container cleanup metadata；未改变 MIR/LLVM ABI 或 runtime 行为。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings`；callable/container 精准回归 `218 passed / 36 subtests`。
+
+### 2026-09-29 PRE-009 dict-view model batch
+
+- 将 dict view 的类型识别、来源表达式校验、storage/key/value/iteration type 计算抽到无状态的 `cyc/mir/dict_view_model.py`；`DictViewLoweringMixin` 保留 MIR lowering 与 host capability 编排，并通过窄 wrapper 兼容现有调用方。
+- 保持 `dict.values()`/`dict.items()` 诊断、view metadata、tuple element type 和 storage type 语义；未改变 dict iterator ownership 或 MIR opcode 生成。
+- 验证：compileall、Ruff、纯 model BasedPyright `0 errors / 0 warnings`；dict/container 精准回归 `62 passed / 71 deselected`。

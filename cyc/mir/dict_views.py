@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import (
-    HirAttr,
     HirCall,
     HirDictType,
     HirExpression,
@@ -15,6 +14,14 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.dict_view_model import (
+    dict_view_iter_type,
+    dict_view_key_type,
+    dict_view_source_expr,
+    dict_view_storage_type,
+    dict_view_value_type,
+    is_dict_view_type,
+)
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["DictViewLoweringMixin"]
@@ -24,21 +31,10 @@ class DictViewLoweringMixin:
     """Lower ``dict.values()`` / ``dict.items()`` borrowed views."""
 
     def _is_dict_view_type(self, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name in {
-            "dict.values",
-            "dict.items",
-        }
+        return is_dict_view_type(typ)
 
     def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
-        if not (
-            isinstance(expr, HirCall)
-            and isinstance(expr.callee, HirAttr)
-            and expr.callee.name in {"values", "items"}
-            and not expr.args
-            and not expr.kwargs
-        ):
-            raise TypeError("dict view iteration expects dict.values() or dict.items()")
-        return expr.callee.obj
+        return dict_view_source_expr(expr)
 
     def _lower_dict_view_expr(
         self,
@@ -94,13 +90,7 @@ class DictViewLoweringMixin:
         )
 
     def _dict_view_storage_type(self, typ: HirType) -> HirType:
-        typ = self._canonical_type(typ)
-        if self._is_dict_view_type(typ):
-            storage = HirUnresolvedType(name=f"{typ.name}.view.storage")
-            storage.dict_view_metadata.key = typ.dict_view_metadata.key
-            storage.dict_view_metadata.value = typ.dict_view_metadata.value
-            return storage
-        return typ
+        return dict_view_storage_type(self._canonical_type(typ))
 
     def _dict_view_dict_slot(
         self, view_var: MirVar, view_type: HirUnresolvedType
@@ -156,26 +146,13 @@ class DictViewLoweringMixin:
         return dict_var
 
     def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
-        key = view_type.dict_view_metadata.key
-        if key is None:
-            raise TypeError(f"{view_type} is missing its key type")
-        return key
+        return dict_view_key_type(view_type)
 
     def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
-        value = view_type.dict_view_metadata.value
-        if value is None:
-            raise TypeError(f"{view_type} is missing its value type")
-        return value
+        return dict_view_value_type(view_type)
 
     def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
-        if view_type.name == "dict.values":
-            return self._dict_view_value_type(view_type)
-        return HirTupleType(
-            elements=[
-                self._dict_view_key_type(view_type),
-                self._dict_view_value_type(view_type),
-            ]
-        )
+        return dict_view_iter_type(view_type)
 
     def _lower_for_dict_view(self, stmt: HirFor, view_type: HirUnresolvedType) -> None:
         if view_type.name == "dict.items" and len(stmt.targets) == 2:

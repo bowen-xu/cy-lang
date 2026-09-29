@@ -701,6 +701,12 @@ child lookup、variant member 与 array element 查询抽到 `callable_storage_p
 container 精准回归 `218 passed / 36 subtests`；保持旧 import 路径、ABI identity、legacy projection 与 cleanup metadata，
 其余 PRE-004/009/010 和 PRE-013 全量门禁仍未完成。
 
+随后完成 PRE-009 dict-view model 批次：将 dict view 类型识别、来源表达式校验、storage/key/value/iteration type
+计算抽到无状态 `cyc/mir/dict_view_model.py`；`DictViewLoweringMixin` 保留 MIR lowering 与 host capability 编排，
+并以 wrapper 兼容既有调用方。compileall、Ruff、model BasedPyright `0 errors / 0 warnings`、dict/container 精准
+回归 `62 passed / 71 deselected`；保持 view metadata、诊断、tuple element type、ownership 与 MIR opcode 语义，
+index-loop lowering 仍列为后续 PRE-009 复核项。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
