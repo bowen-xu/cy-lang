@@ -54,6 +54,40 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         )
         if sequence_result is not BUILTIN_METHOD_UNHANDLED:
             return sequence_result
+        result = self._infer_sequence_search(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_pop(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_dict_methods(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_views(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_contains(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_set_methods(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_mutators(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        result = self._infer_sequence_sort(name, receiver, args, call_expr)
+        if result is not None:
+            return result
+        return self._infer_sequence_clear(name, receiver, args, call_expr)
+
+    def _infer_sequence_search(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 search 分支。"""
         if name in {"index", "count"}:
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
@@ -239,6 +273,15 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     )
             return result
 
+
+    def _infer_sequence_pop(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 pop 分支。"""
         if name == "pop":
             result = AbstractValue.bottom()
             handled = False
@@ -268,6 +311,15 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             if handled:
                 return result.with_type_set(result.type_set, origin="pop")
 
+
+    def _infer_sequence_dict_methods(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 dict_methods 分支。"""
         if name in {"get", "update", "pop", "popitem", "setdefault"} and any(
             typ.kind == TypeKind.DICT for typ in receiver.type_set.members
         ):
@@ -511,6 +563,15 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 return result
             return AbstractValue.of_type("NoneType", origin="dict.update")
 
+
+    def _infer_sequence_views(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 views 分支。"""
         if name in {"keys", "values", "items"}:
             result = TypeSet.bottom()
             for typ in receiver.type_set.members:
@@ -566,11 +627,29 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 )
             return view
 
+
+    def _infer_sequence_contains(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 contains 分支。"""
         if name == "contains":
             if len(args) != 1:
                 raise TypeFlowError("contains expects 1 argument")
             return self._infer_membership_op("in", args[0], receiver)
 
+
+    def _infer_sequence_set_methods(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 set_methods 分支。"""
         if name in {
             "update",
             "intersection_update",
@@ -688,6 +767,15 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 result = result.join(value, max_members=self.max_variant_members)
             return result
 
+
+    def _infer_sequence_mutators(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 mutators 分支。"""
         if name in {"add", "remove", "discard"}:
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
@@ -774,6 +862,15 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     )
             return result
 
+
+    def _infer_sequence_sort(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 sort 分支。"""
         if name in {"reverse", "sort"}:
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.LIST or not typ.args:
@@ -804,6 +901,15 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                         self._check_orderable_candidates("list.sort key", (key_value,))
             return AbstractValue.of_type("NoneType", origin=f"list.{name}")
 
+
+    def _infer_sequence_clear(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None = None,
+    ) -> AbstractValue | None:
+        """处理 sequence builtin 的 clear 分支。"""
         if name == "clear":
             for typ in receiver.type_set.members:
                 if typ.kind not in {TypeKind.LIST, TypeKind.DICT, TypeKind.SET}:
@@ -811,5 +917,3 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 if args:
                     raise TypeFlowError(f"{typ.kind.value}.clear expects 0 arguments")
             return AbstractValue.of_type("NoneType", origin="clear")
-
-        return None
