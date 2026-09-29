@@ -666,3 +666,8 @@ summary iteration/convergence、PRE-004 composition-root/session 解耦和 PRE-0
 facts 与局部环境赋值抽为 `_prepare_summary_parameters`，保持参数 coercion、object/contained ownership 与 local
 storage type。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；
 summary iteration/convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary return normalization 批次：将每轮 CFG 返回值的 declared annotation fallback、
+assignability 检查与 storage coercion 抽为 `_normalize_summary_return_value`，保持 bottom fallback、return annotation
+和 storage type 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed /
+383 subtests`；summary effect convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。

@@ -17,6 +17,7 @@ from typeflow.engine_helpers import (
     summary_param_object_id,
 )
 from typeflow.engine_model import (
+    BlockResult,
     EffectContext,
     TypeFlowError,
 )
@@ -120,21 +121,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     self._return_annotation_stack.pop()
                     self._effect_stack.pop()
                     self._active_summaries.remove(key)
-                return_value = result.returns
-                return_annotation = resolved_return_annotation
-                if return_annotation is not None:
-                    if return_value.type_set.is_bottom:
-                        return_value = AbstractValue.from_type_set(
-                            TypeSet.from_iterable(
-                                self._annotation_members(return_annotation)
-                            ),
-                            storage_type=return_annotation,
-                            origin=f"return {function.name}",
-                        )
-                    self._check_assignable(return_annotation, return_value)
-                    return_value = self._coerce_value_for_declared_storage(
-                        return_annotation, return_value
-                    )
+                return_value = self._normalize_summary_return_value(
+                    function, result, resolved_return_annotation
+                )
                 current_global_writes = self._global_writes_from_result(
                     function_base_env, result.effect_env
                 )
@@ -701,3 +690,22 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 scope="local",
             )
         return current
+
+    def _normalize_summary_return_value(
+        self,
+        function: FunctionDef,
+        result: BlockResult,
+        return_annotation: str | None,
+    ) -> AbstractValue:
+        """按 declared return annotation 归一化 CFG 返回值。"""
+        return_value = result.returns
+        if return_annotation is None:
+            return return_value
+        if return_value.type_set.is_bottom:
+            return_value = AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(return_annotation)),
+                storage_type=return_annotation,
+                origin=f"return {function.name}",
+            )
+        self._check_assignable(return_annotation, return_value)
+        return self._coerce_value_for_declared_storage(return_annotation, return_value)
