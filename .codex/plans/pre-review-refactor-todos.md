@@ -1075,3 +1075,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：BasedPyright `0 errors / 0 warnings`（目标 fragment）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`；coding-standard strict `876 modules / 0 findings`。
 - 全仓 BasedPyright 仍有大量其他 fragment/host contract 诊断，未将该单点修复误报为 PRE-002 完成。
 - TypeSet/BindingFact 等同类 fragment 暂不套用相同字段注入方式：试验显示会引入 domain import cycle 或 dataclass 构造器副作用，后续需以统一 domain contract 批次处理。
+
+### 2026-09-30 PRE-002/008 explicit TypeFlow domain objects
+
+- 将 `TypeSet`、`VariantFact` 从机械 `*_part_01` fragment 移入独立的 `typeflow/type_set.py`、`typeflow/variant_fact.py`，并将无状态上界合并规则移入 `typeflow/type_bounds.py`。
+- `typeflow.domain` 保留 `TypeSet`/`VariantFact` 公共 re-export，生产代码不再依赖旧 fragment 路径；未改变抽象域运算、TypeFlow bridge 或运行时行为。
+- 验证：compileall、Ruff、目标模块 BasedPyright `0 errors / 0 warnings`、coding-standard strict `877 modules / 0 findings`、feature ownership/dependency `0 findings`；完整 TypeFlow `2385 passed / 587 subtests`。
+- 仍未完成：TypeFlow 其余 domain fragment/host 类型债务、三大 composition-root 完整 session/collaborator 解耦、全仓 BasedPyright 与 PRE-013 最终长测。
