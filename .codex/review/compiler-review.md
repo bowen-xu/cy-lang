@@ -505,6 +505,7 @@ IR backend provider 边界。
 | 2026-09-30 | cumulative TypeFlow static snapshot | 完成 domain/TypeEnv/incremental/CFG 四批次后重采样全目录类型门禁 | 仅记录静态库存变化，不替代行为、ABI 或 LLJIT 验收 | `basedpyright typeflow`: 5903 errors / 15757 warnings；TypeFlow full suite 2385 passed / 587 subtests | TypeFlow engine/context、其他 fragment、composition-root session owner 与 PRE-013 最终门禁仍待处理 |
 | 2026-09-30 | PRE-002 callable-effect parser cleanup | 拆分 `raises` 分支与最终序列化局部变量，消除 `typeflow/types.py` 两个 assignment diagnostics | 保持 effect key、索引排序、StopIteration 规则及错误文案 | BasedPyright 0 errors / 2 warnings；Ruff；type/effect 精准回归 372 passed / 239 subtests | `cy_bridge`/CyHIR adapter 分片、engine/context 类型库存、composition-root owner 与 PRE-013 仍待处理 |
 | 2026-09-30 | TypeFlow static closeout snapshot | callable-effect parser 修复后重采样全目录类型门禁 | 仅记录静态库存变化，不替代行为、ABI 或最终 gate | `basedpyright typeflow`: 5901 errors / 15756 warnings / 0 notes | TypeFlow engine/context、cy_bridge/adapter fragments、composition-root owner 与 PRE-013 仍待处理 |
+| 2026-09-30 | PRE-002/008 Cy HIR adapter context boundary | 新增 `cy_hir_context.py`，adapter fragments 直接依赖可选 Cy HIR context，facade 仅组合 host | 保持节点覆盖词表、primitive conversion、HIR→TypeFlow 映射与公开 facade 行为 | compileall、Ruff；facade/context BasedPyright 0 errors / 2 warnings；adapter/TypeFlow 170 passed；原 adapter facade cycle diagnostics 清零 | 其余 adapter fragment 类型库存、cy_bridge 分片、engine/context、composition-root owner 与 PRE-013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

@@ -1126,3 +1126,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-09-30 TypeFlow static closeout snapshot
 
 - callable-effect parser 修复后重新采样 `basedpyright typeflow`：`5901 errors / 15756 warnings / 0 notes`，较上一快照减少 2 errors、1 warning；该结果仍仅作为库存记录，不替代行为或最终门禁。
+
+### 2026-09-30 PRE-002/008 Cy HIR adapter context boundary
+
+- 新增 `typeflow/adapters/cy_hir_context.py`，集中可选 Cy HIR 导入、节点覆盖词表、覆盖审计和 primitive 名称转换；公共 `cy_hir.py` 仅保留 facade 与 adapter host 组合。
+- `cy_hir_adapter_part_01/02/03/07/08/09/10.py` 改为直接依赖 context，不再反向导入 `cy_hir` facade，消除 adapter facade import cycle；不改变 HIR 节点映射、覆盖结果或 TypeFlow 行为。
+- 验证：compileall、Ruff、facade/context BasedPyright `0 errors / 2 warnings`、adapter/TypeFlow 精准回归 `170 passed`；完整 adapter 目录仍有既有 fragment self/MRO 类型库存，未将其误报为全仓静态类型完成。
+- 仍未完成：`cy_bridge` 编号分片、CyHIR adapter 其余 fragment 类型库存、TypeFlow engine/context、三大 composition-root session owner 与 PRE-013 最终长测。
