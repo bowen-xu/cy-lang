@@ -451,6 +451,7 @@ IR backend provider 边界。
 
 | 2026-09-29 | PRE-002 deferred tools/typeflow simple cleanup | 批量拆分 gate/bridge/engine 辅助模块超长字面量和表达式，收束 callable-storage gate 局部状态读取；补齐 report CLI 的 `ModuleLoadError` 加载失败边界 | 保持 gate schema、TypeFlow 报告合并、MIR/LLVM ABI、native IR 与 zero-cost EH 行为 | compileall、Ruff；TypeFlow 组合回归 2335 passed / 383 subtests；coding-standard 873 modules / 311 findings | 简单库存收口；49 个长行类别、3 个 `typing.Any`、composition-root/session 解耦与最终全量门禁仍待处理 |
 | 2026-09-29 | PRE-002 TypeFlow line contract | 对 TypeFlow 剩余诊断、metadata、adapter 参数和 summary 拼接做职责内分行，保留错误文案、字段顺序与推断结果 | 不改变 TypeFlow domain join、materialization site、report schema 或 Cy HIR bridge 行为 | compileall、Ruff；TypeFlow 2335 passed / 383 subtests；coding-standard 873 modules / 245 findings，TypeFlow 长行已清零 | tools gate/workspace 长行、3 个 `typing.Any`、PRE-004/009/010 与 PRE-013 仍待处理 |
+| 2026-09-29 | PRE-002 deferred tools gate/workspace | 拆分 gate workspace/verify fixture 的长 Cy 源码字面量与异常诊断表达式，保持 schema、fixture 值、ABI 和 EH 边界 | 不改变 gate 判定、MIR/LLVM ABI、native IR、zero-cost EH 或 TypeFlow 行为 | compileall、Ruff、diff whitespace；callable-storage/destructor-policy/external-lifecycle 18 passed / 683 subtests；coding-standard 873 modules / 56 findings | 剩余 53 个结构化 tools 长行、3 个 `typing.Any`，以及 PRE-004/009/010、PRE-013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

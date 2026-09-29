@@ -49,10 +49,12 @@ def run(state: object) -> object:
             "cleanup-owning nested-helper local-constructor field alias unexpectedly compiled"
         )
     except compile_error_type() as exc:
-        state.checks["rejects_cleanup_owning_nested_helper_local_constructor_field_alias"] = (
-            "__del__ cannot call exception-propagating function" in str(exc)
-        )
-        if not state.checks["rejects_cleanup_owning_nested_helper_local_constructor_field_alias"]:
+        state.checks[
+            "rejects_cleanup_owning_nested_helper_local_constructor_field_alias"
+        ] = "__del__ cannot call exception-propagating function" in str(exc)
+        if not state.checks[
+            "rejects_cleanup_owning_nested_helper_local_constructor_field_alias"
+        ]:
             state.errors.append(
                 f"unexpected cleanup-owning nested-helper field-alias diagnostic: {exc}"
             )
@@ -80,16 +82,21 @@ def run(state: object) -> object:
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
-        state.errors.append("cleanup-owning construction inside destructor unexpectedly compiled")
+        state.errors.append(
+            "cleanup-owning construction inside destructor unexpectedly compiled"
+        )
     except compile_error_type() as exc:
         state.checks["rejects_cleanup_owning_constructor"] = (
             "__del__ cannot construct cleanup-owning values" in str(exc)
         )
         if not state.checks["rejects_cleanup_owning_constructor"]:
-            state.errors.append(f"unexpected cleanup-owning constructor diagnostic: {exc}")
+            state.errors.append(
+                f"unexpected cleanup-owning constructor diagnostic: {exc}"
+            )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected cleanup-owning constructor exception: {type(exc).__name__}: {exc}"
+            f"unexpected cleanup-owning constructor exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.active_unwind_path = state.tmp_path / "active_unwind_destructor.cy"
     state.active_unwind_path.write_text(
@@ -114,7 +121,9 @@ def run(state: object) -> object:
         state.cleanup_ir = ""
         state.cleanup_start = state.main_ir.find("call_exception_cleanup:")
         if state.cleanup_start != -1:
-            state.next_block = state.main_ir.find("invoke_normal_1:", state.cleanup_start)
+            state.next_block = state.main_ir.find(
+                "invoke_normal_1:", state.cleanup_start
+            )
             state.cleanup_ir = state.main_ir[
                 state.cleanup_start : (
                     state.next_block if state.next_block != -1 else len(state.main_ir)
@@ -132,7 +141,9 @@ def run(state: object) -> object:
         state.active_unwind_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )
-        state.active_unwind_ir_checks["has_no_call_exc_flag"] = "call_exc_flag" not in state.main_ir
+        state.active_unwind_ir_checks["has_no_call_exc_flag"] = (
+            "call_exc_flag" not in state.main_ir
+        )
         if not all(state.active_unwind_ir_checks.values()):
             state.errors.append(
                 "active-unwind destructor double-exception policy did not produce expected "
@@ -140,7 +151,8 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected active-unwind destructor exception: {type(exc).__name__}: {exc}"
+            f"unexpected active-unwind destructor exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.clean_path = state.tmp_path / "clean_destructor.cy"
     state.clean_path.write_text(
@@ -161,13 +173,22 @@ def run(state: object) -> object:
         )
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
         state.clean_ir_checks["has_helper_call"] = (
-            'call i64 @"helper"()' in state.dtor_ir or "call i64 @helper()" in state.dtor_ir
+            'call i64 @"helper"()' in state.dtor_ir
+            or "call i64 @helper()" in state.dtor_ir
         )
         state.clean_ir_checks["has_clean_destructor_signature"] = bool(state.dtor_ir)
-        state.clean_ir_checks["has_no_legacy_state"] = "__cy_legacy_exc_state" not in state.dtor_ir
-        state.clean_ir_checks["has_no_call_exc_flag"] = "call_exc_flag" not in state.dtor_ir
+        state.clean_ir_checks["has_no_legacy_state"] = (
+            "__cy_legacy_exc_state" not in state.dtor_ir
+        )
+        state.clean_ir_checks["has_no_call_exc_flag"] = (
+            "call_exc_flag" not in state.dtor_ir
+        )
         state.checks["clean_no_unwind_helper"] = all(state.clean_ir_checks.values())
         if not state.checks["clean_no_unwind_helper"]:
-            state.errors.append("clean destructor helper call did not produce expected clean IR")
+            state.errors.append(
+                "clean destructor helper call did not produce expected clean IR"
+            )
     except compiler_gate_probe_errors() as exc:
-        state.errors.append(f"unexpected clean destructor exception: {type(exc).__name__}: {exc}")
+        state.errors.append(
+            f"unexpected clean destructor exception: {type(exc).__name__}: {exc}"
+        )

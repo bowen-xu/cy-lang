@@ -44,7 +44,8 @@ def run(state: object) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"vref dynamic return isinstance narrowing guard failed: {type(exc).__name__}: {exc}"
+            f"vref dynamic return isinstance narrowing guard failed: "
+            f"{type(exc).__name__}: {exc}"
         )
     try:
         state.check_vref_dynamic_return_narrowing(
@@ -109,7 +110,8 @@ def run(state: object) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"vref dynamic return match binding guard failed: {type(exc).__name__}: {exc}"
+            f"vref dynamic return match binding guard failed: "
+            f"{type(exc).__name__}: {exc}"
         )
     try:
         state.check_variant_method_return_binding(
@@ -138,7 +140,8 @@ def run(state: object) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"variant method return isinstance binding guard failed: {type(exc).__name__}: {exc}"
+            f"variant method return isinstance binding guard failed: "
+            f"{type(exc).__name__}: {exc}"
         )
     try:
         state.check_variant_method_return_binding(
@@ -170,5 +173,6 @@ def run(state: object) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"variant method return match binding guard failed: {type(exc).__name__}: {exc}"
+            f"variant method return match binding guard failed: "
+            f"{type(exc).__name__}: {exc}"
         )

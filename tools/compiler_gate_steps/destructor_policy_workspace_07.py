@@ -24,7 +24,12 @@ def run(state: object) -> object:
         更新后的 gate 状态。"""
     state.hidden_helper_boundary_path.write_text(
         textwrap.dedent(
-            '\n                class Helper:\n                    def __init__(self):\n                        raise RuntimeError("bad hidden constructor")\n\n                def make_helper():\n                    h = Helper()\n\n                class Box:\n                    def __del__(self):\n                        make_helper()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+            "\n                class Helper:\n                    def __init__(self):\n"
+            '                        raise RuntimeError("bad hidden constructor")\n\n  '
+            "              def make_helper():\n                    h = Helper()\n\n    "
+            "            class Box:\n                    def __del__(self):\n          "
+            "              make_helper()\n\n                def main() -> int64:\n     "
+            "               b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -42,17 +47,25 @@ def run(state: object) -> object:
             "__del__ cannot call exception-propagating function" in str(exc)
         )
         if not state.checks["rejects_hidden_helper_restricted_boundary"]:
-            state.errors.append(f"unexpected destructor hidden-helper-boundary diagnostic: {exc}")
+            state.errors.append(
+                f"unexpected destructor hidden-helper-boundary diagnostic: {exc}"
+            )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-helper-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-helper-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.hidden_try_finally_boundary_path = (
         state.tmp_path / "hidden_try_finally_boundary_destructor.cy"
     )
     state.hidden_try_finally_boundary_path.write_text(
         textwrap.dedent(
-            "\n                def helper():\n                    try:\n                        pass\n                    finally:\n                        pass\n\n                class Box:\n                    def __del__(self):\n                        helper()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                "
+            "\n                def helper():\n                    try:\n               "
+            "         pass\n                    finally:\n                        pass"
+            "\n\n                class Box:\n                    def __del__(self):\n  "
+            "                      helper()\n\n                def main() -> int64:\n  "
+            "                  b = Box()\n                    return 0\n               "
+            " "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -75,14 +88,21 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-try-finally-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-try-finally-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.hidden_manual_del_boundary_path = (
         state.tmp_path / "hidden_manual_del_boundary_destructor.cy"
     )
     state.hidden_manual_del_boundary_path.write_text(
         textwrap.dedent(
-            "\n                class Item:\n                    def __del__(self):\n                        pass\n\n                def helper():\n                    x = Item()\n                    r: ref[Item] = ref(x)\n                    del r\n\n                class Box:\n                    def __del__(self):\n                        helper()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                "
+            "\n                class Item:\n                    def __del__(self):\n   "
+            "                     pass\n\n                def helper():\n              "
+            "      x = Item()\n                    r: ref[Item] = ref(x)\n             "
+            "       del r\n\n                class Box:\n                    def __del_"
+            "_(self):\n                        helper()\n\n                def main() -"
+            "> int64:\n                    b = Box()\n                    return 0\n   "
+            "             "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -105,14 +125,22 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-manual-del-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-manual-del-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.hidden_staticmethod_boundary_path = (
         state.tmp_path / "hidden_staticmethod_boundary_destructor.cy"
     )
     state.hidden_staticmethod_boundary_path.write_text(
         textwrap.dedent(
-            '\n                class Helper:\n                    def __init__(self):\n                        raise RuntimeError("bad hidden staticmethod constructor")\n\n                class Factory:\n                    @staticmethod\n                    def make():\n                        h = Helper()\n\n                class Box:\n                    def __del__(self):\n                        Factory.make()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+            "\n                class Helper:\n                    def __init__(self):\n"
+            '                        raise RuntimeError("bad hidden staticmethod constr'
+            'uctor")\n\n                class Factory:\n                    @staticmeth'
+            "od\n                    def make():\n                        h = Helper()"
+            "\n\n                class Box:\n                    def __del__(self):\n  "
+            "                      Factory.make()\n\n                def main() -> int6"
+            "4:\n                    b = Box()\n                    return 0\n         "
+            "       "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -135,14 +163,22 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-staticmethod-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-staticmethod-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.hidden_nested_staticmethod_boundary_path = (
         state.tmp_path / "hidden_nested_staticmethod_boundary_destructor.cy"
     )
     state.hidden_nested_staticmethod_boundary_path.write_text(
         textwrap.dedent(
-            '\n                class Helper:\n                    def __init__(self):\n                        raise RuntimeError("bad hidden nested staticmethod constructor")\n\n                class Factory:\n                    @staticmethod\n                    def make():\n                        h = Helper()\n\n                def outer():\n                    Factory.make()\n\n                class Box:\n                    def __del__(self):\n                        outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+            "\n                class Helper:\n                    def __init__(self):\n"
+            '                        raise RuntimeError("bad hidden nested staticmethod'
+            ' constructor")\n\n                class Factory:\n                    @sta'
+            "ticmethod\n                    def make():\n                        h = He"
+            "lper()\n\n                def outer():\n                    Factory.make()"
+            "\n\n                class Box:\n                    def __del__(self):\n  "
+            "                      outer()\n\n                def main() -> int64:\n   "
+            "                 b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -165,14 +201,21 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-nested-staticmethod-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-nested-staticmethod-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.hidden_nested_self_method_boundary_path = (
         state.tmp_path / "hidden_nested_self_method_boundary_destructor.cy"
     )
     state.hidden_nested_self_method_boundary_path.write_text(
         textwrap.dedent(
-            '\n                class Hidden:\n                    def __init__(self):\n                        raise RuntimeError("bad hidden nested self method constructor")\n\n                class Box:\n                    def outer(self):\n                        h = Hidden()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+            "\n                class Hidden:\n                    def __init__(self):\n"
+            '                        raise RuntimeError("bad hidden nested self method '
+            'constructor")\n\n                class Box:\n                    def outer'
+            "(self):\n                        h = Hidden()\n\n                    def _"
+            "_del__(self):\n                        self.outer()\n\n                def"
+            " main() -> int64:\n                    b = Box()\n                    retu"
+            "rn 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -195,14 +238,23 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-nested-self-method-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-nested-self-method-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.hidden_self_field_method_boundary_path = (
         state.tmp_path / "hidden_self_field_method_boundary_destructor.cy"
     )
     state.hidden_self_field_method_boundary_path.write_text(
         textwrap.dedent(
-            '\n                class Hidden:\n                    def __init__(self):\n                        raise RuntimeError("bad hidden field method constructor")\n\n                class Helper:\n                    def fail(self):\n                        h = Hidden()\n\n                class Box:\n                    helper: Helper\n\n                    def __init__(self):\n                        self.helper = Helper()\n\n                    def __del__(self):\n                        self.helper.fail()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+            "\n                class Hidden:\n                    def __init__(self):\n"
+            '                        raise RuntimeError("bad hidden field method constr'
+            'uctor")\n\n                class Helper:\n                    def fail(sel'
+            "f):\n                        h = Hidden()\n\n                class Box:\n "
+            "                   helper: Helper\n\n                    def __init__(self"
+            "):\n                        self.helper = Helper()\n\n                    "
+            "def __del__(self):\n                        self.helper.fail()\n\n        "
+            "        def main() -> int64:\n                    b = Box()\n             "
+            "       return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -225,7 +277,8 @@ def run(state: object) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor hidden-self-field-method-boundary exception: {type(exc).__name__}: {exc}"
+            f"unexpected destructor hidden-self-field-method-boundary exception: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.cleanup_owning_nested_helper_field_alias_path = (
         state.tmp_path / "cleanup_owning_nested_helper_field_alias_destructor.cy"

@@ -821,3 +821,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 对 `typeflow/` 剩余超长诊断、metadata、adapter 参数和 summary 拼接进行职责内分行；保留原错误文案、materialization site、字段顺序和 TypeFlow 推断结果。
 - 验证：compileall、Ruff；TypeFlow 组合回归 `2335 passed / 383 subtests`。全量手写 coding-standard 快照由 311 降至 `873 modules / 245 findings`，TypeFlow 长行已清零，剩余库存集中在 tools gate/workspace 长行和 3 个 `typing.Any` 导入。
+
+### 2026-09-29 deferred tools gate/workspace batch
+
+- 继续处理此前暂缓的 `tools/` 简单规范库存：将 gate workspace/verify fixture 中的长 Cy 源码字面量等价拆分，收束异常诊断和审计 CLI 的长表达式；不修改 gate schema、fixture 内容、MIR/LLVM ABI、native IR 或 zero-cost EH 语义。
+- 验证：tools compileall、Ruff、git diff whitespace 检查通过；callable-storage/destructor-policy/external-lifecycle 精准门禁 `18 passed / 683 subtests`。
+- 全量手写 coding-standard 快照由 `873 modules / 245 findings` 降至 `873 modules / 56 findings`；剩余 53 个 tools 中无法由自动格式化安全拆分的结构化长行与 3 个 `typing.Any` 导入，记录为后续低优先级规范项。PRE-004 composition-root/session 解耦、PRE-009 大模块拆分、PRE-010 特殊长函数和 PRE-013 最终全量门禁仍未误报为完成。

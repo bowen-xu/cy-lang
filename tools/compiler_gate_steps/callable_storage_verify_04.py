@@ -16,18 +16,30 @@ def run(state: object) -> object:
     Returns:
         更新后的 gate 状态。"""
     state.dict_iterator_type.iterator_metadata.value = state.int64_type
-    state.dict_values_iterator_type = state.HirUnresolvedType(name="dict.values.iterator")
+    state.dict_values_iterator_type = state.HirUnresolvedType(
+        name="dict.values.iterator"
+    )
     state.dict_values_iterator_type.iterator_metadata.key = state.int64_type
     state.dict_values_iterator_type.iterator_metadata.value = state.int64_type
     state.dict_items_iterator_type = state.HirUnresolvedType(name="dict.items.iterator")
     state.dict_items_iterator_type.iterator_metadata.key = state.int64_type
     state.dict_items_iterator_type.iterator_metadata.value = state.int64_type
     state.plain_dict_view_and_iterator_support_fast_path = (
-        state.support_probe._type_supports_zero_cost_fast_path(state.dict_values_view_type)
-        and state.support_probe._type_supports_zero_cost_fast_path(state.dict_items_view_type)
-        and state.support_probe._type_supports_zero_cost_fast_path(state.dict_iterator_type)
-        and state.support_probe._type_supports_zero_cost_fast_path(state.dict_values_iterator_type)
-        and state.support_probe._type_supports_zero_cost_fast_path(state.dict_items_iterator_type)
+        state.support_probe._type_supports_zero_cost_fast_path(
+            state.dict_values_view_type
+        )
+        and state.support_probe._type_supports_zero_cost_fast_path(
+            state.dict_items_view_type
+        )
+        and state.support_probe._type_supports_zero_cost_fast_path(
+            state.dict_iterator_type
+        )
+        and state.support_probe._type_supports_zero_cost_fast_path(
+            state.dict_values_iterator_type
+        )
+        and state.support_probe._type_supports_zero_cost_fast_path(
+            state.dict_items_iterator_type
+        )
     )
     state.function_ref_signature_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
@@ -47,7 +59,9 @@ def run(state: object) -> object:
     state.function_ref_signature_uses_recursive_inner_storage_abi = (
         "return_ref_inner_callable_storage_abi" in state.declare_function_source
         and "ref_inner_callable_storage_abi" in state.declare_function_source
-        and ("self._llvm_type_for_callable_storage_abi(" in state.declare_function_source)
+        and (
+            "self._llvm_type_for_callable_storage_abi(" in state.declare_function_source
+        )
         and ("return_hir_type.inner" in state.declare_function_source)
         and ("parameter_type.inner" in state.declare_function_source)
     )
@@ -59,7 +73,9 @@ def run(state: object) -> object:
         state.array_signature_type
     )
     if state.array_signature_abi is not None:
-        state.array_param = state.MirVar(name="%array_value", type=state.array_signature_type)
+        state.array_param = state.MirVar(
+            name="%array_value", type=state.array_signature_type
+        )
         state.array_param.callable_storage_abi = state.array_signature_abi
         state.array_func = state.MirFunction(
             name="callable_storage_abi_gate_array_signature",
@@ -103,7 +119,9 @@ def run(state: object) -> object:
             for instr in block.instructions
             if instr.opcode == state.Opcode.ARRAY_COPY
         )
-        state.array_copy_abi = state.array_copy_instr.rhs.value.get("callable_storage_abi")
+        state.array_copy_abi = state.array_copy_instr.rhs.value.get(
+            "callable_storage_abi"
+        )
         state.lowering_consumes_return_abi = (
             state.array_copy_abi is not None
             and state.array_copy_abi.describe() == "array(tuple(callable(clean)))"
@@ -121,12 +139,16 @@ def run(state: object) -> object:
                 "callable_storage_abi_gate_array_return_codegen",
             )
             state.block = state.return_codegen_fn.append_basic_block("entry")
-            state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+            state.layout_codegen.set_codegen_builder(
+                state.ll.create_ir_builder_at(state.block)
+            )
             state.source = state.MirVar(
                 name="%array_return_source", type=state.array_signature_type
             )
             state.source.callable_storage_abi = state.array_signature_abi
-            state.dest = state.MirVar(name="%array_return_dest", type=state.array_signature_type)
+            state.dest = state.MirVar(
+                name="%array_return_dest", type=state.array_signature_type
+            )
             state.layout_codegen._bind_mir_var(
                 state.source,
                 state.ll.create_constant(
@@ -151,14 +173,17 @@ def run(state: object) -> object:
                 )
             )
             state.layout_codegen._builder.ret_void()
-        state.array_return_abis = state.seen_array_retain_abis[state.array_return_seen_offset :]
+        state.array_return_abis = state.seen_array_retain_abis[
+            state.array_return_seen_offset :
+        ]
         state.array_return_boundary_ok = (
             state.lowering_consumes_return_abi
             and "array(tuple(callable(clean)))" in state.array_return_abis
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"array return value-boundary recursive ABI probe failed: {type(exc).__name__}: {exc}"
+            f"array return value-boundary recursive ABI probe failed: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.return_copy_boundary_ok = False
     try:
@@ -178,7 +203,9 @@ def run(state: object) -> object:
             lowered = state.MirLowerer().lower_module(
                 state.HirModule(name=f"{func_name}_module", declarations=[func])
             )
-            lowered_func = next(item for item in lowered.functions if item.name == func_name)
+            lowered_func = next(
+                item for item in lowered.functions if item.name == func_name
+            )
             copy_instr = next(
                 instr
                 for block in lowered_func.blocks.values()
@@ -275,7 +302,8 @@ def run(state: object) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"return copy value-boundary recursive ABI probe failed: {type(exc).__name__}: {exc}"
+            f"return copy value-boundary recursive ABI probe failed: "
+            f"{type(exc).__name__}: {exc}"
         )
     state.array_cleanup_ok = False
     try:
@@ -287,12 +315,16 @@ def run(state: object) -> object:
                 "callable_storage_abi_gate_array_cleanup",
             )
             state.block = state.cleanup_fn.append_basic_block("entry")
-            state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+            state.layout_codegen.set_codegen_builder(
+                state.ll.create_ir_builder_at(state.block)
+            )
             state.array_var = state.MirVar(
                 name="%array_cleanup_source", type=state.array_signature_type
             )
-            state.array_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(
-                state.array_signature_type, state.array_signature_abi
+            state.array_llvm_type = (
+                state.layout_codegen._llvm_type_for_callable_storage_abi(
+                    state.array_signature_type, state.array_signature_abi
+                )
             )
             state.layout_codegen._bind_mir_var(
                 state.array_var,
@@ -327,8 +359,12 @@ def run(state: object) -> object:
             )
             if not state.layout_codegen._builder.block.is_terminated:
                 state.layout_codegen._builder.ret_void()
-        state.array_cleanup_abis = state.seen_array_cleanup_abis[state.array_cleanup_seen_offset :]
-        state.array_cleanup_ok = state.array_cleanup_abis.count("tuple(callable(clean))") >= 2
+        state.array_cleanup_abis = state.seen_array_cleanup_abis[
+            state.array_cleanup_seen_offset :
+        ]
+        state.array_cleanup_ok = (
+            state.array_cleanup_abis.count("tuple(callable(clean))") >= 2
+        )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"

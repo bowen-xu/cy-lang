@@ -38,39 +38,43 @@ def run(state: object) -> object:
                 state.tmp_path / "dependency-dict-list-lifecycle-ir"
             )
         )
-        state.dependency_module_global_dict_list_lifecycle_ir_checks["has_module_init"] = bool(
-            state.dict_list_init_ir
+        state.dependency_module_global_dict_list_lifecycle_ir_checks[
+            "has_module_init"
+        ] = bool(state.dict_list_init_ir)
+        state.dependency_module_global_dict_list_lifecycle_ir_checks[
+            "has_module_fini"
+        ] = bool(state.dict_list_fini_ir)
+        state.dependency_module_global_dict_list_lifecycle_ir_checks[
+            "init_has_clean_signature"
+        ] = _llvm_function_has_no_arg_signature(
+            state.dict_list_init_ir, "void", "__cy_module_init"
         )
-        state.dependency_module_global_dict_list_lifecycle_ir_checks["has_module_fini"] = bool(
-            state.dict_list_fini_ir
+        state.dependency_module_global_dict_list_lifecycle_ir_checks[
+            "fini_has_clean_signature"
+        ] = _llvm_function_has_no_arg_signature(
+            state.dict_list_fini_ir, "void", "__cy_module_fini"
         )
-        state.dependency_module_global_dict_list_lifecycle_ir_checks["init_has_clean_signature"] = (
-            _llvm_function_has_no_arg_signature(state.dict_list_init_ir, "void", "__cy_module_init")
-        )
-        state.dependency_module_global_dict_list_lifecycle_ir_checks["fini_has_clean_signature"] = (
-            _llvm_function_has_no_arg_signature(state.dict_list_fini_ir, "void", "__cy_module_fini")
-        )
-        state.dependency_module_global_dict_list_lifecycle_ir_checks["fini_uses_list_dtor"] = (
-            "__cy_list_dtor_" in state.dict_list_fini_ir
-        )
-        state.dependency_module_global_dict_list_lifecycle_ir_checks["fini_frees_global_dict"] = (
-            _llvm_ir_has_call(state.dict_list_fini_ir, "void", "cy_dict_free")
-        )
+        state.dependency_module_global_dict_list_lifecycle_ir_checks[
+            "fini_uses_list_dtor"
+        ] = "__cy_list_dtor_" in state.dict_list_fini_ir
+        state.dependency_module_global_dict_list_lifecycle_ir_checks[
+            "fini_frees_global_dict"
+        ] = _llvm_ir_has_call(state.dict_list_fini_ir, "void", "cy_dict_free")
         state.dependency_module_global_dict_list_lifecycle_ir_checks[
             "module_ir_calls_element_destructor"
         ] = _llvm_ir_has_call(state.dict_list_ir, "void", "Box____del__")
         state.dependency_module_global_dict_list_lifecycle_ir_checks[
             "module_ir_frees_inner_list"
         ] = _llvm_ir_has_call(state.dict_list_ir, "void", "cy_list_free")
-        state.checks["dependency_module_global_dict_list_lifecycle_ir_has_no_legacy_state"] = (
-            _llvm_ir_has_no_legacy_state(state.dict_list_ir)
-        )
-        state.checks["dependency_module_global_dict_list_lifecycle_ir_has_no_call_exc_flag"] = (
-            _llvm_ir_has_no_call_exc_flag(state.dict_list_ir)
-        )
+        state.checks[
+            "dependency_module_global_dict_list_lifecycle_ir_has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.dict_list_ir)
+        state.checks[
+            "dependency_module_global_dict_list_lifecycle_ir_has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.dict_list_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global dict-list lifecycle IR failed: "
+            "external lifecycle dependency module-global dict-list lifecycle IR failed: "
             f"{type(exc).__name__}: {exc}"
         )
     try:
@@ -79,47 +83,49 @@ def run(state: object) -> object:
                 state.tmp_path / "dependency-dict-list-rollback-ir"
             )
         )
-        state.dependency_module_global_dict_list_rollback_ir_checks["has_module_init"] = bool(
-            state.dict_list_rollback_init_ir
-        )
-        state.dependency_module_global_dict_list_rollback_ir_checks["init_has_clean_signature"] = (
-            _llvm_function_has_no_arg_signature(
-                state.dict_list_rollback_init_ir, "void", "__cy_module_init"
-            )
-        )
-        state.dependency_module_global_dict_list_rollback_ir_checks["init_has_personality"] = (
-            "personality" in state.dict_list_rollback_init_ir
+        state.dependency_module_global_dict_list_rollback_ir_checks[
+            "has_module_init"
+        ] = bool(state.dict_list_rollback_init_ir)
+        state.dependency_module_global_dict_list_rollback_ir_checks[
+            "init_has_clean_signature"
+        ] = _llvm_function_has_no_arg_signature(
+            state.dict_list_rollback_init_ir, "void", "__cy_module_init"
         )
         state.dependency_module_global_dict_list_rollback_ir_checks[
+            "init_has_personality"
+        ] = "personality" in state.dict_list_rollback_init_ir
+        state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
-        ] = _llvm_ir_has_invoke(state.dict_list_rollback_init_ir, "void", "Fails____init__")
-        state.dependency_module_global_dict_list_rollback_ir_checks["init_has_cleanup_landing"] = (
-            "module_global_ctor_cleanup_landing" in state.dict_list_rollback_init_ir
+        ] = _llvm_ir_has_invoke(
+            state.dict_list_rollback_init_ir, "void", "Fails____init__"
         )
+        state.dependency_module_global_dict_list_rollback_ir_checks[
+            "init_has_cleanup_landing"
+        ] = "module_global_ctor_cleanup_landing" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_cleanup_uses_list_dtor"
         ] = "__cy_list_dtor_" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_cleanup_frees_global_dict"
         ] = _llvm_ir_has_call(state.dict_list_rollback_init_ir, "void", "cy_dict_free")
-        state.dependency_module_global_dict_list_rollback_ir_checks["init_resumes_on_unwind"] = (
-            "resume {i8*, i32}" in state.dict_list_rollback_init_ir
-        )
+        state.dependency_module_global_dict_list_rollback_ir_checks[
+            "init_resumes_on_unwind"
+        ] = "resume {i8*, i32}" in state.dict_list_rollback_init_ir
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "module_ir_calls_element_destructor"
         ] = _llvm_ir_has_call(state.dict_list_rollback_ir, "void", "Box____del__")
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "module_ir_frees_inner_list"
         ] = _llvm_ir_has_call(state.dict_list_rollback_ir, "void", "cy_list_free")
-        state.checks["dependency_module_global_dict_list_rollback_ir_has_no_legacy_state"] = (
-            _llvm_ir_has_no_legacy_state(state.dict_list_rollback_ir)
-        )
-        state.checks["dependency_module_global_dict_list_rollback_ir_has_no_call_exc_flag"] = (
-            _llvm_ir_has_no_call_exc_flag(state.dict_list_rollback_ir)
-        )
+        state.checks[
+            "dependency_module_global_dict_list_rollback_ir_has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.dict_list_rollback_ir)
+        state.checks[
+            "dependency_module_global_dict_list_rollback_ir_has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.dict_list_rollback_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global dict-list rollback IR failed: "
+            "external lifecycle dependency module-global dict-list rollback IR failed: "
             f"{type(exc).__name__}: {exc}"
         )
     try:
@@ -130,12 +136,12 @@ def run(state: object) -> object:
         ) = state.compile_dependency_module_global_variant_list_lifecycle(
             state.tmp_path / "dependency-variant-list-lifecycle-ir"
         )
-        state.dependency_module_global_variant_list_lifecycle_ir_checks["has_module_init"] = bool(
-            state.variant_list_init_ir
-        )
-        state.dependency_module_global_variant_list_lifecycle_ir_checks["has_module_fini"] = bool(
-            state.variant_list_fini_ir
-        )
+        state.dependency_module_global_variant_list_lifecycle_ir_checks[
+            "has_module_init"
+        ] = bool(state.variant_list_init_ir)
+        state.dependency_module_global_variant_list_lifecycle_ir_checks[
+            "has_module_fini"
+        ] = bool(state.variant_list_fini_ir)
         state.dependency_module_global_variant_list_lifecycle_ir_checks[
             "init_has_clean_signature"
         ] = _llvm_function_has_no_arg_signature(
@@ -155,15 +161,15 @@ def run(state: object) -> object:
         state.dependency_module_global_variant_list_lifecycle_ir_checks[
             "fini_frees_active_list"
         ] = _llvm_ir_has_call(state.variant_list_fini_ir, "void", "cy_list_free")
-        state.checks["dependency_module_global_variant_list_lifecycle_ir_has_no_legacy_state"] = (
-            _llvm_ir_has_no_legacy_state(state.variant_list_ir)
-        )
-        state.checks["dependency_module_global_variant_list_lifecycle_ir_has_no_call_exc_flag"] = (
-            _llvm_ir_has_no_call_exc_flag(state.variant_list_ir)
-        )
+        state.checks[
+            "dependency_module_global_variant_list_lifecycle_ir_has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.variant_list_ir)
+        state.checks[
+            "dependency_module_global_variant_list_lifecycle_ir_has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.variant_list_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global variant-list lifecycle IR "
+            "external lifecycle dependency module-global variant-list lifecycle IR "
             f"failed: {type(exc).__name__}: {exc}"
         )
     try:
@@ -172,20 +178,22 @@ def run(state: object) -> object:
                 state.tmp_path / "dependency-variant-list-rollback-ir"
             )
         )
-        state.dependency_module_global_variant_list_rollback_ir_checks["has_module_init"] = bool(
-            state.variant_list_rollback_init_ir
-        )
+        state.dependency_module_global_variant_list_rollback_ir_checks[
+            "has_module_init"
+        ] = bool(state.variant_list_rollback_init_ir)
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_has_clean_signature"
         ] = _llvm_function_has_no_arg_signature(
             state.variant_list_rollback_init_ir, "void", "__cy_module_init"
         )
-        state.dependency_module_global_variant_list_rollback_ir_checks["init_has_personality"] = (
-            "personality" in state.variant_list_rollback_init_ir
-        )
+        state.dependency_module_global_variant_list_rollback_ir_checks[
+            "init_has_personality"
+        ] = "personality" in state.variant_list_rollback_init_ir
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
-        ] = _llvm_ir_has_invoke(state.variant_list_rollback_init_ir, "void", "Fails____init__")
+        ] = _llvm_ir_has_invoke(
+            state.variant_list_rollback_init_ir, "void", "Fails____init__"
+        )
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_has_cleanup_landing"
         ] = "module_global_ctor_cleanup_landing" in state.variant_list_rollback_init_ir
@@ -194,22 +202,26 @@ def run(state: object) -> object:
         ] = "variant_destroy_is_member" in state.variant_list_rollback_init_ir
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
-        ] = _llvm_ir_has_call(state.variant_list_rollback_init_ir, "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            state.variant_list_rollback_init_ir, "void", "Box____del__"
+        )
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_cleanup_frees_active_list"
-        ] = _llvm_ir_has_call(state.variant_list_rollback_init_ir, "void", "cy_list_free")
-        state.dependency_module_global_variant_list_rollback_ir_checks["init_resumes_on_unwind"] = (
-            "resume {i8*, i32}" in state.variant_list_rollback_init_ir
+        ] = _llvm_ir_has_call(
+            state.variant_list_rollback_init_ir, "void", "cy_list_free"
         )
-        state.checks["dependency_module_global_variant_list_rollback_ir_has_no_legacy_state"] = (
-            _llvm_ir_has_no_legacy_state(state.variant_list_rollback_ir)
-        )
-        state.checks["dependency_module_global_variant_list_rollback_ir_has_no_call_exc_flag"] = (
-            _llvm_ir_has_no_call_exc_flag(state.variant_list_rollback_ir)
-        )
+        state.dependency_module_global_variant_list_rollback_ir_checks[
+            "init_resumes_on_unwind"
+        ] = "resume {i8*, i32}" in state.variant_list_rollback_init_ir
+        state.checks[
+            "dependency_module_global_variant_list_rollback_ir_has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.variant_list_rollback_ir)
+        state.checks[
+            "dependency_module_global_variant_list_rollback_ir_has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.variant_list_rollback_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global variant-list rollback IR "
+            "external lifecycle dependency module-global variant-list rollback IR "
             f"failed: {type(exc).__name__}: {exc}"
         )
     try:
@@ -218,12 +230,12 @@ def run(state: object) -> object:
                 state.tmp_path / "dependency-array-list-lifecycle-ir"
             )
         )
-        state.dependency_module_global_array_list_lifecycle_ir_checks["has_module_init"] = bool(
-            state.array_list_init_ir
-        )
-        state.dependency_module_global_array_list_lifecycle_ir_checks["has_module_fini"] = bool(
-            state.array_list_fini_ir
-        )
+        state.dependency_module_global_array_list_lifecycle_ir_checks[
+            "has_module_init"
+        ] = bool(state.array_list_init_ir)
+        state.dependency_module_global_array_list_lifecycle_ir_checks[
+            "has_module_fini"
+        ] = bool(state.array_list_fini_ir)
         state.dependency_module_global_array_list_lifecycle_ir_checks[
             "init_has_clean_signature"
         ] = _llvm_function_has_no_arg_signature(
@@ -237,18 +249,18 @@ def run(state: object) -> object:
         state.dependency_module_global_array_list_lifecycle_ir_checks[
             "fini_calls_element_destructor"
         ] = _llvm_ir_has_call(state.array_list_fini_ir, "void", "Box____del__")
-        state.dependency_module_global_array_list_lifecycle_ir_checks["fini_frees_inner_list"] = (
-            _llvm_ir_has_call(state.array_list_fini_ir, "void", "cy_list_free")
-        )
-        state.checks["dependency_module_global_array_list_lifecycle_ir_has_no_legacy_state"] = (
-            _llvm_ir_has_no_legacy_state(state.array_list_ir)
-        )
-        state.checks["dependency_module_global_array_list_lifecycle_ir_has_no_call_exc_flag"] = (
-            _llvm_ir_has_no_call_exc_flag(state.array_list_ir)
-        )
+        state.dependency_module_global_array_list_lifecycle_ir_checks[
+            "fini_frees_inner_list"
+        ] = _llvm_ir_has_call(state.array_list_fini_ir, "void", "cy_list_free")
+        state.checks[
+            "dependency_module_global_array_list_lifecycle_ir_has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.array_list_ir)
+        state.checks[
+            "dependency_module_global_array_list_lifecycle_ir_has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.array_list_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global array-list lifecycle IR "
+            "external lifecycle dependency module-global array-list lifecycle IR "
             f"failed: {type(exc).__name__}: {exc}"
         )
     try:
@@ -257,40 +269,42 @@ def run(state: object) -> object:
                 state.tmp_path / "dependency-array-list-rollback-ir"
             )
         )
-        state.dependency_module_global_array_list_rollback_ir_checks["has_module_init"] = bool(
-            state.array_list_rollback_init_ir
-        )
-        state.dependency_module_global_array_list_rollback_ir_checks["init_has_clean_signature"] = (
-            _llvm_function_has_no_arg_signature(
-                state.array_list_rollback_init_ir, "void", "__cy_module_init"
-            )
-        )
-        state.dependency_module_global_array_list_rollback_ir_checks["init_has_personality"] = (
-            "personality" in state.array_list_rollback_init_ir
+        state.dependency_module_global_array_list_rollback_ir_checks[
+            "has_module_init"
+        ] = bool(state.array_list_rollback_init_ir)
+        state.dependency_module_global_array_list_rollback_ir_checks[
+            "init_has_clean_signature"
+        ] = _llvm_function_has_no_arg_signature(
+            state.array_list_rollback_init_ir, "void", "__cy_module_init"
         )
         state.dependency_module_global_array_list_rollback_ir_checks[
+            "init_has_personality"
+        ] = "personality" in state.array_list_rollback_init_ir
+        state.dependency_module_global_array_list_rollback_ir_checks[
             "init_invokes_throwing_constructor"
-        ] = _llvm_ir_has_invoke(state.array_list_rollback_init_ir, "void", "Fails____init__")
-        state.dependency_module_global_array_list_rollback_ir_checks["init_has_cleanup_landing"] = (
-            "module_global_ctor_cleanup_landing" in state.array_list_rollback_init_ir
+        ] = _llvm_ir_has_invoke(
+            state.array_list_rollback_init_ir, "void", "Fails____init__"
         )
+        state.dependency_module_global_array_list_rollback_ir_checks[
+            "init_has_cleanup_landing"
+        ] = "module_global_ctor_cleanup_landing" in state.array_list_rollback_init_ir
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
         ] = _llvm_ir_has_call(state.array_list_rollback_init_ir, "void", "Box____del__")
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_cleanup_frees_inner_list"
         ] = _llvm_ir_has_call(state.array_list_rollback_init_ir, "void", "cy_list_free")
-        state.dependency_module_global_array_list_rollback_ir_checks["init_resumes_on_unwind"] = (
-            "resume {i8*, i32}" in state.array_list_rollback_init_ir
-        )
-        state.checks["dependency_module_global_array_list_rollback_ir_has_no_legacy_state"] = (
-            _llvm_ir_has_no_legacy_state(state.array_list_rollback_ir)
-        )
-        state.checks["dependency_module_global_array_list_rollback_ir_has_no_call_exc_flag"] = (
-            _llvm_ir_has_no_call_exc_flag(state.array_list_rollback_ir)
-        )
+        state.dependency_module_global_array_list_rollback_ir_checks[
+            "init_resumes_on_unwind"
+        ] = "resume {i8*, i32}" in state.array_list_rollback_init_ir
+        state.checks[
+            "dependency_module_global_array_list_rollback_ir_has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.array_list_rollback_ir)
+        state.checks[
+            "dependency_module_global_array_list_rollback_ir_has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.array_list_rollback_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global array-list rollback IR failed: "
+            "external lifecycle dependency module-global array-list rollback IR failed: "
             f"{type(exc).__name__}: {exc}"
         )
