@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import typeflow.domain as _domain
 
@@ -20,12 +20,25 @@ from typeflow.types import TypeKey, parse_type
 class VariantFactPart01:
     """保留原值对象方法契约的内部实现。"""
 
+    storage_members: tuple[TypeKey, ...] = ()
+    possible_indices: frozenset[int] = frozenset()
+    exact: bool = True
+
+    if TYPE_CHECKING:
+
+        def __init__(
+            self,
+            storage_members: tuple[TypeKey, ...],
+            possible_indices: frozenset[int],
+            exact: bool = True,
+        ) -> None: ...
+
     @classmethod
     def from_types(
-        cls,
+        cls: type[Self],
         members: Iterable[TypeKey | str],
         possible: Iterable[TypeKey | str] | None = None,
-    ) -> VariantFact:
+    ) -> Self:
         """提供 TypeFlow 的 from_types 操作。"""
         storage_members = tuple(parse_type(member) for member in members)
         possible_keys = tuple(parse_type(member) for member in (possible or storage_members))
