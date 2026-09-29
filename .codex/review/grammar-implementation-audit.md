@@ -626,3 +626,8 @@ PRE-013 最终全量门禁仍未完成。
 `_apply_summary_direct_field_writes`，保留 delete slot 过滤和同一 `TypeEnv` ownership。compileall、Ruff、TypeFlow
 `2335 passed / 383 subtests`；summary index/container/delete 阶段、PRE-004 composition-root/session 解耦和 PRE-013
 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary index writes 批次：将 summary effect 的参数 index 必写/可能写抽为
+`_apply_summary_index_writes`，保留 unknown index facts、existing fact join、delete precedence 和同一环境传播。
+compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；summary field-index/container/delete 阶段、PRE-004
+composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
