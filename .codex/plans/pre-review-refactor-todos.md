@@ -1167,3 +1167,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `fixture_nodes.py` 的递归输入边界显式建模：增加 mapping/iterable/string/assignment-target helpers，并把 `_stmts`、`_stmt`、`_expr`、`_pattern` 返回类型收紧到 TypeFlow model contracts；合法 fixture 构造语义保持不变。
 - 验证：fixture_nodes BasedPyright `0 errors / 192 warnings`、Ruff；fixture 回归 `14 passed / 204 subtests`。
 - 全目录 TypeFlow 快照更新为 `5757 errors / 15705 warnings / 0 notes`（减少 104 errors、23 warnings）；剩余 warnings 主要是 fixture 字段的动态 schema 信息。
+
+### 2026-09-30 PRE-002 fixture runner contract
+
+- 为 `fixture_runner.py` 增加 fixture sequence/record/string mapping 边界 helper，收紧 `run_fixture`、function/module/class/interface 构造和 expectation 检查的输入类型；保持 fixture JSON 语义、TypeFlow engine 调用顺序和诊断断言行为不变。
+- 验证：fixture_runner BasedPyright `0 errors / 9 warnings`、Ruff；fixture 回归 `14 passed / 204 subtests`。
+- 全目录 TypeFlow 快照更新为 `5688 errors / 15654 warnings / 0 notes`（再减少 69 errors、51 warnings）；剩余主要为 engine mixin/adapter fragment 与动态 schema warnings。
