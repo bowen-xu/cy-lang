@@ -6,7 +6,7 @@ from dataclasses import replace
 
 __all__: list[str] = ["CyHIRAdapterPart03"]
 
-from typeflow.adapters.cy_hir import cy
+from typeflow.adapters.cy_hir_context import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.adapters.metadata import optional_attribute
 from typeflow.classes import InterfaceDef

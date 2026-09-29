@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = ["CyHIRAdapterPart01"]
 
-from typeflow.adapters.cy_hir import (
+from typeflow.adapters.cy_hir_context import (
     IMPORT_ERROR,
     cy,
 )
