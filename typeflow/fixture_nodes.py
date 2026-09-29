@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
+from typing import cast
+
 __all__ = [
     "delete_param_field",
     "field_path",
@@ -17,6 +20,7 @@ from typeflow.functions import FunctionParam
 from typeflow.model import (
     ArrayLiteral,
     Assign,
+    AssignmentTarget,
     BinOp,
     BoolLiteral,
     Break,
@@ -28,6 +32,7 @@ from typeflow.model import (
     DictLiteral,
     Escape,
     ExceptHandler,
+    Expr,
     ExprStmt,
     FieldAccess,
     FieldAssign,
@@ -62,6 +67,7 @@ from typeflow.model import (
     SetLiteral,
     SliceExpr,
     StarArg,
+    Stmt,
     Try,
     TupleAssign,
     TupleLiteral,
@@ -76,26 +82,79 @@ from typeflow.model import (
 )
 
 
-def _stmts(items: object) -> list[object]:
-    return [_stmt(item) for item in items]
+def _mapping(value: object) -> dict[str, object]:
+    """Return one fixture object mapping or reject malformed input."""
+
+    if not isinstance(value, dict):
+        raise TypeError(f"fixture node expects an object mapping, got {type(value).__name__}")
+    return value
 
 
-def _stmt(item: dict[str, object]) -> object:
-    kind = item["kind"]
+def _items(value: object) -> tuple[object, ...]:
+    """Return a tuple for one fixture list-like field."""
+
+    if isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
+        raise TypeError(f"fixture node expects an iterable field, got {type(value).__name__}")
+    return tuple(value)
+
+
+def _string(item: Mapping[str, object], key: str) -> str:
+    """Read a required string fixture field."""
+
+    value = item[key]
+    if not isinstance(value, str):
+        raise TypeError(f"fixture field {key!r} expects a string")
+    return value
+
+
+def _assignment_target(value: object) -> AssignmentTarget:
+    """Parse one recursive assignment target fixture value."""
+
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return _expr(value)
+    if isinstance(value, (list, tuple)):
+        return tuple(_assignment_target(item) for item in value)
+    raise TypeError(f"unsupported assignment target: {type(value).__name__}")
+
+
+def _optional_string(item: Mapping[str, object], key: str) -> str | None:
+    """Read an optional string fixture field."""
+
+    value = item.get(key)
+    if value is not None and not isinstance(value, str):
+        raise TypeError(f"fixture field {key!r} expects a string or null")
+    return value
+
+
+def _stmts(items: object) -> list[Stmt]:
+    """Parse a fixture statement sequence."""
+
+    return [_stmt(_mapping(item)) for item in _items(items)]
+
+
+def _stmt(item: dict[str, object]) -> Stmt:
+    kind = _string(item, "kind")
     if kind == "pass":
         return Pass()
     if kind == "var":
         return VarDecl(
-            item["name"],
+            _string(item, "name"),
             _expr(item["initializer"]) if "initializer" in item else None,
-            item.get("annotation"),
+            _optional_string(item, "annotation"),
         )
     if kind == "assign":
-        return Assign(item["name"], _expr(item["value"]))
+        return Assign(_string(item, "name"), _expr(item["value"]))
     if kind == "tuple_assign":
-        return TupleAssign(tuple(_expr(target) for target in item["targets"]), _expr(item["value"]))
+        return TupleAssign(
+            tuple(_expr(target) for target in _items(item["targets"])),
+            _expr(item["value"]),
+        )
     if kind == "field_assign":
-        return FieldAssign(_expr(item["receiver"]), item["field"], _expr(item["value"]))
+        return FieldAssign(
+            _expr(item["receiver"]), _string(item, "field"), _expr(item["value"])
+        )
     if kind == "index_assign":
         return IndexAssign(_expr(item["receiver"]), _expr(item["index"]), _expr(item["value"]))
     if kind == "ref_assign":
@@ -105,9 +164,11 @@ def _stmt(item: dict[str, object]) -> object:
     if kind == "escape":
         return Escape(_expr(item["value"]))
     if kind == "global":
-        return GlobalDecl(tuple(item["names"]))
+        return GlobalDecl(tuple(_string({"value": name}, "value") for name in _items(item["names"])))
     if kind == "nonlocal":
-        return NonlocalDecl(tuple(item["names"]))
+        return NonlocalDecl(
+            tuple(_string({"value": name}, "value") for name in _items(item["names"]))
+        )
     if kind == "expr":
         return ExprStmt(_expr(item["expr"]))
     if kind == "if":
@@ -119,7 +180,11 @@ def _stmt(item: dict[str, object]) -> object:
     if kind == "while":
         return While(_expr(item["condition"]), _stmts(item.get("body", ())))
     if kind == "for":
-        target = tuple(item["targets"]) if "targets" in item else item["target"]
+        target = (
+            tuple(_assignment_target(value) for value in _items(item["targets"]))
+            if "targets" in item
+            else _assignment_target(item["target"])
+        )
         return For(target, _expr(item["iterable"]), _stmts(item.get("body", ())))
     if kind == "break":
         return Break()
@@ -134,11 +199,11 @@ def _stmt(item: dict[str, object]) -> object:
             try_body=_stmts(item.get("try", ())),
             handlers=[
                 ExceptHandler(
-                    _stmts(handler.get("body", ())),
-                    handler.get("type"),
-                    handler.get("name"),
+                    _stmts(handler_map.get("body", ())),
+                    _optional_string(handler_map, "type"),
+                    _optional_string(handler_map, "name"),
                 )
-                for handler in item.get("handlers", ())
+                for handler_map in (_mapping(handler) for handler in _items(item.get("handlers", ())))
             ],
             finally_body=_stmts(item.get("finally", ())),
         )
@@ -147,26 +212,28 @@ def _stmt(item: dict[str, object]) -> object:
             _expr(item["subject"]),
             [
                 MatchCase(
-                    body=_stmts(case.get("body", ())),
-                    type_name=case.get("type"),
-                    literal=_expr(case["literal"]) if "literal" in case else None,
-                    tuple_pattern=tuple(_pattern(pattern) for pattern in case["tuple"])
-                    if "tuple" in case
+                    body=_stmts(case_map.get("body", ())),
+                    type_name=_optional_string(case_map, "type"),
+                    literal=_expr(case_map["literal"]) if "literal" in case_map else None,
+                    tuple_pattern=tuple(
+                        _pattern(pattern) for pattern in _items(case_map["tuple"])
+                    )
+                    if "tuple" in case_map
                     else None,
-                    class_pattern=_pattern(case["class"]) if "class" in case else None,
-                    guard=_expr(case["guard"]) if "guard" in case else None,
-                    bind_name=case.get("bind"),
+                    class_pattern=_pattern(case_map["class"]) if "class" in case_map else None,
+                    guard=_expr(case_map["guard"]) if "guard" in case_map else None,
+                    bind_name=_optional_string(case_map, "bind"),
                 )
-                for case in item.get("cases", ())
+                for case_map in (_mapping(case) for case in _items(item.get("cases", ())))
             ],
         )
     raise ValueError(f"unsupported fixture statement: {kind}")
 
 
-def _expr(item: object) -> object:
+def _expr(item: object) -> Expr:
     if not isinstance(item, dict):
         return Literal(item)
-    kind = item["kind"]
+    kind = _string(item, "kind")
     if kind == "literal":
         return Literal(item.get("value"))
     if kind == "bool":
@@ -245,7 +312,10 @@ def _expr(item: object) -> object:
             tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
         )
     if kind == "placement_array":
-        return PlacementArray(_expr(item["placement"]), _expr(item["array"]))
+        array = _expr(item["array"])
+        if not isinstance(array, ArrayLiteral):
+            raise TypeError("placement_array expects an array literal")
+        return PlacementArray(_expr(item["placement"]), array)
     if kind == "field":
         return FieldAccess(_expr(item["receiver"]), item["field"])
     if kind == "method":
@@ -292,7 +362,7 @@ def _pattern(item: object) -> MatchPattern:
         return MatchPattern("rest")
     if not isinstance(item, dict):
         return MatchPattern("literal", literal=_expr(item))
-    kind = item["kind"]
+    kind = _string(item, "kind")
     if kind == "wildcard":
         return MatchPattern("wildcard", bind_name=item.get("bind"))
     if kind == "rest":
@@ -323,8 +393,8 @@ def _pattern(item: object) -> MatchPattern:
 def _param(item: dict[str, object]) -> FunctionParam:
     default = _expr(item["default"]) if "default" in item else None
     return FunctionParam(
-        item["name"],
-        item.get("annotation"),
+        _string(item, "name"),
+        _optional_string(item, "annotation"),
         default,
         is_args=bool(item.get("is_args", False)),
         is_kwargs=bool(item.get("is_kwargs", False)),
@@ -340,7 +410,7 @@ def _param_index(item: object, param_names: tuple[str, ...]) -> int:
         if item in param_names:
             return param_names.index(item)
         return int(item)
-    return int(item)
+    return int(cast(str | int | float, item))
 
 
 def _return_param_field(item: object, param_names: tuple[str, ...]) -> tuple[int, str] | None:
@@ -352,14 +422,14 @@ def _return_param_field(item: object, param_names: tuple[str, ...]) -> tuple[int
     if isinstance(item, dict):
         param = item.get("param", item.get("param_name"))
         return _param_index(param, param_names), str(item["field"])
-    param, field = item
+    param, field = cast(tuple[object, object], item)
     return _param_index(param, param_names), str(field)
 
 
 def _field_path(item: object) -> tuple[str, ...]:
     if isinstance(item, str):
         return tuple(part for part in item.split(".") if part)
-    return tuple(str(part) for part in item)
+    return tuple(str(part) for part in cast(Iterable[object], item))
 
 
 def _delete_param_field(item: str) -> tuple[str, str]:
