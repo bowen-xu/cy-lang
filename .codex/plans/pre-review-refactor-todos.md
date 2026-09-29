@@ -1579,3 +1579,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `3679 errors / 12955 warnings`。
 - `tools/`、三大 composition-root 的完整 session/collaborator 迁移、长函数拆分及 PRE-013 最终
   compileall/ABI/LLJIT/native 门禁仍登记为未完成。
+
+### 2026-09-30 PRE-002 field assignment host contract
+
+- 为 `typeflow/engine_field_assignment.py` 建立字段/索引写入、静态容器事实更新、expected value 推导和
+  parameter write fact 的显式宿主 Protocol，并为全部 mixin 方法标注宿主协作类型；不改变字段 storage、
+  slice/index assignability、container mutation 或静态事实传播语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 81 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3614 errors / 12882 warnings`。
+- 该批次仍不宣称 `tools/`、三大 composition-root 完整迁移、长函数拆分或 PRE-013 最终
+  compileall/ABI/LLJIT/native 门禁完成。
