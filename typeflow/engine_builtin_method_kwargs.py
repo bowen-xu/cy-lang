@@ -69,7 +69,9 @@ class BuiltinMethodKwargs:
         if (
             typ.kind == TypeKind.TYPE_OBJECT
             and typ.args
-            and self._dict_type_object_has_builtin_method(typ.args[0], name)
+            and self._dict_type_object_has_builtin_method(  # pyright: ignore[reportPrivateUsage]
+                typ.args[0], name
+            )
         ):
             return ("iterable", "value"), 1
         if name == "contains" and (
@@ -217,11 +219,21 @@ class BuiltinMethodKwargs:
     ) -> list[AbstractValue] | None:
         if not kwargs:
             return positional
-        if method_name == "update" and self._receiver_has_only_dict_types(receiver):
-            return self._normalize_dict_update_method_kwargs(receiver, positional, kwargs)
-        if method_name == "sort" and self._receiver_has_only_list_types(receiver):
-            return self._normalize_list_sort_method_kwargs(positional, kwargs)
-        signature = self._builtin_method_keyword_signature(receiver, method_name)
+        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]
+            receiver
+        ):
+            return self._normalize_dict_update_method_kwargs(  # pyright: ignore[reportPrivateUsage]
+                receiver, positional, kwargs
+            )
+        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]
+            receiver
+        ):
+            return self._normalize_list_sort_method_kwargs(  # pyright: ignore[reportPrivateUsage]
+                positional, kwargs
+            )
+        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]
+            receiver, method_name
+        )
         if signature is None:
             return None
         names, required_count = signature
@@ -263,11 +275,21 @@ class BuiltinMethodKwargs:
     ) -> list[Expr] | None:
         if not kwargs:
             return list(positional)
-        if method_name == "update" and self._receiver_has_only_dict_types(receiver):
-            return self._normalize_dict_update_method_expr_kwargs(receiver, positional, kwargs)
-        if method_name == "sort" and self._receiver_has_only_list_types(receiver):
-            return self._normalize_list_sort_method_expr_kwargs(positional, kwargs)
-        signature = self._builtin_method_keyword_signature(receiver, method_name)
+        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]
+            receiver
+        ):
+            return self._normalize_dict_update_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]
+                receiver, positional, kwargs
+            )
+        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]
+            receiver
+        ):
+            return self._normalize_list_sort_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]
+                positional, kwargs
+            )
+        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]
+            receiver, method_name
+        )
         if signature is None:
             return None
         names, required_count = signature
@@ -336,8 +358,7 @@ class BuiltinMethodKwargs:
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sort does not accept keyword argument layout with {len(positional)} "
-                f"positional arguments"
+                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
             )
         values: dict[str, AbstractValue] = {}
         for name, value in kwargs:
