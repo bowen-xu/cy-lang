@@ -337,12 +337,12 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 首批候选：
 
-- [ ] `cyc/codegen/list_container_instruction_dispatch.py::_emit_list_container_instr`（480 行）
-- [ ] `cyc/codegen/container_cleanup_container_destructors.py::_container_dtor_for_type`（457 行）
-- [ ] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）
-- [ ] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）
+- [x] `cyc/codegen/list_container_instruction_dispatch.py::_emit_list_container_instr`（480 行）：已按八个 opcode family 拆为 module-level emitter，入口仅保留 dispatch。
+- [x] `cyc/codegen/container_cleanup_container_destructors.py::_container_dtor_for_type`（457 行）：已拆为 ABI projection 与 wrapper emission，入口降至 49 行。
+- [x] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）：已抽出 context 构造、loop registration 与分支 helper，入口降至 94 行。
+- [x] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）：已拆为 try/catch body 扫描、单语句判定和调用 unwind helper。
 - [x] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）：已拆为状态准备、prologue、condition、body、step 和 metadata helper；保持 list callable metadata、target binding restore 与 loop cleanup 语义。
-- [ ] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行；已抽出 special-form/context 初始化、body thrown-summary 与 catch clause，nested-statement 扫描仍待后续职责批次）
+- [x] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行）：已抽出 special-form/context 初始化、body thrown-summary、nested-statement 扫描与 catch clause；总控降至 77 行。
 - [ ] TypeFlow summary/builtin/StopIteration 大方法。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
