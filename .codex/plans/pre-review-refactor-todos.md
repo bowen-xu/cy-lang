@@ -839,3 +839,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path` 中的 try-body nested statement、cleanup effect、dynamic call 和 callable proof 扫描抽为 `_try_body_supports_zero_cost_fast_path`；共享 `TryCallableContext` 的可变证明集合，避免总控函数继续承载全部分支细节。
 - 为新职责补充 `ExceptionFinallyHost` `.pyi` contract；不改变 nested try 跳过规则、raise/return 判定、payload narrowing、cleanup 或 zero-cost EH 语义。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；MIR EH `143 passed`；exception integration `282 passed / 35 subtests`。
+
+### 2026-09-29 PRE-010 catch-body loop context batch
+
+- 将 `exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path` 的 callable context 构造和 loop 分支证明提取为独立职责；主函数降至 94 行，保留 if/match 分支合并和普通 statement 检查顺序。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；MIR EH + exception integration `425 passed / 35 subtests`。

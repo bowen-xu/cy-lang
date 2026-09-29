@@ -34,6 +34,22 @@ class ExceptionFinallyHost(
     _class_fields: dict[str, dict[str, int]]
     _current_func: MirFunction
     _current_hir_func: HirFunction | None
+    @staticmethod
+    def _new_catch_callable_context(
+        *,
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_set_names: set[str],
+        clean_callable_tuple_names: set[str],
+        clean_callable_array_names: set[str],
+        clean_callable_list_iterator_names: set[str],
+        clean_callable_set_iterator_names: set[str],
+        clean_callable_tuple_iterator_names: set[str],
+        clean_callable_array_iterator_names: set[str],
+        clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_boundary_names: set[str] | None,
+    ) -> TryCallableContext: ...
     def _uses_zero_cost_exceptions(
         self,
         function: HirFunction | None = None,

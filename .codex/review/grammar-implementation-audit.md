@@ -567,3 +567,5 @@ TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714
 随后验证 feature ownership policy gate：HIR/MIR/codegen ownership manifest 对 composition root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 与未分类模块均报告 0 finding；ownership audit、feature ownership unit `2 passed`、目标 Ruff/compileall 全部通过。该静态门禁不等价于 TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 解耦，PRE-004 仍保留。
 
 随后完成 PRE-010 try-body nested scan 批次：将 `exception_try_shape_analysis.py` 总控中的 nested statement、cleanup effect、dynamic call 和 callable proof 扫描抽为独立 helper，使用 `TryCallableContext` 传递可变证明集合，并补齐 `ExceptionFinallyHost` 静态 contract。compileall、Ruff、BasedPyright 0/0、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`；其余特殊长函数与 PRE-004/009、PRE-013 仍未完成。
+
+随后完成 PRE-010 catch-body loop context 批次：将 catch callable context 构造和 loop 分支证明抽为独立 helper，主函数降至 94 行；保留 if/match 分支合并、普通 statement 顺序、payload/cleanup 与 zero-cost EH 语义。compileall、Ruff、BasedPyright 0/0，MIR EH + exception integration `425 passed / 35 subtests`；其余特殊长函数、PRE-004/009 与 PRE-013 仍未完成。

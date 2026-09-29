@@ -454,6 +454,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-002 deferred tools gate/workspace | 拆分 gate workspace/verify fixture 的长 Cy 源码字面量与异常诊断表达式，保持 schema、fixture 值、ABI 和 EH 边界 | 不改变 gate 判定、MIR/LLVM ABI、native IR、zero-cost EH 或 TypeFlow 行为 | compileall、Ruff、diff whitespace；callable-storage/destructor-policy/external-lifecycle 18 passed / 683 subtests；coding-standard 873 modules / 56 findings | 剩余 53 个结构化 tools 长行、3 个 `typing.Any`，以及 PRE-004/009/010、PRE-013 仍待处理 |
 | 2026-09-29 | PRE-004 feature ownership policy gate | 建立 HIR/MIR/codegen ownership manifest 并验证 composition root、具体 feature 跨边界导入、host mixin 与未分类模块规则 | 只增加静态审计与单测，不改变编译行为、MIR/LLVM ABI 或 EH/LLJIT 边界 | ownership audit 0 finding；feature ownership unit `2 passed`；目标 Ruff/compileall 通过 | 规则门禁已闭合，但三大 composition root 的 session/collaborator 结构迁移仍待完成 |
 | 2026-09-29 | PRE-010 try-body nested scan | 将 try-body nested statement/cleanup/dynamic-call/callable proof 扫描抽为独立 helper，并以 `TryCallableContext` 传递可变证明集合 | 保持 nested try 跳过、raise/return 判定、payload narrowing、cleanup 与 zero-cost EH 语义 | compileall、Ruff、BasedPyright 0/0；MIR EH 143 passed；exception integration 282 passed / 35 subtests | 其余 list/container/destructor 特殊长函数与 PRE-004/009、PRE-013 仍待处理 |
+| 2026-09-29 | PRE-010 catch-body loop context | 抽出 catch callable context 构造和 loop 分支证明 helper，主函数降至 94 行 | 保持 loop/if/match 分支顺序、证明隔离、payload/cleanup 判定和 zero-cost EH 行为 | compileall、Ruff、BasedPyright 0/0；MIR EH + exception integration 425 passed / 35 subtests | 其余 list/container/destructor 特殊长函数与 PRE-004/009、PRE-013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

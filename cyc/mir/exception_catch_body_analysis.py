@@ -37,6 +37,37 @@ def _catch_stmt_options(
     )
 
 
+def _catch_loop_supports(
+    host: ExceptionFinallyHost,
+    statement: HirStatement,
+    *,
+    caught_name: str | None,
+    as_name: str | None,
+    thrown_names: set[str] | None,
+    record_view_aliases: set[str],
+    current_func: HirFunction | None,
+    visiting: set[int],
+    context: TryCallableContext,
+) -> bool:
+    """验证 loop catch 分支并隔离其 callable 证明状态。"""
+
+    if isinstance(statement, HirFor):
+        _register_catch_loop_targets(host, statement, context)
+    if isinstance(statement, (HirFor, HirWhile)):
+        return _catch_branch_body_supports(
+            host,
+            statement.body,
+            caught_name=caught_name,
+            as_name=as_name,
+            thrown_names=thrown_names,
+            record_view_aliases=record_view_aliases,
+            current_func=current_func,
+            visiting=visiting,
+            context=context.copy(),
+        )
+    return True
+
+
 def _register_catch_loop_targets(
     host: ExceptionFinallyHost,
     statement: HirFor,
@@ -89,10 +120,14 @@ def _register_catch_loop_targets(
         )
     )
     context.clean_callable_names.update(
-        host._clean_callable_targets_from_tuple_loop(statement, context.clean_callable_tuple_names)
+        host._clean_callable_targets_from_tuple_loop(
+            statement, context.clean_callable_tuple_names
+        )
     )
     context.clean_callable_names.update(
-        host._clean_callable_targets_from_array_loop(statement, context.clean_callable_array_names)
+        host._clean_callable_targets_from_array_loop(
+            statement, context.clean_callable_array_names
+        )
     )
     context.clean_callable_names.update(
         host._clean_callable_targets_from_list_iterator_loop(
@@ -322,7 +357,9 @@ def _catch_statement_supports(
         clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
         clean_callable_tuple_iterator_names=context.clean_callable_tuple_iterator_names,
         clean_callable_array_iterator_names=context.clean_callable_array_iterator_names,
-        clean_callable_dict_view_iterator_names=(context.clean_callable_dict_view_iterator_names),
+        clean_callable_dict_view_iterator_names=(
+            context.clean_callable_dict_view_iterator_names
+        ),
     )
     host._update_legacy_callable_boundary_context_from_stmt(
         statement,
@@ -333,6 +370,43 @@ def _catch_statement_supports(
 
 class ExceptionCatchBodyAnalysisMixin:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
+
+    @staticmethod
+    def _new_catch_callable_context(
+        *,
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_set_names: set[str],
+        clean_callable_tuple_names: set[str],
+        clean_callable_array_names: set[str],
+        clean_callable_list_iterator_names: set[str],
+        clean_callable_set_iterator_names: set[str],
+        clean_callable_tuple_iterator_names: set[str],
+        clean_callable_array_iterator_names: set[str],
+        clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_boundary_names: set[str] | None,
+    ) -> TryCallableContext:
+        """从 catch 入口参数建立可独立推进的 callable 证明上下文。"""
+
+        return TryCallableContext(
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=(
+                legacy_callable_boundary_names
+                if legacy_callable_boundary_names is not None
+                else set()
+            ),
+        )
 
     def _zero_cost_catch_body_supports_fast_path(
         self: ExceptionFinallyHost,
@@ -357,7 +431,7 @@ class ExceptionCatchBodyAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str],
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        context = TryCallableContext(
+        context = self._new_catch_callable_context(
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
             clean_callable_dict_names=clean_callable_dict_names,
@@ -369,30 +443,12 @@ class ExceptionCatchBodyAnalysisMixin:
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_array_iterator_names=clean_callable_array_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            legacy_callable_boundary_names=(
-                legacy_callable_boundary_names
-                if legacy_callable_boundary_names is not None
-                else set()
-            ),
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         for nested in body:
-            if isinstance(nested, HirFor):
-                _register_catch_loop_targets(self, nested, context)
-                if not _catch_branch_body_supports(
-                    self,
-                    nested.body,
-                    caught_name=caught_name,
-                    as_name=as_name,
-                    thrown_names=thrown_names,
-                    record_view_aliases=record_view_aliases,
-                    current_func=current_func,
-                    visiting=visiting,
-                    context=context.copy(),
-                ):
-                    return False
-            if isinstance(nested, HirWhile) and not _catch_branch_body_supports(
+            if isinstance(nested, (HirFor, HirWhile)) and not _catch_loop_supports(
                 self,
-                nested.body,
+                nested,
                 caught_name=caught_name,
                 as_name=as_name,
                 thrown_names=thrown_names,
