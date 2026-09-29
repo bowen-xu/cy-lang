@@ -1705,3 +1705,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 compileall、Ruff、ownership audit `passed=true`；全仓 Python coding-standard strict 仍为
   `876 modules / 0 findings`。`tools/` BasedPyright 当前仍有 `7166 errors / 8916 warnings / 96 files`，
   这部分动态脚本类型债务暂不做高风险批量猜改，保留为人工 review 前的后续项。
+
+### 2026-09-30 PRE-002 method surface host contract
+
+- 为 `typeflow/engine_method_surface.py` 建立 method receiver/attribute surface、interface/class lookup、
+  type-object dispatch 与 summary materialization 的显式宿主 Protocol；不改变 cref readonly mutation 检查、
+  builtin attribute surface、method summary 求解或 ownership/异常语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 65 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `2942 errors / 11814 warnings`。
+- adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
+  native 门禁仍记录为未完成。

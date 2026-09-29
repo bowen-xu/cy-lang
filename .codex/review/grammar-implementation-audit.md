@@ -916,6 +916,11 @@ builtin、method-layer、summary、StopIteration、cleanup 与 mutation 边界�
 目标 BasedPyright `0 errors / 65 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `3953 errors / 13268 warnings`，其余
 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 method surface host contract：method surface 模块改用显式宿主协作协议，覆盖
+receiver/attribute surface、interface/class lookup、type-object dispatch 与 summary materialization；保持 cref
+readonly mutation、builtin attribute、method summary、ownership 和异常边界。目标 BasedPyright `0 errors /
+65 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照为
+`2942 errors / 11814 warnings`。adapter/tools 类型债务、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
 2026-09-30 完成 PRE-002 expression inference host contract：表达式总入口改用显式宿主协作契约，覆盖
 call/method、literal、reference/lvalue、pattern、index、star-argument 和 allocation 边界；保持表达式分派与
 环境传播行为。目标 BasedPyright `0 errors / 110 warnings`、Ruff/compileall、coding-standard strict

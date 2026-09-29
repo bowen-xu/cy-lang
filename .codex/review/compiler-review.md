@@ -748,3 +748,8 @@ binary/reflected overload、membership、sequence/iterator cursor 与 StopIterat
 dispatch、unknown external policy、ownership/cursor rewrite 和 zero-cost EH 语义。目标 BasedPyright
 `0 errors / 51 warnings`、Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录
 静态快照降至 `3000 errors / 11880 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 method surface host contract：method receiver/attribute surface、interface/class lookup、
+type-object dispatch 与 summary materialization 模块改用显式宿主协作协议；保持 cref readonly mutation、builtin
+attribute surface、method summary 和 ownership/异常语义。目标 BasedPyright `0 errors / 65 warnings`、Ruff/compileall
+与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2942 errors / 11814 warnings`。
+adapter/tools 类型债务、composition-root owner 迁移、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
