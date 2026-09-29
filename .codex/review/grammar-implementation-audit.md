@@ -931,6 +931,12 @@ consumption/bool-reduction 模块改用显式宿主协作协议；保持 iterato
 和 zero-cost EH 边界。目标模块 BasedPyright 均为 `0 errors`（`67`、`57` warnings），完整 TypeFlow
 `2129 passed / 383 subtests` 与 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 静态快照为
 `2774 errors / 11633 warnings`。adapter/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 type assignability host contract：type assignability、callable variance、interface
+constraint、type-object identity 与 TypeSet narrowing 模块改用显式宿主协作协议；保持 invariant storage、
+generic binding、interface dispatch、effect-subset 和 ABI 边界。目标 BasedPyright `0 errors / 85 warnings`、
+Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与 coding-standard strict `876 modules / 0 findings`
+通过；TypeFlow 静态快照为 `2711 errors / 11542 warnings`。adapter/tools/composition-root 及最终 ABI/LLJIT/
+native 门禁仍待处理。
 2026-09-30 完成 PRE-002 expression inference host contract：表达式总入口改用显式宿主协作契约，覆盖
 call/method、literal、reference/lvalue、pattern、index、star-argument 和 allocation 边界；保持表达式分派与
 环境传播行为。目标 BasedPyright `0 errors / 110 warnings`、Ruff/compileall、coding-standard strict
