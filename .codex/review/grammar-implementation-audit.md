@@ -883,3 +883,7 @@ Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow
 保留 summary cache、条件分支、CFG block 和 loop widening 语义。目标 BasedPyright `0 errors`、Ruff/compileall、
 coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录
 静态快照为 `4471 errors / 14098 warnings`，其余类型、架构和最终 gate 仍待处理。
+2026-09-30 完成 PRE-002 expression StopIteration host contract：表达式 StopIteration 模块改用显式宿主协作协议，
+保留 operator、iterator、pattern literal 和 assignment-prefix effect 行为及 zero-cost EH 边界。目标 BasedPyright
+`0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed /
+383 subtests` 通过；全目录静态快照为 `4392 errors / 14002 warnings`，其余类型/架构/最终 gate 仍待处理。
