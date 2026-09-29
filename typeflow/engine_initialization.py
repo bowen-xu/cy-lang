@@ -6,6 +6,7 @@ __all__ = ["EngineInitialization"]
 
 from collections.abc import Iterable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.classes import (
     ClassDef,
@@ -31,11 +32,155 @@ from typeflow.types import (
 )
 
 
+class _EngineInitializationHost(Protocol):
+    """声明初始化阶段访问的组合根状态与协作者。"""
+
+    policy: TypeFlowPolicy
+    max_variant_members: int
+    max_loop_iterations: int
+    max_static_iter_entries: int
+    max_summary_iterations: int
+    max_generic_specializations: int
+    classes: dict[str, ClassDef]
+    _classes_by_short_name: dict[str, list[ClassDef]]
+    _classes_by_qualified_name: dict[str, ClassDef]
+    interfaces: dict[str, InterfaceDef]
+    _interfaces_by_short_name: dict[str, list[InterfaceDef]]
+    _interfaces_by_qualified_name: dict[str, InterfaceDef]
+    modules: dict[str, ModuleDef]
+    type_resolver: TypeAliasResolver
+    current_module: str | None
+    _module_envs: dict[str, TypeEnv]
+    _initializing_module_globals: bool
+    functions: dict[str, list[FunctionDef]]
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _seeded_summary_keys: set[FunctionKey]
+    _active_summaries: set[FunctionKey]
+    _generic_specializations: dict[tuple[object, ...], set[tuple[object, ...]]]
+    _allocation_sites: dict[object, str]
+    _next_allocation_site: int
+    _container_sites: dict[int, str]
+    _next_container_site: int
+    _lambda_sites: dict[int, str]
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+    _lambda_captures: dict[str, frozenset[str]]
+    _next_lambda_site: int
+    _effect_stack: list[EffectContext]
+    _effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]]
+    _stop_iteration_effect_stack: set[int]
+    _static_callable_const_depth: int
+    _return_annotation_stack: list[str | None]
+    diagnostics: list[str]
+
+    def _combined_type_aliases(
+        self, type_aliases: dict[str, str] | None, modules: Iterable[ModuleDef]
+    ) -> dict[str, str]: ...
+
+    def _validate_type_aliases(self) -> None: ...
+
+    def _function_lookup_name(self, function: FunctionDef) -> str: ...
+
+    def _register_function(self, name: str, function: FunctionDef) -> None: ...
+
+    def _resolve_import_alias_name(self, name: str) -> str: ...
+
+    def _validate_class_inheritance(self) -> None: ...
+
+    def _validate_interface_inheritance(self) -> None: ...
+
+    def _validate_interface_implementations(self) -> None: ...
+
+    def _class_defs(self) -> tuple[ClassDef, ...]: ...
+
+    def _interface_defs(self) -> tuple[InterfaceDef, ...]: ...
+
+    def _class_with_declaring_module_methods(self, class_def: ClassDef) -> ClassDef: ...
+
+    def _interface_with_declaring_module_methods(
+        self, interface: InterfaceDef
+    ) -> InterfaceDef: ...
+
+    def _qualified_class_name(self, class_def: ClassDef) -> str: ...
+
+    def _canonical_class_identity_name(self, name: str) -> str: ...
+
+    def _canonical_class_value_name(self, class_name: str, class_def: ClassDef) -> str: ...
+
+    def _class_type_base_matches(self, base: str, class_def: ClassDef) -> bool: ...
+
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
+
+    def _lookup_direct_class_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
+
+    def _qualified_interface_name(self, interface: InterfaceDef) -> str: ...
+
+    def _lookup_interface_by_name(
+        self, name: str, module: str | None = None
+    ) -> InterfaceDef | None: ...
+
+    def _interface_associated_types(
+        self, interface_name: str
+    ) -> dict[str, str | None]: ...
+
+    def _is_soft_interface_class(self, class_def: ClassDef) -> bool: ...
+
+    def _soft_interface_associated_types(
+        self, interface_class: ClassDef
+    ) -> dict[str, str | None]: ...
+
+    def _interface_name_matches(self, interface: InterfaceDef, name: str) -> bool: ...
+
+    def _resolve_annotation(self, annotation: str | None) -> str | None: ...
+
+    def _check_storage_hashability(self, storage: str | None) -> None: ...
+
+    def _annotation_mentions_associated_placeholder(
+        self, annotation: str, associated_names: set[str], owner_refs: set[str]
+    ) -> bool: ...
+
+    def _substitute_annotation(
+        self, annotation: str | None, bindings: dict[str, str]
+    ) -> str | None: ...
+
+    def _validate_definition_storage_annotations(self) -> None: ...
+
+    def _validate_class_storage_annotations(self, class_def: ClassDef) -> None: ...
+
+    def _validate_interface_storage_annotations(self, interface: InterfaceDef) -> None: ...
+
+    def _validate_function_storage_annotations(self, function: FunctionDef) -> None: ...
+
+    def _validate_owner_method_storage_annotations(
+        self,
+        function: FunctionDef,
+        associated_types: dict[str, str | None],
+        owner_refs: set[str],
+    ) -> None: ...
+
+    def _check_owner_method_storage_hashability(
+        self,
+        annotation: str | None,
+        bindings: dict[str, str],
+        associated_names: set[str],
+        owner_refs: set[str],
+    ) -> None: ...
+
+    def _substitute_owner_associated_annotation(
+        self,
+        annotation: str,
+        bindings: dict[str, str],
+        owner_refs: set[str],
+    ) -> str: ...
+
 class EngineInitialization:
     """初始化 TypeFlow policy、声明索引和类型解析上下文。"""
 
     def __init__(
-        self,
+        self: _EngineInitializationHost,
         *,
         functions: Iterable[FunctionDef] = (),
         modules: Iterable[ModuleDef] = (),
@@ -146,7 +291,7 @@ class EngineInitialization:
         self._validate_interface_implementations()
         self._validate_definition_storage_annotations()
 
-    def _class_defs(self) -> tuple[ClassDef, ...]:
+    def _class_defs(self: _EngineInitializationHost) -> tuple[ClassDef, ...]:
         result: list[ClassDef] = []
         seen: set[int] = set()
         for class_def in self.classes.values():
@@ -156,7 +301,7 @@ class EngineInitialization:
                 seen.add(key)
         return tuple(result)
 
-    def _interface_defs(self) -> tuple[InterfaceDef, ...]:
+    def _interface_defs(self: _EngineInitializationHost) -> tuple[InterfaceDef, ...]:
         result: list[InterfaceDef] = []
         seen: set[int] = set()
         for interface in self.interfaces.values():
@@ -166,7 +311,9 @@ class EngineInitialization:
                 seen.add(key)
         return tuple(result)
 
-    def _class_with_declaring_module_methods(self, class_def: ClassDef) -> ClassDef:
+    def _class_with_declaring_module_methods(
+        self: _EngineInitializationHost, class_def: ClassDef
+    ) -> ClassDef:
         if class_def.module is None:
             return class_def
         methods = tuple(
@@ -175,7 +322,9 @@ class EngineInitialization:
         )
         return class_def if methods == class_def.methods else replace(class_def, methods=methods)
 
-    def _interface_with_declaring_module_methods(self, interface: InterfaceDef) -> InterfaceDef:
+    def _interface_with_declaring_module_methods(
+        self: _EngineInitializationHost, interface: InterfaceDef
+    ) -> InterfaceDef:
         if interface.module is None:
             return interface
         methods = tuple(
@@ -184,12 +333,14 @@ class EngineInitialization:
         )
         return interface if methods == interface.methods else replace(interface, methods=methods)
 
-    def _qualified_class_name(self, class_def: ClassDef) -> str:
+    def _qualified_class_name(self: _EngineInitializationHost, class_def: ClassDef) -> str:
         if class_def.module is None or "." in class_def.name:
             return class_def.name
         return f"{class_def.module}.{class_def.name}"
 
-    def _canonical_class_value_name(self, class_name: str, class_def: ClassDef) -> str:
+    def _canonical_class_value_name(
+        self: _EngineInitializationHost, class_name: str, class_def: ClassDef
+    ) -> str:
         qualified = self._qualified_class_name(class_def)
         if "[" in class_name and class_name.endswith("]"):
             base, raw_args = class_name.split("[", 1)
@@ -203,14 +354,18 @@ class EngineInitialization:
             return qualified
         return class_name
 
-    def _class_type_base_matches(self, base: str, class_def: ClassDef) -> bool:
+    def _class_type_base_matches(
+        self: _EngineInitializationHost, base: str, class_def: ClassDef
+    ) -> bool:
         return (
             self._canonical_class_identity_name(base)
             == self._canonical_class_identity_name(class_def.name)
             or self._lookup_class_by_name(base) is class_def
         )
 
-    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None:
+    def _lookup_class_by_name(
+        self: _EngineInitializationHost, name: str, module: str | None = None
+    ) -> ClassDef | None:
         name = self._resolve_import_alias_name(name)
         direct = self._lookup_direct_class_name(name, module=module)
         if direct is not None:
@@ -242,7 +397,9 @@ class EngineInitialization:
                 return generic
         return None
 
-    def _lookup_direct_class_name(self, name: str, module: str | None = None) -> ClassDef | None:
+    def _lookup_direct_class_name(
+        self: _EngineInitializationHost, name: str, module: str | None = None
+    ) -> ClassDef | None:
         direct = self.classes.get(name)
         if direct is not None:
             return direct
@@ -262,13 +419,15 @@ class EngineInitialization:
             return matches[0]
         return None
 
-    def _qualified_interface_name(self, interface: InterfaceDef) -> str:
+    def _qualified_interface_name(
+        self: _EngineInitializationHost, interface: InterfaceDef
+    ) -> str:
         if interface.module is None or "." in interface.name:
             return interface.name
         return f"{interface.module}.{interface.name}"
 
     def _lookup_interface_by_name(
-        self, name: str, module: str | None = None
+        self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> InterfaceDef | None:
         name = self._resolve_import_alias_name(name)
         direct = self.interfaces.get(name)
@@ -290,13 +449,15 @@ class EngineInitialization:
             return matches[0]
         return None
 
-    def _interface_name_matches(self, interface: InterfaceDef, name: str) -> bool:
+    def _interface_name_matches(
+        self: _EngineInitializationHost, interface: InterfaceDef, name: str
+    ) -> bool:
         if interface.name == name or self._qualified_interface_name(interface) == name:
             return True
         target = self._lookup_interface_by_name(name)
         return target is interface
 
-    def _validate_definition_storage_annotations(self) -> None:
+    def _validate_definition_storage_annotations(self: _EngineInitializationHost) -> None:
         owner_method_ids: set[int] = set()
         for class_def in self._class_defs():
             self._validate_class_storage_annotations(class_def)
@@ -313,7 +474,9 @@ class EngineInitialization:
                 seen.add(key)
                 self._validate_function_storage_annotations(function)
 
-    def _validate_class_storage_annotations(self, class_def: ClassDef) -> None:
+    def _validate_class_storage_annotations(
+        self: _EngineInitializationHost, class_def: ClassDef
+    ) -> None:
         previous_module = self.current_module
         self.current_module = class_def.module
         try:
@@ -334,7 +497,9 @@ class EngineInitialization:
         finally:
             self.current_module = previous_module
 
-    def _validate_interface_storage_annotations(self, interface: InterfaceDef) -> None:
+    def _validate_interface_storage_annotations(
+        self: _EngineInitializationHost, interface: InterfaceDef
+    ) -> None:
         previous_module = self.current_module
         self.current_module = interface.module
         try:
@@ -355,7 +520,9 @@ class EngineInitialization:
         finally:
             self.current_module = previous_module
 
-    def _validate_function_storage_annotations(self, function: FunctionDef) -> None:
+    def _validate_function_storage_annotations(
+        self: _EngineInitializationHost, function: FunctionDef
+    ) -> None:
         previous_module = self.current_module
         self.current_module = function.module
         try:
@@ -368,7 +535,7 @@ class EngineInitialization:
             self.current_module = previous_module
 
     def _validate_owner_method_storage_annotations(
-        self,
+        self: _EngineInitializationHost,
         function: FunctionDef,
         associated_types: dict[str, str | None],
         owner_refs: set[str],
@@ -391,7 +558,7 @@ class EngineInitialization:
         )
 
     def _check_owner_method_storage_hashability(
-        self,
+        self: _EngineInitializationHost,
         annotation: str | None,
         bindings: dict[str, str],
         associated_names: set[str],
@@ -405,7 +572,7 @@ class EngineInitialization:
         self._check_storage_hashability(resolved)
 
     def _substitute_owner_associated_annotation(
-        self,
+        self: _EngineInitializationHost,
         annotation: str,
         bindings: dict[str, str],
         owner_refs: set[str],
