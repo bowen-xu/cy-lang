@@ -104,10 +104,13 @@ def audit_compiler_feature_ownership(
 
 
 def _load_manifest(root: Path) -> dict[str, object]:
-    payload = cast(object, json.loads((root / "tools" / _MANIFEST_NAME).read_text()))
-    if not isinstance(payload, dict) or payload.get("schema_version") != _SCHEMA_VERSION:
+    raw_payload = cast(object, json.loads((root / "tools" / _MANIFEST_NAME).read_text()))
+    if not isinstance(raw_payload, dict):
+        raise TypeError("invalid compiler feature ownership manifest")
+    payload = cast(dict[str, object], raw_payload)
+    if payload.get("schema_version") != _SCHEMA_VERSION:
         raise ValueError("invalid compiler feature ownership manifest")
-    return cast(dict[str, object], payload)
+    return payload
 
 
 def _stage_for_path(relative: str) -> str:
@@ -147,7 +150,7 @@ def _audit_module_imports(
     owners: dict[str, _ModuleOwner],
     manifest: dict[str, object],
 ) -> tuple[FeatureOwnershipFinding, ...]:
-    del owners
+    del module, owners
     findings: list[FeatureOwnershipFinding] = []
     source_role = _role_for_path(
         relative,
@@ -155,16 +158,17 @@ def _audit_module_imports(
         manifest["composition_roots"],
     )
     for node in ast.walk(tree):
-        target = _import_target(node)
-        if target is None:
+        imported = _import_target(node)
+        if imported is None:
             continue
+        target, line = imported
         if source_role != _COMPOSITION_ROOT_ROLE and target in {
             "cyc.hir.semantic_analysis.type_inference",
             "cyc.mir.lower",
             "cyc.codegen.llvm_gen",
         }:
             findings.append(
-                FeatureOwnershipFinding("composition-root-import", relative, node.lineno, target)
+                FeatureOwnershipFinding("composition-root-import", relative, line, target)
             )
     return tuple(findings)
 
@@ -201,6 +205,7 @@ def _audit_all_imports(
     owners: dict[str, _ModuleOwner],
     manifest: dict[str, object],
 ) -> tuple[FeatureOwnershipFinding, ...]:
+    del manifest
     findings: list[FeatureOwnershipFinding] = []
     for path in paths:
         relative = path.relative_to(root).as_posix()
@@ -209,16 +214,17 @@ def _audit_all_imports(
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
-            target_name = _import_target(node)
-            if target_name is None:
+            imported = _import_target(node)
+            if imported is None:
                 continue
+            target_name, line = imported
             target = owners.get(target_name)
             if target is None or target.stage != source.stage:
                 continue
             if target.role == _COMPOSITION_ROOT_ROLE:
                 findings.append(
                     FeatureOwnershipFinding(
-                        "composition-root-import", relative, node.lineno, target_name
+                        "composition-root-import", relative, line, target_name
                     )
                 )
             elif target.role in _BOUNDARY_ROLES:
@@ -232,18 +238,18 @@ def _audit_all_imports(
                     FeatureOwnershipFinding(
                         "concrete-cross-feature-import",
                         relative,
-                        node.lineno,
+                        line,
                         f"{source.feature} -> {target.feature}: {target_name}",
                     )
                 )
     return tuple(findings)
 
 
-def _import_target(node: ast.AST) -> str | None:
+def _import_target(node: ast.AST) -> tuple[str, int] | None:
     if isinstance(node, ast.Import):
-        return node.names[0].name if node.names else None
+        return (node.names[0].name, node.lineno) if node.names else None
     if isinstance(node, ast.ImportFrom) and node.level == 0:
-        return node.module
+        return (node.module, node.lineno) if node.module is not None else None
     return None
 
 
@@ -254,12 +260,13 @@ def main(argv: list[str] | None = None) -> int:
     _ = parser.add_argument("--root", type=Path, default=_ROOT)
     _ = parser.add_argument("--json", action="store_true")
     parsed = parser.parse_args(argv)
-    findings = audit_compiler_feature_ownership(parsed.root.resolve())
+    root = cast(Path, parsed.root)
+    findings = audit_compiler_feature_ownership(root.resolve())
     payload = {
         "passed": not findings,
         "findings": [finding.as_json() for finding in findings],
     }
-    if parsed.json:
+    if cast(bool, parsed.json):
         print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
     else:
         print("Compiler feature ownership audit: " + ("passed" if not findings else "failed"))
