@@ -924,3 +924,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `split`/`rsplit`、`splitlines`、`partition`/`rpartition` 与 `join` 抽为 `_infer_str_collection_method`，并将 splitlines 静态元素构造抽为纯 helper；字符串总入口现只负责有序职责 dispatch。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 list/tuple storage、container site、separator 校验和 join 类型约束。
+
+### 2026-09-29 PRE-010 TypeFlow summary direct fields batch
+
+- 将 summary effect 的必写/可能直接字段 materialization 抽为 `_apply_summary_direct_field_writes`，保留删除 slot 过滤和同一 `TypeEnv` ownership；index/container/delete 阶段继续由主 pipeline 顺序处理。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 field materialization、delete precedence 或 effect summary 语义。

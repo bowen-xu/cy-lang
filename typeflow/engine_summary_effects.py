@@ -61,33 +61,13 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             for index, index_value, _ in summary.param_index_field_deletes
         }
 
-        for (index, field_name), value in summary.param_field_writes.items():
-            if index >= len(args):
-                continue
-            if (index, field_name) in deleted_param_field_write_slots:
-                continue
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_value_field(args[index], field_name, materialized)
-
-        for (index, field_name), value in summary.maybe_param_field_writes.items():
-            if index >= len(args):
-                continue
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_maybe_value_field(
-                args[index], field_name, materialized
-            )
+        current = self._apply_summary_direct_field_writes(
+            summary,
+            args,
+            current,
+            deleted_param_field_write_slots,
+            materialization_site=materialization_site,
+        )
 
         deleted_param_field_index_write_slots = {
             (index, field_path, index_value)
@@ -519,4 +499,42 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 continue
             current = current.mark_object_ids_maybe_deleted(args[index].object_ids)
 
+        return current
+
+    def _apply_summary_direct_field_writes(
+        self,
+        summary: FunctionSummary,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        deleted_param_field_write_slots: set[tuple[int, str]],
+        *,
+        materialization_site: str | None,
+    ) -> TypeEnv:
+        """物化参数对象的直接字段写入及其可能写入。"""
+        current = env
+        for (index, field_name), value in summary.param_field_writes.items():
+            if index >= len(args) or (index, field_name) in deleted_param_field_write_slots:
+                continue
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            current = current.with_value_field(args[index], field_name, materialized)
+
+        for (index, field_name), value in summary.maybe_param_field_writes.items():
+            if index >= len(args):
+                continue
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            current = current.with_maybe_value_field(
+                args[index], field_name, materialized
+            )
         return current

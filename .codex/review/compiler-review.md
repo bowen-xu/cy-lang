@@ -469,6 +469,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-010 TypeFlow string transform | 将 replace、大小写、对齐、zfill 与 expandtabs 推导抽为 `_infer_str_transform_method`，总入口只串联职责 helper 与剩余 strip/split/join | 保持 fill/tabsize/count 校验、静态常量、返回类型和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串转换或 HIR bridge 行为 | string strip/split/join、summary 大方法、PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow string trim | 将 strip/lstrip/rstrip/removeprefix/removesuffix 推导抽为 `_infer_str_trim_method`，入口只剩 split/partition/join family | 保持可选 chars、prefix/suffix 参数校验、静态常量和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串 trim 或 HIR bridge 行为 | string split/partition/join、summary 大方法、PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow string collection | 将 split/rsplit、splitlines、partition/rpartition、join 抽为 `_infer_str_collection_method`，splitlines 静态元素构造另抽纯 helper | 保持 list/tuple storage、container site、separator 校验、join 类型约束和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串集合结果或 HIR bridge 行为 | summary/builtin 大方法、PRE-004/013 仍待处理 |
+| 2026-09-29 | PRE-010 TypeFlow summary direct fields | 将 summary effect 的直接字段必写/可能写 materialization 抽为 `_apply_summary_direct_field_writes`，主 pipeline 继续负责 index/container/delete 顺序 | 保持 delete slot 过滤、同一 TypeEnv ownership、field materialization 和 effect summary 语义 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 summary effect 结果或 HIR bridge 行为 | summary index/container/delete 阶段与 PRE-004/013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

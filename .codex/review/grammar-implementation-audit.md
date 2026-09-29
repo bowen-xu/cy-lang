@@ -621,3 +621,8 @@ PRE-013 最终全量门禁仍未完成。
 抽为 `_infer_str_collection_method`，并将 splitlines 静态元素构造抽为纯 helper。compileall、Ruff、TypeFlow
 `2335 passed / 383 subtests`；保持 list/tuple storage、container site、separator 校验和 join 类型约束；summary/builtin
 大方法、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary direct fields 批次：将 summary effect 的直接字段必写/可能写 materialization 抽为
+`_apply_summary_direct_field_writes`，保留 delete slot 过滤和同一 `TypeEnv` ownership。compileall、Ruff、TypeFlow
+`2335 passed / 383 subtests`；summary index/container/delete 阶段、PRE-004 composition-root/session 解耦和 PRE-013
+最终全量门禁仍未完成。
