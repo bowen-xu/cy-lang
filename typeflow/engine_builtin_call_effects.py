@@ -4,22 +4,90 @@ from __future__ import annotations
 
 __all__ = ["BuiltinCallEffects"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     Literal,
 )
+from typeflow.policy import TypeFlowPolicy
+
+
+class _BuiltinCallEffectsHost(Protocol):
+    """builtin call effect 应用所需的最小宿主协作契约。"""
+
+    policy: TypeFlowPolicy
+    functions: dict[str, list[FunctionDef]]
+    _summaries: dict[FunctionKey, FunctionSummary]
+    max_variant_members: int
+    _resolve_function_lookup: Callable[[str], str | None]
+    _type_object_call_target: Callable[..., AbstractValue | None]
+    _apply_type_object_call_effects_named: Callable[..., TypeEnv]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
+    _function_call_narrowed_candidates: Callable[
+        ..., tuple[list[AbstractValue], ...]
+    ]
+    _specialize_function: Callable[[FunctionDef, list[AbstractValue]], FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _function_key: Callable[[FunctionDef, list[AbstractValue]], FunctionKey]
+    _infer_function_candidate: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _apply_sequence_len_effects: Callable[..., TypeEnv]
+    _apply_iterator_next_effects: Callable[..., TypeEnv]
+    _dunder_backed_builtin_method_name: Callable[[str], str | None]
+    _apply_dunder_backed_builtin_call_effects: Callable[..., TypeEnv]
+    _sorted_key_reverse_args: Callable[
+        ..., tuple[AbstractValue, AbstractValue | None, AbstractValue | None]
+    ]
+    _arg_expr_for_value_slot: Callable[..., Expr]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
+    _apply_iterable_consumption_effects: Callable[..., TypeEnv]
+    _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sort_key_callback_effects: Callable[..., TypeEnv]
+    _min_max_call_parts: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            AbstractValue | None,
+            AbstractValue | None,
+            bool,
+        ],
+    ]
+    _apply_min_max_key_callback_effects: Callable[..., TypeEnv]
+    _zip_call_parts: Callable[..., tuple[list[AbstractValue], AbstractValue | None]]
+    _apply_iterable_bool_reduction_effects: Callable[..., TypeEnv]
+    _builtin_consumed_iterable_indices: Callable[..., tuple[int, ...]]
+    _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _mark_param_child_delete_fact: Callable[..., TypeEnv]
+    _mark_region_deleted: Callable[..., TypeEnv]
+    _print_call_parts: Callable[
+        ...,
+        tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None],
+    ]
+    _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
+    _apply_call_effects: Callable[..., TypeEnv]
+    _apply_builtin_call_effects: Callable[..., TypeEnv | None]
+    _apply_print_call_effects: Callable[..., TypeEnv]
 
 
 class BuiltinCallEffects:
     """应用普通和 builtin call 的 ownership/effect 变化。"""
 
     def _apply_call_effects(
-        self,
+        self: _BuiltinCallEffectsHost,
         name: str,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
@@ -90,7 +158,7 @@ class BuiltinCallEffects:
         return current if matched else env
 
     def _apply_builtin_call_effects(
-        self,
+        self: _BuiltinCallEffectsHost,
         name: str,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
@@ -293,7 +361,7 @@ class BuiltinCallEffects:
         return self._mark_region_deleted(value, current)
 
     def _apply_print_call_effects(
-        self,
+        self: _BuiltinCallEffectsHost,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
         env: TypeEnv,
