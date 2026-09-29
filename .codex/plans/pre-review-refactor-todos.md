@@ -1540,3 +1540,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
 - TypeFlow 全目录静态快照降至 `3953 errors / 13268 warnings`；其余 engine/context、`tools/`、composition-root
   完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-002 expression inference host contract
+
+- 为 `typeflow/engine_expression_inference.py` 建立表达式总入口的显式宿主 Protocol，覆盖 call/method、literal、
+  reference/lvalue、pattern、index、star-argument、allocation 与 named effect 协作；不改变表达式分派顺序、
+  环境传播、ownership 或异常 effect 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 110 warnings`；全仓 coding-standard strict
+  `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
+- TypeFlow 全目录静态快照降至 `3878 errors / 13199 warnings`；其余 engine/context、`tools/`、composition-root
+  完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

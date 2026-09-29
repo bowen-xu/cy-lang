@@ -656,6 +656,12 @@ summary 迭代、effect merge、return metadata 和 parameter placeholder 语义
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed / 383 subtests`
 通过；TypeFlow 全目录静态快照降至 `4023 errors / 13366 warnings`。其余类型债务、composition-root owner
 迁移和 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 expression inference host contract：`engine_expression_inference.py` 以显式宿主 Protocol
+声明 call/method、literal、reference/lvalue、pattern、index、star-argument、allocation 与 effect 协作；保持
+表达式分派、环境传播和 ownership/异常 effect 语义。目标 BasedPyright `0 errors / 110 warnings`、Ruff/compileall、
+coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow
+全目录静态快照降至 `3878 errors / 13199 warnings`。其余类型债务、composition-root owner 迁移和 PRE-013
+最终门禁仍未完成。
 2026-09-30 完成 PRE-002 method effects host contract：`engine_method_effects.py` 以显式宿主 Protocol 声明
 builtin mutation/read、method-layer dispatch、summary materialization、StopIteration、cleanup 与 parameter
 mutation 协作；保持 receiver 分派、环境 join 和异常 effect 语义。目标 BasedPyright `0 errors / 65 warnings`、
