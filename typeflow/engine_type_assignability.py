@@ -4,8 +4,13 @@ from __future__ import annotations
 
 __all__ = ["TypeAssignability"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import TypeSet
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import EffectSet
 from typeflow.type_key_analysis import type_key_contains, type_key_contains_storage_sum
 from typeflow.types import (
     TypeKey,
@@ -15,11 +20,53 @@ from typeflow.types import (
 )
 
 
+class _TypeAssignabilityHost(Protocol):
+    """结构化 type assignability 分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _class_is_subclass: Callable[..., bool]
+    _type_assignable_to_any: Callable[..., bool]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _is_soft_interface_class: Callable[..., bool]
+    _class_satisfies_soft_interface: Callable[..., bool]
+    _interface_constraint: Callable[..., tuple[str, dict[str, str]]]
+    _lookup_interface_by_name: Callable[..., InterfaceDef | None]
+    _class_satisfies_interface: Callable[..., bool]
+    _class_type_name_has_explicit_args: Callable[..., bool]
+    _class_type_surface_name: Callable[..., str]
+    _interface_associated_types: Callable[..., dict[str, str | None]]
+    _qualified_interface_name: Callable[..., str]
+    _resolve_callable_signature_type: Callable[..., TypeKey]
+    _callable_generic_name: Callable[..., str | None]
+    _effect_subset: Callable[..., bool]
+    _callable_effects: Callable[..., EffectSet]
+    _bind_callable_generic_member: Callable[..., bool]
+    _bind_callable_generic_annotation: Callable[..., bool]
+    _substitute_callable_type_key: Callable[..., TypeKey]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _resolve_annotation_storage: Callable[..., str]
+    _class_defs: Callable[..., tuple[ClassDef, ...]]
+    _class_implements: Callable[..., bool]
+    _type_assignable_to: Callable[..., bool]
+    _type_object_assignable_to: Callable[..., bool]
+    _type_identity_key: Callable[..., str]
+    _canonical_class_identity_name: Callable[..., str]
+    _types_have_equivalent_class_identity: Callable[..., bool]
+    _generic_type_args_assignable: Callable[..., bool]
+    _type_args_equivalent_for_invariant_storage: Callable[..., bool]
+    _type_equivalent_for_invariant_storage: Callable[..., bool]
+    _callable_assignable_to: Callable[..., bool]
+    _generic_callable_assignable_to: Callable[..., bool]
+    _narrow_type_set_to_annotation: Callable[..., TypeSet]
+    _expand_target_type_set: Callable[..., TypeSet]
+    _validate_interface_constraint_keys: Callable[..., None]
+
+
 class TypeAssignability:
     """处理 type identity、callable variance 和结构化类型可赋值性。"""
 
     def _type_assignable_to(
-        self,
+        self: _TypeAssignabilityHost,
         actual_type: TypeKey,
         expected_type: TypeKey,
         *,
@@ -132,7 +179,9 @@ class TypeAssignability:
             return str(actual_type) == expected_name
         return False
 
-    def _type_object_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+    def _type_object_assignable_to(
+        self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool:
         if not actual_type.args or not expected_type.args:
             return False
         actual_target = actual_type.args[0]
@@ -164,7 +213,7 @@ class TypeAssignability:
             return str(actual_target) == expected_name
         return False
 
-    def _type_identity_key(self, typ: TypeKey) -> str:
+    def _type_identity_key(self: _TypeAssignabilityHost, typ: TypeKey) -> str:
         if typ.kind == TypeKind.TYPE_OBJECT and typ.args:
             return f"type[{self._type_identity_key(typ.args[0])}]"
         if typ.kind == TypeKind.CLASS and typ.name is not None:
@@ -173,7 +222,7 @@ class TypeAssignability:
             return str(typ)
         return f"{typ.kind.value}[{', '.join(self._type_identity_key(arg) for arg in typ.args)}]"
 
-    def _canonical_class_identity_name(self, name: str) -> str:
+    def _canonical_class_identity_name(self: _TypeAssignabilityHost, name: str) -> str:
         if "[" not in name or not name.endswith("]"):
             return name
         base, raw_args = name.split("[", 1)
@@ -190,7 +239,7 @@ class TypeAssignability:
         return "__".join((base, *parts))
 
     def _types_have_equivalent_class_identity(
-        self, actual_type: TypeKey, expected_type: TypeKey
+        self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
         identity_kinds = {TypeKind.CLASS, TypeKind.TYPE_OBJECT}
         if actual_type.kind not in identity_kinds or expected_type.kind not in identity_kinds:
@@ -217,7 +266,7 @@ class TypeAssignability:
         return self._type_identity_key(actual_type) == self._type_identity_key(expected_type)
 
     def _validate_interface_constraint_keys(
-        self, interface_ref: str, module: str | None = None
+        self: _TypeAssignabilityHost, interface_ref: str, module: str | None = None
     ) -> None:
         interface_name, bindings = self._interface_constraint(interface_ref)
         interface = self._lookup_interface_by_name(interface_name, module=module)
@@ -232,7 +281,7 @@ class TypeAssignability:
             )
 
     def _generic_type_args_assignable(
-        self,
+        self: _TypeAssignabilityHost,
         actual_type: TypeKey,
         expected_type: TypeKey,
         *,
@@ -285,7 +334,7 @@ class TypeAssignability:
         )
 
     def _type_args_equivalent_for_invariant_storage(
-        self,
+        self: _TypeAssignabilityHost,
         actual_args: tuple[TypeKey, ...],
         expected_args: tuple[TypeKey, ...],
     ) -> bool:
@@ -295,7 +344,7 @@ class TypeAssignability:
         )
 
     def _type_equivalent_for_invariant_storage(
-        self, actual_type: TypeKey, expected_type: TypeKey
+        self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
         if actual_type == expected_type:
             return True
@@ -311,7 +360,9 @@ class TypeAssignability:
             )
         return False
 
-    def _callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+    def _callable_assignable_to(
+        self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool:
         actual_type = self._resolve_callable_signature_type(actual_type)
         expected_type = self._resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
@@ -333,7 +384,9 @@ class TypeAssignability:
             self._callable_effects(actual_type), self._callable_effects(expected_type)
         )
 
-    def _generic_callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+    def _generic_callable_assignable_to(
+        self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool:
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
         bindings: dict[str, TypeSet] = {}
@@ -369,7 +422,9 @@ class TypeAssignability:
             self._callable_effects(actual_type), self._callable_effects(expected_type)
         )
 
-    def _narrow_type_set_to_annotation(self, actual: TypeSet, expected: str) -> TypeSet:
+    def _narrow_type_set_to_annotation(
+        self: _TypeAssignabilityHost, actual: TypeSet, expected: str
+    ) -> TypeSet:
         if actual.is_bottom:
             return TypeSet.bottom()
         if actual.is_top:
@@ -385,7 +440,9 @@ class TypeAssignability:
         ]
         return TypeSet.from_iterable(kept)
 
-    def _expand_target_type_set(self, target: TypeSet) -> TypeSet:
+    def _expand_target_type_set(
+        self: _TypeAssignabilityHost, target: TypeSet
+    ) -> TypeSet:
         if target.is_top or target.is_bottom:
             return target
         expanded = target
