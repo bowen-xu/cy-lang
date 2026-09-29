@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["MethodSurface"]
 
-from typeflow.classes import ClassDef
+from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -15,6 +17,7 @@ from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
+    FunctionKey,
     FunctionSummary,
     SummaryStatus,
 )
@@ -26,11 +29,138 @@ from typeflow.types import (
 )
 
 
+class _MethodSurfaceHost(Protocol):
+    """method surface 分析所需的最小宿主协作契约。"""
+
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _active_summaries: set[FunctionKey]
+    _seeded_summary_keys: set[FunctionKey]
+
+    def _read_vref_surface_value(self, value: AbstractValue) -> AbstractValue: ...
+
+    def _has_cref_receiver(self, receiver: AbstractValue) -> bool: ...
+
+    def _read_cref_value(
+        self, value: AbstractValue, env: TypeEnv | None = None
+    ) -> AbstractValue: ...
+
+    def _ref_like_surface_has_method(
+        self, receiver: AbstractValue, method_name: str
+    ) -> bool: ...
+
+    def _read_ref_like_value(
+        self, value: AbstractValue, env: TypeEnv | None = None
+    ) -> AbstractValue: ...
+
+    def _is_readonly_builtin_method(self, method_name: str) -> bool: ...
+
+    def _is_ref_like_type(self, typ: TypeKey) -> bool: ...
+
+    def _type_has_attr(self, typ: TypeKey, attr_name: str) -> bool: ...
+
+    def _readonly_receiver_method_mutates(
+        self,
+        readonly_receiver: bool,
+        class_def: ClassDef,
+        method: FunctionDef,
+        call_args: list[AbstractValue],
+    ) -> bool: ...
+
+    def _type_object_has_attr(self, typ: TypeKey, attr_name: str) -> bool: ...
+
+    def _has_attr_surface_type_set(self, typ: TypeKey) -> TypeSet: ...
+
+    def _method_key(
+        self, class_def: ClassDef, method: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionKey: ...
+
+    def _interface_constraint(self, interface_name: str) -> tuple[str, dict[str, str]]: ...
+
+    def _lookup_interface_by_name(
+        self, name: str, module: str | None = None
+    ) -> InterfaceDef | None: ...
+
+    def _lookup_soft_interface_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
+
+    def _interface_methods(self, interface_name: str) -> tuple[FunctionDef, ...]: ...
+
+    def _soft_interface_methods(
+        self, interface_class: ClassDef
+    ) -> tuple[FunctionDef, ...]: ...
+
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
+
+    def _lookup_field(
+        self, class_def: ClassDef | None, field_name: str
+    ) -> FieldDef | None: ...
+
+    def _lookup_method(self, class_def: ClassDef, method_name: str) -> FunctionDef | None: ...
+
+    def _primitive_operator_method_exists(self, typ: TypeKey, name: str) -> bool: ...
+
+    def _dict_type_object_has_builtin_method(self, target: TypeKey, name: str) -> bool: ...
+
+    def _type_object_dispatch_classes_for_target(
+        self, target: TypeKey
+    ) -> tuple[ClassDef, ...]: ...
+
+    def _lookup_method_layers(
+        self, class_def: ClassDef, method_name: str
+    ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]: ...
+
+    def _method_expects_receiver(self, method: FunctionDef) -> bool: ...
+
+    def _is_soft_interface_class(self, class_def: ClassDef) -> bool: ...
+
+    def _class_defs(self) -> tuple[ClassDef, ...]: ...
+
+    def _class_satisfies_interface(
+        self, class_def: ClassDef, interface_name: str, *, class_name: str | None = None
+    ) -> bool: ...
+
+    def _prepare_method_call(
+        self,
+        method: FunctionDef,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        *,
+        class_def: ClassDef | None = None,
+    ) -> tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None: ...
+
+    def _materialize_summary_return_for_call(
+        self,
+        summary: FunctionSummary,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        *,
+        env: TypeEnv | None = None,
+        materialization_site: str | None = None,
+        fallback_value: AbstractValue | None = None,
+    ) -> AbstractValue: ...
+
+    def _solve_function_summary(
+        self,
+        function: FunctionDef,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        *,
+        base_env: TypeEnv | None = None,
+    ) -> AbstractValue: ...
+
+    def _module_init_summary_base_env(
+        self, function: FunctionDef, env: TypeEnv | None
+    ) -> TypeEnv | None: ...
+
+
 class MethodSurface:
     """解析 receiver surface、属性存在性和 method summary。"""
 
     def _method_call_surface_receiver(
-        self, receiver: AbstractValue, env: TypeEnv, method_name: str
+        self: _MethodSurfaceHost, receiver: AbstractValue, env: TypeEnv, method_name: str
     ) -> AbstractValue:
         receiver = self._read_vref_surface_value(receiver)
         if self._has_cref_receiver(receiver):
@@ -41,7 +171,9 @@ class MethodSurface:
             return self._read_ref_like_value(receiver, env)
         return receiver
 
-    def _ref_like_surface_has_method(self, receiver: AbstractValue, method_name: str) -> bool:
+    def _ref_like_surface_has_method(
+        self: _MethodSurfaceHost, receiver: AbstractValue, method_name: str
+    ) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         saw_ref_like = False
@@ -54,13 +186,13 @@ class MethodSurface:
                     return True
         return saw_ref_like
 
-    def _has_cref_receiver(self, receiver: AbstractValue) -> bool:
+    def _has_cref_receiver(self: _MethodSurfaceHost, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         return any(member.kind == TypeKind.CREF for member in receiver.type_set.members)
 
     def _reject_readonly_receiver_method_effects(
-        self,
+        self: _MethodSurfaceHost,
         method_name: str,
         readonly_receiver: bool,
         class_def: ClassDef,
@@ -73,7 +205,7 @@ class MethodSurface:
             )
 
     def _readonly_receiver_method_mutates(
-        self,
+        self: _MethodSurfaceHost,
         readonly_receiver: bool,
         class_def: ClassDef,
         method: FunctionDef,
@@ -93,14 +225,16 @@ class MethodSurface:
             or 0 in effects.deletes_params
         )
 
-    def _is_interface_type(self, typ: TypeKey) -> bool:
+    def _is_interface_type(self: _MethodSurfaceHost, typ: TypeKey) -> bool:
         interface_name, _ = self._interface_constraint(str(typ))
         return (
             self._lookup_interface_by_name(interface_name) is not None
             or self._lookup_soft_interface_class_by_name(interface_name) is not None
         )
 
-    def _interface_type_has_method(self, typ: TypeKey, method_name: str) -> bool:
+    def _interface_type_has_method(
+        self: _MethodSurfaceHost, typ: TypeKey, method_name: str
+    ) -> bool:
         interface_name, _ = self._interface_constraint(str(typ))
         interface = self._lookup_interface_by_name(interface_name)
         if interface is not None:
@@ -115,7 +249,7 @@ class MethodSurface:
             )
         return False
 
-    def _type_has_attr(self, typ: TypeKey, attr_name: str) -> bool:
+    def _type_has_attr(self: _MethodSurfaceHost, typ: TypeKey, attr_name: str) -> bool:
         class_def = self._lookup_class_by_name(str(typ))
         if class_def is not None:
             return (
@@ -258,7 +392,9 @@ class MethodSurface:
             }
         return False
 
-    def _type_object_has_attr(self, typ: TypeKey, attr_name: str) -> bool:
+    def _type_object_has_attr(
+        self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
+    ) -> bool:
         if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
             return False
         target = typ.args[0]
@@ -270,7 +406,9 @@ class MethodSurface:
                     return True
         return False
 
-    def _type_has_attr_state(self, typ: TypeKey, attr_name: str) -> bool | None:
+    def _type_has_attr_state(
+        self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
+    ) -> bool | None:
         surface = self._has_attr_surface_type_set(typ)
         if surface.is_top:
             return None
@@ -283,12 +421,14 @@ class MethodSurface:
             return False
         return None
 
-    def _has_attr_surface_type_set(self, typ: TypeKey) -> TypeSet:
+    def _has_attr_surface_type_set(self: _MethodSurfaceHost, typ: TypeKey) -> TypeSet:
         if typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} and typ.args:
             return TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
         return TypeSet.of(typ)
 
-    def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]:
+    def _dispatch_classes_for_type(
+        self: _MethodSurfaceHost, typ: TypeKey
+    ) -> tuple[ClassDef, ...]:
         class_def = self._lookup_class_by_name(str(typ))
         if class_def is not None and not self._is_soft_interface_class(class_def):
             return (class_def,)
@@ -305,7 +445,7 @@ class MethodSurface:
         )
 
     def _solve_method_summary(
-        self,
+        self: _MethodSurfaceHost,
         class_def: ClassDef,
         method: FunctionDef,
         receiver: AbstractValue,
@@ -356,7 +496,7 @@ class MethodSurface:
         )
 
     def _solve_static_method_summary(
-        self,
+        self: _MethodSurfaceHost,
         class_def: ClassDef,
         method: FunctionDef,
         args: list[AbstractValue],
