@@ -1620,6 +1620,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
   仍保持为后续项。
 
+### 2026-09-30 PRE-013 collaborator contract formatting gate
+
+- 修复本轮 builtin call/method effects 与 callable StopIteration Protocol 的 6 条超长契约行，恢复全仓
+  coding-standard strict 门禁；不改变运行时行为或协作边界。
+- 验证：Python coding-standard `876 modules / 0 findings`，目标 Ruff/compileall 通过；ownership audit
+  保持 `passed=true`。
+
 ### 2026-09-30 PRE-002 named call effects host contract
 
 - 为 `typeflow/engine_named_call_effects.py` 建立 named call、external call、type-object constructor/method、
