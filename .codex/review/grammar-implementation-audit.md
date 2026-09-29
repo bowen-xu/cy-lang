@@ -970,6 +970,7 @@ ownership 与静态 facts 语义。目标 BasedPyright `0 errors / 60 warnings`�
 `3298 errors / 12372 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
 2026-09-30 完成 PRE-013 collaborator contract formatting gate：修复新增宿主 Protocol 的 6 条超长行，
 全仓 coding-standard strict 恢复为 `876 modules / 0 findings`，ownership audit 保持通过；无运行时或 ABI 变化。
+随后修复 container constructors Protocol 的 2 条超长行，规范门禁继续保持全绿。
 2026-09-30 完成 PRE-002 binding facts host contract：binding refinement/effect fact 模块改用显式宿主协作协议，
 覆盖 runtime type/hasattr、parameter mutation/escape/delete 与 nested field/index 记录；保持 TypeEnv、ownership
 和 cleanup 语义。目标 BasedPyright `0 errors / 67 warnings`、Ruff/compileall、coding-standard strict

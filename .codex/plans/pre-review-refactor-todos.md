@@ -1645,6 +1645,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   coding-standard strict 门禁；不改变运行时行为或协作边界。
 - 验证：Python coding-standard `876 modules / 0 findings`，目标 Ruff/compileall 通过；ownership audit
   保持 `passed=true`。
+- 随后修复 container constructors Protocol 的 2 条超长行，规范门禁仍保持全绿。
 
 ### 2026-09-30 PRE-002 named call effects host contract
 

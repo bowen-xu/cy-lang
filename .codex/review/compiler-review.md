@@ -722,6 +722,7 @@ Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlo
 2026-09-30 完成 PRE-013 collaborator contract formatting gate：修复本轮新增 Protocol 的 6 条超长行，
 恢复全仓 Python coding-standard strict `876 modules / 0 findings`；Ruff/compileall 与 ownership audit 均通过，
 不改变 TypeFlow 行为或 effect/ownership 边界。
+随后修复 container constructors Protocol 的 2 条超长行，coding-standard strict 继续保持 `876 modules / 0 findings`。
 2026-09-30 完成 PRE-002 binding facts host contract：`engine_binding_facts.py` 以显式宿主 Protocol 声明
 binding refinement、runtime type/hasattr 分支、parameter effect 与 nested field/index fact 协作；保持
 TypeEnv 收窄、effect stack、delete path 和 ownership 语义。目标 BasedPyright `0 errors / 67 warnings`、
