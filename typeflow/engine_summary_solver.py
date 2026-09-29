@@ -25,6 +25,7 @@ from typeflow.functions import (
     EffectSet,
     FunctionDef,
     FunctionKey,
+    FunctionSummary,
     SummaryStatus,
 )
 
@@ -48,58 +49,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             if function.external:
                 return self._solve_external_function_summary(function, summary)
             previous = summary.return_value
-            summary.return_param = function.declared_return_param
-            summary.return_param_contained = function.declared_return_param_contained
-            summary.return_param_field = (
-                function.declared_return_param_field
-                or self._direct_return_param_field(function)
-            )
-            summary.return_param_field_path = (
-                function.declared_return_param_field_path
-                or self._direct_return_param_field_path(function)
-            )
-            summary.return_param_field_index = self._direct_return_param_field_index(
-                function
-            )
-            if function.declared_return_param_field_index is not None:
-                summary.return_param_field_index = (
-                    function.declared_return_param_field_index
-                )
-            summary.return_param_field_index_param = (
-                function.declared_return_param_field_index_param
-                or self._direct_return_param_field_index_param(function)
-            )
-            summary.return_param_field_index_param_field = (
-                function.declared_return_param_field_index_param_field
-                or self._direct_return_param_field_index_param_field(function)
-            )
-            summary.return_param_field_index_field = (
-                function.declared_return_param_field_index_field
-                or self._direct_return_param_field_index_field(function)
-            )
-            summary.return_param_contained_field = (
-                function.declared_return_param_contained_field
-            )
-            summary.return_param_index = (
-                function.declared_return_param_index
-                or self._direct_return_param_index(function)
-            )
-            summary.return_param_index_param = (
-                function.declared_return_param_index_param
-                or self._direct_return_param_index_param(function)
-            )
-            summary.return_param_index_param_field = (
-                function.declared_return_param_index_param_field
-                or self._direct_return_param_index_param_field(function)
-            )
-            summary.return_param_index_field = (
-                function.declared_return_param_index_field
-                or self._direct_return_param_index_field(function)
-            )
-            summary.return_deref_param = function.declared_return_deref_param
-            if summary.return_deref_param is None:
-                summary.return_deref_param = self._direct_return_deref_param(function)
-            summary.param_names = tuple(param.name for param in function.params)
+            self._initialize_summary_metadata(function, summary)
             previous_effects = summary.effects
             previous_global_writes = dict(summary.global_writes)
             previous_captured_writes = dict(summary.captured_writes)
@@ -695,3 +645,56 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             )
         finally:
             self.current_module = previous_module
+
+    def _initialize_summary_metadata(
+        self,
+        function: FunctionDef,
+        summary: FunctionSummary,
+    ) -> None:
+        """从函数声明准备 summary 的返回与参数 metadata。"""
+        summary.return_param = function.declared_return_param
+        summary.return_param_contained = function.declared_return_param_contained
+        summary.return_param_field = (
+            function.declared_return_param_field
+            or self._direct_return_param_field(function)
+        )
+        summary.return_param_field_path = (
+            function.declared_return_param_field_path
+            or self._direct_return_param_field_path(function)
+        )
+        summary.return_param_field_index = self._direct_return_param_field_index(function)
+        if function.declared_return_param_field_index is not None:
+            summary.return_param_field_index = function.declared_return_param_field_index
+        summary.return_param_field_index_param = (
+            function.declared_return_param_field_index_param
+            or self._direct_return_param_field_index_param(function)
+        )
+        summary.return_param_field_index_param_field = (
+            function.declared_return_param_field_index_param_field
+            or self._direct_return_param_field_index_param_field(function)
+        )
+        summary.return_param_field_index_field = (
+            function.declared_return_param_field_index_field
+            or self._direct_return_param_field_index_field(function)
+        )
+        summary.return_param_contained_field = function.declared_return_param_contained_field
+        summary.return_param_index = (
+            function.declared_return_param_index
+            or self._direct_return_param_index(function)
+        )
+        summary.return_param_index_param = (
+            function.declared_return_param_index_param
+            or self._direct_return_param_index_param(function)
+        )
+        summary.return_param_index_param_field = (
+            function.declared_return_param_index_param_field
+            or self._direct_return_param_index_param_field(function)
+        )
+        summary.return_param_index_field = (
+            function.declared_return_param_index_field
+            or self._direct_return_param_index_field(function)
+        )
+        summary.return_deref_param = function.declared_return_deref_param
+        if summary.return_deref_param is None:
+            summary.return_deref_param = self._direct_return_deref_param(function)
+        summary.param_names = tuple(param.name for param in function.params)

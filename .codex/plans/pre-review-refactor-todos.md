@@ -959,3 +959,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 summary 的必删/可能删除 effects 抽为 `_apply_summary_delete_effects`，主入口现只负责各 effect family 的顺序 orchestration。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary metadata batch
+
+- 将函数 summary 的声明 metadata 初始化抽为 `_initialize_summary_metadata`，集中处理 declared/direct return parameter、field/index/deref 和 parameter-name metadata；不改变 summary iteration 或 convergence state。
+- 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。

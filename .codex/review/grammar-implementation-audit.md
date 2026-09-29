@@ -656,3 +656,8 @@ nested field assignment。compileall、Ruff、coding-standard `873 modules / 0 f
 `_apply_summary_delete_effects`，主入口只负责各 effect family 的顺序 orchestration。compileall、Ruff、
 coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；summary container 周边门禁、
 PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary metadata 批次：将函数 summary 的声明 metadata 初始化抽为
+`_initialize_summary_metadata`，集中处理 declared/direct return parameter、field/index/deref 与 parameter-name
+metadata；compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；
+summary iteration/convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
