@@ -636,3 +636,8 @@ composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
 `_apply_summary_contained_and_return_field_writes`，保持 contained object identity、return field materialization 与
 maybe-field join。compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；summary field-index/container/delete 阶段、
 PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary field-index 批次：将参数字段路径 index 必写/可能写抽为
+`_apply_summary_field_index_writes`，保留 field-delete precedence、unknown index facts 与 existing fact join。
+compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；summary index-field/container/delete 阶段、PRE-004
+composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
