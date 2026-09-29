@@ -7,6 +7,7 @@ coverage vocabulary here prevents fragment-to-facade import cycles.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Protocol, cast
 
 
@@ -142,9 +143,10 @@ def cy_hir_node_coverage() -> dict[str, tuple[str, ...]]:
 
     if cy is None:
         raise RuntimeError("cyc.hir.nodes is not importable") from IMPORT_ERROR
+    module_values = cast(Mapping[str, object], vars(cy))
     all_nodes = frozenset(
         name
-        for name, value in vars(cy).items()
+        for name, value in module_values.items()
         if name.startswith("Hir") and isinstance(value, type)
     )
     covered = (
