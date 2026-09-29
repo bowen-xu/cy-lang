@@ -51,14 +51,54 @@ from typeflow.model import (
 class StopIterationPrefix:
     """编排 StopIteration prefix effects 的内部递归流程。"""
 
-    def _apply_stop_iteration_prefix_effects_inner(self, expr: Expr, env: TypeEnv) -> TypeEnv:
+    def _apply_stop_iteration_prefix_effects_inner(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv:
+        handled = self._apply_call_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_method_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_invoke_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_new_object_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_placement_new_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_conditional_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_boolop_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_binop_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_unary_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        handled = self._apply_index_stop_iteration_prefix(expr, env)
+        if handled is not None:
+            return handled
+        return self._apply_subexpression_stop_iteration_prefix(expr, env)
+
+    def _apply_call_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 call 分支。"""
         if isinstance(expr, Call):
             current = env
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        arg_expr, current
+                    )
                 expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
                     arg_expr, current
                 )
@@ -68,7 +108,9 @@ class StopIterationPrefix:
             kwarg_exprs: list[tuple[str, Expr]] = []
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        kwarg_expr, current
+                    )
                 name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
                     name, kwarg_expr, current
                 )
@@ -77,9 +119,11 @@ class StopIterationPrefix:
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
-                    kwarg_unpack, current
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        unpack_value, current
+                    )
+                expanded, expanded_exprs, current = (
+                    self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
                 )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
@@ -93,16 +137,25 @@ class StopIterationPrefix:
                 call_site=f"call:{id(expr)}",
                 stop_iteration_only=True,
             )
+
+    def _apply_method_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 method 分支。"""
         if isinstance(expr, MethodCall):
             current = env
             if self._expr_may_raise_stop_iteration(expr.receiver, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.receiver, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.receiver, current
+                )
             receiver, current = self._infer_expr_for_statement(expr.receiver, current)
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        arg_expr, current
+                    )
                 expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
                     arg_expr, current
                 )
@@ -112,7 +165,9 @@ class StopIterationPrefix:
             kwarg_exprs: list[tuple[str, Expr]] = []
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        kwarg_expr, current
+                    )
                 name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
                     name, kwarg_expr, current
                 )
@@ -121,13 +176,17 @@ class StopIterationPrefix:
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
-                    kwarg_unpack, current
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        unpack_value, current
+                    )
+                expanded, expanded_exprs, current = (
+                    self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
                 )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
-            call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
+            call_receiver = self._method_call_surface_receiver(
+                receiver, current, expr.method_name
+            )
             return self._apply_method_call_effects_named(
                 expr,
                 tuple(arg_exprs),
@@ -138,16 +197,27 @@ class StopIterationPrefix:
                 call_site=f"method:{id(expr)}",
                 stop_iteration_only=True,
             )
+
+    def _apply_invoke_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 invoke 分支。"""
         if isinstance(expr, Invoke):
             current = env
             if self._expr_may_raise_stop_iteration(expr.callable_expr, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.callable_expr, current)
-            callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.callable_expr, current
+                )
+            callable_value, current = self._infer_expr_for_statement(
+                expr.callable_expr, current
+            )
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        arg_expr, current
+                    )
                 expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
                     arg_expr, current
                 )
@@ -157,7 +227,9 @@ class StopIterationPrefix:
             kwarg_exprs: list[tuple[str, Expr]] = []
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        kwarg_expr, current
+                    )
                 name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
                     name, kwarg_expr, current
                 )
@@ -166,9 +238,11 @@ class StopIterationPrefix:
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
-                    kwarg_unpack, current
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        unpack_value, current
+                    )
+                expanded, expanded_exprs, current = (
+                    self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
                 )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
@@ -182,13 +256,20 @@ class StopIterationPrefix:
                 call_site=f"invoke:{id(expr)}",
                 stop_iteration_only=True,
             )
+
+    def _apply_new_object_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 new_object 分支。"""
         if isinstance(expr, NewObject):
             current = env
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        arg_expr, current
+                    )
                 expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
                     arg_expr, current
                 )
@@ -198,7 +279,9 @@ class StopIterationPrefix:
             kwarg_exprs: list[tuple[str, Expr]] = []
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        kwarg_expr, current
+                    )
                 name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
                     name, kwarg_expr, current
                 )
@@ -207,9 +290,11 @@ class StopIterationPrefix:
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
-                    kwarg_unpack, current
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        unpack_value, current
+                    )
+                expanded, expanded_exprs, current = (
+                    self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
                 )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
@@ -226,13 +311,20 @@ class StopIterationPrefix:
                 current,
                 stop_iteration_only=True,
             )
+
+    def _apply_placement_new_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 placement_new 分支。"""
         if isinstance(expr, PlacementNew):
             current = env
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
                 if self._expr_may_raise_stop_iteration(arg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        arg_expr, current
+                    )
                 expanded, expanded_exprs, current = self._infer_call_arg_for_statement(
                     arg_expr, current
                 )
@@ -242,7 +334,9 @@ class StopIterationPrefix:
             kwarg_exprs: list[tuple[str, Expr]] = []
             for name, kwarg_expr in expr.kwargs:
                 if self._expr_may_raise_stop_iteration(kwarg_expr, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        kwarg_expr, current
+                    )
                 name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(
                     name, kwarg_expr, current
                 )
@@ -251,13 +345,17 @@ class StopIterationPrefix:
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if self._expr_may_raise_stop_iteration(unpack_value, current):
-                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
-                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
-                    kwarg_unpack, current
+                    return self._apply_stop_iteration_prefix_effects_inner(
+                        unpack_value, current
+                    )
+                expanded, expanded_exprs, current = (
+                    self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
                 )
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
-            new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+            new_expr = NewObject(
+                expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
+            )
             value = self._infer_new_object_with_values(
                 new_expr,
                 args,
@@ -278,33 +376,59 @@ class StopIterationPrefix:
                 stop_iteration_only=True,
             )
             if self._expr_may_raise_stop_iteration(expr.placement, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.placement, current)
-            _, current, _, _ = self._infer_placement_target_for_statement(expr.placement, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.placement, current
+                )
+            _, current, _, _ = self._infer_placement_target_for_statement(
+                expr.placement, current
+            )
             return current
+
+    def _apply_conditional_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 conditional 分支。"""
         if isinstance(expr, ConditionalExpr):
             if self._condition_may_raise_stop_iteration(expr.condition, env):
-                return self._apply_condition_stop_iteration_prefix_effects(expr.condition, env)
-            condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
+                return self._apply_condition_stop_iteration_prefix_effects(
+                    expr.condition, env
+                )
+            condition_value, condition_env = self._infer_expr_for_statement(
+                expr.condition, env
+            )
             true_env, false_env = self._refine_condition_after_statement(
                 expr.condition, condition_value, condition_env
             )
             result = TypeEnv.unreachable()
-            if true_env.reachable and self._expr_may_raise_stop_iteration(expr.true_expr, true_env):
+            if true_env.reachable and self._expr_may_raise_stop_iteration(
+                expr.true_expr, true_env
+            ):
                 result = result.join(
-                    self._apply_stop_iteration_prefix_effects_inner(expr.true_expr, true_env),
+                    self._apply_stop_iteration_prefix_effects_inner(
+                        expr.true_expr, true_env
+                    ),
                     max_members=self.max_variant_members,
                 )
             if false_env.reachable and self._expr_may_raise_stop_iteration(
                 expr.false_expr, false_env
             ):
                 result = result.join(
-                    self._apply_stop_iteration_prefix_effects_inner(expr.false_expr, false_env),
+                    self._apply_stop_iteration_prefix_effects_inner(
+                        expr.false_expr, false_env
+                    ),
                     max_members=self.max_variant_members,
                 )
             return result if result.reachable else env
+
+    def _apply_boolop_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 boolop 分支。"""
         if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
             if self._condition_may_raise_stop_iteration(expr.left, env):
-                return self._apply_condition_stop_iteration_prefix_effects(expr.left, env)
+                return self._apply_condition_stop_iteration_prefix_effects(
+                    expr.left, env
+                )
             left_value, left_out = self._infer_expr_for_statement(expr.left, env)
             if expr.op == "and":
                 right_env, _ = self._refine_condition_after_statement(
@@ -314,16 +438,29 @@ class StopIterationPrefix:
                 _, right_env = self._refine_condition_after_statement(
                     expr.left, left_value, left_out
                 )
-            if right_env.reachable and self._expr_may_raise_stop_iteration(expr.right, right_env):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.right, right_env)
+            if right_env.reachable and self._expr_may_raise_stop_iteration(
+                expr.right, right_env
+            ):
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.right, right_env
+                )
             return env
+
+    def _apply_binop_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 binop 分支。"""
         if isinstance(expr, BinOp):
             current = env
             if self._expr_may_raise_stop_iteration(expr.left, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.left, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.left, current
+                )
             left, current = self._infer_expr_for_statement(expr.left, current)
             if self._expr_may_raise_stop_iteration(expr.right, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.right, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.right, current
+                )
             right, current = self._infer_expr_for_statement(expr.right, current)
             left = self._read_cref_value(left, current)
             right = self._read_cref_value(right, current)
@@ -339,10 +476,17 @@ class StopIterationPrefix:
                 call_site=f"binop:{id(expr)}",
                 stop_iteration_only=True,
             )
+
+    def _apply_unary_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 unary 分支。"""
         if isinstance(expr, UnaryOp):
             current = env
             if self._expr_may_raise_stop_iteration(expr.operand, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.operand, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.operand, current
+                )
             operand, current = self._infer_expr_for_statement(expr.operand, current)
             operand = self._read_cref_value(operand, current)
             return self._apply_unaryop_effects(
@@ -353,13 +497,22 @@ class StopIterationPrefix:
                 call_site=f"unaryop:{id(expr)}",
                 stop_iteration_only=True,
             )
+
+    def _apply_index_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv | None:
+        """处理 StopIteration prefix 的 index 分支。"""
         if isinstance(expr, IndexAccess):
             current = env
             if self._expr_may_raise_stop_iteration(expr.receiver, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.receiver, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.receiver, current
+                )
             receiver, current = self._infer_expr_for_statement(expr.receiver, current)
             if self._expr_may_raise_stop_iteration(expr.index, current):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.index, current)
+                return self._apply_stop_iteration_prefix_effects_inner(
+                    expr.index, current
+                )
             index, current = self._infer_expr_for_statement(expr.index, current)
             return self._apply_sequence_getitem_effects(
                 expr.receiver,
@@ -369,6 +522,11 @@ class StopIterationPrefix:
                 current,
                 stop_iteration_only=True,
             )
+
+    def _apply_subexpression_stop_iteration_prefix(
+        self, expr: Expr, env: TypeEnv
+    ) -> TypeEnv:
+        """按表达式结构递归推进 StopIteration prefix 环境。"""
         subexprs: tuple[Expr, ...] = ()
         if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral, ArrayLiteral)):
             subexprs = expr.elements
