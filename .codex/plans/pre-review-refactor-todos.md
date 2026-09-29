@@ -909,3 +909,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `startswith`、`endswith`、`find`、`rfind`、`index`、`rindex` 与 `count` 的静态搜索推导抽为 `_infer_str_search_method`；字符串总入口继续保留统一顺序和 unsupported-method 错误。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 bounds 校验、静态缺失 substring 错误和返回类型。
+
+### 2026-09-29 PRE-010 TypeFlow string transform batch
+
+- 将 `replace`、大小写转换、对齐、`zfill` 与 `expandtabs` 抽为 `_infer_str_transform_method`；总入口仅串联职责 helper 与剩余 strip/split/join 分派。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 fill/tabsize/count 校验、静态常量和错误文案。

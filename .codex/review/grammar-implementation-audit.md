@@ -606,3 +606,8 @@ PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完�
 `count` 的静态搜索推导抽为 `_infer_str_search_method`，保持 bounds 校验、静态缺失 substring 错误和返回类型。
 compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；string 替换/分割/join、summary/builtin 大方法、PRE-004
 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow string transform 批次：将 `replace`、大小写转换、对齐、`zfill` 与 `expandtabs` 抽为
+`_infer_str_transform_method`，保持 fill/tabsize/count 校验、静态常量和错误文案。compileall、Ruff、TypeFlow
+`2335 passed / 383 subtests`；string strip/split/join、summary 大方法、PRE-004 composition-root/session 解耦和
+PRE-013 最终全量门禁仍未完成。

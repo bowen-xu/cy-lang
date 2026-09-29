@@ -42,80 +42,9 @@ class StringMethods:
         search_result = self._infer_str_search_method(name, receiver, args)
         if search_result is not None:
             return search_result
-        if name == "replace":
-            if len(args) not in {2, 3}:
-                raise TypeFlowError("str.replace expects 2 or 3 arguments")
-            self._check_str_argument(args[0], "str.replace")
-            self._check_str_argument(args[1], "str.replace")
-            if len(args) == 3:
-                self._check_int_index(args[2], "str.replace count")
-            if (
-                isinstance(receiver.const_value, str)
-                and isinstance(args[0].const_value, str)
-                and isinstance(args[1].const_value, str)
-                and (len(args) == 2 or isinstance(args[2].const_value, int))
-            ):
-                count = args[2].const_value if len(args) == 3 else -1
-                return AbstractValue.of_type(
-                    "str",
-                    const_value=receiver.const_value.replace(
-                        args[0].const_value, args[1].const_value, count
-                    ),
-                    origin="str.replace",
-                )
-            return AbstractValue.of_type("str", origin="str.replace")
-        if name in {"lower", "upper", "casefold", "capitalize", "title", "swapcase"}:
-            if args:
-                raise TypeFlowError(f"str.{name} expects 0 arguments")
-            if isinstance(receiver.const_value, str):
-                value = getattr(receiver.const_value, name)()
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
-            return AbstractValue.of_type("str", origin=f"str.{name}")
-        if name in {"center", "ljust", "rjust"}:
-            if len(args) not in {1, 2}:
-                raise TypeFlowError(f"str.{name} expects 1 or 2 arguments")
-            self._check_int_index(args[0], f"str.{name} width")
-            if len(args) == 2:
-                self._check_str_argument(args[1], f"str.{name}")
-                if isinstance(args[1].const_value, str) and len(args[1].const_value) != 1:
-                    raise TypeFlowError(
-                        f"str.{name} fill character must be exactly one Unicode scalar"
-                    )
-            if (
-                isinstance(receiver.const_value, str)
-                and isinstance(args[0].const_value, int)
-                and (len(args) == 1 or isinstance(args[1].const_value, str))
-            ):
-                fill = args[1].const_value if len(args) == 2 else " "
-                value = getattr(receiver.const_value, name)(args[0].const_value, fill)
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
-            return AbstractValue.of_type("str", origin=f"str.{name}")
-        if name == "zfill":
-            if len(args) != 1:
-                raise TypeFlowError("str.zfill expects 1 argument")
-            self._check_int_index(args[0], "str.zfill width")
-            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, int):
-                return AbstractValue.of_type(
-                    "str",
-                    const_value=receiver.const_value.zfill(args[0].const_value),
-                    origin="str.zfill",
-                )
-            return AbstractValue.of_type("str", origin="str.zfill")
-        if name == "expandtabs":
-            if len(args) > 1:
-                raise TypeFlowError("str.expandtabs expects 0 or 1 argument")
-            if args:
-                self._check_int_index(args[0], "str.expandtabs tabsize")
-            if isinstance(receiver.const_value, str) and (
-                not args or isinstance(args[0].const_value, int)
-            ):
-                tabsize = args[0].const_value if args else 8
-                return AbstractValue.of_type(
-                    "str",
-                    const_value=receiver.const_value.expandtabs(tabsize),
-                    origin="str.expandtabs",
-                )
-            return AbstractValue.of_type("str", origin="str.expandtabs")
+        transform_result = self._infer_str_transform_method(name, receiver, args)
+        if transform_result is not None:
+            return transform_result
         if name in {"strip", "lstrip", "rstrip"}:
             if len(args) > 1:
                 raise TypeFlowError(f"str.{name} expects 0 or 1 argument")
@@ -239,6 +168,89 @@ class StringMethods:
                 else AbstractValue.of_type("str", origin="str.join")
             )
         raise TypeFlowError(f"unsupported str method {name}")
+
+    def _infer_str_transform_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue | None:
+        """推导字符串替换、大小写、对齐和制表符转换方法。"""
+        if name == "replace":
+            if len(args) not in {2, 3}:
+                raise TypeFlowError("str.replace expects 2 or 3 arguments")
+            self._check_str_argument(args[0], "str.replace")
+            self._check_str_argument(args[1], "str.replace")
+            if len(args) == 3:
+                self._check_int_index(args[2], "str.replace count")
+            if (
+                isinstance(receiver.const_value, str)
+                and isinstance(args[0].const_value, str)
+                and isinstance(args[1].const_value, str)
+                and (len(args) == 2 or isinstance(args[2].const_value, int))
+            ):
+                count = args[2].const_value if len(args) == 3 else -1
+                return AbstractValue.of_type(
+                    "str",
+                    const_value=receiver.const_value.replace(
+                        args[0].const_value, args[1].const_value, count
+                    ),
+                    origin="str.replace",
+                )
+            return AbstractValue.of_type("str", origin="str.replace")
+        if name in {"lower", "upper", "casefold", "capitalize", "title", "swapcase"}:
+            if args:
+                raise TypeFlowError(f"str.{name} expects 0 arguments")
+            if isinstance(receiver.const_value, str):
+                value = getattr(receiver.const_value, name)()
+                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+            return AbstractValue.of_type("str", origin=f"str.{name}")
+        if name in {"center", "ljust", "rjust"}:
+            if len(args) not in {1, 2}:
+                raise TypeFlowError(f"str.{name} expects 1 or 2 arguments")
+            self._check_int_index(args[0], f"str.{name} width")
+            if len(args) == 2:
+                self._check_str_argument(args[1], f"str.{name}")
+                if isinstance(args[1].const_value, str) and len(args[1].const_value) != 1:
+                    raise TypeFlowError(
+                        f"str.{name} fill character must be exactly one Unicode scalar"
+                    )
+            if (
+                isinstance(receiver.const_value, str)
+                and isinstance(args[0].const_value, int)
+                and (len(args) == 1 or isinstance(args[1].const_value, str))
+            ):
+                fill = args[1].const_value if len(args) == 2 else " "
+                value = getattr(receiver.const_value, name)(args[0].const_value, fill)
+                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+            return AbstractValue.of_type("str", origin=f"str.{name}")
+        if name == "zfill":
+            if len(args) != 1:
+                raise TypeFlowError("str.zfill expects 1 argument")
+            self._check_int_index(args[0], "str.zfill width")
+            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, int):
+                return AbstractValue.of_type(
+                    "str",
+                    const_value=receiver.const_value.zfill(args[0].const_value),
+                    origin="str.zfill",
+                )
+            return AbstractValue.of_type("str", origin="str.zfill")
+        if name != "expandtabs":
+            return None
+        if len(args) > 1:
+            raise TypeFlowError("str.expandtabs expects 0 or 1 argument")
+        if args:
+            self._check_int_index(args[0], "str.expandtabs tabsize")
+        if isinstance(receiver.const_value, str) and (
+            not args or isinstance(args[0].const_value, int)
+        ):
+            tabsize = args[0].const_value if args else 8
+            return AbstractValue.of_type(
+                "str",
+                const_value=receiver.const_value.expandtabs(tabsize),
+                origin="str.expandtabs",
+            )
+        return AbstractValue.of_type("str", origin="str.expandtabs")
 
     def _infer_str_scalar_method(
         self,
