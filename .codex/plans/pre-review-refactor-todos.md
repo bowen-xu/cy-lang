@@ -934,3 +934,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 summary effect 的参数 index 必写/可能写抽为 `_apply_summary_index_writes`，保留 unknown index facts、existing fact join、delete precedence 和同一环境传播。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 index materialization 或 static container fact 语义。
+
+### 2026-09-29 PRE-010 TypeFlow summary contained/return fields batch
+
+- 将 summary effect 的 contained object 与 return object 字段写入抽为 `_apply_summary_contained_and_return_field_writes`；删除阶段继续由主 pipeline 负责。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 contained object identity、return field materialization 和 maybe-field join 语义。
