@@ -849,3 +849,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `_register_catch_loop_targets` 按 collection loop 与 iterator loop 拆为两个无状态 helper；保留所有 callable/list/dict/tuple/array 证明更新顺序和同一 `TryCallableContext` owner。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；MIR EH + exception integration `425 passed / 35 subtests`。
+
+### 2026-09-29 PRE-010 list instruction dispatch batch
+
+- 将 `list_container_instruction_dispatch.py::_emit_list_container_instr` 按 `LIST_NEW/COPY/APPEND/GET_ADDR/LEN/CONCAT/SLICE/SET_SLICE` opcode family 拆为独立 module-level emitter；composition mixin 仅负责 membership check、metadata projection 和 dispatch。
+- 保持 list callable storage ABI、retain/copy/destroy、slice ownership 和 metadata propagation；未修改 runtime/native IR contract。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；list/container structure + integration `135 passed / 18 subtests`；callable-storage ABI `202 passed / 3 subtests`。

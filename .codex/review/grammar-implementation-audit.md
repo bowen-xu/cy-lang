@@ -571,3 +571,5 @@ TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714
 随后完成 PRE-010 catch-body loop context 批次：将 catch callable context 构造和 loop 分支证明抽为独立 helper，主函数降至 94 行；保留 if/match 分支合并、普通 statement 顺序、payload/cleanup 与 zero-cost EH 语义。compileall、Ruff、BasedPyright 0/0，MIR EH + exception integration `425 passed / 35 subtests`；其余特殊长函数、PRE-004/009 与 PRE-013 仍未完成。
 
 随后完成 PRE-010 catch loop target registration 批次：将 loop target registration 按 collection 与 iterator 两类无状态 helper 拆分，保持 callable/list/dict/tuple/array 证明更新顺序与 `TryCallableContext` 单一 owner。compileall、Ruff、BasedPyright 0/0，MIR EH + exception integration `425 passed / 35 subtests`；其余特殊长函数、PRE-004/009 与 PRE-013 仍未完成。
+
+随后完成 PRE-010 list instruction dispatch 批次：将 `list_container_instruction_dispatch.py` 按八个 list opcode family 拆为独立 module-level emitter，facade 仅保留 membership、metadata projection 和 dispatch。compileall、Ruff、BasedPyright 0/0；list/container structure + integration `135 passed / 18 subtests`，callable-storage ABI `202 passed / 3 subtests`。concat/set-slice helper 仍偏长，其他 container destructor、PRE-004/009 与 PRE-013 仍未完成。
