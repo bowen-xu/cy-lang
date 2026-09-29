@@ -1146,3 +1146,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter/bridge context 边界批次后重采样 `basedpyright typeflow`：`5884 errors / 15735 warnings / 0 notes`，较 callable-effect 快照减少 17 errors、21 warnings。
 - compileall、Ruff、coding-standard strict（`876 modules / 0 findings`）、feature ownership/dependency（均 `0 findings`）通过；TypeFlow/Cy bridge/Cy HIR adapter 回归 `2335 passed / 383 subtests`。
 - 该快照仍不代表全仓静态类型或最终 ABI/LLJIT/native gate 完成；剩余库存集中在 adapter part02 及其他 TypeFlow fragment/engine/context。
+
+### 2026-09-30 PRE-002 Cy bridge HIR conversion typing
+
+- 为 `cy_bridge_part_02` 的 HIR 转换函数引入 `HirType` 返回契约、HIR 写入 Protocol 和字符串属性收窄；不改变 TypeFlow→HIR 类型映射、variant/container/callable 构造或 bootstrap 写入顺序。
+- 验证：part02 BasedPyright `0 errors / 0 warnings`、Ruff；完整 `tests/unit/test_typeflow_cy_bridge.py` `39 passed`。
+- 重采样 `basedpyright typeflow` 为 `5861 errors / 15731 warnings / 0 notes`；其余 engine/context 和其他 fragment 库存仍未完成。
