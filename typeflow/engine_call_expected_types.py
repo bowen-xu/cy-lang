@@ -65,30 +65,54 @@ class _CallExpectedTypesHost(Protocol):
     _substitute_method_for_receiver_type: Callable[..., FunctionDef]
     _method_expects_receiver: Callable[..., bool]
     _receiver_has_only_dict_types: Callable[..., bool]
-    _dict_update_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _dict_update_method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
     _is_dict_type_object_value: Callable[..., bool]
-    _dict_fromkeys_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _dict_fromkeys_method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
     _receiver_has_only_str_types: Callable[..., bool]
-    _single_iterable_source_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _single_iterable_source_method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
     _receiver_has_only_list_types: Callable[..., bool]
-    _iterable_source_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _iterable_source_method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
     _receiver_has_only_set_types: Callable[..., bool]
     _builtin_method_keyword_signature: Callable[..., tuple[tuple[str, ...], object] | None]
     _builtin_method_param_expected_annotations: Callable[..., dict[str, str | None]]
-    _call_layout_expected_annotations_from_param_map: Callable[..., tuple[tuple[str | None, ...], dict[str, str | None]] | None]
+    _call_layout_expected_annotations_from_param_map: Callable[
+        ..., tuple[tuple[str | None, ...], dict[str, str | None]] | None
+    ]
 
     _container_constructor_source_expected_annotation: Callable[..., str | None]
     _iterable_source_expected_annotation: Callable[..., str]
     _tuple_constructor_source_expected_annotation: Callable[..., str | None]
     _expected_tuple_storage_annotation: Callable[..., str | None]
     _join_expected_annotations: Callable[..., str | None]
-    _iterable_to_list_call_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None]
-    _call_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
-    _type_object_call_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
-    _type_object_constructor_expected_annotations_for_value: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
-    _constructor_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
-    _method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
-    _builtin_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None]
+    _iterable_to_list_call_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+    ]
+    _call_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _type_object_call_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _type_object_constructor_expected_annotations_for_value: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _constructor_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _builtin_method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+    ]
 
 
 class CallExpectedTypes:

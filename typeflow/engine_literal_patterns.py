@@ -53,7 +53,9 @@ class _LiteralPatternsHost(Protocol):
     _refine_literal_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_literal_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_literal_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _literal_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet | None, object, object]]
+    _literal_pattern_refined_type_sets: Callable[
+        ..., tuple[TypeSet, TypeSet | None, object, object]
+    ]
     _refine_tuple_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_tuple_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_tuple_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]

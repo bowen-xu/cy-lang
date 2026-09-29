@@ -45,17 +45,30 @@ class _LazyIteratorCallbacksHost(Protocol):
     _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
     _canonical_class_value_name: Callable[..., str]
     _class_type_arg_bindings: Callable[..., dict[str, str]]
-    _infer_call_parts_for_statement: Callable[..., tuple[list[AbstractValue], tuple[Expr, ...], tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
     _substitute_function_annotations: Callable[..., FunctionDef]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
     _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
-    _prepare_method_call_candidates: Callable[..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]]
+    _prepare_method_call_candidates: Callable[
+        ..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]
+    ]
     _function_may_raise_stop_iteration: Callable[..., bool]
     _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
     _specialize_function: Callable[..., FunctionDef]
 
     _apply_lazy_iterator_static_consumption_effect: Callable[..., TypeEnv]
-    _lazy_iterator_all_arg_group_batches: Callable[..., tuple[tuple[tuple[AbstractValue, ...], ...], ...]]
+    _lazy_iterator_all_arg_group_batches: Callable[
+        ..., tuple[tuple[tuple[AbstractValue, ...], ...], ...]
+    ]
     _apply_lazy_iterator_effect: Callable[..., TypeEnv]
     _lazy_iterator_source_may_stop: Callable[..., bool]
     _apply_lazy_iterator_source_effects: Callable[..., TypeEnv]
