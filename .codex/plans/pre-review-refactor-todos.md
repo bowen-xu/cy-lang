@@ -1140,3 +1140,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `cy_bridge_part_01/02/03.py` 直接依赖 context；part01 的 incremental-session patch seam 改为通过 `sys.modules` 中 facade 的显式 callback lookup，保留现有 `mock.patch("typeflow.cy_bridge.semantic_hir_typeflow_incremental_session")` 兼容性且不再静态导入 facade。
 - 验证：compileall、Ruff、bridge context/facade 无 import-cycle diagnostics；part01 BasedPyright `0 errors / 0 warnings`；bridge 精准回归 `37 passed`，既有 part02 object-typing 库存仍未误报为完成。
 - 仍未完成：part02 剩余 HIR object typing、TypeFlow engine/context、其他大型职责模块、composition-root owner 与 PRE-013 最终长测。
+
+### 2026-09-30 TypeFlow context-boundary static snapshot
+
+- adapter/bridge context 边界批次后重采样 `basedpyright typeflow`：`5884 errors / 15735 warnings / 0 notes`，较 callable-effect 快照减少 17 errors、21 warnings。
+- compileall、Ruff、coding-standard strict（`876 modules / 0 findings`）、feature ownership/dependency（均 `0 findings`）通过；TypeFlow/Cy bridge/Cy HIR adapter 回归 `2335 passed / 383 subtests`。
+- 该快照仍不代表全仓静态类型或最终 ABI/LLJIT/native gate 完成；剩余库存集中在 adapter part02 及其他 TypeFlow fragment/engine/context。
