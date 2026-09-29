@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import cast
+from typing import cast, final
 
 from typeflow.reporting import (
     SemanticHIRBatchFailure,
@@ -108,10 +108,8 @@ class CyTypeFlowReturnGateResult:
         for decision in self.enforcement_plan.decisions:
             if not decision.is_violation:
                 continue
-            details.append(
-                f"{decision.label}: {decision.enforcement_status} "
-                f"current={decision.current_type} typeflow={decision.typeflow_type}"
-            )
+            status = f"{decision.label}: {decision.enforcement_status}"
+            details.append(f"{status} current={decision.current_type} typeflow={decision.typeflow_type}")
             if len(details) >= 6:
                 break
         if details:
@@ -119,6 +117,7 @@ class CyTypeFlowReturnGateResult:
         return ": ".join(parts)
 
 
+@final
 class CyTypeFlowEnforcementError(CyTypeFlowBridgeError):
     """Report a blocking return-type enforcement result."""
 
