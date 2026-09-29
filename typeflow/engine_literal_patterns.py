@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["LiteralPatterns"]
 
 from typeflow.domain import (
@@ -23,11 +26,45 @@ from typeflow.model import (
 )
 
 
+class _LiteralPatternsHost(Protocol):
+    """声明 literal/tuple pattern refinement 所需的最小宿主协作面。"""
+
+    infer_expr: Callable[..., AbstractValue]
+    _deref_value: Callable[..., AbstractValue]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _index_refinement_receiver: Callable[
+        ..., tuple[Expr | None, AbstractValue | None]
+    ]
+    _bool_literal_equality_const: Callable[..., bool | None]
+    _is_singleton_literal_type_set: Callable[..., bool]
+    _refine_deref_access_env: Callable[..., TypeEnv]
+    _refine_field_access_env: Callable[..., TypeEnv]
+    _refine_static_index_access_env: Callable[..., TypeEnv]
+    _refine_binding: Callable[..., TypeEnv]
+    _literal_pattern_matching_type_set: Callable[..., TypeSet]
+    _literal_pattern_excludes_whole_type_on_false: Callable[..., bool]
+    _tuple_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+
+    _refine_equality_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_equality_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_equality_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_literal_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_literal_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_literal_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_literal_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _literal_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet | None, object, object]]
+    _refine_tuple_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_tuple_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_tuple_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_tuple_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+
+
 class LiteralPatterns:
     """处理 literal、tuple pattern 及其 access refinement。"""
 
     def _refine_equality_deref_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: Deref,
         literal_expr: Expr,
         env: TypeEnv,
@@ -79,7 +116,7 @@ class LiteralPatterns:
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_equality_field_access_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: FieldAccess,
         literal_expr: Expr,
         env: TypeEnv,
@@ -131,7 +168,7 @@ class LiteralPatterns:
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_equality_index_access_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: IndexAccess,
         literal_expr: Expr,
         env: TypeEnv,
@@ -189,7 +226,7 @@ class LiteralPatterns:
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_literal_pattern_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: LiteralPatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
@@ -219,7 +256,7 @@ class LiteralPatterns:
         return true_env, false_env
 
     def _refine_literal_pattern_deref_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: Deref,
         literal: AbstractValue,
         env: TypeEnv,
@@ -252,7 +289,7 @@ class LiteralPatterns:
         return true_env, false_env
 
     def _refine_literal_pattern_field_access_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: FieldAccess,
         literal: AbstractValue,
         env: TypeEnv,
@@ -285,7 +322,7 @@ class LiteralPatterns:
         return true_env, false_env
 
     def _refine_literal_pattern_index_access_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: IndexAccess,
         literal: AbstractValue,
         env: TypeEnv,
@@ -323,7 +360,7 @@ class LiteralPatterns:
         return true_env, false_env
 
     def _literal_pattern_refined_type_sets(
-        self,
+        self: _LiteralPatternsHost,
         subject: TypeSet,
         literal: AbstractValue,
     ) -> tuple[TypeSet, TypeSet | None, object, object]:
@@ -340,7 +377,7 @@ class LiteralPatterns:
         return matching, false_set, true_const, false_const
 
     def _refine_tuple_pattern_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: TuplePatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
@@ -367,7 +404,7 @@ class LiteralPatterns:
         return true_env, false_env
 
     def _refine_tuple_pattern_deref_condition(
-        self,
+        self: _LiteralPatternsHost,
         expr: Deref,
         elements: tuple[MatchPattern, ...],
         env: TypeEnv,
