@@ -700,3 +700,9 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 metadata、ownership roots、return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873
 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/
 session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary parameter-field-index effects 批次：将参数字段路径下 index 必写/可能写的
+result 提取与 join 抽为 `_join_summary_param_field_index_writes`，保留 `EffectContext.param_indices`、field path、
+return-field roots 与 current/next convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
+TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013
+最终全量门禁仍未完成。

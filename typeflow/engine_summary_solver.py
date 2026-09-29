@@ -151,26 +151,16 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     previous_param_index_writes,
                     previous_maybe_param_index_writes,
                 )
-                current_param_field_index_writes = (
-                    self._param_field_index_writes_from_result(
-                        effect_context.param_indices,
-                        result.effect_env,
-                    )
-                )
-                next_param_field_index_writes = self._join_field_index_writes(
-                    previous_param_field_index_writes,
+                (
                     current_param_field_index_writes,
-                )
-                current_maybe_param_field_index_writes = (
-                    self._param_field_index_writes_from_result(
-                        effect_context.param_indices,
-                        result.effect_env,
-                        include_maybe=True,
-                    )
-                )
-                next_maybe_param_field_index_writes = self._join_field_index_writes(
-                    previous_maybe_param_field_index_writes,
+                    next_param_field_index_writes,
                     current_maybe_param_field_index_writes,
+                    next_maybe_param_field_index_writes,
+                ) = self._join_summary_param_field_index_writes(
+                    effect_context,
+                    result.effect_env,
+                    previous_param_field_index_writes,
+                    previous_maybe_param_field_index_writes,
                 )
                 current_param_index_field_writes = (
                     self._param_index_field_writes_from_result(
@@ -589,6 +579,31 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             effect_context.param_indices, effect_env, include_maybe=True
         )
         next_maybe_writes = self._join_index_writes(
+            previous_maybe_writes, current_maybe_writes
+        )
+        return current_writes, next_writes, current_maybe_writes, next_maybe_writes
+
+    def _join_summary_param_field_index_writes(
+        self,
+        effect_context: EffectContext,
+        effect_env: TypeEnv,
+        previous_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        previous_maybe_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue],
+    ) -> tuple[
+        dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        dict[tuple[int, tuple[str, ...], object], AbstractValue],
+    ]:
+        """提取并合并参数 field-index 必写/可能写 facts。"""
+        current_writes = self._param_field_index_writes_from_result(
+            effect_context.param_indices, effect_env
+        )
+        next_writes = self._join_field_index_writes(previous_writes, current_writes)
+        current_maybe_writes = self._param_field_index_writes_from_result(
+            effect_context.param_indices, effect_env, include_maybe=True
+        )
+        next_maybe_writes = self._join_field_index_writes(
             previous_maybe_writes, current_maybe_writes
         )
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
