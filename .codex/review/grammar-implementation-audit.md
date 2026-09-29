@@ -906,3 +906,8 @@ placeholder 与递归状态语义。目标 BasedPyright `0 errors / 82 warnings`
 `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为
 `4092 errors / 13471 warnings`。其余 TypeFlow/tools 类型、composition-root 和 PRE-013 ABI/LLJIT/native
 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 expected expression host contract：期望类型表达式模块改用显式宿主协作契约，覆盖
+call/method、pattern、container literal、generic receiver 和 type-object 边界；保持 expected-type 传播与
+环境 join 行为。目标 BasedPyright `0 errors / 90 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为
+`4023 errors / 13366 warnings`，其余 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。

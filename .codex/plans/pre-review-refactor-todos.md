@@ -1520,3 +1520,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
 - TypeFlow 全目录静态快照由 `4163 errors / 13673 warnings` 降至 `4092 errors / 13471 warnings`；其余
   engine/context、`tools/`、三大 composition-root 完整迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-002 expected expression host contract
+
+- 为 `typeflow/engine_expected_expression.py` 建立期望类型表达式推导的显式宿主 Protocol，覆盖 lambda/local
+  function、call/method、pattern、container literal、generic class receiver 与 type-object 协作；不改变
+  表达式分派顺序、expected-type 传播、环境 join 或类型诊断语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 90 warnings`；全仓 coding-standard strict
+  `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
+- TypeFlow 全目录静态快照降至 `4023 errors / 13366 warnings`；其余 engine/context、`tools/`、composition-root
+  完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
