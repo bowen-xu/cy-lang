@@ -798,3 +798,5 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 随后重采样全目录 TypeFlow 静态门禁：`5901 errors / 15756 warnings / 0 notes`；相较上一快照减少 2 errors、1 warning，仍不宣称全仓静态类型或最终 ABI/LLJIT/native 验收完成。
 
 2026-09-30 完成 Cy HIR adapter context boundary：可选 Cy HIR 导入、覆盖词表和 primitive 转换迁入 `cy_hir_context.py`，adapter fragments 不再反向依赖 `cy_hir` facade，原 facade import-cycle diagnostics 已清零。目标 compileall/Ruff、facade/context BasedPyright（0 errors / 2 warnings）及 `170 passed` 精准回归通过；其余 fragment 类型库存和最终门禁仍未完成。
+
+随后完成 Cy TypeFlow bridge contract boundary：gate 常量、exception registry、errors/result models 和 failure formatting 迁入 `cy_bridge_context.py`；三个实现分片不再导入 facade，incremental-session patch seam 改为动态 callback lookup 以保留现有测试兼容性。compileall、Ruff、facade/context import-cycle 检查、part01 BasedPyright `0/0` 和 bridge 精准 `37 passed` 通过；part02 object typing 与最终静态/ABI 门禁仍未完成。

@@ -1133,3 +1133,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `cy_hir_adapter_part_01/02/03/07/08/09/10.py` 改为直接依赖 context，不再反向导入 `cy_hir` facade，消除 adapter facade import cycle；不改变 HIR 节点映射、覆盖结果或 TypeFlow 行为。
 - 验证：compileall、Ruff、facade/context BasedPyright `0 errors / 2 warnings`、adapter/TypeFlow 精准回归 `170 passed`；完整 adapter 目录仍有既有 fragment self/MRO 类型库存，未将其误报为全仓静态类型完成。
 - 仍未完成：`cy_bridge` 编号分片、CyHIR adapter 其余 fragment 类型库存、TypeFlow engine/context、三大 composition-root session owner 与 PRE-013 最终长测。
+
+### 2026-09-30 PRE-002/008 Cy TypeFlow bridge contract boundary
+
+- 新增 `typeflow/cy_bridge_context.py`，集中 gate 常量、可选 Cy exception registry、bridge errors、return/bootstrap result models 和 failure formatting；`cy_bridge.py` 仅保留公共 facade 与分片组合。
+- `cy_bridge_part_01/02/03.py` 直接依赖 context；part01 的 incremental-session patch seam 改为通过 `sys.modules` 中 facade 的显式 callback lookup，保留现有 `mock.patch("typeflow.cy_bridge.semantic_hir_typeflow_incremental_session")` 兼容性且不再静态导入 facade。
+- 验证：compileall、Ruff、bridge context/facade 无 import-cycle diagnostics；part01 BasedPyright `0 errors / 0 warnings`；bridge 精准回归 `37 passed`，既有 part02 object-typing 库存仍未误报为完成。
+- 仍未完成：part02 剩余 HIR object typing、TypeFlow engine/context、其他大型职责模块、composition-root owner 与 PRE-013 最终长测。
