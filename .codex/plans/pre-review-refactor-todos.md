@@ -889,3 +889,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 456 行 `_update_static_builtin_method_fact` 按已知 list、list prefix、set、dict 与 clear 五个真实事实更新职责拆分，根入口降至 29 行；未复制 env 或 container ownership 状态。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；静态 list/dict/set facts、prefix tail 与 fallback cleanup 行为保持不变。
+
+### 2026-09-29 PRE-010 TypeFlow named method dispatch batch
+
+- 将 `_infer_method_call_named` 的单 receiver 类型分派抽为 `_infer_named_method_for_type`；总入口只保留 builtin/type-object 预检、结果合并和统一错误处理。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；interface fallback、readonly mutation、generic specialization 和 summary materialization 行为保持不变。

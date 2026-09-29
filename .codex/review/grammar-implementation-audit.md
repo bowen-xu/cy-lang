@@ -585,3 +585,9 @@ TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714
 随后完成 PRE-010 list instruction dispatch 批次：将 `list_container_instruction_dispatch.py` 按八个 list opcode family 拆为独立 module-level emitter，facade 仅保留 membership、metadata projection 和 dispatch。compileall、Ruff、BasedPyright 0/0；list/container structure + integration `135 passed / 18 subtests`，callable-storage ABI `202 passed / 3 subtests`。concat/set-slice helper 仍偏长，其他 container destructor、PRE-004/009 与 PRE-013 仍未完成。
 
 随后完成 PRE-010 container destructor projection 批次：将 `container_cleanup_container_destructors.py` 的 type/recursive callable ABI projection 与 wrapper emission 分离，入口降至 49 行；保持 list/dict/set destructor ABI identity、cache key、cleanup emission 与 runtime free。compileall、Ruff、BasedPyright 0/0；cleanup structure `8 passed / 18 subtests`，container integration + callable-storage ABI `329 passed / 3 subtests`；内部 projection/wrapper、PRE-004/009 与 PRE-013 仍未完成。
+
+随后完成 PRE-010 TypeFlow named method dispatch 批次：将 `_infer_method_call_named` 的单 receiver 类型分派抽为
+`_infer_named_method_for_type`，总入口仅保留 builtin/type-object 预检、结果合并和统一错误处理。compileall、Ruff、
+TypeFlow `2335 passed / 383 subtests`；interface fallback、readonly mutation、generic specialization、summary
+materialization 与错误语义保持不变。TypeFlow summary/builtin 其余大方法、PRE-004 composition-root/session 解耦和
+PRE-013 最终全量门禁仍未完成。
