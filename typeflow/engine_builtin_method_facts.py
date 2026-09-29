@@ -4,10 +4,14 @@ from __future__ import annotations
 
 __all__ = ["BuiltinMethodFacts"]
 
+from collections.abc import Iterable, Sequence
+from typing import Protocol
+
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
+    TypeSet,
 )
 from typeflow.engine_helpers import (
     dynamic_dict_key_marker,
@@ -15,15 +19,117 @@ from typeflow.engine_helpers import (
     normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.model import MethodCall
+from typeflow.model import Expr, MethodCall
 from typeflow.types import TypeKind
+
+
+class _BuiltinMethodFactsHost(Protocol):
+    """builtin 静态事实更新所需的最小宿主协作契约。"""
+
+    def _update_static_list_entries_fact(
+        self, expr: MethodCall, receiver: AbstractValue, args: list[AbstractValue], env: TypeEnv
+    ) -> TypeEnv | None: ...
+
+    def _update_static_list_prefix_fact(
+        self, expr: MethodCall, receiver: AbstractValue, args: list[AbstractValue], env: TypeEnv
+    ) -> TypeEnv | None: ...
+
+    def _update_static_set_fact(
+        self, expr: MethodCall, receiver: AbstractValue, args: list[AbstractValue], env: TypeEnv
+    ) -> TypeEnv | None: ...
+
+    def _update_static_dict_fact(
+        self, expr: MethodCall, receiver: AbstractValue, args: list[AbstractValue], env: TypeEnv
+    ) -> TypeEnv | None: ...
+
+    def _update_static_clear_fact(
+        self, expr: MethodCall, receiver: AbstractValue, args: list[AbstractValue], env: TypeEnv
+    ) -> TypeEnv | None: ...
+
+    def _builtin_mutation_written_values(self, name: str, args: list[AbstractValue]) -> tuple[AbstractValue, ...]: ...
+
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_list_prefix_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_dict_entries(self, receiver: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_iterable_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_iterable_prefix_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_iterable_prefix_tail_child_facts(self, value: AbstractValue) -> tuple[frozenset[str], frozenset[str]] | None: ...
+
+    def _static_dict_constructor_entries(self, source: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_dict_prefix_update_entries(self, entries: tuple[tuple[object, AbstractValue], ...], source: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_dict_dynamic_key_cannot_match(self, entries: tuple[tuple[object, AbstractValue], ...], index: AbstractValue) -> bool: ...
+
+    def _static_dict_dynamic_remove_entries(self, entries: tuple[tuple[object, AbstractValue], ...], key_value: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _static_dict_dynamic_update_entry(self, entries: tuple[tuple[object, AbstractValue], ...], source: AbstractValue, *, require_disjoint: bool = True) -> tuple[object, AbstractValue] | None: ...
+
+    def _static_dict_popitem_updated_entries(self, entries: tuple[tuple[object, AbstractValue], ...]) -> tuple[tuple[object, AbstractValue], ...]: ...
+
+    def _apply_static_dict_update_entries(self, target_entries: tuple[tuple[object, AbstractValue], ...], update_entries: tuple[tuple[object, AbstractValue], ...]) -> tuple[tuple[object, AbstractValue], ...]: ...
+
+    def _static_list_remove_entries(self, entries: tuple[AbstractValue, ...], target: AbstractValue) -> tuple[AbstractValue, ...] | tuple[str, tuple[AbstractValue, ...]] | None: ...
+
+    def _static_list_sort_entries(self, entries: tuple[AbstractValue, ...], *, reverse: bool = False) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_list_sort_entries_by_key(self, entries: tuple[AbstractValue, ...], key: AbstractValue, env: TypeEnv, *, reverse: bool = False, call_site: str | None = None) -> tuple[AbstractValue, ...] | None: ...
+
+    def _list_sort_key_reverse_args(self, args: list[AbstractValue]) -> tuple[AbstractValue | None, AbstractValue | None]: ...
+
+    def _list_prefix_const(self, entries: Iterable[AbstractValue], *, tail_local_ref_targets: frozenset[str] = frozenset(), tail_contained_object_ids: frozenset[str] = frozenset(), tail_child_facts_known: bool = False) -> object: ...
+
+    def _list_prefix_const_preserving_tail(self, receiver: AbstractValue, entries: Iterable[AbstractValue]) -> object: ...
+
+    def _receiver_has_kind(self, receiver: AbstractValue, kind: TypeKind) -> bool: ...
+
+    def _single_container_element_storage(self, receiver: AbstractValue, kind: TypeKind) -> str | None: ...
+
+    def _coerce_value_for_static_container_storage(self, value: AbstractValue, storage_type: str | None) -> AbstractValue: ...
+
+    def _dynamic_entries_from_sized_iterable(self, source: AbstractValue, origin: str) -> tuple[AbstractValue, ...] | None: ...
+
+    def _dynamic_static_list_insert_entries(self, entries: tuple[AbstractValue, ...], item: AbstractValue) -> tuple[AbstractValue, ...]: ...
+
+    def _dynamic_list_prefix_insert_entries(self, prefix: tuple[AbstractValue, ...], item: AbstractValue) -> tuple[AbstractValue, ...]: ...
+
+    def _dynamic_static_list_pop_entries(self, entries: tuple[AbstractValue, ...]) -> tuple[AbstractValue, ...]: ...
+
+    def _dynamic_static_set_pop_entries(self, entries: tuple[AbstractValue, ...]) -> tuple[AbstractValue, ...]: ...
+
+    def _normalize_list_insert_index(self, index: int, length: int) -> int: ...
+
+    def _static_set_maybe_present_entry(self, value: AbstractValue) -> AbstractValue: ...
+
+    def _static_set_multi_entries(self, name: str, receiver: AbstractValue, args: Sequence[AbstractValue]) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_remove_entries(self, entries: tuple[AbstractValue, ...], item: AbstractValue) -> tuple[AbstractValue, ...]: ...
+
+    def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
+
+    def _iter_element_local_ref_targets(self, iterable: AbstractValue) -> frozenset[str]: ...
+
+    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]: ...
+
+    def _values_local_ref_targets(self, values: Iterable[AbstractValue], env: TypeEnv | None = None) -> frozenset[str]: ...
+
+    def _values_contained_object_ids(self, values: Iterable[AbstractValue], env: TypeEnv | None = None) -> frozenset[str]: ...
+
+    def _clear_static_container_facts(self, receiver_expr: Expr, receiver: AbstractValue, env: TypeEnv, extra_values: Iterable[AbstractValue] = ()) -> TypeEnv: ...
+
+    def _replace_static_container_facts(self, receiver_expr: Expr, receiver: AbstractValue, const_value: object, env: TypeEnv, extra_values: Iterable[AbstractValue] = ()) -> TypeEnv: ...
 
 
 class BuiltinMethodFacts:
     """更新 builtin method 的静态 container facts。"""
 
     def _update_static_builtin_method_fact(
-        self,
+        self: _BuiltinMethodFactsHost,
         expr: MethodCall,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -53,7 +159,7 @@ class BuiltinMethodFacts:
         )
 
     def _update_static_list_entries_fact(
-        self,
+        self: _BuiltinMethodFactsHost,
         expr: MethodCall,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -254,7 +360,7 @@ class BuiltinMethodFacts:
                 )
 
     def _update_static_list_prefix_fact(
-        self,
+        self: _BuiltinMethodFactsHost,
         expr: MethodCall,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -385,8 +491,11 @@ class BuiltinMethodFacts:
                         and len(updated) == 2
                         and updated[0] == "list_prefix"
                     ):
+                        updated_entries = tuple(
+                            item for item in updated if isinstance(item, AbstractValue)
+                        )
                         updated = self._list_prefix_const_preserving_tail(
-                            receiver, updated
+                            receiver, updated_entries
                         )
                     return self._replace_static_container_facts(
                         expr.receiver, receiver, updated, env
@@ -400,7 +509,7 @@ class BuiltinMethodFacts:
                 )
 
     def _update_static_set_fact(
-        self,
+        self: _BuiltinMethodFactsHost,
         expr: MethodCall,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -484,7 +593,7 @@ class BuiltinMethodFacts:
                     )
 
     def _update_static_dict_fact(
-        self,
+        self: _BuiltinMethodFactsHost,
         expr: MethodCall,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -548,12 +657,12 @@ class BuiltinMethodFacts:
                     expr.receiver, receiver, dict_entries, env
                 )
             if expr.method_name == "remove" and len(args) == 1:
-                updated = self._static_dict_dynamic_remove_entries(
+                removed_entries = self._static_dict_dynamic_remove_entries(
                     dict_entries, args[0]
                 )
-                if updated is not None:
+                if removed_entries is not None:
                     return self._replace_static_container_facts(
-                        expr.receiver, receiver, updated, env
+                        expr.receiver, receiver, removed_entries, env
                     )
             if expr.method_name == "pop" and len(args) in {1, 2}:
                 if not is_static_dict_key(args[0].const_value):
@@ -563,12 +672,12 @@ class BuiltinMethodFacts:
                         return self._replace_static_container_facts(
                             expr.receiver, receiver, dict_entries, env
                         )
-                    updated = self._static_dict_dynamic_remove_entries(
+                    removed_entries = self._static_dict_dynamic_remove_entries(
                         dict_entries, args[0]
                     )
-                    if updated is not None:
+                    if removed_entries is not None:
                         return self._replace_static_container_facts(
-                            expr.receiver, receiver, updated, env
+                            expr.receiver, receiver, removed_entries, env
                         )
                     return self._clear_static_container_facts(
                         expr.receiver, receiver, env
@@ -617,7 +726,7 @@ class BuiltinMethodFacts:
                 )
 
     def _update_static_clear_fact(
-        self,
+        self: _BuiltinMethodFactsHost,
         expr: MethodCall,
         receiver: AbstractValue,
         args: list[AbstractValue],
