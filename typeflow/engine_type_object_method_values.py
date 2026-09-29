@@ -4,17 +4,102 @@ from __future__ import annotations
 
 __all__ = ["TypeObjectMethodValues"]
 
+from typing import Protocol
+
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.model import Expr
 from typeflow.types import (
     TypeKey,
     TypeKind,
 )
+
+
+class _TypeObjectMethodValuesHost(Protocol):
+    """type-object method dispatch 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _type_object_value_members(
+        self, value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _is_interface_type(self, typ: TypeKey) -> bool: ...
+
+    def _interface_type_has_method(self, typ: TypeKey, method_name: str) -> bool: ...
+
+    def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
+
+    def _type_object_dispatch_classes_for_target(
+        self, target: TypeKey
+    ) -> tuple[ClassDef, ...]: ...
+
+    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
+
+    def _lookup_method_layers(
+        self, class_def: ClassDef, method_name: str
+    ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]: ...
+
+    def _substitute_method_for_receiver_type(
+        self, method: FunctionDef, receiver_type: TypeKey, class_def: ClassDef
+    ) -> FunctionDef: ...
+
+    def _method_expects_receiver(self, method: FunctionDef) -> bool: ...
+
+    def _complete_call_args(
+        self,
+        params: tuple[FunctionParam, ...],
+        positional: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+    ) -> list[AbstractValue] | None: ...
+
+    def _complete_call_exprs(
+        self,
+        params: tuple[FunctionParam, ...],
+        positional: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+    ) -> tuple[Expr, ...] | None: ...
+
+    def _function_call_narrowed_candidates(
+        self,
+        function: FunctionDef,
+        ordered: list[AbstractValue],
+        ordered_exprs: tuple[Expr | None, ...] | None,
+        env: TypeEnv | None,
+    ) -> tuple[list[AbstractValue], ...]: ...
+
+    def _specialize_function(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionDef: ...
+
+    def _record_generic_specialization(
+        self,
+        function: FunctionDef,
+        specialized: FunctionDef,
+        args: list[AbstractValue],
+        *,
+        owner_name: str | None = None,
+    ) -> None: ...
+
+    def _method_specialization_owner(
+        self, class_def: ClassDef, method: FunctionDef
+    ) -> str: ...
+
+    def _solve_static_method_summary(
+        self,
+        class_def: ClassDef,
+        method: FunctionDef,
+        args: list[AbstractValue],
+        *,
+        env: TypeEnv | None = None,
+        materialization_site: str | None = None,
+    ) -> AbstractValue: ...
 
 
 class TypeObjectMethodValues:
@@ -32,7 +117,7 @@ class TypeObjectMethodValues:
         return tuple(dict.fromkeys(members))
 
     def _infer_type_object_method_call(
-        self,
+        self: _TypeObjectMethodValuesHost,
         method_name: str,
         receiver_value: AbstractValue,
         args: list[AbstractValue],
@@ -110,7 +195,9 @@ class TypeObjectMethodValues:
             )
         return result
 
-    def _type_object_dispatch_classes_for_target(self, target: TypeKey) -> tuple[ClassDef, ...]:
+    def _type_object_dispatch_classes_for_target(
+        self: _TypeObjectMethodValuesHost, target: TypeKey
+    ) -> tuple[ClassDef, ...]:
         if self._is_interface_type(target):
             return self._dispatch_classes_for_type(target)
         class_def = self._lookup_class_by_name(str(target))
