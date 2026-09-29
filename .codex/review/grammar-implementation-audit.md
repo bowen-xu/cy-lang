@@ -865,3 +865,8 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
 TypeFlow `2129 passed / 383 subtests` 通过；剩余 warning 和其他 engine/context、composition-root、
 PRE-013 项继续登记为未完成。
+
+2026-09-30 完成 PRE-002 control-flow host contract：控制流模块使用显式 `_ControlFlowHost` 协作契约，
+`Edge` 参数改用 CFG 公共模型，保留原有 block/loop/StopIteration 处理顺序。目标 BasedPyright `0 errors`、
+Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
+通过；TypeFlow 全目录快照降至 `4715 errors / 14450 warnings`，不宣称全仓类型门禁完成。

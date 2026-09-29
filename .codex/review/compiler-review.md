@@ -603,3 +603,9 @@ IR backend provider 边界。
 静态容器事实、mutation、ownership 或诊断语义。目标 BasedPyright `0 errors`、Ruff/compileall 与
 coding-standard strict `876 modules / 0 findings` 通过；完整 TypeFlow `2129 passed / 383 subtests`。
 文件仍有 129 条 warning，主要是私有协作者访问和历史表达式告警，尚不代表全仓类型门禁完成。
+
+2026-09-30 完成 PRE-002 control-flow host contract：为 `engine_control_flow.py` 建立 `_ControlFlowHost`
+Protocol，并将 CFG `Edge` 收窄为公共模型类型；不改变 block transfer、loop widening 或 StopIteration
+效果。目标 BasedPyright `0 errors / 77 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 和 TypeFlow `2129 passed / 383 subtests` 通过；两个宿主批次后 TypeFlow
+静态快照为 `4715 errors / 14450 warnings`。

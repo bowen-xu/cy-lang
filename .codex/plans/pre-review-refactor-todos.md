@@ -112,6 +112,15 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - 仍未完成：其余 engine/context contract、完整 BasedPyright 0/0、composition-root session/collaborator
   迁移和 PRE-013 最终 ABI/LLJIT/native 门禁。
 
+### 2026-09-30 PRE-002 control-flow host contract
+
+- 为 `typeflow/engine_control_flow.py` 建立 `_ControlFlowHost` Protocol，并将 `Edge` 从开放式 `object`
+  收窄为 CFG 公共模型；只声明语句转移、迭代效果、StopIteration 和 widening 协作，不改变 CFG 求解顺序。
+- 验证：目标 BasedPyright `0 errors`（77 warnings）、Ruff、compileall、coding-standard strict
+  `876 modules / 0 findings`，完整 TypeFlow `2129 passed / 383 subtests`。
+- 两个宿主契约批次后的 `basedpyright typeflow` 快照为 `4715 errors / 14450 warnings / 0 notes`；
+  其余 engine/context、composition-root 和 PRE-013 仍未完成。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |
