@@ -2,22 +2,72 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["InterfaceValidation"]
 
-from typeflow.classes import ClassDef
+from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import AbstractValue
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
+    FunctionKey,
+    FunctionSummary,
 )
+
+
+class _InterfaceValidationHost(Protocol):
+    """声明 interface 校验所需的最小宿主协作面。"""
+
+    _qualified_class_name: Callable[..., str]
+    _resolve_annotation: Callable[..., str | None]
+    _substitute_soft_interface_annotation: Callable[..., str | None]
+    _class_name_matches: Callable[..., bool]
+    _annotation_assignable_to: Callable[..., bool]
+    _effect_subset: Callable[..., bool]
+    _canonical_class_value_name: Callable[..., str]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _substitute_annotation: Callable[..., str | None]
+    _interface_associated_types: Callable[..., dict[str, str | None]]
+    _interface_satisfies: Callable[..., bool]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _interface_mro: Callable[..., tuple[InterfaceDef, ...]]
+    _qualified_interface_name: Callable[..., str]
+    _class_defs: Callable[..., tuple[ClassDef, ...]]
+    _interface_constraint: Callable[..., tuple[str, dict[str, str]]]
+    _lookup_interface_by_name: Callable[..., object | None]
+    _validate_interface_constraint_keys: Callable[..., None]
+    _interface_methods: Callable[..., tuple[FunctionDef, ...]]
+    _lookup_method: Callable[..., FunctionDef | None]
+    _signature_accepts_all_required_arities: Callable[..., bool]
+    _class_associated_bindings_for_interface: Callable[..., dict[str, str]]
+    _lookup_soft_interface_class_by_name: Callable[..., ClassDef | None]
+    _is_heap_annotation: Callable[..., bool]
+    _prepare_method_call: Callable[
+        ...,
+        tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None,
+    ]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _method_key: Callable[..., FunctionKey]
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _split_constraint_items: Callable[..., tuple[str, ...]]
+    _class_type_param_bindings_for_surface: Callable[..., dict[str, str]]
+    _substitute_class_type_annotation: Callable[..., str | None]
+    _class_associated_binding_layers: Callable[..., tuple[tuple[ClassDef, dict[str, str]], ...]]
+    _substitute_associated_annotation: Callable[..., str | None]
+    _validate_interface_method_signature: Callable[..., None]
+    _validate_interface_method_effects: Callable[..., None]
+    _infer_method_effects: Callable[..., EffectSet]
+    _substitute_interface_method_annotation: Callable[..., str | None]
 
 
 class InterfaceValidation:
     """校验接口方法签名、effects 和 associated type 实现。"""
 
     def _soft_interface_method_signature_compatible(
-        self,
+        self: _InterfaceValidationHost,
         class_def: ClassDef,
         interface_class: ClassDef,
         interface_name: str,
@@ -77,7 +127,9 @@ class InterfaceValidation:
             )
         return self._effect_subset(implemented_effects, required_effects)
 
-    def _interface_constraint(self, interface_name: str) -> tuple[str, dict[str, str]]:
+    def _interface_constraint(
+        self: _InterfaceValidationHost, interface_name: str
+    ) -> tuple[str, dict[str, str]]:
         if "[" not in interface_name or not interface_name.endswith("]"):
             return interface_name, {}
         base, raw_bindings = interface_name.split("[", 1)
@@ -93,7 +145,7 @@ class InterfaceValidation:
             )
         return base.strip(), bindings
 
-    def _split_constraint_items(self, text: str) -> tuple[str, ...]:
+    def _split_constraint_items(self: _InterfaceValidationHost, text: str) -> tuple[str, ...]:
         parts: list[str] = []
         depth = 0
         start = 0
@@ -111,7 +163,7 @@ class InterfaceValidation:
         return tuple(parts)
 
     def _class_type_param_bindings_for_surface(
-        self,
+        self: _InterfaceValidationHost,
         class_def: ClassDef,
         class_name: str | None,
     ) -> dict[str, str]:
@@ -125,7 +177,7 @@ class InterfaceValidation:
         return {name: name for name in class_def.type_params}
 
     def _substitute_class_type_annotation(
-        self,
+        self: _InterfaceValidationHost,
         annotation: str | None,
         class_bindings: dict[str, str],
     ) -> str | None:
@@ -140,7 +192,7 @@ class InterfaceValidation:
         return self._resolve_annotation(substituted) or substituted
 
     def _class_associated_bindings_for_interface(
-        self,
+        self: _InterfaceValidationHost,
         class_def: ClassDef,
         interface_name: str,
         *,
@@ -179,12 +231,13 @@ class InterfaceValidation:
                         )
                         or annotation
                         for name, annotation in current.associated_types.items()
+                        if annotation is not None
                     }
                 )
         return bindings
 
     def _class_associated_binding_layers(
-        self,
+        self: _InterfaceValidationHost,
         class_def: ClassDef,
         *,
         class_name: str | None = None,
@@ -215,7 +268,7 @@ class InterfaceValidation:
         return tuple(layers)
 
     def _substitute_associated_annotation(
-        self,
+        self: _InterfaceValidationHost,
         annotation: str | None,
         interface_name: str,
         class_def: ClassDef,
@@ -244,7 +297,7 @@ class InterfaceValidation:
             result = result.replace(f"Self.{name}", value)
         return result
 
-    def _validate_interface_implementations(self) -> None:
+    def _validate_interface_implementations(self: _InterfaceValidationHost) -> None:
         for class_def in self._class_defs():
             for interface_name in class_def.implements:
                 base_name, _ = self._interface_constraint(interface_name)
@@ -295,7 +348,7 @@ class InterfaceValidation:
                     )
 
     def _validate_interface_method_signature(
-        self,
+        self: _InterfaceValidationHost,
         class_def: ClassDef,
         interface_name: str,
         requirement: FunctionDef,
@@ -374,7 +427,7 @@ class InterfaceValidation:
         )
 
     def _validate_interface_method_effects(
-        self,
+        self: _InterfaceValidationHost,
         class_def: ClassDef,
         interface_name: str,
         requirement: FunctionDef,
@@ -393,7 +446,10 @@ class InterfaceValidation:
             )
 
     def _infer_method_effects(
-        self, class_def: ClassDef, interface_name: str, method: FunctionDef
+        self: _InterfaceValidationHost,
+        class_def: ClassDef,
+        interface_name: str,
+        method: FunctionDef,
     ) -> EffectSet:
         receiver = AbstractValue.of_type(
             class_def.name,
@@ -437,7 +493,7 @@ class InterfaceValidation:
         return summary.effects if summary is not None else EffectSet.empty()
 
     def _substitute_interface_method_annotation(
-        self,
+        self: _InterfaceValidationHost,
         annotation: str | None,
         interface_name: str,
         class_def: ClassDef,

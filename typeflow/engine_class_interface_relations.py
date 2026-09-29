@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["ClassInterfaceRelations"]
 
 from typeflow.classes import (
@@ -13,10 +16,59 @@ from typeflow.functions import FunctionDef
 from typeflow.types import parse_type
 
 
+class _ClassInterfaceRelationsHost(Protocol):
+    """声明 class/interface 关系分析所需的最小宿主协作面。"""
+
+    _qualified_class_name: Callable[..., str]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _substitute_annotation: Callable[..., str | None]
+    _type_identity_key: Callable[..., str]
+    _canonical_class_value_name: Callable[..., str]
+    _closed_class_value_name: Callable[..., str]
+    _class_type_base_matches: Callable[..., bool]
+    _interface_defs: Callable[..., tuple[InterfaceDef, ...]]
+    _qualified_interface_name: Callable[..., str]
+    _interface_constraint: Callable[..., tuple[str, dict[str, str]]]
+    _lookup_interface_by_name: Callable[..., InterfaceDef | None]
+    _class_associated_bindings_for_interface: Callable[..., dict[str, str]]
+    _lookup_method: Callable[..., FunctionDef | None]
+    _signature_accepts_all_required_arities: Callable[..., bool]
+    _validate_interface_method_signature: Callable[..., None]
+    _resolve_annotation: Callable[..., str | None]
+    _soft_interface_method_signature_compatible: Callable[..., bool]
+
+    _class_mro: Callable[..., tuple[ClassDef, ...]]
+    _class_is_subclass: Callable[..., bool]
+    _class_type_surface_name: Callable[..., str]
+    _class_type_names_match: Callable[..., bool]
+    _class_type_name_has_explicit_args: Callable[..., bool]
+    _class_name_matches: Callable[..., bool]
+    _validate_interface_inheritance: Callable[[], None]
+    _interface_mro: Callable[..., tuple[InterfaceDef, ...]]
+    _interface_satisfies: Callable[..., bool]
+    _interface_associated_types: Callable[..., dict[str, str | None]]
+    _interface_methods: Callable[..., tuple[FunctionDef, ...]]
+    _lookup_soft_interface_class_by_name: Callable[..., ClassDef | None]
+    _is_soft_interface_class: Callable[..., bool]
+    _soft_interface_methods: Callable[..., tuple[FunctionDef, ...]]
+    _soft_interface_slot_methods: Callable[..., tuple[FunctionDef, ...]]
+    _soft_interface_associated_types: Callable[..., dict[str, str | None]]
+    _class_implements: Callable[..., bool]
+    _class_satisfies_interface: Callable[..., bool]
+    _class_satisfies_soft_interface: Callable[..., bool]
+    _class_associated_bindings_for_soft_interface: Callable[..., dict[str, str]]
+    _substitute_soft_interface_annotation: Callable[..., str | None]
+
+
 class ClassInterfaceRelations:
     """计算 class/interface MRO、继承和实现关系。"""
 
-    def _class_mro(self, class_def: ClassDef, stack: tuple[str, ...] = ()) -> tuple[ClassDef, ...]:
+    def _class_mro(
+        self: _ClassInterfaceRelationsHost,
+        class_def: ClassDef,
+        stack: tuple[str, ...] = (),
+    ) -> tuple[ClassDef, ...]:
         class_key = self._qualified_class_name(class_def)
         if class_key in stack:
             cycle = " -> ".join((*stack, class_key))
@@ -37,7 +89,7 @@ class ClassInterfaceRelations:
         return tuple(deduped)
 
     def _class_is_subclass(
-        self,
+        self: _ClassInterfaceRelationsHost,
         actual_name: str,
         expected_name: str,
         stack: tuple[str, ...] = (),
@@ -62,7 +114,9 @@ class ClassInterfaceRelations:
                 return True
         return False
 
-    def _class_type_names_match(self, actual_name: str, expected_name: str) -> bool:
+    def _class_type_names_match(
+        self: _ClassInterfaceRelationsHost, actual_name: str, expected_name: str
+    ) -> bool:
         actual_class = self._lookup_class_by_name(actual_name)
         expected_class = self._lookup_class_by_name(expected_name)
         if actual_class is not None and actual_class is expected_class:
@@ -82,30 +136,38 @@ class ClassInterfaceRelations:
         except ValueError:
             return actual_name == expected_name
 
-    def _class_type_surface_name(self, class_name: str, class_def: ClassDef) -> str:
+    def _class_type_surface_name(
+        self: _ClassInterfaceRelationsHost, class_name: str, class_def: ClassDef
+    ) -> str:
         canonical = self._canonical_class_value_name(class_name, class_def)
         bindings = self._class_type_arg_bindings(canonical, class_def)
         return self._closed_class_value_name(canonical, class_def, bindings)
 
-    def _class_type_name_has_explicit_args(self, class_name: str, class_def: ClassDef) -> bool:
+    def _class_type_name_has_explicit_args(
+        self: _ClassInterfaceRelationsHost, class_name: str, class_def: ClassDef
+    ) -> bool:
         canonical = self._canonical_class_value_name(class_name, class_def)
         return ("[" in canonical and canonical.endswith("]")) or (
             "__" in canonical
             and self._class_type_base_matches(canonical.split("__", 1)[0], class_def)
         )
 
-    def _class_name_matches(self, class_def: ClassDef, name: str) -> bool:
+    def _class_name_matches(
+        self: _ClassInterfaceRelationsHost, class_def: ClassDef, name: str
+    ) -> bool:
         if class_def.name == name or self._qualified_class_name(class_def) == name:
             return True
         target = self._lookup_class_by_name(name)
         return target is class_def
 
-    def _validate_interface_inheritance(self) -> None:
+    def _validate_interface_inheritance(self: _ClassInterfaceRelationsHost) -> None:
         for interface in self._interface_defs():
             self._interface_mro(self._qualified_interface_name(interface))
 
     def _interface_mro(
-        self, interface_name: str, stack: tuple[str, ...] = ()
+        self: _ClassInterfaceRelationsHost,
+        interface_name: str,
+        stack: tuple[str, ...] = (),
     ) -> tuple[InterfaceDef, ...]:
         base_name, _ = self._interface_constraint(interface_name)
         interface = self._lookup_interface_by_name(base_name)
@@ -141,7 +203,7 @@ class ClassInterfaceRelations:
         return tuple(deduped)
 
     def _interface_satisfies(
-        self,
+        self: _ClassInterfaceRelationsHost,
         actual_name: str,
         expected_name: str,
         *,
@@ -161,14 +223,18 @@ class ClassInterfaceRelations:
             for interface in self._interface_mro(self._qualified_interface_name(actual_interface))
         )
 
-    def _interface_associated_types(self, interface_name: str) -> dict[str, str | None]:
+    def _interface_associated_types(
+        self: _ClassInterfaceRelationsHost, interface_name: str
+    ) -> dict[str, str | None]:
         merged: dict[str, str | None] = {}
         for interface in reversed(self._interface_mro(interface_name)):
             if interface.associated_types:
                 merged.update(interface.associated_types)
         return merged
 
-    def _interface_methods(self, interface_name: str) -> tuple[FunctionDef, ...]:
+    def _interface_methods(
+        self: _ClassInterfaceRelationsHost, interface_name: str
+    ) -> tuple[FunctionDef, ...]:
         by_name: dict[str, FunctionDef] = {}
         order: list[str] = []
         for interface in reversed(self._interface_mro(interface_name)):
@@ -179,14 +245,16 @@ class ClassInterfaceRelations:
         return tuple(by_name[name] for name in order)
 
     def _lookup_soft_interface_class_by_name(
-        self, name: str, module: str | None = None
+        self: _ClassInterfaceRelationsHost, name: str, module: str | None = None
     ) -> ClassDef | None:
         class_def = self._lookup_class_by_name(name, module=module)
         if class_def is not None and self._is_soft_interface_class(class_def):
             return class_def
         return None
 
-    def _is_soft_interface_class(self, class_def: ClassDef) -> bool:
+    def _is_soft_interface_class(
+        self: _ClassInterfaceRelationsHost, class_def: ClassDef
+    ) -> bool:
         if any(
             method.external and not method.name.startswith("__") for method in class_def.methods
         ):
@@ -197,7 +265,9 @@ class ClassInterfaceRelations:
             return False
         return any(self._is_soft_interface_class(base) for base in self._class_mro(class_def)[1:])
 
-    def _soft_interface_methods(self, interface_class: ClassDef) -> tuple[FunctionDef, ...]:
+    def _soft_interface_methods(
+        self: _ClassInterfaceRelationsHost, interface_class: ClassDef
+    ) -> tuple[FunctionDef, ...]:
         by_name: dict[str, FunctionDef] = {}
         order: list[str] = []
         for current in reversed(self._class_mro(interface_class)):
@@ -209,7 +279,9 @@ class ClassInterfaceRelations:
                 by_name[method.name] = method
         return tuple(by_name[name] for name in order)
 
-    def _soft_interface_slot_methods(self, interface_class: ClassDef) -> tuple[FunctionDef, ...]:
+    def _soft_interface_slot_methods(
+        self: _ClassInterfaceRelationsHost, interface_class: ClassDef
+    ) -> tuple[FunctionDef, ...]:
         methods: list[FunctionDef] = []
         seen: set[tuple[str, tuple[str | None, ...], str | None]] = set()
         for current in reversed(self._class_mro(interface_class)):
@@ -227,7 +299,9 @@ class ClassInterfaceRelations:
                 methods.append(method)
         return tuple(methods)
 
-    def _soft_interface_associated_types(self, interface_class: ClassDef) -> dict[str, str | None]:
+    def _soft_interface_associated_types(
+        self: _ClassInterfaceRelationsHost, interface_class: ClassDef
+    ) -> dict[str, str | None]:
         merged: dict[str, str | None] = {}
         for current in reversed(self._class_mro(interface_class)):
             if current.associated_types:
@@ -235,7 +309,7 @@ class ClassInterfaceRelations:
         return merged
 
     def _class_implements(
-        self,
+        self: _ClassInterfaceRelationsHost,
         class_def: ClassDef,
         interface_name: str,
         *,
@@ -264,7 +338,7 @@ class ClassInterfaceRelations:
         )
 
     def _class_satisfies_interface(
-        self,
+        self: _ClassInterfaceRelationsHost,
         class_def: ClassDef,
         interface_name: str,
         *,
@@ -320,7 +394,7 @@ class ClassInterfaceRelations:
         return True
 
     def _class_satisfies_soft_interface(
-        self,
+        self: _ClassInterfaceRelationsHost,
         class_def: ClassDef,
         interface_class: ClassDef,
         interface_name: str,
@@ -353,7 +427,7 @@ class ClassInterfaceRelations:
         return True
 
     def _class_associated_bindings_for_soft_interface(
-        self,
+        self: _ClassInterfaceRelationsHost,
         class_def: ClassDef,
         associated_types: dict[str, str | None],
     ) -> dict[str, str]:
@@ -374,7 +448,7 @@ class ClassInterfaceRelations:
         return bindings
 
     def _substitute_soft_interface_annotation(
-        self,
+        self: _ClassInterfaceRelationsHost,
         annotation: str | None,
         interface_class: ClassDef,
         class_def: ClassDef,
