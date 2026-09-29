@@ -68,12 +68,12 @@ def _catch_loop_supports(
     return True
 
 
-def _register_catch_loop_targets(
+def _register_catch_collection_targets(
     host: ExceptionFinallyHost,
     statement: HirFor,
     context: TryCallableContext,
 ) -> None:
-    """从各类容器 loop 推进 callable storage 证明。"""
+    """从 list/dict-view/tuple/array loop 推进 callable 证明。"""
 
     context.clean_callable_names.update(
         host._clean_callable_targets_from_list_loop(
@@ -129,6 +129,15 @@ def _register_catch_loop_targets(
             statement, context.clean_callable_array_names
         )
     )
+
+
+def _register_catch_iterator_targets(
+    host: ExceptionFinallyHost,
+    statement: HirFor,
+    context: TryCallableContext,
+) -> None:
+    """从 iterator loop 推进 callable 证明。"""
+
     context.clean_callable_names.update(
         host._clean_callable_targets_from_list_iterator_loop(
             statement, context.clean_callable_list_iterator_names
@@ -191,6 +200,17 @@ def _register_catch_loop_targets(
             context.clean_callable_dict_view_iterator_names,
         )
     )
+
+
+def _register_catch_loop_targets(
+    host: ExceptionFinallyHost,
+    statement: HirFor,
+    context: TryCallableContext,
+) -> None:
+    """从各类容器 loop 推进 callable storage 证明。"""
+
+    _register_catch_collection_targets(host, statement, context)
+    _register_catch_iterator_targets(host, statement, context)
 
 
 def _catch_branch_body_supports(

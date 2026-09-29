@@ -844,3 +844,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path` 的 callable context 构造和 loop 分支证明提取为独立职责；主函数降至 94 行，保留 if/match 分支合并和普通 statement 检查顺序。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；MIR EH + exception integration `425 passed / 35 subtests`。
+
+### 2026-09-29 PRE-010 catch loop target registration batch
+
+- 将 `_register_catch_loop_targets` 按 collection loop 与 iterator loop 拆为两个无状态 helper；保留所有 callable/list/dict/tuple/array 证明更新顺序和同一 `TryCallableContext` owner。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；MIR EH + exception integration `425 passed / 35 subtests`。
