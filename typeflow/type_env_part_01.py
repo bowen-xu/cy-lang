@@ -137,7 +137,9 @@ class TypeEnvPart01:
             param_index_field_write_facts=self.param_index_field_write_facts,
             maybe_param_index_field_write_facts=self.maybe_param_index_field_write_facts,
             param_field_index_field_write_facts=self.param_field_index_field_write_facts,
-            maybe_param_field_index_field_write_facts=self.maybe_param_field_index_field_write_facts,
+            maybe_param_field_index_field_write_facts=(
+                self.maybe_param_field_index_field_write_facts
+            ),
             global_declarations=self.global_declarations | {name},
             nonlocal_declarations=self.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids,
@@ -183,7 +185,9 @@ class TypeEnvPart01:
             param_index_field_write_facts=self.param_index_field_write_facts,
             maybe_param_index_field_write_facts=self.maybe_param_index_field_write_facts,
             param_field_index_field_write_facts=self.param_field_index_field_write_facts,
-            maybe_param_field_index_field_write_facts=self.maybe_param_field_index_field_write_facts,
+            maybe_param_field_index_field_write_facts=(
+                self.maybe_param_field_index_field_write_facts
+            ),
             global_declarations=self.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | {name},
             deleted_object_ids=self.deleted_object_ids,

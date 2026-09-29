@@ -816,3 +816,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 修复 TypeFlow report CLI 对明确的 `ModuleLoadError` 漏接，继续保持非 strict 模式将文件加载失败归档为 JSON、strict 模式原样抛出。
 - 验证：compileall、Ruff；TypeFlow 组合回归 `2335 passed / 383 subtests`。全量手写 coding-standard 快照为 `873 modules / 311 findings`，其中 49 个长行类别和 3 个 `typing.Any` 导入仍保留。
 - BasedPyright 对整个 `typeflow/` 仍暴露既有 mixin/facade 类型库存，未将该既有库存误报为本批次完成；PRE-004 composition-root/session 解耦、PRE-009 大模块拆分、PRE-010 其余长函数和 PRE-013 最终全量门禁继续列为未完成。
+
+### 2026-09-29 TypeFlow line-contract batch
+
+- 对 `typeflow/` 剩余超长诊断、metadata、adapter 参数和 summary 拼接进行职责内分行；保留原错误文案、materialization site、字段顺序和 TypeFlow 推断结果。
+- 验证：compileall、Ruff；TypeFlow 组合回归 `2335 passed / 383 subtests`。全量手写 coding-standard 快照由 311 降至 `873 modules / 245 findings`，TypeFlow 长行已清零，剩余库存集中在 tools gate/workspace 长行和 3 个 `typing.Any` 导入。

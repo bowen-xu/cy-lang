@@ -559,3 +559,5 @@ TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714
 随后将 catch-body fast-path 总控拆为 statement contract、loop callable metadata、if/match 分支合并和普通 statement 推进，使用 `TryCallableContext` 保持各路径证明隔离。Ruff、compileall、BasedPyright 0/0，MIR EH 与 exception integration 仍为 425 passed / 35 subtests。
 
 随后按提速策略处理此前暂缓的 `tools/`、`typeflow/` 简单规范项：批量对 gate schema/steps、TypeFlow engine/bridge 及审计辅助模块做等价 100 列分行和局部状态别名收束，并修复 report CLI 对 `ModuleLoadError` 的显式加载失败归档。compileall、Ruff 和 TypeFlow 组合回归 `2335 passed / 383 subtests` 通过；全量手写规范快照为 `873 modules / 311 findings`，仍有 49 个长行类别和 3 个 `typing.Any` 导入。此处只记录增量收口，不把 tools/typeflow 简单格式化误报为 composition-root 解耦、特殊 ABI 或全量门禁完成。
+
+随后完成 TypeFlow line-contract 批次：对剩余诊断、metadata、adapter 参数和 summary 拼接进行职责内分行，保留原错误文案、字段顺序、materialization site 与推断结果。compileall、Ruff 和 TypeFlow `2335 passed / 383 subtests` 通过；全量手写规范快照由 311 降至 `873 modules / 245 findings`，TypeFlow 长行已清零，剩余集中在 tools gate/workspace 长行和 3 个 `typing.Any` 导入。

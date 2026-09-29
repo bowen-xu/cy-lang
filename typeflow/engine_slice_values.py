@@ -98,7 +98,10 @@ class SliceValues:
                         [narrowed_receiver, *narrowed_tail],
                         (receiver_expr, index_expr, value_expr),
                         current,
-                        materialization_site=f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}",
+                        materialization_site=(
+                            f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:"
+                            f"{id(value_expr)}"
+                        ),
                     )
                 if matched_setitem:
                     continue
@@ -122,7 +125,9 @@ class SliceValues:
                         [narrowed_receiver, *narrowed_tail],
                         (receiver_expr, index_expr),
                         current,
-                        materialization_site=f"getitem:setitem:stop:{id(receiver_expr)}:{id(index_expr)}",
+                        materialization_site=(
+                            f"getitem:setitem:stop:{id(receiver_expr)}:{id(index_expr)}"
+                        ),
                     )
         return current
 

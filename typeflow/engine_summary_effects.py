@@ -31,7 +31,8 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         materialization_site: str | None = None,
     ) -> TypeEnv:
         delete_lookup_env = env
-        # Step 1：先物化直接绑定与字段写入，后续阶段只处理容器及删除 effect。
+        # 第一步：先物化直接绑定与字段写入。
+        # 后续阶段只处理容器及删除 effect。
         current = self._apply_summary_binding_effects(
             summary, arg_exprs, args, env, materialization_site=materialization_site
         )
@@ -55,7 +56,10 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
 
         deleted_param_index_write_slots = {
             (index, index_value) for index, index_value in summary.param_index_deletes
-        } | {(index, index_value) for index, index_value, _ in summary.param_index_field_deletes}
+        } | {
+            (index, index_value)
+            for index, index_value, _ in summary.param_index_field_deletes
+        }
 
         for (index, field_name), value in summary.param_field_writes.items():
             if index >= len(args):
@@ -81,7 +85,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 env=current,
                 materialization_site=materialization_site,
             )
-            current = current.with_maybe_value_field(args[index], field_name, materialized)
+            current = current.with_maybe_value_field(
+                args[index], field_name, materialized
+            )
 
         deleted_param_field_index_write_slots = {
             (index, field_path, index_value)
@@ -103,9 +109,13 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 index_value,
             ) in deleted_param_field_index_write_slots:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            container = self._lookup_value_field_path(receiver, field_path, delete_lookup_env)
+            container = self._lookup_value_field_path(
+                receiver, field_path, delete_lookup_env
+            )
             if container is None:
                 continue
             container_expr = self._field_path_expr(receiver_expr, field_path)
@@ -137,9 +147,13 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         ), value in summary.maybe_param_field_index_writes.items():
             if index >= len(args) or not field_path:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            container = self._lookup_value_field_path(receiver, field_path, delete_lookup_env)
+            container = self._lookup_value_field_path(
+                receiver, field_path, delete_lookup_env
+            )
             if container is None:
                 continue
             container_expr = self._field_path_expr(receiver_expr, field_path)
@@ -176,9 +190,13 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 continue
             if (index, index_value) in deleted_param_index_write_slots:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            current = self._restore_static_container_fact(receiver_expr, receiver, current)
+            current = self._restore_static_container_fact(
+                receiver_expr, receiver, current
+            )
             materialized = self._materialize_summary_return(
                 value,
                 summary.key,
@@ -199,7 +217,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             owner = self._existing_static_index_fact(receiver, index_fact)
             if owner is None:
                 continue
-            current = self._assign_value_field_path(owner, field_path, materialized, current)
+            current = self._assign_value_field_path(
+                owner, field_path, materialized, current
+            )
 
         for (
             index,
@@ -208,9 +228,13 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         ), value in summary.maybe_param_index_field_writes.items():
             if index >= len(args) or not field_path:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            current = self._restore_static_container_fact(receiver_expr, receiver, current)
+            current = self._restore_static_container_fact(
+                receiver_expr, receiver, current
+            )
             materialized = self._materialize_summary_return(
                 value,
                 summary.key,
@@ -231,7 +255,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             owner = self._existing_static_index_fact(receiver, index_fact)
             if owner is None:
                 continue
-            existing = self._lookup_value_field_path(owner, field_path, delete_lookup_env)
+            existing = self._lookup_value_field_path(
+                owner, field_path, delete_lookup_env
+            )
             if existing is None:
                 continue
             current = self._assign_value_field_path(
@@ -257,13 +283,19 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 index_value,
             ) in deleted_param_field_index_write_slots:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            container = self._lookup_value_field_path(receiver, container_path, delete_lookup_env)
+            container = self._lookup_value_field_path(
+                receiver, container_path, delete_lookup_env
+            )
             if container is None:
                 continue
             container_expr = self._field_path_expr(receiver_expr, container_path)
-            current = self._restore_static_container_fact(container_expr, container, current)
+            current = self._restore_static_container_fact(
+                container_expr, container, current
+            )
             materialized = self._materialize_summary_return(
                 value,
                 summary.key,
@@ -284,7 +316,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             owner = self._existing_static_index_fact(container, index_fact)
             if owner is None:
                 continue
-            current = self._assign_value_field_path(owner, field_path, materialized, current)
+            current = self._assign_value_field_path(
+                owner, field_path, materialized, current
+            )
 
         for (
             index,
@@ -294,13 +328,19 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         ), value in summary.maybe_param_field_index_field_writes.items():
             if index >= len(args) or not container_path or not field_path:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            container = self._lookup_value_field_path(receiver, container_path, delete_lookup_env)
+            container = self._lookup_value_field_path(
+                receiver, container_path, delete_lookup_env
+            )
             if container is None:
                 continue
             container_expr = self._field_path_expr(receiver_expr, container_path)
-            current = self._restore_static_container_fact(container_expr, container, current)
+            current = self._restore_static_container_fact(
+                container_expr, container, current
+            )
             materialized = self._materialize_summary_return(
                 value,
                 summary.key,
@@ -321,7 +361,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             owner = self._existing_static_index_fact(container, index_fact)
             if owner is None:
                 continue
-            existing = self._lookup_value_field_path(owner, field_path, delete_lookup_env)
+            existing = self._lookup_value_field_path(
+                owner, field_path, delete_lookup_env
+            )
             if existing is None:
                 continue
             current = self._assign_value_field_path(
@@ -336,7 +378,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 continue
             if (index, index_value) in deleted_param_index_write_slots:
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
             materialized = self._materialize_summary_return(
                 value,
@@ -362,7 +406,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         for (index, index_value), value in summary.maybe_param_index_writes.items():
             if index >= len(args):
                 continue
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            )
             receiver = self.infer_expr(receiver_expr, delete_lookup_env)
             materialized = self._materialize_summary_return(
                 value,
@@ -421,7 +467,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 AbstractValue.bottom(),
                 object_ids=args[index].contained_object_ids,
             )
-            current = current.with_maybe_value_field(contained, field_name, materialized)
+            current = current.with_maybe_value_field(
+                contained, field_name, materialized
+            )
 
         for (object_id, field_name), value in summary.return_field_writes.items():
             materialized_object = self._materialize_summary_return(
@@ -438,7 +486,9 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 env=current,
                 materialization_site=materialization_site,
             )
-            current = current.with_value_field(materialized_object, field_name, materialized_value)
+            current = current.with_value_field(
+                materialized_object, field_name, materialized_value
+            )
 
         for (object_id, field_name), value in summary.maybe_return_field_writes.items():
             materialized_object = self._materialize_summary_return(

@@ -59,23 +59,33 @@ class CyHIRAdapterPart02:
             declared_return_param_contained=self._adapt_return_param_contained(node),
             declared_return_param_field=self._adapt_return_param_field(node),
             declared_return_param_field_path=self._adapt_return_param_field_path(node),
-            declared_return_param_field_index=self._adapt_return_param_field_index(node),
+            declared_return_param_field_index=self._adapt_return_param_field_index(
+                node
+            ),
             declared_return_param_field_index_param=self._adapt_return_param_field_index_param(
                 node
             ),
-            declared_return_param_field_index_param_field=self._adapt_return_param_field_index_param_field(
-                node
+            declared_return_param_field_index_param_field=(
+                self._adapt_return_param_field_index_param_field(
+                    node
+                )
             ),
             declared_return_param_field_index_field=self._adapt_return_param_field_index_field(
                 node
             ),
-            declared_return_param_contained_field=self._adapt_return_param_contained_field(node),
+            declared_return_param_contained_field=self._adapt_return_param_contained_field(
+                node
+            ),
             declared_return_param_index=self._adapt_return_param_index(node),
-            declared_return_param_index_param=self._adapt_return_param_index_param(node),
+            declared_return_param_index_param=self._adapt_return_param_index_param(
+                node
+            ),
             declared_return_param_index_param_field=self._adapt_return_param_index_param_field(
                 node
             ),
-            declared_return_param_index_field=self._adapt_return_param_index_field(node),
+            declared_return_param_index_field=self._adapt_return_param_index_field(
+                node
+            ),
             declared_return_deref_param=self._adapt_return_deref_param(node),
             declared_param_field_writes=self._adapt_param_field_writes(
                 node, "_typeflow_param_field_writes", "param_field_writes"
@@ -120,10 +130,12 @@ class CyHIRAdapterPart02:
                 "_typeflow_param_field_index_field_writes",
                 "param_field_index_field_writes",
             ),
-            declared_maybe_param_field_index_field_writes=self._adapt_param_field_index_field_writes(
-                node,
-                "_typeflow_maybe_param_field_index_field_writes",
-                "maybe_param_field_index_field_writes",
+            declared_maybe_param_field_index_field_writes=(
+                self._adapt_param_field_index_field_writes(
+                    node,
+                    "_typeflow_maybe_param_field_index_field_writes",
+                    "maybe_param_field_index_field_writes",
+                )
             ),
             declared_param_contained_field_writes=self._adapt_param_field_writes(
                 node,
@@ -137,23 +149,33 @@ class CyHIRAdapterPart02:
             ),
             declared_param_field_deletes=self._adapt_param_field_deletes(node),
             declared_param_index_deletes=self._adapt_param_index_deletes(node),
-            declared_param_field_index_deletes=self._adapt_param_field_index_deletes(node),
-            declared_param_index_field_deletes=self._adapt_param_index_field_deletes(node),
+            declared_param_field_index_deletes=self._adapt_param_field_index_deletes(
+                node
+            ),
+            declared_param_index_field_deletes=self._adapt_param_index_field_deletes(
+                node
+            ),
             declared_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(
                 node
             ),
             declared_maybe_param_deletes=self._adapt_param_deletes(node),
-            declared_maybe_param_field_deletes=self._adapt_param_field_deletes(node, maybe=True),
-            declared_maybe_param_index_deletes=self._adapt_param_index_deletes(node, maybe=True),
+            declared_maybe_param_field_deletes=self._adapt_param_field_deletes(
+                node, maybe=True
+            ),
+            declared_maybe_param_index_deletes=self._adapt_param_index_deletes(
+                node, maybe=True
+            ),
             declared_maybe_param_field_index_deletes=self._adapt_param_field_index_deletes(
                 node, maybe=True
             ),
             declared_maybe_param_index_field_deletes=self._adapt_param_index_field_deletes(
                 node, maybe=True
             ),
-            declared_maybe_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(
-                node,
-                maybe=True,
+            declared_maybe_param_field_index_field_deletes=(
+                self._adapt_param_field_index_field_deletes(
+                    node,
+                    maybe=True,
+                )
             ),
             declared_return_field_writes=self._adapt_return_field_writes(
                 node,
@@ -224,7 +246,9 @@ class CyHIRAdapterPart02:
         fields.extend(self._constructor_field_defs(node, known_fields))
         bases = tuple(
             self.adapt_type(base)
-            for base in (node.base_types or ([node.base_type] if node.base_type else []))
+            for base in (
+                node.base_types or ([node.base_type] if node.base_type else [])
+            )
         )
         implements = tuple(self.adapt_type(base) for base in node.protocol_impls)
         return ClassDef(
@@ -250,7 +274,9 @@ class CyHIRAdapterPart02:
             module=module,
         )
 
-    def _constructor_field_defs(self, node: object, known_fields: set[str]) -> tuple[FieldDef, ...]:
+    def _constructor_field_defs(
+        self, node: object, known_fields: set[str]
+    ) -> tuple[FieldDef, ...]:
         fields: list[FieldDef] = []
         for member in node.members:
             if not isinstance(member, cy.HirFunction) or member.name != "__init__":
@@ -261,7 +287,9 @@ class CyHIRAdapterPart02:
                 if param.type_annotation is not None
             }
             for stmt in member.body:
-                field = self._constructor_field_def_from_stmt(stmt, param_types, known_fields)
+                field = self._constructor_field_def_from_stmt(
+                    stmt, param_types, known_fields
+                )
                 if field is None:
                     continue
                 fields.append(field)

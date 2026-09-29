@@ -152,7 +152,10 @@ class SequenceAssignment:
                         [narrowed_receiver, *narrowed_tail],
                         (receiver_expr, index_expr, value_expr),
                         current,
-                        materialization_site=f"setitem:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}",
+                        materialization_site=(
+                            f"setitem:{id(receiver_expr)}:{id(index_expr)}:"
+                            f"{id(value_expr)}"
+                        ),
                     )
                 if matched_setitem:
                     continue
@@ -176,7 +179,9 @@ class SequenceAssignment:
                         call_args,
                         call_exprs,
                         current,
-                        materialization_site=f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}",
+                        materialization_site=(
+                            f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
+                        ),
                     )
                     current = self._assign_sequence_getitem_ref_return(
                         class_def,
@@ -185,7 +190,9 @@ class SequenceAssignment:
                         call_exprs,
                         value,
                         current,
-                        materialization_site=f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}",
+                        materialization_site=(
+                            f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
+                        ),
                     )
         return current
 

@@ -34,7 +34,7 @@ class SymbolResolution:
         function: FunctionDef,
         env: TypeEnv | None,
     ) -> TypeEnv | None:
-        """为模块初始化期间的同模块调用提供已执行到当前位置的全局环境。"""
+        """为模块初始化期间的同模块调用提供当前全局环境。"""
 
         if (
             env is not None
@@ -45,7 +45,11 @@ class SymbolResolution:
         return None
 
     def _function_base_env(self, function: FunctionDef) -> TypeEnv:
-        env = TypeEnv() if function.module is None else self._initialize_module(function.module)
+        env = (
+            TypeEnv()
+            if function.module is None
+            else self._initialize_module(function.module)
+        )
         for name, annotation in sorted(function.generic_bindings.items()):
             env = env.assign(
                 name,
@@ -61,7 +65,9 @@ class SymbolResolution:
         return env
 
     def _function_lookup_name(self, function: FunctionDef) -> str:
-        return f"{function.module}.{function.name}" if function.module else function.name
+        return (
+            f"{function.module}.{function.name}" if function.module else function.name
+        )
 
     def _resolve_function_lookup(self, name: str) -> str | None:
         name = self._resolve_import_alias_name(name)
@@ -101,8 +107,12 @@ class SymbolResolution:
                 self._function_value_annotation(function, param.annotation)
                 for param in function.params
             )
-            return_type = self._function_value_annotation(function, function.return_annotation)
-            members.append(parse_type(f"callable[[{', '.join(param_types)}], {return_type}]"))
+            return_type = self._function_value_annotation(
+                function, function.return_annotation
+            )
+            members.append(
+                parse_type(f"callable[[{', '.join(param_types)}], {return_type}]")
+            )
             callable_id = self._static_function_callable_id(lookup_name, index)
             self._lambda_defs[callable_id] = (
                 function,
@@ -123,7 +133,9 @@ class SymbolResolution:
     def _static_function_callable_id(self, lookup_name: str, index: int) -> str:
         return f"function:{lookup_name}:{index}"
 
-    def _function_value_annotation(self, function: FunctionDef, annotation: str | None) -> str:
+    def _function_value_annotation(
+        self, function: FunctionDef, annotation: str | None
+    ) -> str:
         if annotation is None:
             return "unknown"
         previous_module = self.current_module
@@ -159,7 +171,9 @@ class SymbolResolution:
         if typ.args:
             return TypeKey(
                 typ.kind,
-                name=self._resolve_import_alias_name(typ.name) if typ.name is not None else None,
+                name=self._resolve_import_alias_name(typ.name)
+                if typ.name is not None
+                else None,
                 args=tuple(self._resolve_import_alias_type(arg) for arg in typ.args),
                 module=self._resolve_import_alias_name(typ.module)
                 if typ.module is not None
@@ -191,7 +205,9 @@ class SymbolResolution:
             return None
         unique = tuple(dict.fromkeys(matches))
         if len(unique) > 1:
-            raise TypeFlowError(f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}")
+            raise TypeFlowError(
+                f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}"
+            )
         return unique[0]
 
     def _module_exports_symbol(self, module_name: str, name: str) -> bool:
@@ -244,7 +260,9 @@ class SymbolResolution:
             if module_name == self.current_module:
                 continue
             current = self.modules.get(self.current_module)
-            if current is not None and module_name in self._module_dependencies(current):
+            if current is not None and module_name in self._module_dependencies(
+                current
+            ):
                 continue
             raise TypeFlowError(
                 f"module '{self.current_module}' cannot use type alias '{key}' without import"
@@ -290,20 +308,28 @@ class SymbolResolution:
         return self.type_resolver.members(resolved, module=self.current_module)
 
     def _resolve_annotation_storage(self, annotation: str) -> str:
-        resolved = self.type_resolver.storage_type(annotation, module=self.current_module)
+        resolved = self.type_resolver.storage_type(
+            annotation, module=self.current_module
+        )
         normalized = self._normalize_import_alias_annotation(resolved)
         if normalized != resolved:
-            normalized = self.type_resolver.storage_type(normalized, module=self.current_module)
+            normalized = self.type_resolver.storage_type(
+                normalized, module=self.current_module
+            )
             normalized = self._normalize_import_alias_annotation(normalized)
         return str(self._close_class_defaults_in_type_key(parse_type(normalized)))
 
     def _close_class_defaults_in_type_key(self, typ: TypeKey) -> TypeKey:
-        closed_args = tuple(self._close_class_defaults_in_type_key(arg) for arg in typ.args)
+        closed_args = tuple(
+            self._close_class_defaults_in_type_key(arg) for arg in typ.args
+        )
         if typ.kind != TypeKind.CLASS or not typ.name:
             if closed_args == typ.args:
                 return typ
             return TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
-        class_name = str(TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module))
+        class_name = str(
+            TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
+        )
         class_def = self._lookup_class_by_name(class_name)
         if class_def is None or not class_def.type_params:
             if closed_args == typ.args:
@@ -311,10 +337,14 @@ class SymbolResolution:
             return TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
         canonical_name = self._canonical_class_value_name(class_name, class_def)
         bindings = self._class_type_arg_bindings(canonical_name, class_def)
-        return parse_type(self._closed_class_value_name(canonical_name, class_def, bindings))
+        return parse_type(
+            self._closed_class_value_name(canonical_name, class_def, bindings)
+        )
 
     def _validate_vref_annotation(self, annotation: str) -> None:
-        for member in self.type_resolver.members(annotation, module=self.current_module):
+        for member in self.type_resolver.members(
+            annotation, module=self.current_module
+        ):
             self._validate_vref_member(member)
 
     def _validate_vref_member(self, member: TypeKey) -> None:
@@ -333,7 +363,9 @@ class SymbolResolution:
                 self._lookup_class_by_name(name) is None
                 and self._lookup_interface_by_name(interface_name) is None
             ):
-                raise TypeFlowError(f"vref target '{inner}' must be a class or interface surface")
+                raise TypeFlowError(
+                    f"vref target '{inner}' must be a class or interface surface"
+                )
             if self._lookup_interface_by_name(interface_name) is not None:
                 self._validate_interface_constraint_keys(name)
                 missing = [
@@ -352,7 +384,9 @@ class SymbolResolution:
     def _check_type_annotation_visible(self, annotation: str) -> None:
         if self.current_module is None:
             return
-        for member in self.type_resolver.members(annotation, module=self.current_module):
+        for member in self.type_resolver.members(
+            annotation, module=self.current_module
+        ):
             self._check_type_visible(member)
 
     def _check_type_visible(self, typ: TypeKey) -> None:

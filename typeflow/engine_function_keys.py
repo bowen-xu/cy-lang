@@ -91,7 +91,9 @@ class FunctionKeyAnalysis:
     def _register_function(self, name: str, function: FunctionDef) -> None:
         self.functions.setdefault(name, []).append(function)
 
-    def _function_key(self, function: FunctionDef, args: list[AbstractValue]) -> FunctionKey:
+    def _function_key(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionKey:
         previous_module = self.current_module
         if function.module is not None:
             self.current_module = function.module
@@ -195,7 +197,9 @@ class FunctionKeyAnalysis:
         if size is None or size < 0 or size > self.max_static_iter_entries:
             return UNKNOWN_CONST
         element_type = target.args[0]
-        element_set = TypeSet.from_iterable(type_members_from_storage_type(element_type))
+        element_set = TypeSet.from_iterable(
+            type_members_from_storage_type(element_type)
+        )
         return tuple(
             AbstractValue.from_type_set(
                 element_set,
@@ -205,7 +209,9 @@ class FunctionKeyAnalysis:
             for _ in range(size)
         )
 
-    def _is_param_ref_boundary(self, annotation: str | None, arg: AbstractValue) -> bool:
+    def _is_param_ref_boundary(
+        self, annotation: str | None, arg: AbstractValue
+    ) -> bool:
         if annotation is not None:
             try:
                 pattern = parse_type(annotation)
@@ -229,9 +235,15 @@ class FunctionKeyAnalysis:
         if value is UNKNOWN_CONST:
             return ""
         if isinstance(value, AbstractValue):
-            return f"{value.type_set.to_storage_type()}:{self._static_const_signature(value.const_value)}"
+            storage_type = value.type_set.to_storage_type()
+            const_signature = self._static_const_signature(value.const_value)
+            return f"{storage_type}:{const_signature}"
         if isinstance(value, tuple):
-            return "(" + ",".join(self._static_const_signature(item) for item in value) + ")"
+            return (
+                "("
+                + ",".join(self._static_const_signature(item) for item in value)
+                + ")"
+            )
         return repr(value)
 
     def _record_generic_specialization(
@@ -281,7 +293,9 @@ class FunctionKeyAnalysis:
         prepared: list[AbstractValue] = []
         for param, arg, arg_expr in zip(function.params, args, arg_exprs, strict=True):
             if arg_expr is not None:
-                bound = self._autobind_cref_param_arg(function, param, arg, arg_expr, env)
+                bound = self._autobind_cref_param_arg(
+                    function, param, arg, arg_expr, env
+                )
                 if bound is not None:
                     prepared.append(bound)
                     continue
@@ -298,7 +312,9 @@ class FunctionKeyAnalysis:
     ) -> AbstractValue | None:
         if param.annotation is None or arg.type_set.is_top:
             return None
-        if not self._narrow_type_set_to_annotation(arg.type_set, param.annotation).is_bottom:
+        if not self._narrow_type_set_to_annotation(
+            arg.type_set, param.annotation
+        ).is_bottom:
             return None
         target_type = self._cref_param_target_annotation(function, param.annotation)
         if target_type is NOT_CREF_PARAM:
@@ -325,7 +341,9 @@ class FunctionKeyAnalysis:
                 return None
             raise
 
-    def _cref_param_target_annotation(self, function: FunctionDef, annotation: str) -> object:
+    def _cref_param_target_annotation(
+        self, function: FunctionDef, annotation: str
+    ) -> object:
         try:
             pattern = self._resolve_import_alias_type(
                 self.type_resolver.resolve(annotation, module=self.current_module)
@@ -335,7 +353,9 @@ class FunctionKeyAnalysis:
         if pattern.kind != TypeKind.CREF or not pattern.args:
             return NOT_CREF_PARAM
         type_params = set(function.type_params)
-        if type_params and type_key_contains_named_generic(pattern.args[0], type_params):
+        if type_params and type_key_contains_named_generic(
+            pattern.args[0], type_params
+        ):
             return None
         return pattern.args[0]
 
@@ -376,9 +396,13 @@ class FunctionKeyAnalysis:
             if param_annotation is None or arg.type_set.is_top:
                 narrowed.append(arg)
                 continue
-            if type_params and self._annotation_contains_generic(param_annotation, type_params):
+            if type_params and self._annotation_contains_generic(
+                param_annotation, type_params
+            ):
                 pattern = self._resolve_import_alias_type(
-                    self.type_resolver.resolve(param_annotation, module=self.current_module)
+                    self.type_resolver.resolve(
+                        param_annotation, module=self.current_module
+                    )
                 )
                 if not self._bind_generic_annotation(
                     pattern,
@@ -390,7 +414,9 @@ class FunctionKeyAnalysis:
                     return None
                 narrowed.append(arg)
                 continue
-            narrowed_set = self._narrow_type_set_to_annotation(arg.type_set, param_annotation)
+            narrowed_set = self._narrow_type_set_to_annotation(
+                arg.type_set, param_annotation
+            )
             if narrowed_set.is_bottom:
                 ref_upcast = self._coerce_ref_param_upcast(arg, param_annotation)
                 if ref_upcast is not None:
@@ -409,8 +435,12 @@ class FunctionKeyAnalysis:
                 if empty_dict is not None:
                     narrowed.append(empty_dict)
                     continue
-                if allow_owned_to_ref and self._value_assignable_to_storage(arg, param_annotation):
-                    narrowed.append(self._coerce_value_for_declared_storage(param_annotation, arg))
+                if allow_owned_to_ref and self._value_assignable_to_storage(
+                    arg, param_annotation
+                ):
+                    narrowed.append(
+                        self._coerce_value_for_declared_storage(param_annotation, arg)
+                    )
                     continue
                 return None
             type_object_coercion = self._coerce_type_object_to_declared_storage(
@@ -419,7 +449,9 @@ class FunctionKeyAnalysis:
             if type_object_coercion is not None:
                 narrowed.append(type_object_coercion)
                 continue
-            narrowed.append(arg.with_type_set(narrowed_set, origin=f"overload {function.name}"))
+            narrowed.append(
+                arg.with_type_set(narrowed_set, origin=f"overload {function.name}")
+            )
         for generic_name, bound in function.type_param_bounds.items():
             binding = generic_bindings.get(generic_name)
             if binding is not None and not self._type_set_assignable_to(binding, bound):
