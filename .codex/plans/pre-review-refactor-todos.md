@@ -1376,3 +1376,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 收紧 `typeflow/reporting_hir_selection.py` 的 HIR function-name contract：移除对已声明为非空名称的冗余 `None` fallback/比较，保持报告函数选择、类 owner 推导和错误行为不变。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14736 warnings / 0 notes`。
+
+### 2026-09-30 PRE-011 dynamic dictionary marker narrowing
+
+- 收紧 `typeflow/engine_helpers.py` 的 dynamic-dict marker TypeGuard：先建立 tuple/object 局部类型，再验证 marker、TypeKey 成员和静态 key，移除未知 tuple 元素与冗余 cast 诊断；保持动态 key/remove marker 的编码和识别语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14729 warnings / 0 notes`。
