@@ -1307,3 +1307,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 按用户要求重新纳入 `tools/` 与此前暂缓的 TypeFlow 余项审查；先完成静态库存盘点，不宣称批量修复已经完成。
 - 当前 `basedpyright tools` 快照为 `7166 errors / 8916 warnings`，主要集中在 `tools/compiler_gate_steps/` 的历史 gate 脚本族；这些脚本与生成/验证辅助流程耦合较深，暂不进行无证据的机械类型改写。
 - 仍需保留在待办：TypeFlow 其余 engine/context contract、三大 composition-root session/collaborator 完整迁移、PRE-010 长函数、PRE-011 动态访问边界，以及 PRE-013 全量编译/ABI/LLJIT/native 验收。
+
+### 2026-09-30 PRE-004 builtin method facts host contract
+
+- 为 `engine_builtin_method_facts.py` 建立静态 list/set/dict mutation facts 的最小宿主 Protocol，明确静态容器读取、prefix/tail ownership、storage coercion、动态 key/remove、排序和事实替换协作边界；同时将 list-prefix remove 与 dict dynamic-remove 的局部类型收窄，保持 mutation、静态事实和 ownership 语义不变。
+- 验证：目标 BasedPyright `0 errors / 146 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5133 errors / 15014 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
