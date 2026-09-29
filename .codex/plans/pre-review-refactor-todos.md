@@ -1620,6 +1620,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
   仍保持为后续项。
 
+### 2026-09-30 PRE-002 named call effects host contract
+
+- 为 `typeflow/engine_named_call_effects.py` 建立 named call、external call、type-object constructor/method、
+  callback invoke 与 deleted-region 检查的显式宿主 Protocol；不改变 keyword normalization、summary
+  materialization、StopIteration 分支、escape 或 cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 60 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3175 errors / 12177 warnings`。
+- `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
+  仍保持为后续项。
+
 ### 2026-09-30 PRE-002 callable StopIteration host contract
 
 - 为 `typeflow/engine_callable_stop_iteration.py` 建立 method/invoke/callable value/type-object 的

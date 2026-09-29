@@ -724,3 +724,8 @@ binding refinement、runtime type/hasattr 分支、parameter effect 与 nested f
 TypeEnv 收窄、effect stack、delete path 和 ownership 语义。目标 BasedPyright `0 errors / 67 warnings`、
 Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3236 errors / 12258 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 named call effects host contract：`engine_named_call_effects.py` 以显式宿主 Protocol
+声明 named/external call、type-object constructor/method、callback invoke 与 deleted-region 协作；保持
+keyword normalization、summary、StopIteration、escape 和 cleanup 语义。目标 BasedPyright `0 errors / 60 warnings`、
+Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3175 errors / 12177 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
