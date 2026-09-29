@@ -5,10 +5,12 @@ from __future__ import annotations
 __all__ = ["StringMethods"]
 
 from collections.abc import Sequence
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeSet,
 )
 from typeflow.engine_constants import (
     STATIC_SEARCH_MISSING,
@@ -19,11 +21,103 @@ from typeflow.model import MethodCall
 from typeflow.types import TypeKind
 
 
+class _StringMethodsHost(Protocol):
+    """string method/static result analysis 所需的最小宿主协作契约。"""
+
+    def _check_int_index(self, index: AbstractValue, context: str) -> None: ...
+
+    def _container_site_id(self, expr: MethodCall | None, prefix: str) -> str: ...
+
+    def _check_bool_like(self, value: AbstractValue, context: str) -> None: ...
+
+    def _iter_element_value_from_storage(
+        self,
+        value: AbstractValue,
+        origin: str,
+        storage_type: str | None = None,
+    ) -> AbstractValue: ...
+
+    def _type_set_assignable_to(
+        self,
+        actual: TypeSet,
+        expected: str,
+        *,
+        allow_storage_container_variance: bool = False,
+    ) -> bool: ...
+
+    def _static_iterable_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_iterable_len(self, value: AbstractValue) -> int | None: ...
+
+    def _infer_str_scalar_method(
+        self, name: str, receiver: AbstractValue, args: list[AbstractValue]
+    ) -> AbstractValue | None: ...
+
+    def _infer_str_search_method(
+        self, name: str, receiver: AbstractValue, args: list[AbstractValue]
+    ) -> AbstractValue | None: ...
+
+    def _infer_str_transform_method(
+        self, name: str, receiver: AbstractValue, args: list[AbstractValue]
+    ) -> AbstractValue | None: ...
+
+    def _infer_str_trim_method(
+        self, name: str, receiver: AbstractValue, args: list[AbstractValue]
+    ) -> AbstractValue | None: ...
+
+    def _infer_str_collection_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue | None: ...
+
+    def _check_str_argument(self, value: AbstractValue, context: str) -> None: ...
+
+    def _check_non_empty_static_str_argument(
+        self, value: AbstractValue, context: str
+    ) -> None: ...
+
+    def _static_str_splitlines_result(
+        self, receiver: AbstractValue, args: list[AbstractValue]
+    ) -> object: ...
+
+    def _static_str_join_result(
+        self, receiver: AbstractValue, iterable: AbstractValue
+    ) -> str | None: ...
+
+    def _static_str_byte_at(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> int | None: ...
+
+    def _static_str_byte_slice(
+        self,
+        receiver: AbstractValue,
+        start: AbstractValue,
+        stop: AbstractValue,
+    ) -> str | None: ...
+
+    def _static_str_codepoint_at(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> int | None: ...
+
+    def _static_ascii_grapheme_len(self, receiver: AbstractValue) -> int | None: ...
+
+    def _check_optional_str_bounds(
+        self, args: Sequence[AbstractValue], context: str
+    ) -> None: ...
+
+    def _static_str_bounds(self, args: Sequence[AbstractValue]) -> tuple[int, ...] | None: ...
+
+
 class StringMethods:
     """推导字符串方法、索引、切片和搜索的静态结果。"""
 
     def _infer_str_method(
-        self,
+        self: _StringMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -56,7 +150,7 @@ class StringMethods:
         raise TypeFlowError(f"unsupported str method {name}")
 
     def _infer_str_transform_method(
-        self,
+        self: _StringMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -75,7 +169,11 @@ class StringMethods:
                 and isinstance(args[1].const_value, str)
                 and (len(args) == 2 or isinstance(args[2].const_value, int))
             ):
-                count = args[2].const_value if len(args) == 3 else -1
+                count = (
+                    args[2].const_value
+                    if len(args) == 3 and isinstance(args[2].const_value, int)
+                    else -1
+                )
                 return AbstractValue.of_type(
                     "str",
                     const_value=receiver.const_value.replace(
@@ -130,7 +228,11 @@ class StringMethods:
         if isinstance(receiver.const_value, str) and (
             not args or isinstance(args[0].const_value, int)
         ):
-            tabsize = args[0].const_value if args else 8
+            tabsize = (
+                args[0].const_value
+                if args and isinstance(args[0].const_value, int)
+                else 8
+            )
             return AbstractValue.of_type(
                 "str",
                 const_value=receiver.const_value.expandtabs(tabsize),
@@ -139,7 +241,7 @@ class StringMethods:
         return AbstractValue.of_type("str", origin="str.expandtabs")
 
     def _infer_str_trim_method(
-        self,
+        self: _StringMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -153,7 +255,7 @@ class StringMethods:
             if isinstance(receiver.const_value, str) and (
                 not args or isinstance(args[0].const_value, str)
             ):
-                chars = args[0].const_value if args else None
+                chars = args[0].const_value if args and isinstance(args[0].const_value, str) else None
                 if name == "strip":
                     value = receiver.const_value.strip(chars)
                 elif name == "lstrip":
@@ -177,7 +279,7 @@ class StringMethods:
         return AbstractValue.of_type("str", origin=f"str.{name}")
 
     def _infer_str_collection_method(
-        self,
+        self: _StringMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -271,7 +373,7 @@ class StringMethods:
         )
 
     def _static_str_splitlines_result(
-        self,
+        self: _StringMethodsHost,
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> object:
@@ -280,7 +382,7 @@ class StringMethods:
             args and not isinstance(args[0].const_value, bool)
         ):
             return UNKNOWN_CONST
-        keepends = args[0].const_value if args else False
+        keepends = args[0].const_value if args and isinstance(args[0].const_value, bool) else False
         parts = receiver.const_value.splitlines(keepends)
         return tuple(
             AbstractValue.of_type("str", const_value=part, origin="str.splitlines item")
@@ -288,7 +390,7 @@ class StringMethods:
         )
 
     def _infer_str_scalar_method(
-        self,
+        self: _StringMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -361,7 +463,7 @@ class StringMethods:
         )
 
     def _infer_str_search_method(
-        self,
+        self: _StringMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -435,7 +537,9 @@ class StringMethods:
             origin=f"str.{name}",
         )
 
-    def _static_str_byte_at(self, receiver: AbstractValue, index: AbstractValue) -> int | None:
+    def _static_str_byte_at(
+        self: _StringMethodsHost, receiver: AbstractValue, index: AbstractValue
+    ) -> int | None:
         if not isinstance(receiver.const_value, str) or not isinstance(index.const_value, int):
             return None
         data = receiver.const_value.encode("utf-8")
@@ -445,7 +549,10 @@ class StringMethods:
         return data[position]
 
     def _static_str_byte_slice(
-        self, receiver: AbstractValue, start: AbstractValue, stop: AbstractValue
+        self: _StringMethodsHost,
+        receiver: AbstractValue,
+        start: AbstractValue,
+        stop: AbstractValue,
     ) -> str | None:
         if (
             not isinstance(receiver.const_value, str)
@@ -463,7 +570,9 @@ class StringMethods:
         except UnicodeDecodeError:
             return None
 
-    def _static_str_codepoint_at(self, receiver: AbstractValue, index: AbstractValue) -> int | None:
+    def _static_str_codepoint_at(
+        self: _StringMethodsHost, receiver: AbstractValue, index: AbstractValue
+    ) -> int | None:
         if not isinstance(receiver.const_value, str) or not isinstance(index.const_value, int):
             return None
         byte_offset = index.const_value
@@ -478,13 +587,15 @@ class StringMethods:
                 return None
         return None
 
-    def _static_ascii_grapheme_len(self, receiver: AbstractValue) -> int | None:
+    def _static_ascii_grapheme_len(
+        self: _StringMethodsHost, receiver: AbstractValue
+    ) -> int | None:
         if not isinstance(receiver.const_value, str) or not receiver.const_value.isascii():
             return None
         return len(receiver.const_value) - receiver.const_value.count("\r\n")
 
     def _static_str_join_result(
-        self, receiver: AbstractValue, iterable: AbstractValue
+        self: _StringMethodsHost, receiver: AbstractValue, iterable: AbstractValue
     ) -> str | None:
         if not isinstance(receiver.const_value, str):
             return None
@@ -501,21 +612,29 @@ class StringMethods:
             parts.append(entry.const_value)
         return receiver.const_value.join(parts)
 
-    def _check_str_argument(self, value: AbstractValue, context: str) -> None:
+    def _check_str_argument(
+        self: _StringMethodsHost, value: AbstractValue, context: str
+    ) -> None:
         if not self._type_set_assignable_to(value.type_set, "str"):
             raise TypeFlowError(
                 f"{context} cannot accept {value.type_set.to_storage_type()} for str argument"
             )
 
-    def _check_non_empty_static_str_argument(self, value: AbstractValue, context: str) -> None:
+    def _check_non_empty_static_str_argument(
+        self: _StringMethodsHost, value: AbstractValue, context: str
+    ) -> None:
         if isinstance(value.const_value, str) and value.const_value == "":
             raise TypeFlowError(f"{context} must not be empty")
 
-    def _check_optional_str_bounds(self, args: Sequence[AbstractValue], context: str) -> None:
+    def _check_optional_str_bounds(
+        self: _StringMethodsHost, args: Sequence[AbstractValue], context: str
+    ) -> None:
         for index, arg in enumerate(args):
             self._check_int_index(arg, f"{context} {'start' if index == 0 else 'end'}")
 
-    def _static_str_bounds(self, args: Sequence[AbstractValue]) -> tuple[int, ...] | None:
+    def _static_str_bounds(
+        self: _StringMethodsHost, args: Sequence[AbstractValue]
+    ) -> tuple[int, ...] | None:
         bounds: list[int] = []
         for arg in args:
             if not isinstance(arg.const_value, int):
