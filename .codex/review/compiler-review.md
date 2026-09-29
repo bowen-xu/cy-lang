@@ -709,3 +709,8 @@ external call 协作；保持 builtin effect 顺序、ownership 与 zero-cost EH
 与 dictionary type boundary 协作；保持 receiver mutation、静态 facts、StopIteration 和 ownership 语义。目标
 BasedPyright `0 errors / 60 warnings`、Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；
 TypeFlow 全目录静态快照降至 `3424 errors / 12600 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 callable StopIteration host contract：`engine_callable_stop_iteration.py` 以显式
+宿主 Protocol 声明 method/invoke/callable value/type-object 的 StopIteration 风险协作；保持 generic
+specialization、显式 raise 扫描、lambda effect 和 zero-cost EH 判定语义。目标 BasedPyright `0 errors /
+71 warnings`、Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照
+降至 `3361 errors / 12472 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
