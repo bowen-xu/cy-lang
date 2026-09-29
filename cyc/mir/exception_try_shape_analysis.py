@@ -80,30 +80,52 @@ class ExceptionTryShapeAnalysisMixin:
             legacy_callable_boundary_names,
         )
         base_context = context.copy()
-        clean_callable_names = context.clean_callable_names
-        clean_callable_list_names = context.clean_callable_list_names
-        clean_callable_dict_names = context.clean_callable_dict_names
-        clean_callable_set_names = context.clean_callable_set_names
-        clean_callable_tuple_names = context.clean_callable_tuple_names
-        clean_callable_array_names = context.clean_callable_array_names
-        clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
-        clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
-        clean_callable_tuple_iterator_names = (
-            context.clean_callable_tuple_iterator_names
-        )
-        clean_callable_array_iterator_names = (
-            context.clean_callable_array_iterator_names
-        )
-        clean_callable_dict_view_iterator_names = (
-            context.clean_callable_dict_view_iterator_names
-        )
-        legacy_callable_boundary_names = context.legacy_callable_boundary_names
         thrown_names = self._try_body_thrown_names(
             stmt,
             current_func=current_func,
             visiting=visiting,
             context=context,
         )
+        if not self._try_body_supports_zero_cost_fast_path(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+            context=context,
+        ):
+            return False
+        return self._catch_clauses_support_zero_cost_fast_path(
+            stmt,
+            base_context=base_context,
+            thrown_names=thrown_names,
+            current_func=current_func,
+            visiting=visiting,
+        )
+
+    def _try_body_supports_zero_cost_fast_path(
+        self: ExceptionFinallyHost,
+        stmt: HirTry,
+        *,
+        current_func: HirFunction,
+        visiting: set[int],
+        context: TryCallableContext,
+    ) -> bool:
+        """验证 try body 的 nested statement、cleanup 和 callable 边界。"""
+
+        support_kwargs = context.as_mutable_support_kwargs()
+        clean_callable_names = context.clean_callable_names
+        clean_callable_list_names = context.clean_callable_list_names
+        clean_callable_dict_names = context.clean_callable_dict_names
+        clean_callable_set_names = context.clean_callable_set_names
+        clean_callable_tuple_names = context.clean_callable_tuple_names
+        clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
+        clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
+        clean_callable_tuple_iterator_names = (
+            context.clean_callable_tuple_iterator_names
+        )
+        clean_callable_dict_view_iterator_names = (
+            context.clean_callable_dict_view_iterator_names
+        )
+        legacy_callable_boundary_names = context.legacy_callable_boundary_names
         # 未知 thrown type 仍可使用 zero-cost EH：runtime landing pad 会按
         # 实际 type id 匹配 handler，并把未匹配异常继续 resume。它只影响
         # 静态 payload narrowing，不能被误判为 dynamic ABI 不兼容。
@@ -111,18 +133,7 @@ class ExceptionTryShapeAnalysisMixin:
             stmt.body,
             current_func,
             visiting,
-            clean_callable_names=clean_callable_names,
-            clean_callable_list_names=clean_callable_list_names,
-            clean_callable_dict_names=clean_callable_dict_names,
-            clean_callable_set_names=clean_callable_set_names,
-            clean_callable_tuple_names=clean_callable_tuple_names,
-            clean_callable_array_names=clean_callable_array_names,
-            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            legacy_callable_boundary_names=legacy_callable_boundary_names,
+            **support_kwargs,
         ):
             if nested is stmt:
                 continue
@@ -131,18 +142,7 @@ class ExceptionTryShapeAnalysisMixin:
                     nested,
                     visiting=visiting,
                     current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
+                    **support_kwargs,
                 ):
                     return False
                 continue
@@ -168,18 +168,7 @@ class ExceptionTryShapeAnalysisMixin:
                     nested,
                     current_func,
                     visiting,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
+                    **support_kwargs,
                 ):
                     return False
                 continue
@@ -190,18 +179,7 @@ class ExceptionTryShapeAnalysisMixin:
             ) and not self._var_decl_supports_zero_cost_fast_path(
                 nested,
                 current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_array_names=clean_callable_array_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
+                **support_kwargs,
             ):
                 return False
             if isinstance(
@@ -243,15 +221,9 @@ class ExceptionTryShapeAnalysisMixin:
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
             self._update_legacy_callable_boundary_context_from_stmt(
-                nested, legacy_callable_boundary_names
+                nested, support_kwargs["legacy_callable_boundary_names"]
             )
-        return self._catch_clauses_support_zero_cost_fast_path(
-            stmt,
-            base_context=base_context,
-            thrown_names=thrown_names,
-            current_func=current_func,
-            visiting=visiting,
-        )
+        return True
 
     def _try_body_thrown_names(
         self: ExceptionFinallyHost,

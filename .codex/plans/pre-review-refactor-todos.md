@@ -833,3 +833,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 完成 HIR/MIR/codegen feature ownership manifest 与 import-policy 审计的验证闭环；composition root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 和未分类模块当前均为 0 finding。
 - 验证：ownership audit `passed`；`tests/unit/test_compiler_feature_ownership.py` `2 passed`；目标 Ruff/compileall 通过。
 - 该门禁只证明 ownership/import 规则当前可审计，不等价于 TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 解耦；PRE-004 结构迁移仍保留在待办。
+
+### 2026-09-29 PRE-010 try-body nested scan batch
+
+- 将 `exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path` 中的 try-body nested statement、cleanup effect、dynamic call 和 callable proof 扫描抽为 `_try_body_supports_zero_cost_fast_path`；共享 `TryCallableContext` 的可变证明集合，避免总控函数继续承载全部分支细节。
+- 为新职责补充 `ExceptionFinallyHost` `.pyi` contract；不改变 nested try 跳过规则、raise/return 判定、payload narrowing、cleanup 或 zero-cost EH 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；MIR EH `143 passed`；exception integration `282 passed / 35 subtests`。
