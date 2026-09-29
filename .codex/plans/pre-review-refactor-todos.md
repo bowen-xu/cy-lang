@@ -1391,3 +1391,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 在 `typeflow/engine_type_object_invoke.py` 为 type-object callable signature/call resolver 的私有协作者调用增加最小、局部的 `reportPrivateUsage` 边界说明；不改变候选筛选、构造调用、类型收窄或 variant join 语义。
 - 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14727 warnings / 0 notes`。
+
+### 2026-09-30 PRE-004 widening policy collaborator boundary
+
+- 在 `typeflow/engine_widening_policy.py` 为 widening bound、variant policy 和 diagnostic append 的私有协作者调用补充局部边界说明，保持 widening、policy reject/suggest 和 lowering validation 语义。
+- 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14723 warnings / 0 notes`。
