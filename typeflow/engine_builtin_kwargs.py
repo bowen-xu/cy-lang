@@ -51,8 +51,7 @@ class BuiltinKwargs:
             raise TypeFlowError("sort does not accept dynamic **kwargs")
         if len(positional) > 1:
             raise TypeFlowError(
-                f"sort does not accept keyword argument layout with {len(positional)} "
-                f"positional arguments"
+                f"sort does not accept keyword argument layout with {len(positional)} positional arguments"
             )
         values: dict[str, Expr] = {}
         for name, value in kwargs:
@@ -71,7 +70,7 @@ class BuiltinKwargs:
 
     def _normalize_dict_update_method_kwargs(
         self: _BuiltinKwargsHost,
-        receiver: AbstractValue,
+        _receiver: AbstractValue,
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
@@ -83,16 +82,24 @@ class BuiltinKwargs:
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
             if name == DYNAMIC_KWARGS_NAME:
-                result.append(self._dict_update_dynamic_kwargs_source(value))
+                result.append(
+                    self._dict_update_dynamic_kwargs_source(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 转换器
+                        value
+                    )
+                )
             else:
                 static_items.append((name, value))
         if static_items:
-            result.append(self._dict_update_static_kwargs_source(static_items))
+            result.append(
+                self._dict_update_static_kwargs_source(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 转换器
+                    static_items
+                )
+            )
         return result
 
     def _normalize_dict_update_method_expr_kwargs(
         self,
-        receiver: AbstractValue,
+        _receiver: AbstractValue,
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
@@ -125,8 +132,12 @@ class BuiltinKwargs:
         return AbstractValue.of_type(
             f"dict[str, {value_type}]",
             const_value=tuple(items),
-            local_ref_targets=self._values_local_ref_targets(values),
-            contained_object_ids=self._values_contained_object_ids(values),
+            local_ref_targets=self._values_local_ref_targets(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有所有权助手
+                values
+            ),
+            contained_object_ids=self._values_contained_object_ids(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有所有权助手
+                values
+            ),
             origin="dict.update keyword arguments",
         )
 

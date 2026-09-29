@@ -52,7 +52,7 @@ class TypeObjectInvoke:
     ) -> AbstractValue:
         result = AbstractValue.bottom()
         # Protocol boundary intentionally invokes the engine's private resolver.
-        for typ in self._callable_signature_members(  # pyright: ignore[reportPrivateUsage]
+        for typ in self._callable_signature_members(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有签名解析器
             callable_value
         ):
             if typ.kind != TypeKind.TYPE_OBJECT:
@@ -61,7 +61,7 @@ class TypeObjectInvoke:
                 TypeSet.of(typ), origin=f"invoke type object {typ}"
             )
             result = result.join(
-                self._infer_type_object_call_named(  # pyright: ignore[reportPrivateUsage]
+                self._infer_type_object_call_named(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有构造解析器
                     str(typ),
                     narrowed,
                     args,

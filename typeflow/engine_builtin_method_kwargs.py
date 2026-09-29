@@ -69,7 +69,7 @@ class BuiltinMethodKwargs:
         if (
             typ.kind == TypeKind.TYPE_OBJECT
             and typ.args
-            and self._dict_type_object_has_builtin_method(  # pyright: ignore[reportPrivateUsage]
+            and self._dict_type_object_has_builtin_method(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 type-object 查询
                 typ.args[0], name
             )
         ):
@@ -219,19 +219,19 @@ class BuiltinMethodKwargs:
     ) -> list[AbstractValue] | None:
         if not kwargs:
             return positional
-        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]
+        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
             receiver
         ):
-            return self._normalize_dict_update_method_kwargs(  # pyright: ignore[reportPrivateUsage]
+            return self._normalize_dict_update_method_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
                 receiver, positional, kwargs
             )
-        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]
+        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
             receiver
         ):
-            return self._normalize_list_sort_method_kwargs(  # pyright: ignore[reportPrivateUsage]
+            return self._normalize_list_sort_method_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
                 positional, kwargs
             )
-        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]
+        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有签名查询
             receiver, method_name
         )
         if signature is None:
@@ -275,19 +275,19 @@ class BuiltinMethodKwargs:
     ) -> list[Expr] | None:
         if not kwargs:
             return list(positional)
-        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]
+        if method_name == "update" and self._receiver_has_only_dict_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
             receiver
         ):
-            return self._normalize_dict_update_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]
+            return self._normalize_dict_update_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
                 receiver, positional, kwargs
             )
-        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]
+        if method_name == "sort" and self._receiver_has_only_list_types(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 receiver 查询
             receiver
         ):
-            return self._normalize_list_sort_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]
+            return self._normalize_list_sort_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 kwargs 规范化器
                 positional, kwargs
             )
-        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]
+        signature = self._builtin_method_keyword_signature(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有签名查询
             receiver, method_name
         )
         if signature is None:

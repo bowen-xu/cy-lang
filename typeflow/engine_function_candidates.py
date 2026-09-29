@@ -80,44 +80,44 @@ class FunctionCandidates:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         original = function
-        function = self._specialize_function(  # pyright: ignore[reportPrivateUsage]
+        function = self._specialize_function(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 specialization 助手
             function, args
         )
-        self._record_generic_specialization(  # pyright: ignore[reportPrivateUsage]
+        self._record_generic_specialization(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 specialization 记录器
             original, function, args
         )
-        key = self._function_key(  # pyright: ignore[reportPrivateUsage]
+        key = self._function_key(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 key 构造器
             function, args
         )
-        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage]
+        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 访问私有 summary cache
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary  # pyright: ignore[reportPrivateUsage]
-        if key in self._active_summaries:  # pyright: ignore[reportPrivateUsage]
-            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]
+            self._summaries[key] = summary  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 写入私有 summary cache
+        if key in self._active_summaries:  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 访问递归 summary 状态
+            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 materializer
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:  # pyright: ignore[reportPrivateUsage]
-            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]
+        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 访问 seeded summary 状态
+            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 materializer
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(  # pyright: ignore[reportPrivateUsage]
+        value = self._solve_function_summary(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 summary solver
             function,
             key,
             args,
-            base_env=self._module_init_summary_base_env(  # pyright: ignore[reportPrivateUsage]
+            base_env=self._module_init_summary_base_env(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 module env builder
                 function, env
             ),
         )
-        return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]
+        return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]  # 通过宿主 Protocol 调用私有 materializer
             summary,
             key,
             args,
