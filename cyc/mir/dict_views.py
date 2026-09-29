@@ -198,11 +198,54 @@ class DictViewLoweringMixin:
         view_type: HirUnresolvedType,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         key_type = self._dict_view_key_type(view_type)
         value_type = self._dict_view_value_type(view_type)
         iter_type = self._dict_view_iter_type(view_type)
+
+        old_bindings, target_allocs = self._prepare_dict_view_loop_targets(
+            view_type,
+            target_specs,
+            dict_var,
+        )
+        len_var, idx_alloc = self._initialize_dict_view_loop(dict_var, int64_type)
+        cond_block, body_block, step_block, merge_block = (
+            self._create_dict_view_loop_blocks()
+        )
+        idx_val = self._emit_dict_view_loop_condition(
+            cond_block,
+            body_block,
+            merge_block,
+            idx_alloc,
+            len_var,
+            int64_type,
+        )
+        self._emit_dict_view_loop_body(
+            stmt,
+            dict_var,
+            view_type,
+            target_specs,
+            target_allocs,
+            idx_val,
+            body_block,
+            key_type,
+            value_type,
+            iter_type,
+            step_block,
+        )
+        self._lower_dict_view_step(step_block, idx_alloc, cond_block.label)
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _prepare_dict_view_loop_targets(
+        self,
+        view_type: HirUnresolvedType,
+        target_specs: list[tuple[str, HirType, str]],
+        dict_var: MirVar,
+    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
+        """绑定 dict view 循环目标并传播 callable storage 元数据。"""
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
@@ -238,7 +281,14 @@ class DictViewLoweringMixin:
                 )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
+        return old_bindings, target_allocs
 
+    def _initialize_dict_view_loop(
+        self, dict_var: MirVar, int64_type: HirPrimitiveType
+    ) -> tuple[MirVar, MirVar]:
+        """发射 dict view 长度和索引地址初始化。"""
+
+        mf = self._current_func
         len_var = mf.new_var("dict_view_len")
         len_var.type = int64_type
         self._current_block.instructions.append(
@@ -262,7 +312,14 @@ class DictViewLoweringMixin:
                 rhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
+        return len_var, idx_alloc
 
+    def _create_dict_view_loop_blocks(
+        self,
+    ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
+        """创建 dict view 循环控制流块并发射入口跳转。"""
+
+        mf = self._current_func
         cond_block = mf.new_block("for_dict_view_cond")
         body_block = mf.new_block("for_dict_view_body")
         step_block = mf.new_block("for_dict_view_step")
@@ -273,7 +330,20 @@ class DictViewLoweringMixin:
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
+        return cond_block, body_block, step_block, merge_block
 
+    def _emit_dict_view_loop_condition(
+        self,
+        cond_block: MirBasicBlock,
+        body_block: MirBasicBlock,
+        merge_block: MirBasicBlock,
+        idx_alloc: MirVar,
+        len_var: MirVar,
+        int64_type: HirPrimitiveType,
+    ) -> MirVar:
+        """发射 dict view 索引循环的条件块并返回当前索引值。"""
+
+        mf = self._current_func
         self._current_block = cond_block
         idx_val = mf.new_var("dict_view_idx")
         idx_val.type = int64_type
@@ -299,6 +369,23 @@ class DictViewLoweringMixin:
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
+        return idx_val
+
+    def _emit_dict_view_loop_body(
+        self,
+        stmt: HirFor,
+        dict_var: MirVar,
+        view_type: HirUnresolvedType,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+        idx_val: MirVar,
+        body_block: MirBasicBlock,
+        key_type: HirType,
+        value_type: HirType,
+        iter_type: HirType,
+        step_block: MirBasicBlock,
+    ) -> None:
+        """发射当前元素绑定、循环体和隐式回边。"""
 
         self._current_block = body_block
         for target_name, _, source in target_specs:
@@ -322,6 +409,8 @@ class DictViewLoweringMixin:
         value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
         iter_var = value_var
         if view_type.name == "dict.items":
+            if key_var is None:
+                raise RuntimeError("dict.items loop requires a lowered key")
             iter_var = self._lower_dict_view_item_tuple(
                 key_var, value_var, key_type, value_type, iter_type
             )
@@ -348,20 +437,14 @@ class DictViewLoweringMixin:
         self._store_loop_value_targets(target_specs, target_allocs, iter_var, iter_type)
 
         self._enter_scope()
-        for s in stmt.body:
-            self._lower_stmt(s)
+        for statement in stmt.body:
+            self._lower_stmt(statement)
         self._leave_scope()
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
-
-        self._lower_dict_view_step(step_block, idx_alloc, cond_block.label)
-        self._current_block = merge_block
-        self._loop_stack.pop()
-        for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)
 
     def _lower_dict_view_key(
         self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
