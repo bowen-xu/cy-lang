@@ -1716,6 +1716,18 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
   native 门禁仍记录为未完成。
 
+### 2026-09-30 PRE-002 interface relation contracts (deferred scope resumed)
+
+- 用户已明确允许继续处理此前暂缓的 `typeflow/` 与 `tools/`；本批次完成
+  `typeflow/engine_class_interface_relations.py` 与 `typeflow/engine_interface_validation.py` 的宿主协作契约化，
+  显式约束 class/interface lookup、MRO、associated type、signature/effect validation 与 soft-interface fallback，
+  不改变接口实现判定、泛型绑定、effects 或 ownership 语义。
+- 验证：目标 compileall、Ruff 通过；目标 BasedPyright 分别为 `0 errors / 90 warnings`、`0 errors / 83 warnings`；
+  完整 TypeFlow `2129 passed / 383 subtests`；全目录 TypeFlow 静态快照降至 `2390 errors / 11153 warnings`。
+- coding-standard strict、ownership audit 与既有 MIR EH/exception integration 基线保持通过；剩余 TypeFlow
+  adapter/StopIteration carrier、tools BasedPyright 类型债务、composition-root session/collaborator 迁移、
+  长函数拆分、PRE-011 动态边界及 PRE-013 最终 ABI/LLJIT/native 全量门禁仍未完成。
+
 ### 2026-09-30 PRE-002 aggregate builtins host contract
 
 - 为 `typeflow/engine_aggregate_builtins.py` 建立 filter/abs/round/min-max、lazy iterator effect、callback 与

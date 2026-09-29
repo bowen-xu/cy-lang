@@ -916,6 +916,8 @@ builtin、method-layer、summary、StopIteration、cleanup 与 mutation 边界�
 目标 BasedPyright `0 errors / 65 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `3953 errors / 13268 warnings`，其余
 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+
+2026-09-30 完成 PRE-002 interface relation contracts：class/interface relations 与 interface validation 模块改用显式宿主协作协议，覆盖 MRO、associated type、signature/effect validation 与 soft-interface fallback；保持接口判定、泛型绑定、effects、ownership 与 zero-cost EH 语义。目标 BasedPyright 分别为 `0 errors / 90 warnings` 与 `0 errors / 83 warnings`，Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2390 errors / 11153 warnings`。此前暂缓的 `typeflow/`、`tools/` 已恢复纳入范围，但 adapter/StopIteration carrier、tools 类型债务、composition-root 解耦、长函数和 PRE-013 最终门禁仍待完成。
 2026-09-30 完成 PRE-002 variant type values host contract：variant construction、unsafe cast、type reflection、
 generic substitution 与 constructor-effect 模块改用显式宿主协作协议；保持 payload ownership、reference checks、
 generic bounds、cleanup 和 type-is 边界。目标 BasedPyright `0 errors / 64 warnings`、Ruff/compileall、完整 TypeFlow
