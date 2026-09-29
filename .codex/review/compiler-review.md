@@ -753,3 +753,9 @@ type-object dispatch 与 summary materialization 模块改用显式宿主协作�
 attribute surface、method summary 和 ownership/异常语义。目标 BasedPyright `0 errors / 65 warnings`、Ruff/compileall
 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2942 errors / 11814 warnings`。
 adapter/tools 类型债务、composition-root owner 迁移、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 allocation calls host contract：alloc/dealloc、slice、iterator protocol、named builtin
+call 与 keyword normalization 模块改用显式宿主协作协议，并收紧 slice 常量边界类型；保持 allocation generation、
+ownership facts、builtin dispatch 与 unknown-external policy 语义。目标 BasedPyright `0 errors / 60 warnings`、
+Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests`、coding-standard strict `876 modules / 0 findings`
+与 ownership audit `passed=true` 均通过；TypeFlow 静态快照降至 `2886 errors / 11783 warnings`。adapter/tools/
+composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。

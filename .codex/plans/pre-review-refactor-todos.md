@@ -1715,3 +1715,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `2942 errors / 11814 warnings`。
 - adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
   native 门禁仍记录为未完成。
+
+### 2026-09-30 PRE-002 allocation calls host contract
+
+- 为 `typeflow/engine_allocation_calls.py` 建立 alloc/dealloc、slice、iterator protocol、named builtin call 与
+  keyword normalization 的显式宿主 Protocol；同时收紧 slice 常量边界类型，不改变 allocation generation、
+  iterator/ownership facts、builtin dispatch 或 unknown-external policy 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 60 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `2886 errors / 11783 warnings`；coding-standard strict
+  `876 modules / 0 findings`，ownership audit `passed=true`。
+- adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
+  native 门禁仍记录为未完成。
