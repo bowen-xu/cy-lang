@@ -1295,3 +1295,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_container_helpers.py` 建立 container storage/higher-order callable 的最小宿主 Protocol，明确 dict update、iterable element/static facts、lambda registry、argument completion、generic binding 与 declared-storage coercion 协作边界；不改变 container copy/update、callback compatibility 或 ownership 语义。
 - 验证：目标 BasedPyright `0 errors / 30 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5297 errors / 15118 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 initialization host contract
+
+- 为 `engine_initialization.py` 建立初始化阶段的最小宿主 Protocol，显式声明 policy、声明索引、模块/别名解析、函数注册、继承验证和 storage-annotation validation 协作边界；不改变声明注册顺序、类型别名解析、class/interface lookup 或 storage hashability 语义。
+- 验证：目标 BasedPyright `0 errors / 115 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5269 errors / 15166 warnings / 0 notes`；剩余 engine/context contract、TypeInferrer/MirLowerer/LLVMCodeGen session/collaborator 完整迁移、PRE-010 长函数和 PRE-013 最终门禁仍未完成。
