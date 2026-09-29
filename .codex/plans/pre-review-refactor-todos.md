@@ -1178,3 +1178,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 收紧 `fixture_state.py` 的 policy TypedDict 解包，以及 `fixture_effects.py`/`fixture_writes.py` 的 tuple、iterable 和 delete-item 输入边界；保留 fixture JSON 的兼容形状和 effect/write 结果结构。
 - 验证：目标 BasedPyright 无 errors（仅保留 fixture 动态 schema warnings）、Ruff；fixture 回归 `14 passed / 204 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5657 errors / 15541 warnings / 0 notes`；该批次只完成低风险 fixture contract，不宣称 TypeFlow engine/context、composition-root owner 或 PRE-013 最终门禁完成。
+### 2026-09-30 PRE-002 TypeFlow engine host contracts
+
+- 为 `engine_stop_iteration_detection.py`、`engine_builtin_kwargs.py` 和 `engine_type_object_invoke.py` 引入最小 Protocol 协作契约，并将跨 mixin 的宿主属性/方法访问收窄到契约边界；不改变 StopIteration 检测、dict/list keyword 归一化或 type-object 调用语义。
+- 验证：三个目标模块 BasedPyright `0 errors`（分别保留 11/7/2 条动态协作 warning）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5649 errors / 15541 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。

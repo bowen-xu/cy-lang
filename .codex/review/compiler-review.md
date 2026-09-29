@@ -551,3 +551,4 @@ IR backend provider 边界。
 4. 回看 `cyc/hir/modules.py` 的加载/缓存边界，再向后核对 `cyc/support.py` 中 JIT 与构建分叉。
 5. 对照直接测试确认实际行为；只有在证据闭合后才登记问题或提出修改。
 2026-09-30 完成 fixture state/effect/write contract 批次：为 policy 配置、effect/write tuple 解包、delete-item iterable 和 return-field effects 增加显式边界类型；不改变 fixture schema、effect ownership 或 TypeFlow 结果。目标 BasedPyright 无 errors（仅动态 schema warnings）、Ruff 与 `14 passed / 204 subtests` 通过；`basedpyright typeflow` 当前 `5657 errors / 15541 warnings`，engine/context 类型库存、composition-root session owner 和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+2026-09-30 完成 TypeFlow engine host-contract 小批次：为 StopIteration detection、builtin keyword normalization 和 type-object invoke 增加最小 Protocol 协作边界，消除三个 mixin 的开放式宿主属性/方法误诊断；不改变 TypeFlow 语义。目标 BasedPyright 均为 0 errors、Ruff/compileall 通过，完整 TypeFlow `2129 passed / 383 subtests`；全目录快照为 `5649 errors / 15541 warnings`。其余 engine/context、composition-root owner 与 PRE-013 仍未完成。
