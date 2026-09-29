@@ -879,3 +879,7 @@ TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `4632
 保留 binding、index/field write、delete 和 cleanup 的原有顺序与 ownership 语义。目标 BasedPyright `0 errors`、
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
 通过；全目录静态快照为 `4551 errors / 14242 warnings`，其余类型/架构/最终 gate 继续登记。
+2026-09-30 完成 PRE-002 condition flow host contract：条件/循环模块改用显式 `_ConditionFlowHost` 协作契约，
+保留 summary cache、条件分支、CFG block 和 loop widening 语义。目标 BasedPyright `0 errors`、Ruff/compileall、
+coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录
+静态快照为 `4471 errors / 14098 warnings`，其余类型、架构和最终 gate 仍待处理。

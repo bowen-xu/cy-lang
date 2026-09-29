@@ -141,6 +141,15 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - 四个宿主契约批次后的 `basedpyright typeflow` 快照为 `4551 errors / 14242 warnings / 0 notes`；
   其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
 
+### 2026-09-30 PRE-002 condition flow host contract
+
+- 为 `typeflow/engine_condition_flow.py` 建立 `_ConditionFlowHost` Protocol，明确 summary cache、方法特化、
+  条件 refinement、CFG block 和 loop widening 协作边界；不改变 summary 状态、分支可达性或循环收敛语义。
+- 验证：目标 BasedPyright `0 errors`（76 warnings）、Ruff、compileall、coding-standard strict
+  `876 modules / 0 findings`，完整 TypeFlow `2129 passed / 383 subtests`。
+- 五个宿主契约批次后的 `basedpyright typeflow` 快照为 `4471 errors / 14098 warnings / 0 notes`；
+  其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |

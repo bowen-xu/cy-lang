@@ -619,3 +619,8 @@ TypeFlow 静态快照为 `4632 errors / 14334 warnings`。
 顺序、ownership 或 cleanup 语义。目标 BasedPyright `0 errors / 77 warnings`、Ruff/compileall、
 coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；四批后
 TypeFlow 静态快照为 `4551 errors / 14242 warnings`。
+2026-09-30 完成 PRE-002 condition flow host contract：为 `engine_condition_flow.py` 建立最小宿主 Protocol，
+明确 summary cache、方法特化、条件 refinement、CFG block/loop widening 协作边界；不改变分支可达性和
+summary 状态语义。目标 BasedPyright `0 errors / 76 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；五批后 TypeFlow 静态快照为
+`4471 errors / 14098 warnings`。
