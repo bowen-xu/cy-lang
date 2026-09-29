@@ -963,6 +963,11 @@ ownership 与静态 facts 语义。目标 BasedPyright `0 errors / 60 warnings`�
 语义。目标 BasedPyright `0 errors / 71 warnings`、Ruff/compileall、coding-standard strict `876 modules /
 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3361 errors / 12472 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
+2026-09-30 完成 PRE-002 summary binding host contract：summary binding/delete 模块改用显式宿主协作协议，
+覆盖 global/captured write、field/index delete、static fact 和 deleted-region 物化；保持 ownership、cleanup
+与 maybe-delete 语义。目标 BasedPyright `0 errors / 62 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3298 errors / 12372 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
 2026-09-30 完成 PRE-002 primitive methods host contract：primitive/operator、dict type-object、container 与
 iterator constructor 模块改用显式宿主契约，保留 numeric 检查、静态 entries、range/len 和 lazy-effect 边界。
 目标 BasedPyright `0 errors / 76 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`

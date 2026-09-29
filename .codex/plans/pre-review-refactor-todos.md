@@ -1630,6 +1630,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
   仍列为后续项。
 
+### 2026-09-30 PRE-002 summary binding host contract
+
+- 为 `typeflow/summary_effect_binding_phase.py` 建立 summary binding、global/captured write、field/index
+  delete、static fact 更新与 deleted-region 物化的显式宿主 Protocol；不改变 summary effect 应用顺序、
+  maybe-delete 传播、payload ownership 或 cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 62 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3298 errors / 12372 warnings`。
+- 其余 `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native
+  门禁仍保持为后续项。
+
 ### 2026-09-30 PRE-002 tools ownership gate closure
 
 - 复核 `tools/compiler_feature_ownership.json` 与 `tools/audit_compiler_feature_ownership.py`：ownership
