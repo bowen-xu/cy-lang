@@ -676,3 +676,9 @@ assignability 检查与 storage coercion 抽为 `_normalize_summary_return_value
 环境与 CFG 分析抽为 `_analyze_summary_iteration`，保持 recursion guard、stack cleanup、CFG result 与异常传播。
 compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；summary effect
 convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary convergence state 批次：以 `next_summary` candidate 和 `FunctionSummary` equality
+统一 convergence 判断，并以 `_copy_summary_effect_state` 消除收敛/非收敛重复赋值；保持 summary key/status/iteration、
+effect joins、delete sets 和 ownership facts。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow
+`2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁
+仍未完成。

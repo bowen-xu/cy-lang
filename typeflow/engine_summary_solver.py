@@ -373,151 +373,58 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     previous_maybe_return_field_writes,
                     current_maybe_return_field_writes,
                 )
-                if (
-                    next_value == previous
-                    and next_effects == previous_effects
-                    and next_global_writes == previous_global_writes
-                    and next_captured_writes == previous_captured_writes
-                    and next_param_field_writes == previous_param_field_writes
-                    and next_maybe_param_field_writes
-                    == previous_maybe_param_field_writes
-                    and next_param_index_writes == previous_param_index_writes
-                    and next_maybe_param_index_writes
-                    == previous_maybe_param_index_writes
-                    and next_param_field_index_writes
-                    == previous_param_field_index_writes
-                    and next_maybe_param_field_index_writes
-                    == previous_maybe_param_field_index_writes
-                    and next_param_index_field_writes
-                    == previous_param_index_field_writes
-                    and next_maybe_param_index_field_writes
-                    == previous_maybe_param_index_field_writes
-                    and next_param_field_index_field_writes
-                    == previous_param_field_index_field_writes
-                    and next_maybe_param_field_index_field_writes
-                    == previous_maybe_param_field_index_field_writes
-                    and next_maybe_param_contained_field_writes
-                    == previous_maybe_param_contained_field_writes
-                    and next_return_field_writes == previous_return_field_writes
-                    and next_maybe_return_field_writes
-                    == previous_maybe_return_field_writes
-                    and next_param_deletes == previous_param_deletes
-                    and next_maybe_param_deletes == previous_maybe_param_deletes
-                    and next_param_field_deletes == previous_param_field_deletes
-                    and next_param_index_deletes == previous_param_index_deletes
-                    and next_param_field_index_deletes
-                    == previous_param_field_index_deletes
-                    and next_param_index_field_deletes
-                    == previous_param_index_field_deletes
-                    and next_param_field_index_field_deletes
-                    == previous_param_field_index_field_deletes
-                    and next_maybe_param_field_deletes
-                    == previous_maybe_param_field_deletes
-                    and next_maybe_param_index_deletes
-                    == previous_maybe_param_index_deletes
-                    and next_maybe_param_field_index_deletes
-                    == previous_maybe_param_field_index_deletes
-                    and next_maybe_param_index_field_deletes
-                    == previous_maybe_param_index_field_deletes
-                    and next_maybe_param_field_index_field_deletes
-                    == previous_maybe_param_field_index_field_deletes
-                ):
-                    summary.return_value = next_value
-                    summary.effects = next_effects
-                    summary.global_writes = next_global_writes
-                    summary.captured_writes = next_captured_writes
-                    summary.param_field_writes = next_param_field_writes
-                    summary.maybe_param_field_writes = next_maybe_param_field_writes
-                    summary.param_index_writes = next_param_index_writes
-                    summary.maybe_param_index_writes = next_maybe_param_index_writes
-                    summary.param_field_index_writes = next_param_field_index_writes
-                    summary.maybe_param_field_index_writes = (
-                        next_maybe_param_field_index_writes
-                    )
-                    summary.param_index_field_writes = next_param_index_field_writes
-                    summary.maybe_param_index_field_writes = (
-                        next_maybe_param_index_field_writes
-                    )
-                    summary.param_field_index_field_writes = (
-                        next_param_field_index_field_writes
-                    )
-                    summary.maybe_param_field_index_field_writes = (
-                        next_maybe_param_field_index_field_writes
-                    )
-                    summary.maybe_param_contained_field_writes = (
-                        next_maybe_param_contained_field_writes
-                    )
-                    summary.return_field_writes = next_return_field_writes
-                    summary.maybe_return_field_writes = next_maybe_return_field_writes
-                    summary.param_deletes = next_param_deletes
-                    summary.maybe_param_deletes = next_maybe_param_deletes
-                    summary.param_field_deletes = next_param_field_deletes
-                    summary.param_index_deletes = next_param_index_deletes
-                    summary.param_field_index_deletes = next_param_field_index_deletes
-                    summary.param_index_field_deletes = next_param_index_field_deletes
-                    summary.param_field_index_field_deletes = (
-                        next_param_field_index_field_deletes
-                    )
-                    summary.maybe_param_field_deletes = next_maybe_param_field_deletes
-                    summary.maybe_param_index_deletes = next_maybe_param_index_deletes
-                    summary.maybe_param_field_index_deletes = (
-                        next_maybe_param_field_index_deletes
-                    )
-                    summary.maybe_param_index_field_deletes = (
-                        next_maybe_param_index_field_deletes
-                    )
-                    summary.maybe_param_field_index_field_deletes = (
-                        next_maybe_param_field_index_field_deletes
-                    )
-                    summary.status = SummaryStatus.SOLVED
-                    return summary.return_value
-                summary.return_value = next_value
-                summary.effects = next_effects
-                summary.global_writes = next_global_writes
-                summary.captured_writes = next_captured_writes
-                summary.param_field_writes = next_param_field_writes
-                summary.maybe_param_field_writes = next_maybe_param_field_writes
-                summary.param_index_writes = next_param_index_writes
-                summary.maybe_param_index_writes = next_maybe_param_index_writes
-                summary.param_field_index_writes = next_param_field_index_writes
-                summary.maybe_param_field_index_writes = (
+                next_summary = replace(summary)
+                next_summary.return_value = next_value
+                next_summary.effects = next_effects
+                next_summary.global_writes = next_global_writes
+                next_summary.captured_writes = next_captured_writes
+                next_summary.param_field_writes = next_param_field_writes
+                next_summary.maybe_param_field_writes = next_maybe_param_field_writes
+                next_summary.param_index_writes = next_param_index_writes
+                next_summary.maybe_param_index_writes = next_maybe_param_index_writes
+                next_summary.param_field_index_writes = next_param_field_index_writes
+                next_summary.maybe_param_field_index_writes = (
                     next_maybe_param_field_index_writes
                 )
-                summary.param_index_field_writes = next_param_index_field_writes
-                summary.maybe_param_index_field_writes = (
+                next_summary.param_index_field_writes = next_param_index_field_writes
+                next_summary.maybe_param_index_field_writes = (
                     next_maybe_param_index_field_writes
                 )
-                summary.param_field_index_field_writes = (
+                next_summary.param_field_index_field_writes = (
                     next_param_field_index_field_writes
                 )
-                summary.maybe_param_field_index_field_writes = (
+                next_summary.maybe_param_field_index_field_writes = (
                     next_maybe_param_field_index_field_writes
                 )
-                summary.maybe_param_contained_field_writes = (
+                next_summary.maybe_param_contained_field_writes = (
                     next_maybe_param_contained_field_writes
                 )
-                summary.return_field_writes = next_return_field_writes
-                summary.maybe_return_field_writes = next_maybe_return_field_writes
-                summary.param_deletes = next_param_deletes
-                summary.maybe_param_deletes = next_maybe_param_deletes
-                summary.param_field_deletes = next_param_field_deletes
-                summary.param_index_deletes = next_param_index_deletes
-                summary.param_field_index_deletes = next_param_field_index_deletes
-                summary.param_index_field_deletes = next_param_index_field_deletes
-                summary.param_field_index_field_deletes = (
+                next_summary.return_field_writes = next_return_field_writes
+                next_summary.maybe_return_field_writes = next_maybe_return_field_writes
+                next_summary.param_deletes = next_param_deletes
+                next_summary.maybe_param_deletes = next_maybe_param_deletes
+                next_summary.param_field_deletes = next_param_field_deletes
+                next_summary.param_index_deletes = next_param_index_deletes
+                next_summary.param_field_index_deletes = next_param_field_index_deletes
+                next_summary.param_index_field_deletes = next_param_index_field_deletes
+                next_summary.param_field_index_field_deletes = (
                     next_param_field_index_field_deletes
                 )
-                summary.maybe_param_field_deletes = next_maybe_param_field_deletes
-                summary.maybe_param_index_deletes = next_maybe_param_index_deletes
-                summary.maybe_param_field_index_deletes = (
+                next_summary.maybe_param_field_deletes = next_maybe_param_field_deletes
+                next_summary.maybe_param_index_deletes = next_maybe_param_index_deletes
+                next_summary.maybe_param_field_index_deletes = (
                     next_maybe_param_field_index_deletes
                 )
-                summary.maybe_param_index_field_deletes = (
+                next_summary.maybe_param_index_field_deletes = (
                     next_maybe_param_index_field_deletes
                 )
-                summary.maybe_param_field_index_field_deletes = (
+                next_summary.maybe_param_field_index_field_deletes = (
                     next_maybe_param_field_index_field_deletes
                 )
+                if next_summary == summary:
+                    summary.status = SummaryStatus.SOLVED
+                    return summary.return_value
+                self._copy_summary_effect_state(summary, next_summary)
                 previous = next_value
                 previous_effects = next_effects
                 previous_global_writes = next_global_writes
@@ -572,6 +479,48 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             )
         finally:
             self.current_module = previous_module
+
+    def _copy_summary_effect_state(
+        self,
+        target: FunctionSummary,
+        source: FunctionSummary,
+    ) -> None:
+        """复制一轮 convergence 计算产生的 effect state。"""
+        target.return_value = source.return_value
+        target.effects = source.effects
+        target.global_writes = source.global_writes
+        target.captured_writes = source.captured_writes
+        target.param_field_writes = source.param_field_writes
+        target.maybe_param_field_writes = source.maybe_param_field_writes
+        target.param_index_writes = source.param_index_writes
+        target.maybe_param_index_writes = source.maybe_param_index_writes
+        target.param_field_index_writes = source.param_field_index_writes
+        target.maybe_param_field_index_writes = source.maybe_param_field_index_writes
+        target.param_index_field_writes = source.param_index_field_writes
+        target.maybe_param_index_field_writes = source.maybe_param_index_field_writes
+        target.param_field_index_field_writes = source.param_field_index_field_writes
+        target.maybe_param_field_index_field_writes = (
+            source.maybe_param_field_index_field_writes
+        )
+        target.maybe_param_contained_field_writes = (
+            source.maybe_param_contained_field_writes
+        )
+        target.return_field_writes = source.return_field_writes
+        target.maybe_return_field_writes = source.maybe_return_field_writes
+        target.param_deletes = source.param_deletes
+        target.maybe_param_deletes = source.maybe_param_deletes
+        target.param_field_deletes = source.param_field_deletes
+        target.param_index_deletes = source.param_index_deletes
+        target.param_field_index_deletes = source.param_field_index_deletes
+        target.param_index_field_deletes = source.param_index_field_deletes
+        target.param_field_index_field_deletes = source.param_field_index_field_deletes
+        target.maybe_param_field_deletes = source.maybe_param_field_deletes
+        target.maybe_param_index_deletes = source.maybe_param_index_deletes
+        target.maybe_param_field_index_deletes = source.maybe_param_field_index_deletes
+        target.maybe_param_index_field_deletes = source.maybe_param_index_field_deletes
+        target.maybe_param_field_index_field_deletes = (
+            source.maybe_param_field_index_field_deletes
+        )
 
     def _initialize_summary_metadata(
         self,

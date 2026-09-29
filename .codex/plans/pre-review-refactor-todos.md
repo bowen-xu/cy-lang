@@ -979,3 +979,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将每轮 summary 的 active-summary 标记、effect/return annotation stack、参数环境和 CFG 分析抽为 `_analyze_summary_iteration`；主循环继续拥有 effect join 与 convergence。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary convergence state batch
+
+- 引入 `next_summary` 作为每轮 effect state candidate，以 `FunctionSummary` dataclass equality 判断收敛；统一 `_copy_summary_effect_state` 复制非收敛迭代结果，删除原先收敛/非收敛两份重复赋值。
+- 保持 summary key/status/iteration、effect joins、delete sets 和所有权事实不变；验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
