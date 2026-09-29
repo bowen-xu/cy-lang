@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-__all__ = ["SummaryWrites"]
+__all__ = ["SummaryWrites", "SummaryWritesHost"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -54,6 +54,9 @@ class _SummaryWritesHost(Protocol):
     def _summary_param_contained_index_for_object_id(
         self, key: FunctionKey, object_id: str
     ) -> int | None: ...
+
+
+SummaryWritesHost = _SummaryWritesHost
 
 
 class SummaryWrites:

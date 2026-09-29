@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__ = ["AnalysisOrchestration"]
+__all__ = ["AnalysisOrchestration", "AnalysisOrchestrationHost"]
 
 from collections.abc import Iterable
 from copy import deepcopy
@@ -135,6 +135,9 @@ class _AnalysisOrchestrationHost(Protocol):
     def _initialize_module(
         self, module_name: str, stack: tuple[str, ...] = ()
     ) -> TypeEnv: ...
+
+
+AnalysisOrchestrationHost = _AnalysisOrchestrationHost
 
 
 class AnalysisOrchestration:

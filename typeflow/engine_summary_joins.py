@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-__all__ = ["SummaryJoins"]
+__all__ = ["SummaryJoins", "SummaryJoinsHost"]
 
 from typeflow.domain import AbstractValue
 
@@ -13,6 +13,9 @@ class _SummaryJoinsHost(Protocol):
     """summary join 运算所需的最小宿主策略契约。"""
 
     max_variant_members: int
+
+
+SummaryJoinsHost = _SummaryJoinsHost
 
 
 class SummaryJoins:

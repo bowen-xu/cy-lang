@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["SummarySolver"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
@@ -12,17 +14,24 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
+from typeflow.engine_analysis import AnalysisOrchestrationHost
 from typeflow.engine_helpers import (
     summary_param_contained_object_id,
     summary_param_local_ref_id,
     summary_param_object_id,
 )
+from typeflow.engine_initialization import EngineInitializationHost
 from typeflow.engine_model import (
     BlockResult,
     EffectContext,
     TypeFlowError,
 )
-from typeflow.external_function_summary_phase import ExternalFunctionSummaryPhase
+from typeflow.engine_summary_joins import SummaryJoinsHost
+from typeflow.engine_summary_writes import SummaryWritesHost
+from typeflow.external_function_summary_phase import (
+    ExternalFunctionSummaryHost,
+    ExternalFunctionSummaryPhase,
+)
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
@@ -32,11 +41,195 @@ from typeflow.functions import (
 )
 
 
+class _SummarySolverHost(
+    AnalysisOrchestrationHost,
+    EngineInitializationHost,
+    ExternalFunctionSummaryHost,
+    SummaryJoinsHost,
+    SummaryWritesHost,
+    Protocol,
+):
+    """summary 收敛阶段访问的显式状态与职责协作边界。"""
+
+    current_module: str | None = None
+    _active_summaries: set[FunctionKey]
+    _effect_stack: list[EffectContext]
+    _return_annotation_stack: list[str | None]
+
+    _solve_external_function_summary: Callable[
+        [FunctionDef, FunctionSummary], AbstractValue
+    ]
+    _initialize_summary_metadata: Callable[[FunctionDef, FunctionSummary], None]
+    _analyze_summary_iteration: Callable[
+        ...,
+        tuple[BlockResult, TypeEnv, EffectContext],
+    ]
+    _normalize_summary_return_value: Callable[
+        [FunctionDef, BlockResult, str | None], AbstractValue
+    ]
+    _join_summary_global_and_captured_writes: Callable[
+        ...,
+        tuple[
+            dict[str, BindingFact],
+            dict[str, BindingFact],
+            dict[str, BindingFact],
+            dict[str, BindingFact],
+        ],
+    ]
+    _join_summary_param_field_writes: Callable[
+        ...,
+        tuple[
+            dict[tuple[int, str], AbstractValue],
+            dict[tuple[int, str], AbstractValue],
+            dict[tuple[int, str], AbstractValue],
+            dict[tuple[int, str], AbstractValue],
+        ],
+    ]
+    _join_summary_param_index_writes: Callable[
+        ...,
+        tuple[
+            dict[tuple[int, object], AbstractValue],
+            dict[tuple[int, object], AbstractValue],
+            dict[tuple[int, object], AbstractValue],
+            dict[tuple[int, object], AbstractValue],
+        ],
+    ]
+    _join_summary_param_field_index_writes: Callable[
+        ...,
+        tuple[
+            dict[tuple[int, tuple[str, ...], object], AbstractValue],
+            dict[tuple[int, tuple[str, ...], object], AbstractValue],
+            dict[tuple[int, tuple[str, ...], object], AbstractValue],
+            dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        ],
+    ]
+    _prepare_summary_parameters: Callable[
+        [FunctionDef, FunctionKey, list[AbstractValue], TypeEnv], TypeEnv
+    ]
+    _copy_summary_effect_state: Callable[[FunctionSummary, FunctionSummary], None]
+
+    _check_assignable: Callable[[str, AbstractValue], None]
+    _coerce_value_for_declared_storage: Callable[
+        [str, AbstractValue], AbstractValue
+    ]
+    _effect_subset: Callable[[EffectSet, EffectSet], bool]
+    _param_const_value: Callable[[object, str | None, AbstractValue], object]
+    _is_param_ref_boundary: Callable[[str | None, AbstractValue], bool]
+    _effective_param_annotation: Callable[[object, AbstractValue], str | None]
+
+    _direct_return_param_field: Callable[
+        [FunctionDef], tuple[int, str] | None
+    ]
+    _direct_return_param_field_path: Callable[
+        [FunctionDef], tuple[int, tuple[str, ...]] | None
+    ]
+    _direct_return_param_field_index: Callable[
+        [FunctionDef], tuple[int, tuple[str, ...], object] | None
+    ]
+    _direct_return_param_field_index_param: Callable[
+        [FunctionDef], tuple[int, tuple[str, ...], int] | None
+    ]
+    _direct_return_param_field_index_param_field: Callable[
+        [FunctionDef], tuple[int, tuple[str, ...], int, tuple[str, ...]] | None
+    ]
+    _direct_return_param_field_index_field: Callable[
+        [FunctionDef], tuple[int, tuple[str, ...], object, tuple[str, ...]] | None
+    ]
+    _direct_return_param_index: Callable[
+        [FunctionDef], tuple[int, object] | None
+    ]
+    _direct_return_param_index_param: Callable[
+        [FunctionDef], tuple[int, int] | None
+    ]
+    _direct_return_param_index_param_field: Callable[
+        [FunctionDef], tuple[int, int, tuple[str, ...]] | None
+    ]
+    _direct_return_param_index_field: Callable[
+        [FunctionDef], tuple[int, object, tuple[str, ...]] | None
+    ]
+    _direct_return_deref_param: Callable[[FunctionDef], int | None]
+
+    _global_writes_from_result: Callable[
+        [TypeEnv, TypeEnv], dict[str, BindingFact]
+    ]
+    _captured_writes_from_result: Callable[
+        [TypeEnv, TypeEnv], dict[str, BindingFact]
+    ]
+    _return_field_writes_from_result: Callable[..., dict[tuple[str, str], AbstractValue]]
+    _param_contained_field_writes_from_result: Callable[..., dict[tuple[int, str], AbstractValue]]
+    _param_deletes_from_result: Callable[..., frozenset[int]]
+    _param_child_deletes_from_result: Callable[
+        ...,
+        tuple[
+            frozenset[tuple[int, tuple[str, ...]]],
+            frozenset[tuple[int, object]],
+            frozenset[tuple[int, tuple[str, ...], object]],
+            frozenset[tuple[int, object, tuple[str, ...]]],
+            frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]],
+        ],
+    ]
+    _join_global_writes: Callable[
+        [dict[str, BindingFact], dict[str, BindingFact]], dict[str, BindingFact]
+    ]
+    _join_field_writes: Callable[
+        [dict[tuple[int, str], AbstractValue], dict[tuple[int, str], AbstractValue]],
+        dict[tuple[int, str], AbstractValue],
+    ]
+    _join_index_writes: Callable[
+        [dict[tuple[int, object], AbstractValue], dict[tuple[int, object], AbstractValue]],
+        dict[tuple[int, object], AbstractValue],
+    ]
+    _join_field_index_writes: Callable[
+        [
+            dict[tuple[int, tuple[str, ...], object], AbstractValue],
+            dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        ],
+        dict[tuple[int, tuple[str, ...], object], AbstractValue],
+    ]
+    _join_index_field_writes: Callable[
+        [
+            dict[tuple[int, object, tuple[str, ...]], AbstractValue],
+            dict[tuple[int, object, tuple[str, ...]], AbstractValue],
+        ],
+        dict[tuple[int, object, tuple[str, ...]], AbstractValue],
+    ]
+    _join_field_index_field_writes: Callable[
+        [
+            dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+            dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+        ],
+        dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+    ]
+    _join_return_field_writes: Callable[
+        [dict[tuple[str, str], AbstractValue], dict[tuple[str, str], AbstractValue]],
+        dict[tuple[str, str], AbstractValue],
+    ]
+    _param_field_writes_from_result: Callable[
+        ..., dict[tuple[int, str], AbstractValue]
+    ]
+    _param_index_writes_from_result: Callable[
+        ..., dict[tuple[int, object], AbstractValue]
+    ]
+    _param_field_index_writes_from_result: Callable[
+        ..., dict[tuple[int, tuple[str, ...], object], AbstractValue]
+    ]
+    _param_index_field_writes_from_result: Callable[
+        ..., dict[tuple[int, object, tuple[str, ...]], AbstractValue]
+    ]
+    _param_field_index_field_writes_from_result: Callable[
+        ...,
+        dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+    ]
+    _function_base_env: Callable[[FunctionDef], TypeEnv]
+
+
 class SummarySolver(ExternalFunctionSummaryPhase):
     """求解函数 summary 并合并返回值、effects 与递归状态。"""
 
+    current_module: str | None = None
+
     def _solve_function_summary(
-        self,
+        self: _SummarySolverHost,
         function: FunctionDef,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -462,7 +655,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             self.current_module = previous_module
 
     def _copy_summary_effect_state(
-        self,
+        self: _SummarySolverHost,
         target: FunctionSummary,
         source: FunctionSummary,
     ) -> None:
@@ -504,7 +697,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         )
 
     def _join_summary_global_and_captured_writes(
-        self,
+        self: _SummarySolverHost,
         function_base_env: TypeEnv,
         effect_env: TypeEnv,
         previous_global_writes: dict[str, BindingFact],
@@ -536,7 +729,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         )
 
     def _join_summary_param_field_writes(
-        self,
+        self: _SummarySolverHost,
         key: FunctionKey,
         effect_env: TypeEnv,
         previous_writes: dict[tuple[int, str], AbstractValue],
@@ -559,7 +752,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _join_summary_param_index_writes(
-        self,
+        self: _SummarySolverHost,
         effect_context: EffectContext,
         effect_env: TypeEnv,
         previous_writes: dict[tuple[int, object], AbstractValue],
@@ -584,7 +777,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _join_summary_param_field_index_writes(
-        self,
+        self: _SummarySolverHost,
         effect_context: EffectContext,
         effect_env: TypeEnv,
         previous_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue],
@@ -609,7 +802,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _initialize_summary_metadata(
-        self,
+        self: _SummarySolverHost,
         function: FunctionDef,
         summary: FunctionSummary,
     ) -> None:
@@ -662,7 +855,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         summary.param_names = tuple(param.name for param in function.params)
 
     def _prepare_summary_parameters(
-        self,
+        self: _SummarySolverHost,
         function: FunctionDef,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -718,7 +911,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return current
 
     def _normalize_summary_return_value(
-        self,
+        self: _SummarySolverHost,
         function: FunctionDef,
         result: BlockResult,
         return_annotation: str | None,
@@ -737,7 +930,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return self._coerce_value_for_declared_storage(return_annotation, return_value)
 
     def _analyze_summary_iteration(
-        self,
+        self: _SummarySolverHost,
         function: FunctionDef,
         key: FunctionKey,
         args: list[AbstractValue],

@@ -45,8 +45,12 @@ class _ExternalFunctionSummaryHost(Protocol):
     def _declared_global_writes(self, writes: dict[str, str]) -> dict[str, BindingFact]: ...
 
 __all__: list[str] = [
+    "ExternalFunctionSummaryHost",
     "ExternalFunctionSummaryPhase",
 ]
+
+
+ExternalFunctionSummaryHost = _ExternalFunctionSummaryHost
 
 
 class ExternalFunctionSummaryPhase:

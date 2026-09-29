@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__ = ["EngineInitialization"]
+__all__ = ["EngineInitialization", "EngineInitializationHost"]
 
 from collections.abc import Iterable
 from dataclasses import replace
@@ -175,6 +175,10 @@ class _EngineInitializationHost(Protocol):
         bindings: dict[str, str],
         owner_refs: set[str],
     ) -> str: ...
+
+
+EngineInitializationHost = _EngineInitializationHost
+
 
 class EngineInitialization:
     """初始化 TypeFlow policy、声明索引和类型解析上下文。"""
