@@ -1744,6 +1744,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `2337 errors / 11033 warnings`。
 - adapter、StopIteration carrier、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-002 call expected types host contract
+
+- 为 `typeflow/engine_call_expected_types.py` 建立显式宿主协作契约，覆盖 constructor/method dispatch、type-object
+  construction、iterable/container expected annotations 与 keyword normalization；不改变 overload 选择、泛型
+  substitution、静态容器 facts 或 ownership 语义。
+- 验证：目标 BasedPyright `0 errors / 55 warnings`，Ruff/compileall 通过；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `2285 errors / 10966 warnings`。
+- adapter、StopIteration carrier、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-002 aggregate builtins host contract
 
 - 为 `typeflow/engine_aggregate_builtins.py` 建立 filter/abs/round/min-max、lazy iterator effect、callback 与
