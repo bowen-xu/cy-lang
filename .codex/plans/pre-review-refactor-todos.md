@@ -1301,3 +1301,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_initialization.py` 建立初始化阶段的最小宿主 Protocol，显式声明 policy、声明索引、模块/别名解析、函数注册、继承验证和 storage-annotation validation 协作边界；不改变声明注册顺序、类型别名解析、class/interface lookup 或 storage hashability 语义。
 - 验证：目标 BasedPyright `0 errors / 115 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5269 errors / 15166 warnings / 0 notes`；剩余 engine/context contract、TypeInferrer/MirLowerer/LLVMCodeGen session/collaborator 完整迁移、PRE-010 长函数和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 暂缓项重新盘点
+
+- 按用户要求重新纳入 `tools/` 与此前暂缓的 TypeFlow 余项审查；先完成静态库存盘点，不宣称批量修复已经完成。
+- 当前 `basedpyright tools` 快照为 `7166 errors / 8916 warnings`，主要集中在 `tools/compiler_gate_steps/` 的历史 gate 脚本族；这些脚本与生成/验证辅助流程耦合较深，暂不进行无证据的机械类型改写。
+- 仍需保留在待办：TypeFlow 其余 engine/context contract、三大 composition-root session/collaborator 完整迁移、PRE-010 长函数、PRE-011 动态访问边界，以及 PRE-013 全量编译/ABI/LLJIT/native 验收。
