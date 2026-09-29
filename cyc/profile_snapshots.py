@@ -10,7 +10,7 @@ import re
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 __all__: list[str] = [
     "SCHEMA_VERSION",
@@ -28,7 +28,7 @@ __all__: list[str] = [
 SCHEMA_VERSION = 1
 
 
-def _optional_attribute(node: Any, name: str, default: Any = None) -> Any:
+def _optional_attribute(node: object, name: str, default: object = None) -> object:
     """读取 profile snapshot 外部节点的可选字段。
 
     HIR/MIR snapshot 同时服务于多个语义阶段；字段集合可能随阶段或兼容
@@ -50,8 +50,8 @@ class _SnapshotArtifactWriter(Protocol):
         content: str | bytes,
         *,
         suffix: str = ".txt",
-        meta: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+        meta: dict[str, object] | None = None,
+    ) -> dict[str, object]:
         """写入 snapshot 关联的文本或二进制 artifact。"""
 
         ...
@@ -60,12 +60,12 @@ class _SnapshotArtifactWriter(Protocol):
 def build_snapshot(
     *,
     name: str,
-    obj: Any,
+    obj: object,
     kind: str,
     level: str,
-    meta: dict[str, Any],
+    meta: dict[str, object],
     profiler: _SnapshotArtifactWriter,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """序列化 HIR、MIR 或 LLVM IR snapshot，并附带结构化摘要。"""
     if kind == "hir":
         data = _snapshot_hir(name, obj, level=level)
@@ -81,8 +81,8 @@ def build_snapshot(
 
 
 def _base_snapshot(
-    *, kind: str, stage: str, module: dict[str, Any] | None = None
-) -> dict[str, Any]:
+    *, kind: str, stage: str, module: dict[str, object] | None = None
+) -> dict[str, object]:
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": kind,
@@ -96,7 +96,7 @@ def _base_snapshot(
     }
 
 
-def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
+def _snapshot_hir(name: str, hir_module: object, *, level: str) -> dict[str, object]:
     module = {
         "name": _optional_attribute(hir_module, "name", None),
         "path": _optional_attribute(hir_module, "source_path", None),
@@ -152,7 +152,7 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
     return data
 
 
-def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
+def _hir_decl_node(hir_module: object, decl: object, index: int) -> dict[str, object]:
     module_name = _optional_attribute(hir_module, "name", "module")
     provenance = decl.provenance
     origin = provenance.origin_module_name or module_name
@@ -222,8 +222,8 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
 
 
 def _hir_scope_summary(
-    hir_module: Any, scope: Any
-) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    hir_module: object, scope: object
+) -> tuple[dict[str, object], list[dict[str, str]]]:
     module_name = _optional_attribute(hir_module, "name", "module")
     scope_id = f"hir:{module_name}:scope:module"
     symbols = _optional_attribute(scope, "symbols", {}) or {}
@@ -263,7 +263,7 @@ def _hir_scope_summary(
     return node, edges
 
 
-def _overload_count(value: Any) -> int:
+def _overload_count(value: object) -> int:
     funcs = _optional_attribute(value, "funcs", None)
     if funcs is not None:
         return len(funcs)
@@ -273,7 +273,7 @@ def _overload_count(value: Any) -> int:
         return 1
 
 
-def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
+def _snapshot_mir(name: str, mir_module: object, *, level: str) -> dict[str, object]:
     module = {"name": _optional_attribute(mir_module, "name", None)}
     data = _base_snapshot(kind="mir", stage=name, module=module)
     nodes = []
@@ -370,7 +370,7 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
     return data
 
 
-def _mir_instr_summary(instr: Any) -> dict[str, Any] | None:
+def _mir_instr_summary(instr: object) -> dict[str, object] | None:
     if instr is None:
         return None
     return {
@@ -387,7 +387,7 @@ def _mir_instr_summary(instr: Any) -> dict[str, Any] | None:
 
 def _snapshot_llvm_ir(
     name: str, ir: str, *, profiler: _SnapshotArtifactWriter
-) -> dict[str, Any]:
+) -> dict[str, object]:
     artifact = profiler.artifact(name, ir, suffix=".ll", meta={"kind": "llvm-ir"})
     data = _base_snapshot(kind="llvm-ir", stage=name)
     functions = re.findall(
@@ -415,7 +415,7 @@ def _snapshot_llvm_ir(
     return data
 
 
-def _hir_decl_kind(obj: Any) -> str:
+def _hir_decl_kind(obj: object) -> str:
     name = type(obj).__name__
     if name == "HirFunction":
         return "function"
@@ -432,7 +432,7 @@ def _hir_decl_kind(obj: Any) -> str:
     return name.removeprefix("Hir").lower()
 
 
-def _simple_names(values: list[Any]) -> list[str]:
+def _simple_names(values: list[object]) -> list[str]:
     result = []
     for value in values:
         name = _optional_attribute(value, "source_name", None) or _optional_attribute(
@@ -444,7 +444,7 @@ def _simple_names(values: list[Any]) -> list[str]:
     return result
 
 
-def _type_text(value: Any) -> str | None:
+def _type_text(value: object) -> str | None:
     if value is None:
         return None
     if isinstance(value, (str, int, float, bool)):
@@ -460,13 +460,13 @@ def _type_text(value: Any) -> str | None:
     return text
 
 
-def _mir_var_name(value: Any) -> str | None:
+def _mir_var_name(value: object) -> str | None:
     if value is None:
         return None
     return _optional_attribute(value, "name", None) or _type_text(value)
 
 
-def _mir_operand_summary(value: Any) -> dict[str, Any] | None:
+def _mir_operand_summary(value: object) -> dict[str, object] | None:
     if value is None:
         return None
     return {
@@ -476,7 +476,9 @@ def _mir_operand_summary(value: Any) -> dict[str, Any] | None:
     }
 
 
-def _json_safe(value: Any, *, max_depth: int = 4, _seen: set[int] | None = None) -> Any:
+def _json_safe(
+    value: object, *, max_depth: int = 4, _seen: set[int] | None = None
+) -> object:
     if _seen is None:
         _seen = set()
     if max_depth < 0:
@@ -524,7 +526,7 @@ def _json_safe(value: Any, *, max_depth: int = 4, _seen: set[int] | None = None)
         _seen.discard(object_id)
 
 
-def _write_json(path: Path, data: dict[str, Any]) -> None:
+def _write_json(path: Path, data: dict[str, object]) -> None:
     path.write_text(
         json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

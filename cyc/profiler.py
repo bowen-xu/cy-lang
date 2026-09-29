@@ -10,7 +10,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 from cyc.profile_snapshots import (
     SCHEMA_VERSION,
@@ -62,10 +61,10 @@ class NullCompilerProfiler:
     def snapshot(
         self,
         name: str,
-        obj: Any,
+        obj: object,
         *,
         kind: str,
-        meta: dict[str, Any] | None = None,
+        meta: dict[str, object] | None = None,
     ) -> None:
         """忽略 snapshot 请求。"""
 
@@ -77,7 +76,7 @@ class NullCompilerProfiler:
         content: str | bytes,
         *,
         suffix: str = ".txt",
-        meta: dict[str, Any] | None = None,
+        meta: dict[str, object] | None = None,
     ) -> None:
         """忽略 artifact 写入并返回空结果。"""
 
@@ -137,14 +136,18 @@ class CompilerProfiler:
         self._stage_counter = 0
         self._snapshot_counter = 0
         self._artifact_counter = 0
-        self.stages: list[dict[str, Any]] = []
-        self.events: list[dict[str, Any]] = []
-        self.snapshots: list[dict[str, Any]] = []
-        self.artifacts: list[dict[str, Any]] = []
+        self.stages: list[dict[str, object]] = []
+        self.events: list[dict[str, object]] = []
+        self.snapshots: list[dict[str, object]] = []
+        self.artifacts: list[dict[str, object]] = []
 
         module = safe_name(Path(filepath).stem or "module")
-        run_name = f"{datetime.now(UTC).strftime('%Y-%m-%dT%H-%M-%S')}-{os.getpid()}-{module}"
-        self.run_dir = Path(config.output_dir).expanduser().resolve() / "runs" / run_name
+        run_name = (
+            f"{datetime.now(UTC).strftime('%Y-%m-%dT%H-%M-%S')}-{os.getpid()}-{module}"
+        )
+        self.run_dir = (
+            Path(config.output_dir).expanduser().resolve() / "runs" / run_name
+        )
         self.snapshots_dir = self.run_dir / "snapshots"
         self.artifacts_dir = self.run_dir / "artifacts"
         self.snapshots_dir.mkdir(parents=True, exist_ok=True)
@@ -200,10 +203,10 @@ class CompilerProfiler:
     def snapshot(
         self,
         name: str,
-        obj: Any,
+        obj: object,
         *,
         kind: str,
-        meta: dict[str, Any] | None = None,
+        meta: dict[str, object] | None = None,
     ) -> None:
         """序列化并登记一个 HIR、MIR 或 LLVM snapshot。"""
 
@@ -239,12 +242,15 @@ class CompilerProfiler:
         content: str | bytes,
         *,
         suffix: str = ".txt",
-        meta: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+        meta: dict[str, object] | None = None,
+    ) -> dict[str, object]:
         """写入一个 profiler artifact 并返回其稳定元数据。"""
 
         self._artifact_counter += 1
-        path = self.artifacts_dir / f"{self._artifact_counter:03d}-{safe_name(name)}{suffix}"
+        path = (
+            self.artifacts_dir
+            / f"{self._artifact_counter:03d}-{safe_name(name)}{suffix}"
+        )
         if isinstance(content, bytes):
             path.write_bytes(content)
         else:
@@ -293,7 +299,7 @@ class CompilerProfiler:
         except OSError:
             latest.write_text(str(self.run_dir), encoding="utf-8")
 
-    def _write_text_summary(self, profile: dict[str, Any]) -> None:
+    def _write_text_summary(self, profile: dict[str, object]) -> None:
         lines = [
             f"command: {profile['command']}",
             f"input: {profile['input']}",

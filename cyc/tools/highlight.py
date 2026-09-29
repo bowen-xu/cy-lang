@@ -6,7 +6,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 from antlr4 import CommonTokenStream, InputStream, ParseTreeWalker, Token
 from antlr4.error.ErrorListener import ErrorListener
@@ -96,7 +96,7 @@ class CollectingErrorListener(ErrorListener):
         self.errors.append(HighlightError(line=line, column=column, message=str(msg)))
 
 
-def _terminal_token(node: Any) -> Token | None:
+def _terminal_token(node: object) -> Token | None:
     if node is None:
         return None
     try:
@@ -114,7 +114,7 @@ def _terminal_token(node: Any) -> Token | None:
     return None
 
 
-def _first_terminal_token(node: Any) -> Token | None:
+def _first_terminal_token(node: object) -> Token | None:
     if node is None:
         return None
     token = _terminal_token(node)
@@ -131,7 +131,7 @@ def _first_terminal_token(node: Any) -> Token | None:
     return None
 
 
-def _first_name_token(node: Any) -> Token | None:
+def _first_name_token(node: object) -> Token | None:
     if node is None:
         return None
     if isinstance(node, list | tuple):
@@ -174,7 +174,7 @@ def _symbol_payload(token: Token, kind: str) -> Symbol:
     )
 
 
-def _name_tokens(node: Any) -> list[Token]:
+def _name_tokens(node: object) -> list[Token]:
     if node is None:
         return []
     try:
@@ -206,7 +206,7 @@ def _module_names_for_path(path: str) -> set[str]:
     return names
 
 
-def _parse_source(source: str) -> tuple[Any, list[HighlightError]]:
+def _parse_source(source: str) -> tuple[object, list[HighlightError]]:
     input_stream = InputStream(source)
     lexer = CyLexer(input_stream)
     lexer_errors = CollectingErrorListener()
@@ -250,7 +250,7 @@ def _builtin_module_files() -> list[dict[str, str]]:
 
 
 def _build_module_symbol_index(
-    files: list[dict[str, Any]],
+    files: list[dict[str, object]],
 ) -> dict[str, dict[str, Symbol]]:
     modules: dict[str, dict[str, Symbol]] = {}
     for file in [*_builtin_module_files(), *files]:
@@ -271,7 +271,7 @@ class SymbolDeclarationListener(CyListener):
         self.symbols: dict[str, Symbol] = {}
         self.tokens: dict[tuple[int, int, str], HighlightToken] = {}
 
-    def _add_declaration(self, node: Any, kind: str, semantic_type: str) -> None:
+    def _add_declaration(self, node: object, kind: str, semantic_type: str) -> None:
         try:
             name_node = node.NAME()
         except AttributeError:
@@ -365,7 +365,7 @@ class SymbolUseListener(CyListener):
         self.tokens.setdefault((payload.line, payload.column, payload.text), payload)
 
     def _add_first_name_use(
-        self, ctx: Any, *, allow_builtin_types: set[str] | None = None
+        self, ctx: object, *, allow_builtin_types: set[str] | None = None
     ) -> None:
         names = _name_tokens(ctx)
         token = names[0] if names else None
@@ -447,11 +447,11 @@ class SymbolUseListener(CyListener):
 
     def _handle_import(
         self,
-        dotted_name: Any,
+        dotted_name: object,
         import_items: CyParser.Import_itemsContext | None,
         *,
         is_from_import: bool,
-        alias_node: Any = None,
+        alias_node: object = None,
     ) -> None:
         module_tokens = _name_tokens(dotted_name)
         if not module_tokens:
@@ -610,8 +610,8 @@ class SymbolUseListener(CyListener):
 def analyze_source(
     source: str,
     filename: str = "snippet.cy",
-    files: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
+    files: list[dict[str, object]] | None = None,
+) -> dict[str, object]:
     """解析源码并返回语义高亮 token、声明符号和错误列表。"""
 
     tree, errors = _parse_source(source)
