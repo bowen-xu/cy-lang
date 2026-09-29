@@ -13,6 +13,7 @@ from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine, TypeFlowResult
 from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.incremental import TypeFlowIncrementalSession
+from typeflow.model import Stmt
 from typeflow.reporting_hir_contract import (
     HIRAdapterContract,
     HIRClassContract,
@@ -322,7 +323,7 @@ def analyze_semantic_hir_function_with_typeflow(
     builtin_classes: Iterable[ClassDef] = (),
     builtin_functions: Iterable[FunctionDef] = (),
     incremental_session: TypeFlowIncrementalSession | None = None,
-    adapted_statements: list[object] | None = None,
+    adapted_statements: list[Stmt] | None = None,
 ) -> TypeFlowResult:
     """使用 TypeFlow 分析一个语义 HIR 函数并返回结果。"""
     typed_module = cast(HIRModuleContract, module)

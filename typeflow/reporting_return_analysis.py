@@ -16,7 +16,7 @@ from typeflow.differential import (
 from typeflow.engine import TypeFlowResult
 from typeflow.functions import FunctionDef
 from typeflow.incremental import TypeFlowIncrementalSession
-from typeflow.model import For, If, Match, Try, While
+from typeflow.model import For, If, Match, Stmt, Try, While
 from typeflow.model import Return as TypeFlowReturn
 from typeflow.reporting import (
     SemanticHIRFunctionReport,
@@ -199,7 +199,7 @@ def _semantic_hir_return_report_for_stmt(
     function: object,
     return_stmt: object,
     *,
-    adapted_statements: list[object],
+    adapted_statements: list[Stmt],
     typeflow_result: TypeFlowResult,
     type_relation: TypeRelation | None = None,
     label: str,
@@ -234,10 +234,10 @@ def _semantic_hir_return_report_for_stmt(
 def _semantic_hir_return_site_type(
     function: object,
     return_stmt: object,
-    adapted_statements: list[object],
+    adapted_statements: list[Stmt],
     typeflow_result: TypeFlowResult,
 ) -> str:
-    hir_returns = semantic_hir_return_statements(function.body)
+    hir_returns = semantic_hir_return_statements(cast(HIRFunctionContract, function).body)
     adapted_returns = _typeflow_return_statements(adapted_statements)
     try:
         index = next(index for index, item in enumerate(hir_returns) if item is return_stmt)

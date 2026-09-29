@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Protocol, cast
 
-from typeflow.functions import FunctionParam
+from typeflow.classes import ClassDef, InterfaceDef
+from typeflow.functions import FunctionParam, ModuleDef
+from typeflow.model import Stmt
 
 __all__ = [
     "HIRAdapterContract",
@@ -131,19 +133,19 @@ class HIRAdapterContract(Protocol):
         """将 HIR 参数转换为 TypeFlow 参数。"""
         ...
 
-    def adapt_stmts(self, nodes: Iterable[object]) -> list[object]:
+    def adapt_stmts(self, nodes: Iterable[object]) -> list[Stmt]:
         """将 HIR 语句转换为 TypeFlow 语句。"""
         ...
 
-    def adapt_module(self, node: object) -> object:
+    def adapt_module(self, node: object) -> ModuleDef:
         """将 HIR 模块转换为 TypeFlow 模块。"""
         ...
 
-    def adapt_classes(self, node: object) -> Iterable[object]:
+    def adapt_classes(self, node: object) -> Iterable[ClassDef]:
         """返回模块中的 TypeFlow 类定义。"""
         ...
 
-    def adapt_protocols(self, node: object) -> Iterable[object]:
+    def adapt_protocols(self, node: object) -> Iterable[InterfaceDef]:
         """返回模块中的 TypeFlow 协议定义。"""
         ...
 
