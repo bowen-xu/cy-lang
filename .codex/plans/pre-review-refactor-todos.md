@@ -350,6 +350,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `typeflow/engine_sequence_methods.py::_infer_builtin_method`（约 790 行）：按 search/pop/dict/views/contains/set/mutator/sort/clear
   九个真实职责 helper 拆分，保留原有分派顺序和 `dict.pop` 回落路径。
 - [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分，保留递归环境传播。
+- [x] `typeflow/engine_builtin_method_facts.py::_update_static_builtin_method_fact`（456 行）：按已知 list、list prefix、set、dict 与 clear 事实更新拆分，根入口降至 29 行。
 - [ ] TypeFlow summary/builtin 其余大方法。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
@@ -883,3 +884,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 358 行 `_apply_stop_iteration_prefix_effects_inner` 拆为 call/method/invoke/constructor、condition/operator、index 和 subexpression helper，根入口只保留顺序分派；`env` 继续作为唯一递归状态 owner。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 StopIteration、borrow/ownership 或 call effect 传播。
+
+### 2026-09-29 PRE-010 TypeFlow builtin static facts batch
+
+- 将 456 行 `_update_static_builtin_method_fact` 按已知 list、list prefix、set、dict 与 clear 五个真实事实更新职责拆分，根入口降至 29 行；未复制 env 或 container ownership 状态。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；静态 list/dict/set facts、prefix tail 与 fallback cleanup 行为保持不变。

@@ -19,6 +19,9 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 同日又将 StopIteration prefix 的总控按调用、构造、条件/运算、索引和子表达式职责拆开；递归仍通过显式 `TypeEnv`
 传递，未引入隐藏状态或改变语义传播。
 
+随后将 builtin static fact 总控按 list/list-prefix/set/dict/clear 事实更新拆开；静态容器 metadata 与 fallback cleanup
+仍由原有 TypeEnv/AbstractValue 路径传播。
+
 本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 516 个手写模块、1,945 条边；历史全仓规范 strict 扫描曾发现 862 个手写模块中的 5,595 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。此前暂缓的 `typeflow/` 与 `tools/` 已恢复处理，当前快照为 864 模块、2,212 findings。
 
 本轮结束前补充了 feature ownership 静态门禁：manifest、审计脚本和测试均已建立并通过窄验证。初始粗分类曾
