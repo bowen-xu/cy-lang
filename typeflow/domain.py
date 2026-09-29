@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from typeflow.diagnostics import Origin
+from typeflow.type_set import TypeSet
 from typeflow.types import TypeKey
+from typeflow.variant_fact import VariantFact
 
 UNKNOWN_CONST = object()
 
@@ -20,36 +22,6 @@ class TypeCertainty(str, Enum):
     UNION_EXACT = "union_exact"
     CONSERVATIVE = "conservative"
     UNKNOWN = "unknown"
-
-
-from .type_set_part_01 import TypeSetPart01
-
-
-@dataclass(frozen=True)
-class TypeSet(TypeSetPart01):
-    """Finite set of possible runtime types plus bottom/top sentinels."""
-
-    members: frozenset[TypeKey] = field(default_factory=frozenset)
-
-    is_top: bool = False
-
-    is_bottom: bool = False
-
-    top_bound: TypeKey | None = None
-
-
-from .variant_fact_part_01 import VariantFactPart01
-
-
-@dataclass(frozen=True)
-class VariantFact(VariantFactPart01):
-    """Runtime-tag knowledge for a variant-like abstract value."""
-
-    storage_members: tuple[TypeKey, ...]
-
-    possible_indices: frozenset[int]
-
-    exact: bool = True
 
 
 @dataclass(frozen=True)

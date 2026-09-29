@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
 from typeflow.diagnostics import Origin
+from typeflow.type_bounds import join_top_bounds
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
 if TYPE_CHECKING:
@@ -274,15 +275,6 @@ def join_storage_type(left: str | None, right: str | None, type_set: TypeSet) ->
     if type_set.is_bottom:
         return left or right
     return type_set.to_storage_type()
-
-
-def join_top_bounds(left: TypeKey | None, right: TypeKey | None) -> TypeKey | None:
-    """合并两个兼容的类型上界。"""
-    if left == right:
-        return left
-    if left is None or right is None:
-        return None
-    return None
 
 
 def top_bound_from_joined_values(left: AbstractValue, right: AbstractValue) -> TypeKey | None:
