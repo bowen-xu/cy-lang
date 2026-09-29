@@ -743,6 +743,12 @@ ownership、index 更新、cleanup 与 MIR block 顺序。compileall、Ruff、co
 feature ownership `0 findings`、dict-view/container 精准 integration `40 passed / 87 deselected`；其余大型职责模块、
 composition-root session owner 和 PRE-013 最终长测仍未完成。
 
+随后完成 PRE-009 typed direct initialization family 批次：将 `build_typed_direct_init` 按 collection、scalar/reference、
+named class 与 variant/union 类型族拆为无状态 helper，公开入口仅负责类型分派；保持直接初始化诊断、默认值、引用
+目标、generic class 参数、variant storage 与 unresolved call HIR 结果。compileall、Ruff、BasedPyright `0 errors / 0 warnings`、
+coding-standard `876 modules / 0 findings`、typed-direct/ref-model 精准 integration `17 passed / 257 deselected`；其余
+大型职责模块、composition-root session owner 和 PRE-013 最终长测仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

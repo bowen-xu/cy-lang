@@ -1059,3 +1059,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 `iter(dict.values())`、`iter(dict.items())` 以及 enumerate 的 callable storage metadata、key/value/item tuple ownership、迭代器 index 更新和 loop cleanup 顺序。
 - 验证：compileall、Ruff、coding-standard `876 modules / 0 findings`、feature ownership `0 findings`；dict-view/container 精准 integration `40 passed / 87 deselected`。
 - 仍未完成：其余大型职责模块、三大 composition-root 完整 session owner 迁移和 PRE-013 最终长测。
+
+### 2026-09-29 PRE-009 typed direct initialization family batch
+
+- 将 `build_typed_direct_init` 按 collection、scalar/reference、named class 和 variant/union 四个类型族拆为无状态 helper；公开入口只负责类型分派。
+- 保持所有直接初始化诊断文本、默认值、引用目标、generic class 参数、variant storage 和 unresolved call HIR 结果不变。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings`、coding-standard `876 modules / 0 findings`；typed-direct/ref-model 精准 integration `17 passed / 257 deselected`。
+- 仍未完成：其余大型职责模块、三大 composition-root 完整 session owner 迁移和 PRE-013 最终长测。
