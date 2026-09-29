@@ -1265,3 +1265,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_type_object_method_values.py` 建立 type-object method dispatch 的最小宿主 Protocol，明确 type-object membership、interface/class dispatch、method layer、argument completion、generic specialization 与 static summary 协作边界；不改变 type-object method lookup、overload filtering、specialization 或 summary materialization 语义。
 - 验证：目标 BasedPyright `0 errors / 18 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5418 errors / 15292 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 callable literals host contract
+
+- 为 `engine_callable_literals.py` 建立 lambda/local-function materialization 的最小宿主 Protocol，明确 callable site counters、lambda definition/capture registries、annotation resolution 与 contained-object ownership 协作边界；同时将 local-function site key 明确收窄为整数，保持 callable identity、capture 和 ownership 语义。
+- 验证：目标 BasedPyright `0 errors / 32 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5397 errors / 15275 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
