@@ -1406,3 +1406,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 在 `typeflow/engine_function_candidates.py` 明确 function specialization、summary cache、recursive solve 和 return materialization 的私有协作者边界，保持递归 summary、seeded summary 和 fallback return 语义。
 - 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14692 warnings / 0 notes`。
+
+### 2026-09-30 PRE-011 tool-ignore reason closure
+
+- 为本轮五个 TypeFlow collaborator Protocol 文件中的局部 `pyright` 忽略标注补充中文边界原因，确保动态/私有协作者诊断不会形成新的 unexplained-tool-ignore 规范债务。
+- 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；TypeFlow coding-standard 子审计无 unexplained-tool-ignore；完整 TypeFlow `2129 passed / 383 subtests`；静态快照保持 `4926 errors / 14692 warnings / 0 notes`。
