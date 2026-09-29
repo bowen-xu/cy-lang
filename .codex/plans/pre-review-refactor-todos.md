@@ -1090,3 +1090,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 abstract value join、variant/ownership/ref 元数据、binding join、storage bound 和 TypeFlow bridge 行为不变。
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `879 modules / 0 findings`、feature ownership/dependency `0 findings`；完整 TypeFlow `2385 passed / 587 subtests`。
 - 全仓 TypeFlow BasedPyright 快照由 `6549 errors / 17246 warnings` 记录；剩余为 TypeEnv fragment、engine host/context 等既有类型库存，PRE-002/004 与 PRE-013 仍未完成。
+
+### 2026-09-30 PRE-002/008 TypeEnv contract
+
+- 将 `TypeEnvPart01`–`TypeEnvPart04` 合并为职责命名模块 `typeflow/type_env.py`，并把 `OwnershipFact` 与环境生命周期运算放在同一显式领域对象中。
+- `typeflow.domain` 降为公共兼容入口；旧编号 fragment 生产路径已删除，`domain_operations` 仅保留无状态运算和兼容导出，未改变 binding/field/index/cleanup/ownership join 语义。
+- 验证：compileall、Ruff、`type_env.py`/domain 相关 BasedPyright `0 errors / 0 warnings`、coding-standard strict `876 modules / 0 findings`、feature ownership/dependency `0 findings`；完整 TypeFlow `2385 passed / 587 subtests`。
+- 全仓 TypeFlow BasedPyright 快照由 `6549 errors / 17246 warnings` 降至 `6234 errors / 16360 warnings`；其余 engine/context/type fragment 债务、composition-root session owner 与 PRE-013 最终长测仍未完成。
