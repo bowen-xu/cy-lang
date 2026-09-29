@@ -732,3 +732,8 @@ Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlo
 keyword normalization、summary、StopIteration、escape 和 cleanup 语义。目标 BasedPyright `0 errors / 60 warnings`、
 Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3175 errors / 12177 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 container constructors host contract：`engine_container_constructors.py` 以显式
+宿主 Protocol 声明 list/set/tuple/dict constructor、静态 entries、dynamic expansion 与 ownership facts 协作；
+保持类型推导、hashable 校验、常量合并和 contained-object 语义。目标 BasedPyright `0 errors / 61 warnings`、
+Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3116 errors / 12088 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。

@@ -980,6 +980,11 @@ ownership 与静态 facts 语义。目标 BasedPyright `0 errors / 60 warnings`�
 normalization 和 cleanup 语义。目标 BasedPyright `0 errors / 60 warnings`、Ruff/compileall、coding-standard
 strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3175 errors / 12177 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
+2026-09-30 完成 PRE-002 container constructors host contract：容器构造器模块改用显式宿主协作协议，覆盖
+list/set/tuple/dict、静态 entries、dynamic sized expansion 与 ownership facts；保持 hashable、常量和
+contained-object 语义。目标 BasedPyright `0 errors / 61 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3116 errors / 12088 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
 2026-09-30 完成 PRE-002 primitive methods host contract：primitive/operator、dict type-object、container 与
 iterator constructor 模块改用显式宿主契约，保留 numeric 检查、静态 entries、range/len 和 lazy-effect 边界。
 目标 BasedPyright `0 errors / 76 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
