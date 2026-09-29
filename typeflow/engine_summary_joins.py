@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["SummaryJoins"]
 
 from typeflow.domain import AbstractValue
+
+
+class _SummaryJoinsHost(Protocol):
+    """summary join 运算所需的最小宿主策略契约。"""
+
+    max_variant_members: int
 
 
 class SummaryJoins:
     """合并多条 summary 路径的 field/index/return writes。"""
 
     def _join_field_writes(
-        self,
+        self: _SummaryJoinsHost,
         left: dict[tuple[int, str], AbstractValue],
         right: dict[tuple[int, str], AbstractValue],
     ) -> dict[tuple[int, str], AbstractValue]:
@@ -26,7 +34,7 @@ class SummaryJoins:
         return result
 
     def _join_index_writes(
-        self,
+        self: _SummaryJoinsHost,
         left: dict[tuple[int, object], AbstractValue],
         right: dict[tuple[int, object], AbstractValue],
     ) -> dict[tuple[int, object], AbstractValue]:
@@ -41,7 +49,7 @@ class SummaryJoins:
         return result
 
     def _join_field_index_writes(
-        self,
+        self: _SummaryJoinsHost,
         left: dict[tuple[int, tuple[str, ...], object], AbstractValue],
         right: dict[tuple[int, tuple[str, ...], object], AbstractValue],
     ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
@@ -56,7 +64,7 @@ class SummaryJoins:
         return result
 
     def _join_index_field_writes(
-        self,
+        self: _SummaryJoinsHost,
         left: dict[tuple[int, object, tuple[str, ...]], AbstractValue],
         right: dict[tuple[int, object, tuple[str, ...]], AbstractValue],
     ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
@@ -71,7 +79,7 @@ class SummaryJoins:
         return result
 
     def _join_field_index_field_writes(
-        self,
+        self: _SummaryJoinsHost,
         left: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
         right: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
@@ -86,7 +94,7 @@ class SummaryJoins:
         return result
 
     def _join_return_field_writes(
-        self,
+        self: _SummaryJoinsHost,
         left: dict[tuple[str, str], AbstractValue],
         right: dict[tuple[str, str], AbstractValue],
     ) -> dict[tuple[str, str], AbstractValue]:

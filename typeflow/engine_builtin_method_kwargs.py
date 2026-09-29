@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["BuiltinMethodKwargs"]
 
 from typeflow.domain import AbstractValue
@@ -18,11 +20,51 @@ from typeflow.types import (
 )
 
 
+class _BuiltinMethodKwargsHost(Protocol):
+    """builtin method keyword normalization 所需的最小宿主协作契约。"""
+
+    def _dict_type_object_has_builtin_method(self, target: TypeKey, name: str) -> bool: ...
+
+    def _builtin_method_keyword_signature(
+        self, receiver: AbstractValue, name: str
+    ) -> tuple[tuple[str, ...], int] | None: ...
+
+    def _normalize_dict_update_method_kwargs(
+        self,
+        receiver: AbstractValue,
+        positional: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+    ) -> list[AbstractValue]: ...
+
+    def _normalize_list_sort_method_kwargs(
+        self,
+        positional: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+    ) -> list[AbstractValue]: ...
+
+    def _normalize_dict_update_method_expr_kwargs(
+        self,
+        receiver: AbstractValue,
+        positional: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+    ) -> list[Expr]: ...
+
+    def _normalize_list_sort_method_expr_kwargs(
+        self,
+        positional: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+    ) -> list[Expr]: ...
+
+    def _receiver_has_only_dict_types(self, receiver: AbstractValue) -> bool: ...
+
+    def _receiver_has_only_list_types(self, receiver: AbstractValue) -> bool: ...
+
+
 class BuiltinMethodKwargs:
     """规范化 builtin method 的 keyword signature 与表达式参数。"""
 
     def _builtin_method_keyword_signature_for_type(
-        self, typ: TypeKey, name: str
+        self: _BuiltinMethodKwargsHost, typ: TypeKey, name: str
     ) -> tuple[tuple[str, ...], int] | None:
         if (
             typ.kind == TypeKind.TYPE_OBJECT
@@ -167,7 +209,7 @@ class BuiltinMethodKwargs:
         return None
 
     def _normalize_builtin_method_kwargs(
-        self,
+        self: _BuiltinMethodKwargsHost,
         method_name: str,
         receiver: AbstractValue,
         positional: list[AbstractValue],
@@ -213,7 +255,7 @@ class BuiltinMethodKwargs:
         return [value for value in ordered[: last_value_index + 1] if value is not None]
 
     def _normalize_builtin_method_expr_kwargs(
-        self,
+        self: _BuiltinMethodKwargsHost,
         method_name: str,
         receiver: AbstractValue,
         positional: tuple[Expr, ...],
