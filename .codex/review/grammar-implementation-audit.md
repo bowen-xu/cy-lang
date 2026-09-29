@@ -591,3 +591,8 @@ TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714
 TypeFlow `2335 passed / 383 subtests`；interface fallback、readonly mutation、generic specialization、summary
 materialization 与错误语义保持不变。TypeFlow summary/builtin 其余大方法、PRE-004 composition-root/session 解耦和
 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow iterator constructor 批次：将 `_infer_call` 中 `iter`、`enumerate`、`zip` 的元素类型、
+常量结果与 ownership fact 推导抽为 `_infer_iterator_constructor_call`，保留 strict zip 长度校验、iterator child facts
+和 lazy effect 传播。compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；summary/builtin 其余大方法、
+PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。

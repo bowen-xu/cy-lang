@@ -283,84 +283,9 @@ class PrimitiveMethods:
             return self._infer_alloc_call(args, env, call_site=call_site)
         if name == "dealloc":
             return self._infer_dealloc_call(args)
-        if name == "iter":
-            if len(args) != 1:
-                raise TypeFlowError("iter(...) expects 1 argument")
-            protocol_iter = self._explicit_iterator_protocol_value(args[0])
-            if protocol_iter is not None:
-                return protocol_iter
-            element_set = self._iter_element_type_set(args[0])
-            item_type = self._iter_element_storage_type(args[0], element_set)
-            const_value = self._static_iter_const(args[0])
-            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
-                args[0], const_value
-            )
-            return AbstractValue.of_type(
-                f"iter[{item_type}]",
-                local_ref_targets=local_ref_targets,
-                contained_object_ids=contained_object_ids,
-                lazy_iterator_effects=args[0].lazy_iterator_effects,
-                const_value=const_value,
-                origin="iter",
-            )
-        if name == "enumerate":
-            if len(args) not in {1, 2}:
-                raise TypeFlowError("enumerate(...) expects 1 or 2 arguments")
-            start = (
-                args[1]
-                if len(args) == 2
-                else AbstractValue.of_type(
-                    "int64", const_value=0, origin="enumerate default start"
-                )
-            )
-            if not self._type_set_assignable_to(start.type_set, "int64"):
-                raise TypeFlowError(
-                    f"enumerate(...) start expects int64, got {start.type_set.to_storage_type()}"
-                )
-            element_set = self._iter_element_type_set(args[0])
-            item_type = self._iter_element_storage_type(args[0], element_set)
-            const_value = self._static_enumerate_iter_const(args[0], start)
-            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
-                args[0], const_value
-            )
-            return AbstractValue.of_type(
-                f"iter[tuple[int64, {item_type}]]",
-                local_ref_targets=local_ref_targets,
-                contained_object_ids=contained_object_ids,
-                lazy_iterator_effects=args[0].lazy_iterator_effects,
-                const_value=const_value,
-                origin="enumerate",
-            )
-        if name == "zip":
-            args, strict = self._zip_call_parts(args)
-            if strict is not None:
-                self._check_bool_like(strict, "zip strict")
-                if strict.const_value is True:
-                    lengths = [self._static_iterable_len(arg) for arg in args]
-                    known_lengths = [length for length in lengths if length is not None]
-                    if (
-                        len(known_lengths) == len(lengths)
-                        and len(set(known_lengths)) > 1
-                    ):
-                        raise TypeFlowError(
-                            "zip(strict=True) static iterable lengths differ"
-                        )
-            item_types = tuple(
-                self._iter_element_storage_type(arg, self._iter_element_type_set(arg))
-                for arg in args
-            )
-            const_value = self._static_zip_iter_const(args, env)
-            local_ref_targets, contained_object_ids = self._zip_result_child_facts(
-                args, const_value, env
-            )
-            return AbstractValue.of_type(
-                f"iter[tuple[{', '.join(item_types)}]]",
-                local_ref_targets=local_ref_targets,
-                contained_object_ids=contained_object_ids,
-                lazy_iterator_effects=self._zip_lazy_iterator_effects(args),
-                const_value=const_value,
-                origin="zip",
-            )
+        iterator_result = self._infer_iterator_constructor_call(name, args, env)
+        if iterator_result is not None:
+            return iterator_result
         if name == "next":
             return self._infer_next_call(args)
         if name in {"sorted", "reversed"}:
@@ -445,3 +370,85 @@ class PrimitiveMethods:
         if self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin=f"external call {name}")
         raise TypeFlowError(f"unknown call target '{name}'")
+
+    def _infer_iterator_constructor_call(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> AbstractValue | None:
+        """推导 iter、enumerate 和 zip 的元素、常量及 ownership facts。"""
+        if name == "iter":
+            if len(args) != 1:
+                raise TypeFlowError("iter(...) expects 1 argument")
+            protocol_iter = self._explicit_iterator_protocol_value(args[0])
+            if protocol_iter is not None:
+                return protocol_iter
+            element_set = self._iter_element_type_set(args[0])
+            item_type = self._iter_element_storage_type(args[0], element_set)
+            const_value = self._static_iter_const(args[0])
+            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
+                args[0], const_value
+            )
+            return AbstractValue.of_type(
+                f"iter[{item_type}]",
+                local_ref_targets=local_ref_targets,
+                contained_object_ids=contained_object_ids,
+                lazy_iterator_effects=args[0].lazy_iterator_effects,
+                const_value=const_value,
+                origin="iter",
+            )
+        if name == "enumerate":
+            if len(args) not in {1, 2}:
+                raise TypeFlowError("enumerate(...) expects 1 or 2 arguments")
+            start = (
+                args[1]
+                if len(args) == 2
+                else AbstractValue.of_type(
+                    "int64", const_value=0, origin="enumerate default start"
+                )
+            )
+            if not self._type_set_assignable_to(start.type_set, "int64"):
+                raise TypeFlowError(
+                    f"enumerate(...) start expects int64, got {start.type_set.to_storage_type()}"
+                )
+            element_set = self._iter_element_type_set(args[0])
+            item_type = self._iter_element_storage_type(args[0], element_set)
+            const_value = self._static_enumerate_iter_const(args[0], start)
+            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
+                args[0], const_value
+            )
+            return AbstractValue.of_type(
+                f"iter[tuple[int64, {item_type}]]",
+                local_ref_targets=local_ref_targets,
+                contained_object_ids=contained_object_ids,
+                lazy_iterator_effects=args[0].lazy_iterator_effects,
+                const_value=const_value,
+                origin="enumerate",
+            )
+        if name != "zip":
+            return None
+        args, strict = self._zip_call_parts(args)
+        if strict is not None:
+            self._check_bool_like(strict, "zip strict")
+            if strict.const_value is True:
+                lengths = [self._static_iterable_len(arg) for arg in args]
+                known_lengths = [length for length in lengths if length is not None]
+                if len(known_lengths) == len(lengths) and len(set(known_lengths)) > 1:
+                    raise TypeFlowError("zip(strict=True) static iterable lengths differ")
+        item_types = tuple(
+            self._iter_element_storage_type(arg, self._iter_element_type_set(arg))
+            for arg in args
+        )
+        const_value = self._static_zip_iter_const(args, env)
+        local_ref_targets, contained_object_ids = self._zip_result_child_facts(
+            args, const_value, env
+        )
+        return AbstractValue.of_type(
+            f"iter[tuple[{', '.join(item_types)}]]",
+            local_ref_targets=local_ref_targets,
+            contained_object_ids=contained_object_ids,
+            lazy_iterator_effects=self._zip_lazy_iterator_effects(args),
+            const_value=const_value,
+            origin="zip",
+        )

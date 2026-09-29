@@ -894,3 +894,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `_infer_method_call_named` 的单 receiver 类型分派抽为 `_infer_named_method_for_type`；总入口只保留 builtin/type-object 预检、结果合并和统一错误处理。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；interface fallback、readonly mutation、generic specialization 和 summary materialization 行为保持不变。
+
+### 2026-09-29 PRE-010 TypeFlow iterator constructor batch
+
+- 将 `_infer_call` 中 `iter`、`enumerate` 和 `zip` 的元素类型、常量结果与 ownership fact 推导抽为 `_infer_iterator_constructor_call`；通用 builtin 调度仅保留构造器前置检查与后续 numeric/collection 分派。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 strict zip 校验、iterator child facts 和 lazy effect 传播。
