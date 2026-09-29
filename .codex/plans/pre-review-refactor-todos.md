@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
 > 审计日期：2026-08-15
-> 状态：核心 `cyc/` 规范批次已收口；用户已于 2026-09-27 恢复 `typeflow/` 与 `tools/` 收口；composition root 与职责拆分库存仍在
+> 状态：核心 `cyc/` 规范批次已收口；用户已确认此前暂缓的 `typeflow/` 与 `tools/` 可以继续处理；composition root 与职责拆分库存仍在
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。
@@ -95,6 +95,11 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 
 当前执行范围已恢复：TypeFlow 的后续类型边界、summary/builtin/StopIteration 拆分和
 composition-root 收口重新纳入待办；先以窄类型边界和结构门禁批次推进，不一次性重写全部分片。
+
+2026-09-30 用户再次确认可以处理此前暂缓项。后续不再把 `typeflow/`、`tools/` 视为排除项：优先
+收口可批量验证的类型/门禁问题，再处理 composition-root session/collaborator 和最终 ABI/LLJIT
+验证。当前已完成的 `876 modules / 0 findings` 仅代表 coding-standard strict 通过；BasedPyright、
+大模块拆分、三大 composition root 的完整迁移和 PRE-013 最终长测仍必须单独完成并记录证据。
 
 当前目录级快照：
 

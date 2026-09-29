@@ -856,3 +856,6 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 随后完成 PRE-004 function candidate collaborator boundary：明确 specialization、summary cache、recursive solve 与 return materialization 的私有协作者边界，保持递归 summary/seeded summary/fallback return 语义；目标 Ruff、BasedPyright `0 errors / 0 warnings`，完整 TypeFlow `2129 passed / 383 subtests`，全目录快照为 `4926 errors / 14692 warnings / 0 notes`。
 随后完成 PRE-011 tool-ignore reason closure：为本轮五个 TypeFlow collaborator Protocol 文件中的局部 `pyright` 忽略标注补充中文边界原因，TypeFlow coding-standard 子审计的 unexplained-tool-ignore 已清零；目标 Ruff、BasedPyright `0 errors / 0 warnings`，完整 TypeFlow `2129 passed / 383 subtests`，静态快照保持 `4926 errors / 14692 warnings / 0 notes`。
 随后完成 PRE-013 TypeFlow strict formatting closure：统一本轮 Protocol/adapter/fixture 文件长签名与长文案格式，补齐 host Protocol 公共契约 docstring，局部 pyright 忽略均具备中文原因；全仓 Python coding-standard strict `876 modules / 0 findings`，目标 Ruff/BasedPyright `0 errors / 0 warnings`，完整 TypeFlow `2129 passed / 383 subtests`，静态快照为 `4926 errors / 14692 warnings / 0 notes`。该结果不等于 engine/context 类型债务、composition-root owner 或 ABI/LLJIT/native 最终长测完成。
+2026-09-30 范围决定更新：用户确认可以继续处理此前暂缓的 `typeflow/` 与 `tools/`。本记录将其视为
+当前审计范围的一部分；生成代码、`lljit/` 子模块仍按既定规则排除。后续完成度以实际类型、结构、
+行为和 ABI/LLJIT 证据为准，不以 coding-standard 单项全绿替代未完成项。
