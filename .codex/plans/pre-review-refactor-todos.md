@@ -1366,3 +1366,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `FunctionParam` 从 `typeflow/functions.py` 下沉到 `typeflow/model.py`，作为 Lambda/LocalFunction 与 FunctionDef 共同消费的独立模型值对象；`typeflow.functions.FunctionParam` 继续通过兼容导入公开，消除 `functions ↔ model` 静态导入环。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录 TypeFlow 快照更新为 `4926 errors / 14738 warnings / 0 notes`。
 - 仍未完成：TypeFlow 其余 engine/context 类型库存、三大 composition-root session/collaborator 完整迁移及 PRE-013 最终门禁。
+
+### 2026-09-30 PRE-011 metadata adapter boundary
+
+- 在 `typeflow/adapters/metadata.py` 的动态可选属性 adapter 边界将 `getattr` 结果显式收窄为 `object`，保留跨版本 HIR 元数据兼容行为，不把动态访问扩散到 TypeFlow 核心。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14737 warnings / 0 notes`。
