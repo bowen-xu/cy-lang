@@ -48,99 +48,11 @@ class StringMethods:
         trim_result = self._infer_str_trim_method(name, receiver, args)
         if trim_result is not None:
             return trim_result
-        if name in {"split", "rsplit"}:
-            if len(args) > 2:
-                raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
-            if args:
-                self._check_str_argument(args[0], f"str.{name}")
-                self._check_non_empty_static_str_argument(args[0], f"str.{name} separator")
-            if len(args) == 2:
-                self._check_int_index(args[1], f"str.{name} maxsplit")
-            const_value: object = UNKNOWN_CONST
-            if (
-                isinstance(receiver.const_value, str)
-                and (not args or isinstance(args[0].const_value, str))
-                and (len(args) < 2 or isinstance(args[1].const_value, int))
-            ):
-                if not args:
-                    parts = getattr(receiver.const_value, name)()
-                elif len(args) == 1:
-                    parts = getattr(receiver.const_value, name)(args[0].const_value)
-                else:
-                    parts = getattr(receiver.const_value, name)(
-                        args[0].const_value, args[1].const_value
-                    )
-                const_value = tuple(
-                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
-                    for part in parts
-                )
-            object_ids = (
-                (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
-            )
-            return AbstractValue.of_type(
-                "list[str]",
-                object_ids=object_ids,
-                const_value=const_value,
-                origin=f"str.{name}",
-            )
-        if name == "splitlines":
-            if len(args) > 1:
-                raise TypeFlowError("str.splitlines expects 0 or 1 argument")
-            if args:
-                self._check_bool_like(args[0], "str.splitlines keepends")
-            const_value: object = UNKNOWN_CONST
-            if isinstance(receiver.const_value, str) and (
-                not args or isinstance(args[0].const_value, bool)
-            ):
-                keepends = args[0].const_value if args else False
-                parts = receiver.const_value.splitlines(keepends)
-                const_value = tuple(
-                    AbstractValue.of_type("str", const_value=part, origin="str.splitlines item")
-                    for part in parts
-                )
-            object_ids = (
-                (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
-            )
-            return AbstractValue.of_type(
-                "list[str]",
-                object_ids=object_ids,
-                const_value=const_value,
-                origin="str.splitlines",
-            )
-        if name in {"partition", "rpartition"}:
-            if len(args) != 1:
-                raise TypeFlowError(f"str.{name} expects 1 argument")
-            self._check_str_argument(args[0], f"str.{name}")
-            self._check_non_empty_static_str_argument(args[0], f"str.{name} separator")
-            const_value: object = UNKNOWN_CONST
-            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str):
-                parts = (
-                    receiver.const_value.partition(args[0].const_value)
-                    if name == "partition"
-                    else receiver.const_value.rpartition(args[0].const_value)
-                )
-                const_value = tuple(
-                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
-                    for part in parts
-                )
-            return AbstractValue.of_type(
-                "tuple[str, str, str]", const_value=const_value, origin=f"str.{name}"
-            )
-        if name == "join":
-            if len(args) != 1:
-                raise TypeFlowError("str.join expects 1 argument")
-            item = self._iter_element_value_from_storage(args[0], "str.join item")
-            if not self._type_set_assignable_to(item.type_set, "str"):
-                raise TypeFlowError(
-                    f"str.join cannot accept element type {item.type_set.to_storage_type()} "
-                    f"for str iterable"
-                )
-            const_value = self._static_str_join_result(receiver, args[0])
-            return (
-                AbstractValue.of_type("str", const_value=const_value, origin="str.join")
-                if const_value is not None
-                else AbstractValue.of_type("str", origin="str.join")
-            )
+        collection_result = self._infer_str_collection_method(
+            name, receiver, args, call_expr
+        )
+        if collection_result is not None:
+            return collection_result
         raise TypeFlowError(f"unsupported str method {name}")
 
     def _infer_str_transform_method(
@@ -263,6 +175,117 @@ class StringMethods:
             )
             return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
         return AbstractValue.of_type("str", origin=f"str.{name}")
+
+    def _infer_str_collection_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue | None:
+        """推导字符串 split、partition 与 join 的集合结果。"""
+        if name in {"split", "rsplit"}:
+            if len(args) > 2:
+                raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
+            if args:
+                self._check_str_argument(args[0], f"str.{name}")
+                self._check_non_empty_static_str_argument(args[0], f"str.{name} separator")
+            if len(args) == 2:
+                self._check_int_index(args[1], f"str.{name} maxsplit")
+            const_value: object = UNKNOWN_CONST
+            if (
+                isinstance(receiver.const_value, str)
+                and (not args or isinstance(args[0].const_value, str))
+                and (len(args) < 2 or isinstance(args[1].const_value, int))
+            ):
+                if not args:
+                    parts = getattr(receiver.const_value, name)()
+                elif len(args) == 1:
+                    parts = getattr(receiver.const_value, name)(args[0].const_value)
+                else:
+                    parts = getattr(receiver.const_value, name)(
+                        args[0].const_value, args[1].const_value
+                    )
+                const_value = tuple(
+                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
+                    for part in parts
+                )
+            object_ids = (
+                (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
+            )
+            return AbstractValue.of_type(
+                "list[str]",
+                object_ids=object_ids,
+                const_value=const_value,
+                origin=f"str.{name}",
+            )
+        if name == "splitlines":
+            if len(args) > 1:
+                raise TypeFlowError("str.splitlines expects 0 or 1 argument")
+            if args:
+                self._check_bool_like(args[0], "str.splitlines keepends")
+            const_value = self._static_str_splitlines_result(receiver, args)
+            object_ids = (
+                (self._container_site_id(call_expr, "list"),) if call_expr is not None else ()
+            )
+            return AbstractValue.of_type(
+                "list[str]",
+                object_ids=object_ids,
+                const_value=const_value,
+                origin="str.splitlines",
+            )
+        if name in {"partition", "rpartition"}:
+            if len(args) != 1:
+                raise TypeFlowError(f"str.{name} expects 1 argument")
+            self._check_str_argument(args[0], f"str.{name}")
+            self._check_non_empty_static_str_argument(args[0], f"str.{name} separator")
+            const_value: object = UNKNOWN_CONST
+            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str):
+                parts = (
+                    receiver.const_value.partition(args[0].const_value)
+                    if name == "partition"
+                    else receiver.const_value.rpartition(args[0].const_value)
+                )
+                const_value = tuple(
+                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
+                    for part in parts
+                )
+            return AbstractValue.of_type(
+                "tuple[str, str, str]", const_value=const_value, origin=f"str.{name}"
+            )
+        if name != "join":
+            return None
+        if len(args) != 1:
+            raise TypeFlowError("str.join expects 1 argument")
+        item = self._iter_element_value_from_storage(args[0], "str.join item")
+        if not self._type_set_assignable_to(item.type_set, "str"):
+            raise TypeFlowError(
+                f"str.join cannot accept element type {item.type_set.to_storage_type()} "
+                f"for str iterable"
+            )
+        const_value = self._static_str_join_result(receiver, args[0])
+        return (
+            AbstractValue.of_type("str", const_value=const_value, origin="str.join")
+            if const_value is not None
+            else AbstractValue.of_type("str", origin="str.join")
+        )
+
+    def _static_str_splitlines_result(
+        self,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> object:
+        """计算 splitlines 的静态元素序列；未知时返回 UNKNOWN_CONST。"""
+        if not isinstance(receiver.const_value, str) or (
+            args and not isinstance(args[0].const_value, bool)
+        ):
+            return UNKNOWN_CONST
+        keepends = args[0].const_value if args else False
+        parts = receiver.const_value.splitlines(keepends)
+        return tuple(
+            AbstractValue.of_type("str", const_value=part, origin="str.splitlines item")
+            for part in parts
+        )
 
     def _infer_str_scalar_method(
         self,

@@ -919,3 +919,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `strip`、`lstrip`、`rstrip`、`removeprefix` 与 `removesuffix` 抽为 `_infer_str_trim_method`；总入口只剩 split/partition/join family 未拆。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持可选 chars、prefix/suffix 参数校验和静态常量结果。
+
+### 2026-09-29 PRE-010 TypeFlow string collection batch
+
+- 将 `split`/`rsplit`、`splitlines`、`partition`/`rpartition` 与 `join` 抽为 `_infer_str_collection_method`，并将 splitlines 静态元素构造抽为纯 helper；字符串总入口现只负责有序职责 dispatch。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 list/tuple storage、container site、separator 校验和 join 类型约束。
