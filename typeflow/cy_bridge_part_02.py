@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING, Protocol, cast
+
+if TYPE_CHECKING:
+    from cyc.hir.nodes import HirType
 
 __all__: list[str] = [
     "apply_cy_typeflow_local_variant_bootstrap",
@@ -34,6 +38,15 @@ from .cy_bridge_part_01 import (
     cy_typeflow_runtime_intrinsic_functions,
     split_type_args,
 )
+
+
+class _HIRFunctionTarget(Protocol):
+    return_type: object
+
+
+class _HIRVarDeclTarget(Protocol):
+    type_annotation: object
+    redefined_target: object
 
 
 def apply_cy_typeflow_missing_return_type_bootstrap(
@@ -135,7 +148,7 @@ def apply_cy_typeflow_missing_return_type_bootstrap(
             )
             continue
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
-        function.return_type = hir_type
+        cast(_HIRFunctionTarget, function).return_type = hir_type
         decisions.append(
             CyTypeFlowReturnBootstrapDecision(
                 label,
@@ -161,20 +174,28 @@ def apply_cy_typeflow_local_variant_bootstrap(
     for index, decl in enumerate(
         local_candidates or cy_typeflow_local_var_decls(function), start=1
     ):
-        binding = cy_typeflow_result_binding(typeflow_result, optional_attribute(decl, "name", ""))
+        decl_name = optional_attribute(decl, "name", "")
+        if not isinstance(decl_name, str):
+            continue
+        binding = cy_typeflow_result_binding(typeflow_result, decl_name)
         if binding is None:
             continue
         typeflow_type = optional_attribute(binding, "storage_type", None)
+        if not isinstance(typeflow_type, str):
+            continue
         if not cy_typeflow_bootstrap_local_storage_type(typeflow_type):
             continue
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
-        decl.type_annotation = hir_type
-        target = decl.redefined_target
+        typed_decl = cast(_HIRVarDeclTarget, decl)
+        typed_decl.type_annotation = hir_type
+        target = typed_decl.redefined_target
         if (
             type(target).__name__ == "HirVarDecl"
             and optional_attribute(target, "type_annotation", None) is None
         ):
-            target.type_annotation = cy_hir_type_from_typeflow_type(typeflow_type)
+            cast(_HIRVarDeclTarget, target).type_annotation = cy_hir_type_from_typeflow_type(
+                typeflow_type
+            )
         decisions.append(
             CyTypeFlowReturnBootstrapDecision(
                 f"{label}.{optional_attribute(decl, 'name', '<var>')}#{index}",
@@ -188,13 +209,13 @@ def apply_cy_typeflow_local_variant_bootstrap(
     return tuple(decisions)
 
 
-def cy_hir_type_from_typeflow_type(value: TypeKey | str) -> object:
+def cy_hir_type_from_typeflow_type(value: TypeKey | str) -> HirType:
     """提供 TypeFlow 的 cy_hir_type_from_typeflow_type 操作。"""
     typ = parse_type(value)
     return cy_hir_type_from_type_key(typ)
 
 
-def cy_hir_type_from_type_key(typ: TypeKey) -> object:
+def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
     """提供 Cy TypeFlow bridge 的 cy_hir_type_from_type_key 操作。"""
     from cyc.hir.nodes import (
         HirArrayType,
@@ -284,7 +305,7 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> object:
     raise CyTypeFlowBridgeError(f"cannot convert TypeFlow type to Cy HIR: {typ}")
 
 
-def single_inner(typ: TypeKey) -> object:
+def single_inner(typ: TypeKey) -> HirType:
     """提供 Cy TypeFlow bridge 的 single_inner 操作。"""
     if len(typ.args) != 1:
         raise CyTypeFlowBridgeError(f"{typ.kind.value} TypeFlow type expects 1 argument: {typ}")
@@ -293,9 +314,9 @@ def single_inner(typ: TypeKey) -> object:
 
 def cy_hir_class_type_from_type_key(
     typ: TypeKey,
-    generic_class_type: Callable[..., object],
-    unresolved_type: Callable[..., object],
-) -> object:
+    generic_class_type: Callable[..., HirType],
+    unresolved_type: Callable[..., HirType],
+) -> HirType:
     """提供 Cy TypeFlow bridge 的 cy_hir_class_type_from_type_key 操作。"""
     name = typ.name or ""
     if not name:
