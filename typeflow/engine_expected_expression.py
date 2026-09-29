@@ -4,6 +4,10 @@ from __future__ import annotations
 
 __all__ = ["ExpectedExpressionAnalysis"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef, FieldDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -42,16 +46,124 @@ from typeflow.model import (
     VariantCons,
 )
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
 )
 
 
+class _ExpectedExpressionHost(Protocol):
+    """期望类型表达式推导所需的宿主协作契约。"""
+
+    max_variant_members: int
+    current_module: str | None = None
+    type_resolver: TypeAliasResolver
+
+    _infer_lambda: Callable[..., AbstractValue]
+    _infer_local_function: Callable[..., AbstractValue]
+    _infer_invoke_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _new_object_expr_with_expected_class: Callable[..., Expr | None]
+    _infer_new_object_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _resolve_annotation: Callable[[str | None], str | None]
+    _ref_of_target_expected_annotation: Callable[..., str | None]
+    _infer_rvalue_ref_of_with_value: Callable[..., AbstractValue]
+    _deref_ref_expected_annotation: Callable[..., str]
+    _deref_value: Callable[..., AbstractValue]
+    _typeof_subject_expected_annotation: Callable[..., str | None]
+    _type_of_value: Callable[..., AbstractValue]
+    _infer_call_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_method_call_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _unary_operand_expected_annotation: Callable[..., str | None]
+    _read_cref_value: Callable[..., AbstractValue]
+    _infer_unaryop: Callable[..., AbstractValue]
+    _apply_unaryop_effects: Callable[..., TypeEnv]
+    _infer_typeof_comparison_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_binop_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _variant_cons_value_expected_annotation: Callable[..., str | None]
+    _infer_variant_cons: Callable[..., AbstractValue]
+    _infer_unsafe_cast: Callable[..., AbstractValue]
+    _infer_isinstance_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_type_is_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_literal_pattern_match_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_tuple_pattern_match_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_class_pattern_match_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_static_index_access_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _expected_tuple_element_annotations: Callable[..., tuple[str, ...] | None]
+    _tuple_literal_from_values: Callable[..., AbstractValue]
+    _expected_container_element_annotation: Callable[..., str | None]
+    _list_literal_from_values: Callable[..., AbstractValue]
+    _array_literal_from_values: Callable[..., AbstractValue]
+    _set_literal_from_values: Callable[..., AbstractValue]
+    _expected_dict_entry_annotations: Callable[
+        ..., tuple[str, str] | None
+    ]
+    _dict_literal_from_values: Callable[..., AbstractValue]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _check_bool_like: Callable[..., None]
+    _refine_condition_after_statement: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _class_type_name_has_explicit_args: Callable[..., bool]
+    _lookup_field: Callable[..., FieldDef | None]
+    _annotation_contains_generic: Callable[..., bool]
+    _resolve_import_alias_type: Callable[..., TypeKey]
+    _bind_generic_annotation: Callable[..., bool]
+    _check_class_type_arg_bounds: Callable[..., None]
+    _closed_class_value_name: Callable[..., str]
+    _canonical_class_value_name: Callable[..., str]
+    _resolve_import_alias_name: Callable[..., str]
+    _type_object_call_target: Callable[..., AbstractValue | None]
+    _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
+    _static_expected_binding_value_for_expr: Callable[
+        ..., AbstractValue | None
+    ]
+    _is_type_object_value: Callable[..., bool]
+    _type_object_value_name: Callable[..., str]
+
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
+    _expected_callable_type: Callable[..., TypeKey | None]
+    _infer_conditional_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
+    _infer_field_access_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _field_access_receiver_expected_annotation: Callable[..., str | None]
+    _constructor_receiver_candidate_class_name: Callable[..., str | None]
+
+
 class ExpectedExpressionAnalysis:
     """依据语句上下文的期望类型推导表达式。"""
 
+    current_module: str | None = None
+
     def _infer_expr_for_statement_with_expected(
-        self,
+        self: _ExpectedExpressionHost,
         expr: Expr,
         env: TypeEnv,
         expected: str,
@@ -270,7 +382,9 @@ class ExpectedExpressionAnalysis:
                 return self._dict_literal_from_values(expr, entries, env=current), current
         return self._infer_expr_for_statement(expr, env)
 
-    def _expected_callable_type(self, expected: str) -> TypeKey | None:
+    def _expected_callable_type(
+        self: _ExpectedExpressionHost, expected: str
+    ) -> TypeKey | None:
         try:
             members = self._annotation_members(expected)
         except TypeFlowError:
@@ -281,7 +395,7 @@ class ExpectedExpressionAnalysis:
         return member if member.kind == TypeKind.CALLABLE and member.args else None
 
     def _infer_conditional_expr_for_statement_with_expected(
-        self,
+        self: _ExpectedExpressionHost,
         expr: ConditionalExpr,
         env: TypeEnv,
         expected: str,
@@ -302,7 +416,7 @@ class ExpectedExpressionAnalysis:
         return value, out
 
     def _infer_field_access_for_statement_with_expected(
-        self,
+        self: _ExpectedExpressionHost,
         expr: FieldAccess,
         env: TypeEnv,
         expected: str,
@@ -317,7 +431,7 @@ class ExpectedExpressionAnalysis:
         return value, current
 
     def _field_access_receiver_expected_annotation(
-        self,
+        self: _ExpectedExpressionHost,
         expr: FieldAccess,
         env: TypeEnv,
         expected: str,
@@ -376,7 +490,7 @@ class ExpectedExpressionAnalysis:
         )
 
     def _constructor_receiver_candidate_class_name(
-        self, receiver: Expr, env: TypeEnv
+        self: _ExpectedExpressionHost, receiver: Expr, env: TypeEnv
     ) -> str | None:
         if isinstance(receiver, NewObject):
             return self._resolve_import_alias_name(receiver.class_name)
