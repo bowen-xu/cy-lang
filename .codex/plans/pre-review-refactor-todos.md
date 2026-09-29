@@ -855,3 +855,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `list_container_instruction_dispatch.py::_emit_list_container_instr` 按 `LIST_NEW/COPY/APPEND/GET_ADDR/LEN/CONCAT/SLICE/SET_SLICE` opcode family 拆为独立 module-level emitter；composition mixin 仅负责 membership check、metadata projection 和 dispatch。
 - 保持 list callable storage ABI、retain/copy/destroy、slice ownership 和 metadata propagation；未修改 runtime/native IR contract。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；list/container structure + integration `135 passed / 18 subtests`；callable-storage ABI `202 passed / 3 subtests`。
+
+### 2026-09-29 PRE-010 container destructor projection batch
+
+- 将 `container_cleanup_container_destructors.py::_container_dtor_for_type` 拆为 container kind/recursive callable ABI projection 与 wrapper emission 两个职责；入口仅负责参数转交与 unsupported type 处理，降至 49 行。
+- 保持 list/dict/set destructor wrapper 的 ABI identity、cache key、cleanup emission 和 runtime container free 行为。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；container cleanup structure `8 passed / 18 subtests`；container integration + callable-storage ABI `329 passed / 3 subtests`。
