@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["CallExpectedTypes"]
 
 from collections.abc import Iterable
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Call,
     DictLiteral,
@@ -23,16 +28,74 @@ from typeflow.model import (
     TupleLiteral,
 )
 from typeflow.types import (
+    TypeKey,
     TypeKind,
     parse_type,
 )
+
+
+class _CallExpectedTypesHost(Protocol):
+    """声明 constructor/method expected-type 分析所需的最小宿主协作面。"""
+
+    _expected_container_element_annotation: Callable[..., str | None]
+    _expected_tuple_element_annotations: Callable[..., tuple[str, ...] | None]
+    _projected_positional_arg_exprs: Callable[..., tuple[Expr, ...] | None]
+    _projected_call_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
+    _projected_positional_arg_count: Callable[..., int | None]
+    _resolve_function_lookup: Callable[..., str | None]
+    functions: dict[str, tuple[FunctionDef, ...]]
+    _call_layout_expected_annotations: Callable[
+        ...,
+        tuple[tuple[str | None, ...], dict[str, str | None]] | None,
+    ]
+    _type_object_call_target: Callable[..., AbstractValue | None]
+    _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
+    _new_object_expr_with_expected_class: Callable[..., NewObject | None]
+    _resolve_import_alias_name: Callable[..., str]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _canonical_class_value_name: Callable[..., str]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _substitute_function_annotations: Callable[..., FunctionDef]
+    _method_receiver_dispatch_types: Callable[..., tuple[TypeKey, ...]]
+    _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
+    _lookup_method_layers: Callable[
+        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
+    _substitute_method_for_receiver_type: Callable[..., FunctionDef]
+    _method_expects_receiver: Callable[..., bool]
+    _receiver_has_only_dict_types: Callable[..., bool]
+    _dict_update_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _is_dict_type_object_value: Callable[..., bool]
+    _dict_fromkeys_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _receiver_has_only_str_types: Callable[..., bool]
+    _single_iterable_source_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _receiver_has_only_list_types: Callable[..., bool]
+    _iterable_source_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _receiver_has_only_set_types: Callable[..., bool]
+    _builtin_method_keyword_signature: Callable[..., tuple[tuple[str, ...], object] | None]
+    _builtin_method_param_expected_annotations: Callable[..., dict[str, str | None]]
+    _call_layout_expected_annotations_from_param_map: Callable[..., tuple[tuple[str | None, ...], dict[str, str | None]] | None]
+
+    _container_constructor_source_expected_annotation: Callable[..., str | None]
+    _iterable_source_expected_annotation: Callable[..., str]
+    _tuple_constructor_source_expected_annotation: Callable[..., str | None]
+    _expected_tuple_storage_annotation: Callable[..., str | None]
+    _join_expected_annotations: Callable[..., str | None]
+    _iterable_to_list_call_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None]
+    _call_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _type_object_call_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _type_object_constructor_expected_annotations_for_value: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _constructor_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]]
+    _builtin_method_expected_annotations: Callable[..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None]
 
 
 class CallExpectedTypes:
     """合并 constructor、method 和 iterable source 的期望类型。"""
 
     def _container_constructor_source_expected_annotation(
-        self,
+        self: _CallExpectedTypesHost,
         name: str,
         expected_return: str,
         source_expr: Expr,
@@ -55,7 +118,9 @@ class CallExpectedTypes:
             return self._tuple_constructor_source_expected_annotation(expected_return, source_expr)
         return None
 
-    def _iterable_source_expected_annotation(self, source_expr: Expr, element_expected: str) -> str:
+    def _iterable_source_expected_annotation(
+        self: _CallExpectedTypesHost, source_expr: Expr, element_expected: str
+    ) -> str:
         if isinstance(source_expr, TupleLiteral):
             return f"tuple[{', '.join(element_expected for _ in source_expr.elements)}]"
         if isinstance(source_expr, ListLiteral):
@@ -67,7 +132,7 @@ class CallExpectedTypes:
         return f"iter[{element_expected}]"
 
     def _tuple_constructor_source_expected_annotation(
-        self, expected_return: str, source_expr: Expr
+        self: _CallExpectedTypesHost, expected_return: str, source_expr: Expr
     ) -> str | None:
         literal_elements: tuple[Expr, ...] | None = None
         if isinstance(source_expr, (TupleLiteral, ListLiteral, SetLiteral)):
@@ -88,7 +153,9 @@ class CallExpectedTypes:
             return f"list[{joined}]"
         return f"set[{joined}]"
 
-    def _expected_tuple_storage_annotation(self, expected: str) -> str | None:
+    def _expected_tuple_storage_annotation(
+        self: _CallExpectedTypesHost, expected: str
+    ) -> str | None:
         try:
             expected_type = parse_type(expected)
         except ValueError:
@@ -102,7 +169,9 @@ class CallExpectedTypes:
             return None
         return expected
 
-    def _join_expected_annotations(self, annotations: Iterable[str]) -> str | None:
+    def _join_expected_annotations(
+        self: _CallExpectedTypesHost, annotations: Iterable[str]
+    ) -> str | None:
         try:
             return TypeSet.from_iterable(
                 parse_type(annotation) for annotation in annotations
@@ -111,7 +180,7 @@ class CallExpectedTypes:
             return None
 
     def _iterable_to_list_call_expected_annotations(
-        self,
+        self: _CallExpectedTypesHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -150,7 +219,7 @@ class CallExpectedTypes:
         if source_expr is None:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
-        positional_expected = [None for _ in projected_args]
+        positional_expected: list[str | None] = [None for _ in projected_args]
         if projected_args:
             positional_expected[0] = source_expected
         key_expected = f"callable[[{element_expected}], unknown]" if expr.name == "sorted" else None
@@ -159,7 +228,7 @@ class CallExpectedTypes:
                 positional_expected[1] = key_expected
             if len(positional_expected) >= 3:
                 positional_expected[2] = "bool"
-        keyword_expected = {
+        keyword_expected: dict[str, str | None] = {
             name: source_expected
             if normalized == "obj"
             else "bool"
@@ -172,7 +241,7 @@ class CallExpectedTypes:
         return tuple(positional_expected), keyword_expected
 
     def _call_expected_annotations(
-        self,
+        self: _CallExpectedTypesHost,
         name: str,
         args: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
@@ -213,7 +282,7 @@ class CallExpectedTypes:
         return candidates[0]
 
     def _type_object_call_expected_annotations(
-        self,
+        self: _CallExpectedTypesHost,
         name: str,
         args: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
@@ -237,7 +306,7 @@ class CallExpectedTypes:
         )
 
     def _type_object_constructor_expected_annotations_for_value(
-        self,
+        self: _CallExpectedTypesHost,
         name: str,
         type_object: AbstractValue,
         args: tuple[Expr, ...],
@@ -257,7 +326,7 @@ class CallExpectedTypes:
         return self._constructor_expected_annotations(new_expr, env)
 
     def _constructor_expected_annotations(
-        self,
+        self: _CallExpectedTypesHost,
         expr: NewObject,
         env: TypeEnv,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
@@ -294,7 +363,7 @@ class CallExpectedTypes:
         return candidates[0]
 
     def _method_expected_annotations(
-        self,
+        self: _CallExpectedTypesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         env: TypeEnv,
@@ -346,7 +415,7 @@ class CallExpectedTypes:
         return candidates[0]
 
     def _builtin_method_expected_annotations(
-        self,
+        self: _CallExpectedTypesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         env: TypeEnv,
