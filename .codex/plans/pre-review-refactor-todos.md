@@ -1045,3 +1045,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持声明遍历顺序、类型别名解析、递归单态化追加和 HIR 输出；未改变语义、MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings`；semantic host/monomorphization 精准回归 `8 passed / 8 subtests`。
 - 仍未完成：TypeInferrer 完整 session/collaborator 迁移、MirLowerer/LLVMCodeGen 全量 session owner 迁移和 PRE-013 最终长测。
+
+### 2026-09-29 PRE-009 dict-view index-loop batch
+
+- 将 `DictViewLoweringMixin._lower_dict_view_index_loop` 按真实阶段拆为循环目标绑定、长度/索引初始化、控制流块创建、条件块和 body/回边 emitter；主方法只保留阶段顺序、step/merge 收尾与旧 binding 恢复。
+- 保持 dict values/items/enumerate 的 target binding、callable storage metadata、key/value/item tuple ownership、loop cleanup 和 MIR block 顺序；仅对 `dict.items` 的理论性缺失 key 增加 fail-fast 保护。
+- 验证：compileall、Ruff、coding-standard `876 modules / 0 findings`、feature ownership `0 findings`；dict-view/container 精准 integration `40 passed / 87 deselected`。
+- 仍未完成：其余大型 MIR/HIR/codegen 职责模块、三大 composition-root 完整 session owner 迁移和 PRE-013 最终长测。

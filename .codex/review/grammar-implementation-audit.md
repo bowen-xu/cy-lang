@@ -730,6 +730,12 @@ Ruff、array constructor cleanup 精准回归 `4 passed`。另一个 catch-body 
 semantic host/monomorphization 精准回归 `8 passed / 8 subtests`；完整 TypeInferrer session/collaborator 迁移和
 PRE-013 最终长测仍未完成。
 
+随后完成 PRE-009 dict-view index-loop 批次：将 `DictViewLoweringMixin._lower_dict_view_index_loop` 按目标绑定、
+长度/索引初始化、控制流块、条件和 body/回边 emitter 拆分，主方法保留阶段编排与 merge/旧 binding 收尾；保持
+values/items/enumerate 的 callable storage metadata、ownership、cleanup 和 MIR block 顺序。compileall、Ruff、coding-
+standard `876 modules / 0 findings`、feature ownership `0 findings`、dict-view/container 精准 integration
+`40 passed / 87 deselected`；其余大型职责模块、composition-root session owner 和 PRE-013 最终长测仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
