@@ -1590,6 +1590,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 该批次仍不宣称 `tools/`、三大 composition-root 完整迁移、长函数拆分或 PRE-013 最终
   compileall/ABI/LLJIT/native 门禁完成。
 
+### 2026-09-30 PRE-002 method values host contract
+
+- 为 `typeflow/engine_method_values.py` 建立 method receiver dispatch、builtin/type-object call、generic
+  specialization、summary materialization 与 readonly mutation 检查的显式宿主 Protocol；不改变 method
+  layer 顺序、interface fallback、参数补全、summary 物化或 cref 只读语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 60 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3550 errors / 12789 warnings`。
+- 其余 `tools/` 动态类型债务、composition-root 完整 session/collaborator 迁移、长函数拆分和 PRE-013
+  最终 ABI/LLJIT/native 门禁仍保持在待办中。
+
 ### 2026-09-30 PRE-002 tools ownership gate closure
 
 - 复核 `tools/compiler_feature_ownership.json` 与 `tools/audit_compiler_feature_ownership.py`：ownership

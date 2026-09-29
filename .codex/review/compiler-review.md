@@ -694,3 +694,8 @@ dict entries、range/len 验证和 iterator child/lazy-effect 语义。目标 Ba
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed / 383 subtests`
 通过；TypeFlow 全目录静态快照降至 `3744 errors / 13025 warnings`。其余类型债务、composition-root owner
 迁移和 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 method values host contract：`engine_method_values.py` 以显式宿主 Protocol 声明
+receiver dispatch、builtin/type-object call、generic specialization、summary materialization 与 readonly
+mutation 协作；保持 method layer 顺序、interface fallback、参数补全和 cref 语义。目标 BasedPyright
+`0 errors / 60 warnings`、Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow
+全目录静态快照降至 `3550 errors / 12789 warnings`。其余 tools/composition-root 与 PRE-013 最终门禁仍未完成。
