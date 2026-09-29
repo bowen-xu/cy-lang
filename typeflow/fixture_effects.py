@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import cast
+
 __all__ = [
     "compact_index_marker",
     "delete_param_field_index",
@@ -52,7 +55,7 @@ def _return_param_field_path(
         param = item.get("param", item.get("param_name"))
         path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         return _param_index(param, param_names), _field_path(path)
-    param, path = item
+    param, path = cast(tuple[object, object], item)
     return _param_index(param, param_names), _field_path(path)
 
 
@@ -76,7 +79,7 @@ def _return_param_field_index(
             _field_path(path),
             _effect_index_marker(item["index"]),
         )
-    param, path, index = item
+    param, path, index = cast(tuple[object, object, object], item)
     return (
         _param_index(param, param_names),
         _field_path(path),
@@ -107,7 +110,7 @@ def _return_param_field_index_param(
             _field_path(path),
             _param_index(index_param, param_names),
         )
-    param, path, index_param = item
+    param, path, index_param = cast(tuple[object, object, object], item)
     return (
         _param_index(param, param_names),
         _field_path(path),
@@ -147,7 +150,9 @@ def _return_param_field_index_param_field(
             _param_index(index_param, param_names),
             _field_path(field_path),
         )
-    param, container_path, index_param, field_path = item
+    param, container_path, index_param, field_path = cast(
+        tuple[object, object, object, object], item
+    )
     return (
         _param_index(param, param_names),
         _field_path(container_path),
@@ -185,7 +190,9 @@ def _return_param_field_index_field(
             _effect_index_marker(item["index"]),
             _field_path(field_path),
         )
-    param, container_path, index, field_path = item
+    param, container_path, index, field_path = cast(
+        tuple[object, object, object, object], item
+    )
     return (
         _param_index(param, param_names),
         _field_path(container_path),
@@ -203,7 +210,7 @@ def _return_param_index(item: object, param_names: tuple[str, ...]) -> tuple[int
     if isinstance(item, dict):
         param = item.get("param", item.get("param_name"))
         return _param_index(param, param_names), _effect_index_marker(item["index"])
-    param, index = item
+    param, index = cast(tuple[object, object], item)
     return _param_index(param, param_names), _effect_index_marker(index)
 
 
@@ -219,7 +226,7 @@ def _return_param_index_param(item: object, param_names: tuple[str, ...]) -> tup
             "index_param", item.get("index_param_name", item.get("index_param_index"))
         )
         return _param_index(param, param_names), _param_index(index_param, param_names)
-    param, index_param = item
+    param, index_param = cast(tuple[object, object], item)
     return _param_index(param, param_names), _param_index(index_param, param_names)
 
 
@@ -246,7 +253,7 @@ def _return_param_index_param_field(
             _param_index(index_param, param_names),
             _field_path(path),
         )
-    param, index_param, path = item
+    param, index_param, path = cast(tuple[object, object, object], item)
     return (
         _param_index(param, param_names),
         _param_index(index_param, param_names),
@@ -274,7 +281,7 @@ def _return_param_index_field(
             _effect_index_marker(item["index"]),
             _field_path(path),
         )
-    param, index, path = item
+    param, index, path = cast(tuple[object, object, object], item)
     return (
         _param_index(param, param_names),
         _effect_index_marker(index),
@@ -294,7 +301,7 @@ def _param_field_writes(items: object, param_names: tuple[str, ...]) -> dict[tup
             for param_field, annotation in items.items()
         ]
     else:
-        iterable = items
+        iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
             param = item.get("param", item.get("param_name"))
@@ -302,7 +309,7 @@ def _param_field_writes(items: object, param_names: tuple[str, ...]) -> dict[tup
             key = (_param_index(param, param_names), str(item["field"]))
             annotation = str(annotation)
         else:
-            param, field, annotation = item
+            param, field, annotation = cast(tuple[object, object, object], item)
             key = (_param_index(param, param_names), str(field))
             annotation = str(annotation)
         writes[key] = annotation
@@ -323,7 +330,7 @@ def _param_index_writes(
             for param_index, annotation in items.items()
         ]
     else:
-        iterable = items
+        iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
             param = item.get("param", item.get("param_name"))
@@ -334,7 +341,7 @@ def _param_index_writes(
             )
             annotation = str(annotation)
         else:
-            param, index, annotation = item
+            param, index, annotation = cast(tuple[object, object, object], item)
             key = (_param_index(param, param_names), _effect_index_marker(index))
             annotation = str(annotation)
         writes[key] = annotation

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import cast
+
 __all__ = [
     "effects",
     "param_field_deletes",
@@ -58,7 +61,7 @@ def _param_field_index_writes(
             for param_field_index, annotation in items.items()
         ]
     else:
-        iterable = items
+        iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
             param = item.get("param", item.get("param_name"))
@@ -66,7 +69,9 @@ def _param_field_index_writes(
             index = _effect_index_marker(item["index"])
             annotation = str(item.get("annotation", item.get("type")))
         else:
-            param, path, index, annotation = item
+            param, path, index, annotation = cast(
+                tuple[object, object, object, object], item
+            )
             index = _effect_index_marker(index)
             annotation = str(annotation)
         writes[(_param_index(param, param_names), _field_path(path), index)] = annotation
@@ -84,7 +89,7 @@ def _param_index_field_writes(
             for param_index_field, annotation in items.items()
         ]
     else:
-        iterable = items
+        iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
             param = item.get("param", item.get("param_name"))
@@ -92,7 +97,9 @@ def _param_index_field_writes(
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
             annotation = str(item.get("annotation", item.get("type")))
         else:
-            param, index, path, annotation = item
+            param, index, path, annotation = cast(
+                tuple[object, object, object, object], item
+            )
             index = _effect_index_marker(index)
             annotation = str(annotation)
         writes[(_param_index(param, param_names), index, _field_path(path))] = annotation
@@ -113,7 +120,7 @@ def _param_field_index_field_writes(
             for param_field_index_field, annotation in items.items()
         ]
     else:
-        iterable = items
+        iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
             param = item.get("param", item.get("param_name"))
@@ -130,7 +137,9 @@ def _param_field_index_field_writes(
             )
             annotation = str(item.get("annotation", item.get("type")))
         else:
-            param, container_path, index, field_path, annotation = item
+            param, container_path, index, field_path, annotation = cast(
+                tuple[object, object, object, object, object], item
+            )
             index = _effect_index_marker(index)
             annotation = str(annotation)
         writes[
@@ -155,7 +164,7 @@ def _param_field_deletes(
             param = item.get("param", item.get("param_name"))
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         else:
-            param, path = item
+            param, path = cast(tuple[object, object], item)
         deletes.add((_param_index(param, param_names), _field_path(path)))
     return frozenset(deletes)
 
@@ -171,7 +180,7 @@ def _param_index_deletes(
             param = item.get("param", item.get("param_name"))
             index = _effect_index_marker(item["index"])
         else:
-            param, index = item
+            param, index = cast(tuple[object, object], item)
             index = _effect_index_marker(index)
         deletes.add((_param_index(param, param_names), index))
     return frozenset(deletes)
@@ -190,7 +199,7 @@ def _param_field_index_deletes(
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
             index = _effect_index_marker(item["index"])
         else:
-            param, path, index = item
+            param, path, index = cast(tuple[object, object, object], item)
             index = _effect_index_marker(index)
         deletes.add((_param_index(param, param_names), _field_path(path), index))
     return frozenset(deletes)
@@ -209,7 +218,7 @@ def _param_index_field_deletes(
             index = _effect_index_marker(item["index"])
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         else:
-            param, index, path = item
+            param, index, path = cast(tuple[object, object, object], item)
             index = _effect_index_marker(index)
         deletes.add((_param_index(param, param_names), index, _field_path(path)))
     return frozenset(deletes)
@@ -239,7 +248,9 @@ def _param_field_index_field_deletes(
                 ),
             )
         else:
-            param, container_path, index, field_path = item
+            param, container_path, index, field_path = cast(
+                tuple[object, object, object, object], item
+            )
             index = _effect_index_marker(index)
         deletes.add(
             (
@@ -252,12 +263,12 @@ def _param_field_index_field_deletes(
     return frozenset(deletes)
 
 
-def _delete_items(items: object) -> object:
+def _delete_items(items: object) -> Iterable[object]:
     if isinstance(items, dict):
         return items.keys()
     if isinstance(items, str):
         return (items,)
-    return items
+    return cast(Iterable[object], items)
 
 
 def _delete_param_index_for_effect(item: str) -> tuple[str, object]:
@@ -286,7 +297,7 @@ def _return_field_writes(items: object) -> dict[str, object]:
     if isinstance(items, dict):
         return {str(field): _return_field_spec(annotation) for field, annotation in items.items()}
     writes: dict[str, object] = {}
-    for item in items:
+    for item in cast(Iterable[object], items):
         if isinstance(item, dict):
             field = item["field"]
             annotation = item.get("annotation", item.get("type"))
@@ -302,7 +313,7 @@ def _return_field_writes(items: object) -> dict[str, object]:
             if annotation is None:
                 raise ValueError("return field write item requires annotation or type")
         else:
-            field, annotation = item
+            field, annotation = cast(tuple[object, object], item)
         writes[str(field)] = str(annotation)
     return writes
 
@@ -326,7 +337,8 @@ def _effects(item: dict[str, object] | None, param_names: tuple[str, ...]) -> Ef
         return None
 
     def values(name: str) -> frozenset[int]:
-        return frozenset(_param_index(value, param_names) for value in item.get(name, ()))
+        values = cast(Iterable[object], item.get(name, ()))
+        return frozenset(_param_index(value, param_names) for value in values)
 
     return EffectSet(
         mutates_params=values("mutates_params"),

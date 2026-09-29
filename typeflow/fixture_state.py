@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TypedDict, cast
+
 __all__ = ["assert_fixture_const", "initial_env", "policy"]
 
 
@@ -11,12 +13,25 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.policy import TypeFlowPolicy
+from typeflow.policy import TypeFlowPolicy, VariantPolicy
 from typeflow.types import (
     TypeKind,
     parse_type,
     type_members_from_storage_type,
 )
+
+
+class _PolicySpec(TypedDict, total=False):
+    implicit_local_variant: VariantPolicy
+    implicit_return_variant: VariantPolicy
+    implicit_field_variant: VariantPolicy
+    implicit_global_variant: VariantPolicy
+    max_variant_members: int
+    max_loop_iterations: int
+    max_union_combinations: int
+    max_generic_specializations: int
+    unknown_external_calls: str
+    validate_lowering_ready: bool
 
 
 def _assert_fixture_const(label: str, value: AbstractValue, expected: object) -> None:
@@ -66,7 +81,7 @@ def _initial_value_for_storage(typ: str) -> AbstractValue:
 def _policy(spec: dict[str, object] | None) -> TypeFlowPolicy | None:
     if spec is None:
         return None
-    return TypeFlowPolicy(**spec)
+    return TypeFlowPolicy(**cast(_PolicySpec, cast(object, spec)))
 
 
 assert_fixture_const = _assert_fixture_const
