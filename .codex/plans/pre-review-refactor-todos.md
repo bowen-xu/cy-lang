@@ -1386,3 +1386,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 为 `typeflow/types.py` 的 `TypeKey.__str__` 标注 `@override`，并显式声明 `TypeAliasResolver.aliases`，消除隐式覆盖和未标注类属性规范告警；不改变类型解析、别名递归或序列化语义。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照保持 `4926 errors / 14729 warnings / 0 notes`。
+
+### 2026-09-30 PRE-004 type-object invoke collaborator boundary
+
+- 在 `typeflow/engine_type_object_invoke.py` 为 type-object callable signature/call resolver 的私有协作者调用增加最小、局部的 `reportPrivateUsage` 边界说明；不改变候选筛选、构造调用、类型收窄或 variant join 语义。
+- 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14727 warnings / 0 notes`。
