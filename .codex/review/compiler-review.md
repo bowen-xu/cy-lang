@@ -465,6 +465,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-010 TypeFlow named method dispatch | 将 `_infer_method_call_named` 的单 receiver 类型分派抽为 `_infer_named_method_for_type`，总入口只负责 builtin/type-object 预检、结果合并和统一错误 | 保持 interface fallback、readonly mutation 检查、generic specialization、summary materialization 和错误文案顺序 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 method dispatch、ownership 或 Cy HIR bridge 行为 | summary/builtin 其余大方法、开放式 mixin 类型债务与 PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow iterator constructor | 将 `_infer_call` 中 `iter`、`enumerate`、`zip` 的元素/常量/ownership 推导抽为 `_infer_iterator_constructor_call`，通用入口只保留顺序分派 | 保持 strict zip 长度校验、iterator child facts、lazy effect 传播与错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 iterator 类型、常量或 ownership 语义 | summary/builtin 其余大方法、开放式 mixin 类型债务与 PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow string scalar | 将 `_infer_str_method` 的标量/字节/码点查询抽为 `_infer_str_scalar_method`，入口继续负责后续搜索、替换、分割和 join 分派 | 保持静态常量结果、索引检查、错误文案与字符串 ownership 行为 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串方法结果或 HIR bridge 边界 | string 其余方法、summary/builtin 大方法、PRE-004/013 仍待处理 |
+| 2026-09-29 | PRE-010 TypeFlow string search | 将字符串 starts/ends/find/index/count 静态搜索推导抽为 `_infer_str_search_method`，总入口继续负责统一顺序 | 保持 bounds 校验、静态缺失 substring 错误、返回类型和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串搜索或 HIR bridge 行为 | string 替换/分割/join 仍待拆分，summary/builtin 大方法、PRE-004/013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

@@ -904,3 +904,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `_infer_str_method` 中 `__str__`、`byte_at`、`byte_slice`、`codepoint_at`、`codepoint_len` 与 `grapheme_len` 抽为 `_infer_str_scalar_method`，保留搜索、替换、分割和 join 的后续分派顺序。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持静态常量结果、索引校验和错误文案。
+
+### 2026-09-29 PRE-010 TypeFlow string search batch
+
+- 将 `startswith`、`endswith`、`find`、`rfind`、`index`、`rindex` 与 `count` 的静态搜索推导抽为 `_infer_str_search_method`；字符串总入口继续保留统一顺序和 unsupported-method 错误。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 bounds 校验、静态缺失 substring 错误和返回类型。

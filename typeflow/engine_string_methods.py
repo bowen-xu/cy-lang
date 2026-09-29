@@ -39,72 +39,9 @@ class StringMethods:
                 const_value = getattr(receiver.const_value, name)()
                 return AbstractValue.of_type("bool", const_value=const_value, origin=f"str.{name}")
             return AbstractValue.of_type("bool", origin=f"str.{name}")
-        if name in {
-            "startswith",
-            "endswith",
-            "find",
-            "rfind",
-            "index",
-            "rindex",
-            "count",
-        }:
-            if len(args) not in {1, 2, 3}:
-                raise TypeFlowError(f"str.{name} expects 1 to 3 arguments")
-            self._check_str_argument(args[0], f"str.{name}")
-            self._check_optional_str_bounds(args[1:], f"str.{name}")
-            bounds = self._static_str_bounds(args[1:])
-            if (
-                isinstance(receiver.const_value, str)
-                and isinstance(args[0].const_value, str)
-                and bounds is not None
-            ):
-                if name == "startswith":
-                    return AbstractValue.of_type(
-                        "bool",
-                        const_value=receiver.const_value.startswith(args[0].const_value, *bounds),
-                        origin="str.startswith",
-                    )
-                if name == "endswith":
-                    return AbstractValue.of_type(
-                        "bool",
-                        const_value=receiver.const_value.endswith(args[0].const_value, *bounds),
-                        origin="str.endswith",
-                    )
-                if name == "find":
-                    return AbstractValue.of_type(
-                        "int64",
-                        const_value=receiver.const_value.find(args[0].const_value, *bounds),
-                        origin="str.find",
-                    )
-                if name == "rfind":
-                    return AbstractValue.of_type(
-                        "int64",
-                        const_value=receiver.const_value.rfind(args[0].const_value, *bounds),
-                        origin="str.rfind",
-                    )
-                if name == "count":
-                    return AbstractValue.of_type(
-                        "int64",
-                        const_value=receiver.const_value.count(args[0].const_value, *bounds),
-                        origin="str.count",
-                    )
-                if name == "index":
-                    position = receiver.const_value.find(args[0].const_value, *bounds)
-                    if position >= 0:
-                        return AbstractValue.of_type(
-                            "int64", const_value=position, origin="str.index"
-                        )
-                    raise TypeFlowError(
-                        f"str.index missing static substring {args[0].const_value!r}"
-                    )
-                position = receiver.const_value.rfind(args[0].const_value, *bounds)
-                if position >= 0:
-                    return AbstractValue.of_type("int64", const_value=position, origin="str.rindex")
-                raise TypeFlowError(f"str.rindex missing static substring {args[0].const_value!r}")
-            return AbstractValue.of_type(
-                "bool" if name in {"startswith", "endswith"} else "int64",
-                origin=f"str.{name}",
-            )
+        search_result = self._infer_str_search_method(name, receiver, args)
+        if search_result is not None:
+            return search_result
         if name == "replace":
             if len(args) not in {2, 3}:
                 raise TypeFlowError("str.replace expects 2 or 3 arguments")
@@ -374,6 +311,81 @@ class StringMethods:
             )
             if const_value is not None
             else AbstractValue.of_type("int64", origin="str.grapheme_len")
+        )
+
+    def _infer_str_search_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue | None:
+        """推导 starts/ends/find/index/count 搜索方法及其静态结果。"""
+        if name not in {
+            "startswith",
+            "endswith",
+            "find",
+            "rfind",
+            "index",
+            "rindex",
+            "count",
+        }:
+            return None
+        if len(args) not in {1, 2, 3}:
+            raise TypeFlowError(f"str.{name} expects 1 to 3 arguments")
+        self._check_str_argument(args[0], f"str.{name}")
+        self._check_optional_str_bounds(args[1:], f"str.{name}")
+        bounds = self._static_str_bounds(args[1:])
+        if (
+            isinstance(receiver.const_value, str)
+            and isinstance(args[0].const_value, str)
+            and bounds is not None
+        ):
+            if name == "startswith":
+                return AbstractValue.of_type(
+                    "bool",
+                    const_value=receiver.const_value.startswith(args[0].const_value, *bounds),
+                    origin="str.startswith",
+                )
+            if name == "endswith":
+                return AbstractValue.of_type(
+                    "bool",
+                    const_value=receiver.const_value.endswith(args[0].const_value, *bounds),
+                    origin="str.endswith",
+                )
+            if name == "find":
+                return AbstractValue.of_type(
+                    "int64",
+                    const_value=receiver.const_value.find(args[0].const_value, *bounds),
+                    origin="str.find",
+                )
+            if name == "rfind":
+                return AbstractValue.of_type(
+                    "int64",
+                    const_value=receiver.const_value.rfind(args[0].const_value, *bounds),
+                    origin="str.rfind",
+                )
+            if name == "count":
+                return AbstractValue.of_type(
+                    "int64",
+                    const_value=receiver.const_value.count(args[0].const_value, *bounds),
+                    origin="str.count",
+                )
+            if name == "index":
+                position = receiver.const_value.find(args[0].const_value, *bounds)
+                if position >= 0:
+                    return AbstractValue.of_type(
+                        "int64", const_value=position, origin="str.index"
+                    )
+                raise TypeFlowError(
+                    f"str.index missing static substring {args[0].const_value!r}"
+                )
+            position = receiver.const_value.rfind(args[0].const_value, *bounds)
+            if position >= 0:
+                return AbstractValue.of_type("int64", const_value=position, origin="str.rindex")
+            raise TypeFlowError(f"str.rindex missing static substring {args[0].const_value!r}")
+        return AbstractValue.of_type(
+            "bool" if name in {"startswith", "endswith"} else "int64",
+            origin=f"str.{name}",
         )
 
     def _static_str_byte_at(self, receiver: AbstractValue, index: AbstractValue) -> int | None:
