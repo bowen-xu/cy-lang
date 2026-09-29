@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__ = ["MethodExpectedTypes"]
 
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -22,11 +24,96 @@ from typeflow.types import (
 )
 
 
+class _MethodExpectedTypesHost(Protocol):
+    """builtin method expected-type analysis 所需的最小宿主协作契约。"""
+
+    def _expected_dict_entry_annotations(self, expected: str) -> tuple[str, str] | None: ...
+
+    def _projected_positional_arg_exprs(
+        self, args: tuple[Expr, ...]
+    ) -> tuple[Expr, ...] | None: ...
+
+    def _projected_call_kwargs(
+        self,
+        kwargs: tuple[tuple[str, Expr], ...],
+        kwarg_unpacks: tuple[Expr, ...],
+    ) -> tuple[tuple[str, Expr], ...] | None: ...
+
+    def _iterable_source_expected_annotation(
+        self, source_expr: Expr, element_expected: str
+    ) -> str: ...
+
+    def _dict_constructor_source_expected_annotation(
+        self,
+        source_expr: Expr,
+        env: TypeEnv,
+        key_expected: str,
+        value_expected: str,
+    ) -> str: ...
+
+    def _single_container_element_storage(
+        self, receiver: AbstractValue, kind: TypeKind
+    ) -> str | None: ...
+
+    def _dict_receiver_key_value_types(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> tuple[TypeKey, TypeKey]: ...
+
+    def _method_receiver_dispatch_types(
+        self, receiver_value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _static_expected_binding_value_for_expr(
+        self, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None: ...
+
+    def _receiver_single_container_element_annotation(
+        self, receiver_value: AbstractValue, container_kind: TypeKind
+    ) -> str | None: ...
+
+    def _dict_receiver_expected_entry_annotations(
+        self, receiver_value: AbstractValue
+    ) -> tuple[str, str] | None: ...
+
+    def _dict_receiver_expected_value_annotation(
+        self, receiver_value: AbstractValue
+    ) -> str | None: ...
+
+    def _call_layout_expected_annotations_from_param_map(
+        self,
+        param_names: tuple[str, ...],
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        param_expected: dict[str, str | None],
+    ) -> tuple[tuple[str | None, ...], dict[str, str | None]] | None: ...
+
+    def _builtin_method_param_expected_annotations(
+        self,
+        receiver_value: AbstractValue,
+        method_name: str,
+        *,
+        expected_return: str | None = None,
+    ) -> dict[str, str | None] | None: ...
+
+    def _builtin_method_param_expected_annotations_for_type(
+        self,
+        receiver_value: AbstractValue,
+        typ: TypeKey,
+        method_name: str,
+        *,
+        expected_return: str | None = None,
+    ) -> dict[str, str | None] | None: ...
+
+    def _builtin_contains_value_expected_annotation(
+        self, receiver_value: AbstractValue, typ: TypeKey
+    ) -> str | None: ...
+
+
 class MethodExpectedTypes:
     """推导 dict/container builtin method 的参数和 receiver 类型。"""
 
     def _dict_fromkeys_method_expected_annotations(
-        self,
+        self: _MethodExpectedTypesHost,
         expr: MethodCall,
         expected_return: str | None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -62,7 +149,7 @@ class MethodExpectedTypes:
         )
 
     def _dict_update_method_expected_annotations(
-        self,
+        self: _MethodExpectedTypesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         env: TypeEnv,
@@ -104,7 +191,7 @@ class MethodExpectedTypes:
         return positional_expected, keyword_expected
 
     def _iterable_source_method_expected_annotations(
-        self,
+        self: _MethodExpectedTypesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         container_kind: TypeKind,
@@ -131,7 +218,7 @@ class MethodExpectedTypes:
             self._iterable_source_expected_annotation(arg, element_expected)
             for arg in projected_args
         )
-        keyword_expected = {
+        keyword_expected: dict[str, str | None] = {
             name: self._iterable_source_expected_annotation(value, element_expected)
             for name, value in keyword_map.items()
         }
@@ -140,7 +227,7 @@ class MethodExpectedTypes:
         return positional_expected, keyword_expected
 
     def _single_iterable_source_method_expected_annotations(
-        self,
+        self: _MethodExpectedTypesHost,
         expr: MethodCall,
         element_expected: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -164,11 +251,13 @@ class MethodExpectedTypes:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
         positional_expected = (source_expected,) if projected_args else ()
-        keyword_expected = {name: source_expected for name in keyword_map}
+        keyword_expected: dict[str, str | None] = {
+            name: source_expected for name in keyword_map
+        }
         return positional_expected, keyword_expected
 
     def _receiver_single_container_element_annotation(
-        self,
+        self: _MethodExpectedTypesHost,
         receiver_value: AbstractValue,
         container_kind: TypeKind,
     ) -> str | None:
@@ -188,14 +277,16 @@ class MethodExpectedTypes:
             return None
         return TypeSet.from_iterable(element_types).to_storage_type()
 
-    def _dict_receiver_expected_value_annotation(self, receiver_value: AbstractValue) -> str | None:
+    def _dict_receiver_expected_value_annotation(
+        self: _MethodExpectedTypesHost, receiver_value: AbstractValue
+    ) -> str | None:
         entry_expected = self._dict_receiver_expected_entry_annotations(receiver_value)
         if entry_expected is None:
             return None
         return entry_expected[1]
 
     def _dict_receiver_expected_entry_annotations(
-        self, receiver_value: AbstractValue
+        self: _MethodExpectedTypesHost, receiver_value: AbstractValue
     ) -> tuple[str, str] | None:
         key_types: list[TypeKey] = []
         value_types: list[TypeKey] = []
@@ -212,7 +303,7 @@ class MethodExpectedTypes:
         ).to_storage_type()
 
     def _call_layout_expected_annotations_from_param_map(
-        self,
+        self: _MethodExpectedTypesHost,
         param_names: tuple[str, ...],
         projected_args: tuple[Expr, ...],
         projected_kwargs: tuple[tuple[str, Expr], ...],
@@ -238,7 +329,7 @@ class MethodExpectedTypes:
         return tuple(positional_expected), keyword_expected
 
     def _builtin_method_param_expected_annotations(
-        self,
+        self: _MethodExpectedTypesHost,
         receiver_value: AbstractValue,
         method_name: str,
         *,
@@ -266,7 +357,7 @@ class MethodExpectedTypes:
         return merged if saw_expected else None
 
     def _builtin_method_param_expected_annotations_for_type(
-        self,
+        self: _MethodExpectedTypesHost,
         receiver_value: AbstractValue,
         typ: TypeKey,
         method_name: str,
@@ -373,7 +464,7 @@ class MethodExpectedTypes:
         return {}
 
     def _builtin_contains_value_expected_annotation(
-        self, receiver_value: AbstractValue, typ: TypeKey
+        self: _MethodExpectedTypesHost, receiver_value: AbstractValue, typ: TypeKey
     ) -> str | None:
         if typ == parse_type("str"):
             return "str"
