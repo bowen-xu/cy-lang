@@ -347,6 +347,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）：已拆为 try/catch body 扫描、单语句判定和调用 unwind helper。
 - [x] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）：已拆为状态准备、prologue、condition、body、step 和 metadata helper；保持 list callable metadata、target binding restore 与 loop cleanup 语义。
 - [x] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行）：已抽出 special-form/context 初始化、body thrown-summary、nested-statement 扫描与 catch clause；总控降至 77 行。
+- [x] `cyc/mir/match_control_flow.py::_lower_variant_subset_binding_value`（133 行）：将单 variant case 的解包、重包、写回与 merge 跳转抽为独立 emitter；tag dispatch、trap 和 ownership metadata 顺序保持不变。
 - [x] `typeflow/engine_sequence_methods.py::_infer_builtin_method`（约 790 行）：按 search/pop/dict/views/contains/set/mutator/sort/clear
   九个真实职责 helper 拆分，保留原有分派顺序和 `dict.pop` 回落路径。
 - [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分，保留递归环境传播。
@@ -1021,3 +1022,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 dict view 的类型识别、来源表达式校验、storage/key/value/iteration type 计算抽到无状态的 `cyc/mir/dict_view_model.py`；`DictViewLoweringMixin` 保留 MIR lowering 与 host capability 编排，并通过窄 wrapper 兼容现有调用方。
 - 保持 `dict.values()`/`dict.items()` 诊断、view metadata、tuple element type 和 storage type 语义；未改变 dict iterator ownership 或 MIR opcode 生成。
 - 验证：compileall、Ruff、纯 model BasedPyright `0 errors / 0 warnings`；dict/container 精准回归 `62 passed / 71 deselected`。
+
+### 2026-09-29 PRE-010 match variant subset case batch
+
+- 将 `_lower_variant_subset_binding_value` 的单 case `VARIANT_UNWRAP` → `VARIANT_NEW` → `STORE` → merge 跳转抽为 `_emit_variant_subset_binding_case`，保留 source/target member index、variant storage metadata、tag chain 和 trap block。
+- 验证：compileall、Ruff；match/variant 精准回归 `45 passed / 816 deselected / 22 subtests`。

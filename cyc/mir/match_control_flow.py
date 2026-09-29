@@ -677,50 +677,15 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             case_blocks, cases
         ):
             self._current_block = case_block
-            member_value = self._current_func.new_var("match_bind_variant_member")
-            member_value.type = member_type
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.VARIANT_UNWRAP,
-                    dest=member_value,
-                    lhs=MirOperand(kind="var", value=subject_value),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "variant_type": subject_type,
-                            "member_index": source_index,
-                            "member_type": member_type,
-                        },
-                    ),
-                )
-            )
-            boxed = self._current_func.new_var("match_bind_variant_boxed")
-            boxed.type = bind_type
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.VARIANT_NEW,
-                    dest=boxed,
-                    lhs=MirOperand(kind="var", value=member_value),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "variant_type": bind_type,
-                            "selected_index": target_index,
-                            "value_type": member_type,
-                        },
-                    ),
-                )
-            )
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=boxed),
-                    rhs=MirOperand(kind="var", value=result_slot),
-                )
-            )
-            self._current_block.terminator = MirInstr(
-                opcode=Opcode.BR,
-                lhs=MirOperand(kind="const", value=merge_block.label),
+            self._emit_variant_subset_binding_case(
+                subject_type=subject_type,
+                subject_value=subject_value,
+                bind_type=bind_type,
+                merge_block=merge_block,
+                result_slot=result_slot,
+                source_index=source_index,
+                target_index=target_index,
+                member_type=member_type,
             )
 
         self._current_block = trap_block
@@ -737,3 +702,63 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             )
         )
         return result
+
+    def _emit_variant_subset_binding_case(
+        self: MatchControlFlowHost,
+        *,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+        merge_block: MirBasicBlock,
+        result_slot: MirVar,
+        source_index: int,
+        target_index: int,
+        member_type: HirType,
+    ) -> None:
+        """发射一个 variant subset case 的解包、重包和 merge 跳转。"""
+
+        member_value = self._current_func.new_var("match_bind_variant_member")
+        member_value.type = member_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VARIANT_UNWRAP,
+                dest=member_value,
+                lhs=MirOperand(kind="var", value=subject_value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "variant_type": subject_type,
+                        "member_index": source_index,
+                        "member_type": member_type,
+                    },
+                ),
+            )
+        )
+        boxed = self._current_func.new_var("match_bind_variant_boxed")
+        boxed.type = bind_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=boxed,
+                lhs=MirOperand(kind="var", value=member_value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "variant_type": bind_type,
+                        "selected_index": target_index,
+                        "value_type": member_type,
+                    },
+                ),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=boxed),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=merge_block.label),
+        )

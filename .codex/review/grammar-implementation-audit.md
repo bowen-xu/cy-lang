@@ -707,6 +707,11 @@ container 精准回归 `218 passed / 36 subtests`；保持旧 import 路径、AB
 回归 `62 passed / 71 deselected`；保持 view metadata、诊断、tuple element type、ownership 与 MIR opcode 语义，
 index-loop lowering 仍列为后续 PRE-009 复核项。
 
+随后完成 PRE-010 match variant subset case 批次：将 `_lower_variant_subset_binding_value` 的单 case
+`VARIANT_UNWRAP`、`VARIANT_NEW`、`STORE` 与 merge 跳转抽为 `_emit_variant_subset_binding_case`，保留 source/target
+member index、tag chain、trap block 和 variant storage metadata。compileall、Ruff、match/variant 精准回归
+`45 passed / 816 deselected / 22 subtests`；其余 match orchestration 仍列为 PRE-009/010 后续复核项。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

@@ -488,6 +488,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-013 callable-storage source probe | container destructor wrapper 拆为 module-level emitter 后，更新 gate 读取真实 ABI key owner | 仅修正源码证据定位，不改生产 codegen、recursive storage ABI、cleanup 或 native IR | compileall、Ruff；精准单测 `4 passed / 91 deselected / 2 subtests`；summary 全绿 | PRE-004 session/collaborator 与其余 PRE-013 全量门禁仍待处理 |
 | 2026-09-29 | PRE-009 callable storage projection | 将 recursive ABI projection/child lookup/variant member/array element 查询抽到 `callable_storage_projection.py`，facade 保留旧公开入口并继续绑定 MIR variable metadata | 保持旧 import 路径、ABI identity、legacy projection 和 cleanup metadata；不改 MIR/LLVM ABI | compileall、Ruff、BasedPyright 0/0；callable/container `218 passed / 36 subtests` | PRE-004 session/collaborator、其余 PRE-009/010 与 PRE-013 全量门禁仍待处理 |
 | 2026-09-29 | PRE-009 dict-view model | 将 dict view 类型/来源/storage/元素类型计算抽到无状态 `dict_view_model.py`，MIR mixin 仅保留 host 编排与兼容 wrapper | 保持 view metadata、诊断、tuple element type、ownership 与 MIR opcode 语义 | compileall、Ruff、model BasedPyright 0/0；dict/container `62 passed / 71 deselected` | `dict_views.py` 的 index-loop lowering 仍待按职责继续复核；PRE-004/013 仍待处理 |
+| 2026-09-29 | PRE-010 match variant subset case | 将 variant subset 绑定中单 case 的解包、重包、写回和 merge 跳转抽为 `_emit_variant_subset_binding_case` | 保持 tag dispatch、trap block、member index、variant storage metadata 与 MIR ownership 顺序 | compileall、Ruff；match/variant `45 passed / 816 deselected / 22 subtests` | `match_control_flow.py` 其余 orchestration 与 PRE-004/013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 
