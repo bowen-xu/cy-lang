@@ -116,42 +116,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
                     lhs=MirOperand(kind="const", value=merge_block.label),
                 )
                 continue
-            self._enter_scope()
-            old_binding = self._var_map.get(case.bind_name) if case.bind_name else None
-            narrowed_name = self._match_case_narrowed_subject_name(case)
-            old_narrowed = self._var_map.get(narrowed_name) if narrowed_name else None
-            pattern_bind_names = self._match_pattern_bind_names(case)
-            old_pattern_bindings = {
-                name: self._var_map.get(name) for name in pattern_bind_names
-            }
-            try:
-                narrowed_var = self._bind_match_case_narrowed_subject(
-                    stmt, subject_slot, subject_type, case
-                )
-                self._push_match_case_narrowing(stmt, case, narrowed_var)
-                self._bind_match_case_value(stmt, subject_slot, subject_type, case)
-                self._bind_tuple_match_case_values(subject_slot, subject_type, case)
-                self._bind_class_match_case_values(subject_slot, subject_type, case)
-                for child in case.body:
-                    self._lower_stmt(child)
-            finally:
-                _ = self._match_narrowing_stack.pop()
-                if case.bind_name:
-                    if old_binding is None:
-                        _ = self._var_map.pop(case.bind_name, None)
-                    else:
-                        self._var_map[case.bind_name] = old_binding
-                if narrowed_name:
-                    if old_narrowed is None:
-                        _ = self._var_map.pop(narrowed_name, None)
-                    else:
-                        self._var_map[narrowed_name] = old_narrowed
-                for name, old_pattern_binding in old_pattern_bindings.items():
-                    if old_pattern_binding is None:
-                        _ = self._var_map.pop(name, None)
-                    else:
-                        self._var_map[name] = old_pattern_binding
-                self._leave_scope()
+            self._lower_match_case_body(stmt, case, subject_slot, subject_type)
             if self._current_block.terminator is None:
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR,
@@ -163,6 +128,52 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
             opcode=Opcode.BR, lhs=MirOperand(kind="const", value=merge_block.label)
         )
         self._current_block = merge_block
+
+    def _lower_match_case_body(
+        self: MatchControlFlowHost,
+        stmt: HirMatch,
+        case: HirMatchCase,
+        subject_slot: MirVar,
+        subject_type: HirType,
+    ) -> None:
+        """绑定一个 match case 的局部状态、lower body 并恢复所有入口状态。"""
+
+        self._enter_scope()
+        old_binding = self._var_map.get(case.bind_name) if case.bind_name else None
+        narrowed_name = self._match_case_narrowed_subject_name(case)
+        old_narrowed = self._var_map.get(narrowed_name) if narrowed_name else None
+        pattern_bind_names = self._match_pattern_bind_names(case)
+        old_pattern_bindings = {
+            name: self._var_map.get(name) for name in pattern_bind_names
+        }
+        try:
+            narrowed_var = self._bind_match_case_narrowed_subject(
+                stmt, subject_slot, subject_type, case
+            )
+            self._push_match_case_narrowing(stmt, case, narrowed_var)
+            self._bind_match_case_value(stmt, subject_slot, subject_type, case)
+            self._bind_tuple_match_case_values(subject_slot, subject_type, case)
+            self._bind_class_match_case_values(subject_slot, subject_type, case)
+            for child in case.body:
+                self._lower_stmt(child)
+        finally:
+            _ = self._match_narrowing_stack.pop()
+            if case.bind_name:
+                if old_binding is None:
+                    _ = self._var_map.pop(case.bind_name, None)
+                else:
+                    self._var_map[case.bind_name] = old_binding
+            if narrowed_name:
+                if old_narrowed is None:
+                    _ = self._var_map.pop(narrowed_name, None)
+                else:
+                    self._var_map[narrowed_name] = old_narrowed
+            for name, old_pattern_binding in old_pattern_bindings.items():
+                if old_pattern_binding is None:
+                    _ = self._var_map.pop(name, None)
+                else:
+                    self._var_map[name] = old_pattern_binding
+            self._leave_scope()
 
     def _match_case_is_statically_unreachable(
         self: MatchControlFlowHost,

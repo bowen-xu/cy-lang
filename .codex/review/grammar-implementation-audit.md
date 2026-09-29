@@ -712,6 +712,11 @@ index-loop lowering 仍列为后续 PRE-009 复核项。
 member index、tag chain、trap block 和 variant storage metadata。compileall、Ruff、match/variant 精准回归
 `45 passed / 816 deselected / 22 subtests`；其余 match orchestration 仍列为 PRE-009/010 后续复核项。
 
+随后完成 PRE-010 match case body orchestration 批次：将 `_lower_match` 中 case body 的 scope、narrowing、pattern
+binding、body lowering 与状态恢复抽为 `_lower_match_case_body`；根入口继续拥有 dispatch、guard、unmatched 与
+merge 控制流。compileall、Ruff、match/variant 精准回归 `45 passed / 816 deselected / 22 subtests`；保持
+binding 恢复、narrowing stack、异常安全 finally 和 case body 顺序。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

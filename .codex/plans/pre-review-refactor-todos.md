@@ -1027,3 +1027,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `_lower_variant_subset_binding_value` 的单 case `VARIANT_UNWRAP` → `VARIANT_NEW` → `STORE` → merge 跳转抽为 `_emit_variant_subset_binding_case`，保留 source/target member index、variant storage metadata、tag chain 和 trap block。
 - 验证：compileall、Ruff；match/variant 精准回归 `45 passed / 816 deselected / 22 subtests`。
+
+### 2026-09-29 PRE-010 match case body orchestration batch
+
+- 将 `_lower_match` 中 case body 的 scope、narrowing、pattern binding、body lowering 与状态恢复抽为 `_lower_match_case_body`；主入口继续拥有 dispatch、guard、unmatched 和 merge 控制流。
+- 验证：compileall、Ruff；match/variant 精准回归 `45 passed / 816 deselected / 22 subtests`。
