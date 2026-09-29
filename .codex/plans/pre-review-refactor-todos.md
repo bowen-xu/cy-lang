@@ -1122,3 +1122,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 修正 `typeflow/types.py` callable effect 解析器的局部变量类型复用：分别命名 `raises` 分支值和序列化值，消除两个 BasedPyright assignment diagnostics；不改变 effect key、索引排序、StopIteration 规则或错误文案。
 - 验证：目标 BasedPyright `0 errors / 2 warnings`（仅保留既有 override/class-attribute warnings）、Ruff；TypeFlow type/effect 精准回归 `372 passed / 239 subtests`。
 - 仍未完成：`cy_bridge`/CyHIR adapter 编号分片、TypeFlow engine/context 静态库存、三大 composition-root session owner、PRE-009/010 其余大型职责模块和 PRE-013 最终长测。
+
+### 2026-09-30 TypeFlow static closeout snapshot
+
+- callable-effect parser 修复后重新采样 `basedpyright typeflow`：`5901 errors / 15756 warnings / 0 notes`，较上一快照减少 2 errors、1 warning；该结果仍仅作为库存记录，不替代行为或最终门禁。

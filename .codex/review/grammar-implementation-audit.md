@@ -794,3 +794,5 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 四个职责批次完成后重新采样 `basedpyright typeflow`：当前 `5903 errors / 15757 warnings`；完整 TypeFlow 单测保持 `2385 passed / 587 subtests`。该快照记录级联诊断下降，但不宣称 TypeFlow 全仓静态类型、composition-root session/collaborator 或 PRE-013 最终门禁完成。
 
 2026-09-30 规范余项收口：`typeflow/types.py` callable effect parser 的局部变量类型复用已修正，目标 BasedPyright 报告 `0 errors / 2 warnings`，Ruff 与 `372 passed / 239 subtests` 精准回归通过。剩余 `cy_bridge`/CyHIR adapter 编号分片、TypeFlow engine/context 类型库存、composition-root owner 迁移及最终 ABI/LLJIT/native 长测仍列为未完成。
+
+随后重采样全目录 TypeFlow 静态门禁：`5901 errors / 15756 warnings / 0 notes`；相较上一快照减少 2 errors、1 warning，仍不宣称全仓静态类型或最终 ABI/LLJIT/native 验收完成。
