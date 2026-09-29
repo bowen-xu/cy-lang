@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["ContainerConstructors"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -26,11 +28,51 @@ from typeflow.types import (
 )
 
 
+class _ContainerConstructorsHost(Protocol):
+    """容器构造器推导所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    max_static_iter_entries: int
+    _tuple_literal_from_values: Callable[[list[AbstractValue]], AbstractValue]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _iter_element_type_set: Callable[[AbstractValue], TypeSet]
+    _check_hashable_type_set: Callable[..., None]
+    _iter_element_contained_object_ids: Callable[[AbstractValue], frozenset[str]]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+    _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _list_prefix_const_preserving_tail: Callable[..., object]
+    _static_set_maybe_present_entry: Callable[[AbstractValue], AbstractValue]
+    _static_set_prefix_update_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_iterable_len: Callable[[AbstractValue], int | None]
+    _can_expand_dynamic_sized_iterable: Callable[[AbstractValue], bool]
+    _iter_element_storage_type: Callable[..., str]
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _static_len_value: Callable[..., int | None]
+    _static_iter_len_value: Callable[[AbstractValue], int | None]
+    _dict_constructor_storage_types: Callable[..., tuple[str, str]]
+    _check_hashable_type: Callable[..., None]
+    _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _dict_constructor_pair_type: Callable[..., tuple[TypeKey, TypeKey] | None]
+    _static_dict_constructor_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_prefix_update_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _dict_update_source_key_value_types: Callable[..., tuple[TypeKey, TypeKey] | None]
+    _static_dict_dynamic_update_entry: Callable[..., tuple[object, AbstractValue] | None]
+    _static_dict_dynamic_key_cannot_match: Callable[..., bool]
+    _infer_container_constructor_call: Callable[..., AbstractValue]
+    _dynamic_tuple_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_or_dynamic_sized_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _container_constructor_element_storage: Callable[..., str]
+    _infer_dict_constructor_call: Callable[..., AbstractValue]
+    _infer_multi_source_dict_constructor_call: Callable[..., AbstractValue]
+
+
 class ContainerConstructors:
     """推导 list/set/tuple/dict constructor 和 iterable source。"""
 
     def _infer_container_constructor_call(
-        self,
+        self: _ContainerConstructorsHost,
         name: str,
         args: list[AbstractValue],
         *,
@@ -144,13 +186,13 @@ class ContainerConstructors:
         )
 
     def _dynamic_tuple_entries_from_sized_iterable(
-        self,
+        self: _ContainerConstructorsHost,
         source: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         return self._dynamic_entries_from_sized_iterable(source, "tuple constructor")
 
     def _dynamic_entries_from_sized_iterable(
-        self,
+        self: _ContainerConstructorsHost,
         source: AbstractValue,
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
@@ -171,7 +213,7 @@ class ContainerConstructors:
         )
 
     def _static_or_dynamic_sized_iterable_entries(
-        self,
+        self: _ContainerConstructorsHost,
         source: AbstractValue,
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
@@ -180,7 +222,9 @@ class ContainerConstructors:
             return entries
         return self._dynamic_entries_from_sized_iterable(source, origin)
 
-    def _can_expand_dynamic_sized_iterable(self, source: AbstractValue) -> bool:
+    def _can_expand_dynamic_sized_iterable(
+        self: _ContainerConstructorsHost, source: AbstractValue
+    ) -> bool:
         if source.type_set.is_top or source.type_set.is_bottom:
             return False
         for member in source.type_set.members:
@@ -194,7 +238,7 @@ class ContainerConstructors:
         return True
 
     def _container_constructor_element_storage(
-        self,
+        self: _ContainerConstructorsHost,
         name: str,
         source: AbstractValue,
         fallback: TypeSet,
@@ -225,7 +269,7 @@ class ContainerConstructors:
         return fallback.to_storage_type()
 
     def _infer_dict_constructor_call(
-        self,
+        self: _ContainerConstructorsHost,
         args: list[AbstractValue],
         *,
         call_site: str | None = None,
@@ -317,7 +361,7 @@ class ContainerConstructors:
         raise TypeFlowError("dict(...) expects a dict or iterable of key/value pairs")
 
     def _infer_multi_source_dict_constructor_call(
-        self,
+        self: _ContainerConstructorsHost,
         args: list[AbstractValue],
         object_ids: tuple[str, ...],
     ) -> AbstractValue:
