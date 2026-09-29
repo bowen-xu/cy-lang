@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["PlacementValues"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
@@ -11,6 +14,7 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.lvalue_analysis import lvalue_expression_root_name
 from typeflow.model import (
     Expr,
@@ -21,6 +25,76 @@ from typeflow.model import (
     PlacementArray,
     PlacementNew,
 )
+
+
+class _PlacementValuesHost(Protocol):
+    """placement new/array 分析所需的最小宿主协作契约。"""
+
+    _allocation_sites: dict[object, str]
+    _next_allocation_site: int
+    _resolve_import_alias_name: Callable[..., str]
+    _check_type_visible: Callable[..., None]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _canonical_class_value_name: Callable[..., str]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _closed_class_value_name: Callable[..., str]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _substitute_function_annotations: Callable[..., FunctionDef]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
+    _prepare_method_call_candidates: Callable[
+        ..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]
+    ]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
+    infer_expr: Callable[..., AbstractValue]
+    _infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]]
+    _kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]]
+    _infer_call_arg_for_statement: Callable[
+        ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
+    ]
+    _infer_call_kwarg_for_statement: Callable[
+        ..., tuple[str, AbstractValue, Expr, TypeEnv]
+    ]
+    _infer_kwarg_unpack_for_statement: Callable[
+        ..., tuple[tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]
+    ]
+    _apply_constructor_effects: Callable[..., TypeEnv]
+    _lvalue_owner_target_for_expr: Callable[..., str | tuple[object, ...] | None]
+    _is_ref_like_type: Callable[..., bool]
+    _infer_lvalue_expr_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]
+    ]
+    _record_param_mutation: Callable[..., None]
+    _is_current_effect_param: Callable[..., bool]
+    _assign_known_ref_value: Callable[..., TypeEnv]
+    _assign_lvalue_expr_value: Callable[..., TypeEnv]
+    _assign_ref_lvalue_target: Callable[..., TypeEnv]
+    _assign_value_to_target: Callable[..., TypeEnv]
+    _check_assignable: Callable[..., None]
+    _ref_value_for_lvalue: Callable[..., AbstractValue]
+    _infer_array_literal: Callable[..., AbstractValue]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _class_type_base_matches: Callable[..., bool]
+    _split_constraint_items: Callable[..., tuple[str, ...]]
+    _split_mangled_class_type_args: Callable[..., tuple[str, ...] | None]
+    _resolve_annotation: Callable[..., str | None]
+    _substitute_annotation: Callable[..., str | None]
+    _check_class_type_arg_bounds: Callable[..., None]
+    _qualified_class_name: Callable[..., str]
+    _placement_new_ref_value_from_target: Callable[..., AbstractValue]
+    _placement_ref_value_from_target: Callable[..., AbstractValue]
+    _placement_target_is_ref_value: Callable[..., bool]
+    _infer_placement_target_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]
+    ]
+    _assign_placement_target_value: Callable[..., TypeEnv]
+    _infer_placement_array_ref_value: Callable[..., AbstractValue]
+    _infer_placement_array_ref_value_from_target: Callable[..., AbstractValue]
+    _placement_new_ref_value: Callable[..., AbstractValue]
+    _infer_new_object_with_values: Callable[..., AbstractValue]
+    _placement_array_ref_value: Callable[..., AbstractValue]
+    _placement_array_ref_value_from_target: Callable[..., AbstractValue]
 from typeflow.types import (
     TypeKind,
     parse_type,
@@ -31,7 +105,7 @@ class PlacementValues:
     """推导 placement new/array 的目标、引用和 class values。"""
 
     def _infer_new_object_with_values(
-        self,
+        self: _PlacementValuesHost,
         expr: NewObject,
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -52,7 +126,9 @@ class PlacementValues:
         object_id = self._allocation_sites.get(site_key)
         if object_id is None:
             object_id = f"obj{self._next_allocation_site}"
-            self._next_allocation_site += 1
+            object.__setattr__(
+                self, "_next_allocation_site", self._next_allocation_site + 1
+            )
             self._allocation_sites[site_key] = object_id
         value = AbstractValue.of_type(
             class_name, object_ids=(object_id,), origin=f"new {class_name}"
@@ -109,7 +185,9 @@ class PlacementValues:
             f"constructor '{expr.class_name}' does not accept argument type(s): {arg_types}"
         )
 
-    def _infer_placement_new(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
+    def _infer_placement_new(
+        self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
+    ) -> AbstractValue:
         current = env
         args, arg_exprs = self._infer_call_args_and_exprs(expr.args, current)
         kwargs = tuple((name, self.infer_expr(value, current)) for name, value in expr.kwargs)
@@ -132,7 +210,7 @@ class PlacementValues:
         return self._placement_new_ref_value(expr, current)
 
     def _infer_placement_new_for_statement(
-        self, expr: PlacementNew, env: TypeEnv
+        self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         current = env
         args: list[AbstractValue] = []
@@ -187,7 +265,7 @@ class PlacementValues:
         ), current
 
     def _assign_placement_new_target(
-        self, expr: PlacementNew, value: AbstractValue, env: TypeEnv
+        self: _PlacementValuesHost, expr: PlacementNew, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
@@ -196,7 +274,9 @@ class PlacementValues:
             expr.placement, placement_value, root_name, lvalue_target, value, env
         )
 
-    def _placement_new_ref_value(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
+    def _placement_new_ref_value(
+        self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
+    ) -> AbstractValue:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
@@ -205,7 +285,7 @@ class PlacementValues:
         )
 
     def _placement_new_ref_value_from_target(
-        self,
+        self: _PlacementValuesHost,
         expr: PlacementNew,
         placement_value: AbstractValue,
         root_name: str | None,
@@ -224,7 +304,9 @@ class PlacementValues:
             error_message="placement new target must be ref[T] or writable T lvalue",
         )
 
-    def _placement_target_is_ref_value(self, value: AbstractValue) -> bool:
+    def _placement_target_is_ref_value(
+        self: _PlacementValuesHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
         if not any(self._is_ref_like_type(member) for member in value.type_set.members):
@@ -236,14 +318,14 @@ class PlacementValues:
         raise TypeFlowError("placement new target must be ref[T] or writable T lvalue")
 
     def _infer_placement_target_for_statement(
-        self,
+        self: _PlacementValuesHost,
         target: Expr,
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]:
         return self._infer_lvalue_expr_for_statement(target, env)
 
     def _assign_placement_target_value(
-        self,
+        self: _PlacementValuesHost,
         target: Expr,
         placement_value: AbstractValue,
         root_name: str | None,
@@ -266,7 +348,7 @@ class PlacementValues:
         return self._assign_value_to_target(target, value, env)
 
     def _placement_ref_value_from_target(
-        self,
+        self: _PlacementValuesHost,
         target: Expr,
         placement_value: AbstractValue,
         root_name: str | None,
@@ -313,12 +395,14 @@ class PlacementValues:
             )
         raise TypeFlowError(error_message)
 
-    def _infer_placement_array(self, expr: PlacementArray, env: TypeEnv) -> AbstractValue:
+    def _infer_placement_array(
+        self: _PlacementValuesHost, expr: PlacementArray, env: TypeEnv
+    ) -> AbstractValue:
         array_value = self._infer_array_literal(expr.array, env)
         return self._placement_array_ref_value(expr, array_value, env)
 
     def _infer_placement_array_for_statement(
-        self, expr: PlacementArray, env: TypeEnv
+        self: _PlacementValuesHost, expr: PlacementArray, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         array_value, current = self._infer_expr_for_statement(expr.array, env)
         placement_value, current, root_name, lvalue_target = (
@@ -337,7 +421,7 @@ class PlacementValues:
         ), current
 
     def _assign_placement_array_target(
-        self, expr: PlacementArray, value: AbstractValue, env: TypeEnv
+        self: _PlacementValuesHost, expr: PlacementArray, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
@@ -347,7 +431,7 @@ class PlacementValues:
         )
 
     def _placement_array_ref_value(
-        self, expr: PlacementArray, value: AbstractValue, env: TypeEnv
+        self: _PlacementValuesHost, expr: PlacementArray, value: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
@@ -357,7 +441,7 @@ class PlacementValues:
         )
 
     def _placement_array_ref_value_from_target(
-        self,
+        self: _PlacementValuesHost,
         expr: PlacementArray,
         value: AbstractValue,
         placement_value: AbstractValue,
@@ -378,7 +462,9 @@ class PlacementValues:
             "or writable array lvalue",
         )
 
-    def _class_type_arg_bindings(self, class_name: str, class_def: ClassDef) -> dict[str, str]:
+    def _class_type_arg_bindings(
+        self: _PlacementValuesHost, class_name: str, class_def: ClassDef
+    ) -> dict[str, str]:
         if not class_def.type_params:
             return {}
         args: tuple[str, ...] = ()
@@ -414,7 +500,7 @@ class PlacementValues:
         self._check_class_type_arg_bounds(class_def, bindings, explicit_count)
         return bindings
 
-    def _closed_type_literal_name(self, type_name: str) -> str:
+    def _closed_type_literal_name(self: _PlacementValuesHost, type_name: str) -> str:
         typ = parse_type(type_name)
         if typ.kind != TypeKind.CLASS or not typ.name:
             return type_name
@@ -426,7 +512,7 @@ class PlacementValues:
         return self._closed_class_value_name(class_name, class_def, bindings)
 
     def _closed_class_value_name(
-        self,
+        self: _PlacementValuesHost,
         class_name: str,
         class_def: ClassDef,
         bindings: dict[str, str],
