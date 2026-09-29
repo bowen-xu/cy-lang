@@ -1203,3 +1203,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_function_candidates.py` 建立最小 session/collaborator Protocol，显式承载 specialization、generic recording、function key、summary cache/active/seeded 状态、return materialization 与 solver 调用边界；不改变递归 summary、单态化或返回值 materialization 语义。
 - 验证：目标 BasedPyright `0 errors / 12 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5601 errors / 15482 warnings / 0 notes`；仍有其他 engine/context contract、三大 Cy composition-root 完整 session owner 和 PRE-013 最终门禁未完成。
+### 2026-09-30 PRE-002 reporting HIR adapter contracts
+
+- 将 `HIRAdapterContract` 的适配结果从宽 `object` 收窄为 `Stmt`、`ModuleDef`、`ClassDef`、`InterfaceDef`，并同步修正 `reporting_hir_selection.py` 与 `reporting_return_analysis.py` 的 adapted statement/return-site 边界；不改变报告筛选、TypeFlow 分析或差异分类结果。
+- 验证：三个目标模块 BasedPyright `0 errors`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5590 errors / 15480 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
