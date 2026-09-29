@@ -4,13 +4,18 @@ from __future__ import annotations
 
 __all__ = ["ReferenceAssignment"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
     literal_type,
 )
-from typeflow.engine_model import TypeFlowError
+from typeflow.engine_model import EffectContext, TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.lvalue_analysis import lvalue_owner_expression_from_target
 from typeflow.model import (
     Expr,
@@ -28,11 +33,61 @@ from typeflow.types import (
 )
 
 
+class _ReferenceAssignmentHost(Protocol):
+    """引用赋值分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _effect_stack: list[EffectContext]
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
+    _infer_expr_for_statement: Callable[
+        [Expr, TypeEnv], tuple[AbstractValue, TypeEnv]
+    ]
+    _single_container_element_storage: Callable[..., str | None]
+    _iterable_value_assignable_to_storage: Callable[..., bool]
+    _iter_element_type_set: Callable[[AbstractValue], TypeSet]
+    _iter_element_storage_type: Callable[..., str]
+    _value_assignable_to_storage: Callable[[AbstractValue, str], bool]
+    _dict_receiver_key_value_types: Callable[..., tuple[TypeKey, TypeKey]]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+    _check_hashable_value: Callable[[AbstractValue, str], None]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_method: Callable[[ClassDef, str], FunctionDef | None]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _solve_prepared_method_summary: Callable[..., AbstractValue]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _is_writable_typed_ref_value: Callable[[AbstractValue], bool]
+    _record_param_mutation: Callable[[str], None]
+    _check_assignable: Callable[[str, AbstractValue], None]
+    _possible_value_field: Callable[..., AbstractValue | None]
+    _assign_field_value_with_receiver: Callable[..., TypeEnv]
+    _assign_value_field: Callable[..., TypeEnv]
+    _clear_static_container_facts: Callable[..., TypeEnv]
+    _assign_index_value: Callable[..., TypeEnv]
+    _clear_value_index_lvalue_target: Callable[..., TypeEnv]
+    _assign_value_index_lvalue_target: Callable[..., TypeEnv]
+    _field_assignment_root_name: Callable[[Expr], str | None]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _field_storage_type: Callable[..., str]
+    _lookup_value_field: Callable[..., AbstractValue | None]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _is_slice_value: Callable[[AbstractValue], bool]
+    _check_sequence_index_assignable: Callable[..., bool]
+    _check_int_index: Callable[[AbstractValue, str], None]
+    _tuple_index_assignment_is_valid: Callable[..., bool]
+    _writable_ref_value_type_set: Callable[[AbstractValue], TypeSet | None]
+    _assign_known_ref_value: Callable[..., TypeEnv]
+    _is_current_effect_param: Callable[[str], bool]
+    _assign_ref_lvalue_target: Callable[..., TypeEnv]
+    _lvalue_owner_value_from_target: Callable[..., AbstractValue | None]
+
+
 class ReferenceAssignment:
     """处理 ref/cref 左值、引用写入和 index assignability。"""
 
     def _check_index_assignable(
-        self,
+        self: _ReferenceAssignmentHost,
         receiver: AbstractValue,
         index: AbstractValue,
         value: AbstractValue,
@@ -143,7 +198,10 @@ class ReferenceAssignment:
             )
 
     def _tuple_index_assignment_is_valid(
-        self, typ: TypeKey, index: AbstractValue, value: AbstractValue
+        self: _ReferenceAssignmentHost,
+        typ: TypeKey,
+        index: AbstractValue,
+        value: AbstractValue,
     ) -> bool:
         if not typ.args:
             return False
@@ -160,7 +218,7 @@ class ReferenceAssignment:
         return False
 
     def _check_sequence_index_assignable(
-        self,
+        self: _ReferenceAssignmentHost,
         receiver: AbstractValue,
         receiver_type: TypeKey,
         index: AbstractValue,
@@ -216,7 +274,9 @@ class ReferenceAssignment:
             return True
         return False
 
-    def _writable_ref_value_type_set(self, value: AbstractValue) -> TypeSet | None:
+    def _writable_ref_value_type_set(
+        self: _ReferenceAssignmentHost, value: AbstractValue
+    ) -> TypeSet | None:
         if value.type_set.is_top:
             return TypeSet.top()
         result = TypeSet.bottom()
@@ -232,12 +292,14 @@ class ReferenceAssignment:
             )
         return result
 
-    def _is_slice_value(self, value: AbstractValue) -> bool:
+    def _is_slice_value(self: _ReferenceAssignmentHost, value: AbstractValue) -> bool:
         return (
             not value.type_set.is_top and parse_type("slice") in value.type_set.members
         )
 
-    def _check_int_index(self, index: AbstractValue, context: str) -> None:
+    def _check_int_index(
+        self: _ReferenceAssignmentHost, index: AbstractValue, context: str
+    ) -> None:
         if index.type_set.is_top:
             return
         if not self._type_set_assignable_to(index.type_set, "int64"):
@@ -245,19 +307,21 @@ class ReferenceAssignment:
                 f"{context} expects int64 index, got {index.type_set.to_storage_type()}"
             )
 
-    def _assign_ref(self, stmt: RefAssign, env: TypeEnv) -> TypeEnv:
+    def _assign_ref(
+        self: _ReferenceAssignmentHost, stmt: RefAssign, env: TypeEnv
+    ) -> TypeEnv:
         ref_value, env = self._infer_expr_for_statement(stmt.ref, env)
         value, env = self._infer_expr_for_statement(stmt.value, env)
         return self._assign_known_ref_value(ref_value, stmt.ref, value, env)
 
     def _assign_ref_value(
-        self, ref: Expr, value: AbstractValue, env: TypeEnv
+        self: _ReferenceAssignmentHost, ref: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         ref_value, env = self._infer_expr_for_statement(ref, env)
         return self._assign_known_ref_value(ref_value, ref, value, env)
 
     def _assign_known_ref_value(
-        self,
+        self: _ReferenceAssignmentHost,
         ref_value: AbstractValue,
         ref: Expr | None,
         value: AbstractValue,
@@ -316,11 +380,11 @@ class ReferenceAssignment:
             current = self._assign_ref_lvalue_target(target, stored_value, current)
         return current
 
-    def _is_current_effect_param(self, name: str) -> bool:
+    def _is_current_effect_param(self: _ReferenceAssignmentHost, name: str) -> bool:
         return bool(self._effect_stack and name in self._effect_stack[-1].param_indices)
 
     def _assign_ref_lvalue_target(
-        self,
+        self: _ReferenceAssignmentHost,
         target: tuple[object, ...],
         value: AbstractValue,
         env: TypeEnv,
@@ -394,7 +458,7 @@ class ReferenceAssignment:
         raise TypeFlowError("reference target is not statically known")
 
     def _read_ref_lvalue_target(
-        self, target: tuple[object, ...], env: TypeEnv
+        self: _ReferenceAssignmentHost, target: tuple[object, ...], env: TypeEnv
     ) -> AbstractValue | None:
         if not target:
             return None
@@ -432,7 +496,7 @@ class ReferenceAssignment:
         return None
 
     def _lvalue_owner_value_from_target(
-        self, owner: object, env: TypeEnv
+        self: _ReferenceAssignmentHost, owner: object, env: TypeEnv
     ) -> AbstractValue | None:
         if not isinstance(owner, tuple) or not owner:
             return None
