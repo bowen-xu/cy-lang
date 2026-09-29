@@ -550,3 +550,4 @@ IR backend provider 边界。
    LLVM codegen、优化和 residual check 的阶段契约。
 4. 回看 `cyc/hir/modules.py` 的加载/缓存边界，再向后核对 `cyc/support.py` 中 JIT 与构建分叉。
 5. 对照直接测试确认实际行为；只有在证据闭合后才登记问题或提出修改。
+2026-09-30 完成 fixture state/effect/write contract 批次：为 policy 配置、effect/write tuple 解包、delete-item iterable 和 return-field effects 增加显式边界类型；不改变 fixture schema、effect ownership 或 TypeFlow 结果。目标 BasedPyright 无 errors（仅动态 schema warnings）、Ruff 与 `14 passed / 204 subtests` 通过；`basedpyright typeflow` 当前 `5657 errors / 15541 warnings`，engine/context 类型库存、composition-root session owner 和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

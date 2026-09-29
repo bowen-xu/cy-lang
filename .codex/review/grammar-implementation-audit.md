@@ -812,3 +812,4 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 随后完成 fixture node parser contract：递归 fixture 输入和 model 输出类型显式化，fixture_nodes 降为 `0 errors / 192 warnings`，Ruff 与 `14 passed / 204 subtests` 通过；全目录 TypeFlow 快照更新为 `5757 errors / 15705 warnings / 0 notes`。
 
 随后完成 fixture runner contract：run/function/module/class/interface 的 JSON 输入与 expectation checks 显式收窄，fixture_runner 降为 `0 errors / 9 warnings`，Ruff 与 `14 passed / 204 subtests` 通过；全目录 TypeFlow 快照更新为 `5688 errors / 15654 warnings / 0 notes`。
+随后完成 fixture state/effect/write contract：为 policy 配置、effect/write tuple 解包、delete-item iterable 和 return-field effects 增加显式边界类型，保持 fixture schema、effect ownership 与 TypeFlow 结果不变。目标 BasedPyright 无 errors（仅动态 schema warnings）、Ruff 与 `14 passed / 204 subtests` 通过；全目录 TypeFlow 快照更新为 `5657 errors / 15541 warnings / 0 notes`。TypeFlow engine/context、composition-root owner 迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

@@ -1173,3 +1173,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `fixture_runner.py` 增加 fixture sequence/record/string mapping 边界 helper，收紧 `run_fixture`、function/module/class/interface 构造和 expectation 检查的输入类型；保持 fixture JSON 语义、TypeFlow engine 调用顺序和诊断断言行为不变。
 - 验证：fixture_runner BasedPyright `0 errors / 9 warnings`、Ruff；fixture 回归 `14 passed / 204 subtests`。
 - 全目录 TypeFlow 快照更新为 `5688 errors / 15654 warnings / 0 notes`（再减少 69 errors、51 warnings）；剩余主要为 engine mixin/adapter fragment 与动态 schema warnings。
+### 2026-09-30 PRE-002 fixture state/effect/write contracts
+
+- 收紧 `fixture_state.py` 的 policy TypedDict 解包，以及 `fixture_effects.py`/`fixture_writes.py` 的 tuple、iterable 和 delete-item 输入边界；保留 fixture JSON 的兼容形状和 effect/write 结果结构。
+- 验证：目标 BasedPyright 无 errors（仅保留 fixture 动态 schema warnings）、Ruff；fixture 回归 `14 passed / 204 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5657 errors / 15541 warnings / 0 notes`；该批次只完成低风险 fixture contract，不宣称 TypeFlow engine/context、composition-root owner 或 PRE-013 最终门禁完成。
