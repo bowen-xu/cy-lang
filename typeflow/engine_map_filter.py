@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["MapFilter"]
 
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    LazyIteratorEffect,
     TypeEnv,
     TypeSet,
 )
@@ -15,11 +19,65 @@ from typeflow.model import Expr
 from typeflow.types import type_members_from_storage_type
 
 
+class _MapFilterHost(Protocol):
+    """声明 map/filter lazy effect 推导所需的最小宿主协作面。"""
+
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _check_higher_order_callable_accepts_all: Callable[..., None]
+    _infer_invoke_with_values: Callable[..., AbstractValue]
+    _lazy_iterator_effect: Callable[..., LazyIteratorEffect]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+    _static_iterable_len: Callable[..., int | None]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_map_entries: Callable[..., tuple[AbstractValue, ...]]
+    _static_map_tail_child_facts: Callable[..., tuple[frozenset[str], frozenset[str]]]
+    _iter_prefix_const: Callable[..., object]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _iter_element_storage_type: Callable[..., str]
+    _static_iterable_child_facts_after_prefix: Callable[..., tuple[frozenset[str], frozenset[str]]]
+    _filter_predicate_is_none: Callable[..., bool]
+    _check_filter_predicate: Callable[..., None]
+    _static_filter_iter_const: Callable[..., object]
+    _static_iterable_prefix_tail_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]] | None
+    ]
+    _iter_prefix_tail_child_facts_from_const: Callable[
+        ..., tuple[frozenset[str], frozenset[str]] | None
+    ]
+    _iter_element_local_ref_targets: Callable[..., frozenset[str]]
+    _iter_element_contained_object_ids: Callable[..., frozenset[str]]
+    _static_bool_like_value_truth: Callable[..., bool | None]
+    _infer_static_callable_item: Callable[..., AbstractValue]
+    _check_bool_like: Callable[..., None]
+
+    _infer_map_call: Callable[..., AbstractValue]
+    _map_result_child_facts: Callable[..., tuple[frozenset[str], frozenset[str]]]
+    _static_map_iter_const: Callable[..., object]
+    _static_lazy_map_arg_groups: Callable[..., tuple[tuple[AbstractValue, ...], ...]]
+    _static_lazy_map_arg_group_batches: Callable[
+        ..., tuple[tuple[tuple[AbstractValue, ...], ...], ...]
+    ]
+    _infer_filter_call: Callable[..., AbstractValue]
+    _filter_result_child_facts: Callable[..., tuple[frozenset[str], frozenset[str]]]
+    _static_lazy_filter_arg_groups: Callable[..., tuple[tuple[AbstractValue, ...], ...]]
+    _static_lazy_filter_arg_group_batches: Callable[
+        ...,
+        tuple[
+            tuple[tuple[AbstractValue, ...], ...],
+            tuple[tuple[AbstractValue, ...], ...],
+            tuple[tuple[AbstractValue, ...], ...],
+        ],
+    ]
+
+
 class MapFilter:
     """推导 map/filter 的 lazy iterator、entries 和 child facts。"""
 
     def _infer_map_call(
-        self,
+        self: _MapFilterHost,
         args: list[AbstractValue],
         env: TypeEnv,
         *,
@@ -67,7 +125,7 @@ class MapFilter:
         )
 
     def _map_result_child_facts(
-        self,
+        self: _MapFilterHost,
         const_value: object,
         dynamic_item: AbstractValue,
         env: TypeEnv,
@@ -97,7 +155,7 @@ class MapFilter:
         )
 
     def _static_map_iter_const(
-        self,
+        self: _MapFilterHost,
         callback: AbstractValue,
         iterables: list[AbstractValue],
         env: TypeEnv,
@@ -105,6 +163,7 @@ class MapFilter:
         call_site: str | None,
     ) -> object:
         lengths = [self._static_iterable_len(value) for value in iterables]
+        known_lengths = [length for length in lengths if length is not None]
         if any(length == 0 for length in lengths if length is not None):
             return ("iter_static", ())
         entry_sets: list[tuple[AbstractValue, ...]] = []
@@ -122,7 +181,7 @@ class MapFilter:
                     prefix_sets.append(dynamic_entries)
                     continue
                 if all(length is not None for length in lengths):
-                    return ("iter_len", min(lengths))
+                    return ("iter_len", min(known_lengths))
                 return UNKNOWN_CONST
             entry_sets.append(entries)
             prefix_sets.append(entries)
@@ -130,9 +189,8 @@ class MapFilter:
             min_prefix = min((len(entries) for entries in prefix_sets), default=0)
             if min_prefix <= 0:
                 if all(length is not None for length in lengths):
-                    return ("iter_len", min(lengths))
+                    return ("iter_len", min(known_lengths))
                 return UNKNOWN_CONST
-            known_lengths = [length for length in lengths if length is not None]
             limit = (
                 min(known_lengths)
                 if known_lengths and min(known_lengths) <= min_prefix
@@ -163,7 +221,7 @@ class MapFilter:
         )
 
     def _static_map_tail_child_facts(
-        self,
+        self: _MapFilterHost,
         callback: AbstractValue,
         iterables: list[AbstractValue],
         prefix_sets: list[tuple[AbstractValue, ...]],
@@ -200,7 +258,7 @@ class MapFilter:
         return env.value_local_ref_targets(tail_item), env.value_contained_object_ids(tail_item)
 
     def _static_map_entries(
-        self,
+        self: _MapFilterHost,
         callback: AbstractValue,
         entry_sets: list[tuple[AbstractValue, ...]],
         env: TypeEnv,
@@ -221,7 +279,7 @@ class MapFilter:
         return tuple(mapped)
 
     def _static_lazy_map_arg_groups(
-        self, iterables: list[AbstractValue]
+        self: _MapFilterHost, iterables: list[AbstractValue]
     ) -> tuple[tuple[AbstractValue, ...], ...]:
         entry_sets: list[tuple[AbstractValue, ...]] = []
         for value in iterables:
@@ -236,13 +294,13 @@ class MapFilter:
         return tuple(tuple(group) for group in zip(*entry_sets))
 
     def _static_lazy_map_arg_group_batches(
-        self,
+        self: _MapFilterHost,
         iterables: list[AbstractValue],
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
         return tuple((group,) for group in self._static_lazy_map_arg_groups(iterables))
 
     def _infer_filter_call(
-        self,
+        self: _MapFilterHost,
         args: list[AbstractValue],
         env: TypeEnv,
         *,
@@ -297,7 +355,7 @@ class MapFilter:
         )
 
     def _filter_result_child_facts(
-        self,
+        self: _MapFilterHost,
         iterable: AbstractValue,
         const_value: object,
         env: TypeEnv,
@@ -327,7 +385,7 @@ class MapFilter:
         ), self._iter_element_contained_object_ids(iterable)
 
     def _static_lazy_filter_arg_groups(
-        self, iterable: AbstractValue
+        self: _MapFilterHost, iterable: AbstractValue
     ) -> tuple[tuple[AbstractValue, ...], ...]:
         entries = self._static_iterable_entries(iterable)
         if entries is None:
@@ -337,7 +395,7 @@ class MapFilter:
         return tuple((entry,) for entry in entries)
 
     def _static_lazy_filter_arg_group_batches(
-        self,
+        self: _MapFilterHost,
         predicate: AbstractValue,
         iterable: AbstractValue,
         env: TypeEnv,
