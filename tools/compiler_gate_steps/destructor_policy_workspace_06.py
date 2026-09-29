@@ -209,7 +209,8 @@ def run(state: object) -> object:
             "allows_local_constructor_alias_exception_propagating_call"
         ]:
             state.errors.append(
-                "throwing destructor local-constructor alias method call did not produce expected clean EH IR"
+                "throwing destructor local-constructor alias method call did not "
+                "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -272,7 +273,8 @@ def run(state: object) -> object:
             "allows_nested_helper_local_constructor_alias_exception_propagating_call"
         ]:
             state.errors.append(
-                "throwing nested-helper local-constructor alias method call did not produce expected clean EH IR"
+                "throwing nested-helper local-constructor alias method call did not "
+                "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(

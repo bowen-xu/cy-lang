@@ -189,7 +189,8 @@ def run(state: object) -> object:
             compiled={},
         )
         state.errors.append(
-            "destructor nested staticmethod helper with hidden restricted boundary unexpectedly compiled"
+            "destructor nested staticmethod helper with hidden restricted boundary "
+            "unexpectedly compiled"
         )
     except compile_error_type() as exc:
         state.checks["rejects_hidden_nested_staticmethod_restricted_boundary"] = (

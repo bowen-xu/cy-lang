@@ -174,7 +174,8 @@ def run(state: object) -> object:
             "allows_branch_local_self_ref_alias_exception_propagating_call"
         ]:
             state.errors.append(
-                "throwing destructor branch-local self-ref alias method call did not produce expected clean EH IR"
+                "throwing destructor branch-local self-ref alias method call did not "
+                "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(

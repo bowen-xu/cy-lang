@@ -322,6 +322,7 @@ def run(state: object) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global tuple-dict-list rollback executable failed: "
+            "external lifecycle dependency module-global tuple-dict-list rollback "
+            f"executable failed: "
             f"{type(exc).__name__}: {exc}"
         )

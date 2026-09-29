@@ -55,14 +55,20 @@ def run(state: object) -> object:
         and all(state.dependency_module_global_container_rollback_ir_checks.values())
         and all(state.dependency_module_global_dict_list_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_dict_list_rollback_ir_checks.values())
-        and all(state.dependency_module_global_variant_list_lifecycle_ir_checks.values())
+        and all(
+            state.dependency_module_global_variant_list_lifecycle_ir_checks.values()
+        )
         and all(state.dependency_module_global_variant_list_rollback_ir_checks.values())
         and all(state.dependency_module_global_array_list_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_array_list_rollback_ir_checks.values())
         and all(state.dependency_module_global_tuple_set_lifecycle_ir_checks.values())
         and all(state.dependency_module_global_tuple_set_rollback_ir_checks.values())
-        and all(state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks.values())
-        and all(state.dependency_module_global_tuple_dict_list_rollback_ir_checks.values())
+        and all(
+            state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks.values()
+        )
+        and all(
+            state.dependency_module_global_tuple_dict_list_rollback_ir_checks.values()
+        )
         and (not state.errors),
         "checks": state.checks,
         "normal_scope_exit_ir": state.normal_ir_checks,
@@ -77,16 +83,24 @@ def run(state: object) -> object:
         "unwind_list_tuple_scope_exit_ir": state.unwind_list_tuple_ir_checks,
         "normal_dict_variant_list_scope_exit_ir": state.normal_dict_variant_list_ir_checks,
         "unwind_dict_variant_list_scope_exit_ir": state.unwind_dict_variant_list_ir_checks,
-        "normal_dict_variant_list_by_value_parameter_ir": state.normal_dict_variant_list_parameter_ir_checks,
-        "unwind_dict_variant_list_by_value_parameter_ir": state.unwind_dict_variant_list_parameter_ir_checks,
+        "normal_dict_variant_list_by_value_parameter_ir": (
+            state.normal_dict_variant_list_parameter_ir_checks
+        ),
+        "unwind_dict_variant_list_by_value_parameter_ir": (
+            state.unwind_dict_variant_list_parameter_ir_checks
+        ),
         "normal_tuple_set_scope_exit_ir": state.normal_tuple_set_ir_checks,
         "unwind_tuple_set_scope_exit_ir": state.unwind_tuple_set_ir_checks,
         "normal_tuple_set_by_value_parameter_ir": state.normal_tuple_set_parameter_ir_checks,
         "unwind_tuple_set_by_value_parameter_ir": state.unwind_tuple_set_parameter_ir_checks,
         "normal_tuple_dict_list_scope_exit_ir": state.normal_tuple_dict_list_ir_checks,
         "unwind_tuple_dict_list_scope_exit_ir": state.unwind_tuple_dict_list_ir_checks,
-        "normal_tuple_dict_list_by_value_parameter_ir": state.normal_tuple_dict_list_parameter_ir_checks,
-        "unwind_tuple_dict_list_by_value_parameter_ir": state.unwind_tuple_dict_list_parameter_ir_checks,
+        "normal_tuple_dict_list_by_value_parameter_ir": (
+            state.normal_tuple_dict_list_parameter_ir_checks
+        ),
+        "unwind_tuple_dict_list_by_value_parameter_ir": (
+            state.unwind_tuple_dict_list_parameter_ir_checks
+        ),
         "normal_array_scope_exit_ir": state.normal_array_ir_checks,
         "unwind_array_scope_exit_ir": state.unwind_array_ir_checks,
         "normal_array_by_value_parameter_ir": state.normal_array_parameter_ir_checks,
@@ -101,17 +115,41 @@ def run(state: object) -> object:
         "unwind_by_value_parameter_ir": state.unwind_parameter_ir_checks,
         "dependency_module_global_lifecycle_ir": state.dependency_module_global_lifecycle_ir_checks,
         "dependency_module_global_rollback_ir": state.dependency_module_global_rollback_ir_checks,
-        "dependency_module_global_container_lifecycle_ir": state.dependency_module_global_container_lifecycle_ir_checks,
-        "dependency_module_global_container_rollback_ir": state.dependency_module_global_container_rollback_ir_checks,
-        "dependency_module_global_dict_list_lifecycle_ir": state.dependency_module_global_dict_list_lifecycle_ir_checks,
-        "dependency_module_global_dict_list_rollback_ir": state.dependency_module_global_dict_list_rollback_ir_checks,
-        "dependency_module_global_variant_list_lifecycle_ir": state.dependency_module_global_variant_list_lifecycle_ir_checks,
-        "dependency_module_global_variant_list_rollback_ir": state.dependency_module_global_variant_list_rollback_ir_checks,
-        "dependency_module_global_array_list_lifecycle_ir": state.dependency_module_global_array_list_lifecycle_ir_checks,
-        "dependency_module_global_array_list_rollback_ir": state.dependency_module_global_array_list_rollback_ir_checks,
-        "dependency_module_global_tuple_set_lifecycle_ir": state.dependency_module_global_tuple_set_lifecycle_ir_checks,
-        "dependency_module_global_tuple_set_rollback_ir": state.dependency_module_global_tuple_set_rollback_ir_checks,
-        "dependency_module_global_tuple_dict_list_lifecycle_ir": state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks,
-        "dependency_module_global_tuple_dict_list_rollback_ir": state.dependency_module_global_tuple_dict_list_rollback_ir_checks,
+        "dependency_module_global_container_lifecycle_ir": (
+            state.dependency_module_global_container_lifecycle_ir_checks
+        ),
+        "dependency_module_global_container_rollback_ir": (
+            state.dependency_module_global_container_rollback_ir_checks
+        ),
+        "dependency_module_global_dict_list_lifecycle_ir": (
+            state.dependency_module_global_dict_list_lifecycle_ir_checks
+        ),
+        "dependency_module_global_dict_list_rollback_ir": (
+            state.dependency_module_global_dict_list_rollback_ir_checks
+        ),
+        "dependency_module_global_variant_list_lifecycle_ir": (
+            state.dependency_module_global_variant_list_lifecycle_ir_checks
+        ),
+        "dependency_module_global_variant_list_rollback_ir": (
+            state.dependency_module_global_variant_list_rollback_ir_checks
+        ),
+        "dependency_module_global_array_list_lifecycle_ir": (
+            state.dependency_module_global_array_list_lifecycle_ir_checks
+        ),
+        "dependency_module_global_array_list_rollback_ir": (
+            state.dependency_module_global_array_list_rollback_ir_checks
+        ),
+        "dependency_module_global_tuple_set_lifecycle_ir": (
+            state.dependency_module_global_tuple_set_lifecycle_ir_checks
+        ),
+        "dependency_module_global_tuple_set_rollback_ir": (
+            state.dependency_module_global_tuple_set_rollback_ir_checks
+        ),
+        "dependency_module_global_tuple_dict_list_lifecycle_ir": (
+            state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks
+        ),
+        "dependency_module_global_tuple_dict_list_rollback_ir": (
+            state.dependency_module_global_tuple_dict_list_rollback_ir_checks
+        ),
         "errors": state.errors,
     }

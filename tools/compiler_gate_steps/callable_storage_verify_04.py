@@ -273,7 +273,8 @@ def run(state: object) -> object:
                 state.return_copy_results["tuple"]
                 == (
                     (
-                        "tuple(list(tuple(tuple(callable(clean)))), dict_value(tuple(tuple(callable(clean)))), "
+                        "tuple(list(tuple(tuple(callable(clean)))), "
+                        "dict_value(tuple(tuple(callable(clean)))), "
                         ""
                         ""
                         "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
@@ -282,7 +283,8 @@ def run(state: object) -> object:
                         "list(callable(clean))))"
                     ),
                     (
-                        "tuple(list(tuple(tuple(callable(clean)))), dict_value(tuple(tuple(callable(clean)))), "
+                        "tuple(list(tuple(tuple(callable(clean)))), "
+                        "dict_value(tuple(tuple(callable(clean)))), "
                         ""
                         ""
                         "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "

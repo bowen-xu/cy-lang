@@ -63,7 +63,8 @@ def run(state: object) -> object:
         )
         if not state.checks["allows_nested_self_ref_method_exception_propagating_call"]:
             state.errors.append(
-                "throwing nested destructor self-ref-method call did not produce expected clean EH IR"
+                "throwing nested destructor self-ref-method call did not produce "
+                "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -123,7 +124,8 @@ def run(state: object) -> object:
             "allows_nested_self_cref_method_exception_propagating_call"
         ]:
             state.errors.append(
-                "throwing nested destructor self-cref-method call did not produce expected clean EH IR"
+                "throwing nested destructor self-cref-method call did not produce "
+                "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -243,7 +245,8 @@ def run(state: object) -> object:
             "allows_nested_self_field_method_exception_propagating_call"
         ]:
             state.errors.append(
-                "throwing nested destructor self-field-method call did not produce expected clean EH IR"
+                "throwing nested destructor self-field-method call did not produce "
+                "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(

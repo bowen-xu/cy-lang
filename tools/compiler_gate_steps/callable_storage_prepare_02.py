@@ -17,9 +17,13 @@ def run(state: object) -> object:
         更新后的 gate 状态。"""
     state.callable_cleanup_helpers_require_explicit_clean = (
         "clean: bool = False"
-        not in state.method_source(state.codegen_calls_source, "_emit_callable_copy_value")
+        not in state.method_source(
+            state.codegen_calls_source, "_emit_callable_copy_value"
+        )
         and "clean: bool = False"
-        not in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
+        not in state.method_source(
+            state.codegen_calls_source, "_emit_callable_free_value"
+        )
         and (
             "clean: bool = False"
             not in state.method_source(
@@ -28,35 +32,51 @@ def run(state: object) -> object:
         )
         and (
             "clean: bool"
-            in state.method_source(state.codegen_calls_source, "_emit_callable_copy_value")
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
         )
         and (
             "clean: bool"
-            in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
         )
         and (
             'reject_legacy_callable_value_generation("callable copy helper")'
-            in state.method_source(state.codegen_calls_source, "_emit_callable_copy_value")
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
         )
         and (
             'reject_legacy_callable_value_generation("callable free helper")'
-            in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
         )
         and (
             "_llvm_clean_callable_type(callable_type)"
-            in state.method_source(state.codegen_calls_source, "_emit_callable_copy_value")
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
         )
         and (
             "_llvm_clean_callable_type(callable_type)"
-            in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
         )
         and (
             "_llvm_callable_type_for_abi(callable_type, clean=clean)"
-            not in state.method_source(state.codegen_calls_source, "_emit_callable_copy_value")
+            not in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
         )
         and (
             "_llvm_callable_type_for_abi(callable_type, clean=clean)"
-            not in state.method_source(state.codegen_calls_source, "_emit_callable_free_value")
+            not in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
         )
         and (
             "clean: bool"
@@ -112,7 +132,9 @@ def run(state: object) -> object:
         )
         and (
             state.tuple_owned_dtor_source.find(recursive_tuple_abi_key)
-            < state.tuple_owned_dtor_source.find('else:\n            abi_parts = [abi or "legacy"')
+            < state.tuple_owned_dtor_source.find(
+                'else:\n            abi_parts = [abi or "legacy"'
+            )
         )
     )
     state.closure_lifecycle_suffix_source = state.method_source(
@@ -126,10 +148,12 @@ def run(state: object) -> object:
     )
     state.closure_lifecycle_helper_key_uses_capture_layout = (
         "def _closure_capture_lifecycle_suffix(" in state.codegen_calls_source
-        and "abi.describe() if abi is not None else None" in state.closure_lifecycle_suffix_source
+        and "abi.describe() if abi is not None else None"
+        in state.closure_lifecycle_suffix_source
         and (
             "storage_abi_type_key(" in state.closure_lifecycle_suffix_source
-            and "resolved_capture_type(captured)" in state.closure_lifecycle_suffix_source
+            and "resolved_capture_type(captured)"
+            in state.closure_lifecycle_suffix_source
         )
         and (
             "self._closure_capture_lifecycle_suffix(" in state.closure_copy_source
@@ -139,9 +163,13 @@ def run(state: object) -> object:
             "self._closure_capture_lifecycle_suffix(" in state.closure_release_source
             and "metadata," in state.closure_release_source
         )
-        and ('fn_name = f"__cy_closure_copy_{hir_func.name}"' not in state.closure_copy_source)
         and (
-            'fn_name = f"__cy_closure_release_{hir_func.name}"' not in state.closure_release_source
+            'fn_name = f"__cy_closure_copy_{hir_func.name}"'
+            not in state.closure_copy_source
+        )
+        and (
+            'fn_name = f"__cy_closure_release_{hir_func.name}"'
+            not in state.closure_release_source
         )
     )
     state.callable_clean_thunk_source = state.method_source(
@@ -164,7 +192,9 @@ def run(state: object) -> object:
             state.callable_clean_thunk_source.find(
                 "capture_types = self._closure_capture_types(hir_func, metadata)"
             )
-            < state.callable_clean_thunk_source.find("existing = self._func_cache.get(thunk_name)")
+            < state.callable_clean_thunk_source.find(
+                "existing = self._func_cache.get(thunk_name)"
+            )
         )
         and (
             'thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:x}"'
@@ -177,7 +207,8 @@ def run(state: object) -> object:
     state.tuple_child_storage_abi_precedes_legacy_fallback = (
         "elif element_storage_abi is not None:" in state.llvm_tuple_type_source
         and "self._llvm_type_for_callable_storage_abi(" in state.llvm_tuple_type_source
-        and state.llvm_tuple_type_source.find("elif element_storage_abi is not None:") >= 0
+        and state.llvm_tuple_type_source.find("elif element_storage_abi is not None:")
+        >= 0
         and (
             state.llvm_tuple_type_source.find(
                 "element_types.append(self._llvm_legacy_signature_type(element_type))"
@@ -202,15 +233,26 @@ def run(state: object) -> object:
             )
         )
         and "if is_variant_family_type(hir_type):" in state.llvm_legacy_signature_source
-        and "return self._llvm_legacy_variant_type(hir_type)" in state.llvm_legacy_signature_source
+        and "return self._llvm_legacy_variant_type(hir_type)"
+        in state.llvm_legacy_signature_source
     )
     state.legacy_signature_variant_precedes_generic_type_fallback = (
         state.legacy_signature_handles_variant_family_explicitly
-        and state.llvm_legacy_signature_source.find("if is_variant_family_type(hir_type):") >= 0
-        and (state.llvm_legacy_signature_source.find("return self._llvm_type(hir_type)") >= 0)
+        and state.llvm_legacy_signature_source.find(
+            "if is_variant_family_type(hir_type):"
+        )
+        >= 0
         and (
-            state.llvm_legacy_signature_source.find("if is_variant_family_type(hir_type):")
-            < state.llvm_legacy_signature_source.find("return self._llvm_type(hir_type)")
+            state.llvm_legacy_signature_source.find("return self._llvm_type(hir_type)")
+            >= 0
+        )
+        and (
+            state.llvm_legacy_signature_source.find(
+                "if is_variant_family_type(hir_type):"
+            )
+            < state.llvm_legacy_signature_source.find(
+                "return self._llvm_type(hir_type)"
+            )
         )
     )
     state.runtime_callable_scanner_resolved_param_type_fallback = all(
@@ -230,7 +272,8 @@ def run(state: object) -> object:
     state.vref_callable_param_metadata_resolved_type_fallback = (
         "param.type_annotation or (param).resolved_type"
         in state.vref_callable_param_metadata_source
-        and "actual.params[index].type_annotation" in state.vref_callable_param_metadata_source
+        and "actual.params[index].type_annotation"
+        in state.vref_callable_param_metadata_source
         and "interface_method.params[index].type_annotation"
         in state.vref_callable_param_metadata_source
     )
@@ -248,7 +291,9 @@ def run(state: object) -> object:
         and (
             "clean_callable=clean_callable_param"
             in state.method_source(
-                (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
+                (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(
+                    encoding="utf-8"
+                ),
                 "_emit_vref_dynamic_call",
             )
         )
@@ -273,7 +318,9 @@ def run(state: object) -> object:
         state.mir_functions_source, "_expr_uses_runtime_callable_call"
     )
     state.update_clean_context_source = state.method_source(
-        (COMPILER_GATE_ROOT / "cyc/mir/callable_tracking.py").read_text(encoding="utf-8"),
+        (COMPILER_GATE_ROOT / "cyc/mir/callable_tracking.py").read_text(
+            encoding="utf-8"
+        ),
         "_update_clean_callable_context_from_stmt",
     )
     state.emit_store_source = state.method_source(
@@ -361,7 +408,10 @@ def run(state: object) -> object:
                 state.mir_functions_source, "_expr_uses_dynamic_exception_abi_call"
             )
         )
-        and ("clean_callable_array_names: set[str] | None = None" in state.try_support_source)
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.try_support_source
+        )
         and (
             "clean_callable_array_iterator_names: set[str] | None = None"
             in state.try_support_source
@@ -404,7 +454,8 @@ def run(state: object) -> object:
             in state.nested_return_control_flow_source
         )
         and (
-            'clean_callable_array_iterator_names=clean_context["clean_callable_array_iterator_names"]'
+            "clean_callable_array_iterator_names="
+            'clean_context["clean_callable_array_iterator_names"]'
             in state.nested_return_control_flow_source
         )
         and (
@@ -423,7 +474,10 @@ def run(state: object) -> object:
             "clean_callable_array_iterator_names=clean_callable_array_iterator_names"
             in state.stmt_call_unwind_names_source
         )
-        and ("clean_callable_array_names: set[str] | None = None" in state.call_unwind_names_source)
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.call_unwind_names_source
+        )
         and (
             "clean_callable_array_iterator_names: set[str] | None = None"
             in state.call_unwind_names_source
@@ -491,7 +545,9 @@ def run(state: object) -> object:
         "callee_params[index].type_annotation"
         in state.method_source(state.expression_calls_source, "_lower_call_expr")
         and "params[param_index].type_annotation"
-        in state.method_source(state.mir_constructors_source, "_lower_constructor_arg_exprs")
+        in state.method_source(
+            state.mir_constructors_source, "_lower_constructor_arg_exprs"
+        )
         and (
             "params[param_index].type_annotation"
             in state.method_source(
@@ -500,6 +556,8 @@ def run(state: object) -> object:
         )
         and (
             "params[index].type_annotation"
-            in state.method_source(state.mir_expressions_source, "_lower_operator_call_expr")
+            in state.method_source(
+                state.mir_expressions_source, "_lower_operator_call_expr"
+            )
         )
     )

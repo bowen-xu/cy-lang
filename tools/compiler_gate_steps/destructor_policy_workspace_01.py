@@ -201,7 +201,8 @@ def run(state: object) -> object:
         )
         if not state.checks["allows_user_exception_constructor_helper_call"]:
             state.errors.append(
-                "throwing destructor helper user-exception constructor did not produce expected clean EH IR"
+                "throwing destructor helper user-exception constructor did not produce "
+                "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
