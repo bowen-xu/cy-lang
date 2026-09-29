@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["ScalarBuiltins"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol, cast
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -25,11 +27,58 @@ from typeflow.types import (
 )
 
 
+class _ScalarBuiltinsHost(Protocol):
+    """声明 scalar builtin 推导所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    _binop_candidate_types: Callable[..., tuple[TypeKey, ...]]
+    _types_support_comparison: Callable[..., bool]
+    _infer_static_callable_item: Callable[..., AbstractValue]
+    _infer_binop: Callable[..., AbstractValue]
+    _modulo_result_type: Callable[..., str]
+    _is_static_int_const: Callable[..., bool]
+    _const_value_fits_type: Callable[..., bool]
+    _tuple_literal_from_values: Callable[..., AbstractValue]
+    _type_set_assignable_to: Callable[..., bool]
+    _print_call_parts: Callable[
+        ..., tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]
+    ]
+    _primitive_zero_value: Callable[..., AbstractValue]
+    _coerce_numeric_value_to_declared_primitive: Callable[..., AbstractValue | None]
+    _primitive_is_numeric: Callable[..., bool]
+    _infer_class_bool_overload: Callable[..., AbstractValue | None]
+    _infer_dunder_str_method: Callable[..., AbstractValue | None]
+    _infer_class_str_overload: Callable[..., AbstractValue | None]
+    _infer_class_str_like_overload: Callable[..., AbstractValue | None]
+
+    _check_orderable_candidates: Callable[..., None]
+    _static_min_max_value: Callable[..., AbstractValue]
+    _infer_pow_call: Callable[..., AbstractValue]
+    _infer_pow_mod_call: Callable[..., AbstractValue]
+    _pow_mod_result_type: Callable[..., str | None]
+    _static_pow_mod_const: Callable[..., object]
+    _infer_divmod_call: Callable[..., AbstractValue]
+    _infer_ord_call: Callable[..., AbstractValue]
+    _infer_chr_call: Callable[..., AbstractValue]
+    _is_valid_unicode_scalar: Callable[..., bool]
+    _infer_print_call: Callable[..., AbstractValue]
+    _check_print_separator: Callable[..., None]
+    _direct_primitive_constructor_type: Callable[..., TypeKey | None]
+    _infer_direct_primitive_constructor_call: Callable[..., AbstractValue]
+    _infer_none_type_constructor_call: Callable[..., AbstractValue]
+    _infer_bool_constructor_call: Callable[..., AbstractValue]
+    _infer_str_constructor_call: Callable[..., AbstractValue]
+    _infer_repr_call: Callable[..., AbstractValue]
+    _static_repr_const: Callable[..., object]
+
+
 class ScalarBuiltins:
     """推导 pow/divmod/ord/chr/print 和 primitive constructors。"""
 
     def _check_orderable_candidates(
-        self, name: str, candidates: tuple[AbstractValue, ...]
+        self: _ScalarBuiltinsHost,
+        name: str,
+        candidates: tuple[AbstractValue, ...],
     ) -> None:
         invalid: list[str] = []
         for left in candidates:
@@ -56,7 +105,7 @@ class ScalarBuiltins:
             )
 
     def _static_min_max_value(
-        self,
+        self: _ScalarBuiltinsHost,
         name: str,
         candidates: tuple[AbstractValue, ...],
         *,
@@ -86,9 +135,19 @@ class ScalarBuiltins:
                 return result
             try:
                 chosen = (
-                    min(keyed_candidates, key=lambda item: item[0].const_value)[1]
+                    min(
+                        keyed_candidates,
+                        key=lambda item: cast(
+                            int | float | str | bool, item[0].const_value
+                        ),
+                    )[1]
                     if name == "min"
-                    else max(keyed_candidates, key=lambda item: item[0].const_value)[1]
+                    else max(
+                        keyed_candidates,
+                        key=lambda item: cast(
+                            int | float | str | bool, item[0].const_value
+                        ),
+                    )[1]
                 )
             except (TypeError, ValueError):
                 return result
@@ -98,15 +157,27 @@ class ScalarBuiltins:
             return result
         try:
             chosen = (
-                min(candidates, key=lambda candidate: candidate.const_value)
+                min(
+                    candidates,
+                    key=lambda candidate: cast(
+                        int | float | str | bool, candidate.const_value
+                    ),
+                )
                 if name == "min"
-                else max(candidates, key=lambda candidate: candidate.const_value)
+                else max(
+                    candidates,
+                    key=lambda candidate: cast(
+                        int | float | str | bool, candidate.const_value
+                    ),
+                )
             )
         except (TypeError, ValueError):
             return result
         return chosen.with_type_set(chosen.type_set, origin=name)
 
-    def _infer_pow_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_pow_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) not in {2, 3}:
             raise TypeFlowError("pow(...) expects 2 or 3 arguments")
         if len(args) == 3:
@@ -114,7 +185,9 @@ class ScalarBuiltins:
         value = self._infer_binop("**", args[0], args[1])
         return value.with_type_set(value.type_set, origin="pow")
 
-    def _infer_pow_mod_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_pow_mod_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         base, exp, mod = args
         if base.type_set.is_top or exp.type_set.is_top or mod.type_set.is_top:
             return AbstractValue.unknown(origin="pow")
@@ -152,7 +225,10 @@ class ScalarBuiltins:
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _pow_mod_result_type(
-        self, base_type: TypeKey, exp_type: TypeKey, mod_type: TypeKey
+        self: _ScalarBuiltinsHost,
+        base_type: TypeKey,
+        exp_type: TypeKey,
+        mod_type: TypeKey,
     ) -> str | None:
         if (
             base_type not in INTEGER_PRIMITIVES
@@ -163,7 +239,7 @@ class ScalarBuiltins:
         return self._modulo_result_type(base_type, mod_type)
 
     def _static_pow_mod_const(
-        self,
+        self: _ScalarBuiltinsHost,
         base: AbstractValue,
         exp: AbstractValue,
         mod: AbstractValue,
@@ -178,7 +254,11 @@ class ScalarBuiltins:
         ):
             return UNKNOWN_CONST
         try:
-            value = pow(base.const_value, exp.const_value, mod.const_value)
+            value = pow(
+                cast(int, base.const_value),
+                cast(int, exp.const_value),
+                cast(int, mod.const_value),
+            )
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
         return (
@@ -186,7 +266,10 @@ class ScalarBuiltins:
         )
 
     def _infer_divmod_call(
-        self, args: list[AbstractValue], *, call_site: str | None = None
+        self: _ScalarBuiltinsHost,
+        args: list[AbstractValue],
+        *,
+        call_site: str | None = None,
     ) -> AbstractValue:
         if len(args) != 2:
             raise TypeFlowError("divmod(...) expects 2 arguments")
@@ -199,7 +282,9 @@ class ScalarBuiltins:
         )
         return self._tuple_literal_from_values([quotient, remainder])
 
-    def _infer_ord_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_ord_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError("ord(...) expects 1 argument")
         value = args[0]
@@ -214,7 +299,9 @@ class ScalarBuiltins:
             const_value = ord(value.const_value)
         return AbstractValue.of_type("int64", const_value=const_value, origin="ord")
 
-    def _infer_chr_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_chr_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError("chr(...) expects 1 argument")
         value = args[0]
@@ -228,13 +315,15 @@ class ScalarBuiltins:
                 raise TypeFlowError(
                     f"chr(...) expects a valid Unicode scalar, got {value.const_value!r}"
                 )
-            const_value = chr(value.const_value)
+            const_value = chr(cast(int, value.const_value))
         return AbstractValue.of_type("str", const_value=const_value, origin="chr")
 
-    def _is_valid_unicode_scalar(self, value: int) -> bool:
+    def _is_valid_unicode_scalar(self: _ScalarBuiltinsHost, value: int) -> bool:
         return 0 <= value <= 0x10FFFF and not 0xD800 <= value <= 0xDFFF
 
-    def _infer_print_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_print_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         args, sep, end = self._print_call_parts(args)
         for arg in args:
             converted = self._infer_str_constructor_call([arg])
@@ -246,7 +335,9 @@ class ScalarBuiltins:
             self._check_print_separator(end, "end")
         return AbstractValue.of_type("NoneType", origin="print")
 
-    def _check_print_separator(self, value: AbstractValue, name: str) -> None:
+    def _check_print_separator(
+        self: _ScalarBuiltinsHost, value: AbstractValue, name: str
+    ) -> None:
         if value.type_set.is_top:
             return
         valid = {parse_type("str"), parse_type("NoneType")}
@@ -257,7 +348,9 @@ class ScalarBuiltins:
                 f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
 
-    def _direct_primitive_constructor_type(self, name: str) -> TypeKey | None:
+    def _direct_primitive_constructor_type(
+        self: _ScalarBuiltinsHost, name: str
+    ) -> TypeKey | None:
         try:
             typ = parse_type(name)
         except ValueError:
@@ -267,7 +360,7 @@ class ScalarBuiltins:
         return None
 
     def _infer_direct_primitive_constructor_call(
-        self, typ: TypeKey, args: list[AbstractValue]
+        self: _ScalarBuiltinsHost, typ: TypeKey, args: list[AbstractValue]
     ) -> AbstractValue:
         if typ == parse_type("bool"):
             return self._infer_bool_constructor_call(args)
@@ -283,13 +376,15 @@ class ScalarBuiltins:
         return coerced.with_type_set(coerced.type_set, origin=f"{typ} constructor")
 
     def _infer_none_type_constructor_call(
-        self, args: list[AbstractValue]
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         if args:
             raise TypeFlowError("NoneType(...) expects 0 arguments")
         return self._primitive_zero_value(parse_type("NoneType"))
 
-    def _infer_bool_constructor_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_bool_constructor_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) > 1:
             raise TypeFlowError("bool(...) expects 0 or 1 arguments")
         if not args:
@@ -337,7 +432,9 @@ class ScalarBuiltins:
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _infer_str_constructor_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_str_constructor_call(
+        self: _ScalarBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) > 1:
             raise TypeFlowError("str(...) expects 0 or 1 arguments")
         if not args:
@@ -382,7 +479,9 @@ class ScalarBuiltins:
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _infer_repr_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_repr_call(
+        self: _ScalarBuiltinsHost, name: str, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError(f"{name}(...) expects 1 argument")
         value = args[0]
@@ -426,7 +525,9 @@ class ScalarBuiltins:
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _static_repr_const(self, name: str, value: AbstractValue) -> object:
+    def _static_repr_const(
+        self: _ScalarBuiltinsHost, name: str, value: AbstractValue
+    ) -> object:
         if value.const_value is UNKNOWN_CONST:
             return UNKNOWN_CONST
         if (
