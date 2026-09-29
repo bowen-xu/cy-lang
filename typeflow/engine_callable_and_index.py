@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__ = ["CallableAndIndex"]
 
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -23,17 +24,78 @@ from typeflow.model import (
 )
 from typeflow.type_key_analysis import type_key_contains
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
     parse_type,
 )
 
 
+class _CallableAndIndexHost(Protocol):
+    """callable generic/index analysis 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    classes: dict[str, object]
+    interfaces: dict[str, object]
+    type_resolver: TypeAliasResolver
+    current_module: str | None
+
+    def _infer_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue: ...
+
+    def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
+
+    def _callable_generic_name(self, typ: TypeKey) -> str | None: ...
+
+    def _resolve_callable_signature_type(self, typ: TypeKey) -> TypeKey: ...
+
+    def _substitute_callable_type_key(
+        self, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey: ...
+
+    def _generic_actual_members(self, actual: TypeSet) -> tuple[TypeKey, ...]: ...
+
+    def _bind_callable_generic_member(
+        self,
+        pattern: TypeKey,
+        actual: TypeKey,
+        bindings: dict[str, TypeSet],
+        *,
+        invariant_context: bool,
+        invariant_bindings: set[str] | None = None,
+    ) -> bool: ...
+
+    def _type_assignable_to(
+        self,
+        actual_type: TypeKey,
+        expected_type: TypeKey,
+        *,
+        allow_storage_container_variance: bool = False,
+    ) -> bool: ...
+
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+
+    def _check_int_index(self, index: AbstractValue, context: str) -> None: ...
+
+    def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
+
+    def _index_access_with_values(
+        self,
+        expr: IndexAccess,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        env: TypeEnv | None = None,
+    ) -> AbstractValue: ...
+
+    def _reject_deallocated_region_value(
+        self, value: AbstractValue, env: TypeEnv | None, context: str
+    ) -> AbstractValue: ...
+
+
 class CallableAndIndex:
     """绑定 callable generic 并推导 index/slice access。"""
 
     def _autobind_cref_type_arg(
-        self,
+        self: _CallableAndIndexHost,
         param_type: TypeKey,
         arg: AbstractValue,
         arg_expr: Expr | None,
@@ -105,7 +167,9 @@ class CallableAndIndex:
             raises_stop_iteration=raises_stop_iteration,
         )
 
-    def _callable_signature_members(self, callable_value: AbstractValue) -> tuple[TypeKey, ...]:
+    def _callable_signature_members(
+        self: _CallableAndIndexHost, callable_value: AbstractValue
+    ) -> tuple[TypeKey, ...]:
         members: list[TypeKey] = []
         for typ in callable_value.type_set.members:
             if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -120,13 +184,17 @@ class CallableAndIndex:
                     members.append(resolved)
         return tuple(members)
 
-    def _resolve_callable_signature_type(self, typ: TypeKey) -> TypeKey:
+    def _resolve_callable_signature_type(
+        self: _CallableAndIndexHost, typ: TypeKey
+    ) -> TypeKey:
         aliased = self._resolve_import_alias_type(typ)
         resolved = self.type_resolver.resolve(aliased, module=self.current_module)
         resolved = self._resolve_import_alias_type(resolved)
         return self.type_resolver.resolve(resolved, module=self.current_module)
 
-    def _callable_generic_name(self, typ: TypeKey) -> str | None:
+    def _callable_generic_name(
+        self: _CallableAndIndexHost, typ: TypeKey
+    ) -> str | None:
         if typ.kind != TypeKind.CLASS or not typ.name:
             return None
         if typ.name in self.classes or typ.name in self.interfaces:
@@ -134,7 +202,7 @@ class CallableAndIndex:
         return typ.name if typ.name[:1].isupper() and "." not in typ.name else None
 
     def _bind_callable_generic_annotation(
-        self,
+        self: _CallableAndIndexHost,
         pattern: TypeKey,
         actual: TypeSet,
         bindings: dict[str, TypeSet],
@@ -168,7 +236,7 @@ class CallableAndIndex:
         return True
 
     def _bind_callable_generic_member(
-        self,
+        self: _CallableAndIndexHost,
         pattern: TypeKey,
         actual: TypeKey,
         bindings: dict[str, TypeSet],
@@ -236,7 +304,9 @@ class CallableAndIndex:
             return True
         return self._type_assignable_to(actual, pattern)
 
-    def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey:
+    def _substitute_callable_type_key(
+        self: _CallableAndIndexHost, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey:
         generic_name = self._callable_generic_name(typ)
         if generic_name is not None:
             return (
@@ -253,7 +323,9 @@ class CallableAndIndex:
             module=typ.module,
         )
 
-    def _infer_slice_expr(self, expr: SliceExpr, env: TypeEnv) -> AbstractValue:
+    def _infer_slice_expr(
+        self: _CallableAndIndexHost, expr: SliceExpr, env: TypeEnv
+    ) -> AbstractValue:
         for part_name, part in (
             ("start", expr.start),
             ("stop", expr.stop),
@@ -269,7 +341,9 @@ class CallableAndIndex:
             origin="slice",
         )
 
-    def _infer_index_access(self, expr: IndexAccess, env: TypeEnv) -> AbstractValue:
+    def _infer_index_access(
+        self: _CallableAndIndexHost, expr: IndexAccess, env: TypeEnv
+    ) -> AbstractValue:
         receiver = self.infer_expr(expr.receiver, env)
         index = self.infer_expr(expr.index, env)
         value = self._index_access_with_values(expr, receiver, index, env)
