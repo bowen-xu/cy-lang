@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol, cast
+
 __all__ = ["WideningPolicy"]
 
 from dataclasses import replace
@@ -19,17 +21,31 @@ from typeflow.engine_model import (
     TypeFlowError,
     TypeFlowResult,
 )
-from typeflow.policy import VariantPolicy
+from typeflow.policy import TypeFlowPolicy, VariantPolicy
 from typeflow.types import (
     TypeKey,
     parse_type,
 )
 
 
+class _WideningPolicyHost(Protocol):
+    """widening/policy 检查所需的最小宿主状态契约。"""
+
+    max_variant_members: int
+    policy: TypeFlowPolicy
+    diagnostics: list[str]
+
+    def _widen_bound_for_binding(self, binding: BindingFact) -> TypeKey | None: ...
+
+    def _handle_variant_policy(self, policy: VariantPolicy, message: str) -> None: ...
+
+    def _append_diagnostic_once(self, message: str) -> None: ...
+
+
 class WideningPolicy:
     """执行环境 widening、诊断和 lowering policy。"""
 
-    def _widen_env(self, env: TypeEnv) -> TypeEnv:
+    def _widen_env(self: _WideningPolicyHost, env: TypeEnv) -> TypeEnv:
         widened = env
         for site_key, generation in env.allocation_generations.items():
             if 0 < generation < WIDENED_ALLOC_GENERATION:
@@ -78,11 +94,11 @@ class WideningPolicy:
         if storage_type in {None, "unknown", "never"}:
             return None
         try:
-            return parse_type(storage_type)
+            return parse_type(cast(str, storage_type))
         except ValueError:
             return None
 
-    def _apply_policy(self, result: TypeFlowResult) -> None:
+    def _apply_policy(self: _WideningPolicyHost, result: TypeFlowResult) -> None:
         for name, binding in sorted(result.env.bindings.items()):
             if binding.declared_type is not None:
                 continue
@@ -104,7 +120,9 @@ class WideningPolicy:
                 ),
             )
 
-    def _handle_variant_policy(self, policy: VariantPolicy, message: str) -> None:
+    def _handle_variant_policy(
+        self: _WideningPolicyHost, policy: VariantPolicy, message: str
+    ) -> None:
         if policy == VariantPolicy.ALLOW:
             return
         if policy == VariantPolicy.SUGGEST:
@@ -115,11 +133,15 @@ class WideningPolicy:
         if policy == VariantPolicy.REJECT:
             raise TypeFlowError(f"{message}; explicit variant annotation required")
 
-    def _append_diagnostic_once(self, message: str) -> None:
+    def _append_diagnostic_once(
+        self: _WideningPolicyHost, message: str
+    ) -> None:
         if message not in self.diagnostics:
             self.diagnostics.append(message)
 
-    def _apply_lowering_validation(self, result: TypeFlowResult) -> None:
+    def _apply_lowering_validation(
+        self: _WideningPolicyHost, result: TypeFlowResult
+    ) -> None:
         issues = result.lowering_issues()
         if not issues:
             return

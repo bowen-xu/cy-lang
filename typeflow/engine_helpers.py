@@ -31,6 +31,8 @@ __all__: list[str] = [
     "unary_operator_method_name",
 ]
 
+from typing import TypeAlias, TypeGuard, cast
+
 from typeflow.domain import UNKNOWN_CONST, AbstractValue, TypeSet
 from typeflow.engine_constants import (
     DICT_DYNAMIC_KEY_MARKER,
@@ -48,6 +50,10 @@ from typeflow.model import (
     TupleLiteral,
 )
 from typeflow.types import TypeKey
+
+_DynamicDictKeyMarker: TypeAlias = (
+    tuple[str, tuple[TypeKey, ...]] | tuple[str, tuple[TypeKey, ...], object]
+)
 
 
 def is_variant_candidate(value: AbstractValue) -> bool:
@@ -134,7 +140,7 @@ def dynamic_dict_remove_key_marker(
     return (DICT_DYNAMIC_REMOVE_KEY_MARKER, members)
 
 
-def is_dynamic_dict_key_marker(value: object) -> bool:
+def is_dynamic_dict_key_marker(value: object) -> TypeGuard[_DynamicDictKeyMarker]:
     """判断对象是否为合法的动态字典键 marker。"""
 
     return (
@@ -158,7 +164,8 @@ def dynamic_dict_key_type_set(value: object) -> TypeSet:
 
     if not is_dynamic_dict_key_marker(value):
         return TypeSet.bottom()
-    members = value[1]
+    marker = cast(tuple[str, tuple[TypeKey, ...], object], value)
+    members = marker[1]
     return TypeSet.from_iterable(members) if members else TypeSet.top()
 
 
@@ -167,7 +174,8 @@ def dynamic_dict_marker_static_key(value: object) -> object:
 
     if not is_dynamic_dict_key_marker(value) or len(value) != 3:
         return UNKNOWN_CONST
-    return value[2]
+    marker = cast(tuple[str, tuple[TypeKey, ...], object], value)
+    return marker[2]
 
 
 def summary_param_object_id(key: FunctionKey, index: int) -> str:
