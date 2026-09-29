@@ -4,12 +4,17 @@ from __future__ import annotations
 
 __all__ = ["MethodValues"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Expr,
     MethodCall,
@@ -17,11 +22,55 @@ from typeflow.model import (
 from typeflow.types import TypeKey
 
 
+class _MethodValuesHost(Protocol):
+    """method value 分派所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _infer_builtin_method: Callable[..., AbstractValue | None]
+    _builtin_method_mutates_receiver: Callable[..., bool]
+    _is_type_object_value: Callable[[AbstractValue], bool]
+    _infer_type_object_method_call: Callable[..., AbstractValue]
+    _method_receiver_dispatch_types: Callable[[AbstractValue], tuple[TypeKey, ...]]
+    _is_interface_type: Callable[[TypeKey], bool]
+    _interface_type_has_method: Callable[[TypeKey, str], bool]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _infer_interface_slot_method_call: Callable[..., AbstractValue | None]
+    _lookup_method_layers: Callable[
+        [ClassDef, str], tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
+    _substitute_method_for_receiver_type: Callable[
+        [FunctionDef, TypeKey, ClassDef], FunctionDef
+    ]
+    _method_expects_receiver: Callable[[FunctionDef], bool]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
+    _function_call_narrowed_candidates: Callable[
+        ..., tuple[list[AbstractValue], ...]
+    ]
+    _specialize_function: Callable[[FunctionDef, list[AbstractValue]], FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _method_specialization_owner: Callable[[ClassDef, FunctionDef], str]
+    _solve_static_method_summary: Callable[..., AbstractValue]
+    _prepare_method_call_candidates: Callable[
+        ..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]
+    ]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _readonly_receiver_method_mutates: Callable[..., bool]
+    _normalize_builtin_method_kwargs: Callable[
+        ..., tuple[list[AbstractValue], tuple[tuple[str, AbstractValue], ...]] | None
+    ]
+    _infer_method_call_with_values: Callable[..., AbstractValue]
+    _infer_method_call_named: Callable[..., AbstractValue]
+    _infer_named_method_for_type: Callable[
+        ..., tuple[AbstractValue, list[TypeKey], bool]
+    ]
+
+
 class MethodValues:
     """推导 method call receiver、arguments 和 named dispatch values。"""
 
     def _infer_method_call_with_values(
-        self,
+        self: _MethodValuesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         args: list[AbstractValue],
@@ -213,7 +262,7 @@ class MethodValues:
         return result
 
     def _infer_method_call_named(
-        self,
+        self: _MethodValuesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         args: list[AbstractValue],
@@ -290,7 +339,7 @@ class MethodValues:
         return result
 
     def _infer_named_method_for_type(
-        self,
+        self: _MethodValuesHost,
         expr: MethodCall,
         receiver_value: AbstractValue,
         typ: TypeKey,
