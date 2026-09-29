@@ -695,6 +695,12 @@ codegen、cleanup、recursive storage ABI 或 native IR。compileall、Ruff、�
 2 subtests`；callable-storage summary `passed=True`、失败检查 0、错误 0。PRE-004 session/collaborator 与其余
 PRE-013 全量门禁仍未完成。
 
+随后完成 PRE-009 callable storage projection 批次：将 `callable_storage_meta.py` 中 recursive ABI 的 projection、
+child lookup、variant member 与 array element 查询抽到 `callable_storage_projection.py`；旧 facade 继续 re-export
+公开入口并保留 MIR variable metadata binding。compileall、Ruff、BasedPyright `0 errors / 0 warnings`、callable/
+container 精准回归 `218 passed / 36 subtests`；保持旧 import 路径、ABI identity、legacy projection 与 cleanup metadata，
+其余 PRE-004/009/010 和 PRE-013 全量门禁仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

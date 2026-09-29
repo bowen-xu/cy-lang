@@ -264,7 +264,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `cyc/codegen/ir_backend_provider.py`（833）
 - [ ] `cyc/mir/cleanup_contract.py`（766）
 - [ ] `cyc/mir/match_control_flow.py`（741）
-- [ ] `cyc/codegen/callable_storage_meta.py`（693）
+- [x] `cyc/codegen/callable_storage_meta.py`（693）
 - [ ] `cyc/hir/modules.py`（642）
 - [ ] `cyc/mir/dict_views.py`（619）
 - [ ] `cyc/hir/builder_expressions.py`（619）
@@ -288,7 +288,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/mir/exception_record_flow_analyzer.py`（1,055） | record-flow 查询、payload alias 和 cleanup 判定有多个变化原因；后续按 query/ownership/cleanup 闭包拆分。 |
 | 拆分 | `cyc/codegen/ir_backend_provider.py`（833） | provider 生命周期、缓存键、module/build surface 混合；应按 provider contract、cache、link surface 拆分。 |
 | 拆分 | `cyc/mir/match_control_flow.py`（739） | match 编排、case binding、narrowing 与 variant ABI 混合；保留递归 pattern helper，拆出 orchestration。 |
-| 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | callable storage 投影、字段传播和 ABI 合并有独立变化原因；后续拆成 projection/merge contract。 |
+| 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
 | 拆分 | `cyc/hir/modules.py`（642） | module loading、identity、cache 和 import graph 生命周期混合；应拆出 typed load session。 |
 | 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
 | 拆分 | `cyc/hir/builder_expressions.py`（619） | CST expression construction 与错误定位/节点归一化混合；按 grammar expression family 拆分。 |
@@ -1009,3 +1009,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 修正 container destructor wrapper 拆为 module-level emitter 后，callable-storage gate 仍从薄 mixin 方法读取 ABI key 的过期探针；门禁现读取真实 key owner，不修改生产 codegen 或 ABI。
 - 验证：compileall、Ruff；callable-storage 精准单测 `4 passed / 91 deselected / 2 subtests`；summary `passed=True`、失败检查 0、错误 0。
+
+### 2026-09-29 PRE-009 callable storage projection batch
+
+- 将 `callable_storage_meta.py` 中 recursive ABI 的 projection、child lookup、variant member 和 array element 查询抽到 `callable_storage_projection.py`；原 facade 仅 re-export 兼容公开入口并保留 MIR variable metadata binding。
+- 保持旧 import 路径、callable storage ABI identity、legacy fixed-depth projection 和 container cleanup metadata；未改变 MIR/LLVM ABI 或 runtime 行为。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings`；callable/container 精准回归 `218 passed / 36 subtests`。
