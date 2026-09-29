@@ -994,3 +994,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将参数 field 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，供 return-field roots 与 convergence 共用。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary parameter-index effects batch
+
+- 将参数 index 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_index_writes`，复用 `EffectContext.param_indices` 并显式返回 current/next facts。
+- 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
