@@ -661,3 +661,8 @@ PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完�
 `_initialize_summary_metadata`，集中处理 declared/direct return parameter、field/index/deref 与 parameter-name
 metadata；compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；
 summary iteration/convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary parameter environment 批次：将 summary 参数 annotation、placeholder IDs、const/ref
+facts 与局部环境赋值抽为 `_prepare_summary_parameters`，保持参数 coercion、object/contained ownership 与 local
+storage type。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；
+summary iteration/convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。

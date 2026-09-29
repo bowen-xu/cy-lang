@@ -964,3 +964,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将函数 summary 的声明 metadata 初始化抽为 `_initialize_summary_metadata`，集中处理 declared/direct return parameter、field/index/deref 和 parameter-name metadata；不改变 summary iteration 或 convergence state。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary parameter environment batch
+
+- 将 summary 参数 annotation、placeholder object/contained IDs、const/ref facts 与局部环境赋值抽为 `_prepare_summary_parameters`；solver 主循环继续拥有 CFG 分析和 effect convergence。
+- 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
