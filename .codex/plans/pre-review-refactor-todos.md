@@ -1188,3 +1188,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_summary_joins.py` 和 `engine_builtin_method_kwargs.py` 引入最小 Protocol 协作契约，收窄 summary join、builtin method signature/keyword normalization 对宿主属性与方法的依赖；不改变 summary join、dict/list/set/string keyword 归一化语义。
 - 验证：目标 BasedPyright `0 errors`、Ruff；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5637 errors / 15513 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+### 2026-09-30 PRE-002 TypeFlow widening/helper contracts
+
+- 为 `engine_widening_policy.py` 引入最小 policy/diagnostics/max-members 宿主 Protocol，并为 `engine_helpers.py` 的动态字典 marker 增加 TypeGuard 与显式 marker 类型；保持 widening、variant policy、动态 key marker 和诊断语义不变。
+- 验证：目标 BasedPyright `0 errors`（4/5 条既有动态协作 warning）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5625 errors / 15494 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
