@@ -1,28 +1,37 @@
-"""BindingFact 的第 1 个有界方法分片。"""
+"""TypeFlow 绑定事实领域对象。"""
 
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field, replace
 
-import typeflow.domain as _domain
+from typeflow.abstract_value import AbstractValue
+from typeflow.type_set import TypeSet
+from typeflow.value_domain import TypeCertainty
+from typeflow.value_operations import join_storage_type, top_bound_from_storage_type
 
-if TYPE_CHECKING:
-    from typeflow.domain import BindingFact
-
-__all__: list[str] = [
-    "BindingFactPart01",
-]
-
-from typeflow.domain import AbstractValue, TypeCertainty, TypeSet
-from typeflow.domain_operations import join_storage_type, top_bound_from_storage_type
+__all__: list[str] = ["BindingFact"]
 
 
-class BindingFactPart01:
-    """保留原值对象方法契约的内部实现。"""
+@dataclass(frozen=True)
+class BindingFact:
+    """保存名称绑定的类型、生命周期和逃逸事实。"""
+
+    name: str
+    declared_type: str | None
+    storage_type: str | None
+    value: AbstractValue
+    scope: str = "local"
+    initialized: bool = True
+    escaped: bool = False
+    value_escaped: bool = False
+    escaped_local_ref_targets: frozenset[str] = field(default_factory=frozenset)
+    deleted: bool = False
+    moved: bool = False
+    version: int = 0
 
     def join(self, other: BindingFact, *, max_members: int | None = None) -> BindingFact:
         """合并同名绑定并传播声明、逃逸和存储事实。"""
+
         if self.name != other.name:
             raise ValueError("cannot join different bindings")
         value = self.value.join(other.value, max_members=max_members)
@@ -58,7 +67,7 @@ class BindingFactPart01:
                 param_ref_targets=value.param_ref_targets,
                 callable_ids=value.callable_ids,
             )
-        return _domain.BindingFact(
+        return BindingFact(
             name=self.name,
             declared_type=declared_type,
             storage_type=storage_type,

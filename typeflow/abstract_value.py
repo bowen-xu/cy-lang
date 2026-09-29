@@ -1,22 +1,15 @@
-"""AbstractValue 的第 1 个有界方法分片。"""
+"""TypeFlow 抽象运行时值领域对象。"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
-
-import typeflow.domain as _domain
-
-if TYPE_CHECKING:
-    from typeflow.domain import AbstractValue
-
-__all__: list[str] = [
-    "AbstractValuePart01",
-]
+from dataclasses import dataclass, field
 
 from typeflow.diagnostics import Origin
-from typeflow.domain import UNKNOWN_CONST, LazyIteratorEffect, TypeCertainty, TypeSet
-from typeflow.domain_operations import (
+from typeflow.type_set import TypeSet
+from typeflow.types import TypeKey, parse_type
+from typeflow.value_domain import UNKNOWN_CONST, LazyIteratorEffect, TypeCertainty
+from typeflow.value_operations import (
     join_lazy_iterator_effects,
     join_origins,
     join_storage_type,
@@ -26,15 +19,36 @@ from typeflow.domain_operations import (
     type_set_may_be_iterator,
     variant_fact_for_storage,
 )
-from typeflow.types import TypeKey, parse_type
+from typeflow.variant_fact import VariantFact
+
+__all__: list[str] = ["AbstractValue"]
 
 
-class AbstractValuePart01:
-    """保留原值对象方法契约的内部实现。"""
+@dataclass(frozen=True)
+class AbstractValue:
+    """保存 TypeFlow 跟踪的抽象运行时值及其所有权事实。"""
+
+    type_set: TypeSet
+    storage_type: str | None = None
+    current_type: TypeKey | None = None
+    object_ids: frozenset[str] = field(default_factory=frozenset)
+    contained_object_ids: frozenset[str] = field(default_factory=frozenset)
+    ref_targets: frozenset[str] = field(default_factory=frozenset)
+    borrow_targets: frozenset[str] = field(default_factory=frozenset)
+    lvalue_targets: frozenset[tuple[object, ...]] = field(default_factory=frozenset)
+    local_ref_targets: frozenset[str] = field(default_factory=frozenset)
+    param_ref_targets: frozenset[str] = field(default_factory=frozenset)
+    callable_ids: frozenset[str] = field(default_factory=frozenset)
+    lazy_iterator_effects: tuple[LazyIteratorEffect, ...] = ()
+    const_value: object = UNKNOWN_CONST
+    variant: VariantFact | None = None
+    certainty: TypeCertainty = TypeCertainty.EXACT
+    origins: tuple[Origin, ...] = ()
 
     @classmethod
     def bottom(cls) -> AbstractValue:
         """创建表示不可达值的 bottom abstract value。"""
+
         return cls(TypeSet.bottom(), certainty=TypeCertainty.UNKNOWN)
 
     @classmethod
@@ -45,6 +59,7 @@ class AbstractValuePart01:
         bound: TypeKey | str | None = None,
     ) -> AbstractValue:
         """创建带可选上界和来源说明的未知值。"""
+
         return cls(
             TypeSet.top(bound),
             storage_type="unknown",
@@ -71,6 +86,7 @@ class AbstractValuePart01:
         origin: str | Origin | None = None,
     ) -> AbstractValue:
         """根据类型键构造精确的 abstract value。"""
+
         type_key = parse_type(typ)
         return cls(
             TypeSet.of(type_key),
@@ -108,17 +124,20 @@ class AbstractValuePart01:
         origin: str | Origin | None = None,
     ) -> AbstractValue:
         """根据类型集合构造并保留 ownership/ref 元数据的值。"""
-        storage_type = (
-            normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
+
+        normalized_storage = (
+            normalize_storage_type(storage_type)
+            if storage_type
+            else type_set.to_storage_type()
         )
         current_type = type_set.singleton
-        variant = variant_fact_for_storage(storage_type, type_set)
+        variant = variant_fact_for_storage(normalized_storage, type_set)
         certainty = TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT
         if type_set.is_top:
             certainty = TypeCertainty.UNKNOWN
         return cls(
             type_set=type_set,
-            storage_type=storage_type,
+            storage_type=normalized_storage,
             current_type=current_type,
             object_ids=frozenset(object_ids),
             contained_object_ids=frozenset(contained_object_ids),
@@ -136,6 +155,7 @@ class AbstractValuePart01:
 
     def join(self, other: AbstractValue, *, max_members: int | None = None) -> AbstractValue:
         """合并两个值的类型、所有权、引用和常量事实。"""
+
         if self.type_set.is_bottom:
             return other
         if other.type_set.is_bottom:
@@ -147,7 +167,7 @@ class AbstractValuePart01:
                 joined_set = TypeSet.top(bound)
         if joined_set.is_top:
             storage_type = join_storage_type(self.storage_type, other.storage_type, joined_set)
-            return _domain.AbstractValue(
+            return AbstractValue(
                 type_set=joined_set,
                 storage_type=storage_type or "unknown",
                 object_ids=self.object_ids | other.object_ids,
@@ -174,14 +194,12 @@ class AbstractValuePart01:
                 ),
             )
         storage_type = join_storage_type(self.storage_type, other.storage_type, joined_set)
-        variant = None
-        if self.variant and other.variant:
-            variant = self.variant.join(other.variant)
+        variant = self.variant.join(other.variant) if self.variant and other.variant else None
         if variant is None:
             variant = variant_fact_for_storage(storage_type, joined_set)
         const_value = self.const_value if self.const_value == other.const_value else UNKNOWN_CONST
         certainty = TypeCertainty.EXACT if joined_set.is_singleton else TypeCertainty.UNION_EXACT
-        return _domain.AbstractValue(
+        return AbstractValue(
             type_set=joined_set,
             storage_type=storage_type,
             current_type=joined_set.singleton,
@@ -207,8 +225,9 @@ class AbstractValuePart01:
         self, type_set: TypeSet, *, origin: str | Origin | None = None
     ) -> AbstractValue:
         """以新类型集合复制当前值并更新相关派生事实。"""
+
         if type_set.is_bottom:
-            return _domain.AbstractValue.bottom()
+            return AbstractValue.bottom()
         storage_type = self.storage_type
         variant = variant_fact_for_storage(storage_type, type_set)
         certainty = (
@@ -216,7 +235,7 @@ class AbstractValuePart01:
             if type_set.is_top
             else (TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT)
         )
-        return _domain.AbstractValue(
+        return AbstractValue(
             type_set=type_set,
             storage_type=storage_type,
             current_type=type_set.singleton,

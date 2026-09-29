@@ -3,113 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
 
-from typeflow.diagnostics import Origin
+from typeflow.abstract_value import AbstractValue
+from typeflow.binding_fact import BindingFact
 from typeflow.type_set import TypeSet
-from typeflow.types import TypeKey
+from typeflow.value_domain import (
+    DELETED_CONST,
+    UNKNOWN_CONST,
+    LazyIteratorEffect,
+    TypeCertainty,
+)
 from typeflow.variant_fact import VariantFact
-
-UNKNOWN_CONST = object()
-
-DELETED_CONST = object()
-
-
-class TypeCertainty(str, Enum):
-    """表示 TypeFlow 的 TypeCertainty 领域对象或协作职责。"""
-
-    EXACT = "exact"
-    UNION_EXACT = "union_exact"
-    CONSERVATIVE = "conservative"
-    UNKNOWN = "unknown"
-
-
-@dataclass(frozen=True)
-class LazyIteratorEffect:
-    """Effect metadata that runs when a lazy iterator is consumed."""
-
-    kind: str
-    callback: object
-    args: tuple[object, ...] = ()
-    arg_exprs: tuple[object, ...] = ()
-    arg_groups: tuple[tuple[object, ...], ...] = ()
-    arg_group_batches: tuple[tuple[tuple[object, ...], ...], ...] = ()
-    pending_arg_groups: tuple[tuple[object, ...], ...] = ()
-    stop_arg_groups: tuple[tuple[object, ...], ...] = ()
-    source_values: tuple[object, ...] = ()
-    source_exprs: tuple[object, ...] = ()
-
-
-from .abstract_value_part_01 import AbstractValuePart01
-
-
-@dataclass(frozen=True)
-class AbstractValue(AbstractValuePart01):
-    """Abstract runtime value tracked by the typeflow engine."""
-
-    type_set: TypeSet
-
-    storage_type: str | None = None
-
-    current_type: TypeKey | None = None
-
-    object_ids: frozenset[str] = field(default_factory=frozenset)
-
-    contained_object_ids: frozenset[str] = field(default_factory=frozenset)
-
-    ref_targets: frozenset[str] = field(default_factory=frozenset)
-
-    borrow_targets: frozenset[str] = field(default_factory=frozenset)
-
-    lvalue_targets: frozenset[tuple[object, ...]] = field(default_factory=frozenset)
-
-    local_ref_targets: frozenset[str] = field(default_factory=frozenset)
-
-    param_ref_targets: frozenset[str] = field(default_factory=frozenset)
-
-    callable_ids: frozenset[str] = field(default_factory=frozenset)
-
-    lazy_iterator_effects: tuple[LazyIteratorEffect, ...] = ()
-
-    const_value: object = UNKNOWN_CONST
-
-    variant: VariantFact | None = None
-
-    certainty: TypeCertainty = TypeCertainty.EXACT
-
-    origins: tuple[Origin, ...] = ()
-
-
-from .binding_fact_part_01 import BindingFactPart01
-
-
-@dataclass(frozen=True)
-class BindingFact(BindingFactPart01):
-    """表示 TypeFlow 的 BindingFact 领域对象或协作职责。"""
-
-    name: str
-
-    declared_type: str | None
-
-    storage_type: str | None
-
-    value: AbstractValue
-
-    scope: str = "local"
-
-    initialized: bool = True
-
-    escaped: bool = False
-
-    value_escaped: bool = False
-
-    escaped_local_ref_targets: frozenset[str] = field(default_factory=frozenset)
-
-    deleted: bool = False
-
-    moved: bool = False
-
-    version: int = 0
 
 
 @dataclass(frozen=True)
@@ -195,6 +99,8 @@ from .domain_operations import (
 )
 
 __all__: list[str] = [
+    "DELETED_CONST",
+    "UNKNOWN_CONST",
     "AbstractValue",
     "BindingFact",
     "LazyIteratorEffect",
