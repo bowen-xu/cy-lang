@@ -974,3 +974,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将每轮 CFG 返回值的 declared annotation fallback、assignability 检查与 storage coercion 抽为 `_normalize_summary_return_value`；effect join/convergence 仍由 solver 主循环拥有。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary iteration analysis batch
+
+- 将每轮 summary 的 active-summary 标记、effect/return annotation stack、参数环境和 CFG 分析抽为 `_analyze_summary_iteration`；主循环继续拥有 effect join 与 convergence。
+- 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
