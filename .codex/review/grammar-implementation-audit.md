@@ -916,6 +916,12 @@ builtin、method-layer、summary、StopIteration、cleanup 与 mutation 边界�
 目标 BasedPyright `0 errors / 65 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `3953 errors / 13268 warnings`，其余
 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 variant type values host contract：variant construction、unsafe cast、type reflection、
+generic substitution 与 constructor-effect 模块改用显式宿主协作协议；保持 payload ownership、reference checks、
+generic bounds、cleanup 和 type-is 边界。目标 BasedPyright `0 errors / 64 warnings`、Ruff/compileall、完整 TypeFlow
+`2129 passed / 383 subtests`、coding-standard strict `876 modules / 0 findings` 与 ownership audit `passed=true`
+通过；TypeFlow 静态快照为 `2494 errors / 11273 warnings`。StopIteration carrier、adapter/tools/composition-root
+及最终 ABI/LLJIT/native 门禁仍待处理。
 2026-09-30 完成 PRE-002 placement values host contract：placement new/array、constructor/lvalue target 与 generic
 class-value binding 模块改用显式宿主协作协议；保持 ref/lvalue ownership、allocation identity、constructor effects、
 generic bounds 和 placement ABI 边界。目标 BasedPyright `0 errors / 74 warnings`、Ruff/compileall、完整 TypeFlow

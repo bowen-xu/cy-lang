@@ -1727,6 +1727,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - StopIteration carrier、adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和
   PRE-013 最终 ABI/LLJIT/native 门禁仍记录为未完成。
 
+### 2026-09-30 PRE-002 variant type values host contract
+
+- 为 `typeflow/engine_variant_type_values.py` 建立 variant construction、unsafe cast、type reflection、generic
+  annotation substitution 与 constructor-effect 的显式宿主 Protocol；不改变 variant payload ownership、unsafe
+  cast reference checks、generic bounds、constructor cleanup 或 type-is 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 64 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录静态快照降至 `2494 errors / 11273 warnings`；coding-standard strict `876 modules /
+  0 findings`；ownership audit `passed=true`。
+- StopIteration carrier、adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和
+  PRE-013 最终 ABI/LLJIT/native 门禁仍记录为未完成。
+
 ### 2026-09-30 PRE-002 placement values host contract
 
 - 为 `typeflow/engine_placement_values.py` 建立 placement new/array、constructor summary、lvalue target 与
