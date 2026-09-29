@@ -1401,3 +1401,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 收紧 `typeflow/engine_builtin_method_kwargs.py` 的 dict/list builtin keyword 协作者边界，补齐私有 resolver 的局部说明并消除隐式字符串拼接；保持 keyword signature、动态 kwargs、sort/update 参数布局和诊断语义。
 - 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14704 warnings / 0 notes`。
+
+### 2026-09-30 PRE-004 function candidate collaborator boundary
+
+- 在 `typeflow/engine_function_candidates.py` 明确 function specialization、summary cache、recursive solve 和 return materialization 的私有协作者边界，保持递归 summary、seeded summary 和 fallback return 语义。
+- 验证：目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；全目录快照更新为 `4926 errors / 14692 warnings / 0 notes`。
