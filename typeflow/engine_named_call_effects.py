@@ -4,11 +4,17 @@ from __future__ import annotations
 
 __all__ = ["NamedCallEffects"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
+    TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.lvalue_analysis import lvalue_expression_root_name
 from typeflow.model import (
     Expr,
@@ -16,14 +22,69 @@ from typeflow.model import (
     Name,
     NewObject,
 )
-from typeflow.types import TypeKind
+from typeflow.policy import TypeFlowPolicy
+from typeflow.types import TypeKey, TypeKind
+
+
+class _NamedCallEffectsHost(Protocol):
+    """named/type-object call effect 应用所需的最小宿主协作契约。"""
+
+    policy: TypeFlowPolicy
+    functions: dict[str, list[FunctionDef]]
+    _summaries: dict[FunctionKey, FunctionSummary]
+    max_variant_members: int
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _apply_invoke_effects: Callable[..., TypeEnv]
+    _iter_element_storage_type: Callable[..., str]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _apply_call_effects: Callable[..., TypeEnv]
+    _normalize_builtin_call_kwargs: Callable[..., list[AbstractValue] | None]
+    _normalize_builtin_call_expr_kwargs: Callable[..., list[Expr] | None]
+    _resolve_function_lookup: Callable[[str], str | None]
+    _type_object_call_target: Callable[..., AbstractValue | None]
+    _apply_type_object_call_effects_named: Callable[..., TypeEnv]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _specialize_function: Callable[..., FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _function_key: Callable[..., FunctionKey]
+    _infer_function_candidate: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _record_param_escape: Callable[[str], None]
+    _escape_value: Callable[..., TypeEnv]
+    _record_effect_escape_site: Callable[..., None]
+    _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
+    _infer_new_object_with_values: Callable[..., AbstractValue]
+    _apply_constructor_effects: Callable[..., TypeEnv]
+    _normalize_builtin_method_kwargs: Callable[..., list[AbstractValue] | None]
+    _infer_builtin_method: Callable[..., AbstractValue | None]
+    _normalize_builtin_method_expr_kwargs: Callable[..., list[Expr] | None]
+    _apply_builtin_method_iterable_consumption_effects: Callable[..., TypeEnv]
+    _type_object_value_members: Callable[[AbstractValue], tuple[TypeKey, ...]]
+    _type_object_dispatch_classes_for_target: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
+    _substitute_method_for_receiver_type: Callable[..., FunctionDef]
+    _method_expects_receiver: Callable[[FunctionDef], bool]
+    _method_specialization_owner: Callable[..., str]
+    _method_key: Callable[..., FunctionKey]
+    _solve_static_method_summary: Callable[..., AbstractValue]
+    _apply_sort_key_callback_effects: Callable[..., TypeEnv]
+    _apply_min_max_key_callback_effects: Callable[..., TypeEnv]
+    _mark_region_deleted: Callable[..., TypeEnv]
+    _reject_deallocated_region_value: Callable[..., AbstractValue]
+    _apply_call_effects_named: Callable[..., TypeEnv]
+    _apply_type_object_method_call_effects: Callable[..., TypeEnv]
 
 
 class NamedCallEffects:
     """应用 named、external 和 type-object call effects。"""
 
     def _apply_sort_key_callback_effects(
-        self,
+        self: _NamedCallEffectsHost,
         name: str,
         key: AbstractValue | None,
         iterable: AbstractValue,
@@ -61,7 +122,7 @@ class NamedCallEffects:
         )
 
     def _apply_min_max_key_callback_effects(
-        self,
+        self: _NamedCallEffectsHost,
         name: str,
         key: AbstractValue | None,
         candidates: list[AbstractValue],
@@ -101,7 +162,9 @@ class NamedCallEffects:
             )
         return current
 
-    def _mark_region_deleted(self, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+    def _mark_region_deleted(
+        self: _NamedCallEffectsHost, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv:
         if not value.object_ids:
             return env
         current = env
@@ -113,7 +176,7 @@ class NamedCallEffects:
         return current.mark_object_ids_deleted(value.object_ids)
 
     def _reject_deallocated_region_value(
-        self,
+        self: _NamedCallEffectsHost,
         value: AbstractValue,
         env: TypeEnv | None,
         context: str,
@@ -127,7 +190,7 @@ class NamedCallEffects:
         return value
 
     def _apply_call_effects_named(
-        self,
+        self: _NamedCallEffectsHost,
         name: str,
         positional_exprs: tuple[Expr, ...],
         kwarg_exprs: tuple[tuple[str, Expr], ...],
@@ -219,7 +282,7 @@ class NamedCallEffects:
         return current if matched else env
 
     def _apply_unknown_external_call_effects(
-        self,
+        self: _NamedCallEffectsHost,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
         env: TypeEnv,
@@ -238,7 +301,7 @@ class NamedCallEffects:
         return current
 
     def _apply_type_object_call_effects_named(
-        self,
+        self: _NamedCallEffectsHost,
         name: str,
         type_object: AbstractValue,
         positional_exprs: tuple[Expr, ...],
@@ -279,7 +342,7 @@ class NamedCallEffects:
         return current
 
     def _apply_type_object_method_call_effects(
-        self,
+        self: _NamedCallEffectsHost,
         method_name: str,
         receiver: AbstractValue,
         positional_exprs: tuple[Expr, ...],
