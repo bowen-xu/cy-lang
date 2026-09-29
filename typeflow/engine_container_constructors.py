@@ -43,7 +43,9 @@ class _ContainerConstructorsHost(Protocol):
     _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _list_prefix_const_preserving_tail: Callable[..., object]
     _static_set_maybe_present_entry: Callable[[AbstractValue], AbstractValue]
-    _static_set_prefix_update_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_set_prefix_update_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
     _static_iterable_len: Callable[[AbstractValue], int | None]
     _can_expand_dynamic_sized_iterable: Callable[[AbstractValue], bool]
     _iter_element_storage_type: Callable[..., str]
@@ -55,7 +57,9 @@ class _ContainerConstructorsHost(Protocol):
     _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
     _dict_constructor_pair_type: Callable[..., tuple[TypeKey, TypeKey] | None]
     _static_dict_constructor_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
-    _static_dict_prefix_update_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_prefix_update_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
     _dict_update_source_key_value_types: Callable[..., tuple[TypeKey, TypeKey] | None]
     _static_dict_dynamic_update_entry: Callable[..., tuple[object, AbstractValue] | None]
     _static_dict_dynamic_key_cannot_match: Callable[..., bool]
