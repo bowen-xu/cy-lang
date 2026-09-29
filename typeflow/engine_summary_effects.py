@@ -453,7 +453,11 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 container_expr, container, index_fact, materialized, current
             )
 
-        for (index, field_path, index_value), value in summary.maybe_param_field_index_writes.items():
+        for (
+            index,
+            field_path,
+            index_value,
+        ), value in summary.maybe_param_field_index_writes.items():
             if index >= len(args) or not field_path:
                 continue
             receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
