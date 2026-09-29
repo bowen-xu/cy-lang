@@ -1319,3 +1319,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_sequence_mutation.py` 建立静态 sequence mutation 的最小宿主 Protocol，明确 list/prefix 事实、切片边界、sized iterable、callable sort、search 和 container replacement 协作边界；同时显式建模可比较常量与 list-prefix 四元组结果，保持切片、搜索、排序、动态 pop/insert 和 ownership 语义不变。
 - 验证：目标 BasedPyright `0 errors / 24 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5105 errors / 14979 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 static container facts host contract
+
+- 为 `engine_static_container_facts.py` 建立静态 iterable/dict/range/sequence facts 的最小宿主 Protocol，明确 child ownership facts、静态长度/迭代、dict remove/update marker、range search 与自定义 `__len__` summary 协作边界；不改变静态事实、动态 marker、长度推导或 ownership 语义。
+- 验证：目标 BasedPyright `0 errors / 68 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5077 errors / 14949 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
