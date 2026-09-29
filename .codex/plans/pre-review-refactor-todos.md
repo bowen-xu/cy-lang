@@ -1111,3 +1111,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 try/except/finally、loop、match、StopIteration、cleanup edge 和 block/edge 编号行为；删除旧编号 builder fragment 生产路径。
 - 验证：compileall、Ruff、目标 CFG modules BasedPyright `0 errors`、coding-standard strict `874 modules / 0 findings`、feature ownership/dependency `0 findings`；CFG/match/exception 精准回归 `137 passed / 3 subtests`。
 - 仍未完成：TypeFlow engine/context 其余类型库存、其他大型职责模块、composition-root session owner 和 PRE-013 最终长测。
+
+### 2026-09-30 cumulative TypeFlow static snapshot
+
+- 在 domain objects、TypeEnv、incremental session 和 CFG builder 四个职责批次完成后重新运行 `basedpyright typeflow`：当前 `5903 errors / 15757 warnings`。
+- 相比 TypeEnv 批次快照 `6234 errors / 16360 warnings`，fragment/MRO 级联诊断继续下降；该快照仍证明 TypeFlow engine/context、其他 fragment 和全仓静态类型基线未完成。
