@@ -30,6 +30,11 @@ from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.function_context import FunctionInferenceMixin
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
+from cyc.hir.semantic_analysis.module_inference import (
+    append_monomorphized_functions,
+    infer_module_declarations,
+    prepare_module_bindings,
+)
 from cyc.hir.semantic_analysis.operator_calls import OperatorInferenceMixin
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
 from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
@@ -37,9 +42,6 @@ from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
 from cyc.hir.semantic_analysis.tuple_types import TupleTypeSupportMixin
 from cyc.hir.semantic_analysis.type_alias_inference import (
     attach_type_alias_constructor_metadata,
-    collect_class_bindings,
-    collect_protocol_bindings,
-    collect_type_alias_bindings,
     resolve_type_alias,
 )
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
@@ -146,46 +148,64 @@ class TypeInferrer(
         ```
         """
         self._reset_inference_session(module)
-        self._prepare_module_bindings(module)
-        self._infer_module_declarations(module)
+        prepare_module_bindings(self, module)
+        infer_module_declarations(self, module)
         self._cache_protocol_runtime_classes()
-        self._append_monomorphized_functions(module)
+        append_monomorphized_functions(self, module)
         return module
 
-    def _infer_module_declarations(self, module: HirModule) -> None:
-        """按声明顺序完成模块级别的类型别名、声明和协议检查。"""
+    def configure_module_bindings(
+        self,
+        classes: dict[str, HirClass],
+        type_aliases: dict[str, HirType],
+        protocols: dict[str, HirProtocol],
+        grounding: GroundingSpace,
+        module_assigned: set[str],
+    ) -> None:
+        """接收模块级类型绑定，集中维护推断 session 的输入索引。"""
 
-        for decl in module.declarations:
-            if isinstance(decl, HirVarDecl):
-                self._assigned.add(decl.name)
-            elif isinstance(decl, HirTypeAlias):
-                self._resolve_type_alias(decl)
-        for decl in module.declarations:
-            self._infer_decl(decl)
-        for decl in module.declarations:
-            if isinstance(decl, HirClass):
-                self._check_explicit_protocol_impls(decl)
+        self._classes = classes
+        self._class_aliases = {}
+        self._type_aliases = type_aliases
+        self._resolving_type_aliases = set()
+        self._protocols = protocols
+        self._grounding = grounding
+        self._module_assigned = module_assigned
 
-    def _append_monomorphized_functions(self, module: HirModule) -> None:
-        """推断新增单态化函数并按稳定顺序追加到模块声明。"""
+    def mark_module_variable_assigned(self, name: str) -> None:
+        """登记模块级变量的确定赋值事实。"""
 
-        # Register and infer monomorphized instances. Some instances are created
-        # for callable runtime dispatch rather than direct call sites, so no
-        # caller inference pass will otherwise force their bodies.
-        index = 0
-        while index < len(self._mono_instances):
-            func = self._mono_instances[index]
-            self._infer_function(func)
-            if func.name not in [
-                d.name
-                for d in module.declarations
-                if isinstance(
-                    d,
-                    (HirClass, HirFunction, HirProtocol, HirTypeAlias, HirVarDecl),
-                )
-            ]:
-                module.declarations.append(func)
-            index += 1
+        self._assigned.add(name)
+
+    def resolve_module_type_alias(self, alias: HirTypeAlias) -> None:
+        """解析模块级类型别名。"""
+
+        self._resolve_type_alias(alias)
+
+    def infer_module_declaration(self, node: HirNode) -> None:
+        """推断一个模块级声明。"""
+
+        self._infer_decl(node)
+
+    def check_explicit_protocol_impls(self, cls: HirClass) -> None:
+        """检查类声明显式实现的协议。"""
+
+        self._check_explicit_protocol_impls(cls)
+
+    def monomorphized_function_count(self) -> int:
+        """返回待追加的单态化函数数量。"""
+
+        return len(self._mono_instances)
+
+    def monomorphized_function_at(self, index: int) -> HirFunction:
+        """返回指定顺序的待追加单态化函数。"""
+
+        return self._mono_instances[index]
+
+    def infer_monomorphized_function(self, func: HirFunction) -> None:
+        """推断一个新增的单态化函数。"""
+
+        self._infer_function(func)
 
     def _reset_inference_session(self, module: HirModule) -> None:
         """重置一次模块推断的可变 session 状态。"""
@@ -209,19 +229,6 @@ class TypeInferrer(
         self._match_narrowing_stack = []
         self._unpack_temp_counter = 0
         self._infer_current_return_none_seen = False
-
-    def _prepare_module_bindings(self, module: HirModule) -> None:
-        """收集模块级类型、协议、别名和已初始化名称。"""
-
-        self._classes = collect_class_bindings(module)
-        self._class_aliases = {}
-        self._type_aliases = collect_type_alias_bindings(module)
-        self._resolving_type_aliases = set()
-        self._protocols = collect_protocol_bindings(module)
-        self._grounding = grounding_for_module(module.name)
-        self._module_assigned = {
-            decl.name for decl in module.declarations if isinstance(decl, HirVarDecl)
-        }
 
     def _infer_decl(self, node: HirNode) -> None:
         if isinstance(node, HirFunction):

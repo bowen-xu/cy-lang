@@ -1038,3 +1038,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `_build_zero_cost_array_ctor_cleanup_landing` 的 `ARRAY_CTOR_CLEANUP` payload 构造与 outer-unwind rethrow 细节抽为 `_append_array_ctor_cleanup`、`_append_array_ctor_cleanup_rethrow`；主函数降至 63 行。
 - 保持无外层 unwind 的 `cleanup → resume` 与有外层 unwind 的 `BeginCatch → fields → cleanup → rethrow` 顺序、payload ownership 和 constructed prefix 语义。
 - 验证：compileall、Ruff；array constructor cleanup 精准回归 `4 passed`；另一个 catch-body callable 测试仍为既有 `unsupported_body_or_dynamic_abi_boundary` 基线失败，未归因于本批次。
+
+### 2026-09-29 PRE-004 TypeInferrer module orchestration batch
+
+- 新增 `cyc/hir/semantic_analysis/module_inference.py`，以 `ModuleInferenceHost` 显式协作契约承载模块 binding 准备、声明/协议检查和单态化函数追加；`TypeInferrer.infer()` 仅保留 session reset、阶段顺序和 runtime protocol cache 编排。
+- 保持声明遍历顺序、类型别名解析、递归单态化追加和 HIR 输出；未改变语义、MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings`；semantic host/monomorphization 精准回归 `8 passed / 8 subtests`。
+- 仍未完成：TypeInferrer 完整 session/collaborator 迁移、MirLowerer/LLVMCodeGen 全量 session owner 迁移和 PRE-013 最终长测。

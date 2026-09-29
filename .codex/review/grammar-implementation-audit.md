@@ -724,6 +724,12 @@ binding 恢复、narrowing stack、异常安全 finally 和 case body 顺序。
 Ruff、array constructor cleanup 精准回归 `4 passed`。另一个 catch-body callable 测试仍为既有
 `unsupported_body_or_dynamic_abi_boundary` 基线失败，未归因于本批次。
 
+随后完成 PRE-004 TypeInferrer module orchestration 批次：新增 `cyc/hir/semantic_analysis/module_inference.py` 与
+`ModuleInferenceHost` 协作契约，将模块 binding 准备、声明/协议检查和单态化追加从 `TypeInferrer.infer()` 中隔离；
+入口保留 session reset、阶段顺序和 runtime protocol cache。compileall、Ruff、BasedPyright `0 errors / 0 warnings`、
+semantic host/monomorphization 精准回归 `8 passed / 8 subtests`；完整 TypeInferrer session/collaborator 迁移和
+PRE-013 最终长测仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
