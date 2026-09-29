@@ -1247,3 +1247,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_callable_and_index.py` 建立 callable generic/index analysis 的最小宿主 Protocol，明确 type resolver、generic binding、reference/index/slice inference、assignability 与 deallocated-region 检查边界；不改变 callable generic binding、slice/index 访问或 ownership rejection 语义。
 - 验证：目标 BasedPyright `0 errors / 17 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5472 errors / 15349 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 set mutation host contract
+
+- 为 `engine_set_mutation.py` 建立 static set mutation 的最小宿主 Protocol，明确静态 iterable/set facts、type-overlap、element materialization、lvalue assignment 与 container ownership facts 协作边界；不改变 set update/relation/remove 或 container fact replacement 语义。
+- 验证：目标 BasedPyright `0 errors / 47 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5452 errors / 15310 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
