@@ -467,6 +467,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-010 TypeFlow string scalar | 将 `_infer_str_method` 的标量/字节/码点查询抽为 `_infer_str_scalar_method`，入口继续负责后续搜索、替换、分割和 join 分派 | 保持静态常量结果、索引检查、错误文案与字符串 ownership 行为 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串方法结果或 HIR bridge 边界 | string 其余方法、summary/builtin 大方法、PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow string search | 将字符串 starts/ends/find/index/count 静态搜索推导抽为 `_infer_str_search_method`，总入口继续负责统一顺序 | 保持 bounds 校验、静态缺失 substring 错误、返回类型和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串搜索或 HIR bridge 行为 | string 替换/分割/join 仍待拆分，summary/builtin 大方法、PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow string transform | 将 replace、大小写、对齐、zfill 与 expandtabs 推导抽为 `_infer_str_transform_method`，总入口只串联职责 helper 与剩余 strip/split/join | 保持 fill/tabsize/count 校验、静态常量、返回类型和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串转换或 HIR bridge 行为 | string strip/split/join、summary 大方法、PRE-004/013 仍待处理 |
+| 2026-09-29 | PRE-010 TypeFlow string trim | 将 strip/lstrip/rstrip/removeprefix/removesuffix 推导抽为 `_infer_str_trim_method`，入口只剩 split/partition/join family | 保持可选 chars、prefix/suffix 参数校验、静态常量和错误文案 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变字符串 trim 或 HIR bridge 行为 | string split/partition/join、summary 大方法、PRE-004/013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

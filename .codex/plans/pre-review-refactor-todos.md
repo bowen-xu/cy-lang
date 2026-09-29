@@ -914,3 +914,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `replace`、大小写转换、对齐、`zfill` 与 `expandtabs` 抽为 `_infer_str_transform_method`；总入口仅串联职责 helper 与剩余 strip/split/join 分派。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 fill/tabsize/count 校验、静态常量和错误文案。
+
+### 2026-09-29 PRE-010 TypeFlow string trim batch
+
+- 将 `strip`、`lstrip`、`rstrip`、`removeprefix` 与 `removesuffix` 抽为 `_infer_str_trim_method`；总入口只剩 split/partition/join family 未拆。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持可选 chars、prefix/suffix 参数校验和静态常量结果。

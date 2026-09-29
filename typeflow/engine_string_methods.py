@@ -45,35 +45,9 @@ class StringMethods:
         transform_result = self._infer_str_transform_method(name, receiver, args)
         if transform_result is not None:
             return transform_result
-        if name in {"strip", "lstrip", "rstrip"}:
-            if len(args) > 1:
-                raise TypeFlowError(f"str.{name} expects 0 or 1 argument")
-            if args:
-                self._check_str_argument(args[0], f"str.{name}")
-            if isinstance(receiver.const_value, str) and (
-                not args or isinstance(args[0].const_value, str)
-            ):
-                chars = args[0].const_value if args else None
-                if name == "strip":
-                    value = receiver.const_value.strip(chars)
-                elif name == "lstrip":
-                    value = receiver.const_value.lstrip(chars)
-                else:
-                    value = receiver.const_value.rstrip(chars)
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
-            return AbstractValue.of_type("str", origin=f"str.{name}")
-        if name in {"removeprefix", "removesuffix"}:
-            if len(args) != 1:
-                raise TypeFlowError(f"str.{name} expects 1 argument")
-            self._check_str_argument(args[0], f"str.{name}")
-            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str):
-                value = (
-                    receiver.const_value.removeprefix(args[0].const_value)
-                    if name == "removeprefix"
-                    else receiver.const_value.removesuffix(args[0].const_value)
-                )
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
-            return AbstractValue.of_type("str", origin=f"str.{name}")
+        trim_result = self._infer_str_trim_method(name, receiver, args)
+        if trim_result is not None:
+            return trim_result
         if name in {"split", "rsplit"}:
             if len(args) > 2:
                 raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
@@ -251,6 +225,44 @@ class StringMethods:
                 origin="str.expandtabs",
             )
         return AbstractValue.of_type("str", origin="str.expandtabs")
+
+    def _infer_str_trim_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue | None:
+        """推导字符串 trim 与 prefix/suffix removal 方法。"""
+        if name in {"strip", "lstrip", "rstrip"}:
+            if len(args) > 1:
+                raise TypeFlowError(f"str.{name} expects 0 or 1 argument")
+            if args:
+                self._check_str_argument(args[0], f"str.{name}")
+            if isinstance(receiver.const_value, str) and (
+                not args or isinstance(args[0].const_value, str)
+            ):
+                chars = args[0].const_value if args else None
+                if name == "strip":
+                    value = receiver.const_value.strip(chars)
+                elif name == "lstrip":
+                    value = receiver.const_value.lstrip(chars)
+                else:
+                    value = receiver.const_value.rstrip(chars)
+                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+            return AbstractValue.of_type("str", origin=f"str.{name}")
+        if name not in {"removeprefix", "removesuffix"}:
+            return None
+        if len(args) != 1:
+            raise TypeFlowError(f"str.{name} expects 1 argument")
+        self._check_str_argument(args[0], f"str.{name}")
+        if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str):
+            value = (
+                receiver.const_value.removeprefix(args[0].const_value)
+                if name == "removeprefix"
+                else receiver.const_value.removesuffix(args[0].const_value)
+            )
+            return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+        return AbstractValue.of_type("str", origin=f"str.{name}")
 
     def _infer_str_scalar_method(
         self,

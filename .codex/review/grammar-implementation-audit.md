@@ -611,3 +611,8 @@ composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
 `_infer_str_transform_method`，保持 fill/tabsize/count 校验、静态常量和错误文案。compileall、Ruff、TypeFlow
 `2335 passed / 383 subtests`；string strip/split/join、summary 大方法、PRE-004 composition-root/session 解耦和
 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow string trim 批次：将 `strip`、`lstrip`、`rstrip`、`removeprefix` 与 `removesuffix` 抽为
+`_infer_str_trim_method`，保持可选 chars、prefix/suffix 参数校验和静态常量结果。compileall、Ruff、TypeFlow
+`2335 passed / 383 subtests`；string split/partition/join、summary 大方法、PRE-004 composition-root/session 解耦和
+PRE-013 最终全量门禁仍未完成。
