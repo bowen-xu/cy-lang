@@ -1716,6 +1716,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
   native 门禁仍记录为未完成。
 
+### 2026-09-30 PRE-002 aggregate builtins host contract
+
+- 为 `typeflow/engine_aggregate_builtins.py` 建立 filter/abs/round/min-max、lazy iterator effect、callback 与
+  static iterable facts 的显式宿主 Protocol；同时收紧 round 常量的数值类型边界，不改变 builtin 结果、lazy
+  child facts、callback ownership 或异常语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 58 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录静态快照降至 `2602 errors / 11403 warnings`；coding-standard strict `876 modules /
+  0 findings`；ownership audit `passed=true`。
+- StopIteration carrier、adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和
+  PRE-013 最终 ABI/LLJIT/native 门禁仍记录为未完成。
+
 ### 2026-09-30 PRE-002 runtime type values host contract
 
 - 为 `typeflow/engine_runtime_type_values.py` 建立 runtime type query、isinstance/issubclass、callable、hash、

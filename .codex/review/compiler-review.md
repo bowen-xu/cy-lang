@@ -776,3 +776,9 @@ ownership facts、builtin dispatch 与 unknown-external policy 语义。目标 B
 Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests`、coding-standard strict `876 modules / 0 findings`
 与 ownership audit `passed=true` 均通过；TypeFlow 静态快照降至 `2886 errors / 11783 warnings`。adapter/tools/
 composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 aggregate builtins host contract：filter/abs/round/min-max、lazy iterator effect、callback
+与 static iterable facts 模块改用显式宿主协作协议，并收紧 round 常量类型边界；保持 builtin 结果、child facts、
+callback ownership 与异常语义。目标 BasedPyright `0 errors / 58 warnings`、Ruff/compileall、完整 TypeFlow
+`2129 passed / 383 subtests`、coding-standard strict `876 modules / 0 findings` 与 ownership audit `passed=true`
+通过；TypeFlow 静态快照降至 `2602 errors / 11403 warnings`。StopIteration carrier、adapter/tools/composition-root
+及最终 ABI/LLJIT/native 门禁仍待处理。
