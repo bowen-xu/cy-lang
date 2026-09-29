@@ -4,8 +4,11 @@ from __future__ import annotations
 
 __all__ = ["RefAndIteratorValues"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -13,6 +16,7 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import Expr
 from typeflow.types import (
     TypeKey,
@@ -22,10 +26,50 @@ from typeflow.types import (
 )
 
 
+class _RefAndIteratorValuesHost(Protocol):
+    """声明 reference-like/iterator value 分析所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    _is_ref_like_type: Callable[..., bool]
+    _reject_deallocated_region_value: Callable[..., AbstractValue]
+    _read_ref_lvalue_target: Callable[..., AbstractValue | None]
+    _infer_sequence_len: Callable[..., int | None]
+    _infer_sequence_getitem: Callable[..., AbstractValue | None]
+    _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
+    _lookup_method: Callable[..., FunctionDef | None]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _prepare_method_call: Callable[
+        ..., tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None
+    ]
+    _function_may_raise_stop_iteration: Callable[..., bool]
+    _method_key: Callable[..., FunctionKey]
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _read_sequence_item_value: Callable[..., AbstractValue]
+
+    _deref_storage_value: Callable[..., AbstractValue]
+    _has_derefable_ref_type: Callable[..., bool]
+    _is_writable_typed_ref_value: Callable[..., bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _read_cref_value: Callable[..., AbstractValue]
+    _read_vref_surface_value: Callable[..., AbstractValue]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _sequence_protocol_element_type_set: Callable[..., TypeSet | None]
+    _iterator_protocol_element_type_set: Callable[..., TypeSet | None]
+    _iterator_protocol_iter_value: Callable[..., AbstractValue | None]
+    _apply_iterator_iter_effects: Callable[..., TypeEnv]
+    _iterator_next_type_set: Callable[..., TypeSet | None]
+    _infer_iterator_next_value: Callable[..., AbstractValue | None]
+
+
 class RefAndIteratorValues:
     """读取 reference-like value、iterator element 和 next values。"""
 
-    def _deref_storage_value(self, ref_value: AbstractValue) -> AbstractValue:
+    def _deref_storage_value(
+        self: _RefAndIteratorValuesHost, ref_value: AbstractValue
+    ) -> AbstractValue:
         result = TypeSet.bottom()
         invalid: list[TypeKey] = []
         propagate_local_ref_targets = False
@@ -63,14 +107,18 @@ class RefAndIteratorValues:
         )
         return replace(value, const_value=ref_value.const_value)
 
-    def _has_derefable_ref_type(self, value: AbstractValue) -> bool:
+    def _has_derefable_ref_type(
+        self: _RefAndIteratorValuesHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top:
             return True
         if value.type_set.is_bottom:
             return False
         return all(self._is_ref_like_type(member) for member in value.type_set.members)
 
-    def _is_writable_typed_ref_value(self, value: AbstractValue) -> bool:
+    def _is_writable_typed_ref_value(
+        self: _RefAndIteratorValuesHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top:
             return True
         if value.type_set.is_bottom:
@@ -81,7 +129,7 @@ class RefAndIteratorValues:
             for member in value.type_set.members
         )
 
-    def _is_ref_like_type(self, typ: TypeKey) -> bool:
+    def _is_ref_like_type(self: _RefAndIteratorValuesHost, typ: TypeKey) -> bool:
         return typ.kind in {
             TypeKind.REF,
             TypeKind.CREF,
@@ -90,7 +138,9 @@ class RefAndIteratorValues:
         } and bool(typ.args)
 
     def _read_ref_like_value(
-        self, value: AbstractValue, env: TypeEnv | None = None
+        self: _RefAndIteratorValuesHost,
+        value: AbstractValue,
+        env: TypeEnv | None = None,
     ) -> AbstractValue:
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
@@ -138,7 +188,9 @@ class RefAndIteratorValues:
         )
 
     def _read_cref_value(
-        self, value: AbstractValue, env: TypeEnv | None = None
+        self: _RefAndIteratorValuesHost,
+        value: AbstractValue,
+        env: TypeEnv | None = None,
     ) -> AbstractValue:
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
@@ -188,7 +240,9 @@ class RefAndIteratorValues:
             else result
         )
 
-    def _read_vref_surface_value(self, value: AbstractValue) -> AbstractValue:
+    def _read_vref_surface_value(
+        self: _RefAndIteratorValuesHost, value: AbstractValue
+    ) -> AbstractValue:
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
         result_set = TypeSet.bottom()
@@ -220,7 +274,9 @@ class RefAndIteratorValues:
             origin="vref surface",
         )
 
-    def _iter_element_type_set(self, value: AbstractValue) -> TypeSet:
+    def _iter_element_type_set(
+        self: _RefAndIteratorValuesHost, value: AbstractValue
+    ) -> TypeSet:
         if value.type_set.is_top:
             return TypeSet.top()
         element_set = TypeSet.bottom()
@@ -303,7 +359,9 @@ class RefAndIteratorValues:
         return element_set if not element_set.is_bottom else TypeSet.top()
 
     def _sequence_protocol_element_type_set(
-        self, receiver: AbstractValue, receiver_type: TypeKey
+        self: _RefAndIteratorValuesHost,
+        receiver: AbstractValue,
+        receiver_type: TypeKey,
     ) -> TypeSet | None:
         if self._infer_sequence_len(receiver, receiver_type) is None:
             return None
@@ -312,7 +370,9 @@ class RefAndIteratorValues:
         return item.type_set if item is not None else None
 
     def _iterator_protocol_element_type_set(
-        self, receiver: AbstractValue, receiver_type: TypeKey
+        self: _RefAndIteratorValuesHost,
+        receiver: AbstractValue,
+        receiver_type: TypeKey,
     ) -> TypeSet | None:
         iterator = self._iterator_protocol_iter_value(receiver, receiver_type)
         if iterator is None:
@@ -328,7 +388,9 @@ class RefAndIteratorValues:
         return element_set
 
     def _iterator_protocol_iter_value(
-        self, receiver: AbstractValue, receiver_type: TypeKey
+        self: _RefAndIteratorValuesHost,
+        receiver: AbstractValue,
+        receiver_type: TypeKey,
     ) -> AbstractValue | None:
         narrowed_receiver = receiver.with_type_set(
             TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
@@ -348,7 +410,7 @@ class RefAndIteratorValues:
         return result if matched else None
 
     def _apply_iterator_iter_effects(
-        self,
+        self: _RefAndIteratorValuesHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         env: TypeEnv,
@@ -392,13 +454,15 @@ class RefAndIteratorValues:
         return current
 
     def _iterator_next_type_set(
-        self, iterator: AbstractValue, iterator_type: TypeKey
+        self: _RefAndIteratorValuesHost,
+        iterator: AbstractValue,
+        iterator_type: TypeKey,
     ) -> TypeSet | None:
         value = self._infer_iterator_next_value(iterator, iterator_type)
         return value.type_set if value is not None else None
 
     def _infer_iterator_next_value(
-        self,
+        self: _RefAndIteratorValuesHost,
         iterator: AbstractValue,
         iterator_type: TypeKey,
         env: TypeEnv | None = None,
