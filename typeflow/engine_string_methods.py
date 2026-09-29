@@ -29,62 +29,9 @@ class StringMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue:
-        if name == "__str__":
-            if args:
-                raise TypeFlowError("str.__str__ expects 0 arguments")
-            return AbstractValue.of_type(
-                "str", const_value=receiver.const_value, origin="str.__str__"
-            )
-        if name == "byte_at":
-            if len(args) != 1:
-                raise TypeFlowError("str.byte_at expects 1 argument")
-            self._check_int_index(args[0], "str.byte_at")
-            const_value = self._static_str_byte_at(receiver, args[0])
-            return (
-                AbstractValue.of_type("uint8", const_value=const_value, origin="str.byte_at")
-                if const_value is not None
-                else AbstractValue.of_type("uint8", origin="str.byte_at")
-            )
-        if name == "byte_slice":
-            if len(args) != 2:
-                raise TypeFlowError("str.byte_slice expects 2 arguments")
-            self._check_int_index(args[0], "str.byte_slice start")
-            self._check_int_index(args[1], "str.byte_slice stop")
-            const_value = self._static_str_byte_slice(receiver, args[0], args[1])
-            return (
-                AbstractValue.of_type("str", const_value=const_value, origin="str.byte_slice")
-                if const_value is not None
-                else AbstractValue.of_type("str", origin="str.byte_slice")
-            )
-        if name == "codepoint_at":
-            if len(args) != 1:
-                raise TypeFlowError("str.codepoint_at expects 1 argument")
-            self._check_int_index(args[0], "str.codepoint_at")
-            const_value = self._static_str_codepoint_at(receiver, args[0])
-            return (
-                AbstractValue.of_type("int64", const_value=const_value, origin="str.codepoint_at")
-                if const_value is not None
-                else AbstractValue.of_type("int64", origin="str.codepoint_at")
-            )
-        if name == "codepoint_len":
-            if args:
-                raise TypeFlowError("str.codepoint_len expects 0 arguments")
-            if isinstance(receiver.const_value, str):
-                return AbstractValue.of_type(
-                    "int64",
-                    const_value=len(receiver.const_value),
-                    origin="str.codepoint_len",
-                )
-            return AbstractValue.of_type("int64", origin="str.codepoint_len")
-        if name == "grapheme_len":
-            if args:
-                raise TypeFlowError("str.grapheme_len expects 0 arguments")
-            const_value = self._static_ascii_grapheme_len(receiver)
-            return (
-                AbstractValue.of_type("int64", const_value=const_value, origin="str.grapheme_len")
-                if const_value is not None
-                else AbstractValue.of_type("int64", origin="str.grapheme_len")
-            )
+        scalar_result = self._infer_str_scalar_method(name, receiver, args)
+        if scalar_result is not None:
+            return scalar_result
         if name in STR_PREDICATE_METHODS:
             if args:
                 raise TypeFlowError(f"str.{name} expects 0 arguments")
@@ -355,6 +302,79 @@ class StringMethods:
                 else AbstractValue.of_type("str", origin="str.join")
             )
         raise TypeFlowError(f"unsupported str method {name}")
+
+    def _infer_str_scalar_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue | None:
+        """推导字符串的标量、字节和码点查询方法。"""
+        if name == "__str__":
+            if args:
+                raise TypeFlowError("str.__str__ expects 0 arguments")
+            return AbstractValue.of_type(
+                "str", const_value=receiver.const_value, origin="str.__str__"
+            )
+        if name == "byte_at":
+            if len(args) != 1:
+                raise TypeFlowError("str.byte_at expects 1 argument")
+            self._check_int_index(args[0], "str.byte_at")
+            const_value = self._static_str_byte_at(receiver, args[0])
+            return (
+                AbstractValue.of_type(
+                    "uint8", const_value=const_value, origin="str.byte_at"
+                )
+                if const_value is not None
+                else AbstractValue.of_type("uint8", origin="str.byte_at")
+            )
+        if name == "byte_slice":
+            if len(args) != 2:
+                raise TypeFlowError("str.byte_slice expects 2 arguments")
+            self._check_int_index(args[0], "str.byte_slice start")
+            self._check_int_index(args[1], "str.byte_slice stop")
+            const_value = self._static_str_byte_slice(receiver, args[0], args[1])
+            return (
+                AbstractValue.of_type(
+                    "str", const_value=const_value, origin="str.byte_slice"
+                )
+                if const_value is not None
+                else AbstractValue.of_type("str", origin="str.byte_slice")
+            )
+        if name == "codepoint_at":
+            if len(args) != 1:
+                raise TypeFlowError("str.codepoint_at expects 1 argument")
+            self._check_int_index(args[0], "str.codepoint_at")
+            const_value = self._static_str_codepoint_at(receiver, args[0])
+            return (
+                AbstractValue.of_type(
+                    "int64", const_value=const_value, origin="str.codepoint_at"
+                )
+                if const_value is not None
+                else AbstractValue.of_type("int64", origin="str.codepoint_at")
+            )
+        if name == "codepoint_len":
+            if args:
+                raise TypeFlowError("str.codepoint_len expects 0 arguments")
+            if isinstance(receiver.const_value, str):
+                return AbstractValue.of_type(
+                    "int64",
+                    const_value=len(receiver.const_value),
+                    origin="str.codepoint_len",
+                )
+            return AbstractValue.of_type("int64", origin="str.codepoint_len")
+        if name != "grapheme_len":
+            return None
+        if args:
+            raise TypeFlowError("str.grapheme_len expects 0 arguments")
+        const_value = self._static_ascii_grapheme_len(receiver)
+        return (
+            AbstractValue.of_type(
+                "int64", const_value=const_value, origin="str.grapheme_len"
+            )
+            if const_value is not None
+            else AbstractValue.of_type("int64", origin="str.grapheme_len")
+        )
 
     def _static_str_byte_at(self, receiver: AbstractValue, index: AbstractValue) -> int | None:
         if not isinstance(receiver.const_value, str) or not isinstance(index.const_value, int):

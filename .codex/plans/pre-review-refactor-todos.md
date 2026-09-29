@@ -899,3 +899,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `_infer_call` 中 `iter`、`enumerate` 和 `zip` 的元素类型、常量结果与 ownership fact 推导抽为 `_infer_iterator_constructor_call`；通用 builtin 调度仅保留构造器前置检查与后续 numeric/collection 分派。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 strict zip 校验、iterator child facts 和 lazy effect 传播。
+
+### 2026-09-29 PRE-010 TypeFlow string scalar batch
+
+- 将 `_infer_str_method` 中 `__str__`、`byte_at`、`byte_slice`、`codepoint_at`、`codepoint_len` 与 `grapheme_len` 抽为 `_infer_str_scalar_method`，保留搜索、替换、分割和 join 的后续分派顺序。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持静态常量结果、索引校验和错误文案。

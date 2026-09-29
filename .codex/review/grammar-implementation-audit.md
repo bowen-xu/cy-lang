@@ -596,3 +596,8 @@ PRE-013 最终全量门禁仍未完成。
 常量结果与 ownership fact 推导抽为 `_infer_iterator_constructor_call`，保留 strict zip 长度校验、iterator child facts
 和 lazy effect 传播。compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；summary/builtin 其余大方法、
 PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow string scalar 批次：将 `_infer_str_method` 的 `__str__`、字节/码点/长度查询抽为
+`_infer_str_scalar_method`，保留静态常量结果、索引检查和错误文案。compileall、Ruff、TypeFlow `2335 passed /
+383 subtests`；string 其余方法、summary/builtin 大方法、PRE-004 composition-root/session 解耦和 PRE-013 最终全量
+门禁仍未完成。
