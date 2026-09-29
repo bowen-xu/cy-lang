@@ -1161,3 +1161,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 bridge context 的隐式字符串拼接改为显式状态片段，并把 enforcement error 标为 final；context BasedPyright/Ruff 继续 `0/0`，Cy bridge `39 passed`。
 - 全目录 TypeFlow 快照更新为 `5861 errors / 15728 warnings / 0 notes`；剩余为既有 fragment/engine/context 库存。
+
+### 2026-09-30 PRE-002 fixture node parser contract
+
+- 将 `fixture_nodes.py` 的递归输入边界显式建模：增加 mapping/iterable/string/assignment-target helpers，并把 `_stmts`、`_stmt`、`_expr`、`_pattern` 返回类型收紧到 TypeFlow model contracts；合法 fixture 构造语义保持不变。
+- 验证：fixture_nodes BasedPyright `0 errors / 192 warnings`、Ruff；fixture 回归 `14 passed / 204 subtests`。
+- 全目录 TypeFlow 快照更新为 `5757 errors / 15705 warnings / 0 notes`（减少 104 errors、23 warnings）；剩余 warnings 主要是 fixture 字段的动态 schema 信息。

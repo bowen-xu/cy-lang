@@ -511,6 +511,7 @@ IR backend provider 边界。
 | 2026-09-30 | PRE-002 Cy bridge HIR conversion typing | 为 bridge part02 引入 `HirType` 返回契约、HIR 写入 Protocol 与属性收窄 | 保持 TypeFlow→HIR primitive/variant/container/callable 映射与 bootstrap 写入顺序 | part02 BasedPyright 0/0、Ruff；完整 Cy bridge 39 passed；全目录快照 5861 errors / 15731 warnings | 其他 fragment/engine/context、composition-root owner 与 PRE-013 仍待处理 |
 | 2026-09-30 | Cy HIR context warning closeout | 显式收窄 `vars(cy)` 节点 inventory，移除 context 的 Any warning | 保持节点覆盖枚举和 optional Cy import 行为 | context BasedPyright/Ruff 0/0；全目录快照 5861 errors / 15730 warnings | 其余 TypeFlow 静态库存与最终门禁仍待处理 |
 | 2026-09-30 | Cy bridge context diagnostics closeout | 消除 context 隐式拼接与 enforcement error 属性 warning | 保持 gate failure message 与异常类型行为 | context BasedPyright/Ruff 0/0；Cy bridge 39 passed；全目录快照 5861 errors / 15728 warnings | 其余 TypeFlow 静态库存与最终门禁仍待处理 |
+| 2026-09-30 | PRE-002 fixture node parser contract | 显式建模 fixture mapping/iterable/assignment-target 边界并收紧递归返回类型 | 保持合法 fixture 的 Expr/Stmt/Pattern 构造和错误分支 | fixture_nodes 0 errors / 192 warnings；Ruff；14 passed / 204 subtests；全目录快照 5757 errors / 15705 warnings | fixture 动态字段 warnings、其他 fragment/engine/context 与最终门禁仍待处理 |
 
 ## 8. 例子程序规划与索引
 

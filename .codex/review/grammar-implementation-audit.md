@@ -808,3 +808,5 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 随后收口 `cy_hir_context.py` 节点 inventory 的 Any warning：改用 `Mapping[str, object]` 显式收窄，模块 BasedPyright/Ruff 0/0；全目录快照为 `5861 errors / 15730 warnings / 0 notes`。
 
 随后收口 `cy_bridge_context.py` 的隐式拼接和 enforcement error 属性 warning；context BasedPyright/Ruff 0/0，Cy bridge `39 passed`，全目录快照更新为 `5861 errors / 15728 warnings / 0 notes`。
+
+随后完成 fixture node parser contract：递归 fixture 输入和 model 输出类型显式化，fixture_nodes 降为 `0 errors / 192 warnings`，Ruff 与 `14 passed / 204 subtests` 通过；全目录 TypeFlow 快照更新为 `5757 errors / 15705 warnings / 0 notes`。
