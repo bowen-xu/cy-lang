@@ -123,17 +123,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             materialization_site=materialization_site,
         )
 
-        for index in sorted(summary.param_deletes):
-            if index >= len(args):
-                continue
-            current = self._mark_region_deleted(args[index], current)
-
-        for index in sorted(summary.maybe_param_deletes):
-            if index >= len(args):
-                continue
-            current = current.mark_object_ids_maybe_deleted(args[index].object_ids)
-
-        return current
+        return self._apply_summary_delete_effects(summary, args, current)
 
     def _apply_summary_direct_field_writes(
         self,
@@ -171,6 +161,24 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             current = current.with_maybe_value_field(
                 args[index], field_name, materialized
             )
+        return current
+
+    def _apply_summary_delete_effects(
+        self,
+        summary: FunctionSummary,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        """应用 summary 的必删与可能删除 effects。"""
+        current = env
+        for index in sorted(summary.param_deletes):
+            if index >= len(args):
+                continue
+            current = self._mark_region_deleted(args[index], current)
+        for index in sorted(summary.maybe_param_deletes):
+            if index >= len(args):
+                continue
+            current = current.mark_object_ids_maybe_deleted(args[index].object_ids)
         return current
 
     def _apply_summary_index_writes(

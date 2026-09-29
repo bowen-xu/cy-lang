@@ -651,3 +651,8 @@ field-index-field/container/delete 阶段、PRE-004 composition-root/session 解
 `_apply_summary_field_index_field_writes`，保留 outer container lookup、delete precedence、unknown index facts 与
 nested field assignment。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed /
 383 subtests`；summary container/delete 阶段、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary delete 批次：将 summary 必删/可能删除 effects 抽为
+`_apply_summary_delete_effects`，主入口只负责各 effect family 的顺序 orchestration。compileall、Ruff、
+coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed / 383 subtests`；summary container 周边门禁、
+PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
