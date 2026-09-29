@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol, cast
+
 __all__ = ["LazyIteratorCallbacks"]
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     LazyIteratorEffect,
     TypeEnv,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Call,
     Expr,
@@ -18,11 +23,56 @@ from typeflow.model import (
 )
 
 
+class _LazyIteratorCallbacksHost(Protocol):
+    """声明 lazy iterator callback effects 所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    functions: dict[str, tuple[FunctionDef, ...]]
+    _apply_lazy_iterator_effect_batch: Callable[..., TypeEnv]
+    _lazy_iterator_effect_after_pending_groups: Callable[..., LazyIteratorEffect]
+    _lazy_iterator_next_may_raise_stop_iteration: Callable[..., bool]
+    _iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
+    _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
+    _apply_iterable_consumption_effects: Callable[..., TypeEnv]
+    _apply_bool_like_value_prefix_stop_effects: Callable[..., TypeEnv]
+    _apply_bool_like_value_sequence_effects: Callable[..., TypeEnv]
+    _apply_invoke_effects: Callable[..., TypeEnv]
+    _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _callable_value_may_raise_stop_iteration: Callable[..., bool]
+    _resolve_import_alias_name: Callable[..., str]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _canonical_class_value_name: Callable[..., str]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _infer_call_parts_for_statement: Callable[..., tuple[list[AbstractValue], tuple[Expr, ...], tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]]
+    _substitute_function_annotations: Callable[..., FunctionDef]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
+    _prepare_method_call_candidates: Callable[..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]]
+    _function_may_raise_stop_iteration: Callable[..., bool]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _specialize_function: Callable[..., FunctionDef]
+
+    _apply_lazy_iterator_static_consumption_effect: Callable[..., TypeEnv]
+    _lazy_iterator_all_arg_group_batches: Callable[..., tuple[tuple[tuple[AbstractValue, ...], ...], ...]]
+    _apply_lazy_iterator_effect: Callable[..., TypeEnv]
+    _lazy_iterator_source_may_stop: Callable[..., bool]
+    _apply_lazy_iterator_source_effects: Callable[..., TypeEnv]
+    _lazy_iterator_source_exprs: Callable[..., tuple[Expr, ...]]
+    _apply_lazy_iterator_callback_effect: Callable[..., TypeEnv]
+    _lazy_iterator_callback_arg_exprs: Callable[..., tuple[Expr, ...]]
+    _lazy_iterator_effect_may_raise_stop_iteration: Callable[..., bool]
+    _lazy_iterator_callback_may_raise_stop_iteration: Callable[..., bool]
+    _new_object_constructor_may_raise_stop_iteration: Callable[..., bool]
+    _function_call_may_raise_stop_iteration: Callable[..., bool]
+
+
 class LazyIteratorCallbacks:
     """处理 lazy iterator source/callback effects 和 raise detection。"""
 
     def _apply_lazy_iterator_static_consumption_effect(
-        self,
+        self: _LazyIteratorCallbacksHost,
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
@@ -124,17 +174,26 @@ class LazyIteratorCallbacks:
         return current
 
     def _lazy_iterator_all_arg_group_batches(
-        self,
+        self: _LazyIteratorCallbacksHost,
         effect: LazyIteratorEffect,
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
         if effect.arg_group_batches:
-            return effect.arg_group_batches
+            return tuple(
+                tuple(
+                    tuple(cast(AbstractValue, value) for value in group)
+                    for group in batch
+                )
+                for batch in effect.arg_group_batches
+            )
         if effect.arg_groups:
-            return tuple((group,) for group in effect.arg_groups)
+            return tuple(
+                (tuple(cast(AbstractValue, value) for value in group),)
+                for group in effect.arg_groups
+            )
         return ()
 
     def _apply_lazy_iterator_effect(
-        self,
+        self: _LazyIteratorCallbacksHost,
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
@@ -197,7 +256,7 @@ class LazyIteratorCallbacks:
         )
 
     def _lazy_iterator_source_may_stop(
-        self,
+        self: _LazyIteratorCallbacksHost,
         source_value: AbstractValue,
         env: TypeEnv,
         *,
@@ -208,7 +267,7 @@ class LazyIteratorCallbacks:
         return self._iterable_consumption_may_raise_stop_iteration(source_value, env)
 
     def _apply_lazy_iterator_source_effects(
-        self,
+        self: _LazyIteratorCallbacksHost,
         source_expr: Expr,
         source_value: AbstractValue,
         env: TypeEnv,
@@ -230,7 +289,9 @@ class LazyIteratorCallbacks:
             stop_iteration_only=stop_iteration_only,
         )
 
-    def _lazy_iterator_source_exprs(self, effect: LazyIteratorEffect) -> tuple[Expr, ...]:
+    def _lazy_iterator_source_exprs(
+        self: _LazyIteratorCallbacksHost, effect: LazyIteratorEffect
+    ) -> tuple[Expr, ...]:
         exprs = list(effect.source_exprs)
         while len(exprs) < len(effect.source_values):
             exprs.append(Literal(0))
@@ -240,7 +301,7 @@ class LazyIteratorCallbacks:
         )
 
     def _apply_lazy_iterator_callback_effect(
-        self,
+        self: _LazyIteratorCallbacksHost,
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
@@ -262,7 +323,9 @@ class LazyIteratorCallbacks:
             stop_iteration_only=stop_iteration_only,
         )
 
-    def _lazy_iterator_callback_arg_exprs(self, effect: LazyIteratorEffect) -> tuple[Expr, ...]:
+    def _lazy_iterator_callback_arg_exprs(
+        self: _LazyIteratorCallbacksHost, effect: LazyIteratorEffect
+    ) -> tuple[Expr, ...]:
         exprs = list(effect.arg_exprs)
         while len(exprs) < len(effect.args):
             exprs.append(Literal(len(exprs)))
@@ -272,7 +335,7 @@ class LazyIteratorCallbacks:
         )
 
     def _lazy_iterator_effect_may_raise_stop_iteration(
-        self,
+        self: _LazyIteratorCallbacksHost,
         effect: LazyIteratorEffect,
         env: TypeEnv | None,
     ) -> bool:
@@ -286,7 +349,7 @@ class LazyIteratorCallbacks:
         return self._lazy_iterator_callback_may_raise_stop_iteration(effect, current)
 
     def _lazy_iterator_callback_may_raise_stop_iteration(
-        self,
+        self: _LazyIteratorCallbacksHost,
         effect: LazyIteratorEffect,
         env: TypeEnv | None,
         *,
@@ -309,7 +372,7 @@ class LazyIteratorCallbacks:
         )
 
     def _new_object_constructor_may_raise_stop_iteration(
-        self, expr: NewObject, env: TypeEnv | None
+        self: _LazyIteratorCallbacksHost, expr: NewObject, env: TypeEnv | None
     ) -> bool:
         class_name = self._resolve_import_alias_name(expr.class_name)
         class_def = self._lookup_class_by_name(class_name)
@@ -359,7 +422,10 @@ class LazyIteratorCallbacks:
         return env is None and not saw_applicable
 
     def _function_call_may_raise_stop_iteration(
-        self, lookup_name: str, expr: Call, env: TypeEnv | None
+        self: _LazyIteratorCallbacksHost,
+        lookup_name: str,
+        expr: Call,
+        env: TypeEnv | None,
     ) -> bool:
         current = env or TypeEnv()
         try:
