@@ -563,3 +563,5 @@ TypeFlow 语义。目标 Ruff/compileall 通过，规范快照由 722 降至 714
 随后完成 TypeFlow line-contract 批次：对剩余诊断、metadata、adapter 参数和 summary 拼接进行职责内分行，保留原错误文案、字段顺序、materialization site 与推断结果。compileall、Ruff 和 TypeFlow `2335 passed / 383 subtests` 通过；全量手写规范快照由 311 降至 `873 modules / 245 findings`，TypeFlow 长行已清零，剩余集中在 tools gate/workspace 长行和 3 个 `typing.Any` 导入。
 
 随后完成此前暂缓的 `tools/` gate/workspace 简单规范批次：将长 Cy 源码 fixture 字面量、异常诊断和审计 CLI 表达式等价分行，保持 gate schema、fixture 值、MIR/LLVM ABI、native IR 与 zero-cost EH 边界。tools compileall、Ruff、diff whitespace 通过；callable-storage/destructor-policy/external-lifecycle 精准门禁 `18 passed / 683 subtests`。规范快照由 `873 modules / 245 findings` 降至 `873 modules / 56 findings`；剩余 53 个结构化 tools 长行与 3 个 `typing.Any` 已登记为低优先级，composition-root/session、大模块/特殊长函数及最终全量门禁仍未完成。
+
+随后验证 feature ownership policy gate：HIR/MIR/codegen ownership manifest 对 composition root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 与未分类模块均报告 0 finding；ownership audit、feature ownership unit `2 passed`、目标 Ruff/compileall 全部通过。该静态门禁不等价于 TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 解耦，PRE-004 仍保留。

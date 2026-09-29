@@ -827,3 +827,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 继续处理此前暂缓的 `tools/` 简单规范库存：将 gate workspace/verify fixture 中的长 Cy 源码字面量等价拆分，收束异常诊断和审计 CLI 的长表达式；不修改 gate schema、fixture 内容、MIR/LLVM ABI、native IR 或 zero-cost EH 语义。
 - 验证：tools compileall、Ruff、git diff whitespace 检查通过；callable-storage/destructor-policy/external-lifecycle 精准门禁 `18 passed / 683 subtests`。
 - 全量手写 coding-standard 快照由 `873 modules / 245 findings` 降至 `873 modules / 56 findings`；剩余 53 个 tools 中无法由自动格式化安全拆分的结构化长行与 3 个 `typing.Any` 导入，记录为后续低优先级规范项。PRE-004 composition-root/session 解耦、PRE-009 大模块拆分、PRE-010 特殊长函数和 PRE-013 最终全量门禁仍未误报为完成。
+
+### 2026-09-29 feature ownership policy gate
+
+- 完成 HIR/MIR/codegen feature ownership manifest 与 import-policy 审计的验证闭环；composition root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 和未分类模块当前均为 0 finding。
+- 验证：ownership audit `passed`；`tests/unit/test_compiler_feature_ownership.py` `2 passed`；目标 Ruff/compileall 通过。
+- 该门禁只证明 ownership/import 规则当前可审计，不等价于 TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 解耦；PRE-004 结构迁移仍保留在待办。
