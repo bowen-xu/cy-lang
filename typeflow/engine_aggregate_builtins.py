@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["AggregateBuiltins"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -32,11 +35,54 @@ from typeflow.types import (
 )
 
 
+class _AggregateBuiltinsHost(Protocol):
+    """aggregate builtin 结果推导所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _static_callable_const_depth: int
+    _stable_lazy_iterator_source_expr: Callable[..., Expr]
+    _check_bool_like: Callable[..., None]
+    _infer_invoke_with_values: Callable[..., AbstractValue]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_bool_like_value_truth: Callable[..., bool | None]
+    _static_iterable_child_facts_after_prefix: Callable[
+        ..., tuple[frozenset[str], frozenset[str]]
+    ]
+    _iter_prefix_const: Callable[..., object]
+    _filter_predicate_is_none: Callable[..., bool]
+    _binop_candidate_types: Callable[..., tuple[TypeKey, ...]]
+    _primitive_is_numeric: Callable[..., bool]
+    _static_unary_const: Callable[..., object]
+    _infer_class_unary_overload: Callable[..., AbstractValue | None]
+    _type_set_assignable_to: Callable[..., bool]
+    _is_static_numeric_const: Callable[..., bool]
+    _is_static_int_const: Callable[..., bool]
+    _const_value_fits_type: Callable[..., bool]
+    _static_min_max_value: Callable[..., AbstractValue]
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _check_higher_order_callable_accepts_all: Callable[..., None]
+    _check_orderable_candidates: Callable[..., None]
+    _static_iterable_len: Callable[..., int | None]
+    _min_max_marker_value: Callable[..., AbstractValue | None]
+    _value_is_none: Callable[..., bool]
+    _type_assignable_to: Callable[..., bool]
+    _literal_pattern_matching_type_set: Callable[..., TypeSet]
+    _infer_static_callable_item: Callable[..., AbstractValue]
+    _lazy_iterator_effect: Callable[..., LazyIteratorEffect]
+    _round_result_type: Callable[..., str]
+    _static_round_const: Callable[..., object]
+    _min_max_call_parts: Callable[
+        ...,
+        tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None, bool],
+    ]
+
+
 class AggregateBuiltins:
     """推导 filter/abs/round/min-max 等 aggregate builtin 结果。"""
 
     def _lazy_iterator_effect(
-        self,
+        self: _AggregateBuiltinsHost,
         kind: str,
         callback: AbstractValue,
         args: list[AbstractValue],
@@ -64,13 +110,15 @@ class AggregateBuiltins:
             ),
         )
 
-    def _stable_lazy_iterator_source_expr(self, expr: Expr) -> Expr:
+    def _stable_lazy_iterator_source_expr(
+        self: _AggregateBuiltinsHost, expr: Expr
+    ) -> Expr:
         if isinstance(expr, (Name, FieldAccess, IndexAccess, Deref)):
             return expr
         return Literal(0)
 
     def _check_filter_predicate(
-        self,
+        self: _AggregateBuiltinsHost,
         predicate: AbstractValue,
         item: AbstractValue,
         env: TypeEnv,
@@ -90,7 +138,7 @@ class AggregateBuiltins:
         self._check_bool_like(result, "filter(...) predicate result")
 
     def _static_filter_iter_const(
-        self,
+        self: _AggregateBuiltinsHost,
         predicate: AbstractValue,
         iterable: AbstractValue,
         env: TypeEnv,
@@ -169,18 +217,24 @@ class AggregateBuiltins:
             tail_child_facts_known=True,
         )
 
-    def _filter_predicate_is_none(self, predicate: AbstractValue) -> bool:
+    def _filter_predicate_is_none(
+        self: _AggregateBuiltinsHost, predicate: AbstractValue
+    ) -> bool:
         return predicate.type_set == TypeSet.of("NoneType") and predicate.const_value is None
 
     def _infer_static_callable_item(
-        self,
+        self: _AggregateBuiltinsHost,
         callback: AbstractValue,
         args: list[AbstractValue],
         env: TypeEnv,
         *,
         call_site: str | None,
     ) -> AbstractValue:
-        self._static_callable_const_depth += 1
+        object.__setattr__(
+            self,
+            "_static_callable_const_depth",
+            self._static_callable_const_depth + 1,
+        )
         try:
             return self._infer_invoke_with_values(
                 callback,
@@ -190,9 +244,15 @@ class AggregateBuiltins:
                 call_site=call_site,
             )
         finally:
-            self._static_callable_const_depth -= 1
+            object.__setattr__(
+                self,
+                "_static_callable_const_depth",
+                self._static_callable_const_depth - 1,
+            )
 
-    def _infer_abs_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_abs_call(
+        self: _AggregateBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError("abs(...) expects 1 argument")
         value = args[0]
@@ -223,7 +283,9 @@ class AggregateBuiltins:
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _infer_round_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_round_call(
+        self: _AggregateBuiltinsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) not in {1, 2}:
             raise TypeFlowError("round(...) expects 1 or 2 arguments")
         value = args[0]
@@ -258,13 +320,15 @@ class AggregateBuiltins:
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _round_result_type(self, value_type: TypeKey, *, has_ndigits: bool) -> str:
+    def _round_result_type(
+        self: _AggregateBuiltinsHost, value_type: TypeKey, *, has_ndigits: bool
+    ) -> str:
         if has_ndigits and value_type in FLOAT_PRIMITIVES:
             return str(value_type)
         return "int64"
 
     def _static_round_const(
-        self,
+        self: _AggregateBuiltinsHost,
         value: AbstractValue,
         ndigits: AbstractValue | None,
         result_type: str,
@@ -273,15 +337,21 @@ class AggregateBuiltins:
             return UNKNOWN_CONST
         if ndigits is not None and ndigits.const_value is UNKNOWN_CONST:
             return UNKNOWN_CONST
-        if not self._is_static_numeric_const(value.const_value):
+        numeric_value = value.const_value
+        if not self._is_static_numeric_const(numeric_value) or not isinstance(
+            numeric_value, (int, float)
+        ):
             return UNKNOWN_CONST
-        if ndigits is not None and not self._is_static_int_const(ndigits.const_value):
-            return UNKNOWN_CONST
+        ndigits_value: int | None = None
+        if ndigits is not None:
+            if not self._is_static_int_const(ndigits.const_value) or not isinstance(
+                ndigits.const_value, int
+            ):
+                return UNKNOWN_CONST
+            ndigits_value = ndigits.const_value
         try:
-            rounded = (
-                round(value.const_value)
-                if ndigits is None
-                else round(value.const_value, ndigits.const_value)
+            rounded = round(numeric_value) if ndigits_value is None else round(
+                numeric_value, ndigits_value
             )
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
@@ -296,7 +366,9 @@ class AggregateBuiltins:
             )
         return UNKNOWN_CONST
 
-    def _infer_min_max_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_min_max_call(
+        self: _AggregateBuiltinsHost, name: str, args: list[AbstractValue]
+    ) -> AbstractValue:
         candidates, key, default, is_single_iterable = self._min_max_call_parts(name, args)
         if not candidates:
             raise TypeFlowError(f"{name}(...) expects at least 1 argument")
@@ -379,7 +451,7 @@ class AggregateBuiltins:
         return self._static_min_max_value(name, tuple(candidates), key=key, env=TypeEnv())
 
     def _min_max_call_parts(
-        self,
+        self: _AggregateBuiltinsHost,
         name: str,
         args: list[AbstractValue],
     ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None, bool]:
