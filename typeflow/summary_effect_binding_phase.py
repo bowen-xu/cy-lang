@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
+    BindingFact,
     TypeEnv,
 )
 from typeflow.functions import FunctionSummary
@@ -16,11 +19,35 @@ __all__: list[str] = [
 ]
 
 
+class _SummaryEffectBindingHost(Protocol):
+    """summary binding/delete effect 物化所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _apply_effect_set: Callable[..., TypeEnv]
+    _materialize_summary_binding: Callable[..., BindingFact]
+    _lookup_value_field_path: Callable[..., AbstractValue | None]
+    _assign_value_field_path: Callable[..., TypeEnv]
+    _deleted_slot_value: Callable[[AbstractValue], AbstractValue]
+    _mark_region_deleted: Callable[[AbstractValue, TypeEnv], TypeEnv]
+    _summary_effect_index_value: Callable[
+        [FunctionSummary, object, list[AbstractValue]], AbstractValue
+    ]
+    _existing_static_index_fact: Callable[
+        [AbstractValue, AbstractValue], AbstractValue | None
+    ]
+    _update_static_index_fact: Callable[..., TypeEnv]
+    _summary_effect_index_is_unknown: Callable[[AbstractValue], bool]
+    _mark_possible_index_values_maybe_deleted: Callable[..., TypeEnv]
+    _indexed_receiver_value_after_assignment: Callable[..., AbstractValue]
+    _mark_possible_index_field_values_maybe_deleted: Callable[..., TypeEnv]
+    _apply_summary_binding_effects: Callable[..., TypeEnv]
+
+
 class SummaryEffectBindingPhase:
     """先物化直接写入，再交由后续阶段处理容器 effect。"""
 
     def _apply_summary_binding_effects(
-        self,
+        self: _SummaryEffectBindingHost,
         summary: FunctionSummary,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
