@@ -4,22 +4,29 @@ from __future__ import annotations
 
 __all__ = ["AnalysisOrchestration"]
 
+from collections.abc import Iterable
 from copy import deepcopy
+from typing import ClassVar, Protocol
 
 from typeflow.cfg import (
     CFGBuilder,
     ControlFlowGraph,
     ExceptionRoute,
 )
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
 from typeflow.engine_model import (
+    BlockResult,
     TypeFlowError,
     TypeFlowResult,
 )
 from typeflow.functions import (
+    FunctionKey,
+    FunctionSummary,
+    ModuleDef,
     ModuleSummary,
     SummaryStatus,
 )
@@ -40,11 +47,87 @@ from typeflow.types import (
 )
 
 
+class _AnalysisOrchestrationHost(Protocol):
+    """公开分析入口与模块初始化所需的最小宿主协作契约。"""
+
+    modules: dict[str, ModuleDef]
+    current_module: str | None
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _seeded_summary_keys: set[FunctionKey]
+    _module_envs: dict[str, TypeEnv]
+    _initializing_module_globals: bool
+    _effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]]
+    diagnostics: list[str]
+
+    def _module_dependencies(self, module: ModuleDef) -> tuple[str, ...]: ...
+
+    def _analyze_cfg(self, cfg: ControlFlowGraph, initial_env: TypeEnv) -> BlockResult: ...
+
+    def _apply_policy(self, result: TypeFlowResult) -> None: ...
+
+    def _apply_lowering_validation(self, result: TypeFlowResult) -> None: ...
+
+    def _stop_iteration_carrier_may_raise_stop_iteration(
+        self, carrier: Expr | Stmt, env: TypeEnv | None = None
+    ) -> bool: ...
+
+    def _condition_may_raise_stop_iteration(
+        self, expr: Expr, env: TypeEnv | None = None
+    ) -> bool: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _type_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool: ...
+
+    def _is_stop_iteration_expr(self, expr: Expr) -> bool: ...
+
+    def _exception_surface_members_from_types(
+        self, types: Iterable[TypeKey]
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _resolve_import_alias_name(self, name: str) -> str: ...
+
+    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
+
+    def _build_cfg(self, statements: list[Stmt]) -> ControlFlowGraph: ...
+
+    def _select_exception_route(
+        self, value: Expr | None, handlers: tuple[ExceptHandler, ...]
+    ) -> ExceptionRoute: ...
+
+    def _static_exception_types(self, value: Expr | None) -> tuple[TypeKey, ...] | None: ...
+
+    def _conservative_exception_route(self, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute: ...
+
+    def _first_matching_exception_handler(self, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]) -> int | None: ...
+
+    def _static_exception_class_types(self, name: str) -> tuple[TypeKey, ...] | None: ...
+
+    def _annotation_mentions_associated_placeholder(
+        self, annotation: str, associated_names: set[str], owner_refs: set[str]
+    ) -> bool: ...
+
+    def _type_mentions_associated_placeholder(
+        self, typ: TypeKey, associated_names: set[str], owner_refs: set[str]
+    ) -> bool: ...
+
+    def analyze_cfg(
+        self, statements: list[Stmt], *, initial_env: TypeEnv | None = None
+    ) -> TypeFlowResult: ...
+
+    def _initialize_module(self, module_name: str, stack: tuple[str, ...] = ()) -> TypeEnv: ...
+
+
 class AnalysisOrchestration:
     """编排公开分析入口、模块环境和异常路由。"""
 
+    current_module: str | None = None
+    diagnostics: ClassVar[list[str]] = []
+    _effect_escape_site_contexts: ClassVar[dict[int, tuple[str, AbstractValue, TypeEnv]]] = {}
+    _initializing_module_globals: bool = False
+
     def _annotation_mentions_associated_placeholder(
-        self,
+        self: _AnalysisOrchestrationHost,
         annotation: str,
         associated_names: set[str],
         owner_refs: set[str],
@@ -62,7 +145,7 @@ class AnalysisOrchestration:
         return self._type_mentions_associated_placeholder(typ, associated_names, owner_refs)
 
     def _type_mentions_associated_placeholder(
-        self,
+        self: _AnalysisOrchestrationHost,
         typ: TypeKey,
         associated_names: set[str],
         owner_refs: set[str],
@@ -82,7 +165,7 @@ class AnalysisOrchestration:
         )
 
     def analyze(
-        self,
+        self: _AnalysisOrchestrationHost,
         statements: list[Stmt],
         *,
         initial_env: TypeEnv | None = None,
@@ -91,7 +174,7 @@ class AnalysisOrchestration:
         return self.analyze_cfg(statements, initial_env=initial_env)
 
     def analyze_module(
-        self,
+        self: _AnalysisOrchestrationHost,
         module_name: str,
         statements: list[Stmt],
         *,
@@ -109,7 +192,7 @@ class AnalysisOrchestration:
         finally:
             self.current_module = previous_module
 
-    def module_summary(self, module_name: str) -> ModuleSummary:
+    def module_summary(self: _AnalysisOrchestrationHost, module_name: str) -> ModuleSummary:
         """提供 TypeFlow 的 module_summary 操作。"""
         module = self.modules.get(module_name)
         if module is None:
@@ -133,7 +216,7 @@ class AnalysisOrchestration:
             function_summaries=summaries,
         )
 
-    def seed_module_summary(self, summary: ModuleSummary) -> None:
+    def seed_module_summary(self: _AnalysisOrchestrationHost, summary: ModuleSummary) -> None:
         """Seed cached module env and solved function summaries into this engine."""
 
         if summary.name not in self.modules:
@@ -145,7 +228,7 @@ class AnalysisOrchestration:
                 self._seeded_summary_keys.add(function_summary.key)
 
     def analyze_cfg(
-        self,
+        self: _AnalysisOrchestrationHost,
         statements: list[Stmt],
         *,
         initial_env: TypeEnv | None = None,
@@ -176,7 +259,7 @@ class AnalysisOrchestration:
         finally:
             self._effect_escape_site_contexts = previous_effect_escape_site_contexts
 
-    def _build_cfg(self, statements: list[Stmt]) -> ControlFlowGraph:
+    def _build_cfg(self: _AnalysisOrchestrationHost, statements: list[Stmt]) -> ControlFlowGraph:
         return CFGBuilder(
             self._stop_iteration_carrier_may_raise_stop_iteration,
             self._condition_may_raise_stop_iteration,
@@ -184,7 +267,7 @@ class AnalysisOrchestration:
         ).build(statements)
 
     def _select_exception_route(
-        self, value: Expr | None, handlers: tuple[ExceptHandler, ...]
+        self: _AnalysisOrchestrationHost, value: Expr | None, handlers: tuple[ExceptHandler, ...]
     ) -> ExceptionRoute:
         raised_types = self._static_exception_types(value)
         if raised_types is None:
@@ -201,7 +284,7 @@ class AnalysisOrchestration:
                 indices.append(match)
         return ExceptionRoute(tuple(indices), may_unhandled=may_unhandled)
 
-    def _conservative_exception_route(self, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute:
+    def _conservative_exception_route(self: _AnalysisOrchestrationHost, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute:
         candidates: list[int] = []
         for index, handler in enumerate(handlers):
             candidates.append(index)
@@ -210,7 +293,7 @@ class AnalysisOrchestration:
         return ExceptionRoute(tuple(candidates), may_unhandled=True)
 
     def _first_matching_exception_handler(
-        self, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]
+        self: _AnalysisOrchestrationHost, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]
     ) -> int | None:
         for index, handler in enumerate(handlers):
             if handler.type_name is None:
@@ -220,7 +303,7 @@ class AnalysisOrchestration:
                     return index
         return None
 
-    def _static_exception_types(self, value: Expr | None) -> tuple[TypeKey, ...] | None:
+    def _static_exception_types(self: _AnalysisOrchestrationHost, value: Expr | None) -> tuple[TypeKey, ...] | None:
         if value is None:
             return None
         if self._is_stop_iteration_expr(value):
@@ -237,13 +320,13 @@ class AnalysisOrchestration:
             )
         return None
 
-    def _static_exception_class_types(self, name: str) -> tuple[TypeKey, ...] | None:
+    def _static_exception_class_types(self: _AnalysisOrchestrationHost, name: str) -> tuple[TypeKey, ...] | None:
         resolved_name = self._resolve_import_alias_name(name)
         if self._lookup_class_by_name(resolved_name) is None:
             return None
         return tuple(self._annotation_members(resolved_name))
 
-    def _initialize_module(self, module_name: str, stack: tuple[str, ...] = ()) -> TypeEnv:
+    def _initialize_module(self: _AnalysisOrchestrationHost, module_name: str, stack: tuple[str, ...] = ()) -> TypeEnv:
         cached = self._module_envs.get(module_name)
         if cached is not None:
             return cached
