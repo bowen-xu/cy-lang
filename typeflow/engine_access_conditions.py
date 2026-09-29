@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["AccessConditions"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -23,13 +25,52 @@ from typeflow.model import (
     Name,
     TypeIs,
 )
+from typeflow.types import TypeKey
+
+
+class _AccessConditionsHost(Protocol):
+    """access condition refinement 所需的最小宿主协作契约。"""
+
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _isinstance_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _type_is_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _hasattr_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _callable_refined_type_sets: Callable[[AbstractValue], tuple[TypeSet, TypeSet]]
+    _deref_value: Callable[..., AbstractValue]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _expand_target_type_set: Callable[[TypeSet], TypeSet]
+    _refine_binding: Callable[..., TypeEnv]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _index_refinement_receiver: Callable[..., tuple[Expr | None, AbstractValue | None]]
+    _static_list_index_value: Callable[..., AbstractValue | None]
+    _update_static_index_fact: Callable[..., TypeEnv]
+    _assign_ref_lvalue_target: Callable[..., TypeEnv]
+    _has_derefable_ref_type: Callable[[AbstractValue], bool]
+    _refine_field_access_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_deref_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_type_is_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_type_is_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_type_is_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_index_access_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_static_index_access_env: Callable[..., TypeEnv]
+    _refine_deref_access_env: Callable[..., TypeEnv]
+    _refine_field_access_env: Callable[..., TypeEnv]
+    _refine_hasattr_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_hasattr_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_hasattr_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_hasattr_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_hasattr_call_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_callable_call_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
 
 
 class AccessConditions:
     """根据 field/index/deref/hasattr access 做条件 refinement。"""
 
     def _refine_field_access_isinstance_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: FieldAccess,
         target: TypeSet,
         env: TypeEnv,
@@ -46,7 +87,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_deref_isinstance_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: Deref,
         target: TypeSet,
         env: TypeEnv,
@@ -63,7 +104,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_isinstance_condition(
-        self, expr: IsInstance, env: TypeEnv
+        self: _AccessConditionsHost, expr: IsInstance, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
         target = self._expand_target_type_set(target)
@@ -86,7 +127,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_type_is_condition(
-        self, expr: TypeIs, env: TypeEnv
+        self: _AccessConditionsHost, expr: TypeIs, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
         if isinstance(expr.expr, Deref):
@@ -129,7 +170,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_type_is_index_access_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: IndexAccess,
         target: TypeSet,
         env: TypeEnv,
@@ -162,7 +203,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_type_is_field_access_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: FieldAccess,
         target: TypeSet,
         env: TypeEnv,
@@ -180,7 +221,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _index_refinement_receiver(
-        self, receiver_expr: Expr, env: TypeEnv
+        self: _AccessConditionsHost, receiver_expr: Expr, env: TypeEnv
     ) -> tuple[Expr | None, AbstractValue | None]:
         if isinstance(receiver_expr, Name):
             binding = env.lookup(receiver_expr.name)
@@ -204,7 +245,7 @@ class AccessConditions:
         return None, None
 
     def _refine_static_index_access_env(
-        self,
+        self: _AccessConditionsHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         index: AbstractValue,
@@ -225,7 +266,7 @@ class AccessConditions:
         return self._update_static_index_fact(receiver_expr, receiver, index, refined_value, env)
 
     def _refine_deref_access_env(
-        self,
+        self: _AccessConditionsHost,
         expr: Deref,
         ref_value: AbstractValue,
         current: AbstractValue,
@@ -274,7 +315,7 @@ class AccessConditions:
         return env
 
     def _refine_field_access_env(
-        self,
+        self: _AccessConditionsHost,
         expr: FieldAccess,
         receiver: AbstractValue,
         current: AbstractValue,
@@ -294,7 +335,7 @@ class AccessConditions:
         return env.with_value_field(receiver, expr.field_name, refined_value)
 
     def _refine_hasattr_condition(
-        self, subject: Expr, attr_name: str, env: TypeEnv
+        self: _AccessConditionsHost, subject: Expr, attr_name: str, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if isinstance(subject, Deref):
             return self._refine_hasattr_deref_condition(subject, attr_name, env)
@@ -313,7 +354,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_hasattr_deref_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: Deref,
         attr_name: str,
         env: TypeEnv,
@@ -330,7 +371,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_hasattr_index_access_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: IndexAccess,
         attr_name: str,
         env: TypeEnv,
@@ -362,7 +403,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_hasattr_field_access_condition(
-        self,
+        self: _AccessConditionsHost,
         expr: FieldAccess,
         attr_name: str,
         env: TypeEnv,
@@ -379,7 +420,7 @@ class AccessConditions:
         return true_env, false_env
 
     def _refine_hasattr_call_condition(
-        self, expr: Call, env: TypeEnv
+        self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
             return None
@@ -391,7 +432,7 @@ class AccessConditions:
         return self._refine_hasattr_condition(subject, attr_name, env)
 
     def _refine_callable_call_condition(
-        self, expr: Call, env: TypeEnv
+        self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
             return None
