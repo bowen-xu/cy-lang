@@ -51,14 +51,17 @@ class TypeObjectInvoke:
         call_site: str | None = None,
     ) -> AbstractValue:
         result = AbstractValue.bottom()
-        for typ in self._callable_signature_members(callable_value):
+        # Protocol boundary intentionally invokes the engine's private resolver.
+        for typ in self._callable_signature_members(  # pyright: ignore[reportPrivateUsage]
+            callable_value
+        ):
             if typ.kind != TypeKind.TYPE_OBJECT:
                 continue
             narrowed = callable_value.with_type_set(
                 TypeSet.of(typ), origin=f"invoke type object {typ}"
             )
             result = result.join(
-                self._infer_type_object_call_named(
+                self._infer_type_object_call_named(  # pyright: ignore[reportPrivateUsage]
                     str(typ),
                     narrowed,
                     args,
