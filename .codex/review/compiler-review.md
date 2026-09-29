@@ -644,3 +644,9 @@ Protocol，明确 builtin call、iterator next/iter、lazy batch、summary effec
 保持 StopIteration 风险、iterator cleanup 和 effect application 语义。目标 BasedPyright `0 errors / 83 warnings`、
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
 通过；九批后 TypeFlow 静态快照为 `4163 errors / 13673 warnings`。
+2026-09-30 完成 PRE-002 summary solver host contract：`engine_summary_solver.py` 通过组合已有 analysis、
+initialization、summary join/write 与 external-summary contract，显式声明 convergence 状态和协作者边界；保持
+summary 迭代、effect merge、return metadata 和 parameter placeholder 语义。目标 BasedPyright `0 errors /
+82 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed /
+383 subtests` 通过；TypeFlow 全目录静态快照降至 `4092 errors / 13471 warnings`。其余 TypeFlow/tools 类型债务、
+三大 composition-root 完整 session/collaborator 迁移和 PRE-013 最终门禁继续登记为未完成。

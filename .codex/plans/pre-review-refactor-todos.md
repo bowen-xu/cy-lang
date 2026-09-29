@@ -1510,3 +1510,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 统一本轮 TypeFlow Protocol/adapter/fixture 文件的长签名与长错误文案格式，补齐新增 host Protocol 的公共契约 docstring，并将私有协作者的 pyright 忽略收敛到带中文原因的局部边界。
 - 验证：全仓 Python coding-standard strict `876 modules / 0 findings`；目标 Ruff、BasedPyright `0 errors / 0 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；TypeFlow 静态快照为 `4926 errors / 14692 warnings / 0 notes`。
 - 该批次仅收口规范门禁，不宣称 TypeFlow engine/context 的全部静态类型债务、三大 composition-root 完整 session/collaborator 迁移或 PRE-013 ABI/LLJIT/native 长测已完成。
+
+### 2026-09-30 PRE-002 summary solver host contract
+
+- 为 `typeflow/engine_summary_solver.py` 建立 summary convergence 的显式宿主 Protocol，并公开复用 analysis、
+  initialization、summary join/write 与 external-summary 的既有 contract；不改变迭代上限、effect join、
+  return metadata、parameter placeholder 或递归 summary 状态语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 82 warnings`；全仓 coding-standard strict
+  `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
+- TypeFlow 全目录静态快照由 `4163 errors / 13673 warnings` 降至 `4092 errors / 13471 warnings`；其余
+  engine/context、`tools/`、三大 composition-root 完整迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

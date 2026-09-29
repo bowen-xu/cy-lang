@@ -900,3 +900,9 @@ Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow
 保留 iterator next/iter、lazy batch、summary effect、cleanup 和 StopIteration 判定边界。目标 BasedPyright
 `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed /
 383 subtests` 通过；全目录静态快照为 `4163 errors / 13673 warnings`，其余类型/架构/最终 gate 仍待处理。
+2026-09-30 完成 PRE-002 summary solver host contract：summary convergence 模块改用显式宿主 Protocol，
+公开复用 analysis/initialization/join/write/external-summary contract，保留迭代、effect、return metadata、
+placeholder 与递归状态语义。目标 BasedPyright `0 errors / 82 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为
+`4092 errors / 13471 warnings`。其余 TypeFlow/tools 类型、composition-root 和 PRE-013 ABI/LLJIT/native
+最终门禁仍未完成。
