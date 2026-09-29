@@ -1283,3 +1283,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_string_methods.py` 建立 string method/static-result 的最小宿主 Protocol，明确 index/bool validation、container site、iterable element/static facts 与 assignability 协作边界；同时对 replace/expandtabs/trim/splitlines 的静态常量做显式类型窄化，保持字符串方法结果和错误语义。
 - 验证：目标 BasedPyright `0 errors / 54 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5350 errors / 15214 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 value coercion host contract
+
+- 为 `engine_value_coercion.py` 建立 value/type-object/callable coercion 的最小宿主 Protocol，明确 annotation/type assignability、class identity/MRO、lambda registry、callable candidate、numeric literal 和 ownership coercion 协作边界；不改变 ref/type-object/callable/numeric/container coercion 语义。
+- 验证：目标 BasedPyright `0 errors / 37 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5324 errors / 15165 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
