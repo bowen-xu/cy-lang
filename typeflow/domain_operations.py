@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, TypeGuard
+from typing import TYPE_CHECKING, TypeGuard, cast
 
 from typeflow.type_bounds import join_top_bounds
 from typeflow.types import TypeKey, type_members_from_storage_type
@@ -20,7 +20,7 @@ from typeflow.value_operations import (
 )
 
 if TYPE_CHECKING:
-    from typeflow.domain import AbstractValue
+    from typeflow.abstract_value import AbstractValue
 
 __all__ = [
     "join_allocation_generations",
@@ -65,8 +65,10 @@ def join_possible_field_facts(
         left_value = left.get(key)
         right_value = right.get(key)
         if left_value is None:
+            assert right_value is not None
             field_facts[key] = right_value
         elif right_value is None:
+            assert left_value is not None
             field_facts[key] = left_value
         else:
             field_facts[key] = left_value.join(right_value, max_members=max_members)
@@ -85,8 +87,10 @@ def join_possible_index_write_facts(
         left_value = left.get(key)
         right_value = right.get(key)
         if left_value is None:
+            assert right_value is not None
             facts[key] = right_value
         elif right_value is None:
+            assert left_value is not None
             facts[key] = left_value
         else:
             facts[key] = left_value.join(right_value, max_members=max_members)
@@ -105,8 +109,10 @@ def join_possible_field_index_write_facts(
         left_value = left.get(key)
         right_value = right.get(key)
         if left_value is None:
+            assert right_value is not None
             facts[key] = right_value
         elif right_value is None:
+            assert left_value is not None
             facts[key] = left_value
         else:
             facts[key] = left_value.join(right_value, max_members=max_members)
@@ -125,8 +131,10 @@ def join_possible_index_field_write_facts(
         left_value = left.get(key)
         right_value = right.get(key)
         if left_value is None:
+            assert right_value is not None
             facts[key] = right_value
         elif right_value is None:
+            assert left_value is not None
             facts[key] = left_value
         else:
             facts[key] = left_value.join(right_value, max_members=max_members)
@@ -145,8 +153,10 @@ def join_possible_field_index_field_write_facts(
         left_value = left.get(key)
         right_value = right.get(key)
         if left_value is None:
+            assert right_value is not None
             facts[key] = right_value
         elif right_value is None:
+            assert left_value is not None
             facts[key] = left_value
         else:
             facts[key] = left_value.join(right_value, max_members=max_members)
@@ -186,12 +196,13 @@ def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVal
     const_value = value.const_value
     if not isinstance(const_value, tuple):
         return
+    const_value = cast(tuple[object, ...], const_value)
     if (
         len(const_value) in {2, 4}
         and const_value[0] == "list_prefix"
         and isinstance(const_value[1], tuple)
     ):
-        for index, child in enumerate(const_value[1]):
+        for index, child in enumerate(cast(tuple[object, ...], const_value[1])):
             if _is_abstract_value(child):
                 yield f"[{index}]", child
         return
@@ -200,7 +211,7 @@ def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVal
         and const_value[0] == "tuple_static"
         and isinstance(const_value[2], tuple)
     ):
-        for index, child in enumerate(const_value[2]):
+        for index, child in enumerate(cast(tuple[object, ...], const_value[2])):
             if _is_abstract_value(child):
                 yield f"[{index}]", child
         return
@@ -212,7 +223,7 @@ def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVal
         _, view_name, entries = const_value
         if view_name == "keys":
             return
-        for key, child in _static_dict_child_values(entries):
+        for key, child in _static_dict_child_values(cast(tuple[object, ...], entries)):
             suffix = "[1]" if view_name == "items" else ""
             yield f"[{key!r}]{suffix}", child
         return
@@ -221,7 +232,7 @@ def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVal
         and const_value[0] == "iter_static"
         and isinstance(const_value[1], tuple)
     ):
-        for index, child in enumerate(const_value[1]):
+        for index, child in enumerate(cast(tuple[object, ...], const_value[1])):
             if _is_abstract_value(child):
                 yield f"[{index}]", child
         return
@@ -229,21 +240,17 @@ def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVal
         if _is_abstract_value(item):
             yield f"[{index}]", item
             continue
-        if (
-            isinstance(item, tuple)
-            and len(item) == 2
-            and _is_abstract_value(item[1])
-        ):
-            yield f"[{item[0]!r}]", item[1]
+        if isinstance(item, tuple):
+            item_tuple = cast(tuple[object, ...], item)
+            if len(item_tuple) == 2 and _is_abstract_value(item_tuple[1]):
+                yield f"[{item_tuple[0]!r}]", item_tuple[1]
 
 
 def _static_dict_child_values(
     entries: tuple[object, ...],
 ) -> Iterable[tuple[object, AbstractValue]]:
     for item in entries:
-        if (
-            isinstance(item, tuple)
-            and len(item) == 2
-            and _is_abstract_value(item[1])
-        ):
-            yield item[0], item[1]
+        if isinstance(item, tuple):
+            item_tuple = cast(tuple[object, ...], item)
+            if len(item_tuple) == 2 and _is_abstract_value(item_tuple[1]):
+                yield item_tuple[0], item_tuple[1]
