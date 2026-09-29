@@ -109,15 +109,15 @@ def run(state: object) -> object:
             )
         )
     )
-    state.container_dtor_source = state.method_source(
-        state.codegen_container_cleanup_source, "_container_dtor_for_type"
-    )
+    # Container key construction lives in the extracted module-level emitter.
+    # Keep this source probe aligned with the real owner instead of the thin mixin.
+    state.container_dtor_source = state.codegen_container_cleanup_source
     state.tuple_owned_dtor_source = state.method_source(
         state.codegen_container_cleanup_source, "_tuple_owned_dtor_for_type"
     )
     recursive_container_abi_key = (
         "if callable_storage_abi is not None:\n"
-        "            abi_parts: list[str] = [callable_storage_abi.describe()]"
+        "        abi_parts: list[str] = [callable_storage_abi.describe()]"
     )
     recursive_tuple_abi_key = (
         "if callable_storage_abi is not None:\n"
@@ -128,7 +128,7 @@ def run(state: object) -> object:
         and recursive_tuple_abi_key in state.tuple_owned_dtor_source
         and (
             state.container_dtor_source.find(recursive_container_abi_key)
-            < state.container_dtor_source.find("else:\n            abi_parts = []")
+            < state.container_dtor_source.find("else:\n        abi_parts = []")
         )
         and (
             state.tuple_owned_dtor_source.find(recursive_tuple_abi_key)

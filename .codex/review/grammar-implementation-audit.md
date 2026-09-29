@@ -689,6 +689,12 @@ roots、return-field materialization 与 convergence 语义。compileall、Ruff�
 TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013
 最终全量门禁仍未完成。
 
+随后收口 PRE-013 callable-storage source probe：container destructor wrapper 已抽为 module-level emitter，旧探针仍
+读取薄 mixin 方法体，因而误报 recursive ABI key 缺失；现改为读取真实 key owner，仅修正门禁证据定位，不修改生产
+codegen、cleanup、recursive storage ABI 或 native IR。compileall、Ruff、精准单测 `4 passed / 91 deselected /
+2 subtests`；callable-storage summary `passed=True`、失败检查 0、错误 0。PRE-004 session/collaborator 与其余
+PRE-013 全量门禁仍未完成。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

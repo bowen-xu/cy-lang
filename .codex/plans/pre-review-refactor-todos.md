@@ -1004,3 +1004,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将参数字段路径下 index 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_field_index_writes`，保留 `EffectContext.param_indices`、field path、return-field roots 与 current/next convergence 语义。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-013 callable-storage source-probe 收口
+
+- 修正 container destructor wrapper 拆为 module-level emitter 后，callable-storage gate 仍从薄 mixin 方法读取 ABI key 的过期探针；门禁现读取真实 key owner，不修改生产 codegen 或 ABI。
+- 验证：compileall、Ruff；callable-storage 精准单测 `4 passed / 91 deselected / 2 subtests`；summary `passed=True`、失败检查 0、错误 0。

@@ -485,6 +485,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-010 TypeFlow summary parameter-field effects | 将参数 field 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts | 保持 parameter field ownership roots、return-field materialization 和 convergence 语义 | compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests` | summary effect extraction、PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow summary parameter-index effects | 将参数 index 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_index_writes`，复用 `EffectContext.param_indices` | 保持 index metadata、ownership roots、return-field materialization 和 convergence 语义 | compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests` | summary effect extraction、PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow summary parameter-field-index effects | 将参数字段路径下 index 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_field_index_writes` | 保持 `EffectContext.param_indices`、field path、return-field roots 与 current/next convergence 语义 | compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests` | summary effect extraction、PRE-004/013 仍待处理 |
+| 2026-09-29 | PRE-013 callable-storage source probe | container destructor wrapper 拆为 module-level emitter 后，更新 gate 读取真实 ABI key owner | 仅修正源码证据定位，不改生产 codegen、recursive storage ABI、cleanup 或 native IR | compileall、Ruff；精准单测 `4 passed / 91 deselected / 2 subtests`；summary 全绿 | PRE-004 session/collaborator 与其余 PRE-013 全量门禁仍待处理 |
 
 ## 8. 例子程序规划与索引
 
