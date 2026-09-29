@@ -639,3 +639,8 @@ Protocol，明确 call/method/invoke/constructor、条件、operator、index 与
 保持递归顺序、StopIteration prefix effect 和 zero-cost EH 语义。目标 BasedPyright `0 errors / 113 warnings`、
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
 通过；八批后 TypeFlow 静态快照为 `4236 errors / 13806 warnings`。
+2026-09-30 完成 PRE-002 StopIteration calls host contract：为 `engine_stop_iteration_calls.py` 建立最小宿主
+Protocol，明确 builtin call、iterator next/iter、lazy batch、summary effect 与 callable dispatch 协作边界；
+保持 StopIteration 风险、iterator cleanup 和 effect application 语义。目标 BasedPyright `0 errors / 83 warnings`、
+Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
+通过；九批后 TypeFlow 静态快照为 `4163 errors / 13673 warnings`。

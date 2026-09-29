@@ -896,3 +896,7 @@ Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow
 目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow
 `2129 passed / 383 subtests` 通过；全目录静态快照为 `4236 errors / 13806 warnings`，其余类型/架构/最终 gate
 仍待处理。
+2026-09-30 完成 PRE-002 StopIteration calls host contract：builtin/iterator call 风险模块改用显式宿主协议，
+保留 iterator next/iter、lazy batch、summary effect、cleanup 和 StopIteration 判定边界。目标 BasedPyright
+`0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed /
+383 subtests` 通过；全目录静态快照为 `4163 errors / 13673 warnings`，其余类型/架构/最终 gate 仍待处理。
