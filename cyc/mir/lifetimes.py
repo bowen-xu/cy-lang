@@ -402,27 +402,75 @@ class LifetimeLoweringMixin:
         previous_block = self._current_block
         self._current_block = cleanup_block
         if original_unwind_label is None:
-            cleanup_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.ARRAY_CTOR_CLEANUP,
-                    lhs=MirOperand(kind="var", value=array_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "array_type": array_type,
-                            "callable_storage_abi": callable_storage_abi,
-                            "elem_class_name": elem_class_name,
-                            "constructed_count": constructed_count,
-                            "owns_storage": owns_storage,
-                        },
-                    ),
-                )
+            self._append_array_ctor_cleanup(
+                array_var,
+                array_type,
+                elem_class_name,
+                callable_storage_abi,
+                constructed_count,
+                owns_storage,
             )
             cleanup_block.terminator = MirResumeTerminator(
                 landing_pad=landing_pad.result
             )
             self._current_block = previous_block
             return cleanup_block
+
+        self._append_array_ctor_cleanup_rethrow(
+            cleanup_block,
+            landing_pad,
+            original_unwind_label,
+            array_var,
+            array_type,
+            elem_class_name,
+            callable_storage_abi,
+            constructed_count,
+            owns_storage,
+        )
+        self._current_block = previous_block
+        return cleanup_block
+
+    def _append_array_ctor_cleanup(
+        self,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        callable_storage_abi: CallableStorageAbi | None,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> None:
+        """向当前 cleanup block 写入 array constructor cleanup opcode。"""
+
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ARRAY_CTOR_CLEANUP,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "array_type": array_type,
+                        "callable_storage_abi": callable_storage_abi,
+                        "elem_class_name": elem_class_name,
+                        "constructed_count": constructed_count,
+                        "owns_storage": owns_storage,
+                    },
+                ),
+            )
+        )
+
+    def _append_array_ctor_cleanup_rethrow(
+        self,
+        cleanup_block: MirBasicBlock,
+        landing_pad: MirLandingPad,
+        original_unwind_label: str,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        callable_storage_abi: CallableStorageAbi | None,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> None:
+        """提取外层异常 payload 并沿原 unwind edge 重新抛出。"""
 
         caught_exception = MirVar(
             name=f"%{cleanup_block.label}_exception", type=HirUrefType()
@@ -467,21 +515,15 @@ class LifetimeLoweringMixin:
                     field=MirCaughtExceptionField.PAYLOAD,
                     dest=payload,
                 ),
-                MirInstr(
-                    opcode=Opcode.ARRAY_CTOR_CLEANUP,
-                    lhs=MirOperand(kind="var", value=array_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "array_type": array_type,
-                            "callable_storage_abi": callable_storage_abi,
-                            "elem_class_name": elem_class_name,
-                            "constructed_count": constructed_count,
-                            "owns_storage": owns_storage,
-                        },
-                    ),
-                ),
             ]
+        )
+        self._append_array_ctor_cleanup(
+            array_var,
+            array_type,
+            elem_class_name,
+            callable_storage_abi,
+            constructed_count,
+            owns_storage,
         )
         message = self._current_func.new_var(f"{cleanup_block.label}_message")
         message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
@@ -506,8 +548,6 @@ class LifetimeLoweringMixin:
             exception_object=thrown_object.object,
             unwind_label=original_unwind_label,
         )
-        self._current_block = previous_block
-        return cleanup_block
 
     def _lower_placement_new_object_expr(
         self, expr: HirNewExpr

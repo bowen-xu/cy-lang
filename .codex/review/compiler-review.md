@@ -490,6 +490,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-009 dict-view model | 将 dict view 类型/来源/storage/元素类型计算抽到无状态 `dict_view_model.py`，MIR mixin 仅保留 host 编排与兼容 wrapper | 保持 view metadata、诊断、tuple element type、ownership 与 MIR opcode 语义 | compileall、Ruff、model BasedPyright 0/0；dict/container `62 passed / 71 deselected` | `dict_views.py` 的 index-loop lowering 仍待按职责继续复核；PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 match variant subset case | 将 variant subset 绑定中单 case 的解包、重包、写回和 merge 跳转抽为 `_emit_variant_subset_binding_case` | 保持 tag dispatch、trap block、member index、variant storage metadata 与 MIR ownership 顺序 | compileall、Ruff；match/variant `45 passed / 816 deselected / 22 subtests` | `match_control_flow.py` 其余 orchestration 与 PRE-004/013 仍待处理 |
 | 2026-09-29 | PRE-010 match case body orchestration | 将 case body 的 scope/narrowing/pattern binding/lowering/restore 抽为 `_lower_match_case_body`，根入口保留 dispatch/guard/merge | 保持 binding 恢复、narrowing stack、异常安全 finally 和 case body 顺序 | compileall、Ruff；match/variant `45 passed / 816 deselected / 22 subtests` | match dispatch 其余职责与 PRE-004/013 仍待处理 |
+| 2026-09-29 | PRE-010 array constructor cleanup orchestration | 将 array ctor cleanup payload 构造与 outer-unwind rethrow 抽为两个 helper，根函数保留 landing block 生命周期与路径选择 | 保持 `cleanup → resume`、`BeginCatch → fields → cleanup → rethrow` 顺序、payload ownership 与 constructed prefix | compileall、Ruff；array cleanup `4 passed`；1 个既有 catch-body callable ABI baseline failure 未归因 | PRE-010 其余生命周期函数与 PRE-004/013 仍待处理 |
 
 ## 8. 例子程序规划与索引
 

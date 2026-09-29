@@ -1032,3 +1032,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `_lower_match` 中 case body 的 scope、narrowing、pattern binding、body lowering 与状态恢复抽为 `_lower_match_case_body`；主入口继续拥有 dispatch、guard、unmatched 和 merge 控制流。
 - 验证：compileall、Ruff；match/variant 精准回归 `45 passed / 816 deselected / 22 subtests`。
+
+### 2026-09-29 PRE-010 array constructor cleanup orchestration batch
+
+- 将 `_build_zero_cost_array_ctor_cleanup_landing` 的 `ARRAY_CTOR_CLEANUP` payload 构造与 outer-unwind rethrow 细节抽为 `_append_array_ctor_cleanup`、`_append_array_ctor_cleanup_rethrow`；主函数降至 63 行。
+- 保持无外层 unwind 的 `cleanup → resume` 与有外层 unwind 的 `BeginCatch → fields → cleanup → rethrow` 顺序、payload ownership 和 constructed prefix 语义。
+- 验证：compileall、Ruff；array constructor cleanup 精准回归 `4 passed`；另一个 catch-body callable 测试仍为既有 `unsupported_body_or_dynamic_abi_boundary` 基线失败，未归因于本批次。

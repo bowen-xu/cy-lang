@@ -717,6 +717,13 @@ binding、body lowering 与状态恢复抽为 `_lower_match_case_body`；根入�
 merge 控制流。compileall、Ruff、match/variant 精准回归 `45 passed / 816 deselected / 22 subtests`；保持
 binding 恢复、narrowing stack、异常安全 finally 和 case body 顺序。
 
+随后完成 PRE-010 array constructor cleanup orchestration 批次：将 `_build_zero_cost_array_ctor_cleanup_landing` 的
+`ARRAY_CTOR_CLEANUP` payload 构造与 outer-unwind rethrow 细节抽为 `_append_array_ctor_cleanup`、
+`_append_array_ctor_cleanup_rethrow`，根函数降至 63 行。保持无外层 unwind 的 `cleanup → resume` 与有外层 unwind
+的 `BeginCatch → fields → cleanup → rethrow` 顺序、payload ownership 和 constructed prefix 语义；compileall、
+Ruff、array constructor cleanup 精准回归 `4 passed`。另一个 catch-body callable 测试仍为既有
+`unsupported_body_or_dynamic_abi_boundary` 基线失败，未归因于本批次。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
