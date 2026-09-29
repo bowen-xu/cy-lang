@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["StopIterationPrefix"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -48,11 +51,60 @@ from typeflow.model import (
 )
 
 
+class _StopIterationPrefixHost(Protocol):
+    """StopIteration prefix effect 编排所需的表达式、调用和赋值协作契约。"""
+
+    max_variant_members: int
+    _expr_may_raise_stop_iteration: Callable[..., bool]
+    _condition_may_raise_stop_iteration: Callable[..., bool]
+    _infer_expr_for_statement: Callable[[Expr, TypeEnv], tuple[AbstractValue, TypeEnv]]
+    _infer_call_arg_for_statement: Callable[
+        [Expr, TypeEnv], tuple[list[AbstractValue], list[Expr], TypeEnv]
+    ]
+    _infer_call_kwarg_for_statement: Callable[
+        ..., tuple[str, AbstractValue, Expr, TypeEnv]
+    ]
+    _infer_kwarg_unpack_for_statement: Callable[
+        ..., tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]
+    ]
+    _apply_call_effects_named: Callable[..., TypeEnv]
+    _apply_method_call_effects_named: Callable[..., TypeEnv]
+    _apply_invoke_effects: Callable[..., TypeEnv]
+    _apply_constructor_effects: Callable[..., TypeEnv]
+    _apply_dunder_backed_builtin_call_effects: Callable[..., TypeEnv]
+    _apply_sequence_getitem_effects: Callable[..., TypeEnv]
+    _apply_sequence_setitem_stop_iteration_prefix_effects: Callable[..., TypeEnv]
+    _apply_binop_effects: Callable[..., TypeEnv]
+    _apply_unaryop_effects: Callable[..., TypeEnv]
+    _method_call_surface_receiver: Callable[..., AbstractValue]
+    _infer_new_object_with_values: Callable[..., AbstractValue]
+    _infer_placement_target_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]
+    ]
+    _refine_condition_after_statement: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _read_cref_value: Callable[..., AbstractValue]
+    _read_ref_like_value: Callable[..., AbstractValue]
+
+    _apply_stop_iteration_prefix_effects_inner: Callable[..., TypeEnv]
+    _apply_call_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_method_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_invoke_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_new_object_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_placement_new_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_conditional_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_boolop_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_binop_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_unary_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_index_stop_iteration_prefix: Callable[..., TypeEnv | None]
+    _apply_subexpression_stop_iteration_prefix: Callable[..., TypeEnv]
+    _apply_condition_stop_iteration_prefix_effects: Callable[..., TypeEnv]
+
+
 class StopIterationPrefix:
     """编排 StopIteration prefix effects 的内部递归流程。"""
 
     def _apply_stop_iteration_prefix_effects_inner(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv:
         handled = self._apply_call_stop_iteration_prefix(expr, env)
         if handled is not None:
@@ -87,7 +139,7 @@ class StopIterationPrefix:
         return self._apply_subexpression_stop_iteration_prefix(expr, env)
 
     def _apply_call_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 call 分支。"""
         if isinstance(expr, Call):
@@ -139,7 +191,7 @@ class StopIterationPrefix:
             )
 
     def _apply_method_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 method 分支。"""
         if isinstance(expr, MethodCall):
@@ -199,7 +251,7 @@ class StopIterationPrefix:
             )
 
     def _apply_invoke_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 invoke 分支。"""
         if isinstance(expr, Invoke):
@@ -258,7 +310,7 @@ class StopIterationPrefix:
             )
 
     def _apply_new_object_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 new_object 分支。"""
         if isinstance(expr, NewObject):
@@ -313,7 +365,7 @@ class StopIterationPrefix:
             )
 
     def _apply_placement_new_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 placement_new 分支。"""
         if isinstance(expr, PlacementNew):
@@ -385,7 +437,7 @@ class StopIterationPrefix:
             return current
 
     def _apply_conditional_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 conditional 分支。"""
         if isinstance(expr, ConditionalExpr):
@@ -421,7 +473,7 @@ class StopIterationPrefix:
             return result if result.reachable else env
 
     def _apply_boolop_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 boolop 分支。"""
         if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
@@ -447,7 +499,7 @@ class StopIterationPrefix:
             return env
 
     def _apply_binop_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 binop 分支。"""
         if isinstance(expr, BinOp):
@@ -478,7 +530,7 @@ class StopIterationPrefix:
             )
 
     def _apply_unary_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 unary 分支。"""
         if isinstance(expr, UnaryOp):
@@ -499,7 +551,7 @@ class StopIterationPrefix:
             )
 
     def _apply_index_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv | None:
         """处理 StopIteration prefix 的 index 分支。"""
         if isinstance(expr, IndexAccess):
@@ -524,7 +576,7 @@ class StopIterationPrefix:
             )
 
     def _apply_subexpression_stop_iteration_prefix(
-        self, expr: Expr, env: TypeEnv
+        self: _StopIterationPrefixHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv:
         """按表达式结构递归推进 StopIteration prefix 环境。"""
         subexprs: tuple[Expr, ...] = ()
