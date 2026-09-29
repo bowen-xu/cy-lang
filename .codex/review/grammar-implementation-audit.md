@@ -948,6 +948,11 @@ mutation 语义。目标 BasedPyright `0 errors / 81 warnings`、Ruff/compileall
 语义。目标 BasedPyright `0 errors / 60 warnings`、Ruff/compileall、coding-standard strict `876 modules /
 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3550 errors / 12789 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
+2026-09-30 完成 PRE-002 builtin call effects host contract：builtin call effect 模块改用显式宿主协作协议，
+覆盖 iterable consumption、StopIteration prefix、summary 与 unknown external call 边界；保持 ownership 和
+zero-cost EH 语义。目标 BasedPyright `0 errors / 59 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3487 errors / 12698 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
 2026-09-30 完成 PRE-002 primitive methods host contract：primitive/operator、dict type-object、container 与
 iterator constructor 模块改用显式宿主契约，保留 numeric 检查、静态 entries、range/len 和 lazy-effect 边界。
 目标 BasedPyright `0 errors / 76 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
