@@ -143,14 +143,20 @@ def dynamic_dict_remove_key_marker(
 def is_dynamic_dict_key_marker(value: object) -> TypeGuard[_DynamicDictKeyMarker]:
     """判断对象是否为合法的动态字典键 marker。"""
 
-    return (
-        isinstance(value, tuple)
-        and len(value) in {2, 3}
-        and value[0] in {DICT_DYNAMIC_KEY_MARKER, DICT_DYNAMIC_REMOVE_KEY_MARKER}
-        and isinstance(value[1], tuple)
-        and all(isinstance(member, TypeKey) for member in value[1])
-        and (len(value) == 2 or is_static_dict_key(value[2]))
-    )
+    if not isinstance(value, tuple):
+        return False
+    marker = cast(tuple[object, ...], value)
+    if len(marker) not in {2, 3}:
+        return False
+    if marker[0] not in {DICT_DYNAMIC_KEY_MARKER, DICT_DYNAMIC_REMOVE_KEY_MARKER}:
+        return False
+    members = marker[1]
+    if not isinstance(members, tuple):
+        return False
+    member_values = cast(tuple[object, ...], members)
+    if not all(isinstance(member, TypeKey) for member in member_values):
+        return False
+    return len(marker) == 2 or is_static_dict_key(marker[2])
 
 
 def is_dynamic_dict_remove_key_marker(value: object) -> bool:
@@ -174,8 +180,7 @@ def dynamic_dict_marker_static_key(value: object) -> object:
 
     if not is_dynamic_dict_key_marker(value) or len(value) != 3:
         return UNKNOWN_CONST
-    marker = cast(tuple[str, tuple[TypeKey, ...], object], value)
-    return marker[2]
+    return value[2]
 
 
 def summary_param_object_id(key: FunctionKey, index: int) -> str:
