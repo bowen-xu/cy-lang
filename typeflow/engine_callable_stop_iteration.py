@@ -4,26 +4,78 @@ from __future__ import annotations
 
 __all__ = ["CallableStopIteration"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionDef
+from typeflow.functions import EffectSet, FunctionDef
 from typeflow.model import (
     Expr,
     Invoke,
     MethodCall,
+    Stmt,
 )
-from typeflow.types import TypeKind
+from typeflow.types import TypeKey, TypeKind
+
+
+class _CallableStopIterationHost(Protocol):
+    """callable StopIteration 风险分析所需的最小宿主协作契约。"""
+
+    _stop_iteration_effect_stack: set[int]
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_call_parts_for_statement: Callable[..., tuple[list[AbstractValue], list[Expr], tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]]
+    _is_type_object_value: Callable[[AbstractValue], bool]
+    _normalize_builtin_method_kwargs: Callable[..., list[AbstractValue] | None]
+    _infer_builtin_method: Callable[..., AbstractValue | None]
+    _normalize_builtin_method_expr_kwargs: Callable[..., list[Expr] | None]
+    _builtin_readonly_method_may_raise_stop_iteration: Callable[..., bool]
+    _builtin_method_iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
+    _substitute_method_for_receiver_type: Callable[..., FunctionDef]
+    _method_expects_receiver: Callable[[FunctionDef], bool]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _specialize_function: Callable[..., FunctionDef]
+    _is_interface_type: Callable[[TypeKey], bool]
+    _prepare_method_call_candidates: Callable[..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]]
+    _type_object_value_members: Callable[[AbstractValue], tuple[TypeKey, ...]]
+    _type_object_dispatch_classes_for_target: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _narrow_or_bind_args_for_params: Callable[..., list[AbstractValue] | None]
+    _callable_signature_members: Callable[[AbstractValue], tuple[TypeKey, ...]]
+    _prepare_callable_storage_args: Callable[..., tuple[list[AbstractValue], dict[str, TypeSet]] | None]
+    _callable_effects: Callable[[TypeKey], EffectSet]
+    _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
+    _type_object_value_name: Callable[[AbstractValue], str]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _canonical_class_value_name: Callable[..., str]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _substitute_function_annotations: Callable[..., FunctionDef]
+    _stmts_contain_stop_iteration_raise: Callable[[list[Stmt] | tuple[Stmt, ...]], bool]
+    _method_call_may_raise_stop_iteration: Callable[..., bool]
+    _type_object_method_call_may_raise_stop_iteration: Callable[..., bool]
+    _invoke_may_raise_stop_iteration: Callable[..., bool]
+    _callable_value_may_raise_stop_iteration: Callable[..., bool]
+    _type_object_value_call_may_raise_stop_iteration: Callable[..., bool]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
 
 
 class CallableStopIteration:
     """判断 method/invoke/callable value 的 StopIteration 风险。"""
 
     def _method_call_may_raise_stop_iteration(
-        self, expr: MethodCall, env: TypeEnv | None = None
+        self: _CallableStopIterationHost,
+        expr: MethodCall,
+        env: TypeEnv | None = None,
     ) -> bool:
         current = env or TypeEnv()
         try:
@@ -176,7 +228,7 @@ class CallableStopIteration:
         return env is None and not saw_applicable
 
     def _type_object_method_call_may_raise_stop_iteration(
-        self,
+        self: _CallableStopIterationHost,
         receiver_value: AbstractValue,
         method_name: str,
         args: list[AbstractValue],
@@ -238,7 +290,9 @@ class CallableStopIteration:
                                 return True
         return original_env is None and not saw_applicable
 
-    def _invoke_may_raise_stop_iteration(self, expr: Invoke, env: TypeEnv | None = None) -> bool:
+    def _invoke_may_raise_stop_iteration(
+        self: _CallableStopIterationHost, expr: Invoke, env: TypeEnv | None = None
+    ) -> bool:
         current = env or TypeEnv()
         try:
             callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
@@ -263,7 +317,7 @@ class CallableStopIteration:
         )
 
     def _callable_value_may_raise_stop_iteration(
-        self,
+        self: _CallableStopIterationHost,
         callable_value: AbstractValue,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr, ...],
@@ -320,7 +374,7 @@ class CallableStopIteration:
         return original_env is None and not saw_applicable
 
     def _type_object_value_call_may_raise_stop_iteration(
-        self,
+        self: _CallableStopIterationHost,
         callable_value: AbstractValue,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr, ...],
@@ -374,7 +428,9 @@ class CallableStopIteration:
                         return True
         return original_env is None and not saw_applicable
 
-    def _function_may_raise_stop_iteration(self, function: FunctionDef) -> bool:
+    def _function_may_raise_stop_iteration(
+        self: _CallableStopIterationHost, function: FunctionDef
+    ) -> bool:
         if (
             function.declared_effects is not None
             and function.declared_effects.raises_stop_iteration
