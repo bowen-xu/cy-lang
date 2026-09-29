@@ -1550,3 +1550,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
 - TypeFlow 全目录静态快照降至 `3878 errors / 13199 warnings`；其余 engine/context、`tools/`、composition-root
   完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-002 iterable calls host contract
+
+- 为 `typeflow/engine_iterable_calls.py` 建立 iterable builtin、iterator、print/zip marker 和 reduction 的显式
+  宿主 Protocol；保留 sorted/next/bool/sum 的静态事实、ownership 子事实、numeric validation 与异常语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 86 warnings`；全仓 coding-standard strict
+  `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
+- TypeFlow 全目录静态快照降至 `3811 errors / 13113 warnings`；其余 engine/context、`tools/`、composition-root
+  完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

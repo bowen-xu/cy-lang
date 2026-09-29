@@ -921,3 +921,8 @@ call/method、literal、reference/lvalue、pattern、index、star-argument 和 a
 环境传播行为。目标 BasedPyright `0 errors / 110 warnings`、Ruff/compileall、coding-standard strict
 `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为
 `3878 errors / 13199 warnings`，其余 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 iterable calls host contract：iterable builtin/iterator/reduction 模块改用显式宿主
+协作契约，保留 marker、静态事实、ownership 子事实和异常边界。目标 BasedPyright `0 errors / 86 warnings`、
+Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；
+全目录静态快照为 `3811 errors / 13113 warnings`，其余 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native
+门禁仍待处理。
