@@ -944,3 +944,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 summary effect 的参数字段路径 index 必写/可能写抽为 `_apply_summary_field_index_writes`，保留 field-delete precedence、unknown index facts 与 existing fact join。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 field-index materialization 或 static container facts。
+
+### 2026-09-29 PRE-010 TypeFlow summary index-field batch
+
+- 将 summary effect 的 index 所指对象 field 必写/可能写抽为 `_apply_summary_index_field_writes`，保留 index-delete precedence、unknown index facts 与 field-path assignment。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；coding-standard `873 modules / 0 findings`。

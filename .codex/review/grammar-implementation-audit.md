@@ -641,3 +641,8 @@ PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完�
 `_apply_summary_field_index_writes`，保留 field-delete precedence、unknown index facts 与 existing fact join。
 compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；summary index-field/container/delete 阶段、PRE-004
 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary index-field 批次：将 index 所指对象 field 必写/可能写抽为
+`_apply_summary_index_field_writes`，保留 index-delete precedence、unknown index facts 与 field-path assignment。
+compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；coding-standard `873 modules / 0 findings`；summary
+field-index-field/container/delete 阶段、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
