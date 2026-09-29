@@ -1736,6 +1736,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `2 passed`，ownership audit `passed=true`。
 - 该批次只覆盖 ownership 门禁脚本本身；其余 tools 模块的静态债务、动态访问和 facade 清理仍未完成。
 
+### 2026-09-30 PRE-002 literal pattern host contract
+
+- 为 `typeflow/engine_literal_patterns.py` 建立显式宿主协作契约，覆盖 literal/tuple pattern、deref/field/index
+  refinement、静态容器 facts 和环境写回；不改变分支收窄、常量传播、ref/lvalue ownership 或异常语义。
+- 验证：目标 BasedPyright `0 errors / 50 warnings`，Ruff/compileall 通过；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `2337 errors / 11033 warnings`。
+- adapter、StopIteration carrier、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-002 aggregate builtins host contract
 
 - 为 `typeflow/engine_aggregate_builtins.py` 建立 filter/abs/round/min-max、lazy iterator effect、callback 与

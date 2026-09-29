@@ -800,4 +800,6 @@ manifest payload、AST import 行号与 CLI namespace 类型边界；不改变 o
 BasedPyright `0 errors / 0 warnings`、Ruff/compileall、ownership 单测 `2 passed` 与 ownership audit `passed=true`
 通过。该批次只覆盖门禁脚本本身，其余 tools 类型债务、动态访问和 facade 清理仍待完成。
 
+2026-09-30 完成 PRE-002 literal pattern host contract：literal/tuple pattern、deref/field/index refinement、静态容器 facts 与环境写回模块改用显式宿主协作协议；保持分支收窄、常量传播、ref/lvalue ownership 与异常语义。目标 BasedPyright `0 errors / 50 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2337 errors / 11033 warnings`。adapter/StopIteration carrier、其余 tools 类型债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 interface relation contracts：class/interface relations 与 interface validation 模块改用显式宿主协作协议，覆盖 MRO、associated type、signature/effect validation 与 soft-interface fallback；保持接口判定、泛型绑定、effects、ownership 与 zero-cost EH 语义。目标 BasedPyright 分别为 `0 errors / 90 warnings` 与 `0 errors / 83 warnings`，Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2390 errors / 11153 warnings`。此前暂缓的 `typeflow/`、`tools/` 已恢复纳入范围，但 adapter/StopIteration carrier、tools 类型债务、composition-root 解耦、长函数和 PRE-013 最终门禁仍待完成。
