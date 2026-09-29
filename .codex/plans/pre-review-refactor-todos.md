@@ -1193,3 +1193,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_widening_policy.py` 引入最小 policy/diagnostics/max-members 宿主 Protocol，并为 `engine_helpers.py` 的动态字典 marker 增加 TypeGuard 与显式 marker 类型；保持 widening、variant policy、动态 key marker 和诊断语义不变。
 - 验证：目标 BasedPyright `0 errors`（4/5 条既有动态协作 warning）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5625 errors / 15494 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+### 2026-09-30 PRE-002 TypeFlow call keyword host contract
+
+- 为 `engine_call_kwargs.py` 增加 builtin call keyword layout 的最小 Protocol 宿主契约，显式标注 generic ordered/keyword value 容器，并收窄 dict/zip/print helper 的跨职责调用；修正一次错误插入造成的运行时覆盖后，保持所有 builtin keyword 行为不变。
+- 验证：目标 BasedPyright `0 errors / 13 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5613 errors / 15492 warnings / 0 notes`；其余 engine/context mixin、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
