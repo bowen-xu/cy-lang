@@ -1569,3 +1569,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
 - TypeFlow 全目录静态快照降至 `3744 errors / 13025 warnings`；其余 engine/context、`tools/`、composition-root
   完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-002 reference assignment host contract
+
+- 为 `typeflow/engine_reference_assignment.py` 建立引用赋值、index assignability、lvalue target recovery 与
+  field/index write 的显式宿主 Protocol，并为所有 mixin 方法标注宿主协作类型；不改变 ref/cref 可写性、
+  container ownership、field/index mutation 或 effect-parameter 记录语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 94 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3679 errors / 12955 warnings`。
+- `tools/`、三大 composition-root 的完整 session/collaborator 迁移、长函数拆分及 PRE-013 最终
+  compileall/ABI/LLJIT/native 门禁仍登记为未完成。

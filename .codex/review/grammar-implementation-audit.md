@@ -926,6 +926,12 @@ call/method、literal、reference/lvalue、pattern、index、star-argument 和 a
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；
 全目录静态快照为 `3811 errors / 13113 warnings`，其余 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native
 门禁仍待处理。
+2026-09-30 完成 PRE-002 reference assignment host contract：引用赋值模块改用显式宿主协作协议，覆盖
+ref/cref 写入、index assignability、lvalue target recovery 与 field/index mutation；保持 ownership、可写性和
+effect-parameter 语义。目标 BasedPyright `0 errors / 94 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3679 errors / 12955 warnings`。其余 TypeFlow/tools 类型债务、composition-root owner 迁移和 PRE-013
+最终 ABI/LLJIT/native 门禁仍待处理。
 2026-09-30 完成 PRE-002 primitive methods host contract：primitive/operator、dict type-object、container 与
 iterator constructor 模块改用显式宿主契约，保留 numeric 检查、静态 entries、range/len 和 lazy-effect 边界。
 目标 BasedPyright `0 errors / 76 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`
