@@ -634,3 +634,8 @@ TypeFlow 静态快照为 `4392 errors / 14002 warnings`。
 注解或诊断。目标 BasedPyright `0 errors / 89 warnings`、Ruff/compileall、coding-standard strict
 `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；七批后 TypeFlow 静态快照为
 `4313 errors / 13926 warnings`。
+2026-09-30 完成 PRE-002 StopIteration prefix host contract：为 `engine_stop_iteration_prefix.py` 建立最小宿主
+Protocol，明确 call/method/invoke/constructor、条件、operator、index 与 assignment prefix effect 协作边界；
+保持递归顺序、StopIteration prefix effect 和 zero-cost EH 语义。目标 BasedPyright `0 errors / 113 warnings`、
+Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
+通过；八批后 TypeFlow 静态快照为 `4236 errors / 13806 warnings`。

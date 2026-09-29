@@ -169,6 +169,16 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - 七个宿主契约批次后的 `basedpyright typeflow` 快照为 `4313 errors / 13926 warnings / 0 notes`；
   其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
 
+### 2026-09-30 PRE-002 StopIteration prefix host contract
+
+- 为 `typeflow/engine_stop_iteration_prefix.py` 建立 `_StopIterationPrefixHost` Protocol，明确 call/method/
+  invoke/constructor、条件、operator、index 和 assignment prefix effect 协作；保持递归顺序、StopIteration
+  prefix effect 与 zero-cost EH 边界不变。
+- 验证：目标 BasedPyright `0 errors`（113 warnings）、Ruff、compileall、coding-standard strict
+  `876 modules / 0 findings`，完整 TypeFlow `2129 passed / 383 subtests`。
+- 八个宿主契约批次后的 `basedpyright typeflow` 快照为 `4236 errors / 13806 warnings / 0 notes`；
+  其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |

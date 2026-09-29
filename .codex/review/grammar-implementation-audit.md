@@ -891,3 +891,8 @@ coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 38
 保留 round/pow/divmod、allocation、abs/hash/len/str 的 expected-type 语义。目标 BasedPyright `0 errors`、
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
 通过；全目录静态快照为 `4313 errors / 13926 warnings`，其余类型/架构/最终 gate 仍待处理。
+2026-09-30 完成 PRE-002 StopIteration prefix host contract：prefix orchestration 模块改用显式宿主协议，
+保留 call/method/invoke/constructor、条件、operator、index、assignment 递归及 zero-cost EH effect 边界。
+目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow
+`2129 passed / 383 subtests` 通过；全目录静态快照为 `4236 errors / 13806 warnings`，其余类型/架构/最终 gate
+仍待处理。
