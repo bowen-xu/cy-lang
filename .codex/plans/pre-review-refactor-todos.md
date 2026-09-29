@@ -1620,6 +1620,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
   仍保持为后续项。
 
+### 2026-09-30 PRE-002 binary effects host contract
+
+- 为 `typeflow/engine_binary_effects.py` 建立 binary overload/reflected overload、membership、sequence/iterator
+  cursor 与 StopIteration effect 的显式宿主 Protocol；不改变 operator dispatch、unknown external policy、
+  iterator ownership、cursor rewrite 或 zero-cost EH 分支语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 51 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `3000 errors / 11880 warnings`。
+- `tools/` 动态类型债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁
+  仍保持为后续项。
+
 ### 2026-09-30 PRE-002 access conditions host contract
 
 - 为 `typeflow/engine_access_conditions.py` 建立 field/index/deref 的 `isinstance`、`type is`、`hasattr` 与
