@@ -4,11 +4,14 @@ from __future__ import annotations
 
 __all__ = ["PrimitiveMethods"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    LazyIteratorEffect,
     TypeEnv,
     TypeSet,
 )
@@ -27,6 +30,7 @@ from typeflow.engine_helpers import (
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
+from typeflow.policy import TypeFlowPolicy
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -34,11 +38,88 @@ from typeflow.types import (
 )
 
 
+class _PrimitiveMethodsHost(Protocol):
+    """primitive、dict type-object 与 iterator constructor 的宿主契约。"""
+
+    max_variant_members: int
+    policy: TypeFlowPolicy
+
+    _primitive_is_numeric: Callable[..., bool]
+    _infer_abs_call: Callable[..., AbstractValue]
+    _infer_unaryop: Callable[..., AbstractValue]
+    _infer_binop: Callable[..., AbstractValue]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _iter_element_storage_type: Callable[..., str]
+    _check_hashable_type_set: Callable[..., None]
+    _container_site_id: Callable[..., str]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+    _static_or_dynamic_sized_iterable_entries: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
+    _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _direct_primitive_constructor_type: Callable[..., TypeKey | None]
+    _infer_direct_primitive_constructor_call: Callable[..., AbstractValue]
+    _infer_str_constructor_call: Callable[..., AbstractValue]
+    _infer_none_type_constructor_call: Callable[..., AbstractValue]
+    _infer_container_constructor_call: Callable[..., AbstractValue]
+    _infer_slice_call: Callable[..., AbstractValue]
+    _infer_alloc_call: Callable[..., AbstractValue]
+    _infer_dealloc_call: Callable[..., AbstractValue]
+    _infer_next_call: Callable[..., AbstractValue]
+    _infer_iterable_to_list_call: Callable[..., AbstractValue]
+    _infer_iterable_bool_reduction_call: Callable[..., AbstractValue]
+    _infer_iterable_sum_call: Callable[..., AbstractValue]
+    _infer_round_call: Callable[..., AbstractValue]
+    _infer_min_max_call: Callable[..., AbstractValue]
+    _infer_pow_call: Callable[..., AbstractValue]
+    _infer_divmod_call: Callable[..., AbstractValue]
+    _infer_ord_call: Callable[..., AbstractValue]
+    _infer_chr_call: Callable[..., AbstractValue]
+    _infer_print_call: Callable[..., AbstractValue]
+    _type_set_assignable_to: Callable[..., bool]
+    _static_range_const: Callable[..., object]
+    _supports_len: Callable[..., bool]
+    _static_len_value: Callable[..., int | None]
+    _infer_sequence_len: Callable[..., AbstractValue | None]
+    _explicit_iterator_protocol_value: Callable[..., AbstractValue | None]
+    _static_iter_const: Callable[..., object]
+    _iterator_result_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]]
+    ]
+    _static_enumerate_iter_const: Callable[..., object]
+    _zip_call_parts: Callable[..., tuple[list[AbstractValue], AbstractValue | None]]
+    _check_bool_like: Callable[..., None]
+    _static_iterable_len: Callable[..., int | None]
+    _static_zip_iter_const: Callable[..., object]
+    _zip_result_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]]
+    ]
+    _zip_lazy_iterator_effects: Callable[..., tuple[LazyIteratorEffect, ...]]
+
+    _primitive_supports_unary_operator: Callable[..., bool]
+    _primitive_supports_binary_operator: Callable[..., bool]
+    _infer_iterator_constructor_call: Callable[..., AbstractValue | None]
+
+    _is_dict_type_object_target: Callable[..., bool]
+    _is_dict_type_object_value: Callable[..., bool]
+    _dict_type_object_has_builtin_method: Callable[..., bool]
+    _dict_fromkeys_result_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]]
+    ]
+    _static_dict_fromkeys_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
+    _static_dict_fromkeys_prefix_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
+
+
 class PrimitiveMethods:
     """推导 primitive operator、dict type-object 和 generic calls。"""
 
     def _infer_primitive_operator_method(
-        self,
+        self: _PrimitiveMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -83,7 +164,9 @@ class PrimitiveMethods:
             return self._infer_binop(reflected_binary_op, args[0], receiver)
         return None
 
-    def _primitive_operator_method_exists(self, typ: TypeKey, name: str) -> bool:
+    def _primitive_operator_method_exists(
+        self: _PrimitiveMethodsHost, typ: TypeKey, name: str
+    ) -> bool:
         unary_op = operator_method_unary_op(name)
         if unary_op is not None:
             return self._primitive_supports_unary_operator(typ, unary_op)
@@ -96,7 +179,9 @@ class PrimitiveMethods:
             and self._primitive_supports_binary_operator(typ, reflected_binary_op)
         )
 
-    def _primitive_supports_unary_operator(self, typ: TypeKey, op: str) -> bool:
+    def _primitive_supports_unary_operator(
+        self: _PrimitiveMethodsHost, typ: TypeKey, op: str
+    ) -> bool:
         if op == "+":
             return self._primitive_is_numeric(typ)
         if op == "-":
@@ -107,7 +192,9 @@ class PrimitiveMethods:
             return self._primitive_is_numeric(typ)
         return False
 
-    def _primitive_supports_binary_operator(self, typ: TypeKey, op: str) -> bool:
+    def _primitive_supports_binary_operator(
+        self: _PrimitiveMethodsHost, typ: TypeKey, op: str
+    ) -> bool:
         if not self._primitive_is_numeric(typ):
             return False
         if op == "%":
@@ -115,7 +202,7 @@ class PrimitiveMethods:
         return True
 
     def _infer_builtin_type_object_method(
-        self,
+        self: _PrimitiveMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -164,7 +251,9 @@ class PrimitiveMethods:
             contained_object_ids=contained_object_ids,
         )
 
-    def _is_dict_type_object_value(self, value: AbstractValue) -> bool:
+    def _is_dict_type_object_value(
+        self: _PrimitiveMethodsHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
         for member in value.type_set.members:
@@ -176,16 +265,20 @@ class PrimitiveMethods:
             return False
         return True
 
-    def _dict_type_object_has_builtin_method(self, target: TypeKey, name: str) -> bool:
+    def _dict_type_object_has_builtin_method(
+        self: _PrimitiveMethodsHost, target: TypeKey, name: str
+    ) -> bool:
         return name == "fromkeys" and self._is_dict_type_object_target(target)
 
-    def _is_dict_type_object_target(self, target: TypeKey) -> bool:
+    def _is_dict_type_object_target(
+        self: _PrimitiveMethodsHost, target: TypeKey
+    ) -> bool:
         return target.kind == TypeKind.DICT or (
             target.kind == TypeKind.CLASS and target.name == "dict" and not target.args
         )
 
     def _dict_fromkeys_result_child_facts(
-        self,
+        self: _PrimitiveMethodsHost,
         keys: AbstractValue,
         default: AbstractValue,
         entries: tuple[tuple[object, AbstractValue], ...],
@@ -204,7 +297,7 @@ class PrimitiveMethods:
         )
 
     def _static_dict_fromkeys_entries(
-        self,
+        self: _PrimitiveMethodsHost,
         keys: AbstractValue,
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
@@ -227,7 +320,7 @@ class PrimitiveMethods:
         return normalize_static_dict_entries(tuple(entries))
 
     def _static_dict_fromkeys_prefix_entries(
-        self,
+        self: _PrimitiveMethodsHost,
         keys: AbstractValue,
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
@@ -257,7 +350,7 @@ class PrimitiveMethods:
         return normalize_static_dict_entries(tuple(entries))
 
     def _infer_call(
-        self,
+        self: _PrimitiveMethodsHost,
         name: str,
         args: list[AbstractValue],
         env: TypeEnv,
@@ -313,14 +406,14 @@ class PrimitiveMethods:
         if name == "range":
             if len(args) not in {1, 2, 3}:
                 raise TypeFlowError("range(...) expects 1 to 3 arguments")
-            invalid = [
-                arg.type_set.to_storage_type()
+            range_invalid: list[str] = [
+                str(arg.type_set.to_storage_type())
                 for arg in args
                 if not self._type_set_assignable_to(arg.type_set, "int64")
             ]
-            if invalid:
+            if range_invalid:
                 raise TypeFlowError(
-                    f"range(...) expects int64 argument(s), got {', '.join(invalid)}"
+                    f"range(...) expects int64 argument(s), got {', '.join(range_invalid)}"
                 )
             if len(args) == 3 and args[2].const_value == 0:
                 raise TypeFlowError("range(...) step cannot be 0")
@@ -372,7 +465,7 @@ class PrimitiveMethods:
         raise TypeFlowError(f"unknown call target '{name}'")
 
     def _infer_iterator_constructor_call(
-        self,
+        self: _PrimitiveMethodsHost,
         name: str,
         args: list[AbstractValue],
         env: TypeEnv,
