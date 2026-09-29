@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__ = ["ContainerHelpers"]
 
 from collections.abc import Sequence
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -18,9 +19,10 @@ from typeflow.engine_helpers import (
     normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionDef
+from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.type_key_analysis import type_key_contains
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
     parse_type,
@@ -28,11 +30,123 @@ from typeflow.types import (
 )
 
 
-class ContainerHelpers:
-    """处理 container storage、copy 和高阶 callable compatibility。"""
+class _ContainerHelpersHost(Protocol):
+    """container storage/higher-order callable helpers 所需的最小宿主契约。"""
+
+    max_variant_members: int
+    current_module: str | None
+    type_resolver: TypeAliasResolver
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+
+    def _dict_update_source_key_value_types(
+        self, source: AbstractValue, member: TypeKey
+    ) -> tuple[TypeKey, TypeKey] | None: ...
+
+    def _static_dict_dynamic_key_cannot_match(
+        self, entries: tuple[tuple[object, AbstractValue], ...], index: AbstractValue
+    ) -> bool: ...
 
     def _static_dict_dynamic_update_entry(
         self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        source: AbstractValue,
+        *,
+        require_disjoint: bool = True,
+    ) -> tuple[object, AbstractValue] | None: ...
+
+    def _static_iterable_prefix_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_pair_values(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, AbstractValue] | None: ...
+
+    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]: ...
+
+    def _iter_element_type_set(self, value: AbstractValue) -> TypeSet: ...
+
+    def _iter_element_storage_type(
+        self, value: AbstractValue, fallback: TypeSet | None = None
+    ) -> str: ...
+
+    def _complete_call_args(
+        self,
+        params: tuple[FunctionParam, ...],
+        positional: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+    ) -> list[AbstractValue] | None: ...
+
+    def _check_function_params_accept_all(
+        self, name: str, function: FunctionDef, args: list[AbstractValue]
+    ) -> None: ...
+
+    def _callable_signature_accepts_all_args(
+        self, typ: TypeKey, args: list[AbstractValue]
+    ) -> bool: ...
+
+    def _accept_all_arg_type_set(self, value: AbstractValue) -> TypeSet: ...
+
+    def _callable_signature_members(
+        self, callable_value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _effective_param_annotation(
+        self, param: FunctionParam, arg: AbstractValue
+    ) -> str | None: ...
+
+    def _annotation_contains_generic(
+        self, annotation: str, type_params: set[str]
+    ) -> bool: ...
+
+    def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
+
+    def _bind_generic_annotation(
+        self,
+        pattern: TypeKey,
+        actual: TypeSet,
+        type_params: set[str],
+        bindings: dict[str, TypeSet],
+        invariant_bindings: set[str] | None = None,
+    ) -> bool: ...
+
+    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool: ...
+
+    def _callable_generic_name(self, typ: TypeKey) -> str | None: ...
+
+    def _bind_callable_generic_annotation(
+        self,
+        pattern: TypeKey,
+        actual: TypeSet,
+        bindings: dict[str, TypeSet],
+        invariant_bindings: set[str] | None = None,
+    ) -> bool: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _coerce_numeric_value_to_declared_primitive(
+        self, expected_members: tuple[TypeKey, ...], actual: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _empty_container_assignable_to(self, actual: AbstractValue, expected: str) -> bool: ...
+
+    def _coerce_value_for_declared_storage(
+        self, expected: str, actual: AbstractValue
+    ) -> AbstractValue: ...
+
+    def _static_iterable_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+
+class ContainerHelpers:
+    """处理 container storage、copy 和高阶 callable compatibility。"""
+
+    current_module: str | None = None
+
+    def _static_dict_dynamic_update_entry(
+        self: _ContainerHelpersHost,
         entries: tuple[tuple[object, AbstractValue], ...],
         source: AbstractValue,
         *,
@@ -69,7 +183,7 @@ class ContainerHelpers:
         return dynamic_dict_key_marker(key_value), value
 
     def _static_dict_prefix_update_entries(
-        self,
+        self: _ContainerHelpersHost,
         entries: tuple[tuple[object, AbstractValue], ...],
         source: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
@@ -109,7 +223,7 @@ class ContainerHelpers:
         return any(any(origin.reason in keyword_origins for origin in arg.origins) for arg in args)
 
     def _set_binary_result_local_ref_targets(
-        self,
+        self: _ContainerHelpersHost,
         name: str,
         receiver: AbstractValue,
         arguments: Sequence[AbstractValue],
@@ -124,7 +238,7 @@ class ContainerHelpers:
         return frozenset()
 
     def _set_binary_result_contained_object_ids(
-        self,
+        self: _ContainerHelpersHost,
         name: str,
         receiver: AbstractValue,
         arguments: Sequence[AbstractValue],
@@ -138,7 +252,9 @@ class ContainerHelpers:
             return receiver.contained_object_ids
         return frozenset()
 
-    def _container_copy_result_type(self, receiver: AbstractValue, typ: TypeKey) -> TypeKey:
+    def _container_copy_result_type(
+        self: _ContainerHelpersHost, receiver: AbstractValue, typ: TypeKey
+    ) -> TypeKey:
         storage: TypeKey | None = None
         if receiver.storage_type is not None:
             parsed = parse_type(receiver.storage_type)
@@ -150,7 +266,7 @@ class ContainerHelpers:
         return storage if storage is not None else typ
 
     def _single_container_element_storage(
-        self, receiver: AbstractValue, kind: TypeKind
+        self: _ContainerHelpersHost, receiver: AbstractValue, kind: TypeKind
     ) -> str | None:
         if receiver.storage_type is not None:
             storage = parse_type(receiver.storage_type)
@@ -168,7 +284,9 @@ class ContainerHelpers:
         return next(iter(element_types))
 
     def _iter_element_storage_type(
-        self, value: AbstractValue, fallback: TypeSet | None = None
+        self: _ContainerHelpersHost,
+        value: AbstractValue,
+        fallback: TypeSet | None = None,
     ) -> str:
         if value.storage_type is not None:
             storage = parse_type(value.storage_type)
@@ -195,7 +313,7 @@ class ContainerHelpers:
         return (fallback or self._iter_element_type_set(value)).to_storage_type()
 
     def _iter_element_value_from_storage(
-        self,
+        self: _ContainerHelpersHost,
         value: AbstractValue,
         origin: str,
         storage_type: str | None = None,
@@ -212,7 +330,7 @@ class ContainerHelpers:
         )
 
     def _check_higher_order_callable_accepts_all(
-        self,
+        self: _ContainerHelpersHost,
         name: str,
         callback: AbstractValue,
         args: list[AbstractValue],
@@ -243,7 +361,7 @@ class ContainerHelpers:
                 )
 
     def _check_function_params_accept_all(
-        self,
+        self: _ContainerHelpersHost,
         name: str,
         function: FunctionDef,
         args: list[AbstractValue],
@@ -281,7 +399,9 @@ class ContainerHelpers:
         finally:
             self.current_module = previous_module
 
-    def _callable_signature_accepts_all_args(self, typ: TypeKey, args: list[AbstractValue]) -> bool:
+    def _callable_signature_accepts_all_args(
+        self: _ContainerHelpersHost, typ: TypeKey, args: list[AbstractValue]
+    ) -> bool:
         if typ.kind != TypeKind.CALLABLE or not typ.args:
             return False
         params = typ.args[:-1]
@@ -305,7 +425,9 @@ class ContainerHelpers:
                 return False
         return True
 
-    def _accept_all_arg_type_set(self, value: AbstractValue) -> TypeSet:
+    def _accept_all_arg_type_set(
+        self: _ContainerHelpersHost, value: AbstractValue
+    ) -> TypeSet:
         if value.storage_type is None:
             return value.type_set
         try:
@@ -314,7 +436,7 @@ class ContainerHelpers:
             return value.type_set
 
     def _coerce_value_for_static_container_storage(
-        self,
+        self: _ContainerHelpersHost,
         value: AbstractValue,
         storage_type: str | None,
     ) -> AbstractValue:
