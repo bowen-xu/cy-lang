@@ -984,3 +984,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 引入 `next_summary` 作为每轮 effect state candidate，以 `FunctionSummary` dataclass equality 判断收敛；统一 `_copy_summary_effect_state` 复制非收敛迭代结果，删除原先收敛/非收敛两份重复赋值。
 - 保持 summary key/status/iteration、effect joins、delete sets 和所有权事实不变；验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary global/captured effects batch
+
+- 将 global/captured writes 的 result 提取与 join 抽为 `_join_summary_global_and_captured_writes`，显式返回 current/next 两组 BindingFact，供 return-field roots 和 convergence 共用。
+- 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。

@@ -8,6 +8,7 @@ from dataclasses import replace
 
 from typeflow.domain import (
     AbstractValue,
+    BindingFact,
     TypeEnv,
     TypeSet,
 )
@@ -115,17 +116,18 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 return_value = self._normalize_summary_return_value(
                     function, result, resolved_return_annotation
                 )
-                current_global_writes = self._global_writes_from_result(
-                    function_base_env, result.effect_env
-                )
-                next_global_writes = self._join_global_writes(
-                    previous_global_writes, current_global_writes
-                )
-                current_captured_writes = self._captured_writes_from_result(
-                    function_base_env, result.effect_env
-                )
-                next_captured_writes = self._join_global_writes(
-                    previous_captured_writes, current_captured_writes
+                (
+                    current_global_writes,
+                    next_global_writes,
+                    current_captured_writes,
+                    next_captured_writes,
+                ) = (
+                    self._join_summary_global_and_captured_writes(
+                        function_base_env,
+                        result.effect_env,
+                        previous_global_writes,
+                        previous_captured_writes,
+                    )
                 )
                 current_param_field_writes = self._param_field_writes_from_result(
                     key, result.effect_env
@@ -520,6 +522,38 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         target.maybe_param_index_field_deletes = source.maybe_param_index_field_deletes
         target.maybe_param_field_index_field_deletes = (
             source.maybe_param_field_index_field_deletes
+        )
+
+    def _join_summary_global_and_captured_writes(
+        self,
+        function_base_env: TypeEnv,
+        effect_env: TypeEnv,
+        previous_global_writes: dict[str, BindingFact],
+        previous_captured_writes: dict[str, BindingFact],
+    ) -> tuple[
+        dict[str, BindingFact],
+        dict[str, BindingFact],
+        dict[str, BindingFact],
+        dict[str, BindingFact],
+    ]:
+        """提取并合并 global/captured writes 两类共享环境 effect。"""
+        current_global_writes = self._global_writes_from_result(
+            function_base_env, effect_env
+        )
+        next_global_writes = self._join_global_writes(
+            previous_global_writes, current_global_writes
+        )
+        current_captured_writes = self._captured_writes_from_result(
+            function_base_env, effect_env
+        )
+        next_captured_writes = self._join_global_writes(
+            previous_captured_writes, current_captured_writes
+        )
+        return (
+            current_global_writes,
+            next_global_writes,
+            current_captured_writes,
+            next_captured_writes,
         )
 
     def _initialize_summary_metadata(

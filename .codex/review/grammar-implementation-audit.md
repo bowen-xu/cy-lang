@@ -682,3 +682,9 @@ convergence、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门
 effect joins、delete sets 和 ownership facts。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow
 `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁
 仍未完成。
+
+随后完成 PRE-010 TypeFlow summary global/captured effects 批次：将 global/captured writes 的 result 提取与 join
+抽为 `_join_summary_global_and_captured_writes`，显式返回 current/next BindingFact，保持 global/captured ownership
+roots、return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
+TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013
+最终全量门禁仍未完成。
