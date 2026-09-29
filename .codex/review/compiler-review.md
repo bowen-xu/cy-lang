@@ -460,6 +460,7 @@ IR backend provider 边界。
 | 2026-09-29 | PRE-010 container destructor projection | 将 container destructor type/recursive ABI projection 与 wrapper emission 分离，入口降至 49 行 | 保持 list/dict/set destructor ABI identity、cache key、cleanup emission 与 runtime free 行为 | compileall、Ruff、BasedPyright 0/0；cleanup structure 8 passed / 18 subtests；container + callable-storage 329 passed / 3 subtests | projection/wrapper 内部仍偏长；PRE-004/009、PRE-013 仍待处理 |
 | 2026-09-29 | PRE-002 tools/cyc 规范余项 | 将剩余 gate/workspace 结构化长行等价分行，并把 `profile_snapshots`、`profiler`、`highlight` 的 `typing.Any` 边界收窄为 `object` | compileall、Ruff、`test_highlight.py` 1 passed；coding-standard `873 modules / 0 findings`；compiler-runtime gate 3 项历史失败仍单独登记 | PRE-004/009、TypeFlow mixin 类型债务与 PRE-013 仍待处理 |
 | 2026-09-29 | PRE-010 TypeFlow sequence builtin dispatch | 将 790 行 `_infer_builtin_method` 拆为 search、pop、dict、views、contains、set、mutator、sort、clear 九个职责 helper；根入口只保留顺序分派 | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 `dict.pop` 回落、payload/ownership 元数据和推断结果不变 | TypeFlow 开放式 mixin host 的 BasedPyright 既有 `130 errors / 285 warnings` 仍待 PRE-002/004 收口 |
+| 2026-09-29 | PRE-010 TypeFlow StopIteration prefix dispatch | 将 358 行 `_apply_stop_iteration_prefix_effects_inner` 拆为 call/method/invoke/constructor、condition/operator、index 和 subexpression helper，`env` 保持唯一递归状态 owner | compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；保持 StopIteration、borrow/ownership 和 call-effect 传播 | TypeFlow summary/builtin 其余大方法与开放式 mixin 类型债务仍待处理 |
 
 ## 8. 例子程序规划与索引
 

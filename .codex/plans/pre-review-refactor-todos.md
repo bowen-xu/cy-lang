@@ -349,7 +349,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行）：已抽出 special-form/context 初始化、body thrown-summary、nested-statement 扫描与 catch clause；总控降至 77 行。
 - [x] `typeflow/engine_sequence_methods.py::_infer_builtin_method`（约 790 行）：按 search/pop/dict/views/contains/set/mutator/sort/clear
   九个真实职责 helper 拆分，保留原有分派顺序和 `dict.pop` 回落路径。
-- [ ] TypeFlow summary/builtin/StopIteration 其余大方法。
+- [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分，保留递归环境传播。
+- [ ] TypeFlow summary/builtin 其余大方法。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
 验收：提取的是命名明确的纯查询、策略对象或步骤方法；不得通过复制状态或增加宽 host 来“缩短”函数。
@@ -877,3 +878,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 790 行 `_infer_builtin_method` 按 search/pop/dict/views/contains/set/mutator/sort/clear 九个真实职责 helper 拆分；根入口只保留前置阶段和顺序分派。
 - 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；BasedPyright 仍暴露 TypeFlow 开放式 mixin host 的既有 `130 errors / 285 warnings`，未归因于本批次。
+
+### 2026-09-29 PRE-010 TypeFlow StopIteration prefix dispatch batch
+
+- 将 358 行 `_apply_stop_iteration_prefix_effects_inner` 拆为 call/method/invoke/constructor、condition/operator、index 和 subexpression helper，根入口只保留顺序分派；`env` 继续作为唯一递归状态 owner。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；未改变 StopIteration、borrow/ownership 或 call effect 传播。
