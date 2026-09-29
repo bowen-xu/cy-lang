@@ -1241,3 +1241,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_call_completion.py` 建立参数补全的最小宿主 Protocol，明确 variadic value、dynamic kwargs、默认值推导、静态 tuple/container facts 与 annotation narrowing 协作边界；不改变 positional/keyword/default/variadic 调用布局。
 - 验证：目标 BasedPyright `0 errors / 29 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5492 errors / 15371 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 callable/index host contract
+
+- 为 `engine_callable_and_index.py` 建立 callable generic/index analysis 的最小宿主 Protocol，明确 type resolver、generic binding、reference/index/slice inference、assignability 与 deallocated-region 检查边界；不改变 callable generic binding、slice/index 访问或 ownership rejection 语义。
+- 验证：目标 BasedPyright `0 errors / 17 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5472 errors / 15349 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
