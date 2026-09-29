@@ -4,7 +4,10 @@ from __future__ import annotations
 
 __all__ = ["ExpectedPatternAnalysis"]
 
+from typing import Protocol
+
 from typeflow.domain import (
+    AbstractValue,
     TypeEnv,
     TypeSet,
 )
@@ -22,11 +25,51 @@ from typeflow.types import (
 )
 
 
+class _ExpectedPatternHost(Protocol):
+    """pattern expectation analysis 所需的最小宿主协作契约。"""
+
+    def _resolve_annotation(self, annotation: str | None) -> str | None: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _expand_target_type_set(self, target: TypeSet) -> TypeSet: ...
+
+    def _static_expected_binding_value_for_expr(
+        self, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None: ...
+
+    def _type_object_target_type_set(
+        self,
+        type_arg: AbstractValue,
+        call_name: str,
+        *,
+        allow_container: bool = False,
+    ) -> TypeSet | None: ...
+
+    def _validate_vref_annotation(self, annotation: str) -> None: ...
+
+    def _literal_pattern_subject_expected_annotation(
+        self, literal_expr: Expr, env: TypeEnv
+    ) -> str | None: ...
+
+    def _tuple_pattern_subject_expected_annotation(
+        self, elements: tuple[MatchPattern, ...], env: TypeEnv
+    ) -> str | None: ...
+
+    def _match_pattern_subject_expected_annotation(
+        self, pattern: MatchPattern, env: TypeEnv
+    ) -> str | None: ...
+
+    def _class_pattern_subject_expected_annotation(
+        self, pattern: MatchPattern
+    ) -> str | None: ...
+
+
 class ExpectedPatternAnalysis:
     """推导 pattern、容器与解引用 subject 的期望类型。"""
 
     def _match_pattern_subject_expected_annotation(
-        self, pattern: MatchPattern, env: TypeEnv
+        self: _ExpectedPatternHost, pattern: MatchPattern, env: TypeEnv
     ) -> str | None:
         if pattern.kind == "wildcard":
             return "unknown"
@@ -46,12 +89,16 @@ class ExpectedPatternAnalysis:
             return self._class_pattern_subject_expected_annotation(pattern)
         return None
 
-    def _class_pattern_subject_expected_annotation(self, pattern: MatchPattern) -> str | None:
+    def _class_pattern_subject_expected_annotation(
+        self: _ExpectedPatternHost, pattern: MatchPattern
+    ) -> str | None:
         if pattern.kind != "class" or pattern.type_name is None:
             return None
         return self._resolve_annotation(pattern.type_name)
 
-    def _isinstance_subject_expected_annotation(self, expr: IsInstance) -> str | None:
+    def _isinstance_subject_expected_annotation(
+        self: _ExpectedPatternHost, expr: IsInstance
+    ) -> str | None:
         try:
             target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
             target = self._expand_target_type_set(target)
@@ -60,7 +107,7 @@ class ExpectedPatternAnalysis:
         return None if target.is_top or target.is_bottom else target.to_storage_type()
 
     def _isinstance_subject_expected_annotation_from_expr(
-        self, type_expr: Expr, env: TypeEnv
+        self: _ExpectedPatternHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
         type_value = self._static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
@@ -77,7 +124,7 @@ class ExpectedPatternAnalysis:
         return None if target.is_top or target.is_bottom else target.to_storage_type()
 
     def _issubclass_subject_expected_annotation_from_expr(
-        self, type_expr: Expr, env: TypeEnv
+        self: _ExpectedPatternHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
         type_value = self._static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
@@ -99,7 +146,9 @@ class ExpectedPatternAnalysis:
             else type_objects.to_storage_type()
         )
 
-    def _type_is_subject_expected_annotation(self, expr: TypeIs) -> str | None:
+    def _type_is_subject_expected_annotation(
+        self: _ExpectedPatternHost, expr: TypeIs
+    ) -> str | None:
         try:
             target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
         except (TypeFlowError, ValueError):
@@ -183,7 +232,9 @@ class ExpectedPatternAnalysis:
         ).to_storage_type()
         return key_type, value_type
 
-    def _deref_ref_expected_annotation(self, expected: str) -> str:
+    def _deref_ref_expected_annotation(
+        self: _ExpectedPatternHost, expected: str
+    ) -> str:
         members = [f"ref[{expected}]", f"cref[{expected}]", f"uref[{expected}]"]
         vref = f"vref[{expected}]"
         try:
