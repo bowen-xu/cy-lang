@@ -926,6 +926,11 @@ call/method、literal、reference/lvalue、pattern、index、star-argument 和 a
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；
 全目录静态快照为 `3811 errors / 13113 warnings`，其余 TypeFlow/tools/composition-root 及最终 ABI/LLJIT/native
 门禁仍待处理。
+2026-09-30 完成 PRE-002 tools ownership gate closure：ownership manifest 与 compiler feature ownership 审计
+通过，`tests/unit/test_compiler_feature_ownership.py` 为 `2 passed`，composition-root/feature boundary
+规则当前无 findings。全仓 coding-standard strict 保持 `876 modules / 0 findings`；但 `tools/` BasedPyright
+仍有 `7166 errors / 8916 warnings / 96 files`，该动态脚本类型债务记录为后续人工 review 项，PRE-013
+最终 ABI/LLJIT/native 门禁仍待处理。
 2026-09-30 完成 PRE-002 reference assignment host contract：引用赋值模块改用显式宿主协作协议，覆盖
 ref/cref 写入、index assignability、lvalue target recovery 与 field/index mutation；保持 ownership、可写性和
 effect-parameter 语义。目标 BasedPyright `0 errors / 94 warnings`、Ruff/compileall、coding-standard strict

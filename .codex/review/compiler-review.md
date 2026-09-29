@@ -667,6 +667,10 @@ Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlo
 assignability 和 mutation 语义。目标 BasedPyright `0 errors / 81 warnings`、Ruff/compileall 与完整 TypeFlow
 `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `3614 errors / 12882 warnings`。`tools/`、
 composition-root 完整迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+2026-09-30 完成 PRE-002 tools ownership gate closure：ownership manifest、composition-root 反向导入、
+具体 feature 跨边界导入和 host-mixin 审计通过，相关单元测试 `2 passed`；全仓 coding-standard strict 保持
+`876 modules / 0 findings`。`tools/` BasedPyright 仍有 `7166 errors / 8916 warnings / 96 files`，动态
+脚本类型债务暂保留，不在本轮进行高风险批量重写；PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 2026-09-30 完成 PRE-002 expression inference host contract：`engine_expression_inference.py` 以显式宿主 Protocol
 声明 call/method、literal、reference/lvalue、pattern、index、star-argument、allocation 与 effect 协作；保持
 表达式分派、环境传播和 ownership/异常 effect 语义。目标 BasedPyright `0 errors / 110 warnings`、Ruff/compileall、

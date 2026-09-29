@@ -1589,3 +1589,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `3614 errors / 12882 warnings`。
 - 该批次仍不宣称 `tools/`、三大 composition-root 完整迁移、长函数拆分或 PRE-013 最终
   compileall/ABI/LLJIT/native 门禁完成。
+
+### 2026-09-30 PRE-002 tools ownership gate closure
+
+- 复核 `tools/compiler_feature_ownership.json` 与 `tools/audit_compiler_feature_ownership.py`：ownership
+  manifest、composition-root 反向导入、具体 feature 跨边界导入和 host 继承具体 mixin 审计均通过，
+  `tests/unit/test_compiler_feature_ownership.py` 为 `2 passed`。
+- 验证：目标 compileall、Ruff、ownership audit `passed=true`；全仓 Python coding-standard strict 仍为
+  `876 modules / 0 findings`。`tools/` BasedPyright 当前仍有 `7166 errors / 8916 warnings / 96 files`，
+  这部分动态脚本类型债务暂不做高风险批量猜改，保留为人工 review 前的后续项。
