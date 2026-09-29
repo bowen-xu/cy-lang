@@ -1104,3 +1104,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持模块依赖失效、摘要缓存/重放、稳定签名、静态参数恢复和增量重算行为；删除旧编号 fragment 生产路径。
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors`、coding-standard strict `875 modules / 0 findings`、feature ownership/dependency `0 findings`；增量精准回归 `35 passed / 100 subtests`。
 - 仍未完成：TypeFlow engine/context 其余类型库存、三大 composition-root session/collaborator 解耦、全仓 BasedPyright 零诊断和 PRE-013 最终长测。
+
+### 2026-09-30 PRE-008 CFG builder contract
+
+- 将 `CFGBuilderPart01`–`Part03` 合并为 `typeflow/cfg_builder.py`，CFG 数据模型和异常路由规则迁入 `cfg_models.py`；`cfg.py` 仅保留公共兼容导出。
+- 保持 try/except/finally、loop、match、StopIteration、cleanup edge 和 block/edge 编号行为；删除旧编号 builder fragment 生产路径。
+- 验证：compileall、Ruff、目标 CFG modules BasedPyright `0 errors`、coding-standard strict `874 modules / 0 findings`、feature ownership/dependency `0 findings`；CFG/match/exception 精准回归 `137 passed / 3 subtests`。
+- 仍未完成：TypeFlow engine/context 其余类型库存、其他大型职责模块、composition-root session owner 和 PRE-013 最终长测。
