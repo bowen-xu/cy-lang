@@ -4,23 +4,82 @@ from __future__ import annotations
 
 __all__ = ["MethodEffects"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     MethodCall,
 )
+from typeflow.policy import TypeFlowPolicy
+from typeflow.types import TypeKey
+
+
+class _MethodEffectsHost(Protocol):
+    """方法 effect 应用所需的 receiver、summary 与 cleanup 协作契约。"""
+
+    max_variant_members: int
+    policy: TypeFlowPolicy
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    _field_assignment_root_name: Callable[..., str | None]
+    _record_param_mutation: Callable[..., None]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _is_type_object_value: Callable[..., bool]
+    _apply_type_object_method_call_effects: Callable[..., TypeEnv]
+    _infer_builtin_method: Callable[..., AbstractValue | None]
+    _builtin_method_mutates_receiver: Callable[..., bool]
+    _list_sort_key_reverse_args: Callable[
+        ..., tuple[AbstractValue | None, AbstractValue | None]
+    ]
+    _arg_expr_for_value_slot: Callable[..., Expr]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sort_key_callback_effects: Callable[..., TypeEnv]
+    _apply_builtin_method_iterable_consumption_effects: Callable[..., TypeEnv]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _update_static_builtin_method_fact: Callable[..., TypeEnv]
+    _apply_builtin_readonly_method_effects: Callable[..., TypeEnv]
+    _method_receiver_dispatch_types: Callable[..., tuple[TypeKey, ...]]
+    _clear_static_container_facts: Callable[..., TypeEnv]
+    _builtin_mutation_written_values: Callable[..., tuple[AbstractValue, ...]]
+    _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
+    _lookup_method_layers: Callable[
+        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
+    _substitute_method_for_receiver_type: Callable[..., FunctionDef]
+    _method_expects_receiver: Callable[..., bool]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _specialize_function: Callable[..., FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _method_specialization_owner: Callable[..., str]
+    _method_key: Callable[..., FunctionKey]
+    _function_may_raise_stop_iteration: Callable[..., bool]
+    _solve_static_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _is_interface_type: Callable[..., bool]
+    _prepare_method_call_candidates: Callable[
+        ...,
+        tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...],
+    ]
+    _arg_storage_signature: Callable[..., tuple[str, ...]]
+    _solve_method_summary: Callable[..., AbstractValue]
 
 
 class MethodEffects:
     """应用方法调用的 receiver、argument 和 cleanup effects。"""
 
     def _apply_method_call_effects(
-        self,
+        self: _MethodEffectsHost,
         expr: MethodCall,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
