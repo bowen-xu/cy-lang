@@ -70,6 +70,28 @@ def build_typed_direct_init(
     args = arglist.args
     kwargs = arglist.kwargs
     kw_unpack_args = arglist.kw_unpack_args
+    if isinstance(type_ann, (HirArrayType, HirListType, HirDictType, HirSetType)):
+        return _build_collection_direct_init(type_ann, args, kwargs, kw_unpack_args)
+    if isinstance(
+        type_ann,
+        (HirPrimitiveType, HirRefType, HirCrefType, HirVrefType, HirConstType),
+    ):
+        return _build_scalar_direct_init(type_ann, args, kwargs, kw_unpack_args)
+    if isinstance(type_ann, (HirGenericClassType, HirUnresolvedType)):
+        return _build_named_direct_init(type_ann, args, kwargs, kw_unpack_args)
+    if isinstance(type_ann, (HirVariantType, HirUnionType)):
+        return _build_variant_direct_init(type_ann, args, kwargs, kw_unpack_args)
+    raise ValueError(f"typed direct initialization is not supported for {type_ann}")
+
+
+def _build_collection_direct_init(
+    type_ann: HirArrayType | HirListType | HirDictType | HirSetType,
+    args: list[HirExpression],
+    kwargs: dict[str, HirExpression],
+    kw_unpack_args: list[HirKwStarArg],
+) -> HirExpression:
+    """构造数组和容器的声明点直接初始化表达式。"""
+
     if isinstance(type_ann, HirArrayType):
         if kw_unpack_args:
             raise ValueError(
@@ -127,22 +149,31 @@ def build_typed_direct_init(
         if args and not isinstance(args[0], HirDictLiteral):
             raise ValueError("dict direct initialization expects a dict literal")
         return args[0] if args else HirDictLiteral(entries=[])
-    if isinstance(type_ann, HirSetType):
-        if kw_unpack_args:
-            raise ValueError(
-                "set direct initialization does not accept ** keyword unpacking"
-            )
-        if kwargs:
-            raise ValueError(
-                "set direct initialization does not accept keyword arguments"
-            )
-        if len(args) > 1:
-            raise ValueError(
-                "set direct initialization expects zero arguments or one set literal"
-            )
-        if args and not isinstance(args[0], HirSetLiteral):
-            raise ValueError("set direct initialization expects a set literal")
-        return args[0] if args else HirSetLiteral(elements=[])
+    if kw_unpack_args:
+        raise ValueError(
+            "set direct initialization does not accept ** keyword unpacking"
+        )
+    if kwargs:
+        raise ValueError(
+            "set direct initialization does not accept keyword arguments"
+        )
+    if len(args) > 1:
+        raise ValueError(
+            "set direct initialization expects zero arguments or one set literal"
+        )
+    if args and not isinstance(args[0], HirSetLiteral):
+        raise ValueError("set direct initialization expects a set literal")
+    return args[0] if args else HirSetLiteral(elements=[])
+
+
+def _build_scalar_direct_init(
+    type_ann: HirPrimitiveType | HirRefType | HirCrefType | HirVrefType | HirConstType,
+    args: list[HirExpression],
+    kwargs: dict[str, HirExpression],
+    kw_unpack_args: list[HirKwStarArg],
+) -> HirExpression:
+    """构造 primitive、引用和 const 声明的直接初始化表达式。"""
+
     if isinstance(type_ann, HirPrimitiveType):
         if kw_unpack_args:
             raise ValueError(
@@ -199,18 +230,27 @@ def build_typed_direct_init(
         if len(args) != 1:
             raise ValueError("vref direct initialization expects exactly one value")
         return HirVrefExpr(target_type=type_ann.inner, target=args[0])
-    if isinstance(type_ann, HirConstType):
-        if kw_unpack_args:
-            raise ValueError(
-                "const direct initialization does not accept ** keyword unpacking"
-            )
-        if kwargs:
-            raise ValueError(
-                "const direct initialization does not accept keyword arguments"
-            )
-        if len(args) != 1:
-            raise ValueError("const direct initialization expects exactly one value")
-        return args[0]
+    if kw_unpack_args:
+        raise ValueError(
+            "const direct initialization does not accept ** keyword unpacking"
+        )
+    if kwargs:
+        raise ValueError(
+            "const direct initialization does not accept keyword arguments"
+        )
+    if len(args) != 1:
+        raise ValueError("const direct initialization expects exactly one value")
+    return args[0]
+
+
+def _build_named_direct_init(
+    type_ann: HirGenericClassType | HirUnresolvedType,
+    args: list[HirExpression],
+    kwargs: dict[str, HirExpression],
+    kw_unpack_args: list[HirKwStarArg],
+) -> HirExpression:
+    """构造泛型类和未解析名称的直接初始化表达式。"""
+
     if isinstance(type_ann, HirGenericClassType):
         return HirGenericClassConsExpr(
             class_name=type_ann.name,
@@ -219,28 +259,35 @@ def build_typed_direct_init(
             kwargs=kwargs,
             kw_unpack_args=kw_unpack_args,
         )
-    if isinstance(type_ann, HirUnresolvedType):
-        return HirCall(
-            callee=HirNameRef(name=type_ann.name),
-            args=args,
-            kwargs=kwargs,
-            kw_unpack_args=kw_unpack_args,
+    return HirCall(
+        callee=HirNameRef(name=type_ann.name),
+        args=args,
+        kwargs=kwargs,
+        kw_unpack_args=kw_unpack_args,
+    )
+
+
+def _build_variant_direct_init(
+    type_ann: HirVariantType | HirUnionType,
+    args: list[HirExpression],
+    kwargs: dict[str, HirExpression],
+    kw_unpack_args: list[HirKwStarArg],
+) -> HirExpression:
+    """构造 variant/union 声明的直接初始化表达式。"""
+
+    if kw_unpack_args:
+        raise ValueError(
+            "variant direct initialization does not accept ** keyword unpacking"
         )
-    if isinstance(type_ann, (HirVariantType, HirUnionType)):
-        if kw_unpack_args:
-            raise ValueError(
-                "variant direct initialization does not accept ** keyword unpacking"
-            )
-        if kwargs:
-            raise ValueError(
-                "variant direct initialization does not accept keyword arguments"
-            )
-        if len(args) != 1:
-            raise ValueError("variant direct initialization expects exactly one value")
-        variant_type = (
-            type_ann
-            if isinstance(type_ann, HirVariantType)
-            else HirVariantType(members=type_ann.members)
+    if kwargs:
+        raise ValueError(
+            "variant direct initialization does not accept keyword arguments"
         )
-        return HirVariantConsExpr(variant_type=variant_type, value=args[0])
-    raise ValueError(f"typed direct initialization is not supported for {type_ann}")
+    if len(args) != 1:
+        raise ValueError("variant direct initialization expects exactly one value")
+    variant_type = (
+        type_ann
+        if isinstance(type_ann, HirVariantType)
+        else HirVariantType(members=type_ann.members)
+    )
+    return HirVariantConsExpr(variant_type=variant_type, value=args[0])
