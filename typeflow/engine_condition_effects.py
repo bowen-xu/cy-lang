@@ -4,9 +4,12 @@ from __future__ import annotations
 
 __all__ = ["ConditionEffects"]
 
+from typing import Protocol
+
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    BindingFact,
     TypeEnv,
     TypeSet,
 )
@@ -29,10 +32,78 @@ from typeflow.types import (
 )
 
 
+class _ConditionEffectsHost(Protocol):
+    """condition truthiness/equality effects 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _infer_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]: ...
+
+    def _check_bool_like(self, value: AbstractValue, context: str) -> None: ...
+
+    def _refine_condition(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _refine_condition_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _refine_condition_after_statement(self, expr: Expr, value: AbstractValue, effect_env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _apply_dunder_backed_builtin_call_effects(self, name: str, arg_exprs: tuple[Expr, ...], args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None, stop_iteration_only: bool = False) -> TypeEnv: ...
+
+    def _dunder_backed_builtin_value_may_raise_stop_iteration(self, name: str, value: AbstractValue, env: TypeEnv | None) -> bool: ...
+
+    def _iterable_consumption_may_raise_stop_iteration(self, iterable: AbstractValue, env: TypeEnv | None) -> bool: ...
+
+    def _apply_iterable_consumption_effects(self, iterable_expr: Expr, iterable: AbstractValue, env: TypeEnv, *, stop_iteration_only: bool = False) -> TypeEnv: ...
+
+    def _type_assignable_to_any(self, actual_type: TypeKey, expected_members: tuple[TypeKey, ...]) -> bool: ...
+
+    def _expand_target_type_set(self, target: TypeSet) -> TypeSet: ...
+
+    def _vref_runtime_target_type_set(self, value: AbstractValue, env: TypeEnv | None) -> TypeSet | None: ...
+
+    def _refine_typeof_equality_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None: ...
+
+    def _refine_equality_field_access_condition(self, expr: FieldAccess, literal_expr: Expr, env: TypeEnv, op: str) -> tuple[TypeEnv, TypeEnv] | None: ...
+
+    def _refine_equality_index_access_condition(self, expr: IndexAccess, literal_expr: Expr, env: TypeEnv, op: str) -> tuple[TypeEnv, TypeEnv] | None: ...
+
+    def _refine_equality_deref_condition(self, expr: Deref, literal_expr: Expr, env: TypeEnv, op: str) -> tuple[TypeEnv, TypeEnv] | None: ...
+
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+
+    def _refine_binding(self, env: TypeEnv, binding: BindingFact, type_set: TypeSet, origin: str, *, const_value: object = UNKNOWN_CONST) -> TypeEnv: ...
+
+    def _is_singleton_literal_type_set(self, type_set: TypeSet) -> bool: ...
+
+    def _expr_is_static_none_literal(self, expr: Expr, env: TypeEnv) -> bool: ...
+
+    def _apply_condition_truthiness_effects(self, expr: Expr, value: AbstractValue, env: TypeEnv) -> TypeEnv: ...
+
+    def _apply_bool_like_value_effects(self, expr: Expr, value: AbstractValue, env: TypeEnv, *, call_site: str | None = None, stop_iteration_only: bool = False) -> TypeEnv: ...
+
+    def _arg_expr_for_value_slot(self, args: list[AbstractValue], arg_exprs: tuple[Expr, ...], value: AbstractValue | None) -> Expr: ...
+
+    def _apply_bool_like_stop_prefix_and_normal_effects(self, expr: Expr, value: AbstractValue, env: TypeEnv, *, call_site: str | None = None) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _apply_iterable_consumption_stop_prefix_and_normal_effects(self, iterable_expr: Expr, iterable: AbstractValue, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _isinstance_refined_type_sets(self, value: AbstractValue, target: TypeSet, env: TypeEnv | None) -> tuple[TypeSet, TypeSet]: ...
+
+    def _classify_isinstance_candidate(self, value: AbstractValue, member: TypeKey, target: TypeSet, env: TypeEnv | None, true_set: TypeSet, false_set: TypeSet) -> tuple[TypeSet, TypeSet]: ...
+
+    def _isinstance_reflection_type_set(self, value: AbstractValue, member: TypeKey, env: TypeEnv | None) -> TypeSet: ...
+
+    def _refine_equality_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None: ...
+
+    def _refine_identity_none_condition(self, expr: BinOp, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None: ...
+
+    def _bool_literal_equality_const(self, current: AbstractValue, literal: AbstractValue) -> bool | None: ...
+
+
 class ConditionEffects:
     """应用条件 truthiness、stop-iteration 和 equality refinement effects。"""
 
-    def _refine_condition_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]:
+    def _refine_condition_for_statement(self: _ConditionEffectsHost, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]:
         if not env.reachable:
             return env, env
         if isinstance(expr, BoolLiteral):
@@ -55,7 +126,7 @@ class ConditionEffects:
         return self._refine_condition_after_statement(expr, value, effect_env)
 
     def _refine_condition_after_statement(
-        self,
+        self: _ConditionEffectsHost,
         expr: Expr,
         value: AbstractValue,
         effect_env: TypeEnv,
@@ -68,7 +139,7 @@ class ConditionEffects:
         return self._refine_condition(expr, effect_env)
 
     def _apply_condition_truthiness_effects(
-        self,
+        self: _ConditionEffectsHost,
         expr: Expr,
         value: AbstractValue,
         env: TypeEnv,
@@ -81,7 +152,7 @@ class ConditionEffects:
         )
 
     def _apply_bool_like_value_effects(
-        self,
+        self: _ConditionEffectsHost,
         expr: Expr,
         value: AbstractValue,
         env: TypeEnv,
@@ -99,7 +170,7 @@ class ConditionEffects:
         )
 
     def _arg_expr_for_value_slot(
-        self,
+        self: _ConditionEffectsHost,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr, ...],
         value: AbstractValue | None,
@@ -112,7 +183,7 @@ class ConditionEffects:
         return Literal(0)
 
     def _apply_bool_like_stop_prefix_and_normal_effects(
-        self,
+        self: _ConditionEffectsHost,
         expr: Expr,
         value: AbstractValue,
         env: TypeEnv,
@@ -137,7 +208,7 @@ class ConditionEffects:
         return branch, normal
 
     def _apply_iterable_consumption_stop_prefix_and_normal_effects(
-        self,
+        self: _ConditionEffectsHost,
         iterable_expr: Expr,
         iterable: AbstractValue,
         env: TypeEnv,
@@ -158,7 +229,7 @@ class ConditionEffects:
         return branch, normal
 
     def _isinstance_refined_type_sets(
-        self,
+        self: _ConditionEffectsHost,
         value: AbstractValue,
         target: TypeSet,
         env: TypeEnv | None,
@@ -185,7 +256,7 @@ class ConditionEffects:
         return true_set, false_set
 
     def _classify_isinstance_candidate(
-        self,
+        self: _ConditionEffectsHost,
         value: AbstractValue,
         member: TypeKey,
         target: TypeSet,
@@ -207,7 +278,7 @@ class ConditionEffects:
         return true_set, false_set
 
     def _isinstance_reflection_type_set(
-        self,
+        self: _ConditionEffectsHost,
         value: AbstractValue,
         member: TypeKey,
         env: TypeEnv | None,
@@ -226,7 +297,7 @@ class ConditionEffects:
         return self._expand_target_type_set(TypeSet.of(member))
 
     def _refine_equality_condition(
-        self, expr: BinOp, env: TypeEnv
+        self: _ConditionEffectsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.op not in {"==", "!="}:
             return None
@@ -315,7 +386,7 @@ class ConditionEffects:
         return (equal_env, not_equal_env) if expr.op == "==" else (not_equal_env, equal_env)
 
     def _refine_identity_none_condition(
-        self, expr: BinOp, env: TypeEnv
+        self: _ConditionEffectsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         subject: Expr | None = None
         literal_expr: Expr | None = None
@@ -342,12 +413,12 @@ class ConditionEffects:
             return self._refine_equality_condition(BinOp(equality_op, subject, literal_expr), env)
         return None
 
-    def _expr_is_static_none_literal(self, expr: Expr, env: TypeEnv) -> bool:
+    def _expr_is_static_none_literal(self: _ConditionEffectsHost, expr: Expr, env: TypeEnv) -> bool:
         value = self.infer_expr(expr, env)
         return value.const_value is None and value.type_set == TypeSet.of("NoneType")
 
     def _bool_literal_equality_const(
-        self, current: AbstractValue, literal: AbstractValue
+        self: _ConditionEffectsHost, current: AbstractValue, literal: AbstractValue
     ) -> bool | None:
         if current.type_set != TypeSet.of("bool"):
             return None
