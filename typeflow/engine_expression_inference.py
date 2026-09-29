@@ -4,6 +4,10 @@ from __future__ import annotations
 
 __all__ = ["ExpressionInference"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -50,10 +54,105 @@ from typeflow.model import (
 )
 
 
+class _ExpressionInferenceHost(Protocol):
+    """语句表达式推导所需的 dispatch、effect 与 lvalue 协作契约。"""
+
+    _infer_conditional_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_short_circuit_boolop_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _call_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
+    _infer_call_named: Callable[..., AbstractValue]
+    _next_call_is_definitely_exhausted: Callable[..., bool]
+    _advance_static_next_iterator: Callable[..., TypeEnv]
+    _advance_alloc_generations_for_call: Callable[..., TypeEnv]
+    _apply_call_effects_named: Callable[..., TypeEnv]
+    _method_call_surface_receiver: Callable[..., AbstractValue]
+    _method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _infer_method_call_named: Callable[..., AbstractValue]
+    _has_cref_receiver: Callable[..., bool]
+    _infer_method_call_with_values: Callable[..., AbstractValue]
+    _apply_method_call_effects_named: Callable[..., TypeEnv]
+    _infer_invoke_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_move_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_new_object_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_placement_new_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_placement_array_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _list_literal_from_values: Callable[..., AbstractValue]
+    _array_literal_from_values: Callable[..., AbstractValue]
+    _set_literal_from_values: Callable[..., AbstractValue]
+    _tuple_literal_from_values: Callable[..., AbstractValue]
+    _dict_literal_from_values: Callable[..., AbstractValue]
+    _read_cref_value: Callable[..., AbstractValue]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _infer_binop: Callable[..., AbstractValue]
+    _apply_binop_effects: Callable[..., TypeEnv]
+    _infer_unaryop: Callable[..., AbstractValue]
+    _apply_unaryop_effects: Callable[..., TypeEnv]
+    _module_namespace_attr_value: Callable[..., AbstractValue | None]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _apply_sequence_getitem_effects: Callable[..., TypeEnv]
+    _reject_deallocated_region_value: Callable[..., AbstractValue]
+    _check_int_index: Callable[..., None]
+    _slice_has_constant_bounds: Callable[..., bool]
+    _deref_value: Callable[..., AbstractValue]
+    _infer_lvalue_expr_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv, str | None, object]
+    ]
+    _infer_index_ref_of_with_lvalue: Callable[..., AbstractValue]
+    _infer_field_ref_of_with_lvalue: Callable[..., AbstractValue]
+    _infer_ref_of: Callable[..., AbstractValue]
+    _infer_rvalue_ref_of_with_value: Callable[..., AbstractValue]
+    _type_of_value: Callable[..., AbstractValue]
+    _infer_type_is_expr: Callable[..., AbstractValue]
+    _infer_variant_cons: Callable[..., AbstractValue]
+    _infer_unsafe_cast: Callable[..., AbstractValue]
+    _infer_isinstance_expr: Callable[..., AbstractValue]
+    _has_attr_value: Callable[..., AbstractValue]
+    _literal_pattern_match_value: Callable[..., AbstractValue]
+    _infer_match_pattern_literals_for_statement: Callable[..., TypeEnv]
+    _tuple_pattern_match_value: Callable[..., AbstractValue]
+    _class_pattern_match_value: Callable[..., AbstractValue]
+    infer_expr: Callable[..., AbstractValue]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _expand_star_arg: Callable[..., list[AbstractValue]]
+    _apply_iterable_consumption_effects: Callable[..., TypeEnv]
+    _infer_static_star_arg_literal_for_statement: Callable[
+        ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
+    ]
+    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_raise_value_for_statement: Callable[..., TypeEnv]
+    _infer_call_args: Callable[..., list[AbstractValue]]
+    _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
+    _infer_call_arg_for_statement: Callable[..., tuple[list[AbstractValue], list[Expr], TypeEnv]]
+    _infer_call_arg_for_statement_with_expected: Callable[
+        ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
+    ]
+    _star_arg_source_exprs: Callable[..., list[Expr]]
+    _star_arg_literal_elements: Callable[..., tuple[Expr, ...] | None]
+
+
 class ExpressionInference:
     """推导语句上下文中的表达式、raise 和调用参数。"""
 
-    def _infer_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _infer_expr_for_statement(
+        self: _ExpressionInferenceHost, expr: Expr, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         if not env.reachable:
             return AbstractValue.bottom(), env
         if isinstance(expr, ConditionalExpr):
@@ -333,7 +432,9 @@ class ExpressionInference:
         value = self.infer_expr(expr, env)
         return value, env
 
-    def _infer_raise_value_for_statement(self, expr: Expr, env: TypeEnv) -> TypeEnv:
+    def _infer_raise_value_for_statement(
+        self: _ExpressionInferenceHost, expr: Expr, env: TypeEnv
+    ) -> TypeEnv:
         if isinstance(expr, Name) and self._lookup_class_by_name(expr.name) is not None:
             _, env = self._infer_expr_for_statement(NewObject(expr.name), env)
             return env
@@ -346,7 +447,11 @@ class ExpressionInference:
         _, env = self._infer_expr_for_statement(expr, env)
         return env
 
-    def _infer_call_args(self, arg_exprs: tuple[Expr, ...], env: TypeEnv) -> list[AbstractValue]:
+    def _infer_call_args(
+        self: _ExpressionInferenceHost,
+        arg_exprs: tuple[Expr, ...],
+        env: TypeEnv,
+    ) -> list[AbstractValue]:
         args: list[AbstractValue] = []
         for arg_expr in arg_exprs:
             if isinstance(arg_expr, StarArg):
@@ -356,7 +461,7 @@ class ExpressionInference:
         return args
 
     def _infer_call_args_and_exprs(
-        self, arg_exprs: tuple[Expr, ...], env: TypeEnv
+        self: _ExpressionInferenceHost, arg_exprs: tuple[Expr, ...], env: TypeEnv
     ) -> tuple[list[AbstractValue], list[Expr]]:
         args: list[AbstractValue] = []
         expanded_exprs: list[Expr] = []
@@ -373,12 +478,12 @@ class ExpressionInference:
         return args, expanded_exprs
 
     def _infer_call_arg_for_statement(
-        self, arg_expr: Expr, env: TypeEnv
+        self: _ExpressionInferenceHost, arg_expr: Expr, env: TypeEnv
     ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
         return self._infer_call_arg_for_statement_with_expected(arg_expr, env, None)
 
     def _infer_call_arg_for_statement_with_expected(
-        self,
+        self: _ExpressionInferenceHost,
         arg_expr: Expr,
         env: TypeEnv,
         expected: str | tuple[str | None, ...] | None,
@@ -408,13 +513,17 @@ class ExpressionInference:
         )
         return [value], [arg_expr], env
 
-    def _star_arg_source_exprs(self, source_expr: Expr, count: int) -> list[Expr]:
+    def _star_arg_source_exprs(
+        self: _ExpressionInferenceHost, source_expr: Expr, count: int
+    ) -> list[Expr]:
         literal_elements = self._star_arg_literal_elements(source_expr)
         if literal_elements is None or len(literal_elements) != count:
             return [source_expr] * count
         return list(literal_elements)
 
-    def _star_arg_literal_elements(self, source_expr: Expr) -> tuple[Expr, ...] | None:
+    def _star_arg_literal_elements(
+        self: _ExpressionInferenceHost, source_expr: Expr
+    ) -> tuple[Expr, ...] | None:
         if isinstance(source_expr, (TupleLiteral, ListLiteral)):
             return source_expr.elements
         return None
