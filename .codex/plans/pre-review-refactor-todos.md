@@ -1271,3 +1271,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_callable_literals.py` 建立 lambda/local-function materialization 的最小宿主 Protocol，明确 callable site counters、lambda definition/capture registries、annotation resolution 与 contained-object ownership 协作边界；同时将 local-function site key 明确收窄为整数，保持 callable identity、capture 和 ownership 语义。
 - 验证：目标 BasedPyright `0 errors / 32 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5397 errors / 15275 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 method expected-types host contract
+
+- 为 `engine_method_expected_types.py` 建立 builtin method expected-type 的最小宿主 Protocol，明确参数 projection、iterable/dict source annotation、container element/storage、dict key/value 与 receiver dispatch 协作边界；同时显式标注 keyword expected mapping，保持 builtin method 参数期望推导语义。
+- 验证：目标 BasedPyright `0 errors / 29 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5374 errors / 15203 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
