@@ -782,3 +782,5 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 最终全量门禁仍未完成。
 
 2026-09-30 完成 PRE-002/008 TypeFlow 显式域对象批次：将 `TypeSet`、`VariantFact` 从 `*_part_01` 机械分片迁移到独立模块，并将 `join_top_bounds` 提取为无状态规则模块；`typeflow.domain` 继续 re-export 公共入口，旧 fragment 生产引用已清理。compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `877 modules / 0 findings`、feature ownership/dependency `0 findings` 与完整 TypeFlow `2385 passed / 587 subtests` 通过。该批次不宣称全仓 BasedPyright、三大 composition-root session/collaborator 或 PRE-013 最终 ABI/LLJIT/native 验收完成。
+
+2026-09-30 完成 PRE-002/008 AbstractValue/BindingFact contract 批次：将两个值对象从机械分片迁移到职责命名模块，共享值域元数据和无状态值运算分别迁入 `value_domain.py` 与 `value_operations.py`；`typeflow.domain` 和 `domain_operations` 保留兼容公开入口，新的值对象不再反向导入 domain facade。compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `879 modules / 0 findings`、feature ownership/dependency `0 findings` 与完整 TypeFlow `2385 passed / 587 subtests` 通过。完整 TypeFlow BasedPyright 当前仍为 `6549 errors / 17246 warnings`，不宣称 PRE-002/004 或 PRE-013 已完成。

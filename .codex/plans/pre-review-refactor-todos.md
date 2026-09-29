@@ -1082,3 +1082,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `typeflow.domain` 保留 `TypeSet`/`VariantFact` 公共 re-export，生产代码不再依赖旧 fragment 路径；未改变抽象域运算、TypeFlow bridge 或运行时行为。
 - 验证：compileall、Ruff、目标模块 BasedPyright `0 errors / 0 warnings`、coding-standard strict `877 modules / 0 findings`、feature ownership/dependency `0 findings`；完整 TypeFlow `2385 passed / 587 subtests`。
 - 仍未完成：TypeFlow 其余 domain fragment/host 类型债务、三大 composition-root 完整 session/collaborator 解耦、全仓 BasedPyright 与 PRE-013 最终长测。
+
+### 2026-09-30 PRE-002/008 AbstractValue and BindingFact contracts
+
+- 将 `AbstractValue`、`BindingFact` 从 `abstract_value_part_01.py`/`binding_fact_part_01.py` 迁移到职责命名模块；共享 `TypeCertainty`、常量和 `LazyIteratorEffect` 迁入 `value_domain.py`，值运算迁入 `value_operations.py`。
+- `typeflow.domain` 保留公共 re-export；`domain_operations` 保留兼容导出但不再拥有值对象实现，新的值对象不再导入 domain facade，消除该批次的静态导入环。
+- 保持 abstract value join、variant/ownership/ref 元数据、binding join、storage bound 和 TypeFlow bridge 行为不变。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `879 modules / 0 findings`、feature ownership/dependency `0 findings`；完整 TypeFlow `2385 passed / 587 subtests`。
+- 全仓 TypeFlow BasedPyright 快照由 `6549 errors / 17246 warnings` 记录；剩余为 TypeEnv fragment、engine host/context 等既有类型库存，PRE-002/004 与 PRE-013 仍未完成。
