@@ -1355,3 +1355,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_condition_effects.py` 建立条件 refinement、bool-like/StopIteration effect、iterable consumption、equality/identity narrowing 与 statement inference 的最小宿主 Protocol；仅收紧宿主协作边界，不改变 branch reachability、异常 effect 或 payload/ownership 语义。
 - 验证：目标 BasedPyright `0 errors / 41 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `4927 errors / 14738 warnings / 0 notes`；engine/context 余项、composition-root session/collaborator、PRE-010/PRE-011 与 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 feature ownership gate 收口
+
+- 重新启用此前暂缓的 feature-ownership 门禁；HIR/MIR/codegen ownership manifest、composition-root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 与未分类模块审计均通过，`findings=[]`。
+- 验证：ownership unit `2 passed`；工具 compileall 与 Ruff 通过。此项仅证明边界审计通过，不等于 TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 迁移已完成。
