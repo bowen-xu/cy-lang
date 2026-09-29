@@ -1229,3 +1229,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_summary_values.py` 建立 summary value/lvalue materialization 的最小宿主 Protocol，明确静态容器事实、字段路径、索引值、summary cache 与递归 materialization 协作边界；不改变 container fact、summary return、lvalue target 或 payload ownership 语义。
 - 验证：目标 BasedPyright `0 errors`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5524 errors / 15408 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 expected pattern host contract
+
+- 为 `engine_expected_patterns.py` 建立 pattern expectation 的最小宿主 Protocol，明确 annotation resolution、type-object target、静态 expected binding、pattern helper 与 vref validation 协作边界；不改变 match/isinstance/issubclass/type-is 的期望类型语义。
+- 验证：目标 BasedPyright `0 errors / 14 warnings`、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `5511 errors / 15382 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator 和 PRE-013 最终门禁仍未完成。
