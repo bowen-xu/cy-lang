@@ -760,6 +760,9 @@ owner 的最终验收。
 `2129 passed / 383 subtests`、coding-standard strict `876 modules / 0 findings` 通过；其他 fragment/host contract
 与全仓 BasedPyright 仍未完成。
 
+同批次复核 TypeSet/BindingFact 的 fragment 字段契约时，直接注入字段会触发 domain import cycle 或 dataclass
+构造器副作用；试验改动已撤回，未进入提交，后续需以统一 domain contract 方案处理。
+
 随后完成 PRE-010 TypeFlow summary parameter-field effects 批次：将参数 field 必写/可能写的 result 提取与 join
 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，保持 parameter field ownership roots、
 return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

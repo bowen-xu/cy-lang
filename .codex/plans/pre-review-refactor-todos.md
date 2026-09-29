@@ -1074,3 +1074,4 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 `from_types`、tag state、known type、join 的抽象域结果和 `VariantFact` dataclass 继承关系不变。
 - 验证：BasedPyright `0 errors / 0 warnings`（目标 fragment）、Ruff、compileall；完整 TypeFlow 单测 `2129 passed / 383 subtests`；coding-standard strict `876 modules / 0 findings`。
 - 全仓 BasedPyright 仍有大量其他 fragment/host contract 诊断，未将该单点修复误报为 PRE-002 完成。
+- TypeSet/BindingFact 等同类 fragment 暂不套用相同字段注入方式：试验显示会引入 domain import cycle 或 dataclass 构造器副作用，后续需以统一 domain contract 批次处理。
