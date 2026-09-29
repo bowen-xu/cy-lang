@@ -875,3 +875,7 @@ Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow
 目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `4632 errors / 14334 warnings`，其余
 类型、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 summary effects host contract：summary effect 物化模块改用显式宿主协作协议，
+保留 binding、index/field write、delete 和 cleanup 的原有顺序与 ownership 语义。目标 BasedPyright `0 errors`、
+Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests`
+通过；全目录静态快照为 `4551 errors / 14242 warnings`，其余类型/架构/最终 gate 继续登记。
