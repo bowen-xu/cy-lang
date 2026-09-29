@@ -59,7 +59,10 @@ class WideningPolicy:
             if binding.value.type_set.is_top:
                 continue
             if len(binding.value.type_set.members) > self.max_variant_members:
-                bound = self._widen_bound_for_binding(binding)
+                # Host protocol intentionally delegates to this private policy helper.
+                bound = self._widen_bound_for_binding(  # pyright: ignore[reportPrivateUsage]
+                    binding
+                )
                 value = replace(
                     AbstractValue.unknown(origin=f"widen {name}", bound=bound),
                     storage_type=binding.storage_type or "unknown",
@@ -104,7 +107,7 @@ class WideningPolicy:
                 continue
             if not is_variant_candidate(binding.value):
                 continue
-            self._handle_variant_policy(
+            self._handle_variant_policy(  # pyright: ignore[reportPrivateUsage]
                 self.policy.implicit_local_variant,
                 (
                     f"implicit local variant inferred for '{name}': "
@@ -112,7 +115,7 @@ class WideningPolicy:
                 ),
             )
         if is_variant_candidate(result.return_value):
-            self._handle_variant_policy(
+            self._handle_variant_policy(  # pyright: ignore[reportPrivateUsage]
                 self.policy.implicit_return_variant,
                 (
                     "implicit return variant inferred: "
@@ -126,7 +129,7 @@ class WideningPolicy:
         if policy == VariantPolicy.ALLOW:
             return
         if policy == VariantPolicy.SUGGEST:
-            self._append_diagnostic_once(
+            self._append_diagnostic_once(  # pyright: ignore[reportPrivateUsage]
                 f"{message}; add an explicit variant annotation to materialize it"
             )
             return
