@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["FieldAssignment"]
 
+from collections.abc import Callable, Iterable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -34,11 +36,66 @@ from typeflow.types import (
 )
 
 
+class _FieldAssignmentHost(Protocol):
+    """字段与索引写入分析所需的最小宿主协作契约。"""
+
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
+    _infer_expr_for_statement: Callable[
+        [Expr, TypeEnv], tuple[AbstractValue, TypeEnv]
+    ]
+    _infer_expr_for_statement_with_expected: Callable[
+        [Expr, TypeEnv, str | None], tuple[AbstractValue, TypeEnv]
+    ]
+    _field_storage_type: Callable[..., str]
+    _check_assignable: Callable[[str, AbstractValue], None]
+    _record_param_mutation: Callable[[str], None]
+    _record_param_index_field_write_fact: Callable[..., TypeEnv]
+    _index_lvalue_target: Callable[..., str | tuple[object, ...] | None]
+    _is_slice_value: Callable[[AbstractValue], bool]
+    _check_int_index: Callable[[AbstractValue, str], None]
+    _single_container_element_storage: Callable[..., str | None]
+    _annotation_members: Callable[[str | None], tuple[TypeKey, ...]]
+    _dict_receiver_key_value_types: Callable[..., tuple[TypeKey, TypeKey]]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+    _static_slice_step_is_zero: Callable[[SliceExpr], bool]
+    _check_index_assignable: Callable[..., None]
+    _apply_sequence_setitem_effects: Callable[..., TypeEnv]
+    _receiver_has_kind: Callable[[AbstractValue, TypeKind], bool]
+    _apply_iterable_consumption_effects: Callable[..., TypeEnv]
+    _record_param_index_write_fact: Callable[..., TypeEnv]
+    _replace_static_container_facts: Callable[..., TypeEnv]
+    _clear_static_container_facts: Callable[..., TypeEnv]
+    _static_list_slice_assignment: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_list_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
+    _static_list_prefix_slice_assignment: Callable[..., tuple[AbstractValue, ...] | None]
+    _list_prefix_const_preserving_tail: Callable[..., object | None]
+    _list_prefix_tail_slice_assignment_preserves_prefix: Callable[..., bool]
+    _list_prefix_slice_assignment_safe_prefix_entries: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
+    _value_has_type_kind: Callable[[AbstractValue, TypeKind], bool]
+    _static_tuple_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _tuple_const_from_values: Callable[[Iterable[AbstractValue]], object]
+    _tuple_runtime_const: Callable[[AbstractValue], object]
+    _static_list_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_dynamic_key_cannot_match: Callable[..., bool]
+    _field_assignment_storage_type: Callable[..., str]
+    _field_assignment_root_name: Callable[[Expr], str | None]
+    _lvalue_owner_target_for_expr: Callable[..., str | tuple[object, ...] | None]
+    _index_assignment_expected_value_annotation: Callable[..., str | None]
+    _index_assignment_check_receiver: Callable[..., AbstractValue]
+    _assign_index_value_with_values: Callable[..., TypeEnv]
+    _update_static_index_fact: Callable[..., TypeEnv]
+
+
 class FieldAssignment:
     """处理字段左值、owner target 和字段 storage 校验。"""
 
     def _assign_field_value_with_receiver(
-        self,
+        self: _FieldAssignmentHost,
         receiver: Expr,
         receiver_value: AbstractValue,
         field_name: str,
@@ -71,7 +128,10 @@ class FieldAssignment:
         return env.with_value_field(receiver_value, field_name, stored)
 
     def _field_assignment_storage_type(
-        self, receiver_value: AbstractValue, field_name: str, value: AbstractValue
+        self: _FieldAssignmentHost,
+        receiver_value: AbstractValue,
+        field_name: str,
+        value: AbstractValue,
     ) -> str:
         try:
             return self._field_storage_type(receiver_value, field_name)
@@ -84,17 +144,21 @@ class FieldAssignment:
                 return value.type_set.to_storage_type()
             raise
 
-    def _field_assignment_root_name(self, receiver: Expr) -> str | None:
+    def _field_assignment_root_name(
+        self: _FieldAssignmentHost, receiver: Expr
+    ) -> str | None:
         return lvalue_expression_root_name(receiver)
 
-    def _field_path_expr(self, root: Expr, field_path: tuple[str, ...]) -> Expr:
+    def _field_path_expr(
+        self: _FieldAssignmentHost, root: Expr, field_path: tuple[str, ...]
+    ) -> Expr:
         current = root
         for field_name in field_path:
             current = FieldAccess(current, field_name)
         return current
 
     def _lvalue_owner_target_for_expr(
-        self, expr: Expr, env: TypeEnv
+        self: _FieldAssignmentHost, expr: Expr, env: TypeEnv
     ) -> str | tuple[object, ...] | None:
         if isinstance(expr, Name):
             return expr.name
@@ -109,7 +173,9 @@ class FieldAssignment:
             return self._index_lvalue_target(receiver, index, expr.index)
         return None
 
-    def _assign_index(self, stmt: IndexAssign, env: TypeEnv) -> TypeEnv:
+    def _assign_index(
+        self: _FieldAssignmentHost, stmt: IndexAssign, env: TypeEnv
+    ) -> TypeEnv:
         receiver_value, env = self._infer_expr_for_statement(stmt.receiver, env)
         index_value, env = self._infer_expr_for_statement(stmt.index, env)
         expected = self._index_assignment_expected_value_annotation(
@@ -132,7 +198,7 @@ class FieldAssignment:
         )
 
     def _assign_index_value(
-        self,
+        self: _FieldAssignmentHost,
         receiver_expr: Expr,
         index_expr: Expr,
         value: AbstractValue,
@@ -154,7 +220,7 @@ class FieldAssignment:
         )
 
     def _index_assignment_expected_value_annotation(
-        self,
+        self: _FieldAssignmentHost,
         receiver: AbstractValue,
         index: AbstractValue,
     ) -> str | None:
@@ -181,7 +247,7 @@ class FieldAssignment:
         return TypeSet.from_iterable(expected).to_storage_type()
 
     def _assign_index_value_with_values(
-        self,
+        self: _FieldAssignmentHost,
         receiver_expr: Expr,
         receiver_value: AbstractValue,
         index_expr: Expr,
@@ -231,7 +297,7 @@ class FieldAssignment:
         )
 
     def _index_assignment_check_receiver(
-        self,
+        self: _FieldAssignmentHost,
         receiver_expr: Expr,
         receiver_value: AbstractValue,
         env: TypeEnv,
@@ -255,7 +321,7 @@ class FieldAssignment:
         )
 
     def _update_static_index_fact(
-        self,
+        self: _FieldAssignmentHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         index: AbstractValue,
