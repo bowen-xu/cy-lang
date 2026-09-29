@@ -77,6 +77,10 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 剩余库存主要是长行、动态属性兼容、gate 外部私有状态、宽异常和生成代码排除项。上面的历史快照保留
 作为迁移轨迹，不作为当前状态判断。
 
+2026-09-29 当前手写 Python 规范快照已收口为 `873 modules / 0 findings`：tools gate 长行 53 条已批量分行，
+`cyc.profile_snapshots`、`cyc.profiler` 与 `cyc.tools.highlight` 的显式 `typing.Any` 边界已改为 `object`。
+该快照只证明 coding-standard 库存清零，不等价于 BasedPyright 全仓、composition-root session 或最终 PRE-013 门禁完成。
+
 ### PRE-002：补齐全仓静态类型基线
 
 - [ ] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误。
@@ -343,7 +347,9 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）：已拆为 try/catch body 扫描、单语句判定和调用 unwind helper。
 - [x] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）：已拆为状态准备、prologue、condition、body、step 和 metadata helper；保持 list callable metadata、target binding restore 与 loop cleanup 语义。
 - [x] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行）：已抽出 special-form/context 初始化、body thrown-summary、nested-statement 扫描与 catch clause；总控降至 77 行。
-- [ ] TypeFlow summary/builtin/StopIteration 大方法。
+- [x] `typeflow/engine_sequence_methods.py::_infer_builtin_method`（约 790 行）：按 search/pop/dict/views/contains/set/mutator/sort/clear
+  九个真实职责 helper 拆分，保留原有分派顺序和 `dict.pop` 回落路径。
+- [ ] TypeFlow summary/builtin/StopIteration 其余大方法。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
 验收：提取的是命名明确的纯查询、策略对象或步骤方法；不得通过复制状态或增加宽 host 来“缩短”函数。
@@ -861,3 +867,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `container_cleanup_container_destructors.py::_container_dtor_for_type` 拆为 container kind/recursive callable ABI projection 与 wrapper emission 两个职责；入口仅负责参数转交与 unsupported type 处理，降至 49 行。
 - 保持 list/dict/set destructor wrapper 的 ABI identity、cache key、cleanup emission 和 runtime container free 行为。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；container cleanup structure `8 passed / 18 subtests`；container integration + callable-storage ABI `329 passed / 3 subtests`。
+
+### 2026-09-29 PRE-002 tools/cyc 规范余项 batch
+
+- 将剩余 53 条 gate/workspace 长行等价分行，并把 `profile_snapshots`、`profiler` 与 `highlight` 的显式 `typing.Any` 边界收窄为 `object`。
+- 验证：compileall、Ruff、`test_highlight.py` `1 passed`；全量 coding-standard 审计为 `873 modules / 0 findings`。compiler-runtime gate 的 3 项既有失败仍按基线记录，未归因于本批次。
+
+### 2026-09-29 PRE-010 TypeFlow sequence builtin dispatch batch
+
+- 将 790 行 `_infer_builtin_method` 按 search/pop/dict/views/contains/set/mutator/sort/clear 九个真实职责 helper 拆分；根入口只保留前置阶段和顺序分派。
+- 验证：compileall、Ruff；TypeFlow `2335 passed / 383 subtests`；BasedPyright 仍暴露 TypeFlow 开放式 mixin host 的既有 `130 errors / 285 warnings`，未归因于本批次。
