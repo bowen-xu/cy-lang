@@ -792,3 +792,5 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 2026-09-30 完成 PRE-008 CFG builder contract 批次：将 `CFGBuilderPart01`–`Part03` 合并到 `cfg_builder.py`，CFG 数据模型和异常路由迁入 `cfg_models.py`，`cfg.py` 降为兼容 facade，旧 fragment 生产引用清零。compileall、Ruff、目标 CFG modules BasedPyright `0 errors`、coding-standard strict `874 modules / 0 findings`、feature ownership/dependency `0 findings` 与 CFG/match/exception 精准回归 `137 passed / 3 subtests` 通过。其他 TypeFlow engine/context、composition-root 解耦和 PRE-013 最终门禁仍未完成。
 
 四个职责批次完成后重新采样 `basedpyright typeflow`：当前 `5903 errors / 15757 warnings`；完整 TypeFlow 单测保持 `2385 passed / 587 subtests`。该快照记录级联诊断下降，但不宣称 TypeFlow 全仓静态类型、composition-root session/collaborator 或 PRE-013 最终门禁完成。
+
+2026-09-30 规范余项收口：`typeflow/types.py` callable effect parser 的局部变量类型复用已修正，目标 BasedPyright 报告 `0 errors / 2 warnings`，Ruff 与 `372 passed / 239 subtests` 精准回归通过。剩余 `cy_bridge`/CyHIR adapter 编号分片、TypeFlow engine/context 类型库存、composition-root owner 迁移及最终 ABI/LLJIT/native 长测仍列为未完成。
