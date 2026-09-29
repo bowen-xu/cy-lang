@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["IterableCalls"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol, cast
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -25,10 +27,52 @@ from typeflow.types import (
 )
 
 
+class _IterableCallsHost(Protocol):
+    """iterable builtin、iterator 和 reduction 推导所需的宿主契约。"""
+
+    max_variant_members: int
+
+    _sorted_key_reverse_args: Callable[
+        ..., tuple[AbstractValue, AbstractValue | None, AbstractValue | None]
+    ]
+    _check_bool_like: Callable[..., None]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _iter_element_storage_type: Callable[..., str]
+    _iter_element_contained_object_ids: Callable[..., frozenset[str]]
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _check_higher_order_callable_accepts_all: Callable[..., None]
+    _infer_invoke_with_values: Callable[..., AbstractValue]
+    _check_orderable_candidates: Callable[..., None]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+    _static_list_sort_entries_by_key: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_list_sort_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _iterator_next_type_set: Callable[..., TypeSet | None]
+    _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iter_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iter_len_value: Callable[..., int | None]
+    _static_iterable_prefix_tail_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]] | None
+    ]
+    _iter_element_local_ref_targets: Callable[..., frozenset[str]]
+    _static_iterable_len: Callable[..., int | None]
+    _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_bool_like_value_truth: Callable[..., bool | None]
+    _dynamic_iterable_bool_reduction_items: Callable[..., tuple[AbstractValue, ...]]
+    _check_numeric_like: Callable[..., None]
+    _infer_binop: Callable[..., AbstractValue]
+    _zip_strict_marker_value: Callable[..., AbstractValue | None]
+    _print_keyword_marker_value: Callable[..., AbstractValue | None]
+
+
 class IterableCalls:
     """推导 iterable-to-list、next、bool reduction 和 sum。"""
 
-    def _min_max_marker_value(self, value: AbstractValue, marker: object) -> AbstractValue | None:
+    def _min_max_marker_value(
+        self: _IterableCallsHost, value: AbstractValue, marker: object
+    ) -> AbstractValue | None:
         if (
             isinstance(value.const_value, tuple)
             and len(value.const_value) == 2
@@ -38,7 +82,9 @@ class IterableCalls:
             return value.const_value[1]
         return None
 
-    def _zip_strict_marker(self, value: AbstractValue) -> AbstractValue:
+    def _zip_strict_marker(
+        self: _IterableCallsHost, value: AbstractValue
+    ) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
             const_value=(ZIP_STRICT_MARKER, value),
@@ -48,7 +94,9 @@ class IterableCalls:
             origin="zip strict",
         )
 
-    def _zip_strict_marker_value(self, value: AbstractValue) -> AbstractValue | None:
+    def _zip_strict_marker_value(
+        self: _IterableCallsHost, value: AbstractValue
+    ) -> AbstractValue | None:
         if (
             isinstance(value.const_value, tuple)
             and len(value.const_value) == 2
@@ -59,7 +107,7 @@ class IterableCalls:
         return None
 
     def _zip_call_parts(
-        self, args: list[AbstractValue]
+        self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None]:
         if args:
             strict = self._zip_strict_marker_value(args[-1])
@@ -68,7 +116,7 @@ class IterableCalls:
         return args, None
 
     def _print_keyword_marker(
-        self, marker: object, value: AbstractValue, origin: str
+        self: _IterableCallsHost, marker: object, value: AbstractValue, origin: str
     ) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
@@ -80,7 +128,7 @@ class IterableCalls:
         )
 
     def _print_keyword_marker_value(
-        self, value: AbstractValue, marker: object
+        self: _IterableCallsHost, value: AbstractValue, marker: object
     ) -> AbstractValue | None:
         if (
             isinstance(value.const_value, tuple)
@@ -92,7 +140,7 @@ class IterableCalls:
         return None
 
     def _print_call_parts(
-        self, args: list[AbstractValue]
+        self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]:
         values = [*args]
         sep = None
@@ -108,7 +156,7 @@ class IterableCalls:
         return values, sep, end
 
     def _infer_iterable_to_list_call(
-        self,
+        self: _IterableCallsHost,
         name: str,
         args: list[AbstractValue],
         *,
@@ -202,7 +250,9 @@ class IterableCalls:
             const_value=entries,
         )
 
-    def _infer_next_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_next_call(
+        self: _IterableCallsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) not in {1, 2}:
             raise TypeFlowError("next(...) expects 1 or 2 arguments")
         iterator = args[0]
@@ -272,7 +322,7 @@ class IterableCalls:
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _iterator_result_child_facts(
-        self,
+        self: _IterableCallsHost,
         source: AbstractValue,
         const_value: object,
     ) -> tuple[frozenset[str], frozenset[str]]:
@@ -288,7 +338,10 @@ class IterableCalls:
                     and isinstance(const_value[2], frozenset)
                     and isinstance(const_value[3], frozenset)
                 ):
-                    tail_facts = (const_value[2], const_value[3])
+                    tail_facts = (
+                        cast(frozenset[str], const_value[2]),
+                        cast(frozenset[str], const_value[3]),
+                    )
                 else:
                     tail_facts = self._static_iterable_prefix_tail_child_facts(source) or (
                         self._iter_element_local_ref_targets(source),
@@ -304,7 +357,7 @@ class IterableCalls:
         ), self._iter_element_contained_object_ids(source)
 
     def _infer_iterable_bool_reduction_call(
-        self,
+        self: _IterableCallsHost,
         name: str,
         args: list[AbstractValue],
         env: TypeEnv | None = None,
@@ -353,7 +406,9 @@ class IterableCalls:
         self._check_bool_like(item, f"{name}(...) item")
         return AbstractValue.of_type("bool", origin=name)
 
-    def _infer_iterable_sum_call(self, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_iterable_sum_call(
+        self: _IterableCallsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) not in {1, 2}:
             raise TypeFlowError("sum(...) expects 1 or 2 arguments")
         start = (
