@@ -4,8 +4,11 @@ from __future__ import annotations
 
 __all__ = ["ExpectedIndexCallAnalysis"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -26,14 +29,90 @@ from typeflow.model import (
     SliceExpr,
     TupleLiteral,
 )
-from typeflow.types import TypeKind
+from typeflow.types import TypeKey, TypeKind
+
+
+class _ExpectedIndexCallHost(Protocol):
+    """expected index/call 分析所需的最小宿主协作契约。"""
+
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _tuple_literal_from_values: Callable[..., AbstractValue]
+    _list_literal_from_values: Callable[..., AbstractValue]
+    _dict_literal_from_values: Callable[..., AbstractValue]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _reject_deallocated_region_value: Callable[..., AbstractValue]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _static_expected_binding_value_for_expr: Callable[..., AbstractValue | None]
+    _slice_has_constant_bounds: Callable[..., bool]
+    _static_slice_step_is_zero: Callable[..., bool]
+    _expected_container_element_annotation: Callable[..., str | None]
+    _expected_tuple_element_annotations: Callable[..., tuple[str, ...] | None]
+    _constructor_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
+    _infer_new_object_with_values: Callable[..., AbstractValue]
+    _apply_constructor_effects: Callable[..., TypeEnv]
+    _resolve_import_alias_name: Callable[..., str]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _class_type_name_has_explicit_args: Callable[..., bool]
+    _canonical_class_value_name: Callable[..., str]
+    _builtin_call_expected_annotations: Callable[
+        ...,
+        tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None,
+    ]
+    _call_expected_annotations: Callable[
+        ...,
+        tuple[tuple[str | None, ...] | None, dict[str, str | None] | None],
+    ]
+    _has_any_call_expected_annotation: Callable[..., bool]
+    _infer_call_named: Callable[..., AbstractValue]
+    _next_call_is_definitely_exhausted: Callable[..., bool]
+    _advance_static_next_iterator: Callable[..., TypeEnv]
+    _advance_alloc_generations_for_call: Callable[..., TypeEnv]
+    _apply_call_effects_named: Callable[..., TypeEnv]
+    _type_object_call_target: Callable[..., AbstractValue | None]
+    _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
+    _infer_static_slice_access_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _infer_static_dict_index_access_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
+    _static_int_index_position: Callable[..., int | None]
+    _static_slice_expr_for_expected_context: Callable[..., SliceExpr | None]
+    _static_slice_selected_indices: Callable[..., tuple[int, ...] | None]
+    _static_slice_receiver_expected_annotations: Callable[
+        ..., dict[int, str] | None
+    ]
+    _static_slice_result_with_expected: Callable[..., AbstractValue]
+    _static_dict_literal_target_entry_index: Callable[..., int | None]
+    _type_object_constructor_expr_for_expected_call: Callable[
+        ..., NewObject | None
+    ]
+    _type_object_constructor_expr_for_expected_value: Callable[
+        ..., NewObject | None
+    ]
+    _new_object_expr_with_expected_class: Callable[..., NewObject | None]
 
 
 class ExpectedIndexCallAnalysis:
     """推导静态 index、slice、构造器和普通调用的期望类型。"""
 
     def _infer_static_index_access_for_statement_with_expected(
-        self,
+        self: _ExpectedIndexCallHost,
         expr: IndexAccess,
         env: TypeEnv,
         expected: str,
@@ -74,7 +153,7 @@ class ExpectedIndexCallAnalysis:
         return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _infer_static_slice_access_for_statement_with_expected(
-        self,
+        self: _ExpectedIndexCallHost,
         expr: IndexAccess,
         env: TypeEnv,
         expected: str,
@@ -116,7 +195,7 @@ class ExpectedIndexCallAnalysis:
         return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _static_slice_result_with_expected(
-        self, value: AbstractValue, expected: str
+        self: _ExpectedIndexCallHost, value: AbstractValue, expected: str
     ) -> AbstractValue:
         try:
             expected_members = self._annotation_members(expected)
@@ -136,7 +215,7 @@ class ExpectedIndexCallAnalysis:
         )
 
     def _static_slice_expr_for_expected_context(
-        self, index_expr: Expr, env: TypeEnv
+        self: _ExpectedIndexCallHost, index_expr: Expr, env: TypeEnv
     ) -> SliceExpr | None:
         slice_expr = index_expr if isinstance(index_expr, SliceExpr) else None
         if slice_expr is None:
@@ -152,7 +231,7 @@ class ExpectedIndexCallAnalysis:
         return slice_expr
 
     def _static_slice_selected_indices(
-        self, length: int, slice_expr: SliceExpr
+        self: _ExpectedIndexCallHost, length: int, slice_expr: SliceExpr
     ) -> tuple[int, ...] | None:
         if not self._slice_has_constant_bounds(slice_expr):
             return None
@@ -170,7 +249,7 @@ class ExpectedIndexCallAnalysis:
             return None
 
     def _static_slice_receiver_expected_annotations(
-        self,
+        self: _ExpectedIndexCallHost,
         receiver: TupleLiteral | ListLiteral,
         selected: tuple[int, ...],
         expected: str,
@@ -191,7 +270,7 @@ class ExpectedIndexCallAnalysis:
         }
 
     def _infer_static_dict_index_access_for_statement_with_expected(
-        self,
+        self: _ExpectedIndexCallHost,
         expr: IndexAccess,
         env: TypeEnv,
         expected: str,
@@ -218,7 +297,7 @@ class ExpectedIndexCallAnalysis:
         return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _static_dict_literal_target_entry_index(
-        self,
+        self: _ExpectedIndexCallHost,
         literal: DictLiteral,
         index_expr: Expr,
         env: TypeEnv,
@@ -235,7 +314,9 @@ class ExpectedIndexCallAnalysis:
                 target = position
         return target
 
-    def _static_int_index_position(self, expr: Expr, env: TypeEnv) -> int | None:
+    def _static_int_index_position(
+        self: _ExpectedIndexCallHost, expr: Expr, env: TypeEnv
+    ) -> int | None:
         index = self._static_expected_binding_value_for_expr(expr, env)
         if (
             index is None
@@ -246,7 +327,7 @@ class ExpectedIndexCallAnalysis:
         return index.const_value
 
     def _infer_new_object_for_statement(
-        self,
+        self: _ExpectedIndexCallHost,
         expr: NewObject,
         env: TypeEnv,
         *,
@@ -276,7 +357,7 @@ class ExpectedIndexCallAnalysis:
         return value, current
 
     def _new_object_expr_with_expected_class(
-        self, expr: NewObject, expected: str
+        self: _ExpectedIndexCallHost, expr: NewObject, expected: str
     ) -> NewObject | None:
         class_name = self._resolve_import_alias_name(expr.class_name)
         class_def = self._lookup_class_by_name(class_name)
@@ -311,7 +392,7 @@ class ExpectedIndexCallAnalysis:
         return replace(expr, class_name=candidates[0])
 
     def _infer_call_for_statement_with_expected(
-        self,
+        self: _ExpectedIndexCallHost,
         expr: Call,
         env: TypeEnv,
         expected_return: str,
@@ -392,7 +473,7 @@ class ExpectedIndexCallAnalysis:
         )
 
     def _type_object_constructor_expr_for_expected_call(
-        self,
+        self: _ExpectedIndexCallHost,
         name: str,
         env: TypeEnv,
         expected_return: str,
@@ -405,7 +486,7 @@ class ExpectedIndexCallAnalysis:
         )
 
     def _type_object_constructor_expr_for_expected_value(
-        self,
+        self: _ExpectedIndexCallHost,
         name: str,
         type_object: AbstractValue,
         expected_return: str,

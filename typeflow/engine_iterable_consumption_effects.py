@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["IterableConsumptionEffects"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -17,11 +20,52 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
+class _IterableConsumptionEffectsHost(Protocol):
+    """iterable consumption effect 分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _callable_value_may_raise_stop_iteration: Callable[..., bool]
+    _iter_element_storage_type: Callable[..., str]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _iter_element_value_from_storage: Callable[..., AbstractValue]
+    _membership_may_raise_stop_iteration: Callable[..., bool]
+    _apply_lazy_iterator_effects: Callable[..., TypeEnv]
+    _exhaust_static_iterator_expr: Callable[..., TypeEnv]
+    _is_builtin_iterable_type: Callable[..., bool]
+    _is_ref_like_type: Callable[..., bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _sequence_protocol_element_type_set: Callable[..., TypeSet | None]
+    _sequence_len_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sequence_len_effects: Callable[..., TypeEnv]
+    _sequence_getitem_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sequence_getitem_effects: Callable[..., TypeEnv]
+    _iterator_protocol_iter_value: Callable[..., AbstractValue | None]
+    _iterator_iter_may_raise_stop_iteration: Callable[..., bool]
+    _apply_iterator_iter_effects: Callable[..., TypeEnv]
+    _iterator_next_may_raise_stop_iteration: Callable[..., bool]
+    _apply_iterator_next_effects: Callable[..., TypeEnv]
+    _apply_lazy_iterator_bool_reduction_effects: Callable[..., TypeEnv]
+    _apply_static_iterator_bool_reduction_cursor_effects: Callable[
+        ..., TypeEnv | None
+    ]
+    _apply_static_bool_reduction_entry_effects: Callable[..., TypeEnv]
+    _iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
+    _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _infer_sequence_getitem: Callable[..., AbstractValue | None]
+    _infer_iterator_next_value: Callable[..., AbstractValue | None]
+    _apply_iterable_consumption_effects: Callable[..., TypeEnv]
+    _apply_iterable_bool_reduction_effects: Callable[..., TypeEnv]
+    _apply_dynamic_iterable_bool_reduction_effects: Callable[..., TypeEnv]
+    _dynamic_iterable_bool_reduction_items: Callable[..., tuple[AbstractValue, ...]]
+
+
 class IterableConsumptionEffects:
     """应用 sort/min-max callback 和 iterable bool-reduction effects。"""
 
     def _sort_key_callback_may_raise_stop_iteration(
-        self,
+        self: _IterableConsumptionEffectsHost,
         name: str,
         key: AbstractValue | None,
         iterable: AbstractValue,
@@ -55,7 +99,7 @@ class IterableConsumptionEffects:
         )
 
     def _min_max_key_callback_may_raise_stop_iteration(
-        self,
+        self: _IterableConsumptionEffectsHost,
         name: str,
         key: AbstractValue | None,
         candidates: list[AbstractValue],
@@ -93,7 +137,7 @@ class IterableConsumptionEffects:
         )
 
     def _builtin_readonly_method_may_raise_stop_iteration(
-        self,
+        self: _IterableConsumptionEffectsHost,
         method_name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -104,7 +148,7 @@ class IterableConsumptionEffects:
         return False
 
     def _apply_iterable_consumption_effects(
-        self,
+        self: _IterableConsumptionEffectsHost,
         iterable_expr: Expr,
         iterable: AbstractValue,
         env: TypeEnv,
@@ -223,7 +267,7 @@ class IterableConsumptionEffects:
         return current
 
     def _apply_iterable_bool_reduction_effects(
-        self,
+        self: _IterableConsumptionEffectsHost,
         name: str,
         iterable_expr: Expr,
         iterable: AbstractValue,
@@ -267,7 +311,7 @@ class IterableConsumptionEffects:
         )
 
     def _apply_dynamic_iterable_bool_reduction_effects(
-        self,
+        self: _IterableConsumptionEffectsHost,
         name: str,
         iterable_expr: Expr,
         iterable: AbstractValue,
@@ -315,7 +359,7 @@ class IterableConsumptionEffects:
         return current
 
     def _dynamic_iterable_bool_reduction_items(
-        self,
+        self: _IterableConsumptionEffectsHost,
         name: str,
         iterable: AbstractValue,
         env: TypeEnv,
