@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["StopIterationDetection"]
 
 from collections.abc import Iterable
@@ -32,10 +34,28 @@ from typeflow.model import (
 )
 
 
+class _StopIterationDetectionHost(Protocol):
+    """停止迭代扫描所需的最小宿主协作契约。"""
+
+    def _is_stop_iteration_expr(self, expr: Expr) -> bool: ...
+
+    def _index_assign_may_raise_stop_iteration(
+        self, stmt: IndexAssign, env: TypeEnv | None
+    ) -> bool: ...
+
+    def _expr_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv) -> bool: ...
+
+    def _stmt_stop_iteration_effect_exprs(self, stmt: Stmt) -> tuple[Expr, ...]: ...
+
+    def _stmts_contain_stop_iteration_raise(self, statements: Iterable[Stmt]) -> bool: ...
+
+
 class StopIterationDetection:
     """检测 statement/expression 中显式 StopIteration raise。"""
 
-    def _stmts_contain_stop_iteration_raise(self, statements: Iterable[Stmt]) -> bool:
+    def _stmts_contain_stop_iteration_raise(
+        self: _StopIterationDetectionHost, statements: Iterable[Stmt]
+    ) -> bool:
         for stmt in statements:
             if (
                 isinstance(stmt, Raise)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["TypeObjectInvoke"]
 
 from typeflow.domain import (
@@ -10,14 +12,35 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.model import Expr
-from typeflow.types import TypeKind
+from typeflow.types import TypeKey, TypeKind
+
+
+class _TypeObjectInvokeHost(Protocol):
+    """type-object invoke 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _callable_signature_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
+
+    def _infer_type_object_call_named(
+        self,
+        type_name: str,
+        callable_value: AbstractValue,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        arg_exprs: tuple[Expr, ...] | None,
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        *,
+        call_site: str | None = None,
+    ) -> AbstractValue: ...
 
 
 class TypeObjectInvoke:
     """处理 type-object invoke 的候选成员和构造调用。"""
 
     def _infer_mixed_type_object_invoke_members(
-        self,
+        self: _TypeObjectInvokeHost,
         callable_value: AbstractValue,
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],

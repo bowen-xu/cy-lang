@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 __all__ = ["BuiltinKwargs"]
 
 from collections.abc import Sequence
@@ -17,6 +19,24 @@ from typeflow.model import (
     Expr,
     Literal,
 )
+
+
+class _BuiltinKwargsHost(Protocol):
+    """builtin keyword normalization 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _values_local_ref_targets(
+        self, values: Sequence[AbstractValue]
+    ) -> frozenset[str]: ...
+
+    def _values_contained_object_ids(self, values: Sequence[AbstractValue]) -> frozenset[str]: ...
+
+    def _dict_update_dynamic_kwargs_source(self, value: AbstractValue) -> AbstractValue: ...
+
+    def _dict_update_static_kwargs_source(
+        self, items: Sequence[tuple[str, AbstractValue]]
+    ) -> AbstractValue: ...
 
 
 class BuiltinKwargs:
@@ -50,7 +70,7 @@ class BuiltinKwargs:
         return [key if key is not None else Literal(None), reverse]
 
     def _normalize_dict_update_method_kwargs(
-        self,
+        self: _BuiltinKwargsHost,
         receiver: AbstractValue,
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -94,7 +114,7 @@ class BuiltinKwargs:
         return result
 
     def _dict_update_static_kwargs_source(
-        self, items: Sequence[tuple[str, AbstractValue]]
+        self: _BuiltinKwargsHost, items: Sequence[tuple[str, AbstractValue]]
     ) -> AbstractValue:
         value_set = TypeSet.bottom()
         values: list[AbstractValue] = []
