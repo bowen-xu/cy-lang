@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv
-from typeflow.model import Expr, Stmt
+from typeflow.model import FunctionParam, Stmt
 
 __all__: list[str] = [
     "EffectSet",
@@ -48,17 +48,6 @@ class EffectSet:
             deletes_params=self.deletes_params | other.deletes_params,
             raises_stop_iteration=self.raises_stop_iteration or other.raises_stop_iteration,
         )
-
-
-@dataclass(frozen=True)
-class FunctionParam:
-    """Describe one function parameter and its default or variadic role."""
-
-    name: str
-    annotation: str | None = None
-    default: Expr | None = None
-    is_args: bool = False
-    is_kwargs: bool = False
 
 
 @dataclass(frozen=True)

@@ -8,10 +8,7 @@ on the current semantic-analysis implementation.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, TypeAlias
-
-if TYPE_CHECKING:
-    from typeflow.functions import FunctionParam
+from typing import TypeAlias
 
 __all__: list[str] = [
     "ArrayLiteral",
@@ -37,6 +34,7 @@ __all__: list[str] = [
     "For",
     "ForIterBinding",
     "ForIterableNonEmpty",
+    "FunctionParam",
     "GlobalDecl",
     "HasAttr",
     "If",
@@ -93,6 +91,17 @@ class Expr:
 
 class Stmt:
     """表示 TypeFlow 语句节点基类。"""
+
+
+@dataclass(frozen=True)
+class FunctionParam:
+    """Describe one function parameter and its default or variadic role."""
+
+    name: str
+    annotation: str | None = None
+    default: Expr | None = None
+    is_args: bool = False
+    is_kwargs: bool = False
 
 
 AssignmentTarget: TypeAlias = str | Expr | tuple["AssignmentTarget", ...]
