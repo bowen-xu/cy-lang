@@ -183,7 +183,7 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
     typed_module = cast(HIRModuleContract, module)
     typed_function = cast(HIRFunctionContract, function)
     function_name = typed_function.source_name or typed_function.name
-    actual_name = typed_function.name or function_name
+    actual_name = typed_function.name
     module_order = typed_function.provenance.module_order
     class_member_order = typed_function.provenance.class_member_order
     module_nodes = (*typed_module.body, *typed_module.declarations)
@@ -228,8 +228,8 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
                 continue
             typed_member = cast(HIRFunctionContract, member)
             member_name = typed_member.source_name or typed_member.name
-            member_actual_name = typed_member.name or member_name
-            if function_name is not None and {function_name, actual_name} & {
+            member_actual_name = typed_member.name
+            if {function_name, actual_name} & {
                 member_name,
                 member_actual_name,
             }:
