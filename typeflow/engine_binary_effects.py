@@ -4,8 +4,11 @@ from __future__ import annotations
 
 __all__ = ["BinaryEffects"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -16,21 +19,67 @@ from typeflow.engine_helpers import (
     reflected_operator_method_names,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Expr,
     Literal,
 )
+from typeflow.policy import TypeFlowPolicy
 from typeflow.types import (
     TypeKey,
     TypeKind,
 )
 
 
+class _BinaryEffectsHost(Protocol):
+    """binary/membership effect 分析所需的最小宿主协作契约。"""
+
+    policy: TypeFlowPolicy
+    max_variant_members: int
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _binop_candidate_types: Callable[[TypeKey], tuple[TypeKey, ...]]
+    _binop_result_type: Callable[..., AbstractValue | None]
+    _apply_class_operator_method_effects: Callable[..., TypeEnv | None]
+    _apply_lazy_iterator_membership_effects: Callable[..., TypeEnv]
+    _is_builtin_iterable_type: Callable[[TypeKey], bool]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _sequence_protocol_element_type_set: Callable[..., TypeSet | None]
+    _sequence_len_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sequence_len_effects: Callable[..., TypeEnv]
+    _sequence_getitem_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sequence_getitem_effects: Callable[..., TypeEnv]
+    _iterator_protocol_iter_value: Callable[..., AbstractValue | None]
+    _iterator_iter_may_raise_stop_iteration: Callable[..., bool]
+    _apply_iterator_iter_effects: Callable[..., TypeEnv]
+    _iterator_next_may_raise_stop_iteration: Callable[..., bool]
+    _apply_iterator_next_effects: Callable[..., TypeEnv]
+    _can_rewrite_static_iterator_cursor: Callable[[AbstractValue], bool]
+    _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iter_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _lazy_iterator_static_membership_consumption_plans: Callable[..., tuple[tuple[int, bool], ...]]
+    _replace_iter_prefix_value: Callable[..., AbstractValue]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+    _assign_static_iterator_expr: Callable[..., TypeEnv]
+    _infer_class_binop_overload: Callable[..., AbstractValue | None]
+    _infer_class_reflected_binop_overload: Callable[..., AbstractValue | None]
+    _apply_binop_effects: Callable[..., TypeEnv]
+    _apply_membership_effects: Callable[..., TypeEnv]
+    _apply_static_iterator_membership_cursor_effects: Callable[..., TypeEnv | None]
+
+
 class BinaryEffects:
     """处理 binary overload、membership 和 iterator cursor effects。"""
 
     def _infer_class_binop_overload(
-        self,
+        self: _BinaryEffectsHost,
         op: str,
         left: AbstractValue,
         left_type: TypeKey,
@@ -73,7 +122,7 @@ class BinaryEffects:
         return result if matched else None
 
     def _infer_class_reflected_binop_overload(
-        self,
+        self: _BinaryEffectsHost,
         op: str,
         left: AbstractValue,
         left_type: TypeKey,
@@ -120,7 +169,7 @@ class BinaryEffects:
         return result if matched else None
 
     def _apply_binop_effects(
-        self,
+        self: _BinaryEffectsHost,
         op: str,
         left_expr: Expr,
         left: AbstractValue,
@@ -204,7 +253,7 @@ class BinaryEffects:
         return current if matched else env
 
     def _apply_membership_effects(
-        self,
+        self: _BinaryEffectsHost,
         item_expr: Expr,
         item: AbstractValue,
         container_expr: Expr,
@@ -343,7 +392,7 @@ class BinaryEffects:
         return current
 
     def _apply_static_iterator_membership_cursor_effects(
-        self,
+        self: _BinaryEffectsHost,
         item: AbstractValue,
         iterator_expr: Expr,
         iterator: AbstractValue,
