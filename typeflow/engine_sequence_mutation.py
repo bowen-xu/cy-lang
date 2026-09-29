@@ -6,11 +6,13 @@ __all__ = ["SequenceMutation"]
 
 from collections.abc import Iterable
 from dataclasses import replace
+from typing import Protocol, cast
 
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
+    TypeSet,
 )
 from typeflow.engine_constants import STATIC_SEARCH_MISSING
 from typeflow.engine_helpers import (
@@ -22,11 +24,51 @@ from typeflow.model import (
 )
 
 
+class _ComparableConst(Protocol):
+    def __lt__(self, other: object, /) -> bool: ...
+
+    def __gt__(self, other: object, /) -> bool: ...
+
+
+class _SequenceMutationHost(Protocol):
+    """静态 sequence mutation 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_list_prefix_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_or_dynamic_sized_iterable_entries(self, source: AbstractValue, origin: str) -> tuple[AbstractValue, ...] | None: ...
+
+    def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
+
+    def _replace_static_container_facts(self, receiver_expr: Expr, receiver: AbstractValue, const_value: object, env: TypeEnv, extra_values: Iterable[AbstractValue] = ()) -> TypeEnv: ...
+
+    def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool: ...
+
+    def _list_prefix_const(
+        self, entries: Iterable[AbstractValue]
+    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[
+        str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]
+    ]: ...
+
+    def _infer_static_callable_item(self, callback: AbstractValue, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue: ...
+
+    def _check_orderable_candidates(self, name: str, candidates: tuple[AbstractValue, ...]) -> None: ...
+
+    def _static_list_prefix_search_result(self, name: str, prefix: tuple[AbstractValue, ...], target: AbstractValue, bounds: tuple[int, ...] = ()) -> int | object | None: ...
+
+    def _list_prefix_search_bounds_within_prefix(self, prefix: tuple[AbstractValue, ...], bounds: tuple[int, ...]) -> bool: ...
+
+    def _static_sequence_search_result(self, name: str, entries: tuple[AbstractValue, ...] | None, target: AbstractValue, bounds: tuple[int, ...] = ()) -> int | object | None: ...
+
+
 class SequenceMutation:
     """处理 list/sequence 的静态切片、搜索和变更事实。"""
 
     def _static_list_slice_assignment(
-        self,
+        self: _SequenceMutationHost,
         receiver: AbstractValue,
         slice_expr: SliceExpr,
         value: AbstractValue,
@@ -50,7 +92,7 @@ class SequenceMutation:
         return tuple(updated)
 
     def _static_list_prefix_slice_assignment(
-        self,
+        self: _SequenceMutationHost,
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
         value: AbstractValue,
@@ -79,7 +121,7 @@ class SequenceMutation:
         return tuple(updated)
 
     def _list_prefix_tail_slice_assignment_preserves_prefix(
-        self,
+        self: _SequenceMutationHost,
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> bool:
@@ -90,7 +132,7 @@ class SequenceMutation:
         return isinstance(start, int) and start >= len(prefix) and (step is None or step > 0)
 
     def _list_prefix_slice_assignment_safe_prefix_entries(
-        self,
+        self: _SequenceMutationHost,
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
@@ -111,7 +153,7 @@ class SequenceMutation:
         return prefix[:start]
 
     def _clear_static_container_facts(
-        self,
+        self: _SequenceMutationHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         env: TypeEnv,
@@ -122,7 +164,7 @@ class SequenceMutation:
         )
 
     def _dynamic_static_list_pop_entries(
-        self, entries: tuple[AbstractValue, ...]
+        self: _SequenceMutationHost, entries: tuple[AbstractValue, ...]
     ) -> tuple[AbstractValue, ...]:
         if not entries:
             return ()
@@ -139,7 +181,7 @@ class SequenceMutation:
         return tuple(updated)
 
     def _dynamic_static_list_insert_entries(
-        self,
+        self: _SequenceMutationHost,
         entries: tuple[AbstractValue, ...],
         item: AbstractValue,
     ) -> tuple[AbstractValue, ...]:
@@ -156,7 +198,7 @@ class SequenceMutation:
         return tuple(updated)
 
     def _dynamic_list_prefix_insert_entries(
-        self,
+        self: _SequenceMutationHost,
         prefix: tuple[AbstractValue, ...],
         item: AbstractValue,
     ) -> tuple[AbstractValue, ...]:
@@ -169,7 +211,7 @@ class SequenceMutation:
         return tuple(updated)
 
     def _dynamic_static_set_pop_entries(
-        self, entries: tuple[AbstractValue, ...]
+        self: _SequenceMutationHost, entries: tuple[AbstractValue, ...]
     ) -> tuple[AbstractValue, ...]:
         if not entries:
             return ()
@@ -179,7 +221,7 @@ class SequenceMutation:
         possible = replace(possible, const_value=UNKNOWN_CONST)
         return tuple(possible for _ in range(len(entries) - 1))
 
-    def _normalize_list_insert_index(self, index: int, length: int) -> int:
+    def _normalize_list_insert_index(self: _SequenceMutationHost, index: int, length: int) -> int:
         if index < 0:
             index += length
         if index < 0:
@@ -189,10 +231,15 @@ class SequenceMutation:
         return index
 
     def _static_list_remove_entries(
-        self,
+        self: _SequenceMutationHost,
         entries: tuple[AbstractValue, ...],
         target: AbstractValue,
-    ) -> tuple[AbstractValue, ...] | tuple[str, tuple[AbstractValue, ...]] | None:
+    ) -> (
+        tuple[AbstractValue, ...]
+        | tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
+        | None
+    ):
         if target.const_value is UNKNOWN_CONST:
             possible_match_indices = [
                 index
@@ -216,7 +263,7 @@ class SequenceMutation:
         return None
 
     def _static_list_sort_entries(
-        self,
+        self: _SequenceMutationHost,
         entries: tuple[AbstractValue, ...],
         *,
         reverse: bool = False,
@@ -224,12 +271,18 @@ class SequenceMutation:
         if any(entry.const_value is UNKNOWN_CONST for entry in entries):
             return None
         try:
-            return tuple(sorted(entries, key=lambda entry: entry.const_value, reverse=reverse))
+            return tuple(
+                sorted(
+                    entries,
+                    key=lambda entry: cast(_ComparableConst, entry.const_value),
+                    reverse=reverse,
+                )
+            )
         except TypeError:
             return None
 
     def _static_list_sort_entries_by_key(
-        self,
+        self: _SequenceMutationHost,
         entries: tuple[AbstractValue, ...],
         key: AbstractValue,
         env: TypeEnv,
@@ -254,7 +307,7 @@ class SequenceMutation:
                 entry
                 for _, entry in sorted(
                     keyed_entries,
-                    key=lambda item: item[0].const_value,
+                    key=lambda item: cast(_ComparableConst, item[0].const_value),
                     reverse=reverse,
                 )
             )
@@ -262,7 +315,7 @@ class SequenceMutation:
             return None
 
     def _static_list_search_result(
-        self,
+        self: _SequenceMutationHost,
         name: str,
         receiver: AbstractValue,
         target: AbstractValue,
@@ -277,7 +330,7 @@ class SequenceMutation:
         return self._static_list_prefix_search_result(name, prefix, target, bounds)
 
     def _static_list_prefix_search_result(
-        self,
+        self: _SequenceMutationHost,
         name: str,
         prefix: tuple[AbstractValue, ...],
         target: AbstractValue,
@@ -308,7 +361,7 @@ class SequenceMutation:
         return None
 
     def _list_prefix_search_bounds_within_prefix(
-        self,
+        self: _SequenceMutationHost,
         prefix: tuple[AbstractValue, ...],
         bounds: tuple[int, ...],
     ) -> bool:
@@ -318,7 +371,7 @@ class SequenceMutation:
         return start >= 0 and stop >= 0 and stop <= len(prefix)
 
     def _static_sequence_search_result(
-        self,
+        self: _SequenceMutationHost,
         name: str,
         entries: tuple[AbstractValue, ...] | None,
         target: AbstractValue,
@@ -367,7 +420,7 @@ class SequenceMutation:
         return None
 
     def _static_sequence_missing_search_message(
-        self, receiver_name: str, target: AbstractValue
+        self: _SequenceMutationHost, receiver_name: str, target: AbstractValue
     ) -> str:
         if target.const_value is UNKNOWN_CONST:
             return (
