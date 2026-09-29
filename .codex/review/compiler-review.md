@@ -629,3 +629,8 @@ summary 状态语义。目标 BasedPyright `0 errors / 76 warnings`、Ruff/compi
 风险与 zero-cost EH effect 语义。目标 BasedPyright `0 errors / 93 warnings`、Ruff/compileall、
 coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；六批后
 TypeFlow 静态快照为 `4392 errors / 14002 warnings`。
+2026-09-30 完成 PRE-002 numeric builtins host contract：为 `engine_numeric_builtins.py` 建立最小宿主 Protocol，
+明确 round/pow/divmod、allocation、abs/hash/len/str expected-type 协作边界；不改变 overload 筛选、返回
+注解或诊断。目标 BasedPyright `0 errors / 89 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；七批后 TypeFlow 静态快照为
+`4313 errors / 13926 warnings`。

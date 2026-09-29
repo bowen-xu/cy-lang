@@ -160,6 +160,15 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - 六个宿主契约批次后的 `basedpyright typeflow` 快照为 `4392 errors / 14002 warnings / 0 notes`；
   其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
 
+### 2026-09-30 PRE-002 numeric builtins host contract
+
+- 为 `typeflow/engine_numeric_builtins.py` 建立 `_NumericBuiltinsHost` Protocol，明确 round/pow/divmod、
+  allocation、abs/hash/len/str 的 expected-type 推导协作；保持 overload 筛选、返回注解和诊断行为不变。
+- 验证：目标 BasedPyright `0 errors`（89 warnings）、Ruff、compileall、coding-standard strict
+  `876 modules / 0 findings`，完整 TypeFlow `2129 passed / 383 subtests`。
+- 七个宿主契约批次后的 `basedpyright typeflow` 快照为 `4313 errors / 13926 warnings / 0 notes`；
+  其余 engine/context、tools 类型库存、composition-root 和 PRE-013 仍未完成。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |
