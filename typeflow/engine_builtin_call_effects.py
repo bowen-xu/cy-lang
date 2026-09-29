@@ -70,7 +70,9 @@ class _BuiltinCallEffectsHost(Protocol):
     _zip_call_parts: Callable[..., tuple[list[AbstractValue], AbstractValue | None]]
     _apply_iterable_bool_reduction_effects: Callable[..., TypeEnv]
     _builtin_consumed_iterable_indices: Callable[..., tuple[int, ...]]
-    _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
     _mark_param_child_delete_fact: Callable[..., TypeEnv]
     _mark_region_deleted: Callable[..., TypeEnv]
     _print_call_parts: Callable[

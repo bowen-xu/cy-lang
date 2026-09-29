@@ -71,7 +71,9 @@ class _BuiltinMethodEffectsHost(Protocol):
     _solve_static_method_summary: Callable[..., AbstractValue]
     _apply_summary_effects: Callable[..., TypeEnv]
     _is_interface_type: Callable[[TypeKey], bool]
-    _prepare_method_call_candidates: Callable[..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]]
+    _prepare_method_call_candidates: Callable[
+        ..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]
+    ]
     _arg_storage_signature: Callable[[list[AbstractValue]], tuple[str, ...]]
     _solve_method_summary: Callable[..., AbstractValue]
     _dict_constructor_pair_type: Callable[[TypeKey], tuple[TypeKey, TypeKey] | None]
@@ -80,7 +82,9 @@ class _BuiltinMethodEffectsHost(Protocol):
     _builtin_method_consumed_iterable_indices: Callable[..., tuple[int, ...]]
     _apply_membership_effects: Callable[..., TypeEnv]
     _read_ref_like_value: Callable[..., AbstractValue]
-    _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
 
 
 class BuiltinMethodEffects:

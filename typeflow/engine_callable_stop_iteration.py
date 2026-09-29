@@ -30,7 +30,16 @@ class _CallableStopIterationHost(Protocol):
     _stop_iteration_effect_stack: set[int]
     _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
-    _infer_call_parts_for_statement: Callable[..., tuple[list[AbstractValue], list[Expr], tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            list[Expr],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
     _is_type_object_value: Callable[[AbstractValue], bool]
     _normalize_builtin_method_kwargs: Callable[..., list[AbstractValue] | None]
     _infer_builtin_method: Callable[..., AbstractValue | None]
@@ -46,12 +55,16 @@ class _CallableStopIterationHost(Protocol):
     _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
     _specialize_function: Callable[..., FunctionDef]
     _is_interface_type: Callable[[TypeKey], bool]
-    _prepare_method_call_candidates: Callable[..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]]
+    _prepare_method_call_candidates: Callable[
+        ..., tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]
+    ]
     _type_object_value_members: Callable[[AbstractValue], tuple[TypeKey, ...]]
     _type_object_dispatch_classes_for_target: Callable[[TypeKey], tuple[ClassDef, ...]]
     _narrow_or_bind_args_for_params: Callable[..., list[AbstractValue] | None]
     _callable_signature_members: Callable[[AbstractValue], tuple[TypeKey, ...]]
-    _prepare_callable_storage_args: Callable[..., tuple[list[AbstractValue], dict[str, TypeSet]] | None]
+    _prepare_callable_storage_args: Callable[
+        ..., tuple[list[AbstractValue], dict[str, TypeSet]] | None
+    ]
     _callable_effects: Callable[[TypeKey], EffectSet]
     _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
     _type_object_value_name: Callable[[AbstractValue], str]
