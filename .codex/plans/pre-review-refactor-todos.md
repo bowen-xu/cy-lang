@@ -1753,6 +1753,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `2233 errors / 10902 warnings`。
 - adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-002 reference values host contract
+
+- 为 `typeflow/engine_reference_values.py` 建立显式宿主协作契约，覆盖 ref/cref/vref/uref、field/index lvalue、
+  deref、interface target compatibility 与 deallocated-region checks；不改变 borrow/lvalue ownership、vref
+  runtime compatibility、cleanup 或 ABI 语义。
+- 验证：目标 BasedPyright `0 errors / 67 warnings`，Ruff/compileall、coding-standard strict `876 modules /
+  0 findings` 通过；完整 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `2087 errors / 10756 warnings`。
+- adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-002 map/filter host contract
 
 - 为 `typeflow/engine_map_filter.py` 建立显式宿主协作契约，覆盖 map/filter lazy iterator、静态 entries、prefix
