@@ -646,3 +646,8 @@ composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
 `_apply_summary_index_field_writes`，保留 index-delete precedence、unknown index facts 与 field-path assignment。
 compileall、Ruff、TypeFlow `2335 passed / 383 subtests`；coding-standard `873 modules / 0 findings`；summary
 field-index-field/container/delete 阶段、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
+
+随后完成 PRE-010 TypeFlow summary field-index-field 批次：将嵌套字段路径 index-field 必写/可能写抽为
+`_apply_summary_field_index_field_writes`，保留 outer container lookup、delete precedence、unknown index facts 与
+nested field assignment。compileall、Ruff、coding-standard `873 modules / 0 findings`、TypeFlow `2335 passed /
+383 subtests`；summary container/delete 阶段、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁仍未完成。
