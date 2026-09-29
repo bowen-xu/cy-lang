@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
+from typing import override
 
 __all__: list[str] = [
     "TypeAliasResolver",
@@ -122,6 +123,7 @@ class TypeKey:
 
         return cls(TypeKind.NEVER, name="never")
 
+    @override
     def __str__(self) -> str:
         if self.kind in {
             TypeKind.PRIMITIVE,
@@ -295,7 +297,7 @@ class TypeAliasResolver:
     """Normalize type aliases without coupling the core parser to a module graph."""
 
     def __init__(self, aliases: dict[str, str] | None = None) -> None:
-        self.aliases = dict(aliases or {})
+        self.aliases: dict[str, str] = dict(aliases or {})
 
     def resolve(self, value: TypeKey | str, *, module: str | None = None) -> TypeKey:
         """Resolve aliases recursively while preserving module qualification."""
