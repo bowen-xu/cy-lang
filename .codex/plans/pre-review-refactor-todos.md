@@ -1716,6 +1716,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
   native 门禁仍记录为未完成。
 
+### 2026-09-30 PRE-002 runtime type values host contract
+
+- 为 `typeflow/engine_runtime_type_values.py` 建立 runtime type query、isinstance/issubclass、callable、hash、
+  hasattr 与 literal-pattern value 的显式宿主 Protocol；不改变 class/interface dispatch、静态 classinfo 容器、
+  hash summary、literal matching 或 ownership 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 53 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录静态快照降至 `2656 errors / 11466 warnings`；coding-standard strict `876 modules /
+  0 findings`。
+- StopIteration carrier、adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和
+  PRE-013 最终 ABI/LLJIT/native 门禁仍记录为未完成。
+
 ### 2026-09-30 PRE-002 type assignability host contract
 
 - 为 `typeflow/engine_type_assignability.py` 建立结构化类型可赋值、callable variance、interface constraint、
