@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TypeVar
+from typing import Protocol, TypeVar
 
 __all__ = ["CallKwargs"]
 
 ValueT = TypeVar("ValueT")
+AliasT = TypeVar("AliasT")
 
 from typeflow.domain import AbstractValue
 from typeflow.engine_constants import (
@@ -23,6 +24,26 @@ from typeflow.model import (
     Expr,
     Literal,
 )
+
+
+class _CallKwargsHost(Protocol):
+    """builtin call keyword layout 所需的最小宿主协作契约。"""
+
+    def _normalize_builtin_call_keyword_aliases(
+        self, name: str, kwargs: tuple[tuple[str, AliasT], ...]
+    ) -> tuple[tuple[str, AliasT], ...]: ...
+
+    def _dict_update_dynamic_kwargs_source(self, value: AbstractValue) -> AbstractValue: ...
+
+    def _dict_update_static_kwargs_source(
+        self, items: Sequence[tuple[str, AbstractValue]]
+    ) -> AbstractValue: ...
+
+    def _zip_strict_marker(self, value: AbstractValue) -> AbstractValue: ...
+
+    def _print_keyword_marker(
+        self, marker: object, value: AbstractValue, origin: str
+    ) -> AbstractValue: ...
 
 
 class CallKwargs:
@@ -56,7 +77,7 @@ class CallKwargs:
                 f"{call_name} does not accept keyword argument layout with {len(positional)} "
                 f"positional arguments"
             )
-        ordered = [None] * len(names)
+        ordered: list[ValueT | None] = [None] * len(names)
         for index, value in enumerate(positional):
             ordered[index] = value
         name_to_index = {name: index for index, name in enumerate(names)}
@@ -82,7 +103,7 @@ class CallKwargs:
         return [value for value in ordered[: last_value_index + 1] if value is not None]
 
     def _normalize_dict_constructor_call_kwargs(
-        self,
+        self: _CallKwargsHost,
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
@@ -135,7 +156,7 @@ class CallKwargs:
             raise TypeFlowError(
                 f"{call_name} keyword arguments cannot be mixed with positional arguments"
             )
-        values: dict[str, object] = {}
+        values: dict[str, ValueT] = {}
         for name, value in kwargs:
             if name not in {"start", "stop", "step"}:
                 raise TypeFlowError(f"{call_name} does not accept keyword argument '{name}'")
@@ -188,7 +209,7 @@ class CallKwargs:
         return [obj, key, reverse]
 
     def _normalize_sorted_call_expr_kwargs(
-        self,
+        self: _CallKwargsHost,
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
@@ -221,7 +242,7 @@ class CallKwargs:
         return [obj, key if key is not None else Literal(None), reverse]
 
     def _normalize_zip_call_kwargs(
-        self,
+        self: _CallKwargsHost,
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
@@ -244,7 +265,7 @@ class CallKwargs:
         return result
 
     def _normalize_zip_call_expr_kwargs(
-        self,
+        self: _CallKwargsHost,
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr]:
@@ -267,7 +288,7 @@ class CallKwargs:
         return result
 
     def _normalize_print_call_kwargs(
-        self,
+        self: _CallKwargsHost,
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
