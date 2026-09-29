@@ -1753,6 +1753,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `2233 errors / 10902 warnings`。
 - adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-013 TypeFlow contract formatting gate
+
+- 对本轮新增的三个宿主 Protocol 做 100 列规范收口；coding-standard strict 恢复为 `876 modules / 0 findings`，
+  Ruff 与目标 BasedPyright（合计 `0 errors / 159 warnings`）保持通过，无运行时或 ABI 变化。
+
 ### 2026-09-30 PRE-002 scalar builtin host contract
 
 - 为 `typeflow/engine_scalar_builtins.py` 建立显式宿主协作契约，覆盖 pow/divmod/ord/chr/print、primitive

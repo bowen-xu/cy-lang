@@ -930,6 +930,8 @@ BasedPyright `0 errors / 0 warnings`、Ruff/compileall、ownership 单测 `2 pas
 
 2026-09-30 完成 PRE-002 scalar builtin host contract：pow/divmod/ord/chr/print、primitive constructors、class overload 与静态常量推导模块改用显式宿主协作协议；仅收紧比较键、pow/chr 常量边界，保持数值结果、overload 选择、错误语义与 ownership。目标 BasedPyright `0 errors / 49 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2188 errors / 10882 warnings`。adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-013 TypeFlow contract formatting gate：收口本轮三个宿主 Protocol 的 100 列规范；coding-standard strict `876 modules / 0 findings`、Ruff 与目标 BasedPyright（合计 `0 errors / 159 warnings`）保持通过，无运行时或 ABI 变化。
+
 2026-09-30 完成 PRE-002 interface relation contracts：class/interface relations 与 interface validation 模块改用显式宿主协作协议，覆盖 MRO、associated type、signature/effect validation 与 soft-interface fallback；保持接口判定、泛型绑定、effects、ownership 与 zero-cost EH 语义。目标 BasedPyright 分别为 `0 errors / 90 warnings` 与 `0 errors / 83 warnings`，Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2390 errors / 11153 warnings`。此前暂缓的 `typeflow/`、`tools/` 已恢复纳入范围，但 adapter/StopIteration carrier、tools 类型债务、composition-root 解耦、长函数和 PRE-013 最终门禁仍待完成。
 2026-09-30 完成 PRE-002 variant type values host contract：variant construction、unsafe cast、type reflection、
 generic substitution 与 constructor-effect 模块改用显式宿主协作协议；保持 payload ownership、reference checks、
