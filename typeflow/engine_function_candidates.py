@@ -80,36 +80,44 @@ class FunctionCandidates:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         original = function
-        function = self._specialize_function(function, args)
-        self._record_generic_specialization(original, function, args)
-        key = self._function_key(function, args)
-        summary = self._summaries.get(key)
+        function = self._specialize_function(  # pyright: ignore[reportPrivateUsage]
+            function, args
+        )
+        self._record_generic_specialization(  # pyright: ignore[reportPrivateUsage]
+            original, function, args
+        )
+        key = self._function_key(  # pyright: ignore[reportPrivateUsage]
+            function, args
+        )
+        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage]
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary
-        if key in self._active_summaries:
-            return self._materialize_summary_return_for_call(
+            self._summaries[key] = summary  # pyright: ignore[reportPrivateUsage]
+        if key in self._active_summaries:  # pyright: ignore[reportPrivateUsage]
+            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
-            return self._materialize_summary_return_for_call(
+        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:  # pyright: ignore[reportPrivateUsage]
+            return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(
+        value = self._solve_function_summary(  # pyright: ignore[reportPrivateUsage]
             function,
             key,
             args,
-            base_env=self._module_init_summary_base_env(function, env),
+            base_env=self._module_init_summary_base_env(  # pyright: ignore[reportPrivateUsage]
+                function, env
+            ),
         )
-        return self._materialize_summary_return_for_call(
+        return self._materialize_summary_return_for_call(  # pyright: ignore[reportPrivateUsage]
             summary,
             key,
             args,
