@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["CallableValues"]
 
 from typeflow.domain import (
@@ -12,11 +15,14 @@ from typeflow.domain import (
 )
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
+    EffectSet,
     FunctionDef,
+    FunctionKey,
     FunctionSummary,
     SummaryStatus,
 )
 from typeflow.model import Expr
+from typeflow.policy import TypeFlowPolicy
 from typeflow.type_key_analysis import type_key_contains
 from typeflow.types import (
     TypeKey,
@@ -25,11 +31,57 @@ from typeflow.types import (
 )
 
 
+class _CallableValuesHost(Protocol):
+    """声明 callable/type-object value 分析所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    policy: TypeFlowPolicy
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _active_summaries: set[FunctionKey]
+    _seeded_summary_keys: set[FunctionKey]
+    _apply_type_object_call_effects_named: Callable[..., TypeEnv]
+    _type_object_value_name: Callable[..., str]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
+    _narrow_or_bind_args_for_params: Callable[..., list[AbstractValue] | None]
+    _specialize_function: Callable[..., FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _function_may_raise_stop_iteration: Callable[..., bool]
+    _function_key: Callable[..., FunctionKey]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _callable_signature_members: Callable[..., tuple[TypeKey, ...]]
+    _infer_callable_candidate: Callable[..., AbstractValue]
+    _materialize_summary_return_for_call: Callable[..., AbstractValue]
+    _solve_function_summary: Callable[..., AbstractValue]
+    _callable_generic_name: Callable[..., str | None]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _bind_callable_generic_annotation: Callable[..., bool]
+    _substitute_callable_type_key: Callable[..., TypeKey]
+    _callable_effects: Callable[..., EffectSet]
+    _apply_effect_set: Callable[..., TypeEnv]
+    _autobind_cref_type_arg: Callable[..., AbstractValue | None]
+    _narrow_type_set_to_annotation: Callable[..., TypeSet]
+    _coerce_numeric_value_to_declared_primitive: Callable[..., AbstractValue | None]
+
+    _apply_invoke_effects: Callable[..., TypeEnv]
+    _apply_mixed_type_object_invoke_effects: Callable[..., TypeEnv]
+    _is_type_object_value: Callable[..., bool]
+    _type_object_value_members: Callable[..., tuple[TypeKey, ...]]
+    _infer_callable_storage: Callable[..., AbstractValue]
+    _apply_callable_storage_effects: Callable[..., TypeEnv]
+    _callable_signature_accepts: Callable[..., bool]
+    _prepare_callable_storage_args: Callable[
+        ..., tuple[list[AbstractValue], dict[str, TypeSet]] | None
+    ]
+
+
 class CallableValues:
     """推导 callable candidate、storage 和 type-object value。"""
 
     def _apply_invoke_effects(
-        self,
+        self: _CallableValuesHost,
         callable_value: AbstractValue,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
@@ -126,7 +178,7 @@ class CallableValues:
         return current
 
     def _apply_mixed_type_object_invoke_effects(
-        self,
+        self: _CallableValuesHost,
         callable_value: AbstractValue,
         arg_exprs: tuple[Expr, ...],
         kwarg_exprs: tuple[tuple[str, Expr], ...],
@@ -158,12 +210,16 @@ class CallableValues:
             current = current.join(branch, max_members=self.max_variant_members)
         return current
 
-    def _is_type_object_value(self, value: AbstractValue) -> bool:
+    def _is_type_object_value(
+        self: _CallableValuesHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
         return bool(self._type_object_value_members(value))
 
-    def _type_object_value_members(self, value: AbstractValue) -> tuple[TypeKey, ...]:
+    def _type_object_value_members(
+        self: _CallableValuesHost, value: AbstractValue
+    ) -> tuple[TypeKey, ...]:
         if value.type_set.is_top or value.type_set.is_bottom:
             return ()
         members: list[TypeKey] = []
@@ -181,13 +237,13 @@ class CallableValues:
             return ()
         return tuple(dict.fromkeys(members))
 
-    def _type_object_value_name(self, value: AbstractValue) -> str:
+    def _type_object_value_name(self: _CallableValuesHost, value: AbstractValue) -> str:
         if value.const_value is not UNKNOWN_CONST:
             return str(value.const_value)
         return value.type_set.to_storage_type()
 
     def _infer_callable_candidate(
-        self,
+        self: _CallableValuesHost,
         function: FunctionDef,
         captured_env: TypeEnv,
         args: list[AbstractValue],
@@ -237,7 +293,7 @@ class CallableValues:
         )
 
     def _infer_callable_storage(
-        self,
+        self: _CallableValuesHost,
         callable_value: AbstractValue,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr, ...] | None = None,
@@ -289,7 +345,7 @@ class CallableValues:
         return AbstractValue.from_type_set(result, origin="invoke")
 
     def _apply_callable_storage_effects(
-        self,
+        self: _CallableValuesHost,
         callable_value: AbstractValue,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
@@ -311,11 +367,13 @@ class CallableValues:
             current = self._apply_effect_set(effects, arg_exprs, prepared_args, current)
         return current
 
-    def _callable_signature_accepts(self, typ: TypeKey, args: list[AbstractValue]) -> bool:
+    def _callable_signature_accepts(
+        self: _CallableValuesHost, typ: TypeKey, args: list[AbstractValue]
+    ) -> bool:
         return self._prepare_callable_storage_args(typ, args, None, None) is not None
 
     def _prepare_callable_storage_args(
-        self,
+        self: _CallableValuesHost,
         typ: TypeKey,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr, ...] | None,
