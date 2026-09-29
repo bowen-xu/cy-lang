@@ -985,6 +985,11 @@ list/set/tuple/dict、静态 entries、dynamic sized expansion 与 ownership fac
 contained-object 语义。目标 BasedPyright `0 errors / 61 warnings`、Ruff/compileall、coding-standard strict
 `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3116 errors / 12088 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
+2026-09-30 完成 PRE-002 access conditions host contract：access condition 模块改用显式宿主协作协议，覆盖
+field/index/deref 的 isinstance、type-is、hasattr 与 callable refinement；保持环境收窄、static facts 和
+ref/lvalue 写回语义。目标 BasedPyright `0 errors / 77 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
+`3058 errors / 11961 warnings`。其余 TypeFlow/tools/composition-root 与 PRE-013 最终门禁仍待处理。
 2026-09-30 完成 PRE-002 primitive methods host contract：primitive/operator、dict type-object、container 与
 iterator constructor 模块改用显式宿主契约，保留 numeric 检查、静态 entries、range/len 和 lazy-effect 边界。
 目标 BasedPyright `0 errors / 76 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`

@@ -737,3 +737,8 @@ Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlo
 保持类型推导、hashable 校验、常量合并和 contained-object 语义。目标 BasedPyright `0 errors / 61 warnings`、
 Ruff/compileall 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至
 `3116 errors / 12088 warnings`。其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 access conditions host contract：`engine_access_conditions.py` 以显式宿主 Protocol
+声明 field/index/deref 的 isinstance、type-is、hasattr 与 callable refinement 协作；保持分支收窄、static
+index facts、ref/lvalue 写回和属性判定语义。目标 BasedPyright `0 errors / 77 warnings`、Ruff/compileall 与
+完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `3058 errors / 11961 warnings`。
+其余 tools/composition-root 及 PRE-013 最终门禁仍未完成。
