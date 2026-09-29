@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Protocol
+
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeSet,
 )
 from typeflow.engine_constants import STR_PREDICATE_METHODS
 from typeflow.engine_model import TypeFlowError
 from typeflow.model import MethodCall
 from typeflow.types import (
+    TypeKey,
     TypeKind,
     parse_type,
 )
@@ -21,11 +26,65 @@ __all__: list[str] = [
 BUILTIN_METHOD_UNHANDLED = object()
 
 
+class _BuiltinSequenceMethodHost(Protocol):
+    """early builtin sequence dispatch 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _container_copy_result_type(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> TypeKey: ...
+
+    def _container_site_id(self, expr: object, prefix: str) -> str: ...
+
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_list_prefix_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _list_prefix_const_preserving_tail(
+        self, receiver: AbstractValue, entries: Iterable[AbstractValue]
+    ) -> object: ...
+
+    def _static_dict_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[tuple[object, AbstractValue], ...] | None: ...
+
+    def _infer_str_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue: ...
+
+    def _single_container_element_storage(
+        self, receiver: AbstractValue, kind: TypeKind
+    ) -> str | None: ...
+
+    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool: ...
+
+    def _iterable_value_assignable_to_storage(
+        self, actual: AbstractValue, expected_element: str
+    ) -> bool: ...
+
+    def _iter_element_type_set(self, value: AbstractValue) -> TypeSet: ...
+
+    def _iter_element_storage_type(
+        self, value: AbstractValue, fallback: TypeSet | None = None
+    ) -> str: ...
+
+    def _check_int_index(self, index: AbstractValue, context: str) -> None: ...
+
+
 class BuiltinSequenceMethodPhase:
     """处理无需进入集合与字典分派的早期内建方法。"""
 
     def _infer_builtin_sequence_method(
-        self,
+        self: _BuiltinSequenceMethodHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
