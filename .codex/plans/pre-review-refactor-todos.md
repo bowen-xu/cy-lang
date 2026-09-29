@@ -1343,3 +1343,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_pattern_values.py` 建立 tuple/class pattern value analysis 的最小宿主 Protocol，明确 literal/type narrowing、runtime storage candidates、class MRO/field lookup、annotation resolution、field access 和 total-pattern 判定协作边界；不改变 pattern match、field binding、常量匹配或诊断语义。
 - 验证：目标 BasedPyright `0 errors / 59 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `4993 errors / 14821 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 analysis orchestration host contract
+
+- 为 `engine_analysis.py` 建立公开分析入口、模块环境初始化和异常路由的最小宿主 Protocol，明确 modules/current-module、summary/module-env cache、CFG analysis、policy/lowering validation、StopIteration detection 与 exception surface lookup 协作边界；不改变 module initialization、CFG propagation、exception routing 或 diagnostics 语义。
+- 验证：目标 BasedPyright `0 errors / 46 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
+- 全目录 TypeFlow BasedPyright 快照更新为 `4959 errors / 14776 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
