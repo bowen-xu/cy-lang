@@ -1097,3 +1097,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `typeflow.domain` 降为公共兼容入口；旧编号 fragment 生产路径已删除，`domain_operations` 仅保留无状态运算和兼容导出，未改变 binding/field/index/cleanup/ownership join 语义。
 - 验证：compileall、Ruff、`type_env.py`/domain 相关 BasedPyright `0 errors / 0 warnings`、coding-standard strict `876 modules / 0 findings`、feature ownership/dependency `0 findings`；完整 TypeFlow `2385 passed / 587 subtests`。
 - 全仓 TypeFlow BasedPyright 快照由 `6549 errors / 17246 warnings` 降至 `6234 errors / 16360 warnings`；其余 engine/context/type fragment 债务、composition-root session owner 与 PRE-013 最终长测仍未完成。
+
+### 2026-09-30 PRE-002/008 incremental session contract
+
+- 将 `TypeFlowIncrementalSessionPart01`–`Part03` 合并为 `typeflow/incremental_session.py`，结果模型与 sentinel/hashable 工具迁入 `incremental_models.py`；`incremental.py` 仅保留兼容 facade。
+- 保持模块依赖失效、摘要缓存/重放、稳定签名、静态参数恢复和增量重算行为；删除旧编号 fragment 生产路径。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors`、coding-standard strict `875 modules / 0 findings`、feature ownership/dependency `0 findings`；增量精准回归 `35 passed / 100 subtests`。
+- 仍未完成：TypeFlow engine/context 其余类型库存、三大 composition-root session/collaborator 解耦、全仓 BasedPyright 零诊断和 PRE-013 最终长测。
