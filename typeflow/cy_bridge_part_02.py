@@ -15,7 +15,7 @@ __all__: list[str] = [
 
 from typeflow.adapters import CyHIRAdapter
 from typeflow.adapters.metadata import optional_attribute
-from typeflow.cy_bridge import (
+from typeflow.cy_bridge_context import (
     CyTypeFlowBridgeError,
     CyTypeFlowReturnBootstrapDecision,
     CyTypeFlowReturnBootstrapResult,

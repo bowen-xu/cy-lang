@@ -11,7 +11,7 @@ __all__: list[str] = [
     "run_cy_typeflow_return_gate",
 ]
 
-from typeflow.cy_bridge import (
+from typeflow.cy_bridge_context import (
     CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS,
     CyTypeFlowEnforcementError,
     CyTypeFlowReturnGateResult,

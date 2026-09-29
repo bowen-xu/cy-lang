@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+import sys
+from collections.abc import Callable, Iterable
 from typing import Protocol, cast
-
-import typeflow.cy_bridge as _cy_bridge
 
 __all__: list[str] = [
     "audit_cy_semantic_hir_returns",
@@ -24,7 +23,7 @@ __all__: list[str] = [
 
 from typeflow.adapters import CyHIRAdapter
 from typeflow.classes import ClassDef, FieldDef
-from typeflow.cy_bridge import (
+from typeflow.cy_bridge_context import (
     BUILTIN_EXCEPTIONS,
     CY_TYPEFLOW_RETURN_GATE_ENV,
     CY_TYPEFLOW_RETURN_GATE_MODES,
@@ -33,11 +32,13 @@ from typeflow.cy_bridge import (
     exception_matches,
 )
 from typeflow.functions import FunctionDef, FunctionParam
+from typeflow.incremental import TypeFlowIncrementalSession
 from typeflow.model import FieldAssign, Literal, Name
 from typeflow.reporting import (
     semantic_hir_report_return_batch_report,
     semantic_hir_return_enforcement_plan,
     semantic_hir_return_statements,
+    semantic_hir_typeflow_incremental_session,
 )
 from typeflow.reporting_hir_contract import (
     HIRClassContract,
@@ -55,7 +56,33 @@ from typeflow.types import TypeKind, parse_type
 
 
 class _TypeFlowResultLike(Protocol):
-    return_env: object | None
+    return_env: _ReturnEnvironmentLike | None
+
+
+class _ReturnEnvironmentLike(Protocol):
+    def lookup(self, name: str) -> object | None:
+        """Return the binding for one local name when present."""
+
+
+_IncrementalSessionFactory = Callable[..., TypeFlowIncrementalSession]
+
+
+def _incremental_session_factory() -> _IncrementalSessionFactory:
+    """Resolve the facade patch seam without importing the facade statically."""
+
+    bridge_module = sys.modules.get("typeflow.cy_bridge")
+    if bridge_module is None:
+        return semantic_hir_typeflow_incremental_session
+    candidate = cast(
+        object,
+        vars(bridge_module).get(
+            "semantic_hir_typeflow_incremental_session",
+            semantic_hir_typeflow_incremental_session,
+        ),
+    )
+    if callable(candidate):
+        return cast(_IncrementalSessionFactory, candidate)
+    return semantic_hir_typeflow_incremental_session
 
 
 def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:
@@ -83,7 +110,7 @@ def audit_cy_semantic_hir_returns(
     builtin_classes = cy_typeflow_builtin_exception_classes()
     builtin_functions = cy_typeflow_runtime_intrinsic_functions()
     # 通过公共门面解析协作者，保留测试和宿主对门面符号的替换能力。
-    incremental_session = _cy_bridge.semantic_hir_typeflow_incremental_session(
+    incremental_session = _incremental_session_factory()(
         module,
         adapter=adapter,
         builtin_classes=builtin_classes,
