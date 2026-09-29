@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
+from typing import Protocol
 
 __all__ = ["SequenceMethods"]
 
@@ -20,11 +22,174 @@ from typeflow.model import MethodCall
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
 
+class _SequenceMethodsHost(Protocol):
+    """sequence builtin 分派所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    _infer_builtin_type_object_method: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_dunder_str_method: Callable[
+        [AbstractValue, list[AbstractValue]], AbstractValue | None
+    ]
+    _infer_str_method: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None], AbstractValue
+    ]
+    _infer_primitive_operator_method: Callable[
+        [str, AbstractValue, list[AbstractValue]], AbstractValue | None
+    ]
+    _infer_builtin_sequence_method: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None | object,
+    ]
+    _infer_membership_op: Callable[[str, AbstractValue, AbstractValue], AbstractValue]
+    _infer_invoke_with_values: Callable[..., AbstractValue]
+
+    _type_assignable_to: Callable[..., bool]
+    _type_set_assignable_to: Callable[..., bool]
+    _type_sets_may_overlap: Callable[[TypeSet, TypeSet], bool]
+    _value_assignable_to_storage: Callable[[AbstractValue, str], bool]
+    _iterable_value_assignable_to_storage: Callable[[AbstractValue, str], bool]
+    _iter_element_type_set: Callable[[AbstractValue], TypeSet]
+    _iter_element_storage_type: Callable[[AbstractValue, TypeSet | None], str]
+    _iter_element_value_from_storage: Callable[
+        [AbstractValue, str, str | None], AbstractValue
+    ]
+    _single_container_element_storage: Callable[[AbstractValue, TypeKind], str | None]
+    _container_site_id: Callable[[MethodCall | None, str], str]
+
+    _check_bool_like: Callable[[AbstractValue, str], None]
+    _check_hashable_value: Callable[[AbstractValue, str], None]
+    _check_hashable_type: Callable[[TypeKey, str], None]
+    _check_hashable_type_set: Callable[[TypeSet, str], None]
+    _check_optional_str_bounds: Callable[[Sequence[AbstractValue], str], None]
+    _check_higher_order_callable_accepts_all: Callable[
+        [str, AbstractValue, list[AbstractValue], TypeEnv], None
+    ]
+    _check_orderable_candidates: Callable[[str, tuple[AbstractValue, ...]], None]
+
+    _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_tuple_search_entries: Callable[
+        [AbstractValue, TypeKey], tuple[AbstractValue, ...] | None
+    ]
+    _static_list_search_result: Callable[
+        [str, AbstractValue, AbstractValue, tuple[int, ...]], int | object | None
+    ]
+    _static_range_search_result: Callable[
+        [str, AbstractValue, AbstractValue], int | object | None
+    ]
+    _static_sequence_search_result: Callable[
+        [str, tuple[AbstractValue, ...] | None, AbstractValue, tuple[int, ...]],
+        int | object | None,
+    ]
+    _static_sequence_missing_search_message: Callable[[str, AbstractValue], str]
+    _static_str_bounds: Callable[[Sequence[AbstractValue]], tuple[int, ...] | None]
+    _static_list_pop_value: Callable[
+        [AbstractValue, list[AbstractValue], str], AbstractValue
+    ]
+    _static_set_pop_value: Callable[[AbstractValue, str], AbstractValue]
+
+    _dict_receiver_key_value_types: Callable[
+        [AbstractValue, TypeKey], tuple[TypeKey, TypeKey]
+    ]
+    _dict_update_has_keyword_source: Callable[[Sequence[AbstractValue]], bool]
+    _dict_update_source_key_value_types: Callable[
+        [AbstractValue, TypeKey], tuple[TypeKey, TypeKey] | None
+    ]
+    _dict_possible_read_value: Callable[
+        [AbstractValue, str, str, AbstractValue | None], AbstractValue
+    ]
+    _static_dict_entries: Callable[
+        [AbstractValue], tuple[tuple[object, AbstractValue], ...] | None
+    ]
+    _static_dict_key_value: Callable[
+        [AbstractValue, AbstractValue], AbstractValue | None
+    ]
+    _static_dict_key_present: Callable[[AbstractValue, AbstractValue], bool | None]
+    _static_dict_popitem_value: Callable[[AbstractValue, str, str], AbstractValue]
+    _static_dict_dynamic_key_cannot_match: Callable[
+        [tuple[tuple[object, AbstractValue], ...], AbstractValue], bool
+    ]
+    _dict_view_local_ref_targets: Callable[
+        [str, Iterable[tuple[object, AbstractValue]]], frozenset[str]
+    ]
+    _dict_view_contained_object_ids: Callable[
+        [str, Iterable[tuple[object, AbstractValue]]],
+        frozenset[str],
+    ]
+
+    _static_set_value_present: Callable[[AbstractValue, AbstractValue], bool | None]
+    _static_set_relation_result: Callable[
+        [str, AbstractValue, AbstractValue], bool | None
+    ]
+    _static_set_multi_entries: Callable[
+        [str, AbstractValue, Sequence[AbstractValue]], tuple[AbstractValue, ...] | None
+    ]
+    _set_binary_result_local_ref_targets: Callable[
+        [str, AbstractValue, Sequence[AbstractValue]], frozenset[str]
+    ]
+    _set_binary_result_contained_object_ids: Callable[
+        [str, AbstractValue, Sequence[AbstractValue]], frozenset[str]
+    ]
+    _values_local_ref_targets: Callable[
+        [Iterable[AbstractValue], TypeEnv | None], frozenset[str]
+    ]
+    _values_contained_object_ids: Callable[
+        [Iterable[AbstractValue], TypeEnv | None], frozenset[str]
+    ]
+    _list_sort_key_reverse_args: Callable[
+        [list[AbstractValue]], tuple[AbstractValue | None, AbstractValue | None]
+    ]
+
+    _infer_builtin_method: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_search: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_pop: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_dict_methods: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_views: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_contains: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_set_methods: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_mutators: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_sort: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+    _infer_sequence_clear: Callable[
+        [str, AbstractValue, list[AbstractValue], MethodCall | None],
+        AbstractValue | None,
+    ]
+
+
 class SequenceMethods(BuiltinSequenceMethodPhase):
     """推导 sequence builtin method 的返回值和 effects。"""
 
     def _infer_builtin_method(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -53,7 +218,9 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             name, receiver, args, call_expr
         )
         if sequence_result is not BUILTIN_METHOD_UNHANDLED:
-            return sequence_result
+            if isinstance(sequence_result, AbstractValue) or sequence_result is None:
+                return sequence_result
+            return None
         result = self._infer_sequence_search(name, receiver, args, call_expr)
         if result is not None:
             return result
@@ -81,7 +248,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         return self._infer_sequence_clear(name, receiver, args, call_expr)
 
     def _infer_sequence_search(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -273,9 +440,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     )
             return result
 
-
     def _infer_sequence_pop(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -311,9 +477,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             if handled:
                 return result.with_type_set(result.type_set, origin="pop")
 
-
     def _infer_sequence_dict_methods(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -563,9 +728,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 return result
             return AbstractValue.of_type("NoneType", origin="dict.update")
 
-
     def _infer_sequence_views(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -627,9 +791,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 )
             return view
 
-
     def _infer_sequence_contains(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -641,9 +804,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 raise TypeFlowError("contains expects 1 argument")
             return self._infer_membership_op("in", args[0], receiver)
 
-
     def _infer_sequence_set_methods(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -759,17 +921,18 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     value = replace(
                         value,
                         const_value=const_entries,
-                        local_ref_targets=self._values_local_ref_targets(const_entries),
+                        local_ref_targets=self._values_local_ref_targets(
+                            const_entries, None
+                        ),
                         contained_object_ids=self._values_contained_object_ids(
-                            const_entries
+                            const_entries, None
                         ),
                     )
                 result = result.join(value, max_members=self.max_variant_members)
             return result
 
-
     def _infer_sequence_mutators(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -862,9 +1025,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     )
             return result
 
-
     def _infer_sequence_sort(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -901,9 +1063,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                         self._check_orderable_candidates("list.sort key", (key_value,))
             return AbstractValue.of_type("NoneType", origin=f"list.{name}")
 
-
     def _infer_sequence_clear(
-        self,
+        self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
