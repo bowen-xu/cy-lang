@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 __all__: list[str] = ["optional_attribute"]
 
 
@@ -22,6 +24,6 @@ def optional_attribute(node: object, name: str, default: object | None = None) -
     """
 
     try:
-        return getattr(node, name)
+        return cast(object, getattr(node, name))
     except AttributeError:
         return default
