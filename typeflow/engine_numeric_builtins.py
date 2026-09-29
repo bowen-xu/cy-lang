@@ -4,12 +4,16 @@ from __future__ import annotations
 
 __all__ = ["NumericBuiltins"]
 
+from collections.abc import Callable, Iterable
+from typing import Protocol
+
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeSet,
 )
-from typeflow.model import Call
+from typeflow.functions import FunctionDef
+from typeflow.model import Call, Expr
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -17,11 +21,65 @@ from typeflow.types import (
 )
 
 
+class _NumericBuiltinsHost(Protocol):
+    """numeric/allocation builtin expected-type 推导所需的宿主契约。"""
+
+    _class_defs: Callable[[], tuple[ClassDef, ...]]
+    _projected_positional_arg_exprs: Callable[
+        [tuple[Expr, ...]], tuple[Expr, ...] | None
+    ]
+    _projected_call_kwargs: Callable[
+        [tuple[tuple[str, Expr], ...], tuple[Expr, ...]],
+        tuple[tuple[str, Expr], ...] | None,
+    ]
+    _call_layout_expected_annotations_from_param_map: Callable[
+        ..., tuple[tuple[str | None, ...], dict[str, str | None]] | None
+    ]
+    _numeric_primitive_expected_candidates: Callable[[], tuple[TypeKey, ...]]
+    _integer_primitive_expected_candidates: Callable[[], tuple[TypeKey, ...]]
+    _type_candidates_expected_annotation: Callable[[Iterable[TypeKey]], str | None]
+    _expected_accepts_type: Callable[[str, str], bool]
+    _round_result_type: Callable[..., str]
+    _pow_mod_result_type: Callable[[TypeKey, TypeKey, TypeKey], str | None]
+    _modulo_result_type: Callable[[TypeKey, TypeKey], str | None]
+    _binop_result_type: Callable[[str, TypeKey, TypeKey], str | None]
+    _expected_tuple_element_annotations: Callable[[str, int], tuple[str, ...] | None]
+    _alloc_type_arg_expected_annotation: Callable[[str], str | None]
+    _abs_argument_expected_annotation: Callable[[str], str | None]
+    _abs_overload_class_expected_candidates: Callable[[str], tuple[TypeKey, ...]]
+    _hash_argument_expected_annotation: Callable[[], str | None]
+    _len_argument_expected_annotation: Callable[[], str | None]
+    _str_argument_expected_annotation: Callable[[], str | None]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _method_return_annotation_accepts_expected: Callable[[FunctionDef, str], bool]
+    _is_soft_interface_class: Callable[[ClassDef], bool]
+    _qualified_class_name: Callable[[ClassDef], str]
+    _class_has_eq_method: Callable[[ClassDef], bool]
+    _class_has_hash_method: Callable[[ClassDef], bool]
+    _class_has_len_method: Callable[[ClassDef], bool]
+    _class_has_str_method: Callable[[ClassDef], bool]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _type_set_assignable_to: Callable[..., bool]
+
+    _round_call_expected_annotations: Callable[..., object]
+    _round_number_expected_annotation: Callable[..., str | None]
+    _pow_call_expected_annotations: Callable[..., object]
+    _pow_mod_operand_expected_annotations: Callable[..., tuple[str, str, str] | None]
+    _divmod_call_expected_annotations: Callable[..., object]
+    _divmod_operand_expected_annotations: Callable[..., tuple[str | None, str | None]]
+    _alloc_call_expected_annotations: Callable[..., object]
+    _dealloc_call_expected_annotations: Callable[..., object]
+    _abs_call_expected_annotations: Callable[..., object]
+    _hash_call_expected_annotations: Callable[..., object]
+    _len_call_expected_annotations: Callable[..., object]
+    _str_call_expected_annotations: Callable[..., object]
+
+
 class NumericBuiltins:
     """推导 round/pow/abs/hash/len/alloc 等 builtin 参数。"""
 
     def _round_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -56,7 +114,7 @@ class NumericBuiltins:
         )
 
     def _round_number_expected_annotation(
-        self, expected_return: str, *, has_ndigits: bool
+        self: _NumericBuiltinsHost, expected_return: str, *, has_ndigits: bool
     ) -> str | None:
         candidates = [
             typ
@@ -69,7 +127,7 @@ class NumericBuiltins:
         return self._type_candidates_expected_annotation(candidates)
 
     def _pow_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -91,7 +149,7 @@ class NumericBuiltins:
         )
 
     def _pow_mod_operand_expected_annotations(
-        self, expected_return: str
+        self: _NumericBuiltinsHost, expected_return: str
     ) -> tuple[str, str, str] | None:
         integer_types = self._integer_primitive_expected_candidates()
         exp_expected = self._type_candidates_expected_annotation(integer_types)
@@ -114,7 +172,7 @@ class NumericBuiltins:
         return base_expected, exp_expected, mod_expected
 
     def _divmod_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -127,7 +185,9 @@ class NumericBuiltins:
         tuple_expected = self._expected_tuple_element_annotations(expected_return, 2)
         if tuple_expected is None:
             return None
-        left_expected, right_expected = self._divmod_operand_expected_annotations(*tuple_expected)
+        left_expected, right_expected = self._divmod_operand_expected_annotations(
+            *tuple_expected
+        )
         if left_expected is None or right_expected is None:
             return None
         return self._call_layout_expected_annotations_from_param_map(
@@ -138,7 +198,7 @@ class NumericBuiltins:
         )
 
     def _divmod_operand_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         quotient_expected: str,
         remainder_expected: str,
     ) -> tuple[str | None, str | None]:
@@ -162,7 +222,7 @@ class NumericBuiltins:
         )
 
     def _alloc_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -180,7 +240,9 @@ class NumericBuiltins:
             {"type": type_expected, "count": "int64"},
         )
 
-    def _alloc_type_arg_expected_annotation(self, expected_return: str) -> str | None:
+    def _alloc_type_arg_expected_annotation(
+        self: _NumericBuiltinsHost, expected_return: str
+    ) -> str | None:
         try:
             expected_type = parse_type(expected_return)
         except ValueError:
@@ -196,11 +258,13 @@ class NumericBuiltins:
         for candidate in candidates:
             if candidate.kind != TypeKind.REF or not candidate.args:
                 return None
-            type_object_candidates.append(TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],)))
+            type_object_candidates.append(
+                TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],))
+            )
         return TypeSet.from_iterable(type_object_candidates).to_storage_type()
 
     def _dealloc_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -218,7 +282,7 @@ class NumericBuiltins:
         )
 
     def _abs_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -236,7 +300,9 @@ class NumericBuiltins:
             {"obj": arg_expected},
         )
 
-    def _abs_argument_expected_annotation(self, expected_return: str) -> str | None:
+    def _abs_argument_expected_annotation(
+        self: _NumericBuiltinsHost, expected_return: str
+    ) -> str | None:
         candidates: list[TypeKey] = [
             typ
             for typ in self._numeric_primitive_expected_candidates()
@@ -245,7 +311,9 @@ class NumericBuiltins:
         candidates.extend(self._abs_overload_class_expected_candidates(expected_return))
         return self._type_candidates_expected_annotation(candidates)
 
-    def _abs_overload_class_expected_candidates(self, expected_return: str) -> tuple[TypeKey, ...]:
+    def _abs_overload_class_expected_candidates(
+        self: _NumericBuiltinsHost, expected_return: str
+    ) -> tuple[TypeKey, ...]:
         candidates: list[TypeKey] = []
         for class_def in self._class_defs():
             if self._is_soft_interface_class(class_def):
@@ -262,7 +330,7 @@ class NumericBuiltins:
         return tuple(candidates)
 
     def _hash_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -282,7 +350,7 @@ class NumericBuiltins:
             {"obj": arg_expected},
         )
 
-    def _hash_argument_expected_annotation(self) -> str | None:
+    def _hash_argument_expected_annotation(self: _NumericBuiltinsHost) -> str | None:
         candidates: list[TypeKey] = [
             *self._numeric_primitive_expected_candidates(),
             parse_type("str"),
@@ -291,15 +359,15 @@ class NumericBuiltins:
         for class_def in self._class_defs():
             if self._is_soft_interface_class(class_def):
                 continue
-            if not self._class_has_hash_method(class_def) or not self._class_has_eq_method(
+            if not self._class_has_hash_method(
                 class_def
-            ):
+            ) or not self._class_has_eq_method(class_def):
                 continue
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return self._type_candidates_expected_annotation(candidates)
 
     def _len_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -319,7 +387,7 @@ class NumericBuiltins:
             {"obj": obj_expected},
         )
 
-    def _len_argument_expected_annotation(self) -> str | None:
+    def _len_argument_expected_annotation(self: _NumericBuiltinsHost) -> str | None:
         candidates: list[TypeKey] = [
             parse_type("array[unknown]"),
             parse_type("dict[unknown, unknown]"),
@@ -341,7 +409,7 @@ class NumericBuiltins:
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return self._type_candidates_expected_annotation(candidates)
 
-    def _class_has_len_method(self, class_def: ClassDef) -> bool:
+    def _class_has_len_method(self: _NumericBuiltinsHost, class_def: ClassDef) -> bool:
         receiver = AbstractValue.of_type(
             self._qualified_class_name(class_def),
             origin=f"{class_def.name} len receiver",
@@ -356,7 +424,7 @@ class NumericBuiltins:
         return False
 
     def _str_call_expected_annotations(
-        self,
+        self: _NumericBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -378,7 +446,7 @@ class NumericBuiltins:
             {"value": value_expected},
         )
 
-    def _str_argument_expected_annotation(self) -> str | None:
+    def _str_argument_expected_annotation(self: _NumericBuiltinsHost) -> str | None:
         candidates: list[TypeKey] = [
             *self._numeric_primitive_expected_candidates(),
             parse_type("NoneType"),
