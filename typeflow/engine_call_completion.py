@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["CallCompletion"]
 
+from collections.abc import Iterable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
@@ -22,11 +24,68 @@ from typeflow.model import (
 )
 
 
+class _CallCompletionHost(Protocol):
+    """call argument completion 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    diagnostics: list[str]
+
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+
+    def _narrow_type_set_to_annotation(
+        self, actual: TypeSet, expected: str
+    ) -> TypeSet: ...
+
+    def _tuple_const_from_values(self, values: Iterable[AbstractValue]) -> object: ...
+
+    def _values_local_ref_targets(
+        self, values: Iterable[AbstractValue], env: TypeEnv | None = None
+    ) -> frozenset[str]: ...
+
+    def _values_contained_object_ids(
+        self, values: Iterable[AbstractValue], env: TypeEnv | None = None
+    ) -> frozenset[str]: ...
+
+    def _complete_variadic_call_args(
+        self,
+        params: tuple[FunctionParam, ...],
+        positional: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+    ) -> list[AbstractValue] | None: ...
+
+    def _variadic_args_value(
+        self, param: FunctionParam, values: tuple[AbstractValue, ...]
+    ) -> AbstractValue: ...
+
+    def _variadic_args_annotation(self, values: tuple[AbstractValue, ...]) -> str: ...
+
+    def _variadic_kwargs_value(
+        self, param: FunctionParam, entries: tuple[tuple[str, AbstractValue], ...]
+    ) -> AbstractValue: ...
+
+    def _variadic_kwargs_annotation(
+        self, entries: tuple[tuple[str, AbstractValue], ...]
+    ) -> str: ...
+
+    def _join_dynamic_kwargs(
+        self, dynamic_kwargs: tuple[AbstractValue, ...]
+    ) -> AbstractValue: ...
+
+    def _record_dynamic_kwargs_overlap(self, explicit_names: list[str]) -> None: ...
+
+    def _record_multiple_dynamic_kwargs(self, count: int) -> None: ...
+
+    def _default_param_value(
+        self, param: FunctionParam, env: TypeEnv
+    ) -> AbstractValue: ...
+
+
 class CallCompletion:
     """补全默认参数、variadic 参数和 dynamic kwargs。"""
 
     def _complete_call_args(
-        self,
+        self: _CallCompletionHost,
         params: tuple[FunctionParam, ...],
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -80,7 +139,7 @@ class CallCompletion:
         return [arg for arg in ordered if arg is not None]
 
     def _complete_variadic_call_args(
-        self,
+        self: _CallCompletionHost,
         params: tuple[FunctionParam, ...],
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -189,7 +248,9 @@ class CallCompletion:
         return [arg for arg in ordered if arg is not None]
 
     def _variadic_args_value(
-        self, param: FunctionParam, values: tuple[AbstractValue, ...]
+        self: _CallCompletionHost,
+        param: FunctionParam,
+        values: tuple[AbstractValue, ...],
     ) -> AbstractValue:
         annotation = param.annotation or self._variadic_args_annotation(values)
         if not annotation.startswith("tuple["):
@@ -206,7 +267,9 @@ class CallCompletion:
             origin=f"*{param.name}",
         )
 
-    def _variadic_args_annotation(self, values: tuple[AbstractValue, ...]) -> str:
+    def _variadic_args_annotation(
+        self: _CallCompletionHost, values: tuple[AbstractValue, ...]
+    ) -> str:
         if not values:
             return "tuple[]"
         return (
@@ -216,7 +279,9 @@ class CallCompletion:
         )
 
     def _variadic_kwargs_value(
-        self, param: FunctionParam, entries: tuple[tuple[str, AbstractValue], ...]
+        self: _CallCompletionHost,
+        param: FunctionParam,
+        entries: tuple[tuple[str, AbstractValue], ...],
     ) -> AbstractValue:
         if not entries and param.annotation is not None:
             annotation = (
@@ -262,7 +327,7 @@ class CallCompletion:
         )
 
     def _variadic_kwargs_annotation(
-        self, entries: tuple[tuple[str, AbstractValue], ...]
+        self: _CallCompletionHost, entries: tuple[tuple[str, AbstractValue], ...]
     ) -> str:
         values = tuple(value for _, value in entries)
         if not values:
@@ -275,14 +340,16 @@ class CallCompletion:
         return f"dict[str, {value_set.to_storage_type()}]"
 
     def _join_dynamic_kwargs(
-        self, dynamic_kwargs: tuple[AbstractValue, ...]
+        self: _CallCompletionHost, dynamic_kwargs: tuple[AbstractValue, ...]
     ) -> AbstractValue:
         result = AbstractValue.bottom()
         for value in dynamic_kwargs:
             result = result.join(value, max_members=self.max_variant_members)
         return result
 
-    def _record_dynamic_kwargs_overlap(self, explicit_names: list[str]) -> None:
+    def _record_dynamic_kwargs_overlap(
+        self: _CallCompletionHost, explicit_names: list[str]
+    ) -> None:
         if not explicit_names:
             return
         names = ", ".join(sorted(set(explicit_names)))
@@ -290,14 +357,16 @@ class CallCompletion:
         if message not in self.diagnostics:
             self.diagnostics.append(message)
 
-    def _record_multiple_dynamic_kwargs(self, count: int) -> None:
+    def _record_multiple_dynamic_kwargs(self: _CallCompletionHost, count: int) -> None:
         if count <= 1:
             return
         message = "multiple dynamic **kwargs may overlap; value types were joined conservatively"
         if message not in self.diagnostics:
             self.diagnostics.append(message)
 
-    def _default_param_value(self, param: FunctionParam, env: TypeEnv) -> AbstractValue:
+    def _default_param_value(
+        self: _CallCompletionHost, param: FunctionParam, env: TypeEnv
+    ) -> AbstractValue:
         if param.default is None:
             raise TypeFlowError(f"parameter '{param.name}' has no default value")
         default_value = self.infer_expr(param.default, env)
