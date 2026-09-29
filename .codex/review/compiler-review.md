@@ -597,3 +597,9 @@ IR backend provider 边界。
 2026-09-30 范围决定更新：用户确认此前暂缓的 `typeflow/` 与 `tools/` 重新纳入人工 Review 前收口范围。
 后续按“批量可验证规范/类型边界 → composition-root session/collaborator → 最终 ABI/LLJIT/native gate”
 推进；已有 coding-standard strict 全绿不等价于这些结构和最终门禁已完成。
+
+2026-09-30 完成 PRE-002 sequence methods host contract：为 `engine_sequence_methods.py` 建立最小
+`_SequenceMethodsHost` Protocol，并为 sequence builtin 分派入口显式标注宿主协作边界；不改变 dispatch、
+静态容器事实、mutation、ownership 或诊断语义。目标 BasedPyright `0 errors`、Ruff/compileall 与
+coding-standard strict `876 modules / 0 findings` 通过；完整 TypeFlow `2129 passed / 383 subtests`。
+文件仍有 129 条 warning，主要是私有协作者访问和历史表达式告警，尚不代表全仓类型门禁完成。

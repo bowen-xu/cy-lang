@@ -859,3 +859,9 @@ TypeFlow `2335 passed / 383 subtests`；summary effect extraction、PRE-004 comp
 2026-09-30 范围决定更新：用户确认可以继续处理此前暂缓的 `typeflow/` 与 `tools/`。本记录将其视为
 当前审计范围的一部分；生成代码、`lljit/` 子模块仍按既定规则排除。后续完成度以实际类型、结构、
 行为和 ABI/LLJIT 证据为准，不以 coding-standard 单项全绿替代未完成项。
+
+2026-09-30 完成 PRE-002 sequence methods host contract：`engine_sequence_methods.py` 由开放式
+`self` 协作改为显式 `_SequenceMethodsHost` Protocol，保留原有分派顺序和容器/ownership 语义。
+目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
+TypeFlow `2129 passed / 383 subtests` 通过；剩余 warning 和其他 engine/context、composition-root、
+PRE-013 项继续登记为未完成。

@@ -101,6 +101,17 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 验证。当前已完成的 `876 modules / 0 findings` 仅代表 coding-standard strict 通过；BasedPyright、
 大模块拆分、三大 composition root 的完整迁移和 PRE-013 最终长测仍必须单独完成并记录证据。
 
+### 2026-09-30 PRE-002 sequence methods host contract
+
+- 为 `typeflow/engine_sequence_methods.py` 建立最小 `_SequenceMethodsHost` Protocol，并为十个 sequence
+  builtin 分派入口显式标注宿主协作边界；不改变 builtin dispatch 顺序、静态容器事实、mutation、
+  ownership 或错误诊断语义。
+- 验证：目标 BasedPyright `0 errors`（剩余 129 warnings 主要为既有私有协作者访问和历史表达式告警）、
+  Ruff、compileall、coding-standard strict `876 modules / 0 findings`，完整 TypeFlow `2129 passed /
+  383 subtests`。
+- 仍未完成：其余 engine/context contract、完整 BasedPyright 0/0、composition-root session/collaborator
+  迁移和 PRE-013 最终 ABI/LLJIT/native 门禁。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |
