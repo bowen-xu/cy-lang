@@ -989,3 +989,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 global/captured writes 的 result 提取与 join 抽为 `_join_summary_global_and_captured_writes`，显式返回 current/next 两组 BindingFact，供 return-field roots 和 convergence 共用。
 - 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。
+
+### 2026-09-29 PRE-010 TypeFlow summary parameter-field effects batch
+
+- 将参数 field 必写/可能写的 result 提取与 join 抽为 `_join_summary_param_field_writes`，显式返回 current/next facts，供 return-field roots 与 convergence 共用。
+- 验证：compileall、Ruff、coding-standard `873 modules / 0 findings`；TypeFlow `2335 passed / 383 subtests`。

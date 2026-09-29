@@ -129,21 +129,16 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                         previous_captured_writes,
                     )
                 )
-                current_param_field_writes = self._param_field_writes_from_result(
-                    key, result.effect_env
-                )
-                next_param_field_writes = self._join_field_writes(
-                    previous_param_field_writes,
+                (
                     current_param_field_writes,
-                )
-                current_maybe_param_field_writes = self._param_field_writes_from_result(
+                    next_param_field_writes,
+                    current_maybe_param_field_writes,
+                    next_maybe_param_field_writes,
+                ) = self._join_summary_param_field_writes(
                     key,
                     result.effect_env,
-                    include_maybe=True,
-                )
-                next_maybe_param_field_writes = self._join_field_writes(
+                    previous_param_field_writes,
                     previous_maybe_param_field_writes,
-                    current_maybe_param_field_writes,
                 )
                 current_param_index_writes = self._param_index_writes_from_result(
                     effect_context.param_indices,
@@ -555,6 +550,29 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             current_captured_writes,
             next_captured_writes,
         )
+
+    def _join_summary_param_field_writes(
+        self,
+        key: FunctionKey,
+        effect_env: TypeEnv,
+        previous_writes: dict[tuple[int, str], AbstractValue],
+        previous_maybe_writes: dict[tuple[int, str], AbstractValue],
+    ) -> tuple[
+        dict[tuple[int, str], AbstractValue],
+        dict[tuple[int, str], AbstractValue],
+        dict[tuple[int, str], AbstractValue],
+        dict[tuple[int, str], AbstractValue],
+    ]:
+        """提取并合并参数字段必写/可能写 facts。"""
+        current_writes = self._param_field_writes_from_result(key, effect_env)
+        next_writes = self._join_field_writes(previous_writes, current_writes)
+        current_maybe_writes = self._param_field_writes_from_result(
+            key, effect_env, include_maybe=True
+        )
+        next_maybe_writes = self._join_field_writes(
+            previous_maybe_writes, current_maybe_writes
+        )
+        return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _initialize_summary_metadata(
         self,
