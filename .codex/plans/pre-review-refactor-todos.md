@@ -1753,6 +1753,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   383 subtests`；全目录 TypeFlow 静态快照降至 `2233 errors / 10902 warnings`。
 - adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-002 map/filter host contract
+
+- 为 `typeflow/engine_map_filter.py` 建立显式宿主协作契约，覆盖 map/filter lazy iterator、静态 entries、prefix
+  child facts、predicate truth 与 callback effects；收紧 iterable length 和 lazy effect 类型边界，不改变 lazy
+  consumption、contained-object ownership 或 StopIteration 语义。
+- 验证：目标 BasedPyright `0 errors / 71 warnings`，Ruff/compileall、coding-standard strict `876 modules /
+  0 findings` 通过；完整 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `2137 errors / 10805 warnings`。
+- adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-013 TypeFlow contract formatting gate
 
 - 对本轮新增的三个宿主 Protocol 做 100 列规范收口；coding-standard strict 恢复为 `876 modules / 0 findings`，
