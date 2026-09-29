@@ -1559,3 +1559,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
 - TypeFlow 全目录静态快照降至 `3811 errors / 13113 warnings`；其余 engine/context、`tools/`、composition-root
   完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-002 primitive methods host contract
+
+- 为 `typeflow/engine_primitive_methods.py` 建立 primitive operator、dict type-object、container constructor 和
+  iterator constructor 的显式宿主 Protocol；保留 numeric/operator 检查、静态 dict entries、range/len 验证、
+  iterator child facts 与 lazy-effect 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 76 warnings`；全仓 coding-standard strict
+  `876 modules / 0 findings`；完整 TypeFlow `2129 passed / 383 subtests`。
+- TypeFlow 全目录静态快照降至 `3744 errors / 13025 warnings`；其余 engine/context、`tools/`、composition-root
+  完整迁移及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

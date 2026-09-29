@@ -673,3 +673,9 @@ mutation 协作；保持 receiver 分派、环境 join 和异常 effect 语义�
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed / 383 subtests`
 通过；TypeFlow 全目录静态快照降至 `3953 errors / 13268 warnings`。其余类型债务、composition-root owner
 迁移和 PRE-013 最终门禁仍未完成。
+2026-09-30 完成 PRE-002 primitive methods host contract：`engine_primitive_methods.py` 以显式宿主 Protocol 声明
+primitive operator、dict type-object、container/iterator constructor 协作；保持 numeric/operator 检查、静态
+dict entries、range/len 验证和 iterator child/lazy-effect 语义。目标 BasedPyright `0 errors / 76 warnings`、
+Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed / 383 subtests`
+通过；TypeFlow 全目录静态快照降至 `3744 errors / 13025 warnings`。其余类型债务、composition-root owner
+迁移和 PRE-013 最终门禁仍未完成。
