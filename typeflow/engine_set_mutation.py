@@ -9,11 +9,13 @@ from collections.abc import (
     Sequence,
 )
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
+    TypeSet,
 )
 from typeflow.engine_constants import SET_MAYBE_PRESENT_ORIGIN
 from typeflow.engine_helpers import (
@@ -28,11 +30,115 @@ from typeflow.model import (
 from typeflow.types import TypeKind
 
 
+class _SetMutationHost(Protocol):
+    """static set mutation 所需的最小宿主协作契约。"""
+
+    def _static_or_dynamic_sized_iterable_entries(
+        self, source: AbstractValue, origin: str
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_iterable_prefix_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _iter_element_value_from_storage(
+        self, value: AbstractValue, origin: str, storage_type: str | None = None
+    ) -> AbstractValue: ...
+
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_prefix_update_entries(
+        self,
+        base_entries: tuple[AbstractValue, ...],
+        update_value: AbstractValue,
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_update_entries(
+        self,
+        base_entries: tuple[AbstractValue, ...],
+        update_value: AbstractValue,
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_maybe_present_entry(self, value: AbstractValue) -> AbstractValue: ...
+
+    def _static_set_entry_maybe_present(self, value: AbstractValue) -> bool: ...
+
+    def _static_set_filter_entries(
+        self,
+        name: str,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_symmetric_difference_dynamic_entries(
+        self,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_binary_entries(
+        self,
+        name: str,
+        left: AbstractValue,
+        right: AbstractValue,
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_set_disjoint_result(
+        self,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> bool | None: ...
+
+    def _static_set_subset_result(
+        self,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> bool | None: ...
+
+    def _static_set_entries_value_present(
+        self, entries: tuple[AbstractValue, ...], item: AbstractValue
+    ) -> bool | None: ...
+
+    def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool: ...
+
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+
+    def _assign_lvalue_expr_value(
+        self, target: Expr, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv: ...
+
+    def _values_local_ref_targets(
+        self, values: Iterable[AbstractValue], env: TypeEnv | None = None
+    ) -> frozenset[str]: ...
+
+    def _values_contained_object_ids(
+        self, values: Iterable[AbstractValue], env: TypeEnv | None = None
+    ) -> frozenset[str]: ...
+
+    def _updated_container_local_ref_targets(
+        self,
+        old_value: AbstractValue,
+        const_value: object,
+        env: TypeEnv,
+        extra_values: Iterable[AbstractValue] = (),
+    ) -> frozenset[str]: ...
+
+    def _updated_container_contained_object_ids(
+        self,
+        old_value: AbstractValue,
+        const_value: object,
+        env: TypeEnv,
+        extra_values: Iterable[AbstractValue] = (),
+    ) -> frozenset[str]: ...
+
+
 class SetMutation:
     """处理 set 更新、关系查询和容器事实替换。"""
 
     def _static_set_update_entries(
-        self,
+        self: _SetMutationHost,
         base_entries: tuple[AbstractValue, ...],
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
@@ -48,7 +154,7 @@ class SetMutation:
         return join_static_set_entries(base_entries, updates)
 
     def _static_set_prefix_update_entries(
-        self,
+        self: _SetMutationHost,
         base_entries: tuple[AbstractValue, ...],
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
@@ -66,7 +172,7 @@ class SetMutation:
         return join_static_set_entries(base_entries, tuple(updates))
 
     def _static_set_binary_entries(
-        self,
+        self: _SetMutationHost,
         name: str,
         left: AbstractValue,
         right: AbstractValue,
@@ -101,7 +207,7 @@ class SetMutation:
         return None
 
     def _static_set_symmetric_difference_dynamic_entries(
-        self,
+        self: _SetMutationHost,
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> tuple[AbstractValue, ...] | None:
@@ -123,7 +229,7 @@ class SetMutation:
         return join_static_set_entries((), tuple(result))
 
     def _static_set_filter_entries(
-        self,
+        self: _SetMutationHost,
         name: str,
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
@@ -164,7 +270,7 @@ class SetMutation:
         return tuple(result)
 
     def _static_set_multi_entries(
-        self,
+        self: _SetMutationHost,
         name: str,
         receiver: AbstractValue,
         args: Sequence[AbstractValue],
@@ -184,7 +290,7 @@ class SetMutation:
         return current_entries
 
     def _static_set_relation_result(
-        self,
+        self: _SetMutationHost,
         name: str,
         left: AbstractValue,
         right: AbstractValue,
@@ -210,7 +316,7 @@ class SetMutation:
         return None
 
     def _static_set_subset_result(
-        self,
+        self: _SetMutationHost,
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> bool | None:
@@ -227,7 +333,7 @@ class SetMutation:
         return None if unknown else True
 
     def _static_set_disjoint_result(
-        self,
+        self: _SetMutationHost,
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> bool | None:
@@ -251,7 +357,7 @@ class SetMutation:
         return None if possible_overlap else True
 
     def _static_set_value_present(
-        self, receiver: AbstractValue, item: AbstractValue
+        self: _SetMutationHost, receiver: AbstractValue, item: AbstractValue
     ) -> bool | None:
         entries = self._static_list_entries(receiver)
         if entries is None:
@@ -259,7 +365,9 @@ class SetMutation:
         return self._static_set_entries_value_present(entries, item)
 
     def _static_set_entries_value_present(
-        self, entries: tuple[AbstractValue, ...], item: AbstractValue
+        self: _SetMutationHost,
+        entries: tuple[AbstractValue, ...],
+        item: AbstractValue,
     ) -> bool | None:
         possible_match = False
         for entry in entries:
@@ -275,7 +383,7 @@ class SetMutation:
         return None if possible_match else False
 
     def _static_set_remove_entries(
-        self,
+        self: _SetMutationHost,
         entries: tuple[AbstractValue, ...],
         item: AbstractValue,
     ) -> tuple[AbstractValue, ...]:
@@ -296,7 +404,7 @@ class SetMutation:
         return any(origin.reason == SET_MAYBE_PRESENT_ORIGIN for origin in value.origins)
 
     def _replace_static_container_facts(
-        self,
+        self: _SetMutationHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         const_value: object,
@@ -364,7 +472,7 @@ class SetMutation:
         return current
 
     def _updated_container_local_ref_targets(
-        self,
+        self: _SetMutationHost,
         old_value: AbstractValue,
         const_value: object,
         env: TypeEnv,
@@ -384,7 +492,7 @@ class SetMutation:
         )
 
     def _updated_container_contained_object_ids(
-        self,
+        self: _SetMutationHost,
         old_value: AbstractValue,
         const_value: object,
         env: TypeEnv,
