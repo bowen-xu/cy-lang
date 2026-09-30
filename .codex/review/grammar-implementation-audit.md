@@ -1693,6 +1693,10 @@ coding-standard strict `922/0`；其余 gate state contract、composition-root �
 source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
 `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
 
+2026-10-01 external lifecycle workspace-03 state contract：workspace-03 已通过专用 Protocol 收窄 executable/externalized 编译回调、
+IR 检查回调、checks/source/IR/返回码状态；未改变 external declaration、cleanup landing、resume、异常或 ABI 语义。目标
+BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
+
 2026-10-01 external lifecycle workspace-06 state contract：workspace-06 已通过专用 Protocol 收窄编译回调、parameter IR 检查回调、
 checks/source/IR/errors 状态；未改变 variant/list/container cleanup、zero-cost EH 或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，
 coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
