@@ -745,6 +745,16 @@ class FunctionLoweringHost(Protocol):
         clean_tuple_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool: ...
+    def _clean_callable_list_subscript_source_result(
+        self,
+        expr: HirSubscript,
+        result_type: HirType | None,
+        obj_type: HirType | None,
+        clean_locals: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool | None: ...
     def _expr_is_clean_callable_list_subscript(
         self,
         expr: HirSubscript,

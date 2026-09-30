@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirSlice,
     HirSubscript,
     HirTupleType,
+    HirType,
 )
 from cyc.mir.function_host import FunctionLoweringHost
 
@@ -110,18 +111,18 @@ class FunctionCallableListAnalysisMixin:
             clean_dict_names,
         )
 
-    def _expr_is_clean_callable_list_subscript(
+    def _clean_callable_list_subscript_source_result(
         self: FunctionLoweringHost,
         expr: HirSubscript,
+        result_type: HirType | None,
+        obj_type: HirType | None,
         clean_locals: set[str] | None,
         clean_list_names: set[str] | None,
         clean_tuple_names: set[str] | None,
         clean_dict_names: set[str] | None,
-    ) -> bool:
-        """证明 list subscript 结果继承来源值的 clean callable storage。"""
+    ) -> bool | None:
+        """解析 list subscript 的容器来源投影，未命中时返回 ``None``。"""
 
-        result_type = self._canonical_type((expr).resolved_type)
-        obj_type = self._canonical_type((expr.obj).resolved_type)
         if (
             isinstance(result_type, HirListType)
             and isinstance(obj_type, HirListType)
@@ -256,6 +257,31 @@ class FunctionCallableListAnalysisMixin:
                 clean_tuple_names,
                 clean_dict_names,
             )
+        return None
+
+    def _expr_is_clean_callable_list_subscript(
+        self: FunctionLoweringHost,
+        expr: HirSubscript,
+        clean_locals: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool:
+        """证明 list subscript 结果继承来源值的 clean callable storage。"""
+
+        result_type = self._canonical_type((expr).resolved_type)
+        obj_type = self._canonical_type((expr.obj).resolved_type)
+        source_result = self._clean_callable_list_subscript_source_result(
+            expr,
+            result_type,
+            obj_type,
+            clean_locals,
+            clean_list_names,
+            clean_tuple_names,
+            clean_dict_names,
+        )
+        if source_result is not None:
+            return source_result
         if not isinstance(obj_type, HirListType) or (
             not isinstance(self._canonical_type(obj_type.inner), HirFuncType)
             and self._list_elem_list_elem_callable_abi_for_clean_signature(obj_type)

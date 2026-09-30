@@ -1537,3 +1537,8 @@ codegen/MIR collaborator 的 `reportAny`，composition-root 完整迁移和 PRE-
 tuple-inner 字段、set/list 特殊处理、payload ownership 和 MIR ABI 行为保持不变。目标模块/host stub BasedPyright、Ruff、compileall
 通过；callable-storage ABI `202 passed / 3 subtests`，MIR EH `143 passed`。其余 PRE-010、composition-root session/collaborator 与
 PRE-013 全量门禁仍未完成。
+
+2026-10-01 PRE-010 MIR callable-list subscript closure：将 list subscript 的 8 组来源投影判定抽为独立协作方法，主方法保留
+canonical type、协作调用和通用 slice fallback；clean callable storage 的 fail-closed、递归来源与 ABI 语义不变。目标模块/host stub
+BasedPyright、Ruff、compileall 通过；callable-storage ABI 与 MIR EH 回归合计 `345 passed / 3 subtests`。其余 PRE-010、composition-root
+session/collaborator 和 PRE-013 全量门禁仍未完成。
