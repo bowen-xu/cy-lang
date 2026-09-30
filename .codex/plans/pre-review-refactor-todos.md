@@ -2878,6 +2878,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 全量 exception integration 长测本轮因长时间无输出主动中止，不作为通过证据；其余 EH 大模块、composition-root 完整
   session/collaborator、PRE-010/PRE-011 与 PRE-013 最终门禁继续保留。
 
+### 2026-10-01 PRE-002 tools TypeFlow gate CLI typing closure
+
+- 为 tools/typeflow_gate.py 增加显式 _Arguments 数据模型、参数解析 helper 和 argparse 输入收窄；保留 gate 名称、preset、
+  category 选择、dry-run/JSON/keep-going 行为与命令顺序。
+- 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；test_typeflow_gate `19 passed`；全仓 coding-standard
+  strict `922 modules / 0 findings`。
+- tools 其他 gate reader/prepare/verify 类型库存、完整 TypeFlow warning 收口和 PRE-013 长门禁继续列为未完成。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。

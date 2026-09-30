@@ -1635,6 +1635,11 @@ facade。未修改 payload ownership、zero-cost EH、MIR/LLVM ABI 或生成文�
 MIR EH/exception analysis 176 passed / 60 subtests，coding-standard 922/0。全量 exception integration 长测因无输出中止，
 不作为通过证据；剩余大模块、composition-root 和 PRE-013 继续列入待办。
 
+2026-10-01 tools TypeFlow gate CLI typing closure：tools/typeflow_gate.py 通过显式 _Arguments 与参数解析 helper 收窄
+argparse namespace，未改变 gate/preset/category、dry-run、JSON 或 keep-going 行为；目标 compileall/Ruff/BasedPyright 0/0，
+test_typeflow_gate 19 passed，coding-standard 922/0。tools 其他 gate 类型边界、完整 TypeFlow warning 收口和 PRE-013 长门禁
+仍列为未完成。
+
 2026-10-01 收口复核：工作树干净；`compileall cyc typeflow tools`、Python coding-standard strict `921/0`、feature ownership
 audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
 本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、

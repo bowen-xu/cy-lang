@@ -12,6 +12,8 @@ import glob
 import os
 import sys
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import cast
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -84,6 +86,20 @@ STABLE_INTEGRATION_FILE_CORPORA = (
     ("string", os.path.join("tests", "integration", "test_string_integration.py")),
     ("vref", os.path.join("tests", "integration", "test_vref_integration.py")),
 )
+
+
+@dataclass(frozen=True, slots=True)
+class _Arguments:
+    """承载 TypeFlow gate CLI 的已解析参数。"""
+
+    gates: list[str]
+    categories: list[str]
+    presets: list[str]
+    list_gates: bool
+    list_presets: bool
+    dry_run: bool
+    json: bool
+    keep_going: bool
 
 
 def _python() -> str:
@@ -450,6 +466,71 @@ def preset_map(
     }
 
 
+def _argument_parser() -> argparse.ArgumentParser:
+    """构造 TypeFlow gate CLI 参数解析器。"""
+
+    parser = argparse.ArgumentParser(description="Run pinned TypeFlow verification gates.")
+    _ = parser.add_argument(
+        "gates", nargs="*", help="Specific gate name(s) to run. Defaults to all gates."
+    )
+    _ = parser.add_argument(
+        "--category",
+        action="append",
+        default=[],
+        help="Run all gates in this category. May be repeated.",
+    )
+    _ = parser.add_argument(
+        "--preset",
+        action="append",
+        default=[],
+        help="Run a named gate preset. May be repeated.",
+    )
+    _ = parser.add_argument("--list", action="store_true", help="List available gates and exit.")
+    _ = parser.add_argument(
+        "--list-presets",
+        action="store_true",
+        help="List available gate presets and exit.",
+    )
+    _ = parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print selected commands without running them.",
+    )
+    _ = parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit a structured JSON run report.",
+    )
+    _ = parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="Continue running later gates after a failure.",
+    )
+    return parser
+
+
+def _parse_args(
+    argv: Sequence[str] | None,
+) -> tuple[_Arguments, argparse.ArgumentParser]:
+    """解析 CLI 参数并收窄 argparse 动态 namespace。"""
+
+    parser = _argument_parser()
+    namespace = parser.parse_args(argv)
+    return (
+        _Arguments(
+            gates=cast(list[str], namespace.gates),
+            categories=cast(list[str], namespace.category),
+            presets=cast(list[str], namespace.preset),
+            list_gates=cast(bool, namespace.list),
+            list_presets=cast(bool, namespace.list_presets),
+            dry_run=cast(bool, namespace.dry_run),
+            json=cast(bool, namespace.json),
+            keep_going=cast(bool, namespace.keep_going),
+        ),
+        parser,
+    )
+
+
 def select_gates(
     *,
     names: Sequence[str],
@@ -508,51 +589,21 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Returns:
         进程退出码。"""
-    parser = argparse.ArgumentParser(description="Run pinned TypeFlow verification gates.")
-    parser.add_argument(
-        "gates", nargs="*", help="Specific gate name(s) to run. Defaults to all gates."
-    )
-    parser.add_argument(
-        "--category",
-        action="append",
-        default=[],
-        help="Run all gates in this category. May be repeated.",
-    )
-    parser.add_argument(
-        "--preset",
-        action="append",
-        default=[],
-        help="Run a named gate preset. May be repeated.",
-    )
-    parser.add_argument("--list", action="store_true", help="List available gates and exit.")
-    parser.add_argument(
-        "--list-presets",
-        action="store_true",
-        help="List available gate presets and exit.",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Print selected commands without running them.",
-    )
-    parser.add_argument("--json", action="store_true", help="Emit a structured JSON run report.")
-    parser.add_argument(
-        "--keep-going",
-        action="store_true",
-        help="Continue running later gates after a failure.",
-    )
-    args = parser.parse_args(argv)
+    args, parser = _parse_args(argv)
 
     gates = default_gates()
-    if args.list:
-        list_gates(gates)
+    if args.list_gates:
+        _ = list_gates(gates)
         return 0
     if args.list_presets:
-        list_presets(default_presets(gates))
+        _ = list_presets(default_presets(gates))
         return 0
     try:
         selected = select_gates(
-            names=args.gates, categories=args.category, presets=args.preset, gates=gates
+            names=args.gates,
+            categories=args.categories,
+            presets=args.presets,
+            gates=gates,
         )
     except ValueError as exc:
         parser.error(str(exc))

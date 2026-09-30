@@ -1429,6 +1429,11 @@ _PayloadGuardOwner Protocol 回调主扫描器。主 analyzer 由 511 行降至 
 analysis 回归 176 passed / 60 subtests，dependency 558 modules / 2,103 edges / 0 SCC。全量 exception integration 长测
 无输出后中止，未作为通过证据；其余大模块、composition-root 和 PRE-013 继续待办。
 
+2026-10-01 PRE-002 tools TypeFlow gate CLI typing closure：tools/typeflow_gate.py 新增显式 _Arguments 数据模型、参数解析
+helper 与 argparse 输入收窄，保持 gate/preset/category 选择及 dry-run/JSON/keep-going 语义不变。目标模块 compileall、Ruff、
+BasedPyright 0/0，test_typeflow_gate 19 passed，全仓 coding-standard 922/0；tools 其他 gate reader/prepare/verify 类型
+库存、完整 TypeFlow warning 收口和 PRE-013 长门禁仍未完成。
+
 2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
 `compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、
