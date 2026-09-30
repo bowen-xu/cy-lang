@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 __all__: list[str] = ["HIR_SEMANTIC_FIELDS", "HIRWriteFinding", "audit_mir_hir_writes"]
 
@@ -49,27 +50,31 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
                 """表示工具层的 Visitor 数据或行为。"""
 
                 def __init__(self, module_path: str) -> None:
-                    self.module_path = module_path
+                    self.module_path: str = module_path
                     self.function_stack: list[str] = []
 
                 def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
                     self.function_stack.append(node.name)
                     self.generic_visit(node)
-                    self.function_stack.pop()
+                    _ = self.function_stack.pop()
 
+                @override
                 def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
                     """访问同步函数并记录其语义字段写入。"""
                     self._visit_function(node)
 
+                @override
                 def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
                     """访问异步函数并记录其语义字段写入。"""
                     self._visit_function(node)
 
+                @override
                 def visit_Assign(self, node: ast.Assign) -> None:
                     """提供工具层的 visit_Assign 操作。"""
                     self._record_targets(node.targets, node.lineno)
                     self.generic_visit(node)
 
+                @override
                 def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
                     """提供工具层的 visit_AnnAssign 操作。"""
                     self._record_targets([node.target], node.lineno)

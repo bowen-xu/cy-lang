@@ -1545,6 +1545,11 @@ builder 其余 arithmetic/memory contract、其他 codegen 大模块、compositi
 passed，IR factory/native provider structure `14 passed / 32 subtests`；剩余 cleanup contract、composition-root 与最终
 ABI/LLJIT/native 验证继续列入待办。
 
+2026-10-01 tools MIR/HIR write-audit typing batch：`tools/audit_mir_hir_writes.py` 的 visitor 已补齐 `module_path` 类型与
+`NodeVisitor` override 标注；未改变 HIR 语义字段写入白名单、fail-closed 行为或扫描范围。目标 BasedPyright `0/0`、
+Ruff/compileall，`test_mir_hir_write_structure.py` `2 passed`，coding-standard `921/0` 通过；tools 余下 Any/unknown
+库存继续列为待办。
+
 2026-10-01 TypeFlow HIR adapter static host contract batch：九个 adapter 分片静态继承统一 host contract，运行时别名仍为
 `object`；Part07 保持窄 marker，`CyHIRAdapter` 运行时 MRO 不包含 Protocol。新增 MRO 结构测试，TypeFlow unit
 `2,387 passed / 587 subtests`、adapter/bridge `206 passed`，全量 TypeFlow BasedPyright `0 errors / 7,735 warnings`，

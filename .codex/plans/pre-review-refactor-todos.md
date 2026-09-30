@@ -2836,3 +2836,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   private/unknown 类型库存）；目标分片 compileall、Ruff、coding-standard strict `921 modules / 0 findings` 通过。
 - 仍未完成：其余 TypeFlow engine/context warning、tools 类型边界、完整 composition-root session/collaborator 和
   PRE-013 最终全量 compiler/ABI/LLJIT/native 门禁。
+
+### 2026-10-01 PRE-002 tools MIR/HIR write-audit typing batch
+
+- 为 `tools/audit_mir_hir_writes.py` 的 AST visitor 补齐 `module_path` 类型和 `NodeVisitor` override 标注，明确该
+  gate 只读取 HIR 语义写入并按登记表 fail-closed；不改变允许写入集合、输出结构或扫描范围。
+- 验证：目标模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall；`test_mir_hir_write_structure.py` `2 passed`；
+  coding-standard strict `921 modules / 0 findings`。tools 其余 `Any`/unknown 类型库存仍未用 suppression 掩盖，继续分批处理。

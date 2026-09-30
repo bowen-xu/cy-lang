@@ -1404,3 +1404,8 @@ re-export 兼容名称并保留 builder/aggregate contract 与 migration manifes
 provider surface 和 LLVM ABI 边界保持不变。四个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `912/0`、
 feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。builder contract、cleanup contract、
 composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+2026-10-01 PRE-002 tools MIR/HIR write-audit typing batch：`audit_mir_hir_writes.py` 的 AST visitor 已补齐显式
+`module_path` 类型和 `NodeVisitor` override 标注，保持 HIR 语义写入登记、fail-closed 扫描和报告结构不变。目标模块
+BasedPyright `0/0`、Ruff/compileall，结构测试 `2 passed`，coding-standard `921/0`；tools 其余 Any/unknown 类型和最终
+compiler/ABI/LLJIT/native 门禁仍待完成。
