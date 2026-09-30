@@ -80,6 +80,15 @@ class LoopInferenceMixin:
             if stmt.iterable is not original_iterable:
                 stmt.loop_dispatch.cref_receiver = original_iterable
         iter_type = self._resolve_type(stmt.iterable.resolved_type)
+        self._infer_for_iterable_family(stmt, target_decls, iter_type)
+
+    def _infer_for_iterable_family(
+        self,
+        stmt: HirFor,
+        target_decls: list[HirVarDecl],
+        iter_type: HirType | None,
+    ) -> None:
+        """Infer loop targets for a normalized iterable family."""
 
         if self._is_range_call(stmt.iterable):
             self._infer_range_for(stmt, target_decls)

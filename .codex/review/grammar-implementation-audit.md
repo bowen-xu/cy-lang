@@ -1712,6 +1712,10 @@ container integration `127 passed`，coding-standard strict `922/0`，fragment B
 `59 passed`，coding-standard strict `922/0`，fragment BasedPyright 诊断与基线一致，未修改生成代码或 `lljit/`。其余 PRE-010/PRE-011、
 composition-root 与 PRE-013 继续待办。
 
+2026-10-01 PRE-010 HIR loop iterable-family dispatch closure：`loops.py` 进一步拆开 normalization 与 family dispatch，保持 state snapshot/body
+restore、range/enumerate、容器/迭代器/protocol 分支和错误边界；compileall/Ruff 通过，tuple/enumerate integration `59 passed`，coding-standard
+strict `922/0`，未新增开放式 mixin 诊断或修改生成代码/`lljit/`。其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。
+
 2026-10-01 PRE-010 HIR comparison/membership closure：`expressions.py` 将 binary comparison/membership 分支从 `_binop_type` 中隔离，
 保持容器 coercion、tuple/sequence protocol 检查、membership metadata 与 primitive error 边界；compileall/Ruff 通过，operator/tuple integration
 `64 passed`，coding-standard strict `922/0`，fragment BasedPyright 诊断与基线一致，未修改生成代码或 `lljit/`。其余 PRE-010/PRE-011、

@@ -1566,6 +1566,11 @@ dict-view 与 protocol dispatch 顺序保持不变。目标模块 compileall/Ruf
 strict `922/0`；开放式 mixin BasedPyright 诊断与基线一致。其余 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量
 门禁仍未完成。
 
+2026-10-01 PRE-010 HIR loop iterable-family dispatch closure：进一步将 iterable normalization 与 collection/iterator/protocol family dispatch
+分为两个窄协作方法；生命周期总控继续负责 state snapshot、body inference 与 restore，原 coercion、target 顺序和错误边界保持不变。
+目标模块 compileall/Ruff 通过，tuple/enumerate integration `59 passed`，coding-standard strict `922/0`；开放式 mixin BasedPyright 未新增
+诊断。其余 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 HIR comparison/membership closure：将 binary comparison/membership family 的容器检查、tuple comparability、sequence
 protocol dispatch 与 primitive validation 抽为独立协作方法；主方法保留 overload、pointer、arithmetic 与 fallback 编排，dict/list/set/
 array/tuple/dict-view coercion、membership metadata 和错误边界保持不变。目标模块 compileall/Ruff 通过，operator/tuple integration `64

@@ -2995,6 +2995,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 compileall、Ruff 通过；tuple/enumerate integration `59 passed`，coding-standard strict `922 modules / 0 findings`。开放式 mixin BasedPyright 诊断与基线一致，未新增 suppression。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 HIR loop iterable-family dispatch closure
+
+- 将 loop iterable normalization 与 collection/iterator/protocol family dispatch 进一步分离为 `_infer_for_iterable_targets` 和 `_infer_for_iterable_family`；生命周期总控仍只负责 state snapshot、body inference 与 restore。
+- 保持原 iterable coercion、target-declaration 顺序和所有 range/enumerate/container/protocol 分支错误边界不变；tuple/enumerate integration 仍为 `59 passed`。
+- 目标模块 compileall、Ruff 通过；coding-standard strict `922 modules / 0 findings`。开放式 mixin BasedPyright 诊断未新增。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 HIR comparison/membership closure
 
 - 将 `cyc/hir/semantic_analysis/expressions.py::_binop_type` 中 comparison/membership operator family 的容器检查、tuple comparability、sequence protocol dispatch 与 primitive validation 抽为 `_comparison_binop_type`；主方法保留 overload、pointer、arithmetic 与 fallback 编排。
