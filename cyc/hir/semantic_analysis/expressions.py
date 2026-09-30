@@ -280,73 +280,9 @@ class ExpressionInferenceMixin:
                 else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             )
 
-        # Comparison and membership operators → bool
-        if expr.op in ("==", "!=", "<", ">", "<=", ">=", "in", "notin", "not in"):
-            if expr.op in ("in", "notin", "not in"):
-                container = self._resolve_type(rt)
-                if isinstance(container, HirDictType):
-                    self._check_hashable_runtime_type(container.key, "dict key")
-                    expr.left = self._coerce_storage_value(expr.left, container.key)
-                    lt = expr.left.resolved_type
-                    self._check_assignable(container.key, lt)
-                elif isinstance(container, (HirArrayType, HirListType)):
-                    self._check_assignable(container.inner, lt)
-                elif isinstance(container, HirSetType):
-                    self._check_hashable_runtime_type(container.inner, "set element")
-                    expr.left = self._coerce_storage_value(expr.left, container.inner)
-                    lt = expr.left.resolved_type
-                    self._check_assignable(container.inner, lt)
-                elif isinstance(container, HirTupleType):
-                    self._check_tuple_membership_comparable(lt, container)
-                elif self._is_dict_view_type(container):
-                    if not isinstance(container, HirUnresolvedType):
-                        raise self._type_error_cls(
-                            f"Expected a dict view type, got {container}"
-                        )
-                    metadata = container.dict_view_metadata
-                    if metadata.key is None or metadata.value is None:
-                        raise self._type_error_cls(
-                            f"{container} is missing its key/value type"
-                        )
-                    if container.name == "dict.values":
-                        self._check_assignable(metadata.value, lt)
-                    else:
-                        item_type = HirTupleType(
-                            elements=[metadata.key, metadata.value]
-                        )
-                        self._check_assignable(item_type, lt)
-                else:
-                    sequence_methods = self._sequence_protocol_methods(container)
-                    if sequence_methods is None:
-                        raise self._type_error_cls(
-                            f"Membership is not supported for {rt}"
-                        )
-                    len_method, getitem = sequence_methods
-                    item_type = self._sequence_item_type(getitem.return_type)
-                    self._check_assignable(item_type, lt)
-                    expr.membership_dispatch.sequence_len_function = len_method
-                    expr.membership_dispatch.sequence_getitem_function = getitem
-            elif isinstance(self._resolve_type(lt), HirTupleType) or isinstance(
-                self._resolve_type(rt), HirTupleType
-            ):
-                self._check_tuple_comparable(
-                    self._resolve_type(lt), self._resolve_type(rt)
-                )
-            elif (
-                isinstance(lt, HirPrimitiveType)
-                and isinstance(rt, HirPrimitiveType)
-                and lk != "str"
-                and rk != "str"
-            ):
-                method_name = self._operator_method_name(expr.op)
-                target = self._grounding.primitive_method_function(
-                    lk, method_name, (rk,)
-                )
-                if target is False or target is None:
-                    raise self._type_error_cls(
-                        f"Unsupported primitive operator {lk} {expr.op} {rk}"
-                    )
-            return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        comparison_type = self._comparison_binop_type(expr, lt, rt, lk, rk)
+        if comparison_type is not None:
+            return comparison_type
 
         # Logical operators → bool
         if expr.op in ("and", "or"):
@@ -431,6 +367,82 @@ class ExpressionInferenceMixin:
 
         # Fallback: return left type
         return lt
+
+    def _comparison_binop_type(
+        self,
+        expr: HirBinOp,
+        left_type: HirType,
+        right_type: HirType,
+        left_kind: str,
+        right_kind: str,
+    ) -> HirType | None:
+        """Infer comparison or membership operators and attach dispatch metadata."""
+
+        if expr.op not in ("==", "!=", "<", ">", "<=", ">=", "in", "notin", "not in"):
+            return None
+        if expr.op in ("in", "notin", "not in"):
+            container = self._resolve_type(right_type)
+            if isinstance(container, HirDictType):
+                self._check_hashable_runtime_type(container.key, "dict key")
+                expr.left = self._coerce_storage_value(expr.left, container.key)
+                left_type = expr.left.resolved_type
+                self._check_assignable(container.key, left_type)
+            elif isinstance(container, (HirArrayType, HirListType)):
+                self._check_assignable(container.inner, left_type)
+            elif isinstance(container, HirSetType):
+                self._check_hashable_runtime_type(container.inner, "set element")
+                expr.left = self._coerce_storage_value(expr.left, container.inner)
+                left_type = expr.left.resolved_type
+                self._check_assignable(container.inner, left_type)
+            elif isinstance(container, HirTupleType):
+                self._check_tuple_membership_comparable(left_type, container)
+            elif self._is_dict_view_type(container):
+                if not isinstance(container, HirUnresolvedType):
+                    raise self._type_error_cls(
+                        f"Expected a dict view type, got {container}"
+                    )
+                metadata = container.dict_view_metadata
+                if metadata.key is None or metadata.value is None:
+                    raise self._type_error_cls(
+                        f"{container} is missing its key/value type"
+                    )
+                if container.name == "dict.values":
+                    self._check_assignable(metadata.value, left_type)
+                else:
+                    item_type = HirTupleType(elements=[metadata.key, metadata.value])
+                    self._check_assignable(item_type, left_type)
+            else:
+                sequence_methods = self._sequence_protocol_methods(container)
+                if sequence_methods is None:
+                    raise self._type_error_cls(
+                        f"Membership is not supported for {right_type}"
+                    )
+                len_method, getitem = sequence_methods
+                item_type = self._sequence_item_type(getitem.return_type)
+                self._check_assignable(item_type, left_type)
+                expr.membership_dispatch.sequence_len_function = len_method
+                expr.membership_dispatch.sequence_getitem_function = getitem
+        elif isinstance(self._resolve_type(left_type), HirTupleType) or isinstance(
+            self._resolve_type(right_type), HirTupleType
+        ):
+            self._check_tuple_comparable(
+                self._resolve_type(left_type), self._resolve_type(right_type)
+            )
+        elif (
+            isinstance(left_type, HirPrimitiveType)
+            and isinstance(right_type, HirPrimitiveType)
+            and left_kind != "str"
+            and right_kind != "str"
+        ):
+            method_name = self._operator_method_name(expr.op)
+            target = self._grounding.primitive_method_function(
+                left_kind, method_name, (right_kind,)
+            )
+            if target is False or target is None:
+                raise self._type_error_cls(
+                    f"Unsupported primitive operator {left_kind} {expr.op} {right_kind}"
+                )
+        return HirPrimitiveType(kind=PrimitiveKind.BOOL)
 
     def _is_exception_record_type(self, typ: HirType | None) -> bool:
         return is_exception_record_type(typ)

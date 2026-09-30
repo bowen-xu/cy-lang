@@ -1566,6 +1566,12 @@ dict-view 与 protocol dispatch 顺序保持不变。目标模块 compileall/Ruf
 strict `922/0`；开放式 mixin BasedPyright 诊断与基线一致。其余 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量
 门禁仍未完成。
 
+2026-10-01 PRE-010 HIR comparison/membership closure：将 binary comparison/membership family 的容器检查、tuple comparability、sequence
+protocol dispatch 与 primitive validation 抽为独立协作方法；主方法保留 overload、pointer、arithmetic 与 fallback 编排，dict/list/set/
+array/tuple/dict-view coercion、membership metadata 和错误边界保持不变。目标模块 compileall/Ruff 通过，operator/tuple integration `64
+passed`，coding-standard strict `922/0`；开放式 mixin BasedPyright 诊断与基线一致。其余 PRE-010/PRE-011、composition-root
+session/collaborator 和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：将 finally body 扫描中的循环 target clean-context 更新、return-call
 zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
 context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余
