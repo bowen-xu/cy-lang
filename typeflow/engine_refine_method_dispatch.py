@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["MethodDispatch"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.classes import (
     ClassDef,
@@ -32,11 +34,55 @@ from typeflow.types import (
 )
 
 
+class _MethodDispatchHost(Protocol):
+    """interface slot、field storage 和 method lookup 所需的宿主协作契约。"""
+
+    max_variant_members: int
+    _is_interface_type: Callable[..., bool]
+    _method_expects_receiver: Callable[..., bool]
+    _complete_call_args: Callable[..., list[AbstractValue] | None]
+    _complete_call_exprs: Callable[..., tuple[Expr, ...] | None]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
+    _specialize_function: Callable[..., FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _resolve_annotation: Callable[..., str | None]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _interface_constraint: Callable[..., tuple[str, dict[str, str]]]
+    _lookup_interface_by_name: Callable[..., InterfaceDef | None]
+    _interface_methods: Callable[..., tuple[FunctionDef, ...]]
+    _qualified_interface_name: Callable[..., str]
+    _lookup_soft_interface_class_by_name: Callable[..., ClassDef | None]
+    _soft_interface_slot_methods: Callable[..., tuple[FunctionDef, ...]]
+    _substitute_soft_interface_annotation: Callable[..., str | None]
+    _interface_associated_types: Callable[..., dict[str, str | None]]
+    _interface_mro: Callable[..., tuple[InterfaceDef, ...]]
+    _substitute_annotation: Callable[..., str | None]
+    _is_ref_like_type: Callable[..., bool]
+    _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
+    _class_type_arg_bindings: Callable[..., dict[str, str]]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _class_mro: Callable[..., tuple[ClassDef, ...]]
+    _substitute_hard_interface_slot_annotation: Callable[..., str | None]
+
+    _infer_interface_slot_method_call: Callable[..., AbstractValue | None]
+    _interface_slot_methods_for_type: Callable[..., tuple[FunctionDef, ...]]
+    _substitute_soft_interface_slot_method: Callable[..., FunctionDef]
+    _substitute_hard_interface_slot_method: Callable[..., FunctionDef]
+    _field_storage_type: Callable[..., str]
+    _slice_field_storage_type: Callable[..., str | None]
+    _slice_field_value: Callable[..., AbstractValue]
+    _lookup_field: Callable[..., FieldDef | None]
+    _lookup_method: Callable[..., FunctionDef | None]
+    _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
+    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
+    _is_readonly_builtin_method: Callable[..., bool]
+
+
 class MethodDispatch:
     """处理接口 slot、字段 storage 和方法 lookup。"""
 
     def _infer_interface_slot_method_call(
-        self,
+        self: _MethodDispatchHost,
         receiver_type: TypeKey,
         method_name: str,
         args: list[AbstractValue],
@@ -83,7 +129,7 @@ class MethodDispatch:
         return result if matched else None
 
     def _interface_slot_methods_for_type(
-        self, receiver_type: TypeKey, method_name: str
+        self: _MethodDispatchHost, receiver_type: TypeKey, method_name: str
     ) -> tuple[FunctionDef, ...]:
         interface_name, _ = self._interface_constraint(str(receiver_type))
         interface = self._lookup_interface_by_name(interface_name)
@@ -105,7 +151,7 @@ class MethodDispatch:
         return ()
 
     def _substitute_soft_interface_slot_method(
-        self,
+        self: _MethodDispatchHost,
         method: FunctionDef,
         interface_name: str,
         interface_class: ClassDef,
@@ -133,7 +179,7 @@ class MethodDispatch:
         )
 
     def _substitute_hard_interface_slot_method(
-        self,
+        self: _MethodDispatchHost,
         method: FunctionDef,
         interface_name: str,
         interface: InterfaceDef,
@@ -159,7 +205,7 @@ class MethodDispatch:
         )
 
     def _substitute_hard_interface_slot_annotation(
-        self,
+        self: _MethodDispatchHost,
         annotation: str | None,
         interface_name: str,
         interface: InterfaceDef,
@@ -190,7 +236,9 @@ class MethodDispatch:
             result = self._substitute_annotation(result, bindings) or result
         return result
 
-    def _field_storage_type(self, receiver_value: AbstractValue, field_name: str) -> str:
+    def _field_storage_type(
+        self: _MethodDispatchHost, receiver_value: AbstractValue, field_name: str
+    ) -> str:
         if receiver_value.type_set.is_top:
             return "unknown"
         slice_field = self._slice_field_storage_type(receiver_value.type_set, field_name)
@@ -253,7 +301,9 @@ class MethodDispatch:
             )
         return field_types.to_storage_type()
 
-    def _slice_field_storage_type(self, type_set: TypeSet, field_name: str) -> str | None:
+    def _slice_field_storage_type(
+        self: _MethodDispatchHost, type_set: TypeSet, field_name: str
+    ) -> str | None:
         if type_set.is_top or type_set.is_bottom:
             return None
         if parse_type("slice") not in type_set.members:
@@ -267,7 +317,7 @@ class MethodDispatch:
         return None
 
     def _slice_field_value(
-        self,
+        self: _MethodDispatchHost,
         receiver_value: AbstractValue,
         field_name: str,
         storage_type: str,
@@ -328,7 +378,9 @@ class MethodDispatch:
         )
         return replace(value, const_value=const_value)
 
-    def _lookup_field(self, class_def: ClassDef | None, field_name: str) -> FieldDef | None:
+    def _lookup_field(
+        self: _MethodDispatchHost, class_def: ClassDef | None, field_name: str
+    ) -> FieldDef | None:
         if class_def is None:
             return None
         for current in self._class_mro(class_def):
@@ -337,11 +389,15 @@ class MethodDispatch:
                     return field_def
         return None
 
-    def _lookup_method(self, class_def: ClassDef, method_name: str) -> FunctionDef | None:
+    def _lookup_method(
+        self: _MethodDispatchHost, class_def: ClassDef, method_name: str
+    ) -> FunctionDef | None:
         methods = self._lookup_methods(class_def, method_name)
         return methods[0] if methods else None
 
-    def _lookup_methods(self, class_def: ClassDef, method_name: str) -> tuple[FunctionDef, ...]:
+    def _lookup_methods(
+        self: _MethodDispatchHost, class_def: ClassDef, method_name: str
+    ) -> tuple[FunctionDef, ...]:
         for current in self._class_mro(class_def):
             methods = tuple(method for method in current.methods if method.name == method_name)
             if methods:
@@ -349,7 +405,7 @@ class MethodDispatch:
         return ()
 
     def _lookup_method_layers(
-        self, class_def: ClassDef, method_name: str
+        self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]:
         layers: list[tuple[ClassDef, tuple[FunctionDef, ...]]] = []
         for current in self._class_mro(class_def):
@@ -358,7 +414,9 @@ class MethodDispatch:
                 layers.append((current, methods))
         return tuple(layers)
 
-    def _is_readonly_builtin_method(self, method_name: str) -> bool:
+    def _is_readonly_builtin_method(
+        self: _MethodDispatchHost, method_name: str
+    ) -> bool:
         return method_name in {
             "contains",
             "copy",
