@@ -362,7 +362,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `cyc/mir/cleanup_contract.py`（766）
 - [x] `cyc/mir/match_control_flow.py`（619 → 298；case binding/storage 已迁出）
 - [x] `cyc/codegen/callable_storage_meta.py`（693）
-- [ ] `cyc/hir/modules.py`（647 → 455，设置/后分析已拆出；typed load session 仍待完成）
+- [x] `cyc/hir/modules.py`（647 → 455，设置/后分析与 typed load context 已拆出；公开 loader API 保持兼容）
 - [x] `cyc/mir/dict_views.py`（619 → 496；view model/value lowering 与 loop stage 已迁出）
 - [x] `cyc/hir/builder_expressions.py`（619 → 463；constructor/reference grammar families 已迁出）
 - [x] `cyc/mir/lifetimes.py`（612 → 442；array allocation 与 cleanup path 已迁出）
