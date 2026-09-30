@@ -4,6 +4,10 @@ from __future__ import annotations
 
 __all__ = ["StopIterationCarriers"]
 
+from collections.abc import Callable
+from typing import Protocol, cast
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -13,7 +17,7 @@ from typeflow.engine_helpers import (
     kwstar_value,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     ArrayLiteral,
     BinOp,
@@ -54,13 +58,80 @@ from typeflow.model import (
     UnsafeCast,
     VariantCons,
 )
+from typeflow.types import TypeKey
+
+
+class _StopIterationCarriersHost(Protocol):
+    """StopIteration carrier 分析所需的最小宿主协作契约。"""
+
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _apply_condition_stop_iteration_prefix_effects: Callable[..., TypeEnv]
+    _apply_stop_iteration_prefix_effects: Callable[..., TypeEnv]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
+    _dunder_backed_builtin_call_may_raise_stop_iteration: Callable[..., bool]
+    _print_call_may_raise_stop_iteration: Callable[..., bool]
+    _builtin_iterable_consumption_call_may_raise_stop_iteration: Callable[..., bool]
+    _resolve_function_lookup: Callable[[str], str | None]
+    _function_call_may_raise_stop_iteration: Callable[..., bool]
+    _type_object_call_may_raise_stop_iteration: Callable[..., bool]
+    _method_call_may_raise_stop_iteration: Callable[..., bool]
+    _invoke_may_raise_stop_iteration: Callable[..., bool]
+    _new_object_constructor_may_raise_stop_iteration: Callable[..., bool]
+    _conditional_expr_may_raise_stop_iteration: Callable[..., bool]
+    _short_circuit_boolop_may_raise_stop_iteration: Callable[..., bool]
+    _binop_may_raise_stop_iteration: Callable[..., bool]
+    _unaryop_may_raise_stop_iteration: Callable[..., bool]
+    _match_pattern_literals_may_raise_stop_iteration: Callable[..., bool]
+    _sequence_getitem_may_raise_stop_iteration: Callable[..., bool]
+    _sequence_setitem_may_raise_stop_iteration: Callable[..., bool]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
+    _normalize_builtin_call_kwargs: Callable[..., list[AbstractValue] | None]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _supports_len: Callable[[TypeKey], bool]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _prepare_method_call: Callable[
+        ...,
+        tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None,
+    ]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _arg_storage_signature: Callable[[list[AbstractValue]], tuple[str, ...]]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _iterator_next_may_raise_stop_iteration: Callable[..., bool]
+
+    _stop_iteration_carrier_may_raise_stop_iteration: Callable[..., bool]
+    _stop_iteration_edge_may_raise_stop_iteration: Callable[..., bool]
+    _apply_stop_iteration_edge_prefix_effects: Callable[..., TypeEnv]
+    _condition_may_raise_stop_iteration: Callable[..., bool]
+    _expr_may_raise_stop_iteration: Callable[..., bool]
+    _index_access_may_raise_stop_iteration: Callable[..., bool]
+    _index_assign_may_raise_stop_iteration: Callable[..., bool]
+    _field_assign_may_raise_stop_iteration: Callable[..., bool]
+    _ref_assign_may_raise_stop_iteration: Callable[..., bool]
+    _len_call_may_raise_stop_iteration: Callable[..., bool]
+    _sequence_len_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sequence_len_effects: Callable[..., TypeEnv]
+    _next_call_may_raise_stop_iteration: Callable[..., bool]
 
 
 class StopIterationCarriers:
     """判断 carrier、condition、assignment 和 edge 的 StopIteration 风险。"""
 
     def _stop_iteration_carrier_may_raise_stop_iteration(
-        self, carrier: Expr | Stmt, env: TypeEnv | None = None
+        self: _StopIterationCarriersHost,
+        carrier: Expr | Stmt,
+        env: TypeEnv | None = None,
     ) -> bool:
         if isinstance(carrier, FieldAssign):
             return self._field_assign_may_raise_stop_iteration(carrier, env)
@@ -68,10 +139,10 @@ class StopIterationCarriers:
             return self._index_assign_may_raise_stop_iteration(carrier, env)
         if isinstance(carrier, RefAssign):
             return self._ref_assign_may_raise_stop_iteration(carrier, env)
-        return self._expr_may_raise_stop_iteration(carrier, env)
+        return self._expr_may_raise_stop_iteration(cast(Expr, carrier), env)
 
     def _stop_iteration_edge_may_raise_stop_iteration(
-        self,
+        self: _StopIterationCarriersHost,
         carrier: Expr | Stmt,
         env: TypeEnv,
         *,
@@ -82,7 +153,7 @@ class StopIterationCarriers:
         return self._stop_iteration_carrier_may_raise_stop_iteration(carrier, env)
 
     def _apply_stop_iteration_edge_prefix_effects(
-        self,
+        self: _StopIterationCarriersHost,
         carrier: Expr | Stmt,
         env: TypeEnv,
         *,
@@ -92,7 +163,11 @@ class StopIterationCarriers:
             return self._apply_condition_stop_iteration_prefix_effects(carrier, env)
         return self._apply_stop_iteration_prefix_effects(carrier, env)
 
-    def _condition_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv | None = None) -> bool:
+    def _condition_may_raise_stop_iteration(
+        self: _StopIterationCarriersHost,
+        expr: Expr,
+        env: TypeEnv | None = None,
+    ) -> bool:
         if self._expr_may_raise_stop_iteration(expr, env):
             return True
         if env is None:
@@ -103,7 +178,11 @@ class StopIterationCarriers:
             return False
         return self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, current)
 
-    def _expr_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv | None = None) -> bool:
+    def _expr_may_raise_stop_iteration(
+        self: _StopIterationCarriersHost,
+        expr: Expr,
+        env: TypeEnv | None = None,
+    ) -> bool:
         if isinstance(expr, Call):
             if any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
                 return True
@@ -265,7 +344,9 @@ class StopIterationCarriers:
         return False
 
     def _index_access_may_raise_stop_iteration(
-        self, expr: IndexAccess, env: TypeEnv | None
+        self: _StopIterationCarriersHost,
+        expr: IndexAccess,
+        env: TypeEnv | None,
     ) -> bool:
         current = env or TypeEnv()
         try:
@@ -276,7 +357,9 @@ class StopIterationCarriers:
         return self._sequence_getitem_may_raise_stop_iteration(receiver, index, current)
 
     def _index_assign_may_raise_stop_iteration(
-        self, stmt: IndexAssign, env: TypeEnv | None
+        self: _StopIterationCarriersHost,
+        stmt: IndexAssign,
+        env: TypeEnv | None,
     ) -> bool:
         current = env or TypeEnv()
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
@@ -300,7 +383,9 @@ class StopIterationCarriers:
         return self._sequence_setitem_may_raise_stop_iteration(receiver, index, value, current)
 
     def _field_assign_may_raise_stop_iteration(
-        self, stmt: FieldAssign, env: TypeEnv | None
+        self: _StopIterationCarriersHost,
+        stmt: FieldAssign,
+        env: TypeEnv | None,
     ) -> bool:
         current = env or TypeEnv()
         if self._expr_may_raise_stop_iteration(stmt.receiver, current):
@@ -311,7 +396,11 @@ class StopIterationCarriers:
             return env is None
         return self._expr_may_raise_stop_iteration(stmt.value, current)
 
-    def _ref_assign_may_raise_stop_iteration(self, stmt: RefAssign, env: TypeEnv | None) -> bool:
+    def _ref_assign_may_raise_stop_iteration(
+        self: _StopIterationCarriersHost,
+        stmt: RefAssign,
+        env: TypeEnv | None,
+    ) -> bool:
         current = env or TypeEnv()
         if self._expr_may_raise_stop_iteration(stmt.ref, current):
             return True
@@ -321,7 +410,11 @@ class StopIterationCarriers:
             return env is None
         return self._expr_may_raise_stop_iteration(stmt.value, current)
 
-    def _len_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
+    def _len_call_may_raise_stop_iteration(
+        self: _StopIterationCarriersHost,
+        expr: Call,
+        env: TypeEnv | None,
+    ) -> bool:
         if expr.name != "len":
             return False
         current = env or TypeEnv()
@@ -342,7 +435,9 @@ class StopIterationCarriers:
         )
 
     def _sequence_len_may_raise_stop_iteration(
-        self, value: AbstractValue, env: TypeEnv | None
+        self: _StopIterationCarriersHost,
+        value: AbstractValue,
+        env: TypeEnv | None,
     ) -> bool:
         if value.type_set.is_top:
             return True
@@ -369,7 +464,7 @@ class StopIterationCarriers:
         return env is None and not saw_applicable
 
     def _apply_sequence_len_effects(
-        self,
+        self: _StopIterationCarriersHost,
         receiver_expr: Expr,
         value: AbstractValue,
         env: TypeEnv,
@@ -418,7 +513,11 @@ class StopIterationCarriers:
                         )
         return current
 
-    def _next_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
+    def _next_call_may_raise_stop_iteration(
+        self: _StopIterationCarriersHost,
+        expr: Call,
+        env: TypeEnv | None,
+    ) -> bool:
         if expr.name != "next":
             return False
         current = env or TypeEnv()
