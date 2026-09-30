@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from typing import Protocol
 
 from cyc.grammar.lexer import LexerError, ParseError, parse
@@ -88,6 +89,44 @@ class _CompilerProfiler(Protocol):
 
         ...
 
+
+@dataclass(slots=True)
+class _ModuleLoadContext:
+    """保存一次 HIR 模块加载及其递归 import 的共享边界。"""
+
+    filepath: str
+    search_paths: list[str]
+    compiled: dict[str, object]
+    include_entry_declarations: bool
+    module_name_override: str | None
+    typeflow_return_bootstrap: bool
+    typeflow_return_bootstrap_strict: bool
+    profiler: _CompilerProfiler
+
+    @property
+    def absolute_path(self) -> str:
+        """返回用于缓存和 provenance 的绝对源文件路径。"""
+
+        return os.path.abspath(self.filepath)
+
+    @property
+    def module_name(self) -> str:
+        """返回本次加载使用的稳定模块名。"""
+
+        return self.module_name_override or os.path.splitext(
+            os.path.basename(self.filepath)
+        )[0]
+
+    @property
+    def cache_key(self) -> str:
+        """返回包含语义 bootstrap 选项的 HIR cache key。"""
+
+        return (
+            f"hir:{self.absolute_path}:{self.include_entry_declarations}:"
+            f"{self.module_name}:typeflow_return_bootstrap="
+            f"{self.typeflow_return_bootstrap}:"
+            f"{self.typeflow_return_bootstrap_strict}"
+        )
 
 def compile_builtins() -> None:
     """Pre-compile all supported builtins to HIR once and cache them."""
@@ -182,21 +221,26 @@ def load_semantic_hir(
         ModuleLoadError: import、名称绑定、类型推导、常量求值或
             初始化循环检查失败。
     """
-    profiler = profiler or NULL_COMPILER_PROFILER
-    if compiled is None:
-        compiled = {}
-    if search_paths is None:
-        search_paths = [os.path.dirname(os.path.abspath(filepath)), "."]
-
-    abs_path = os.path.abspath(filepath)
-    module_name = (
-        module_name_override or os.path.splitext(os.path.basename(filepath))[0]
+    context = _ModuleLoadContext(
+        filepath=filepath,
+        search_paths=(
+            search_paths
+            if search_paths is not None
+            else [os.path.dirname(os.path.abspath(filepath)), "."]
+        ),
+        compiled=compiled if compiled is not None else {},
+        include_entry_declarations=include_entry_declarations,
+        module_name_override=module_name_override,
+        typeflow_return_bootstrap=typeflow_return_bootstrap,
+        typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
+        profiler=profiler or NULL_COMPILER_PROFILER,
     )
-    cache_key = (
-        f"hir:{abs_path}:{include_entry_declarations}:{module_name}:"
-        f"typeflow_return_bootstrap={typeflow_return_bootstrap}:"
-        f"typeflow_return_bootstrap_strict={typeflow_return_bootstrap_strict}"
-    )
+    profiler = context.profiler
+    compiled = context.compiled
+    search_paths = context.search_paths
+    abs_path = context.absolute_path
+    module_name = context.module_name
+    cache_key = context.cache_key
     cached_module = compiled.get(cache_key)
     if isinstance(cached_module, HirModule):
         profiler.event("hir.cache_hit", module=module_name, cache_key=cache_key)
@@ -243,11 +287,7 @@ def load_semantic_hir(
     ):
         _resolve_imports(
             hir_module,
-            search_paths,
-            compiled,
-            profiler=profiler,
-            typeflow_return_bootstrap=typeflow_return_bootstrap,
-            typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
+            context,
         )
     profiler.snapshot(
         "hir.after_imports", hir_module, kind="hir", meta={"module": module_name}
@@ -381,12 +421,7 @@ def _build_hir(
 
 def _resolve_imports(
     hir_module: HirModule,
-    search_paths: list[str],
-    compiled: dict[str, object],
-    *,
-    profiler: _CompilerProfiler | None = None,
-    typeflow_return_bootstrap: bool = False,
-    typeflow_return_bootstrap_strict: bool = False,
+    context: _ModuleLoadContext,
 ) -> None:
     """
     import 解析。
@@ -412,23 +447,23 @@ def _resolve_imports(
     - 不作为入口模块。
     - 模块名使用 import 路径，而不是简单文件名。
     """
-    profiler = profiler or NULL_COMPILER_PROFILER
+    profiler = context.profiler
     imported_modules = []
     resolved_import_modules = []
     for imp in list(hir_module.imports):
-        module_file = find_module(imp.module, search_paths)
+        module_file = find_module(imp.module, context.search_paths)
         if not module_file:
             raise ModuleLoadError(f"Import module not found: {imp.module}")
 
         with profiler.stage("imports.load_module", module=imp.module, path=module_file):
             imported = load_semantic_hir(
                 module_file,
-                search_paths=search_paths,
-                compiled=compiled,
+                search_paths=context.search_paths,
+                compiled=context.compiled,
                 include_entry_declarations=False,
                 module_name_override=imp.module,
-                typeflow_return_bootstrap=typeflow_return_bootstrap,
-                typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
+                typeflow_return_bootstrap=context.typeflow_return_bootstrap,
+                typeflow_return_bootstrap_strict=context.typeflow_return_bootstrap_strict,
                 profiler=profiler,
             )
         resolved_import_modules.append(imported)

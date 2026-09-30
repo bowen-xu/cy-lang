@@ -3173,6 +3173,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 该快照只证明静态边界与规范门禁保持通过；全仓 BasedPyright、三大 composition-root 完整迁移及 PRE-013 全量编译器/ABI/LLJIT/native
   验证仍未完成。
 
+### 2026-10-01 PRE-009 HIR module-load context closure
+
+- 新增私有 `_ModuleLoadContext`，集中保存一次 HIR load 及递归 import 所需的 filepath、search paths、compiled cache、module naming、
+  TypeFlow bootstrap flags 和 profiler；`load_semantic_hir()` 公共签名保持不变，`_resolve_imports()` 不再接收散落的并行参数。
+- cache key、绝对路径与递归 import 选项由 context 统一计算；不改变 builtin 注入、import cycle、NameResolver/TypeInferrer/ConstEvaluator 顺序。
+- 验证：目标模块 compileall/Ruff/BasedPyright `0 errors`，scope/ref-model integration `513 passed`；剩余大模块、composition-root 完整迁移与
+  PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
 
 - 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。

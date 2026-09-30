@@ -1847,3 +1847,7 @@ PRE-013 全量门禁仍列为未完成。
 2026-10-01 post-session gate refresh：coding-standard strict `925 modules / 0 findings`，feature ownership `0 findings`，compiler
 dependency `561 modules / 2111 edges / 0 SCC`。该结果不替代全仓 BasedPyright、完整 composition-root owner migration 或 PRE-013 全量
 compiler/ABI/LLJIT/native 验证；生成代码与 `lljit/` 仍未修改。
+
+2026-10-01 PRE-009 HIR module-load context closure：递归 import 的路径、cache、module naming、TypeFlow bootstrap 与 profiler 已由
+ `_ModuleLoadContext` 显式持有；公开 loader API、builtin/import cycle 和 semantic phase 顺序保持不变。目标模块 compileall/Ruff/BasedPyright
+ 通过，scope/ref-model integration `513 passed`；未修改生成代码或 `lljit/`，剩余大模块、composition-root 完整迁移与 PRE-013 仍待处理。

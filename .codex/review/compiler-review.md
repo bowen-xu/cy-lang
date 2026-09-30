@@ -1653,3 +1653,7 @@ class field/method ABI 索引；`MirLowerer` 通过显式 properties 提供兼�
 2026-10-01 post-session gate refresh：新增 session 后 coding-standard strict 为 `925 modules / 0 findings`；feature ownership `0 findings`；
 compiler dependency `561 modules / 2111 edges / 0 SCC`。这些是局部门禁证据，不代表全仓 BasedPyright、完整 composition-root 迁移或 PRE-013
 全量 compiler/ABI/LLJIT/native 验证完成。
+
+2026-10-01 PRE-009 HIR module-load context closure：新增私有 `_ModuleLoadContext` 收拢 load/import recursion 的 cache、路径、module name、
+TypeFlow bootstrap 与 profiler 依赖，保持 `load_semantic_hir()` 公共签名及 semantic phase 顺序不变。目标模块 compileall/Ruff/BasedPyright
+`0 errors`，scope/ref-model integration `513 passed`；其他大模块、composition-root 完整 owner migration 与 PRE-013 全量门禁仍未完成。
