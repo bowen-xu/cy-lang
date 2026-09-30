@@ -1327,6 +1327,12 @@ lowering/unwind/record dependency 精准回归 `40 passed / 82 subtests`，相�
 仍待人工 review 后继续的是真实职责闭包大模块、三大 composition-root 完整 session/collaborator、PRE-010/PRE-011 与最终
 compiler/ABI/LLJIT/native 长门禁，未将未执行长测误报为全绿。
 
+2026-10-01 PRE-004 composition-root signature and gate alignment：统一 `MirLowerer` 静态 host contract 的参数名/默认
+参数，消除 8 个 BasedPyright override errors；`LLVMCodeGen._set_codegen_builder` 补齐 `@override`。constructor/
+expression/attribute-call/cleanup/IR-factory 结构回归 `50 passed / 116 subtests`；测试同步确认 runtime host 不进入
+lowerer MRO，并使用公开 exception ABI scanner 路径。三大 root 的单文件 BasedPyright 均为 `0/0`，但完整 session/
+collaborator 迁移仍待完成。
+
 2026-10-01 PRE-009 codegen IR backend builder control-flow closure：builder 定位、block 状态与 branch/return/
 invoke/landingpad/resume/switch 能力已拆至 `ir_backend_builder_control_flow.py`；原 facade 保留兼容 re-export、
 memory/aggregate、arithmetic/cast 和完整 provider 聚合。zero-cost EH control-flow、terminator 状态、native provider

@@ -172,7 +172,7 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
             attribute_call_contract.__all__,
         )
         self.assertNotIn("_canonical_type", AttributeCallLoweringContext.__dict__)
-        self.assertIn(AttributeCallLoweringContext, MirLowerer.__mro__)
+        self.assertNotIn(AttributeCallLoweringContext, MirLowerer.__mro__)
         self.assertEqual("cyc.mir.type_helpers", MirLowerer._canonical_type.__module__)
         self.assertEqual(
             "cyc.mir.attribute_call_dispatch",
@@ -211,11 +211,11 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
             _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
         ).read_text(encoding="utf-8")
         exception_scanner = (
-            _ROOT / "tools" / "_exception_abi_audit_scanning.py"
+            _ROOT / "tools" / "exception_abi_audit_scanning.py"
         ).read_text(encoding="utf-8")
 
         self.assertIn('"attribute_call_*.py"', gate_sources)
-        self.assertIn('glob("attribute_call_*.py")', runtime_gate)
+        self.assertIn("read_gate_source", runtime_gate)
         self.assertIn('startswith("cyc/mir/attribute_call_")', exception_scanner)
         self.assertNotIn("_attribute_call_lowering_", gate_sources + runtime_gate)
 

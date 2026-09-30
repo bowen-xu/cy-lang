@@ -8,7 +8,7 @@ but it should not re-run semantic resolution.
 
 from abc import ABC
 from collections.abc import Callable
-from typing import cast
+from typing import cast, override
 
 from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.class_codegen_host import ClassCodegenHost
@@ -146,6 +146,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._initialize_runtime_abi_types()
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
 
+    @override
     def _set_codegen_builder(self, builder: object | None) -> None:
         """切换当前 IR builder，并由 codegen session 维护状态所有权。"""
 

@@ -136,7 +136,7 @@ class MirExpressionDependencyTests(unittest.TestCase):
         """运行时 host 保持为空，不得遮蔽其他 lowerer mixin。"""
 
         self.assertNotIn("_canonical_type", ExpressionLoweringContext.__dict__)
-        self.assertIn(ExpressionLoweringContext, MirLowerer.__mro__)
+        self.assertNotIn(ExpressionLoweringContext, MirLowerer.__mro__)
         self.assertEqual(
             "cyc.mir.type_helpers", _method_owner("_canonical_type").__module__
         )

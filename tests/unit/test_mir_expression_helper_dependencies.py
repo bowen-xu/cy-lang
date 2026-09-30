@@ -135,7 +135,7 @@ class MirExpressionHelperDependencyTests(unittest.TestCase):
             name for name in ExpressionHelperHost.__dict__ if not name.startswith("__")
         }
         self.assertEqual(set(), runtime_capabilities)
-        self.assertIn(ExpressionHelperHost, MirLowerer.__mro__)
+        self.assertNotIn(ExpressionHelperHost, MirLowerer.__mro__)
         owner = next(
             base for base in MirLowerer.__mro__ if "_canonical_type" in vars(base)
         )

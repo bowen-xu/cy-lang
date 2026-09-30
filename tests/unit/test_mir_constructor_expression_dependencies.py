@@ -140,7 +140,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
             if not name.startswith("__")
         }
         self.assertEqual(set(), runtime_capabilities)
-        self.assertIn(ConstructorExpressionHost, MirLowerer.__mro__)
+        self.assertNotIn(ConstructorExpressionHost, MirLowerer.__mro__)
         owner = next(
             base
             for base in MirLowerer.__mro__

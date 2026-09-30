@@ -2779,3 +2779,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 当前仍明确未完成且已记录：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 解耦、约 20 个仍属真实职责
   闭包的大模块、PRE-010 其余长函数、PRE-011 动态访问/宽异常边界，以及 PRE-013 全量 compiler/integration、容器/vref/EH、
   ABI、LLJIT/native 长门禁。生成代码与 `lljit/` 子模块不计入人工规范债务。
+
+### 2026-10-01 PRE-004 composition-root signature and gate alignment
+
+- 对 `MirLowerer` 的静态 host contract 参数名/默认参数做一致化，消除 8 个 BasedPyright
+  `reportIncompatibleMethodOverride`；为 `LLVMCodeGen._set_codegen_builder` 补齐 `@override`。当前三个 composition
+  root 的直接文件检查均为 BasedPyright `0 errors / 0 warnings`。
+- 更新 constructor/expression/attribute-call 结构测试，使其验证 runtime host 不进入 lowerer MRO，并同步 gate scanner
+  已迁移到公开 `exception_abi_audit_scanning.py` 的路径。精准结构/IR factory 回归 `50 passed / 116 subtests`（1 个
+  既有 PytestCollectionWarning）。完整 session/collaborator 迁移仍未完成，未将 root 单文件 0/0 等同于全量完成。

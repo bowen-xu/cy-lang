@@ -1,6 +1,6 @@
 # Cy 语法单元模块化重构计划
 
-最近更新：2026-08-11
+最近更新：2026-10-01
 
 ## 1. 目标
 
@@ -115,6 +115,15 @@ codegen composition root
 这些数字是完成审计的下界；自动门禁落地后以机器报告为权威。
 
 ## 6. 实施阶段
+
+### 2026-10-01 当前机器快照
+
+- `tools/audit_compiler_dependencies.py`：555 个编译器模块、2,085 条边、0 个 SCC、0 条阶段反向依赖。
+- `tools/audit_compiler_feature_ownership.py`：feature ownership manifest 通过，无 residual finding。
+- `tools/audit_python_coding_standard.py --scope all --strict`：919 个手写模块、0 条规范 finding；TypeFlow/tools
+  BasedPyright 的 error-level gate 为 0 errors。默认 warning-level 仍包含大量跨职责私有访问提示，不能等同于完整
+  session/collaborator 解耦完成。
+- 上述快照取代本文件 2026-08-11 的历史下界，不改变其审计方法、架构不变量和未完成项记录。
 
 ### M0：依赖与规范门禁
 

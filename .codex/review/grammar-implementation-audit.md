@@ -1562,6 +1562,11 @@ BasedPyright `0/0`、Ruff/compileall 通过；cleanup contract、其他大模块
 （555 modules、2,085 edges、0 SCC）通过。剩余大模块、composition-root session/collaborator、PRE-010/PRE-011 与全量
 compiler/ABI/LLJIT/native 验证仍列为未完成，生成代码与 `lljit/` 子模块明确排除。
 
+2026-10-01 composition-root signature/gate alignment：`MirLowerer` 的 host contract 签名冲突已清零，LLVM builder
+setter 标注 `@override`；constructor/expression/attribute-call/cleanup/IR factory 结构回归 `50 passed / 116 subtests`。
+runtime host 继续保持空 marker 且不进入 lowerer MRO；公开 exception ABI scanner 路径已同步。root 单文件 `0/0` 不代表
+完整 session/collaborator 解耦完成，剩余项继续保留。
+
 2026-10-01 PRE-013 full-suite probe：全量 `tests/unit` + `tests/integration` 尝试运行约两分钟无输出后中止；不作为
 通过证据。IR factory/native provider、MIR EH、exception integration、payload/codegen EH 的窄回归仍有明确通过记录，
 全量 compiler/ABI/LLJIT/native 验证继续列入待办。
