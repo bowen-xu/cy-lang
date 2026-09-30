@@ -1445,6 +1445,11 @@ gate 无输出后中止，未作为通过证据；其他 gate phase state contra
 保持不变。目标 BasedPyright 从 146 warnings 降至 0/0，Ruff/compileall、container cleanup structure `8 passed / 18 subtests`
 及 coding-standard `922/0` 通过；其余 verify/workspace state contract 与 PRE-013 完整 runtime gate 继续待办。
 
+2026-10-01 PRE-002 simple compiler gate phase cleanup：清理 callable_storage_prepare_01 的一处隐式字符串拼接，并为
+destructor_policy_prepare_02 增加最小阶段 state Protocol，明确 checks、源码探针和错误列表类型；gate token、检查条件和
+状态写入不变。两个模块 compileall/Ruff/BasedPyright 均为 0/0，coding-standard 922/0；其余 verify/workspace state contract
+与 PRE-013 runtime gate 继续待办。
+
 2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
 `compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、

@@ -228,7 +228,8 @@ def run(state: CompilerGateState) -> object:
         and "raise TypeError(" in state.llvm_type_source
         and (
             "if isinstance(hir_type, HirFuncType):\n      "
-            "      return self._llvm_legacy_callable_type(hir_type)" not in state.llvm_type_source
+            + "      return self._llvm_legacy_callable_type(hir_type)"
+            not in state.llvm_type_source
         )
         and "hir_type: HirType | None" in state.llvm_param_type_source
         and ("clean_callable:" not in state.llvm_param_type_source)

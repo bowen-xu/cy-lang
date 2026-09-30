@@ -2903,6 +2903,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `8 passed / 18 subtests` 及 coding-standard strict `922 modules / 0 findings` 通过。
 - 其余 verify/workspace gate phase 的动态 state contract 和 PRE-013 完整 runtime gate 继续列为未完成。
 
+### 2026-10-01 PRE-002 simple compiler gate phase cleanup
+
+- 清理 callable_storage_prepare_01 的一处隐式字符串拼接，并为 destructor_policy_prepare_02 增加最小阶段 state Protocol，
+  明确 checks、源码探针和错误列表类型；不改变 gate token、检查条件或状态写入。
+- 两个目标模块 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings`，全仓 coding-standard strict 保持
+  `922 modules / 0 findings`。
+- 其余 compiler gate verify/workspace 阶段的动态 state 类型库存和 PRE-013 完整 runtime gate 继续待办。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。

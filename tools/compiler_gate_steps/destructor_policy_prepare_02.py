@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from typing import Protocol
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyPrepareState(Protocol):
+    """声明 destructor-policy prepare-02 阶段的 state 能力。"""
+
+    checks: dict[str, bool]
+    for_stmt_source: str
+    assigned_stmt_source: str
+    match_bind_source: str
+    match_flow_source: str
+    errors: list[str]
+
+
+def run(state: _DestructorPolicyPrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:
