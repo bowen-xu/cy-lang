@@ -1560,6 +1560,12 @@ callable slot 与 match narrowing invalidation 顺序保持不变。目标模块
 container integration `127 passed`，coding-standard strict `922/0`；fragment 的开放式 mixin BasedPyright 诊断与基线一致。其余
 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量门禁仍未完成。
 
+2026-10-01 PRE-010 HIR loop inference closure：将 for-loop iterable normalization、collection/iterator family target inference 与
+protocol fallback 抽为独立协作方法，主入口保留 assigned/deleted/destructor state 生命周期和 body inference；range/enumerate、target arity、
+dict-view 与 protocol dispatch 顺序保持不变。目标模块 compileall/Ruff 通过，tuple/enumerate integration `59 passed`，coding-standard
+strict `922/0`；开放式 mixin BasedPyright 诊断与基线一致。其余 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量
+门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：将 finally body 扫描中的循环 target clean-context 更新、return-call
 zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
 context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余

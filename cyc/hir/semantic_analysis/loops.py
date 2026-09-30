@@ -29,6 +29,41 @@ class LoopInferenceMixin:
 
     def _infer_for_stmt(self, stmt: HirFor) -> None:
         self._infer_expr(stmt.iterable)
+        target_decls = self._loop_target_decls(stmt)
+        self._infer_for_iterable_targets(stmt, target_decls)
+
+        for target in stmt.targets:
+            self._assigned.add(target)
+            self._mark_ref_reassigned(target)
+        incoming_deleted_refs = set(self._deleted_refs)
+        prev_destructor_local_receivers = set(
+            self._destructor_local_constructor_receivers
+        )
+        prev_destructor_self_ref_receivers = set(self._destructor_self_ref_receivers)
+        target_names = set(stmt.targets)
+        self._destructor_local_constructor_receivers = (
+            prev_destructor_local_receivers - target_names
+        )
+        self._destructor_self_ref_receivers = (
+            prev_destructor_self_ref_receivers - target_names
+        )
+        try:
+            for s in stmt.body:
+                self._infer_stmt(s)
+        finally:
+            self._deleted_refs = incoming_deleted_refs
+            self._destructor_local_constructor_receivers = (
+                prev_destructor_local_receivers
+            )
+            self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
+
+    def _infer_for_iterable_targets(
+        self,
+        stmt: HirFor,
+        target_decls: list[HirVarDecl],
+    ) -> None:
+        """Normalize the iterable and infer loop target types by iterable family."""
+
         if self._is_enumerate_call(stmt.iterable):
             original_iterable_arg = stmt.iterable.args[0]
             stmt.iterable.args[0] = self._coerce_cref_rvalue(stmt.iterable.args[0])
@@ -45,7 +80,6 @@ class LoopInferenceMixin:
             if stmt.iterable is not original_iterable:
                 stmt.loop_dispatch.cref_receiver = original_iterable
         iter_type = self._resolve_type(stmt.iterable.resolved_type)
-        target_decls = self._loop_target_decls(stmt)
 
         if self._is_range_call(stmt.iterable):
             self._infer_range_for(stmt, target_decls)
@@ -145,31 +179,6 @@ class LoopInferenceMixin:
                         "dict[K, V], dict views, set[T], sequence protocol objects, "
                         "and iterator protocol objects"
                     )
-
-        for target in stmt.targets:
-            self._assigned.add(target)
-            self._mark_ref_reassigned(target)
-        incoming_deleted_refs = set(self._deleted_refs)
-        prev_destructor_local_receivers = set(
-            self._destructor_local_constructor_receivers
-        )
-        prev_destructor_self_ref_receivers = set(self._destructor_self_ref_receivers)
-        target_names = set(stmt.targets)
-        self._destructor_local_constructor_receivers = (
-            prev_destructor_local_receivers - target_names
-        )
-        self._destructor_self_ref_receivers = (
-            prev_destructor_self_ref_receivers - target_names
-        )
-        try:
-            for s in stmt.body:
-                self._infer_stmt(s)
-        finally:
-            self._deleted_refs = incoming_deleted_refs
-            self._destructor_local_constructor_receivers = (
-                prev_destructor_local_receivers
-            )
-            self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
 
     def _loop_target_decls(self, stmt: HirFor) -> list[HirVarDecl]:
         if stmt.target_declarations:

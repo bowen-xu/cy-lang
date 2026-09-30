@@ -2988,6 +2988,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 compileall、Ruff 通过；callable-storage ABI `202 passed / 3 subtests`，container integration `127 passed`，coding-standard strict `922 modules / 0 findings`。变量 fragment 的 BasedPyright 开放式 mixin 诊断与基线一致，未新增 suppression。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 HIR loop inference closure
+
+- 将 `cyc/hir/semantic_analysis/loops.py::_infer_for_stmt` 中 iterable normalization、collection/iterator family target inference 与 protocol fallback 抽为 `_infer_for_iterable_targets`；主方法保留 assigned/deleted/destructor state 生命周期和 body inference。
+- 保持 range/enumerate、list/dict/set/array/tuple、dict-view、sequence/iterator protocol 的 dispatch 顺序、target arity 错误和 loop cleanup state 语义不变。
+- 目标模块 compileall、Ruff 通过；tuple/enumerate integration `59 passed`，coding-standard strict `922 modules / 0 findings`。开放式 mixin BasedPyright 诊断与基线一致，未新增 suppression。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。
