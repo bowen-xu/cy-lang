@@ -9,17 +9,18 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirGenericParam,
     HirGenericClassConsExpr,
     HirGenericClassType,
+    HirGenericParam,
     HirModule,
     HirNewExpr,
     HirNode,
+    HirParam,
     HirStatement,
     HirType,
     HirUnresolvedType,
-    HirVariantConsExpr,
     HirVarDecl,
+    HirVariantConsExpr,
 )
 from cyc.hir.scope_contract import OverloadSetView, SemanticScopeView
 from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
@@ -196,6 +197,14 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
         cls: HirClass,
         *,
         skip_self: bool = False,
+    ) -> HirFunction: ...
+    def _monomorphize_class_method_call(
+        self,
+        method: HirFunction,
+        expr: HirCall,
+        owner_class: HirClass,
+        *,
+        skip_self: bool,
     ) -> HirFunction: ...
     def _monomorphize_class_constraint_params(
         self,

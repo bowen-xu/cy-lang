@@ -2974,6 +2974,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 原长函数 185 行，降至 20 行；目标模块与 host stub BasedPyright/Ruff/compileall 通过；`tests/unit/test_callable_storage_abi.py` 为 `202 passed / 3 subtests`，`tests/unit/test_mir_eh.py` 为 `143 passed`。
 - 其余 PRE-010 长函数、三大 composition-root 完整 session/collaborator 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-004 HIR class-method specialization orchestration closure
+
+- 将 `cyc/hir/semantic_analysis/call_method_resolution.py::_infer_class_method_call` 中 generic、varargs、kwargs、class-constraint、duck 和 union 参数的连续单态化步骤抽为 `_monomorphize_class_method_call`；主入口保留方法解析、receiver/interface 约束、参数完成和 destructor boundary 检查。
+- 保持单态化顺序、owner class、`skip_self`、resolved function/type 与 ABI 检查语义不变；通过 `CallExpressionInferenceMixinBase` 的显式 host contract 和 `@override` 约束。
+- 主解析函数由 191 行降至 130 行，协作方法 75 行；目标模块/host stub BasedPyright、Ruff、compileall 通过，call-expression structure `10 passed / 42 subtests`。
+- TypeInferrer 完整 semantic session/collaborator owner 迁移、其余 PRE-004 与 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR callable-list subscript closure
 
 - 将 `cyc/mir/function_callable_list_analysis.py::_expr_is_clean_callable_list_subscript` 中 8 组 list/tuple/dict 来源投影判定抽为 `_clean_callable_list_subscript_source_result`；主方法仅负责 canonical type、来源协作和通用 slice fallback。

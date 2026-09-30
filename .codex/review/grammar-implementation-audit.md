@@ -1707,6 +1707,10 @@ session/collaborator 与 PRE-013 全量门禁继续列为未完成。
 投影协作方法，主入口降至 61 行；保持 clean callable storage、递归 metadata 与 MIR ABI 语义，新增 `FunctionLoweringHost` 窄契约。
 目标 BasedPyright/Ruff/compileall 通过；相关回归 `345 passed / 3 subtests`，未修改生成代码或 `lljit/`。
 
+2026-10-01 PRE-004 HIR class-method specialization orchestration closure：`call_method_resolution.py` 的连续单态化步骤已收窄为显式
+协作边界，主解析入口保留 receiver/interface/ABI 判定；BasedPyright/Ruff/compileall 通过，结构测试 `10 passed / 42 subtests`。
+未修改生成代码或 `lljit/`；TypeInferrer 完整 session/collaborator 迁移与 PRE-013 全量验证仍列为未完成。
+
 2026-10-01 external lifecycle workspace-03 state contract：workspace-03 已通过专用 Protocol 收窄 executable/externalized 编译回调、
 IR 检查回调、checks/source/IR/返回码状态；未改变 external declaration、cleanup landing、resume、异常或 ABI 语义。目标
 BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。

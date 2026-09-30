@@ -1542,3 +1542,8 @@ PRE-013 全量门禁仍未完成。
 canonical type、协作调用和通用 slice fallback；clean callable storage 的 fail-closed、递归来源与 ABI 语义不变。目标模块/host stub
 BasedPyright、Ruff、compileall 通过；callable-storage ABI 与 MIR EH 回归合计 `345 passed / 3 subtests`。其余 PRE-010、composition-root
 session/collaborator 和 PRE-013 全量门禁仍未完成。
+
+2026-10-01 PRE-004 HIR class-method specialization orchestration closure：将 class method 调用的 generic/varargs/kwargs/class-constraint/
+duck/union 单态化顺序抽为专用协作方法，主入口保留方法解析、receiver/interface 约束、参数完成和 destructor boundary；`skip_self`、owner
+class、resolved function/type 与 ABI 行为保持不变。目标模块/host stub BasedPyright、Ruff、compileall 通过；call-expression structure
+`10 passed / 42 subtests`。完整 TypeInferrer session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。

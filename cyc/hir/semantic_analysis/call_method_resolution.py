@@ -141,70 +141,9 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
             and not decorators_mark_const_method(method.decorator_calls)
         ):
             raise self._type_error_cls("Cannot call non-const method through cref")
-        method = self._monomorphize_generic_method_call(
+        method = self._monomorphize_class_method_call(
             method, expr, cls, skip_self=binds_receiver
         )
-        if self._function_has_varargs(method, skip_self=binds_receiver):
-            method = (
-                self._monomorphize_varargs(
-                    method,
-                    expr.args,
-                    expr.kwargs,
-                    skip_self=binds_receiver,
-                    owner_class=cls,
-                )
-                or method
-            )
-            self._infer_function_with_owner_class(method, cls)
-        if self._function_has_kwargs(method, skip_self=binds_receiver):
-            method = (
-                self._monomorphize_kwargs(
-                    method,
-                    expr.args,
-                    expr.kwargs,
-                    skip_self=binds_receiver,
-                    owner_class=cls,
-                    call_expr=expr,
-                )
-                or method
-            )
-            self._infer_function_with_owner_class(method, cls)
-        if self._function_has_class_constraint_params(method, skip_self=binds_receiver):
-            method = (
-                self._monomorphize_class_constraint_params(
-                    method,
-                    expr.args,
-                    expr.kwargs,
-                    skip_self=binds_receiver,
-                    owner_class=cls,
-                )
-                or method
-            )
-            self._infer_function_with_owner_class(method, cls)
-        if self._function_has_duck_params(method, skip_self=binds_receiver):
-            method = (
-                self._monomorphize_duck_params(
-                    method,
-                    expr.args,
-                    expr.kwargs,
-                    skip_self=binds_receiver,
-                    owner_class=cls,
-                )
-                or method
-            )
-            self._infer_function_with_owner_class(method, cls)
-        if self._function_has_union_params(method, skip_self=binds_receiver):
-            method = (
-                self._monomorphize_union_params(
-                    method,
-                    expr.args,
-                    expr.kwargs,
-                    skip_self=binds_receiver,
-                    owner_class=cls,
-                )
-                or method
-            )
-            self._infer_function_with_owner_class(method, cls)
         expr.resolved_func = method
         is_interface_call = method.is_interface_abi
         self._complete_and_coerce_call_args(
@@ -232,6 +171,83 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
                 expr, method
             ),
         )
+
+    @override
+    def _monomorphize_class_method_call(
+        self,
+        method: HirFunction,
+        expr: HirCall,
+        owner_class: HirClass,
+        *,
+        skip_self: bool,
+    ) -> HirFunction:
+        """按 class method 的参数特化顺序完成所有可选单态化步骤。"""
+
+        method = self._monomorphize_generic_method_call(
+            method, expr, owner_class, skip_self=skip_self
+        )
+        if self._function_has_varargs(method, skip_self=skip_self):
+            method = (
+                self._monomorphize_varargs(
+                    method,
+                    expr.args,
+                    expr.kwargs,
+                    skip_self=skip_self,
+                    owner_class=owner_class,
+                )
+                or method
+            )
+            self._infer_function_with_owner_class(method, owner_class)
+        if self._function_has_kwargs(method, skip_self=skip_self):
+            method = (
+                self._monomorphize_kwargs(
+                    method,
+                    expr.args,
+                    expr.kwargs,
+                    skip_self=skip_self,
+                    owner_class=owner_class,
+                    call_expr=expr,
+                )
+                or method
+            )
+            self._infer_function_with_owner_class(method, owner_class)
+        if self._function_has_class_constraint_params(method, skip_self=skip_self):
+            method = (
+                self._monomorphize_class_constraint_params(
+                    method,
+                    expr.args,
+                    expr.kwargs,
+                    skip_self=skip_self,
+                    owner_class=owner_class,
+                )
+                or method
+            )
+            self._infer_function_with_owner_class(method, owner_class)
+        if self._function_has_duck_params(method, skip_self=skip_self):
+            method = (
+                self._monomorphize_duck_params(
+                    method,
+                    expr.args,
+                    expr.kwargs,
+                    skip_self=skip_self,
+                    owner_class=owner_class,
+                )
+                or method
+            )
+            self._infer_function_with_owner_class(method, owner_class)
+        if self._function_has_union_params(method, skip_self=skip_self):
+            method = (
+                self._monomorphize_union_params(
+                    method,
+                    expr.args,
+                    expr.kwargs,
+                    skip_self=skip_self,
+                    owner_class=owner_class,
+                )
+                or method
+            )
+            self._infer_function_with_owner_class(method, owner_class)
+        return method
 
     def _method_binds_receiver(self, method: HirFunction | None) -> bool:
         return method is not None and not decorators_mark_staticmethod(
