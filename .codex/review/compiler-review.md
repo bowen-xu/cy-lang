@@ -889,6 +889,14 @@ adapter/tools 其余库存、composition-root、长函数和 PRE-013 最终门�
 通过，完整 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1090 errors / 9237 warnings`。static operators
 数值常量契约、adapter/tools 其余库存、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 assignability/generic expected host contracts：`engine_assignability.py` 与
+`engine_generic_expected_types.py` 改用显式宿主协作协议，覆盖 generic binding、storage assignability/coercion、
+class type substitution、expected return/static argument 推导与 literal folding；明确 current-module 和 TypeLiteral
+unresolved 分支，保持泛型绑定、容器/ref ownership 与调用布局。目标 BasedPyright 分别为 `0 errors / 51 warnings` 与
+`0 errors / 82 warnings`，compileall/Ruff 通过；完整 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至
+`1008 errors / 9193 warnings`。static operators 数值常量契约、adapter/tools 其余库存、composition-root、长函数和
+PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 declared-effects host contract：`engine_declared_effects.py` 改用显式宿主协作协议，覆盖
 声明式 return/field/index/global effect metadata 解析、字段路径识别与参数索引映射；补齐 Return 无值分支，保持
 effect ownership、字段路径和外部 summary 语义。目标 BasedPyright `0 errors / 50 warnings`、compileall/Ruff 通过，
