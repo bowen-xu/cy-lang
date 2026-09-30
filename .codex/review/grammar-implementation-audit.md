@@ -1300,6 +1300,11 @@ tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门�
 compileall、Ruff、BasedPyright `0 errors / 7 warnings` 通过；相关 TypeFlow 测试 `2163 passed / 587 subtests` 通过。
 该批次仅收口结构重复；全量 BasedPyright、composition-root、长函数与最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 补齐 PRE-004 vref HIR metadata boundary：新增 `required_mir_var_hir_type`，让 vref container-boundary、
+static/type-object dispatch 与动态 call 共享必需 HIR type contract；`LLVMCodeGen` 与 vref 目标 BasedPyright 均为
+`0 errors`，Ruff/compileall、compiler coding-standard `519 modules / 0 findings` 和 vref `234 passed / 42 subtests`
+通过。其余 tools/static、composition-root、长函数及最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 PRE-004 vref codegen contract closure：vref lowering 使用显式组合 host contract，MIR destination、HIR
 metadata、动态调用参数和 runtime-empty wrapper host 均有窄边界；不改变 vref ABI、ownership、类型检查或动态 dispatch。
 目标 compileall、Ruff、BasedPyright `0 errors / 75 warnings`、compiler coding-standard `519 modules / 0 findings` 通过；

@@ -1070,3 +1070,9 @@ vref 相关测试 `234 passed / 42 subtests`。全仓静态、tools gate、compo
 目标模块 compileall、Ruff、BasedPyright `0 errors / 7 warnings` 通过；相关 TypeFlow 测试 `2163 passed /
 587 subtests` 通过。全量 BasedPyright、composition-root session/collaborator、长函数与 PRE-013 ABI/LLJIT/native
 门禁仍待完成。
+
+2026-09-30 补齐 PRE-004 vref HIR metadata boundary：新增 `required_mir_var_hir_type`，将 vref container-boundary
+`hir_type` 从可选值收窄为 lowering 保证存在的 `HirType`，同步 static/type-object dispatch 与动态 vref call；
+`LLVMCodeGen`、vref contract/dispatch BasedPyright 均为 `0 errors`，Ruff/compileall 与 compiler coding-standard
+`519 modules / 0 findings` 通过，vref 测试 `234 passed / 42 subtests`。其余 tools/static、root session、长函数和
+PRE-013 ABI/LLJIT/native 门禁仍未完成。

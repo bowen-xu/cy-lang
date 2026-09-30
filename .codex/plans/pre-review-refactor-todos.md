@@ -1943,6 +1943,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 仍未完成：全仓 BasedPyright（当前含生成 ANTLR 的原始快照为 `12895 errors / 32925 warnings`，生成目录不计入
   手写债务）、tools gate 分片、三大 composition root 完整迁移、长函数及 PRE-013 ABI/LLJIT/native 全量门禁。
 
+### 2026-09-30 PRE-004 vref HIR metadata boundary
+
+- 将 vref container-boundary 的 `hir_type` 从可选值收窄为 lowering 保证存在的 `HirType`，新增
+  `required_mir_var_hir_type` 并在 dynamic/static type-object dispatch 与 vref call 中统一使用；消除
+  `LLVMCodeGen` 组合 root 的最后一条 `_retain_value_for_container_boundary` 签名冲突。
+- 验证：`llvm_gen.py`、vref contract/dispatch 目标 BasedPyright `0 errors`；compileall、Ruff、compiler
+  coding-standard `519 modules / 0 findings`；vref 相关测试 `234 passed / 42 subtests`。
+- 仍未完成：tools gate 分片、全仓静态库存、三大 root 的完整 session/collaborator 迁移、长函数和 PRE-013 最终门禁。
+
 ### 2026-09-30 PRE-002 reporting type-relation ownership closure
 
 - 删除 `typeflow/reporting.py` 中重复的 `SemanticHIRTypeRelation` 实现，统一由
