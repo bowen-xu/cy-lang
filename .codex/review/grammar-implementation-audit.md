@@ -1110,3 +1110,8 @@ current-module 状态写回边界；保持 generic inference、method overload�
 BasedPyright `0 errors / 51 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `1672 errors / 10052 warnings`。adapter、tools
 其余静态债务、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 class patterns host contract：tuple/class pattern、typeof equality/identity、field/index/deref
+refinement 与 type-object target narrowing 模块改用显式宿主协作协议；保持模式匹配、环境分支收窄、静态 index facts
+与 ref/lvalue ownership 语义。目标 BasedPyright `0 errors / 56 warnings`、Ruff/compileall、coding-standard strict
+`876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `1624 errors / 9980 warnings`。
+adapter、tools 其余静态债务、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
