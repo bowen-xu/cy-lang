@@ -1422,6 +1422,13 @@ compiler/ABI/LLJIT/native 门禁仍待完成。
 `llvm_gen.py` 的直接 BasedPyright 检查，三者均为 `0 errors / 0 warnings`；该结果仅更新静态快照，不把完整
 semantic/lowering/codegen session owner 解耦误报为完成。
 
+2026-10-01 PRE-009 payload guard call-closure closure：将 exception_payload_guard_analyzer.py 的跨函数调用、解析目标和
+参数递归 type-guard 传播迁入 exception_payload_guard_calls.py，主 analyzer 保留语句/分支编排与兼容委派，并以窄
+_PayloadGuardOwner Protocol 回调主扫描器。主 analyzer 由 511 行降至 416 行；payload ownership、zero-cost EH fail-closed、
+诊断和 MIR/LLVM ABI 未改变。新旧模块 compileall/Ruff/BasedPyright 0/0，coding-standard 922/0，MIR EH/exception
+analysis 回归 176 passed / 60 subtests，dependency 558 modules / 2,103 edges / 0 SCC。全量 exception integration 长测
+无输出后中止，未作为通过证据；其余大模块、composition-root 和 PRE-013 继续待办。
+
 2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
 `compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、

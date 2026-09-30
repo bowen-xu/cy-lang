@@ -2866,6 +2866,18 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 该证据只覆盖直接文件静态类型，不等同于完整 semantic/lowering/codegen session owner 迁移；三大 root 的完整
   collaborator/state 解耦仍保留在 PRE-004 待办。
 
+### 2026-10-01 PRE-009 payload guard call-closure closure
+
+- 将 exception_payload_guard_analyzer.py 中跨函数调用、解析目标和参数递归的 payload type-guard 传播迁入
+  exception_payload_guard_calls.py；主 analyzer 保留语句/分支编排和兼容委派，新增窄 _PayloadGuardOwner Protocol
+  作为回调边界。
+- 主 analyzer 由 511 行降至 416 行；未改变 payload ownership、zero-cost EH fail-closed、异常诊断或 MIR/LLVM ABI。
+- 验证：新旧模块 compileall、Ruff、BasedPyright 0 errors / 0 warnings；Python coding-standard strict
+  922 modules / 0 findings；MIR EH/exception analysis 相关回归 176 passed / 60 subtests；compiler dependency
+  audit 558 modules / 2,103 edges / 0 SCC。
+- 全量 exception integration 长测本轮因长时间无输出主动中止，不作为通过证据；其余 EH 大模块、composition-root 完整
+  session/collaborator、PRE-010/PRE-011 与 PRE-013 最终门禁继续保留。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。

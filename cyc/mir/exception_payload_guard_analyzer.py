@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cyc.hir.nodes import (
     HirBinOp,
@@ -20,12 +20,11 @@ from cyc.hir.nodes import (
     HirReturn,
     HirStatement,
     HirTypeExpr,
-    HirUnsafeCastExpr,
     HirVarDecl,
 )
-from cyc.hir.traversal import direct_hir_children
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
 from cyc.mir.exception_contract import ExceptBindingUseKind
+from cyc.mir.exception_payload_guard_calls import ExceptionPayloadGuardCallAnalyzer
 from cyc.mir.exception_record_alias_queries import ExceptionRecordAliasQueries
 from cyc.mir.exception_record_base_queries import ExceptionRecordBaseQueries
 from cyc.mir.exception_record_flow_analyzer import ExceptionRecordFlowAnalyzer
@@ -41,6 +40,18 @@ class ExceptionPayloadGuardAnalyzer:
     queries: ExceptionRecordBaseQueries
     flow: ExceptionRecordFlowAnalyzer
     aliases: ExceptionRecordAliasQueries
+    calls: ExceptionPayloadGuardCallAnalyzer = field(init=False)
+
+    def __post_init__(self) -> None:
+        """绑定跨函数 payload guard 协作者。"""
+
+        self.calls = ExceptionPayloadGuardCallAnalyzer(
+            self.host,
+            self.queries,
+            self.flow,
+            self.aliases,
+        )
+        self.calls.bind_owner(self)
 
     def statements_payload_field_uses_are_type_guarded(
         self,
@@ -340,48 +351,14 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str] | None = None,
         visiting: set[tuple[int, str, tuple[str, ...]]] | None = None,
     ) -> bool:
-        """执行 exception payload guard 分析“expr_payload_field_uses_match_type_guard”。"""
-        if not isinstance(expr, HirExpression):
-            return True
-        if visiting is None:
-            visiting = set()
-        if isinstance(expr, HirCall) and (
-            self.host._expr_references_names(expr, record_names)
-            or (
-                container_names is not None
-                and self.host._expr_references_names(expr, container_names)
-            )
-        ):
-            return self.exception_record_call_payload_uses_match_type_guard(
-                expr,
-                record_names,
-                guarded_classes,
-                container_names=container_names,
-                visiting=visiting,
-            )
-        if isinstance(
-            expr, HirUnsafeCastExpr
-        ) and self.host._expr_is_record_payload_attr(
-            record_names, expr.value, container_names=container_names
-        ):
-            class_name = self.queries.hir_type_user_exception_class_name(
-                expr.target_type
-            )
-            return class_name in guarded_classes
-        if self.host._expr_is_record_payload_attr(
-            record_names, expr, container_names=container_names
-        ):
-            return False
-        return all(
-            self.expr_payload_field_uses_match_type_guard(
-                child,
-                record_names,
-                guarded_classes,
-                container_names=container_names,
-                visiting=visiting,
-            )
-            for child in direct_hir_children(expr)
-            if isinstance(child, HirExpression)
+        """判断表达式中的 payload field 是否经过类型保护。"""
+
+        return self.calls.expr_payload_field_uses_match_type_guard(
+            expr,
+            record_names,
+            guarded_classes,
+            container_names=container_names,
+            visiting=visiting,
         )
 
     def exception_record_call_payload_uses_match_type_guard(
@@ -392,23 +369,15 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """执行 exception payload guard 分析“exception_record_call_payload_uses_match_type_guard”。"""
-        if expr.kw_unpack_args or expr.runtime_kwarg_sources:
-            return False
-        targets = self.host._call_target_functions(expr)
-        if not targets:
-            return False
-        for resolved in targets:
-            if not self.exception_record_call_target_payload_uses_match_type_guard(
-                expr,
-                resolved,
-                record_names,
-                guarded_classes,
-                container_names=container_names,
-                visiting=visiting,
-            ):
-                return False
-        return True
+        """判断调用边界上的 payload field 是否经过类型保护。"""
+
+        return self.calls.exception_record_call_payload_uses_match_type_guard(
+            expr,
+            record_names,
+            guarded_classes,
+            container_names,
+            visiting,
+        )
 
     def exception_record_call_target_payload_uses_match_type_guard(
         self,
@@ -419,63 +388,16 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """执行 exception payload guard 递归子步骤。"""
-        params = [
-            param
-            for param in resolved.params
-            if not param.is_args and (not param.is_kwargs)
-        ]
-        receiver_offset = (
-            1
-            if params
-            and params[0].name == "self"
-            and (len(params) == len(expr.args) + 1)
-            else 0
+        """判断单个解析目标的 payload field 是否经过类型保护。"""
+
+        return self.calls.exception_record_call_target_payload_uses_match_type_guard(
+            expr,
+            resolved,
+            record_names,
+            guarded_classes,
+            container_names,
+            visiting,
         )
-        saw_record_arg = False
-        for index, arg in enumerate(expr.args):
-            if not (
-                self.host._expr_references_names(arg, record_names)
-                or (
-                    container_names is not None
-                    and self.host._expr_references_names(arg, container_names)
-                )
-            ):
-                continue
-            if not self.flow.expr_is_exception_record_view_expr(
-                arg, record_names, container_names
-            ):
-                return False
-            param_index = index + receiver_offset
-            if param_index >= len(params):
-                return False
-            if not self.exception_record_param_payload_uses_match_type_guard(
-                resolved, params[param_index], guarded_classes, visiting=visiting
-            ):
-                return False
-            saw_record_arg = True
-        for name, arg in (expr.kwargs or {}).items():
-            if not (
-                self.host._expr_references_names(arg, record_names)
-                or (
-                    container_names is not None
-                    and self.host._expr_references_names(arg, container_names)
-                )
-            ):
-                continue
-            if not self.flow.expr_is_exception_record_view_expr(
-                arg, record_names, container_names
-            ):
-                return False
-            param = next((param for param in params if param.name == name), None)
-            if param is None:
-                return False
-            if not self.exception_record_param_payload_uses_match_type_guard(
-                resolved, param, guarded_classes, visiting=visiting
-            ):
-                return False
-            saw_record_arg = True
-        return saw_record_arg
 
     def exception_record_param_payload_uses_match_type_guard(
         self,
@@ -484,28 +406,11 @@ class ExceptionPayloadGuardAnalyzer:
         guarded_classes: set[str],
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """执行 exception payload guard 分析“exception_record_param_payload_uses_match_type_guard”。"""
-        if not self.queries.is_exception_record_type(
-            param.type_annotation or param.resolved_type
-        ):
-            return False
-        key = (id(func), param.name, tuple(sorted(guarded_classes)))
-        if key in visiting:
-            return True
-        visiting.add(key)
-        try:
-            aliases = self.aliases.except_binding_alias_closure(param.name, func.body)
-            record_names = {param.name, *aliases}
-            ok, _has_payload, _terminates = (
-                self.statements_payload_field_uses_are_type_guarded(
-                    func.body,
-                    param.name,
-                    aliases,
-                    record_names,
-                    container_names=set(),
-                    guarded_classes=guarded_classes,
-                )
-            )
-            return ok
-        finally:
-            visiting.remove(key)
+        """判断函数参数的 payload field 是否经过类型保护。"""
+
+        return self.calls.exception_record_param_payload_uses_match_type_guard(
+            func,
+            param,
+            guarded_classes,
+            visiting,
+        )

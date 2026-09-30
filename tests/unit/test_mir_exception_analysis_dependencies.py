@@ -41,6 +41,7 @@ _CATCH_SERVICES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_record_alias_queries",
     "cyc.mir.exception_payload_guard_analyzer",
 )
+_GUARD_CALLS: Final[str] = "cyc.mir.exception_payload_guard_calls"
 _RECORD_IDENTITY_CALLS: Final[str] = "cyc.mir.exception_record_identity_calls"
 _RECORD_IDENTITY_FLOW: Final[str] = "cyc.mir.exception_record_identity_flow"
 _RECORD_USE_KIND: Final[str] = "cyc.mir.exception_record_use_kind"
@@ -207,6 +208,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _PAYLOAD_HOST,
             *_PAYLOAD_IMPLEMENTATIONS,
             *_CATCH_SERVICES,
+            _GUARD_CALLS,
             *_RESPONSIBILITIES,
         }
         offenders = [
@@ -362,6 +364,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             ("PayloadAliasQueryHost", "PayloadBorrowHost"),
             _exported_names(_tree(_PAYLOAD_HOST)),
         )
+
         self.assertEqual(
             ("PayloadAliasQueries",),
             _exported_names(_tree(_PAYLOAD_IMPLEMENTATIONS[0])),
@@ -378,6 +381,41 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                     if isinstance(node, ast.ImportFrom) and node.module is not None
                 }
                 self.assertTrue(set(_PAYLOAD_IMPLEMENTATIONS).isdisjoint(imports))
+
+    def test_payload_guard_call_closure_has_explicit_collaborator(self) -> None:
+        """payload guard 的跨函数递归应由独立协作者拥有。"""
+
+        analyzer_imports = {
+            node.module
+            for node in ast.walk(_tree(_CATCH_SERVICES[3]))
+            if isinstance(node, ast.ImportFrom) and node.module is not None
+        }
+        self.assertIn(_GUARD_CALLS, analyzer_imports)
+        self.assertEqual(
+            ("ExceptionPayloadGuardCallAnalyzer",),
+            _exported_names(_tree(_GUARD_CALLS)),
+        )
+        helper_methods = _class_method_names(
+            _tree(_GUARD_CALLS),
+            "ExceptionPayloadGuardCallAnalyzer",
+        )
+        self.assertTrue(
+            (
+                _GUARD_CLOSURE_METHODS
+                - {
+                    "if_payload_field_uses_are_type_guarded",
+                    "match_payload_field_uses_are_type_guarded",
+                    "statements_payload_field_uses_are_type_guarded",
+                    "stmt_payload_field_uses_are_type_guarded",
+                }
+            ).issubset(helper_methods)
+        )
+        helper_imports = {
+            node.module
+            for node in ast.walk(_tree(_GUARD_CALLS))
+            if isinstance(node, ast.ImportFrom) and node.module is not None
+        }
+        self.assertNotIn(_FACADE, helper_imports)
 
     def test_payload_alias_query_host_exposes_only_solver_capabilities(self) -> None:
         """alias query host 不应公开仅由 concrete query 内部使用的方法。"""

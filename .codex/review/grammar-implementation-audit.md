@@ -1629,6 +1629,12 @@ BasedPyright `0/0`、Ruff/compileall，IR factory/native provider/interface ABI 
 `4 passed / 850 deselected`，feature ownership passed。完整 LLVM session、numeric/objects/inline builtins 和最终
 ABI/LLJIT/native 验证继续列入待办。
 
+2026-10-01 payload guard call-closure closure：跨函数调用/解析目标/参数递归的 payload type-guard 传播已独立到
+exception_payload_guard_calls.py，主 analyzer 仅保留语句与分支 orchestration 及兼容委派；窄 owner Protocol 未反向导入
+facade。未修改 payload ownership、zero-cost EH、MIR/LLVM ABI 或生成文件；目标模块 BasedPyright/Ruff/compileall 0/0，
+MIR EH/exception analysis 176 passed / 60 subtests，coding-standard 922/0。全量 exception integration 长测因无输出中止，
+不作为通过证据；剩余大模块、composition-root 和 PRE-013 继续列入待办。
+
 2026-10-01 收口复核：工作树干净；`compileall cyc typeflow tools`、Python coding-standard strict `921/0`、feature ownership
 audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
 本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、
