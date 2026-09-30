@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol, TypeVar
+
 __all__ = ["FunctionSpecialization"]
 
 from dataclasses import (
@@ -23,17 +26,100 @@ from typeflow.functions import (
 )
 from typeflow.type_key_analysis import type_key_contains_named_generic
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
     parse_type,
 )
 
+_WriteKey = TypeVar("_WriteKey")
+
+
+class _FunctionSpecializationHost(Protocol):
+    """generic function specialization 所需的最小宿主协作契约。"""
+
+    type_resolver: TypeAliasResolver
+    current_module: str | None
+    _resolve_import_alias_type: Callable[[TypeKey], TypeKey]
+    _check_hashable_type: Callable[[TypeKey, str], None]
+    _annotation_members: Callable[[str], tuple[TypeKey, ...]]
+    _type_assignable_to: Callable[[TypeKey, TypeKey], bool]
+    _bind_generic_annotation: Callable[..., bool]
+    _substitute_annotation: Callable[[str | None, dict[str, str]], str | None]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+
+    def _effective_param_annotation(
+        self, param: FunctionParam, arg: AbstractValue
+    ) -> str | None: ...
+
+    def _coerce_empty_unknown_dict_to_declared_storage(
+        self, annotation: str, arg: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _coerce_ref_param_upcast(
+        self, arg: AbstractValue, expected: str
+    ) -> AbstractValue | None: ...
+
+    def _ref_type_param_upcastable(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool: ...
+
+    def _specialize_function(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionDef: ...
+
+    def _specialize_function_in_current_module(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionDef: ...
+
+    def _generic_storage_bindings_with_defaults(
+        self, function: FunctionDef, bindings: dict[str, TypeSet]
+    ) -> dict[str, str]: ...
+
+    def _check_generic_default_bounds(
+        self, function: FunctionDef, storage_bindings: dict[str, str]
+    ) -> None: ...
+
+    def _substitute_declared_field_write_annotations(
+        self, writes: dict[tuple[int, str], str], bindings: dict[str, str]
+    ) -> dict[tuple[int, str], str]: ...
+
+    def _substitute_declared_global_write_annotations(
+        self, writes: dict[str, str], bindings: dict[str, str]
+    ) -> dict[str, str]: ...
+
+    def _substitute_declared_index_write_annotations(
+        self, writes: dict[tuple[int, object], str], bindings: dict[str, str]
+    ) -> dict[tuple[int, object], str]: ...
+
+    def _substitute_declared_write_annotations(
+        self, writes: dict[_WriteKey, str], bindings: dict[str, str]
+    ) -> dict[_WriteKey, str]: ...
+
+    def _substitute_declared_return_field_specs(
+        self, writes: dict[str, object], bindings: dict[str, str]
+    ) -> dict[str, object]: ...
+
+    def _substitute_declared_return_field_spec(
+        self, spec: object, bindings: dict[str, str]
+    ) -> object: ...
+
+    def _substitute_ir_type_annotations(
+        self, value: object, bindings: dict[str, str]
+    ) -> object: ...
+
+    def _annotation_contains_generic(
+        self, annotation: str, type_params: set[str]
+    ) -> bool: ...
+
 
 class FunctionSpecialization:
     """绑定泛型参数并生成带声明 metadata 的特化函数。"""
 
+    current_module: str | None = None
+
     def _effective_param_annotation(
-        self, param: FunctionParam, arg: AbstractValue
+        self: _FunctionSpecializationHost, param: FunctionParam, arg: AbstractValue
     ) -> str | None:
         if param.annotation is None:
             return None
@@ -57,7 +143,7 @@ class FunctionSpecialization:
         return param.annotation
 
     def _coerce_empty_unknown_dict_to_declared_storage(
-        self,
+        self: _FunctionSpecializationHost,
         annotation: str,
         arg: AbstractValue,
     ) -> AbstractValue | None:
@@ -101,7 +187,7 @@ class FunctionSpecialization:
         )
 
     def _coerce_ref_param_upcast(
-        self, arg: AbstractValue, expected: str
+        self: _FunctionSpecializationHost, arg: AbstractValue, expected: str
     ) -> AbstractValue | None:
         expected_members = self._annotation_members(expected)
         if len(expected_members) != 1:
@@ -135,7 +221,9 @@ class FunctionSpecialization:
         return replace(coerced, const_value=arg.const_value)
 
     def _ref_type_param_upcastable(
-        self, actual_type: TypeKey, expected_type: TypeKey
+        self: _FunctionSpecializationHost,
+        actual_type: TypeKey,
+        expected_type: TypeKey,
     ) -> bool:
         if (
             actual_type.kind != expected_type.kind
@@ -148,7 +236,9 @@ class FunctionSpecialization:
         return self._type_assignable_to(actual_inner, expected_inner)
 
     def _specialize_function(
-        self, function: FunctionDef, args: list[AbstractValue]
+        self: _FunctionSpecializationHost,
+        function: FunctionDef,
+        args: list[AbstractValue],
     ) -> FunctionDef:
         previous_module = self.current_module
         if function.module is not None:
@@ -159,7 +249,9 @@ class FunctionSpecialization:
             self.current_module = previous_module
 
     def _specialize_function_in_current_module(
-        self, function: FunctionDef, args: list[AbstractValue]
+        self: _FunctionSpecializationHost,
+        function: FunctionDef,
+        args: list[AbstractValue],
     ) -> FunctionDef:
         if not function.type_params:
             return function
@@ -273,7 +365,7 @@ class FunctionSpecialization:
         )
 
     def _generic_storage_bindings_with_defaults(
-        self,
+        self: _FunctionSpecializationHost,
         function: FunctionDef,
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
@@ -292,7 +384,9 @@ class FunctionSpecialization:
         return storage_bindings
 
     def _check_generic_default_bounds(
-        self, function: FunctionDef, storage_bindings: dict[str, str]
+        self: _FunctionSpecializationHost,
+        function: FunctionDef,
+        storage_bindings: dict[str, str],
     ) -> None:
         for generic_name, bound in function.type_param_bounds.items():
             binding = storage_bindings.get(generic_name)
@@ -305,7 +399,7 @@ class FunctionSpecialization:
                 )
 
     def _substitute_declared_field_write_annotations(
-        self,
+        self: _FunctionSpecializationHost,
         writes: dict[tuple[int, str], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, str], str]:
@@ -315,7 +409,7 @@ class FunctionSpecialization:
         }
 
     def _substitute_declared_global_write_annotations(
-        self,
+        self: _FunctionSpecializationHost,
         writes: dict[str, str],
         bindings: dict[str, str],
     ) -> dict[str, str]:
@@ -325,14 +419,14 @@ class FunctionSpecialization:
         }
 
     def _substitute_declared_index_write_annotations(
-        self,
+        self: _FunctionSpecializationHost,
         writes: dict[tuple[int, object], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, object], str]:
         return self._substitute_declared_write_annotations(writes, bindings)
 
     def _substitute_declared_write_annotations(
-        self,
+        self: _FunctionSpecializationHost,
         writes: dict[object, str],
         bindings: dict[str, str],
     ) -> dict[object, str]:
@@ -342,7 +436,7 @@ class FunctionSpecialization:
         }
 
     def _substitute_declared_return_field_specs(
-        self,
+        self: _FunctionSpecializationHost,
         writes: dict[str, object],
         bindings: dict[str, str],
     ) -> dict[str, object]:
@@ -352,7 +446,7 @@ class FunctionSpecialization:
         }
 
     def _substitute_declared_return_field_spec(
-        self, spec: object, bindings: dict[str, str]
+        self: _FunctionSpecializationHost, spec: object, bindings: dict[str, str]
     ) -> object:
         if isinstance(spec, str):
             return self._substitute_annotation(spec, bindings) or spec
@@ -372,7 +466,7 @@ class FunctionSpecialization:
         return result
 
     def _substitute_ir_type_annotations(
-        self, value: object, bindings: dict[str, str]
+        self: _FunctionSpecializationHost, value: object, bindings: dict[str, str]
     ) -> object:
         type_fields = {
             "annotation",
@@ -407,10 +501,12 @@ class FunctionSpecialization:
                 updated = self._substitute_ir_type_annotations(current, bindings)
                 if updated is not current:
                     updates[item.name] = updated
-        return replace(value, **updates) if updates else value
+        # pyright: ignore[reportArgumentType] - dataclasses.is_dataclass 已在运行时完成判定，
+        # 但递归 object 类型无法向静态分析器保留具体 dataclass 实例类型。
+        return replace(value, **updates) if updates else value  # pyright: ignore[reportArgumentType]
 
     def _annotation_contains_generic(
-        self, annotation: str, type_params: set[str]
+        self: _FunctionSpecializationHost, annotation: str, type_params: set[str]
     ) -> bool:
         return type_key_contains_named_generic(
             self._resolve_import_alias_type(
