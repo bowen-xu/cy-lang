@@ -7,7 +7,7 @@ from cyc.codegen.function_codegen_contracts import (
     FunctionIRFunctionLike,
     FunctionIRValueLike,
 )
-from cyc.hir.nodes import HirFuncType, HirTupleType, HirType
+from cyc.hir.nodes import HirCrefType, HirFuncType, HirRefType, HirTupleType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import MirLandingPad, MirResumeTerminator
 from cyc.mir.ir import (
@@ -62,7 +62,7 @@ class FunctionCodegenHost(Protocol):
     def _reference_return_storage_type(
         self,
         function: MirFunction,
-        return_hir_type: object,
+        return_hir_type: HirRefType | HirCrefType,
     ) -> object | None: ...
     def _method_receiver_type(self, function: MirFunction) -> object | None: ...
     def _parameter_type(
@@ -80,7 +80,7 @@ class FunctionCodegenHost(Protocol):
     def _reference_parameter_type(
         self,
         parameter: MirVar,
-        parameter_type: object,
+        parameter_type: HirRefType | HirCrefType,
     ) -> object | None: ...
     def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
     def _llvm_type_for_callable_storage_abi(

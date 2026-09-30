@@ -11,6 +11,7 @@ from cyc.codegen.function_codegen_contracts import (
 )
 from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.hir.nodes import HirType
+from cyc.mir.eh import MirLandingPad
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr
 
 __all__: list[str] = ["FunctionCodegenBodyMixin"]
@@ -18,8 +19,9 @@ __all__: list[str] = ["FunctionCodegenBodyMixin"]
 type _Builder = object | None
 type _VarCache = dict[str, object]
 type _MirCache = dict[int, object]
-type _UnsignedNames = set[str]
+type _Names = set[str]
 type _Blocks = dict[str, object]
+type _LandingBlocks = dict[str, MirLandingPad]
 type _Function = MirFunction | None
 
 
@@ -30,9 +32,13 @@ class FunctionCodegenBodyMixin:
     _builder: _Builder  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
     _var_cache: _VarCache  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
     _mir_var_cache: _MirCache  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-    _unsigned_values: _UnsignedNames  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-    _current_landing_blocks: _Blocks  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-    _current_mir_function: _Function  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+    _unsigned_values: _Names  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+    _current_landing_blocks: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        _LandingBlocks
+    )
+    _current_mir_function: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        _Function
+    )
     _block_cache: _Blocks  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
 
     def _generate_function(self: FunctionCodegenHost, function: MirFunction) -> None:
