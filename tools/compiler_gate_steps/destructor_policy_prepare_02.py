@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from tools.compiler_gate_state import CompilerGateState
+
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -41,4 +43,4 @@ def run(state: object) -> object:
         )
         and ("self._infer_match_case_guard(case)" in state.match_flow_source)
     )
-    state.errors: list[str] = []
+    state.errors = []

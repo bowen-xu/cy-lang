@@ -2,12 +2,32 @@
 
 from __future__ import annotations
 
+from typing import Protocol, cast
+
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+class _DescribedValue(Protocol):
+    """Gate probe value exposing the stable callable-ABI description API."""
+
+    def describe(self) -> str:
+        """Return the stable ABI description used by probe assertions."""
+
+        ...
+
+
+def _describe_storage_abi(value: object) -> str | None:
+    """Describe an optional ABI value without widening the gate state contract."""
+
+    if value is None:
+        return None
+    return cast(_DescribedValue, value).describe()
+
+
+def run(state: CompilerGateState) -> object:
     """运行 union、cleanup 和异常 scanner 的组合探针。"""
     state.array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)
     if state.abis["list_tuple"] is not None:
@@ -100,7 +120,7 @@ def run(state: object) -> object:
     finally:
         state.thunk_codegen.set_llvm_type_probe(state.original_thunk_llvm_type)
     state.union_type = state.HirUnionType(members=list(state.variant_type.members))
-    state.union_extract_abis: list[str | None] = []
+    state.union_extract_abis = []
 
     class UnionExtractRecordingCodeGen(state.LLVMCodeGen):
         """记录 union extract 使用的递归 callable storage ABI。"""
@@ -110,9 +130,7 @@ def run(state: object) -> object:
         ) -> object:
             if repr(hir_type) == repr(state.variant_type.members[0]):
                 state.union_extract_abis.append(
-                    callable_storage_abi.describe()
-                    if callable_storage_abi is not None
-                    else None
+                    _describe_storage_abi(callable_storage_abi)
                 )
             return super()._llvm_type_for_callable_storage_abi(
                 hir_type, callable_storage_abi

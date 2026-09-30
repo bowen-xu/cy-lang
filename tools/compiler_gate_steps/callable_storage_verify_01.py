@@ -2,15 +2,42 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Protocol, cast
+
 from cyc.mir.ir import MirVar
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+class _DescribedValue(Protocol):
+    """Gate probe value exposing the stable callable-ABI description API."""
+
+    def describe(self) -> str:
+        """Return the stable ABI description used by probe assertions."""
+
+        ...
+
+
+class _TypedValue(Protocol):
+    """Opaque LLVM value exposing its type for probe evidence."""
+
+    type: object
+
+
+def _describe_storage_abi(value: object) -> str | None:
+    """Describe an optional ABI value without widening the gate state contract."""
+
+    if value is None:
+        return None
+    return cast(_DescribedValue, value).describe()
+
+
+def run(state: CompilerGateState) -> object:
     """运行 callable storage ABI 组合探针并将证据写回 gate state。"""
-    state.representative_shapes: dict[str, str] = {}
+    state.representative_shapes = {}
     state.abis = {
         "deep": state.clean_callable_storage_abi_for_type(state.deep_type),
         "array_callable": state.clean_callable_storage_abi_for_type(
@@ -278,27 +305,28 @@ def run(state: object) -> object:
         for abi in state.abis.values()
         if abi is not None
     ) and len(state.representative_shapes) == len(state.abis)
-    state.seen_layout_variant_abis: list[str | None] = []
-    state.seen_layout_variant_member_abis: list[tuple[str | None, ...] | None] = []
-    state.seen_variant_member_value_abis: list[str | None] = []
-    state.seen_variant_copy_member_abis: list[tuple[str | None, ...] | None] = []
-    state.seen_variant_destroy_member_abis: list[tuple[str | None, ...] | None] = []
-    state.seen_container_cleanup_abis: list[tuple[str, str | None]] = []
-    state.seen_container_retain_abis: list[tuple[str, str | None]] = []
-    state.seen_tuple_copy_abis: list[str | None] = []
-    state.seen_array_layout_abis: list[str | None] = []
-    state.seen_array_retain_abis: list[str | None] = []
-    state.seen_array_cleanup_abis: list[str | None] = []
-    state.seen_vref_dynamic_return_bindings: list[tuple[str | None, str]] = []
-    state.seen_type_object_constructor_result_bindings: list[
-        tuple[str | None, str]
-    ] = []
+    state.seen_layout_variant_abis = []
+    state.seen_layout_variant_member_abis = []
+    state.seen_variant_member_value_abis = []
+    state.seen_variant_copy_member_abis = []
+    state.seen_variant_destroy_member_abis = []
+    state.seen_container_cleanup_abis = []
+    state.seen_container_retain_abis = []
+    state.seen_tuple_copy_abis = []
+    state.seen_array_layout_abis = []
+    state.seen_array_retain_abis = []
+    state.seen_array_cleanup_abis = []
+    state.seen_vref_dynamic_return_bindings = []
+    state.seen_type_object_constructor_result_bindings = []
 
     def describe_member_abis(member_abis: object) -> tuple[str | None, ...] | None:
         """将成员 storage ABI 转换为稳定的描述元组。"""
         if member_abis is None:
             return None
-        return tuple(abi.describe() if abi is not None else None for abi in member_abis)
+        return tuple(
+            _describe_storage_abi(abi)
+            for abi in cast(Iterable[object], member_abis)
+        )
 
     state.describe_member_abis = describe_member_abis
 
@@ -310,16 +338,16 @@ def run(state: object) -> object:
                 storage_abi = var.callable_storage_abi
                 state.seen_vref_dynamic_return_bindings.append(
                     (
-                        storage_abi.describe() if storage_abi is not None else None,
-                        str(value.type),
+                        _describe_storage_abi(storage_abi),
+                        str(cast(_TypedValue, value).type),
                     )
                 )
             if var.name == "%type_object_ctor_recursive_result":
                 storage_abi = var.callable_storage_abi
                 state.seen_type_object_constructor_result_bindings.append(
                     (
-                        storage_abi.describe() if storage_abi is not None else None,
-                        str(value.type),
+                        _describe_storage_abi(storage_abi),
+                        str(cast(_TypedValue, value).type),
                     )
                 )
             return super()._bind_mir_var(var, value)
@@ -327,7 +355,7 @@ def run(state: object) -> object:
         def _llvm_variant_type(self, hir_type: object, **kwargs: object) -> object:
             variant_abi = kwargs.get("callable_storage_abi")
             state.seen_layout_variant_abis.append(
-                variant_abi.describe() if variant_abi is not None else None
+                _describe_storage_abi(variant_abi)
             )
             state.seen_layout_variant_member_abis.append(
                 state.describe_member_abis(kwargs.get("member_callable_storage_abis"))
@@ -339,7 +367,7 @@ def run(state: object) -> object:
         ) -> object:
             member_abi = kwargs.get("callable_storage_abi")
             state.seen_variant_member_value_abis.append(
-                member_abi.describe() if member_abi is not None else None
+                _describe_storage_abi(member_abi)
             )
             return super()._llvm_variant_member_value_type(value_type, **kwargs)
 
@@ -348,9 +376,7 @@ def run(state: object) -> object:
         ) -> object:
             if isinstance(hir_type, state.HirArrayType):
                 state.seen_array_layout_abis.append(
-                    callable_storage_abi.describe()
-                    if callable_storage_abi is not None
-                    else None
+                    _describe_storage_abi(callable_storage_abi)
                 )
             return super()._llvm_type_for_callable_storage_abi(
                 hir_type, callable_storage_abi
@@ -381,7 +407,7 @@ def run(state: object) -> object:
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_tuple_copy_abis.append(
-                storage_abi.describe() if storage_abi is not None else None
+                _describe_storage_abi(storage_abi)
             )
             return super()._emit_tuple_copy_value(tuple_value, tuple_type, **kwargs)
 
@@ -394,7 +420,7 @@ def run(state: object) -> object:
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_array_retain_abis.append(
-                storage_abi.describe() if storage_abi is not None else None
+                _describe_storage_abi(storage_abi)
             )
             return super()._retain_array_for_value_boundary(
                 value, array_type, source_var, **kwargs
@@ -406,7 +432,7 @@ def run(state: object) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             if isinstance(member_type, state.HirTupleType):
                 state.seen_array_cleanup_abis.append(
-                    storage_abi.describe() if storage_abi is not None else None
+                _describe_storage_abi(storage_abi)
                 )
 
         def _emit_container_free_value(
@@ -414,7 +440,7 @@ def run(state: object) -> object:
         ) -> None:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_cleanup_abis.append(
-                (kind, storage_abi.describe() if storage_abi is not None else None)
+                (kind, _describe_storage_abi(storage_abi))
             )
 
         def _emit_list_copy_value(
@@ -422,7 +448,7 @@ def run(state: object) -> object:
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_retain_abis.append(
-                ("list", storage_abi.describe() if storage_abi is not None else None)
+                ("list", _describe_storage_abi(storage_abi))
             )
             return list_ptr
 
@@ -431,7 +457,7 @@ def run(state: object) -> object:
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_retain_abis.append(
-                ("dict", storage_abi.describe() if storage_abi is not None else None)
+                ("dict", _describe_storage_abi(storage_abi))
             )
             return dict_ptr
 
@@ -440,7 +466,7 @@ def run(state: object) -> object:
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_container_retain_abis.append(
-                ("set", storage_abi.describe() if storage_abi is not None else None)
+                ("set", _describe_storage_abi(storage_abi))
             )
             return set_ptr
 

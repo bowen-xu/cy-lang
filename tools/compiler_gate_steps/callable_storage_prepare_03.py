@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 from tools.compiler_gate_sources import read_gate_source
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -253,7 +254,7 @@ def run(state: object) -> object:
         "cyc/codegen/container_cleanup.py",
         "cyc/codegen/callable_storage_meta.py",
     )
-    state.variant_family_value_boundary_raw_checks: dict[str, bool] = {}
+    state.variant_family_value_boundary_raw_checks = {}
     for source_name in state.variant_family_value_boundary_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.variant_family_value_boundary_raw_checks[source_name] = (
@@ -268,7 +269,7 @@ def run(state: object) -> object:
         "cyc/mir/function_params.py",
         "cyc/mir/lvalues.py",
     )
-    state.variant_family_mir_ownership_raw_checks: dict[str, bool] = {}
+    state.variant_family_mir_ownership_raw_checks = {}
     for source_name in state.variant_family_mir_ownership_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.variant_family_mir_ownership_raw_checks[source_name] = (
@@ -305,7 +306,7 @@ def run(state: object) -> object:
         "cyc/mir/lvalues.py",
         "cyc/mir/expression_constructors.py",
     )
-    state.array_element_metadata_raw_checks: dict[str, bool] = {}
+    state.array_element_metadata_raw_checks = {}
     for source_name in state.array_element_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.array_element_metadata_raw_checks[source_name] = (

@@ -17,11 +17,12 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:

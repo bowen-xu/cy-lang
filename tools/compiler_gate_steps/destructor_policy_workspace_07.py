@@ -10,11 +10,12 @@ from tools.compiler_gate_probe_contract import (
     compile_gate_file,
     compiler_gate_probe_errors,
 )
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:

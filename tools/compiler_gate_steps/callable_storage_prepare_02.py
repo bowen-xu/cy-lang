@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:

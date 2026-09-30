@@ -1083,5 +1083,11 @@ PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 2026-09-30 收口范围冻结：已完成并提交的核心 TypeFlow host contracts、reporting ownership 与 vref HIR metadata/codegen
  boundary 均有窄验证。为尽快交付，`tools/compiler_gate_steps/` 动态 state、numeric/adapter fragments、composition-root
- session/collaborator 完整迁移、大模块/长函数拆分、PRE-011 动态访问边界和 PRE-013 全量 ABI/LLJIT/native 门禁保留为
- 明确未完成待办；本轮不将这些库存误报为已解决，也未触碰生成代码或 `lljit/` 子模块。
+session/collaborator 完整迁移、大模块/长函数拆分、PRE-011 动态访问边界和 PRE-013 全量 ABI/LLJIT/native 门禁保留为
+明确未完成待办；本轮不将这些库存误报为已解决，也未触碰生成代码或 `lljit/` 子模块。
+
+2026-09-30 完成 PRE-002 compiler gate state contract：新增 `CompilerGateState`，将 57 个 gate 分片和 facade 的共享
+阶段状态从裸 `object` 收窄为显式增量状态边界；两个 ABI probe 使用窄的描述/opaque value 协议。目标 compileall、Ruff、
+BasedPyright `0 errors`、coding-standard `882 modules / 0 findings` 通过；gate 单测 `92 passed / 745 subtests`，
+另有 3 个既有 callable-storage source-guard 布尔证据失败（`errors=[]`）。全仓手写 BasedPyright（排除 ANTLR）降至
+`884 files / 4628 errors / 27854 warnings`，剩余库存集中于 numeric、HIR/MIR fragments，PRE-013 仍未完成。

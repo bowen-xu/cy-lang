@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from tools.compiler_gate_state import CompilerGateState
+
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -209,7 +211,7 @@ def run(state: object) -> object:
             state.variant_type,
         ]
     )
-    state.errors: list[str] = []
+    state.errors = []
     state.errors.extend(
         f"recursive callable storage child access bypasses model API: {path}"
         for path in state.recursive_child_accessor_external_violations

@@ -6,11 +6,12 @@ import subprocess
 from pathlib import Path
 
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -85,7 +86,7 @@ def run(state: object) -> object:
         "module_ir_calls_element_destructor": False,
         "module_ir_frees_inner_list": False,
     }
-    state.errors: list[str] = []
+    state.errors = []
     state.checks["external_dependency_value_type_origin_is_runtime_container_only"] = (
         "in_runtime_container" in state.collect_external_origin_source
         and "origins.setdefault(typ.name, origin_module)"

@@ -7,7 +7,7 @@ import subprocess as _subprocess
 import sys
 import tempfile
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from typing import cast
 
 from cyc.mir import exception_abi as _exception_abi
@@ -23,6 +23,7 @@ from tools import compiler_gate_primitive_support as _primitive_support
 from tools import compiler_gate_primitives as _primitives
 from tools import compiler_gate_schema_runtime as _schema_runtime
 from tools.compiler_gate_sources import read_gate_source
+from tools.compiler_gate_state import CompilerGateState
 
 # Keep the historical patch seam while all execution remains in schema_runtime.
 subprocess = _subprocess
@@ -117,20 +118,22 @@ def _compiler_gate_step_module(name: str) -> ModuleType:
     return importlib.import_module(f"tools.compiler_gate_steps.{name}")
 
 
-def _run_compiler_gate_step(state: SimpleNamespace, name: str) -> object:
+def _run_compiler_gate_step(state: CompilerGateState, name: str) -> object:
     """Run one guard phase against the shared explicit state object."""
 
     return _compiler_gate_step_module(name).run(state)
 
 
-def _run_compiler_gate_steps(state: SimpleNamespace, names: tuple[str, ...]) -> None:
+def _run_compiler_gate_steps(state: CompilerGateState, names: tuple[str, ...]) -> None:
     """Step 1..N: execute ordered guard phases within the current workspace."""
 
     for name in names:
         _run_compiler_gate_step(state, name)
 
 
-def _run_compiler_gate_summary(state: SimpleNamespace, name: str) -> dict[str, object]:
+def _run_compiler_gate_summary(
+    state: CompilerGateState, name: str
+) -> dict[str, object]:
     """Return one guard phase with the stable summary shape exposed by the facade."""
 
     return cast(dict[str, object], _run_compiler_gate_step(state, name))
@@ -145,7 +148,7 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
 def callable_storage_abi_guard_summary() -> dict[str, object]:
     """Run the callable storage guard in reviewable phases."""
 
-    state = SimpleNamespace()
+    state = CompilerGateState()
     _run_compiler_gate_steps(
         state,
         (
@@ -196,7 +199,7 @@ def callable_storage_abi_guard_summary() -> dict[str, object]:
 def destructor_policy_guard_summary() -> dict[str, object]:
     """Run the destructor policy guard in reviewable phases."""
 
-    state = SimpleNamespace()
+    state = CompilerGateState()
     _run_compiler_gate_steps(
         state, ("destructor_policy_prepare_01", "destructor_policy_prepare_02")
     )
@@ -222,7 +225,7 @@ def destructor_policy_guard_summary() -> dict[str, object]:
 def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, object]:
     """Run the external lifecycle guard in reviewable phases."""
 
-    state = SimpleNamespace(root=root)
+    state = CompilerGateState(root=root)
     _run_compiler_gate_steps(
         state,
         (

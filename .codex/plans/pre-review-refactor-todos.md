@@ -1931,6 +1931,19 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 compiler gate state contract
+
+- 新增 `tools/compiler_gate_state.py` 的 `CompilerGateState`，将 57 个 `compiler_gate_steps` 分片及
+  `compiler_runtime_optimization_gate` 的共享阶段状态从裸 `object` 收窄到明确的增量状态边界；保留分阶段
+  写入/读取语义，不引入宽泛 `Any` 或运行时 MRO。
+- 同批将 gate 分片中 30 个不受支持的跨对象属性注解改为普通赋值，并为两个 ABI probe 增加窄的
+  `describe()`/opaque LLVM value 协议；不改变 probe 判定或错误传播。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors`（gate 分片 + facade，保留动态 `reportAny` warnings）；
+  coding-standard strict `882 modules / 0 findings`。gate 单测 `92 passed / 745 subtests`，另有 3 个既有
+  callable-storage 汇总布尔证据基线失败（`errors=[]`，失败项已定位为旧 source guard，不是本批状态异常）。
+- 全仓手写 BasedPyright（排除 ANTLR）降至 `884 files / 4628 errors / 27854 warnings`；剩余主要集中在
+  numeric、HIR builder/semantic fragments、MIR ownership/cleanup fragments，PRE-013 仍未完成。
+
 ### 2026-09-30 收口范围冻结与剩余项记录
 
 - 本轮已提交的核心重构批次保持在可审查范围：TypeFlow engine host contracts、reporting type-relation ownership、

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
 def _field_storage_metadata(
-    field_name: str, storage_abi: object
+    field_name: str, storage_abi: CallableStorageAbi
 ) -> ClassCallableFieldStorageMetadata:
     """构造 class field fixture 使用的公开 callable ABI metadata。"""
 
@@ -25,7 +27,7 @@ def _field_storage_metadata(
     )
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:

@@ -1318,3 +1318,9 @@ vref 单元/结构/集成测试 `234 passed / 42 subtests`。tools gate、compos
 HIR metadata/codegen contract。剩余工具 gate 动态状态、numeric/adapter fragments、composition-root 解耦、大模块/长函数、
 PRE-011 动态访问以及 PRE-013 全量 ABI/LLJIT/native 验证均已登记为未完成项；因此本审计不宣称满足全仓静态或最终门禁，
 同时确认未修改 ANTLR/registry 等生成产物和 `lljit/` 子模块。
+
+2026-09-30 完成 compiler gate state contract：新增 `CompilerGateState`，将 57 个 gate 分片和 runtime facade 的
+共享状态从裸 `object` 收窄为显式增量状态边界，并以窄协议处理 ABI 描述与 opaque LLVM value。目标 compileall、Ruff、
+BasedPyright `0 errors`、coding-standard `882 modules / 0 findings` 通过；gate 单测 `92 passed / 745 subtests`，
+3 个既有 callable-storage source-guard 布尔证据失败已单独记录。全仓手写静态仍为 `884 files / 4628 errors / 27854 warnings`，
+不宣称 PRE-013 或 composition-root 全量完成。

@@ -8,11 +8,12 @@ from pathlib import Path
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT, compile_gate_file
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:

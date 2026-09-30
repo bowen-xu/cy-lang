@@ -6,11 +6,12 @@ import re
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 from tools.compiler_gate_sources import read_gate_source
+from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: object) -> object:
+def run(state: CompilerGateState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -27,7 +28,7 @@ def run(state: object) -> object:
         "cyc/mir/list_iterator_loops.py",
         "cyc/mir/lvalues.py",
     )
-    state.mir_list_dict_set_child_metadata_raw_checks: dict[str, bool] = {}
+    state.mir_list_dict_set_child_metadata_raw_checks = {}
     for source_name in state.mir_list_dict_set_child_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.mir_list_dict_set_child_metadata_raw_checks[source_name] = any(
@@ -98,7 +99,7 @@ def run(state: object) -> object:
         "cyc/codegen/objects.py",
         "cyc/codegen/container_list.py",
     )
-    state.codegen_array_element_metadata_raw_checks: dict[str, bool] = {}
+    state.codegen_array_element_metadata_raw_checks = {}
     for source_name in state.codegen_array_element_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.codegen_array_element_metadata_raw_checks[source_name] = (
@@ -114,7 +115,7 @@ def run(state: object) -> object:
         "cyc/codegen/container_set.py",
         "cyc/codegen/memory.py",
     )
-    state.codegen_set_element_metadata_raw_checks: dict[str, bool] = {}
+    state.codegen_set_element_metadata_raw_checks = {}
     for source_name in state.codegen_set_element_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.codegen_set_element_metadata_raw_checks[source_name] = any(
@@ -128,7 +129,7 @@ def run(state: object) -> object:
         "cyc/codegen/container_list.py",
         "cyc/codegen/memory.py",
     )
-    state.codegen_list_dict_child_metadata_raw_checks: dict[str, bool] = {}
+    state.codegen_list_dict_child_metadata_raw_checks = {}
     for source_name in state.codegen_list_dict_child_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         state.codegen_list_dict_child_metadata_raw_checks[source_name] = any(
@@ -162,7 +163,7 @@ def run(state: object) -> object:
         and "return abi.child(expected_kind)" in state.codegen_callable_storage_meta_text
         and ("abi.child(expected_kind)" in state.mir_expr_utils_text)
     )
-    state.recursive_child_accessor_external_violations: list[str] = []
+    state.recursive_child_accessor_external_violations = []
     for source_root in ("cyc/codegen", "cyc/mir"):
         for source_path in sorted((COMPILER_GATE_ROOT / source_root).rglob("*.py")):
             relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
@@ -176,7 +177,7 @@ def run(state: object) -> object:
     state.recursive_child_accessor_external_indexing_removed = (
         not state.recursive_child_accessor_external_violations
     )
-    state.mir_tuple_child_direct_access_violations: list[str] = []
+    state.mir_tuple_child_direct_access_violations = []
     for source_path in sorted((COMPILER_GATE_ROOT / "cyc/mir").rglob("*.py")):
         relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
         if relative_path in {
@@ -203,7 +204,7 @@ def run(state: object) -> object:
             not in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py")
         )
     )
-    state.mir_variant_member_direct_access_violations: list[str] = []
+    state.mir_variant_member_direct_access_violations = []
     for source_path in sorted((COMPILER_GATE_ROOT / "cyc/mir").rglob("*.py")):
         relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
         if relative_path in {
@@ -214,7 +215,7 @@ def run(state: object) -> object:
         source_text = source_path.read_text(encoding="utf-8")
         if 'child_at("variant"' in source_text or 'children_for("variant")' in source_text:
             state.mir_variant_member_direct_access_violations.append(relative_path)
-    state.codegen_variant_member_direct_access_violations: list[str] = []
+    state.codegen_variant_member_direct_access_violations = []
     for source_path in sorted((COMPILER_GATE_ROOT / "cyc/codegen").rglob("*.py")):
         relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
         if relative_path == "cyc/codegen/callable_storage_meta.py":
@@ -231,7 +232,7 @@ def run(state: object) -> object:
         )
         and (not state.mir_variant_member_direct_access_violations)
     )
-    state.mir_ref_array_child_direct_access_violations: list[str] = []
+    state.mir_ref_array_child_direct_access_violations = []
     for source_path in sorted((COMPILER_GATE_ROOT / "cyc/mir").rglob("*.py")):
         relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
         if relative_path in {
