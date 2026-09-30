@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["Operators"]
 
 from dataclasses import replace
@@ -12,7 +15,8 @@ from typeflow.domain import (
     TypeEnv,
     TypeSet,
 )
-from typeflow.engine_model import TypeFlowError
+from typeflow.engine_model import EffectContext, TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Expr,
     FieldAccess,
@@ -27,10 +31,79 @@ from typeflow.types import (
 )
 
 
+class _OperatorsHost(Protocol):
+    """operator inference 与 ownership effect 所需的最小宿主契约。"""
+
+    max_variant_members: int
+    _next_container_site = 0
+    _effect_stack: list[EffectContext]
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+    _lambda_captures: dict[str, frozenset[str]]
+
+    _field_index_param_field_access_path: Callable[
+        [Expr], tuple[Name | None, tuple[str, ...], str | None, tuple[str, ...]]
+    ]
+    _param_child_delete_index_marker: Callable[[str], Name | None]
+    _field_index_field_access_path: Callable[
+        [Expr], tuple[Name | None, tuple[str, ...], object, tuple[str, ...]]
+    ]
+    _index_param_field_access_path: Callable[
+        [Expr], tuple[Name | None, str | None, tuple[str, ...]]
+    ]
+    _index_field_access_path: Callable[
+        [Expr], tuple[Name | None, object, tuple[str, ...]]
+    ]
+    _field_access_path: Callable[[Expr], tuple[Name | None, tuple[str, ...]]]
+    _infer_membership_op: Callable[..., AbstractValue]
+    _binop_result_type: Callable[[str, TypeKey, TypeKey], str | None]
+    _static_binop_const: Callable[..., object]
+    _infer_class_binop_overload: Callable[..., AbstractValue | None]
+    _infer_class_reflected_binop_overload: Callable[..., AbstractValue | None]
+    _static_equality_result: Callable[..., object]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _values_local_ref_targets: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
+    _values_contained_object_ids: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
+    _static_tuple_search_entries: Callable[
+        [AbstractValue, TypeKey], tuple[AbstractValue, ...] | None
+    ]
+    _tuple_const_from_values: Callable[..., object]
+
+    def _param_child_delete_path(self, expr: Expr) -> tuple[object, ...] | None: ...
+
+    def _record_stop_iteration_raise(self) -> None: ...
+
+    def _escape_value(self, *args: object, **kwargs: object) -> TypeEnv: ...
+
+    def _infer_binop(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _ref_pointer_arithmetic_value(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+
+    def _infer_identity_op(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _static_identity_result(self, *args: object, **kwargs: object) -> object: ...
+
+    def _static_reference_identity(self, *args: object, **kwargs: object) -> tuple[str, object] | None: ...
+
+    def _infer_list_concat_op(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+
+    def _infer_tuple_concat_op(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+
+    def _static_tuple_search_entries_for_value(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _binop_candidate_types(self, typ: TypeKey) -> tuple[TypeKey, ...]: ...
+
+
 class Operators:
     """推导 identity、reference、list/tuple concat 和 binary operators。"""
 
-    def _param_child_delete_path(self, expr: Expr) -> tuple[object, ...] | None:
+    _next_container_site: int = 0
+
+    def _param_child_delete_path(
+        self: _OperatorsHost, expr: Expr
+    ) -> tuple[object, ...] | None:
         if isinstance(expr, FieldAccess):
             root, container_path, index_param_name, field_path = (
                 self._field_index_param_field_access_path(expr)
@@ -86,12 +159,12 @@ class Operators:
                     return ("field_index", root.name, field_path, expr.index.value)
         return None
 
-    def _record_stop_iteration_raise(self) -> None:
+    def _record_stop_iteration_raise(self: _OperatorsHost) -> None:
         if self._effect_stack:
             self._effect_stack[-1].record_stop_iteration()
 
     def _escape_value(
-        self,
+        self: _OperatorsHost,
         value: AbstractValue,
         env: TypeEnv,
         *,
@@ -141,7 +214,7 @@ class Operators:
         return current
 
     def _infer_binop(
-        self,
+        self: _OperatorsHost,
         op: str,
         left: AbstractValue,
         right: AbstractValue,
@@ -162,7 +235,7 @@ class Operators:
         if left.type_set.is_top or right.type_set.is_top:
             return AbstractValue.unknown(origin=f"binop {op}")
         result = AbstractValue.bottom()
-        invalid: list[tuple[str, str]] = []
+        invalid: list[tuple[TypeKey, TypeKey]] = []
         for left_type in left.type_set.members:
             for expanded_left_type in self._binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
@@ -231,7 +304,7 @@ class Operators:
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _ref_pointer_arithmetic_value(
-        self,
+        self: _OperatorsHost,
         op: str,
         left: AbstractValue,
         left_type: TypeKey,
@@ -258,14 +331,16 @@ class Operators:
         )
 
     def _infer_identity_op(
-        self, op: str, left: AbstractValue, right: AbstractValue
+        self: _OperatorsHost, op: str, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue:
         const_value = self._static_identity_result(left, right)
         if const_value is not UNKNOWN_CONST and op == "is not":
             const_value = not const_value
         return AbstractValue.of_type("bool", const_value=const_value, origin=f"identity {op}")
 
-    def _static_identity_result(self, left: AbstractValue, right: AbstractValue) -> object:
+    def _static_identity_result(
+        self: _OperatorsHost, left: AbstractValue, right: AbstractValue
+    ) -> object:
         if left.type_set.is_top or right.type_set.is_top:
             return UNKNOWN_CONST
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -291,7 +366,9 @@ class Operators:
             return False
         return UNKNOWN_CONST
 
-    def _static_reference_identity(self, value: AbstractValue) -> tuple[str, object] | None:
+    def _static_reference_identity(
+        self: _OperatorsHost, value: AbstractValue
+    ) -> tuple[str, object] | None:
         if value.type_set.is_top or value.type_set.is_bottom:
             return None
         if not all(self._is_ref_like_type(member) for member in value.type_set.members):
@@ -303,7 +380,7 @@ class Operators:
         return next(iter(identities)) if len(identities) == 1 else None
 
     def _infer_list_concat_op(
-        self,
+        self: _OperatorsHost,
         left: AbstractValue,
         right: AbstractValue,
         *,
@@ -368,7 +445,7 @@ class Operators:
         )
 
     def _infer_tuple_concat_op(
-        self, left: AbstractValue, right: AbstractValue
+        self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue | None:
         if left.type_set.is_top or right.type_set.is_top:
             return None
@@ -425,7 +502,7 @@ class Operators:
         )
 
     def _static_tuple_search_entries_for_value(
-        self, value: AbstractValue
+        self: _OperatorsHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
         if not value.type_set.is_singleton:
             return None
@@ -434,7 +511,9 @@ class Operators:
             return None
         return self._static_tuple_search_entries(value, typ)
 
-    def _binop_candidate_types(self, typ: TypeKey) -> tuple[TypeKey, ...]:
+    def _binop_candidate_types(
+        self: _OperatorsHost, typ: TypeKey
+    ) -> tuple[TypeKey, ...]:
         if typ.kind == TypeKind.VARIANT:
             return typ.args
         return (typ,)
