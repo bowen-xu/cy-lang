@@ -38,7 +38,9 @@ class _InnerTypeLike(Protocol):
     inner: object
 
 
-class CyHIRAdapterPart09:
+class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]  # 仅静态继承 host contract
+    _CyHIRAdapterHost
+):
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_call(self: _CyHIRAdapterHost, node: HirCall) -> Expr:

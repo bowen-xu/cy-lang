@@ -26,7 +26,9 @@ from typeflow.functions import ModuleDef
 from typeflow.model import Stmt
 
 
-class CyHIRAdapterPart01:
+class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅静态继承 host contract
+    _CyHIRAdapterHost
+):
     """保留原协作类方法契约的内部实现分片。"""
 
     def __init__(self: _CyHIRAdapterHost) -> None:

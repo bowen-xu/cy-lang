@@ -2822,3 +2822,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   audit（557 modules、2,097 edges、0 SCC）通过。
 - 剩余：EH/cleanup 大模块、三大 composition-root 完整 session/collaborator、PRE-010/PRE-011 其他候选和 PRE-013 最终
   compiler/ABI/LLJIT/native 长门禁。
+
+### 2026-10-01 PRE-002 TypeFlow HIR adapter static host contract batch
+
+- `typeflow/adapters/cy_hir_adapter_part_01/02/03/04/05/06/08/09/10.py` 的分片类在静态类型检查时继承统一
+  `CyHIRAdapterContract`，使跨分片 protected/private 协作从隐式组合根访问变成显式 host contract；运行时别名仍为
+  `object`，因此 `CyHIRAdapter` 的实际 MRO 不包含 Protocol stub。Part07 保持独立窄 host marker，避免其局部协议进入
+  composition root。
+- 新增 TypeFlow adapter runtime-MRO 结构测试，锁定静态 contract 与运行时 MRO 的边界；未改变 HIR 适配顺序、TypeFlow
+  语义、导入解析或返回类型 gate 行为。
+- 验证：TypeFlow unit suite `2,387 passed / 587 subtests`；adapter/bridge 精准回归 `206 passed`；TypeFlow 全量
+  BasedPyright `0 errors / 7,735 warnings`（较本批次前 7,940 warnings 减少 205，剩余主要为其他 engine/facade 的
+  private/unknown 类型库存）；目标分片 compileall、Ruff、coding-standard strict `921 modules / 0 findings` 通过。
+- 仍未完成：其余 TypeFlow engine/context warning、tools 类型边界、完整 composition-root session/collaborator 和
+  PRE-013 最终全量 compiler/ABI/LLJIT/native 门禁。

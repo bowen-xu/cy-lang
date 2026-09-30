@@ -1545,6 +1545,12 @@ builder 其余 arithmetic/memory contract、其他 codegen 大模块、compositi
 passed，IR factory/native provider structure `14 passed / 32 subtests`；剩余 cleanup contract、composition-root 与最终
 ABI/LLJIT/native 验证继续列入待办。
 
+2026-10-01 TypeFlow HIR adapter static host contract batch：九个 adapter 分片静态继承统一 host contract，运行时别名仍为
+`object`；Part07 保持窄 marker，`CyHIRAdapter` 运行时 MRO 不包含 Protocol。新增 MRO 结构测试，TypeFlow unit
+`2,387 passed / 587 subtests`、adapter/bridge `206 passed`，全量 TypeFlow BasedPyright `0 errors / 7,735 warnings`，
+coding-standard `921/0`、目标 Ruff/compileall 通过。未修改 ANTLR/grammar、MIR/LLVM ABI、LLJIT 或生成数据；剩余 TypeFlow
+engine/context warning、tools 类型边界和最终 compiler/ABI/LLJIT/native 门禁继续待办。
+
 2026-10-01 MIR exception-record identity-flow closure：identity-preserving statement/branch/match flow、tracked-name
 redefine 与 view-only 判定已迁入 `cyc/mir/exception_record_identity_flow.py`；主 analyzer 保留 record use-kind 核心，
 显式 mixin 组合保持单向职责边界。未修改 ANTLR/grammar、生成 registry、MIR/LLVM ABI、payload ownership、zero-cost EH

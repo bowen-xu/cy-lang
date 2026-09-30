@@ -1308,6 +1308,13 @@ cache identity 与 LLVM ABI 边界保持不变。三个模块 BasedPyright `0/0`
 feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。builder contract、cleanup contract、
 composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-10-01 PRE-002 TypeFlow HIR adapter static host contract batch：九个 `CyHIRAdapter` 分片在静态检查时继承统一
+`CyHIRAdapterContract`，运行时仍以 `object` 作为空 marker；Part07 保持局部静态 host，避免 Protocol stub 进入组合根
+MRO。adapter runtime-MRO 结构测试已加入，HIR 适配、导入解析、TypeFlow return gate 和诊断行为保持不变。TypeFlow unit
+`2,387 passed / 587 subtests`、adapter/bridge `206 passed`；全量 TypeFlow BasedPyright `0 errors / 7,735 warnings`，较
+批次前减少 205 条 warning；目标模块 Ruff/compileall、coding-standard `921/0` 通过。其余 engine/context warning、tools
+类型边界、composition-root 完整迁移和 PRE-013 最终门禁仍待完成。
+
 2026-10-01 PRE-009 MIR exception-record identity-flow closure：identity-preserving statement/branch/match flow、tracked
 name redefine 与 view-only 判定已独立到 `exception_record_identity_flow.py`；`ExceptionRecordFlowAnalyzer` 仅保留
 record use-kind 核心并通过显式 mixin 组合。递归 visiting、exception-record identity、payload ownership、cleanup 和

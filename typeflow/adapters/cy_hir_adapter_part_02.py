@@ -23,7 +23,9 @@ from typeflow.classes import ClassDef, FieldDef
 from typeflow.functions import FunctionDef, FunctionParam
 
 
-class CyHIRAdapterPart02:
+class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅静态继承 host contract
+    _CyHIRAdapterHost
+):
     """保留原协作类方法契约的内部实现分片。"""
 
     def adapt_function(

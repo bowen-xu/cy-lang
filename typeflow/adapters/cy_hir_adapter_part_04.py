@@ -21,7 +21,9 @@ from typeflow.adapters.metadata import (
 from typeflow.functions import EffectSet
 
 
-class CyHIRAdapterPart04:
+class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅静态继承 host contract
+    _CyHIRAdapterHost
+):
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_declared_effects(
