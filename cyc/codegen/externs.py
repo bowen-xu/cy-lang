@@ -28,6 +28,8 @@ __all__: list[str] = ["ExternDeclCodegenMixin"]
 class ExternDeclCodegenMixin:
     """Declare C/runtime functions used by generated LLVM IR."""
 
+    _str_llvm_type: object | None = None
+
     def _declare_runtime_function(
         self: ExternDeclCodegenHost,
         name: str,
@@ -56,9 +58,10 @@ class ExternDeclCodegenMixin:
         return mapping.get(name, self._int64)
 
     def _declare_externs(self: ExternDeclCodegenHost) -> None:
-        self._str_llvm_type = self._struct_type(  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        str_type = self._struct_type(
             [self._ptr_to(self._int8), self._int64]
         )
+        self._str_llvm_type = str_type
         for grounded in all_grounded_functions():
             if is_supported_inline_primitive(grounded):
                 continue

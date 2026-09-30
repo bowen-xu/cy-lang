@@ -73,7 +73,7 @@ class EHPersonalityAndLandingPadMixin:
         self: EHCodegenHost, functions: list[MirFunction]
     ) -> None:
         # 该状态由 personalities 声明阶段初始化。
-        self._native_personality_functions: set[str] = set()  # pyright: ignore[reportUninitializedInstanceVariable]
+        object.__setattr__(self, "_native_personality_functions", set())
         for function in functions:
             if function.personality is None:
                 continue
