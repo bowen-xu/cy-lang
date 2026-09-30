@@ -1689,6 +1689,10 @@ BasedPyright 0 errors、implicit-concat 0，Ruff/compileall 与 coding-standard 
 fixture 写入、可执行探针、externalized 编译和 IR 检查回调；未改变 gate/IR/ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，
 coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
 
+2026-10-01 external lifecycle workspace-08 state contract：workspace-08 已通过专用 Protocol 收窄 module-global compile callbacks、IR
+检查字典、临时目录、errors 和 IR 文本；未改变 lifecycle/rollback 探针顺序、zero-cost EH 或 ABI 语义。目标 BasedPyright/Ruff/compileall
+0/0，coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
+
 2026-10-01 external lifecycle workspace-02 state contract：workspace-02 已通过专用 state Protocol 收窄 32 个 source、探针回调、
 返回码、checks 和 errors 能力；未改变 executable probe 顺序、stderr/异常边界或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，
 coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。

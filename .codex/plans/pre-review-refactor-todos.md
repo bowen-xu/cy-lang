@@ -2967,6 +2967,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 BasedPyright 从 40 条告警降至 `0 errors / 0 warnings`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过。未改变 gate fixture、zero-cost EH IR 检查或 ABI 探针语义。
 - 其余 workspace/verify state contract、composition-root 和 PRE-013 长门禁仍未完成。
 
+### 2026-10-01 PRE-002 external lifecycle workspace-08 state contract
+
+- 为 `external_lifecycle_workspace_08.py` 增加专用 state Protocol，显式声明 4 个 module-global compile callback、4 组 IR 检查字典、
+  临时目录、错误列表和 10 个 IR 文本字段；不改变 tuple/set/dict/list lifecycle/rollback 探针顺序或 zero-cost EH 检查。
+- 目标模块 BasedPyright 从 124 条告警降至 `0 errors / 0 warnings`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过。
+- 其余 workspace/verify state contract、composition-root 和 PRE-013 长门禁仍未完成。
+
 ### 2026-10-01 PRE-002 external lifecycle workspace-02 state contract
 
 - 为 `external_lifecycle_workspace_02.py` 增加阶段专用 `_ExternalLifecycleWorkspaceState` Protocol，显式声明 32 个 fixture
