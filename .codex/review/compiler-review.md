@@ -835,3 +835,10 @@ prefix effect、iterator cursor、summary ownership 与 zero-cost EH 语义。�
 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与 coding-standard strict `876 modules /
 0 findings` 通过；TypeFlow 全目录静态快照降至 `1835 errors / 10405 warnings`。adapter、tools 其余静态债务、
 composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
+2026-09-30 完成 PRE-002 iterable builtins host contract：min/max、map/filter、zip、iter、enumerate 与 bool
+reduction 的 expected annotation 推导模块改用显式宿主协作协议，并收紧 keyword expected map 类型；保持 builtin
+参数布局、泛型元素推导、callable signature 与 iterable ownership 语义。目标 BasedPyright `0 errors / 38
+warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与 coding-standard strict `876 modules /
+0 findings` 通过；TypeFlow 全目录静态快照降至 `1793 errors / 10264 warnings`。adapter、tools 其余静态债务、
+composition-root、长函数和 PRE-013 最终门禁仍待完成。
