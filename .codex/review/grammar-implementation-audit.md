@@ -1671,3 +1671,7 @@ PRE-010/PRE-011 与 PRE-013 仍是明确未完成项。生成代码和 `lljit/` 
 2026-10-01 external lifecycle prepare-02 string cleanup：prepare-02 的 19 处隐式源码字符串拼接已显式化；未改变 dedent 输入、
 fixture 语义、gate 状态字段或 ABI 检查边界。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate
 state contract、composition-root owner 解耦与 PRE-013 长门禁仍待处理。
+
+2026-10-01 external lifecycle workspace-01 message cleanup：workspace-01 的 26 处隐式异常消息拼接已显式化，未改变异常文本、
+gate 检查语义或 ABI 边界。Ruff/compileall 通过；剩余 BasedPyright 170 条均为共享 state 的 reportAny，state contract 与 PRE-013
+继续待处理。

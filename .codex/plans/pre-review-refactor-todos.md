@@ -2940,3 +2940,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `external_lifecycle_prepare_02.py` 的 19 处隐式源码字符串拼接改为显式拼接；保留 `textwrap.dedent` 输入、fixture 语义、gate 状态字段和 ABI 检查边界。
 - 目标模块 BasedPyright/Ruff/compileall 均通过（`0 errors / 0 warnings`）；全仓 coding-standard strict `922 modules / 0 findings`。
 - 其他 gate state contract、三大 composition-root 完整 owner 解耦、PRE-010/PRE-011 与 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 external lifecycle workspace-01 message cleanup
+
+- 将 `external_lifecycle_workspace_01.py` 的 26 处隐式异常消息字符串拼接改为显式拼接，保留异常文本和 gate 检查语义。
+- 目标模块 Ruff/compileall 通过；BasedPyright 剩余 170 条均为既有共享 `CompilerGateState` 的 `reportAny`，已与格式问题分离。
+- workspace 阶段 state Protocol、其余 gate 类型库存和 PRE-013 长门禁继续列为未完成。

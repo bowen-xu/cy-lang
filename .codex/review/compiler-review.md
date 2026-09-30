@@ -1468,3 +1468,7 @@ ABI、LLJIT/native 长门禁误报为通过，三大 composition-root 完整 ses
 2026-10-01 PRE-002 external lifecycle prepare-02 string cleanup：将 prepare-02 的 19 处隐式源码字符串拼接改为显式拼接，保持
 `textwrap.dedent` 内容、fixture 行为、gate 状态字段与 ABI 边界不变。目标模块 BasedPyright/Ruff/compileall 0/0，coding-standard
 strict `922/0`；其他 gate state contract 与 PRE-013 runtime gate 继续待办。
+
+2026-10-01 PRE-002 external lifecycle workspace-01 message cleanup：将 workspace-01 的 26 处隐式异常消息拼接显式化，异常文本、
+gate 检查语义和 ABI 边界保持不变。Ruff/compileall 通过；BasedPyright 余下 170 条均为共享 `CompilerGateState` 的 reportAny，
+state Protocol 与 PRE-013 runtime gate 继续待办。
