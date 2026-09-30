@@ -2523,3 +2523,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   ownership audit `passed`。
 - `modules.py` 降至 455 行，但 typed load session、cache/import graph 生命周期和其他大模块仍未宣称完成；PRE-010
   长函数、PRE-011 动态访问边界及 PRE-013 全量编译器/ABI/LLJIT/native 门禁继续保留。
+
+### 2026-10-01 最终收口快照
+
+- 当前 Goal 分支工作树干净；全仓 `python -m compileall -q cyc typeflow tools`、`basedpyright typeflow --level error`、
+  `basedpyright tools --level error`、Python coding-standard strict（`894 modules / 0 findings`）和 compiler feature
+  ownership audit 均通过。
+- 已验证的行为回归证据继续有效：MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、HIR match
+  `130 passed / 109 deselected`、module/import 精准 `7 passed`、TypeFlow bridge `39 passed`。未执行的是最终 PRE-013
+  全量 compiler/integration、容器/vref/EH、ABI 与 LLJIT/native 长门禁，不在本轮宣称通过。
+- 明确保留待人工 review 后或下一批处理：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 解耦、剩余大模块
+  和 PRE-010 长函数、PRE-011 动态访问/宽异常边界，以及上述最终长门禁；生成代码、`lljit/` 子模块不计入。

@@ -1222,3 +1222,9 @@ match `130 passed / 109 deselected`，coding-standard `891/0`；原 builder 降�
 语义分析和初始化循环诊断不变。`modules.py` 647→455 行；目标 BasedPyright `0/0`、Ruff/compileall、coding-standard
 `894/0`、module/import 精准 `7 passed`、TypeFlow bridge `39 passed`、feature ownership audit passed。typed load session
 及 cache/import graph 完整拆分、其他大模块和 PRE-013 最终门禁仍列为未完成。
+
+2026-10-01 最终收口快照：Goal 分支工作树干净；`compileall cyc typeflow tools`、TypeFlow/tools BasedPyright error-level、
+Python coding-standard strict `894/0` 与 compiler feature ownership audit 全部通过。已有 MIR EH `143 passed`、exception
+integration `282 passed / 35 subtests`、HIR match `130 passed`、module/import `7 passed`、TypeFlow bridge `39 passed` 证据
+保持有效。最终 compiler/integration、容器/vref/EH、ABI、LLJIT/native 长门禁尚未执行；完整 composition-root 解耦、剩余
+大模块/长函数与 PRE-011 动态边界继续保留为未完成项。

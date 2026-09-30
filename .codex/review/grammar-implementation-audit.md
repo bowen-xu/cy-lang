@@ -1447,3 +1447,8 @@ TypeFlow bootstrap/报告闭包/全局初始化后分析和独立错误类型；
 key 与语义阶段顺序保持不变。`modules.py` 由 647 行降至 455 行；四个模块 BasedPyright `0/0`、Ruff/compileall、
 coding-standard `894/0`、module/import `7 passed`、TypeFlow bridge `39 passed`，feature ownership passed。typed load
 session、cache/import graph 生命周期仍是后续拆分项，不能把本批次记录解释为全部 HIR module loader 已完成。
+
+2026-10-01 最终收口快照：当前分支工作树干净，`compileall`（cyc/typeflow/tools）、TypeFlow/tools BasedPyright
+error-level、coding-standard strict `894/0` 与 feature ownership audit 均通过；HIR module/import、match、MIR EH 与
+exception integration 精准证据保持有效。剩余完整 composition-root/session 解耦、长函数/动态访问边界及 PRE-013 最终
+compiler、ABI、LLJIT/native 长门禁明确保留，不将其误报为语法实现已完成。
