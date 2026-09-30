@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 sequence assignment host contract
+
+- 为 `typeflow/engine_sequence_assignment.py` 建立显式宿主协作契约，覆盖 sequence `__setitem__`/`__getitem__`
+  dispatch、prepared method summary、mapped lvalue target 与 ref return 写回；不改变 lvalue ownership、静态
+  container facts、StopIteration 或 cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 57 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照为 `883 errors / 9028 warnings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-002 unary/membership host contract
 
 - 为 `typeflow/engine_unary_membership.py` 建立显式宿主协作契约，覆盖 unary/dunder effect、class operator summary、
