@@ -1127,6 +1127,12 @@ iterator element ownership 与 tuple target 分发模块改用显式宿主协作
 escape、local-ref/contained-object 与 cleanup 语义。目标 BasedPyright `0 errors / 69 warnings`、Ruff/compileall、
 coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至
 `1494 errors / 9798 warnings`。adapter、tools 其余静态债务、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 method dispatch host contract：interface slot 调用、hard/soft interface annotation
+substitution、field storage、slice field value 与 class MRO method lookup 模块改用显式宿主协作协议；保持接口
+dispatch、generic substitution、readonly builtin method、field ABI 与 summary ownership 语义。目标 BasedPyright
+`0 errors / 49 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed /
+383 subtests` 通过；全目录静态快照降至 `1452 errors / 9725 warnings`。adapter、tools 其余静态债务、composition-root
+和最终 ABI/LLJIT/native 门禁仍待处理。
 2026-09-30 完成 PRE-002 class patterns host contract：tuple/class pattern、typeof equality/identity、field/index/deref
 refinement 与 type-object target narrowing 模块改用显式宿主协作协议；保持模式匹配、环境分支收窄、静态 index facts
 与 ref/lvalue ownership 语义。目标 BasedPyright `0 errors / 56 warnings`、Ruff/compileall、coding-standard strict
