@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["FunctionKeyAnalysis"]
 
 from dataclasses import replace
@@ -28,6 +31,7 @@ from typeflow.model import (
 )
 from typeflow.type_key_analysis import type_key_contains_named_generic
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
     parse_type,
@@ -35,10 +39,95 @@ from typeflow.types import (
 )
 
 
+class _FunctionKeyAnalysisHost(Protocol):
+    """function registration/specialization key 分析所需的最小宿主契约。"""
+
+    type_resolver: TypeAliasResolver
+    current_module: str | None
+    functions: dict[str, list[FunctionDef]]
+    _static_callable_const_depth: int
+    max_static_iter_entries: int
+    _generic_specializations: dict[tuple[object, ...], set[tuple[object, ...]]]
+    max_generic_specializations: int
+
+    _resolve_import_alias_type: Callable[[TypeKey], TypeKey]
+    _narrow_type_set_to_annotation: Callable[[TypeSet, str], TypeSet]
+    _infer_ref_of: Callable[..., AbstractValue]
+    _effective_param_annotation: Callable[..., str | None]
+    _annotation_contains_generic: Callable[[str, set[str]], bool]
+    _bind_generic_annotation: Callable[..., bool]
+    _coerce_ref_param_upcast: Callable[..., AbstractValue | None]
+    _coerce_numeric_value_to_declared_primitive: Callable[..., AbstractValue | None]
+    _annotation_members: Callable[[str], tuple[TypeKey, ...]]
+    _coerce_empty_unknown_dict_to_declared_storage: Callable[..., AbstractValue | None]
+    _value_assignable_to_storage: Callable[..., bool]
+    _coerce_value_for_declared_storage: Callable[..., AbstractValue]
+    _coerce_type_object_to_declared_storage: Callable[..., AbstractValue | None]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+
+    def _is_heap_annotation(self, annotation: str) -> bool: ...
+
+    def _effect_subset(self, actual: EffectSet, allowed: EffectSet) -> bool: ...
+
+    def _signature_accepts_all_required_arities(
+        self,
+        implementation: tuple[FunctionParam, ...],
+        requirement: tuple[FunctionParam, ...],
+    ) -> bool: ...
+
+    def _accepted_positional_arity_range(
+        self, params: tuple[FunctionParam, ...]
+    ) -> tuple[int, int]: ...
+
+    def _register_function(self, name: str, function: FunctionDef) -> None: ...
+
+    def _function_key(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionKey: ...
+
+    def _arg_storage_signature(self, args: list[AbstractValue]) -> tuple[str, ...]: ...
+
+    def _param_signature_item(self, param: FunctionParam) -> str | None: ...
+
+    def _arg_static_signature(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> tuple[str, ...]: ...
+
+    def _preserve_param_const(self, param: FunctionParam, arg: AbstractValue) -> bool: ...
+
+    def _is_static_scalar_param_const(self, value: object) -> bool: ...
+
+    def _param_const_value(
+        self, param: FunctionParam, param_annotation: str | None, arg: AbstractValue
+    ) -> object: ...
+
+    def _static_array_slot_const_for_param(self, pattern: TypeKey) -> object: ...
+
+    def _is_param_ref_boundary(
+        self, annotation: str | None, arg: AbstractValue
+    ) -> bool: ...
+
+    def _static_const_signature(self, value: object) -> str: ...
+
+    def _record_generic_specialization(self, *args: object, **kwargs: object) -> None: ...
+
+    def _narrow_or_bind_args_for_params(self, *args: object, **kwargs: object) -> list[AbstractValue] | None: ...
+
+    def _autobind_cref_param_arg(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+
+    def _cref_param_target_annotation(self, function: FunctionDef, annotation: str) -> object: ...
+
+    def _narrow_args_for_params(self, *args: object, **kwargs: object) -> list[AbstractValue] | None: ...
+
+    def _narrow_args_for_params_in_current_module(self, *args: object, **kwargs: object) -> list[AbstractValue] | None: ...
+
+
 class FunctionKeyAnalysis:
     """构造函数注册、参数签名和泛型 specialization key。"""
 
-    def _is_heap_annotation(self, annotation: str) -> bool:
+    current_module: str | None = None
+
+    def _is_heap_annotation(self: _FunctionKeyAnalysisHost, annotation: str) -> bool:
         try:
             typ = self._resolve_import_alias_type(
                 self.type_resolver.resolve(annotation, module=self.current_module)
@@ -55,7 +144,9 @@ class FunctionKeyAnalysis:
             TypeKind.ARRAY,
         }
 
-    def _effect_subset(self, actual: EffectSet, allowed: EffectSet) -> bool:
+    def _effect_subset(
+        self: _FunctionKeyAnalysisHost, actual: EffectSet, allowed: EffectSet
+    ) -> bool:
         if not actual.mutates_params <= allowed.mutates_params:
             return False
         if not actual.escapes_params <= allowed.escapes_params:
@@ -67,7 +158,7 @@ class FunctionKeyAnalysis:
         return not actual.raises_stop_iteration or allowed.raises_stop_iteration
 
     def _signature_accepts_all_required_arities(
-        self,
+        self: _FunctionKeyAnalysisHost,
         implementation: tuple[FunctionParam, ...],
         requirement: tuple[FunctionParam, ...],
     ) -> bool:
@@ -76,7 +167,7 @@ class FunctionKeyAnalysis:
         return impl_min <= req_min and impl_max >= req_max
 
     def _accepted_positional_arity_range(
-        self, params: tuple[FunctionParam, ...]
+        self: _FunctionKeyAnalysisHost, params: tuple[FunctionParam, ...]
     ) -> tuple[int, int]:
         required = sum(
             1
@@ -88,11 +179,13 @@ class FunctionKeyAnalysis:
         positional = sum(1 for param in params if not param.is_kwargs)
         return required, positional
 
-    def _register_function(self, name: str, function: FunctionDef) -> None:
+    def _register_function(
+        self: _FunctionKeyAnalysisHost, name: str, function: FunctionDef
+    ) -> None:
         self.functions.setdefault(name, []).append(function)
 
     def _function_key(
-        self, function: FunctionDef, args: list[AbstractValue]
+        self: _FunctionKeyAnalysisHost, function: FunctionDef, args: list[AbstractValue]
     ) -> FunctionKey:
         previous_module = self.current_module
         if function.module is not None:
@@ -110,17 +203,21 @@ class FunctionKeyAnalysis:
         finally:
             self.current_module = previous_module
 
-    def _arg_storage_signature(self, args: list[AbstractValue]) -> tuple[str, ...]:
+    def _arg_storage_signature(
+        self: _FunctionKeyAnalysisHost, args: list[AbstractValue]
+    ) -> tuple[str, ...]:
         return tuple(arg.storage_type or arg.type_set.to_storage_type() for arg in args)
 
-    def _param_signature_item(self, param: FunctionParam) -> str | None:
+    def _param_signature_item(
+        self: _FunctionKeyAnalysisHost, param: FunctionParam
+    ) -> str | None:
         if not param.is_args and not param.is_kwargs:
             return param.annotation
         prefix = "*" if param.is_args else "**"
         return f"{prefix}{param.name}:{param.annotation or ''}"
 
     def _arg_static_signature(
-        self, function: FunctionDef, args: list[AbstractValue]
+        self: _FunctionKeyAnalysisHost, function: FunctionDef, args: list[AbstractValue]
     ) -> tuple[str, ...]:
         return tuple(
             self._static_const_signature(arg.const_value)
@@ -129,7 +226,9 @@ class FunctionKeyAnalysis:
             for param, arg in zip(function.params, args, strict=False)
         )
 
-    def _preserve_param_const(self, param: FunctionParam, arg: AbstractValue) -> bool:
+    def _preserve_param_const(
+        self: _FunctionKeyAnalysisHost, param: FunctionParam, arg: AbstractValue
+    ) -> bool:
         if arg.const_value is UNKNOWN_CONST or param.annotation is None:
             return False
         if param.is_args or param.is_kwargs:
@@ -159,7 +258,9 @@ class FunctionKeyAnalysis:
                 return True
         return pattern.kind == TypeKind.CREF and bool(pattern.args)
 
-    def _is_static_scalar_param_const(self, value: object) -> bool:
+    def _is_static_scalar_param_const(
+        self: _FunctionKeyAnalysisHost, value: object
+    ) -> bool:
         if isinstance(value, bool):
             return True
         if isinstance(value, int) and not isinstance(value, bool):
@@ -167,7 +268,7 @@ class FunctionKeyAnalysis:
         return isinstance(value, (float, str)) or value is None
 
     def _param_const_value(
-        self,
+        self: _FunctionKeyAnalysisHost,
         param: FunctionParam,
         param_annotation: str | None,
         arg: AbstractValue,
@@ -184,7 +285,9 @@ class FunctionKeyAnalysis:
             return UNKNOWN_CONST
         return self._static_array_slot_const_for_param(pattern)
 
-    def _static_array_slot_const_for_param(self, pattern: TypeKey) -> object:
+    def _static_array_slot_const_for_param(
+        self: _FunctionKeyAnalysisHost, pattern: TypeKey
+    ) -> object:
         target = pattern
         if pattern.kind == TypeKind.CREF and pattern.args:
             target = pattern.args[0]
@@ -210,7 +313,7 @@ class FunctionKeyAnalysis:
         )
 
     def _is_param_ref_boundary(
-        self, annotation: str | None, arg: AbstractValue
+        self: _FunctionKeyAnalysisHost, annotation: str | None, arg: AbstractValue
     ) -> bool:
         if annotation is not None:
             try:
@@ -231,7 +334,9 @@ class FunctionKeyAnalysis:
             for member in arg.type_set.members
         )
 
-    def _static_const_signature(self, value: object) -> str:
+    def _static_const_signature(
+        self: _FunctionKeyAnalysisHost, value: object
+    ) -> str:
         if value is UNKNOWN_CONST:
             return ""
         if isinstance(value, AbstractValue):
@@ -247,7 +352,7 @@ class FunctionKeyAnalysis:
         return repr(value)
 
     def _record_generic_specialization(
-        self,
+        self: _FunctionKeyAnalysisHost,
         function: FunctionDef,
         specialized: FunctionDef,
         args: list[AbstractValue],
@@ -280,7 +385,7 @@ class FunctionKeyAnalysis:
         seen.add(specialization_key)
 
     def _narrow_or_bind_args_for_params(
-        self,
+        self: _FunctionKeyAnalysisHost,
         function: FunctionDef,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr | None, ...] | None,
@@ -303,7 +408,7 @@ class FunctionKeyAnalysis:
         return self._narrow_args_for_params(function, prepared)
 
     def _autobind_cref_param_arg(
-        self,
+        self: _FunctionKeyAnalysisHost,
         function: FunctionDef,
         param: FunctionParam,
         arg: AbstractValue,
@@ -342,7 +447,7 @@ class FunctionKeyAnalysis:
             raise
 
     def _cref_param_target_annotation(
-        self, function: FunctionDef, annotation: str
+        self: _FunctionKeyAnalysisHost, function: FunctionDef, annotation: str
     ) -> object:
         try:
             pattern = self._resolve_import_alias_type(
@@ -360,7 +465,7 @@ class FunctionKeyAnalysis:
         return pattern.args[0]
 
     def _narrow_args_for_params(
-        self,
+        self: _FunctionKeyAnalysisHost,
         function: FunctionDef,
         args: list[AbstractValue],
         *,
@@ -379,7 +484,7 @@ class FunctionKeyAnalysis:
             self.current_module = previous_module
 
     def _narrow_args_for_params_in_current_module(
-        self,
+        self: _FunctionKeyAnalysisHost,
         function: FunctionDef,
         args: list[AbstractValue],
         *,
