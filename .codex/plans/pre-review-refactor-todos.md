@@ -2328,3 +2328,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：function codegen structure `6 passed / 7 subtests`，目标 BasedPyright `0 errors / 0 warnings`，Ruff、
   compileall 与 compiler coding-standard `519 modules / 0 findings` 通过。
 - 其余 codegen numeric/objects/externs 静态库存、长函数和 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-004 EH catch field host contract
+
+- 补齐 `EHCodegenHost` 对 caught-message value、`i8`/`i64` 类型能力的静态声明，使 catch/payload 字段 fragment 的
+  runtime-empty host 与实际组合 root 一致；不改变 begin/end catch、payload/message 读取或 exception-state 写入。
+- 验证：目标 BasedPyright `0 errors / 5 warnings`，Ruff、compileall 与 EH structure `4 passed` 通过。
+- zero-cost EH 全量 integration、其余 EH fragment 静态库存和 PRE-013 最终门禁仍未完成。

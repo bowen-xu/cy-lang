@@ -26,6 +26,8 @@ class EHCodegenHost(Protocol):
     _block_cache: dict[str, object]
     _extra_personality_functions: dict[str, str]
     _int32: object
+    _int8: object
+    _int64: object
     _native_personality_functions: set[str]
     _str_type: object
 
@@ -95,6 +97,10 @@ class EHCodegenHost(Protocol):
         caught_exception: EHIRValueLike,
         name: str = ...,
     ) -> EHIRValueLike: ...
+    def _emit_caught_message_value(
+        self,
+        instruction: object,
+    ) -> None: ...
     def _emit_end_catch(self) -> None: ...
     def _emit_callable_copy_value(
         self,

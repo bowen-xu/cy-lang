@@ -1331,6 +1331,11 @@ container cleanup 与 IR builder 能力，recursive callable-storage metadata �
 相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 EH catch field host contract：EH host stub 声明 caught-message value 与 `i8`/`i64` 能力，统一
+catch/payload 字段读取 fragment 的静态宿主边界；begin/end catch、payload/message ownership 与 exception-state ABI
+保持不变。目标 BasedPyright `0 errors / 5 warnings`、Ruff、compileall、EH structure `4 passed`。zero-cost EH 全量
+integration、其余 EH fragment 和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 function codegen host MRO closure：`FunctionCodegenHost` 作为 runtime-empty host 接入
 `FunctionCodegenMixin` 的 composition root，host stub 补齐 terminator helper 协作方法；return、branch、trap、EH
 发射逻辑及 ABI 不变。结构测试 `6 passed / 7 subtests`，目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall

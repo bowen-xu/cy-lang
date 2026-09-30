@@ -1098,6 +1098,11 @@ return/branch/trap/EH 发射逻辑。function codegen structure `6 passed / 7 su
 Ruff、compileall 与 compiler coding-standard `519 modules / 0 findings` 通过。numeric/objects/externs 静态库存和最终
 ABI/LLJIT/native 门禁仍按待办保留。
 
+2026-09-30 完成 PRE-004 EH catch field host contract：`EHCodegenHost` 补齐 caught-message value、`i8`/`i64`
+能力声明，使 catch/payload 字段 fragment 与 runtime-empty host 的静态边界一致；不改变 begin/end catch、payload/message
+读取或 exception-state 写入。目标 BasedPyright `0 errors / 5 warnings`、Ruff、compileall 与 EH structure `4 passed`。
+zero-cost EH 全量 integration、其余 EH fragment 静态库存和 PRE-013 最终门禁仍未完成。
+
 2026-09-30 完成 PRE-004 container slice cleanup host contract：`container_slice_cleanup.py` 以显式组合协议声明
 container cleanup、slice bound 与 IR builder 能力，recursive callable-storage 投影在 MIR/codegen metadata 边界做
 窄类型收口；保持替换区间析构顺序、正反向/扩展切片、ownership 与 LLVM ABI。目标 compileall、Ruff、BasedPyright
