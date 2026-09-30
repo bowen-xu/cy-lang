@@ -1076,3 +1076,7 @@ vref 相关测试 `234 passed / 42 subtests`。全仓静态、tools gate、compo
 `LLVMCodeGen`、vref contract/dispatch BasedPyright 均为 `0 errors`，Ruff/compileall 与 compiler coding-standard
 `519 modules / 0 findings` 通过，vref 测试 `234 passed / 42 subtests`。其余 tools/static、root session、长函数和
 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 vref 批次后手写 Python BasedPyright 重新采样（排除 ANTLR）：`883 files / 11639 errors / 27945 warnings`，
+相较此前 `11840 errors / 28248 warnings` 减少 201/303；剩余主要来自 tools compiler-gate 分片与 numeric codegen，
+全仓类型门禁、composition-root 完整迁移和 PRE-013 ABI/LLJIT/native 验证仍未完成。

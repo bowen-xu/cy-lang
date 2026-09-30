@@ -1952,6 +1952,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   coding-standard `519 modules / 0 findings`；vref 相关测试 `234 passed / 42 subtests`。
 - 仍未完成：tools gate 分片、全仓静态库存、三大 root 的完整 session/collaborator 迁移、长函数和 PRE-013 最终门禁。
 
+### 2026-09-30 PRE-013 post-vref static resample
+
+- 排除 `cyc/grammar/antlr/` 后重新运行手写 Python BasedPyright：`883 files / 11639 errors / 27945 warnings`。
+- 相比 vref 批次前的 `883 files / 11840 errors / 28248 warnings`，本批次减少 201 errors 与 303 warnings；剩余错误
+  主要集中在 `tools/compiler_gate_steps/` 的动态 gate state、`cyc/codegen/numeric.py` 以及少量 compiler
+  fragment，不能用 TypeFlow 或局部 codegen 0-error 代替全仓门禁。
+
 ### 2026-09-30 PRE-002 reporting type-relation ownership closure
 
 - 删除 `typeflow/reporting.py` 中重复的 `SemanticHIRTypeRelation` 实现，统一由

@@ -1305,6 +1305,10 @@ static/type-object dispatch 与动态 call 共享必需 HIR type contract；`LLV
 `0 errors`，Ruff/compileall、compiler coding-standard `519 modules / 0 findings` 和 vref `234 passed / 42 subtests`
 通过。其余 tools/static、composition-root、长函数及最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 vref 收口后静态复采样：排除 ANTLR 生成代码的手写 Python 为 `883 files / 11639 errors / 27945 warnings`，
+较前一快照减少 201 errors 与 303 warnings；剩余库存定位在 tools gate 动态 state、numeric codegen 与少数 compiler
+fragments，不能宣称全仓静态或最终 ABI/LLJIT/native 门禁完成。
+
 2026-09-30 完成 PRE-004 vref codegen contract closure：vref lowering 使用显式组合 host contract，MIR destination、HIR
 metadata、动态调用参数和 runtime-empty wrapper host 均有窄边界；不改变 vref ABI、ownership、类型检查或动态 dispatch。
 目标 compileall、Ruff、BasedPyright `0 errors / 75 warnings`、compiler coding-standard `519 modules / 0 findings` 通过；
