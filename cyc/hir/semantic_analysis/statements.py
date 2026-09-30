@@ -57,144 +57,7 @@ class StatementInferenceMixin:
         elif isinstance(stmt, HirTypeAlias):
             self._resolve_type_alias(stmt)
         elif isinstance(stmt, HirReturn):
-            if stmt.value:
-                return_constraint = self._current_return_constraint_type
-                numeric_return_target = (
-                    return_constraint
-                    if return_constraint is not None
-                    and self._is_numeric_primitive_type(return_constraint)
-                    else None
-                )
-                storage_return_target = (
-                    return_constraint
-                    if isinstance(
-                        self._resolve_type(return_constraint),
-                        (HirRefType, HirCrefType, HirVrefType, HirUrefType),
-                    )
-                    else None
-                )
-                return_hint_type = self._current_return_type or return_constraint
-                self._infer_return_expression(stmt, return_hint_type)
-                if (
-                    self._infer_current_return_type
-                    and self._current_return_type is None
-                ):
-                    if (
-                        self._is_none_type(stmt.value.resolved_type)
-                        and return_constraint is None
-                    ):
-                        self._infer_current_return_none_seen = True
-                        return
-                    if self._infer_current_return_none_seen:
-                        raise self._type_error_cls(
-                            "Cannot mix bare return and value return in an inferred-return function"
-                        )
-                    self._current_return_type = (
-                        numeric_return_target
-                        or storage_return_target
-                        or stmt.value.resolved_type
-                    )
-                elif self._infer_current_return_type and self._is_none_type(
-                    stmt.value.resolved_type
-                ):
-                    raise self._type_error_cls(
-                        "Cannot mix bare return and value return in an inferred-return function"
-                    )
-                effective_return_type = (
-                    numeric_return_target
-                    or storage_return_target
-                    or self._current_return_type
-                )
-                if effective_return_type is None:
-                    raise self._type_error_cls(
-                        "Cannot return a value from a function without an explicit return type"
-                    )
-                if effective_return_type:
-                    if return_constraint is not None:
-                        self._check_explicit_numeric_conversion_assignable(
-                            return_constraint, stmt.value.resolved_type
-                        )
-                    current_function = self._current_function
-                    protocol_return = (
-                        current_function.protocol_return_type
-                        if current_function is not None
-                        else None
-                    )
-                    if protocol_return is not None:
-                        self._check_protocol_return_value(protocol_return, stmt.value)
-                        stmt.value = self._coerce_protocol_value(
-                            protocol_return, stmt.value
-                        )
-                    if self._current_return_closed_abi:
-                        return_type = self._resolve_type(self._current_return_type)
-                        closed_actual_type = stmt.value.resolved_type
-                        if isinstance(return_type, HirVariantType) and isinstance(
-                            stmt.value, HirVariantConsExpr
-                        ):
-                            closed_actual_type = stmt.value.value.resolved_type
-                        reason = self._closed_interface_value_mismatch(
-                            self._current_return_type, closed_actual_type
-                        )
-                        if reason is not None:
-                            if reason.startswith(
-                                "by-value class interface parameters require"
-                            ):
-                                reason = reason.replace("parameters", "values", 1)
-                            if reason.startswith(
-                                "variant interface parameters require"
-                            ):
-                                reason = reason.replace("parameters", "values", 1)
-                            current_function = self._current_function
-                            source_name = (
-                                current_function.source_name
-                                if current_function is not None
-                                else "<function>"
-                            )
-                            source_label = self._interface_callable_label(
-                                current_function
-                            )
-                            raise self._type_error_cls(
-                                f"{source_label} {source_name} return type has closed "
-                                f"ABI type {self._current_return_type}; "
-                                f"got {closed_actual_type}: {reason}"
-                            )
-                        value_type = self._resolve_type(stmt.value.resolved_type)
-                        if isinstance(return_type, HirVariantType) and (
-                            isinstance(stmt.value, HirVariantConsExpr)
-                            or not isinstance(value_type, HirVariantType)
-                        ):
-                            stmt.value = self._box_closed_interface_variant_expr(
-                                return_type, stmt.value
-                            )
-                    stmt.value = self._coerce_storage_value(
-                        stmt.value, effective_return_type
-                    )
-                    self._check_vref_return_does_not_escape_local(stmt.value)
-                    self._check_function_value_runtime_escape(
-                        effective_return_type, stmt.value, context="return"
-                    )
-                    self._check_explicit_numeric_conversion_assignable(
-                        effective_return_type, stmt.value.resolved_type
-                    )
-            else:
-                return_constraint = self._current_return_constraint_type
-                if return_constraint is not None and not self._is_none_type(
-                    return_constraint
-                ):
-                    raise self._type_error_cls(
-                        f"Cannot return None from function returning {return_constraint}"
-                    )
-                if (
-                    self._infer_current_return_type
-                    and self._current_return_type is None
-                ):
-                    self._infer_current_return_none_seen = True
-                elif self._current_return_type and not self._is_none_type(
-                    self._current_return_type
-                ):
-                    raise self._type_error_cls(
-                        f"Cannot return None from function returning {self._current_return_type}"
-                    )
+            self._infer_return_stmt(stmt)
         elif isinstance(stmt, HirExprStmt):
             self._infer_expr(stmt.expr)
         elif isinstance(stmt, HirAssign):
@@ -217,6 +80,142 @@ class StatementInferenceMixin:
             pass
         elif isinstance(stmt, HirFunction):
             self._infer_function(stmt)
+
+    def _infer_return_stmt(self, stmt: HirReturn) -> None:
+        """Infer return value constraints, ABI coercions, and escape rules."""
+
+        if stmt.value:
+            return_constraint = self._current_return_constraint_type
+            numeric_return_target = (
+                return_constraint
+                if return_constraint is not None
+                and self._is_numeric_primitive_type(return_constraint)
+                else None
+            )
+            storage_return_target = (
+                return_constraint
+                if isinstance(
+                    self._resolve_type(return_constraint),
+                    (HirRefType, HirCrefType, HirVrefType, HirUrefType),
+                )
+                else None
+            )
+            return_hint_type = self._current_return_type or return_constraint
+            self._infer_return_expression(stmt, return_hint_type)
+            if self._infer_current_return_type and self._current_return_type is None:
+                if (
+                    self._is_none_type(stmt.value.resolved_type)
+                    and return_constraint is None
+                ):
+                    self._infer_current_return_none_seen = True
+                    return
+                if self._infer_current_return_none_seen:
+                    raise self._type_error_cls(
+                        "Cannot mix bare return and value return in an inferred-return function"
+                    )
+                self._current_return_type = (
+                    numeric_return_target
+                    or storage_return_target
+                    or stmt.value.resolved_type
+                )
+            elif self._infer_current_return_type and self._is_none_type(
+                stmt.value.resolved_type
+            ):
+                raise self._type_error_cls(
+                    "Cannot mix bare return and value return in an inferred-return function"
+                )
+            effective_return_type = (
+                numeric_return_target
+                or storage_return_target
+                or self._current_return_type
+            )
+            if effective_return_type is None:
+                raise self._type_error_cls(
+                    "Cannot return a value from a function without an explicit return type"
+                )
+            if effective_return_type:
+                self._validate_return_value(stmt, return_constraint, effective_return_type)
+            return
+
+        return_constraint = self._current_return_constraint_type
+        if return_constraint is not None and not self._is_none_type(return_constraint):
+            raise self._type_error_cls(
+                f"Cannot return None from function returning {return_constraint}"
+            )
+        if self._infer_current_return_type and self._current_return_type is None:
+            self._infer_current_return_none_seen = True
+        elif self._current_return_type and not self._is_none_type(
+            self._current_return_type
+        ):
+            raise self._type_error_cls(
+                f"Cannot return None from function returning {self._current_return_type}"
+            )
+
+    def _validate_return_value(
+        self,
+        stmt: HirReturn,
+        return_constraint: HirType | None,
+        effective_return_type: HirType,
+    ) -> None:
+        """Apply protocol, closed-ABI, storage, and escape checks to a return value."""
+
+        if stmt.value is None:
+            return
+        if return_constraint is not None:
+            self._check_explicit_numeric_conversion_assignable(
+                return_constraint, stmt.value.resolved_type
+            )
+        current_function = self._current_function
+        protocol_return = (
+            current_function.protocol_return_type
+            if current_function is not None
+            else None
+        )
+        if protocol_return is not None:
+            self._check_protocol_return_value(protocol_return, stmt.value)
+            stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
+        if self._current_return_closed_abi:
+            return_type = self._resolve_type(self._current_return_type)
+            closed_actual_type = stmt.value.resolved_type
+            if isinstance(return_type, HirVariantType) and isinstance(
+                stmt.value, HirVariantConsExpr
+            ):
+                closed_actual_type = stmt.value.value.resolved_type
+            reason = self._closed_interface_value_mismatch(
+                self._current_return_type, closed_actual_type
+            )
+            if reason is not None:
+                if reason.startswith("by-value class interface parameters require"):
+                    reason = reason.replace("parameters", "values", 1)
+                if reason.startswith("variant interface parameters require"):
+                    reason = reason.replace("parameters", "values", 1)
+                source_name = (
+                    current_function.source_name
+                    if current_function is not None
+                    else "<function>"
+                )
+                source_label = self._interface_callable_label(current_function)
+                raise self._type_error_cls(
+                    f"{source_label} {source_name} return type has closed "
+                    f"ABI type {self._current_return_type}; "
+                    f"got {closed_actual_type}: {reason}"
+                )
+            value_type = self._resolve_type(stmt.value.resolved_type)
+            if isinstance(return_type, HirVariantType) and (
+                isinstance(stmt.value, HirVariantConsExpr)
+                or not isinstance(value_type, HirVariantType)
+            ):
+                stmt.value = self._box_closed_interface_variant_expr(
+                    return_type, stmt.value
+                )
+        stmt.value = self._coerce_storage_value(stmt.value, effective_return_type)
+        self._check_vref_return_does_not_escape_local(stmt.value)
+        self._check_function_value_runtime_escape(
+            effective_return_type, stmt.value, context="return"
+        )
+        self._check_explicit_numeric_conversion_assignable(
+            effective_return_type, stmt.value.resolved_type
+        )
 
     def _infer_return_expression(
         self,

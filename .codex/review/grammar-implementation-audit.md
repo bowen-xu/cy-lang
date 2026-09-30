@@ -1726,6 +1726,11 @@ composition-root 与 PRE-013 继续待办。
 const-eval 断言在反向基线复现，coding-standard strict `922/0`，未修改生成代码或 `lljit/`。其余 PRE-010/PRE-011、composition-root 与
 PRE-013 继续待办。
 
+2026-10-01 PRE-010 HIR return statement closure：`statements.py` 将 return 分支从通用 statement dispatch 中隔离，`_infer_stmt` 降至 29 行，
+新增 return orchestration 与 ABI/escape validation 协作契约；compileall/Ruff、HIR structure `17 passed / 41 subtests` 通过，scope-overloader
+的 3 个 const-eval 失败在反向基线复现，coding-standard strict `922/0`，未修改生成代码或 `lljit/`。其余 PRE-010/PRE-011、composition-root
+与 PRE-013 继续待办。
+
 2026-10-01 callable-storage prepare/verify payload typing batch：prepare-03/04 的 raw-check 字典和 violation 列表、verify-01/04/08 的
 iterator/payload/union extraction 局部类型已收窄；gate steps 为 `58 files / 0 errors / 5,042 warnings`，目标文件 Ruff/compileall 通过。
 该批次未触碰生成代码或 `lljit/`，也未改变 zero-cost EH、payload ownership、cleanup 或 native ABI 边界；verify 共享 collaborator 的动态

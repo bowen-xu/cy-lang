@@ -1583,6 +1583,12 @@ bare-return tracking 顺序保持不变。目标模块 compileall/Ruff 通过，
 断言在反向基线复现（`3 failed / 109 deselected`），未归因于本批；coding-standard strict `922/0`。其余 PRE-010/PRE-011、composition-root
 session/collaborator 和 PRE-013 全量门禁仍未完成。
 
+2026-10-01 PRE-010 HIR return statement closure：将 `_infer_stmt` 的 return 分支完整移入 `_infer_return_stmt`，并将 protocol/closed-ABI/
+storage/escape 校验集中于 `_validate_return_value`；通用 dispatch 仅保留语句分派，inferred-return、variant boxing、vref/function escape
+和 numeric conversion 顺序保持不变。`_infer_stmt` 由 166 行降至 29 行；compileall/Ruff、HIR structure `17 passed / 41 subtests` 通过，
+scope-overloader `109 passed`，3 个 const-eval 失败在反向基线复现；coding-standard strict `922/0`。其余 PRE-010/PRE-011、composition-root
+session/collaborator 和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：将 finally body 扫描中的循环 target clean-context 更新、return-call
 zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
 context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余

@@ -3016,6 +3016,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 compileall、Ruff 通过；cref integration `30 passed`；scope-overloader 中 3 个 const-eval 断言在反向基线复现（`3 failed / 109 deselected`），确认与本批无关；coding-standard strict `922 modules / 0 findings`。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 HIR return statement closure
+
+- 将 `cyc/hir/semantic_analysis/statements.py::_infer_stmt` 的 return 分支完整移入 `_infer_return_stmt`，再由 `_validate_return_value` 负责 protocol/closed-ABI/storage/escape 校验；通用 statement dispatch 只保留类型分派。
+- 保持 inferred-return bare/value 混用错误、numeric/storage target、closed interface variant boxing、vref/function escape 与 numeric conversion 顺序不变。
+- `_infer_stmt` 由 166 行降至 29 行；目标 compileall、Ruff 通过，HIR structure `17 passed / 41 subtests`，scope-overloader `109 passed / 3 个反向基线 const-eval failures`，coding-standard strict `922 modules / 0 findings`。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。
