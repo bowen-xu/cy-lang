@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["IterableBuiltins"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.domain import (
     TypeEnv,
     TypeSet,
@@ -19,11 +22,38 @@ from typeflow.types import (
 )
 
 
+class _IterableBuiltinsHost(Protocol):
+    """iterable builtin expected annotation 推导所需的最小宿主协作契约。"""
+
+    _projected_positional_arg_exprs: Callable[[tuple[Expr, ...]], tuple[Expr, ...] | None]
+    _projected_call_kwargs: Callable[
+        [tuple[tuple[str, Expr], ...], tuple[Expr, ...]], tuple[tuple[str, Expr], ...] | None
+    ]
+    _iterable_source_expected_annotation: Callable[..., str | None]
+    _expected_container_element_annotation: Callable[..., str | None]
+    _callable_param_expected_annotations_from_expr: Callable[..., tuple[str, ...] | None]
+    _callable_expected_annotation: Callable[[tuple[str, ...], str], str]
+    _builtin_call_keyword_aliases: Callable[[str], dict[str, str]]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+    _call_layout_expected_annotations_from_param_map: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+    ]
+    _expected_accepts_bool: Callable[[str], bool]
+
+    _min_max_call_expected_annotations: Callable[..., object]
+    _map_call_expected_annotations: Callable[..., object]
+    _filter_call_expected_annotations: Callable[..., object]
+    _zip_call_expected_annotations: Callable[..., object]
+    _iter_call_expected_annotations: Callable[..., object]
+    _enumerate_call_expected_annotations: Callable[..., object]
+    _iterable_bool_reduction_call_expected_annotations: Callable[..., object]
+
+
 class IterableBuiltins:
     """推导 min/max/map/filter/zip 等 iterable builtin 参数。"""
 
     def _min_max_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -75,7 +105,7 @@ class IterableBuiltins:
         return tuple(positional_expected), keyword_expected
 
     def _map_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         env: TypeEnv,
         expected_return: str,
@@ -148,7 +178,7 @@ class IterableBuiltins:
         return tuple(positional_expected), keyword_expected
 
     def _filter_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -198,7 +228,7 @@ class IterableBuiltins:
         return tuple(positional_expected), keyword_expected
 
     def _zip_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -238,7 +268,9 @@ class IterableBuiltins:
             for source_expr, expected in zip(source_exprs, element_expected, strict=True)
         ]
         positional_expected = tuple(source_expected[: len(projected_args)])
-        keyword_expected = {name: None for name, _ in projected_kwargs}
+        keyword_expected: dict[str, str | None] = {
+            name: None for name, _ in projected_kwargs
+        }
         if "obj" in keyword_map:
             keyword_expected[original_keyword_names["obj"]] = source_expected[-1]
         if "strict" in keyword_map:
@@ -246,7 +278,7 @@ class IterableBuiltins:
         return positional_expected, keyword_expected
 
     def _iter_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -276,13 +308,15 @@ class IterableBuiltins:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, item_expected)
         positional_expected = (source_expected,) if projected_args else ()
-        keyword_expected = {name: None for name, _ in projected_kwargs}
+        keyword_expected: dict[str, str | None] = {
+            name: None for name, _ in projected_kwargs
+        }
         if "obj" in keyword_map:
             keyword_expected[original_keyword_names["obj"]] = source_expected
         return positional_expected, keyword_expected
 
     def _enumerate_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -331,7 +365,7 @@ class IterableBuiltins:
         )
 
     def _iterable_bool_reduction_call_expected_annotations(
-        self,
+        self: _IterableBuiltinsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -358,7 +392,9 @@ class IterableBuiltins:
             return None
         source_expected = self._iterable_source_expected_annotation(source_expr, "bool")
         positional_expected = (source_expected,) if projected_args else ()
-        keyword_expected = {name: None for name, _ in projected_kwargs}
+        keyword_expected: dict[str, str | None] = {
+            name: None for name, _ in projected_kwargs
+        }
         if "obj" in keyword_map:
             keyword_expected[original_keyword_names["obj"]] = source_expected
         return positional_expected, keyword_expected
