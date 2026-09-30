@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path
+from typing import cast
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from cyc.mir.ir import MirModule
@@ -32,6 +33,7 @@ from tools.exception_abi_audit_scanning import category_counts, uncategorized_re
 from tools.exception_payload_guard_policy import (
     REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS,
 )
+from tools.json_contracts import object_items, object_map
 
 __all__: list[str] = []
 
@@ -140,7 +142,7 @@ def legacy_callable_adapter_inventory_summary_dict(
 def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, object]:
     """返回允许保留的旧 exception ABI 边界原因。"""
     return {
-        "allowed_reasons": sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS),
+        "allowed_reasons": sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, key=str),
     }
 
 
@@ -173,9 +175,9 @@ def format_user_exception_payload_escape_guard(summary: dict[str, object]) -> st
         return "\n".join(lines)
     for name, passed in sorted(checks.items()):
         lines.append(f"- {name}: {'ok' if passed else 'missing'}")
-    missing = summary.get("missing_patterns") or {}
+    missing = object_map(summary.get("missing_patterns"))
     for name, patterns in sorted(missing.items()):
-        for pattern in patterns:
+        for pattern in object_items(patterns):
             lines.append(f"  {name}: missing {pattern}")
     return "\n".join(lines)
 
@@ -265,7 +267,7 @@ def mir_exception_abi_functions(mir_module: MirModule) -> list[MirExceptionAbiFu
 
 def format_mir_exception_abi_summary(mir_module: object) -> str:
     """将 MIR exception ABI 函数状态格式化为摘要。"""
-    functions = mir_exception_abi_functions(mir_module)
+    functions = mir_exception_abi_functions(cast(MirModule, mir_module))
     counts = Counter(item.mode for item in functions)
     explicit = [
         item for item in functions if item.mode == "explicit_state" or item.uses_explicit_state

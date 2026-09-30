@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Protocol, cast
 
 from cyc.compiler import CompileError
 from cyc.grammar.lexer import LexerError, ParseError
@@ -17,6 +18,14 @@ from tools.exception_abi_audit_summary import (
     mir_exception_abi_functions,
 )
 from typeflow.engine_model import TypeFlowError
+
+
+class _ModuleLowerer(Protocol):
+    """声明异常 ABI 审计需要的 module lowering 能力。"""
+
+    def lower_module(self, hir_module: object) -> MirModule:
+        """将 HIR 模块降低为 MIR 供 ABI 检查。"""
+        ...
 
 __all__: list[str] = [
     "CY_FILE_AUDIT_EXCEPTIONS",
@@ -69,7 +78,7 @@ def lower_cy_file_to_mir(
         include_entry_declarations=True,
     )
     hir_module = run_post_inference_hir_passes(hir_module)
-    mir_module: MirModule = MirLowerer().lower_module(hir_module)
+    mir_module = cast(_ModuleLowerer, cast(object, MirLowerer())).lower_module(hir_module)
     return mir_module
 
 

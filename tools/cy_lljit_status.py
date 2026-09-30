@@ -374,7 +374,7 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, object]:
         data["planned_args"] = list(planned_args)
         return data
     except (ImportError, OSError, RuntimeError, ValueError) as exc:
-        data = {
+        data: dict[str, object] = {
             "available": False,
             "backend": "lljit",
             "missing": ("cyc.build_backend",),

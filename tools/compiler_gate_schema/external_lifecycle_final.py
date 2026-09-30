@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from tools.compiler_gate_schema_runtime import failing_strict_true_checks
+from tools.json_contracts import object_map
 
 __all__: list[str] = []
 
@@ -15,7 +16,7 @@ def validate(summary: dict[str, object]) -> str | None:
 
     Returns:
         错误信息；校验通过时返回 None。"""
-    checks = summary["checks"]
+    checks = object_map(summary.get("checks"))
     dynamic_check_failures = failing_strict_true_checks(checks)
     if dynamic_check_failures:
         return "external_lifecycle dynamic check did not pass: " + ", ".join(dynamic_check_failures)

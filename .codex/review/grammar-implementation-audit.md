@@ -1418,3 +1418,10 @@ runtime 已消除该批次的静态 errors；报告 schema、错误传播与 wor
 2026-09-30 tools 静态边界复核：gate JSON、Fibonacci schema、TypeFlow report worker 与 MIR/HIR visitor 已统一显式
 类型边界；行为、错误传播和 gate 证据结构保持不变。相关精准测试 `31 passed / 20 subtests`，全仓 coding-standard
 `888 modules / 0 findings`；tools 剩余 99 条静态错误、LLJIT/native 门禁和长函数仍列为未完成。
+
+2026-09-30 tools/LLJIT contract closure：producer/status/inventory/surface 与 exception ABI audit 工具完成 JSON
+容器边界收窄，compiler primitive/exception/lifecycle schema 及 MIR lowering audit 增加显式协作协议；没有修改
+ANTLR/生成文件、HIR/MIR 语义、zero-cost EH、payload ownership 或 LLJIT/native ABI。验证：coding-standard strict
+`889/0`、tools BasedPyright error level `0`、compileall/Ruff、feature ownership `passed`，精准测试 `42 passed /
+25 subtests` 和 `2 passed`。剩余拆分、composition-root 完整解耦、长函数与最终全量/ABI/LLJIT/native 门禁继续列为
+未完成。

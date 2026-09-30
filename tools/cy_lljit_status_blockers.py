@@ -14,6 +14,7 @@ from tools.cy_lljit_surface_contract import (
     producer_ir_shim_migration_targets_allowed,
     producer_ir_surface_allowed,
 )
+from tools.json_contracts import object_items, object_map
 
 __all__: list[str] = [
     "capability_missing_lld",
@@ -50,7 +51,7 @@ def selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object
         if isinstance(value, tuple):
             data[attr] = list(value)
         elif isinstance(value, frozenset):
-            data[attr] = sorted(value)
+            data[attr] = sorted(value, key=str)
         elif isinstance(value, dict):
             data[attr] = dict(value)
         else:
@@ -60,8 +61,8 @@ def selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object
 
 def capability_missing_lld(report: dict[str, object]) -> bool:
     """判断 capability report 是否缺少 LLD 能力。"""
-    missing = set(report.get("missing") or ())
-    details = dict(report.get("details") or {})
+    missing = {str(item) for item in object_items(report.get("missing"))}
+    details = object_map(report.get("details"))
     return (
         "in_process_lld" in missing
         or details.get("lld_config_found") is False
@@ -166,7 +167,7 @@ def migration_blocker_details(
                     "message": runtime_backend.get(
                         "message", "LLJIT runtime backend is unavailable"
                     ),
-                    "missing": list(runtime_backend.get("missing") or ()),
+                    "missing": list(object_items(runtime_backend.get("missing"))),
                 }
             )
         elif gap == "cy_runtime_eh":
@@ -175,7 +176,7 @@ def migration_blocker_details(
                     "gap": gap,
                     "kind": "runtime_backend",
                     "message": runtime_backend.get("message", "Cy EH support is not validated"),
-                    "missing": list(runtime_backend.get("missing") or ()),
+                    "missing": list(object_items(runtime_backend.get("missing"))),
                     "eh_runtime_symbols": runtime_backend.get("eh_runtime_symbols"),
                     "cy_runtime_eh": runtime_backend.get("cy_runtime_eh"),
                 }
@@ -190,12 +191,12 @@ def migration_blocker_details(
                         "time"
                     ),
                     "leaked_modules": list(
-                        producer_ir_import_time_isolation.get("leaked_modules") or ()
+                        object_items(producer_ir_import_time_isolation.get("leaked_modules"))
                     ),
                     "failed_imports": list(
-                        producer_ir_import_time_isolation.get("failed_imports") or ()
+                        object_items(producer_ir_import_time_isolation.get("failed_imports"))
                     ),
-                    "targets": list(producer_ir_import_time_isolation.get("targets") or ()),
+                    "targets": list(object_items(producer_ir_import_time_isolation.get("targets"))),
                 }
             )
         elif gap == "in_process_executable_linker":
@@ -216,22 +217,23 @@ def migration_blocker_details(
 def _producer_ir_blocker_summary(plan: dict[str, object]) -> dict[str, object]:
     """Return compact producer migration details suitable for status blockers."""
 
+    plan_map = object_map(plan)
     scopes = {
-        scope_plan.get("scope"): scope_plan
-        for scope_plan in plan.get("scopes", ())
-        if isinstance(scope_plan, dict)
+        object_map(scope_plan).get("scope"): object_map(scope_plan)
+        for scope_plan in object_items(plan_map.get("scopes"))
+        if object_map(scope_plan).get("scope") is not None
     }
-    production = scopes.get("producer_codegen") or {}
+    production = object_map(scopes.get("producer_codegen"))
     return {
-        "total_uses": plan.get("total", 0),
-        "file_count": plan.get("file_count", 0),
-        "by_scope": dict(plan.get("by_scope") or {}),
-        "by_migration_group": dict(plan.get("by_migration_group") or {}),
+        "total_uses": plan_map.get("total", 0),
+        "file_count": plan_map.get("file_count", 0),
+        "by_scope": object_map(plan_map.get("by_scope")),
+        "by_migration_group": object_map(plan_map.get("by_migration_group")),
         "producer_codegen": {
             "uses": production.get("uses", 0),
             "file_count": production.get("file_count", 0),
-            "by_migration_group": dict(production.get("by_migration_group") or {}),
-            "top_files": list(production.get("file_batches") or ())[:5],
+            "by_migration_group": object_map(production.get("by_migration_group")),
+            "top_files": list(object_items(production.get("file_batches")))[:5],
         },
     }
 
@@ -244,8 +246,8 @@ def _linker_blocker_detail(
         "kind": "build_linker",
         "artifact_kind": artifact_kind,
         "message": report.get("message", f"in-process {artifact_kind} linking is unavailable"),
-        "missing": list(report.get("missing") or ()),
+        "missing": list(object_items(report.get("missing"))),
         "diagnostic_hint": report.get("diagnostic_hint", ""),
         "strict_no_external_linker": bool(report.get("strict_no_external_linker", True)),
-        "details": dict(report.get("details") or {}),
+        "details": object_map(report.get("details")),
     }

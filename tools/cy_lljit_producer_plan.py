@@ -25,6 +25,7 @@ from tools.cy_lljit_surface_contract import (
     producer_ir_shim_migration_groups,
     producer_ir_shim_migration_targets,
 )
+from tools.json_contracts import object_items, object_map
 
 __all__: list[str] = []
 
@@ -38,7 +39,7 @@ def producer_ir_surface_summary_dict(
     by_access = Counter(use.access for use in use_tuple)
     group_map = producer_ir_shim_migration_groups(root) if root is not None else {}
     by_group = Counter(group_map.get(use.symbol, "<unmapped>") for use in use_tuple)
-    data = {
+    data: dict[str, object] = {
         "total": len(use_tuple),
         "symbols": dict(sorted(by_symbol.items())),
         "by_access": dict(sorted(by_access.items())),
@@ -159,7 +160,9 @@ def producer_ir_migration_plan_dict(
             scope_file_groups.setdefault(use.path, Counter())[group] += 1
             scope_file_symbols.setdefault(use.path, Counter())[use.symbol] += 1
         file_batches = []
-        for path, uses_in_file in sorted(scope_files.items(), key=lambda item: (-item[1], item[0])):
+        for path, uses_in_file in sorted(
+            scope_files.items(), key=lambda item: (-item[1], item[0])
+        ):
             group_counts = scope_file_groups.get(path, Counter())
             symbol_counts = scope_file_symbols.get(path, Counter())
             primary_group = ""
@@ -223,17 +226,26 @@ def format_producer_ir_migration_plan(plan: dict[str, object], *, top_files: int
         f"Files: {plan.get('file_count', 0)}",
         "By scope:",
     ]
-    for scope, count in dict(plan.get("by_scope") or {}).items():
+    plan_map = object_map(plan)
+    for scope, count in object_map(plan_map.get("by_scope")).items():
         lines.append(f"  {scope}: {count}")
     lines.append("By migration group:")
-    for group in plan.get("group_order") or sorted(dict(plan.get("by_migration_group") or {})):
-        count = dict(plan.get("by_migration_group") or {}).get(group, 0)
+    migration_groups = object_map(plan_map.get("by_migration_group"))
+    group_order = [str(group) for group in object_items(plan_map.get("group_order"))]
+    for group in group_order or sorted(migration_groups):
+        count = migration_groups.get(group, 0)
         lines.append(f"  {group}: {count}")
-    factory_methods = list(plan.get("factory_methods") or ())
+    factory_methods = [str(method) for method in object_items(plan_map.get("factory_methods"))]
     if factory_methods:
         lines.append(f"Factory boundary methods: {len(factory_methods)}")
-        factory_groups = dict(plan.get("factory_method_migration_groups") or {})
-        factory_targets = dict(plan.get("factory_method_migration_targets") or {})
+        factory_groups = {
+            str(key): str(value)
+            for key, value in object_map(plan_map.get("factory_method_migration_groups")).items()
+        }
+        factory_targets = {
+            str(key): str(value)
+            for key, value in object_map(plan_map.get("factory_method_migration_targets")).items()
+        }
         if factory_groups:
             lines.append("Factory boundary methods by migration group:")
             remaining_factory_groups = sorted(
@@ -255,11 +267,21 @@ def format_producer_ir_migration_plan(plan: dict[str, object], *, top_files: int
             for method in sorted(factory_methods):
                 target = factory_targets.get(method, "")
                 lines.append(f"  {method}: {target}")
-    provider_methods = list(plan.get("provider_contract_methods") or ())
+    provider_methods = [
+        str(method) for method in object_items(plan_map.get("provider_contract_methods"))
+    ]
     if provider_methods:
         lines.append(f"Provider contract methods: {len(provider_methods)}")
-        provider_groups = dict(plan.get("provider_contract_migration_groups") or {})
-        provider_targets = dict(plan.get("provider_contract_migration_targets") or {})
+        provider_groups = {
+            str(key): str(value)
+            for key, value in object_map(plan_map.get("provider_contract_migration_groups")).items()
+        }
+        provider_targets = {
+            str(key): str(value)
+            for key, value in object_map(
+                plan_map.get("provider_contract_migration_targets")
+            ).items()
+        }
         if provider_groups:
             lines.append("Provider contract methods by migration group:")
             remaining_provider_groups = sorted(
@@ -283,14 +305,15 @@ def format_producer_ir_migration_plan(plan: dict[str, object], *, top_files: int
                 lines.append(f"  {method}: {target}")
 
     scopes = {
-        scope_plan.get("scope"): scope_plan
-        for scope_plan in plan.get("scopes", ())
-        if isinstance(scope_plan, dict)
+        object_map(scope_plan).get("scope"): object_map(scope_plan)
+        for scope_plan in object_items(plan_map.get("scopes"))
+        if object_map(scope_plan).get("scope") is not None
     }
     production = scopes.get("producer_codegen")
     if production:
         lines.append("Top producer codegen files:")
-        for batch in list(production.get("file_batches") or ())[: max(top_files, 0)]:
+        for batch_value in object_items(production.get("file_batches"))[: max(top_files, 0)]:
+            batch = object_map(batch_value)
             path = batch.get("path", "")
             uses = batch.get("uses", 0)
             primary_group = batch.get("primary_group", "")

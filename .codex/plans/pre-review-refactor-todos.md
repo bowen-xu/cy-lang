@@ -2466,3 +2466,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   收窄；worker payload、失败报告、summary 聚合与文本渲染均改为显式容器边界，不改变报告字段、退出码或超时语义。
 - 验证：目标 BasedPyright `0 errors`；TypeFlow report 相关测试 `38 passed / 129 deselected`；Ruff、compileall 通过。
   tools 全目录静态错误由 `99` 降至 `71`，剩余主要集中在 LLJIT producer/status 与少量 gate schema。
+
+### 2026-09-30 PRE-013 tools/LLJIT contract closure batch
+
+- 完成 LLJIT producer plan/status/inventory/surface 与 exception ABI audit 的 JSON object/array 收窄；补齐
+  compiler primitive gate、exception ABI schema、external lifecycle schema 的显式边界，并为 MIR lowering audit
+  增加最小 module-lowering protocol。修改仅限工具层静态契约，不改变 gate 判定、审计输出、MIR/LLVM ABI 或运行时行为。
+- 验证：全仓 Python coding-standard strict `889 modules / 0 findings`；`basedpyright tools --level error`
+  `0 errors`；tools compileall 与 Ruff 通过；feature ownership audit `passed`；精准回归 `42 passed / 25 subtests`，
+  feature ownership `2 passed`。
+- 仍未完成且明确保留：40 个大模块的实际拆分、TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator
+  解耦、PRE-010 长函数、PRE-011 动态访问/宽异常边界，以及 PRE-013 全量编译器、容器/vref/EH、ABI、LLJIT/native
+  最终门禁；`typeflow/`、`tools/` 的 warnings 与非错误级静态库存不作为本批次阻塞项。

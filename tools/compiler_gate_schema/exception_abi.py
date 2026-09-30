@@ -187,7 +187,7 @@ def validate(summary: dict[str, object]) -> str | None:
     if not isinstance(boundary_policy, dict):
         return _missing_field("object", "legacy_exception_abi_boundary_policy")
     allowed_reasons = boundary_policy.get("allowed_reasons")
-    expected_reasons = sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS)
+    expected_reasons = sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, key=str)
     if not isinstance(allowed_reasons, list) or not all(
         isinstance(reason, str) for reason in allowed_reasons
     ):

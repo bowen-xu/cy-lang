@@ -5,13 +5,17 @@ from __future__ import annotations
 import tempfile
 import textwrap
 from pathlib import Path
+from typing import Protocol, cast
 
+from cyc.hir.nodes import HirModule
 from cyc.mir.eh import MirInvokeTerminator
+from cyc.mir.ir import MirInstr, MirModule
 from tools.compiler_gate_policy import (
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
     ROOT,
 )
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+from tools.json_contracts import object_items
 
 __all__: list[str] = [
     "primitive_conversion_gate_source",
@@ -22,6 +26,14 @@ __all__: list[str] = [
     "primitive_operator_o0_inline_body_summary",
     "primitive_operator_optimized_residual_summary",
 ]
+
+
+class _ModuleLowerer(Protocol):
+    """声明 primitive gate 需要的 module lowering 能力。"""
+
+    def lower_module(self, hir_module: HirModule) -> MirModule:
+        """将已完成语义分析的 HIR 模块降低为 MIR。"""
+        ...
 
 
 def primitive_operator_gate_source() -> str:
@@ -178,7 +190,7 @@ def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, 
             include_entry_declarations=True,
         )
         hir_module = run_post_inference_hir_passes(hir_module)
-        mir_module = MirLowerer().lower_module(hir_module)
+        mir_module = cast(_ModuleLowerer, cast(object, MirLowerer())).lower_module(hir_module)
 
     functions = {func.name: func for func in mir_module.functions}
     checked_functions: dict[str, dict[str, list[str]]] = {}
@@ -192,7 +204,8 @@ def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, 
         targets: set[str] = set()
         leaked: list[str] = []
         for block in func.blocks.values():
-            for instr in block.instructions:
+            for raw_instr in block.instructions:
+                instr = cast(MirInstr, raw_instr)
                 if (
                     instr.opcode == Opcode.CALL
                     and instr.lhs is not None
@@ -250,7 +263,9 @@ def primitive_operator_o0_inline_body_summary(
             str(path), search_paths=[tmpdir, str(root)], compiled={}, opt_level=0
         )
     body_checks = inline_primitive_o0_body_summary(ir)
-    used_symbols = sorted(body_checks["used_inline_primitive_symbols"])
+    used_symbols = sorted(
+        str(symbol) for symbol in object_items(body_checks.get("used_inline_primitive_symbols"))
+    )
     missing = sorted(set(expected_symbols) - set(used_symbols))
     errors: list[str] = []
     if missing:

@@ -1190,3 +1190,10 @@ Ruff/compileall 通过，相关测试 `38 passed / 129 deselected`；tools 全�
 combine、evidence、Fibonacci schema、TypeFlow report worker queue 与 MIR/HIR visitor 的静态契约；不改变 gate 判定、
 timeout、错误传播或审计语义。相关目标 BasedPyright `0 errors`，Ruff/compileall 与 gate 精准回归 `31 passed / 20
 subtests` 通过；全仓 coding-standard `888/0`。tools 全目录仍有 99 条 BasedPyright errors，未宣称 PRE-013 完成。
+
+2026-09-30 PRE-013 tools/LLJIT contract closure：LLJIT producer plan/status/inventory/surface、exception ABI audit、
+compiler primitive gate 与 exception/lifecycle schema 已统一 JSON object/array 和 module-lowering 的显式类型边界；
+未改变 gate 判定、审计输出、MIR/LLVM ABI 或运行时行为。验证为 coding-standard strict `889/0`、`basedpyright tools
+--level error` `0 errors`、tools compileall/Ruff 通过、feature ownership audit passed；精准回归 `42 passed / 25
+subtests` 与 feature ownership `2 passed`。仍保留大模块拆分、三大 composition-root 完整 collaborator 解耦、长函数
+及 PRE-013 全量编译器/ABI/LLJIT/native 验证待办。

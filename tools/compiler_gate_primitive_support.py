@@ -16,6 +16,7 @@ from tools.compiler_gate_primitives import (
 )
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 from tools.compiler_gate_sources import read_gate_source
+from tools.json_contracts import object_items
 
 __all__: list[str] = []
 
@@ -106,7 +107,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
                 )
             ],
         }
-        errors.extend(lookup_index["errors"])
+        errors.extend(str(error) for error in object_items(lookup_index.get("errors")))
     try:
         mir_grounding = primitive_operator_mir_grounding_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -118,7 +119,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
                 f"primitive MIR grounding check failed: {type(exc).__name__}: {exc}"
             ],
         }
-        errors.extend(mir_grounding["errors"])
+        errors.extend(str(error) for error in object_items(mir_grounding.get("errors")))
     try:
         o0_inline_body = primitive_operator_o0_inline_body_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -132,7 +133,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
                 f"primitive O0 inline body check failed: {type(exc).__name__}: {exc}"
             ],
         }
-        errors.extend(o0_inline_body["errors"])
+        errors.extend(str(error) for error in object_items(o0_inline_body.get("errors")))
     try:
         optimized_residual = primitive_operator_optimized_residual_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -144,7 +145,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
                 f"primitive optimized residual check failed: {type(exc).__name__}: {exc}"
             ],
         }
-        errors.extend(optimized_residual["errors"])
+        errors.extend(str(error) for error in object_items(optimized_residual.get("errors")))
     try:
         conversion_ir = primitive_conversion_ir_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -155,7 +156,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
                 f"primitive conversion IR check failed: {type(exc).__name__}: {exc}"
             ],
         }
-        errors.extend(conversion_ir["errors"])
+        errors.extend(str(error) for error in object_items(conversion_ir.get("errors")))
     try:
         fallback_guard = primitive_numeric_opcode_fallback_guard_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -169,7 +170,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
                 )
             ],
         }
-        errors.extend(fallback_guard["errors"])
+        errors.extend(str(error) for error in object_items(fallback_guard.get("errors")))
     return {
         "passed": (
             bool(inline_primitives)

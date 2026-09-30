@@ -16,6 +16,7 @@ from tools.cy_lljit_audit_models import (
     PRODUCER_IR_IMPORT_TIME_TARGETS,
     BackendMigrationHit,
 )
+from tools.json_contracts import object_items, object_map
 
 __all__: list[str] = []
 
@@ -84,10 +85,10 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, object]:
 
     leaked_modules = sorted(
         {
-            module
+            str(module)
             for target_report in targets
-            for module in target_report.get("loaded_forbidden_modules", ())
-        }
+            for module in object_items(target_report.get("loaded_forbidden_modules"))
+        },
     )
     failed_imports = [
         target_report["module"] for target_report in targets if not target_report.get("imported")
@@ -164,9 +165,9 @@ def format_migration_summary(hits: Iterable[BackendMigrationHit]) -> str:
         f"Total: {data['total']}",
         "By kind:",
     ]
-    for kind, count in data["by_kind"].items():
+    for kind, count in object_map(data.get("by_kind")).items():
         lines.append(f"  {kind}: {count}")
     lines.append("By scope:")
-    for scope, count in data["by_scope"].items():
+    for scope, count in object_map(data.get("by_scope")).items():
         lines.append(f"  {scope}: {count}")
     return "\n".join(lines)

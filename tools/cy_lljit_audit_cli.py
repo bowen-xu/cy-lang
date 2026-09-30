@@ -55,6 +55,7 @@ from tools.cy_lljit_surface_contract import (
     support_ir_file_reference_summary_dict,
     support_ir_hot_path_summary_dict,
 )
+from tools.json_contracts import object_items, object_map
 
 __all__: list[str] = []
 
@@ -408,10 +409,14 @@ def main(
         return 1
     if args.enforce_complete:
         assert migration_status is not None
-        if not bool(migration_status["completion"]["complete"]):
-            gaps = ", ".join(migration_status["completion"]["remaining_major_gaps"])
+        completion = object_map(migration_status["completion"])
+        if not bool(completion.get("complete")):
+            gaps = ", ".join(
+                str(gap) for gap in object_items(completion.get("remaining_major_gaps"))
+            )
             print(f"Cy LLJIT migration is incomplete: {gaps}")
-            for blocker in migration_status["completion"].get("blockers", ()):
+            for blocker_value in object_items(completion.get("blockers")):
+                blocker = object_map(blocker_value)
                 gap = blocker.get("gap", "unknown")
                 message = blocker.get("message", "")
                 hint = blocker.get("diagnostic_hint", "")

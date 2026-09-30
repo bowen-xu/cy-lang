@@ -97,14 +97,21 @@ def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
                 or node.name not in PRODUCER_IR_FACTORY_CLASS_NAMES
             ):
                 continue
-            methods.update(item.name for item in node.body if _is_factory_boundary_method(item))
+            methods.update(
+                item.name
+                for item in node.body
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and _is_factory_boundary_method(item)
+            )
     return tuple(sorted(methods))
 
 
 def _is_factory_boundary_method(node: ast.stmt) -> bool:
     """判断类成员是否为需要迁移映射的实例 factory 边界。"""
 
-    if not isinstance(node, ast.FunctionDef) or not node.name.startswith("_"):
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or not node.name.startswith(
+        "_"
+    ):
         return False
     decorator_names = {_qualified_name(decorator) for decorator in node.decorator_list}
     return not decorator_names.intersection({"classmethod", "staticmethod"})
