@@ -9,6 +9,7 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
 )
+from cyc.codegen.inline_builtins_host import InlineBuiltinCodegenHost
 from cyc.codegen.type_predicates import LLVMTypePredicateMixin
 from cyc.codegen.types import LLVMTypeCodegenMixin
 from cyc.grounding.grounded import (
@@ -47,7 +48,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
     """Emit internal always-inline LLVM bodies for selected grounded builtins."""
 
     def _define_inline_builtin(
-        self, grounded: GroundedFunction
+        self: InlineBuiltinCodegenHost, grounded: GroundedFunction
     ) -> ContainerIRFunctionLike:
         symbol = grounded.c_symbol or grounded.name
         existing = self._find_global(symbol)
@@ -149,7 +150,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return fn
 
     def _emit_inline_neg(
-        self,
+        self: InlineBuiltinCodegenHost,
         operand: _InlineIRValue,
         grounded: GroundedFunction,
     ) -> _InlineIRValue:
@@ -158,12 +159,12 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return self._sub(self._const(operand.type, 0), operand, name="result")
 
     def _emit_inline_invert(
-        self, operand: _InlineIRValue
+        self: InlineBuiltinCodegenHost, operand: _InlineIRValue
     ) -> _InlineIRValue:
         return self._xor(operand, self._const(operand.type, -1), name="result")
 
     def _emit_inline_add_sub_mul(
-        self,
+        self: InlineBuiltinCodegenHost,
         opcode: str,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
@@ -181,7 +182,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return self._emit_inline_integer_arithmetic(opcode, lhs, rhs, grounded)
 
     def _emit_inline_integer_arithmetic(
-        self,
+        self: InlineBuiltinCodegenHost,
         opcode: str,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
@@ -200,7 +201,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return result
 
     def _emit_inline_bitwise(
-        self,
+        self: InlineBuiltinCodegenHost,
         opcode: str,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
@@ -217,7 +218,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         raise NotImplementedError(f"Unsupported bitwise inline opcode: {opcode}")
 
     def _emit_inline_shift(
-        self,
+        self: InlineBuiltinCodegenHost,
         opcode: str,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
@@ -239,7 +240,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         raise NotImplementedError(f"Unsupported shift inline opcode: {opcode}")
 
     def _coerce_inline_arithmetic_operands(
-        self,
+        self: InlineBuiltinCodegenHost,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
         ret_type: object,
@@ -264,7 +265,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         )
 
     def _coerce_inline_division_operands(
-        self,
+        self: InlineBuiltinCodegenHost,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
         ret_type: object,
@@ -280,7 +281,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         )
 
     def _emit_inline_compare(
-        self,
+        self: InlineBuiltinCodegenHost,
         opcode: str,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
@@ -310,7 +311,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return self._icmp_signed(predicate, lhs, rhs, name="result")
 
     def _coerce_inline_value_to_type(
-        self,
+        self: InlineBuiltinCodegenHost,
         value: _InlineIRValue,
         target_type: object,
         source_type_name: str,
@@ -325,7 +326,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return value if converted is None else converted
 
     def _emit_inline_primitive_conversion(
-        self,
+        self: InlineBuiltinCodegenHost,
         value: object,
         target_type: object,
         *,
@@ -341,7 +342,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         )
 
     def _emit_inline_scalar_conversion(
-        self,
+        self: InlineBuiltinCodegenHost,
         value: _InlineIRValue,
         target_type: object,
         *,
@@ -351,13 +352,15 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         if value.type == target_type:
             return value
         if self._is_int_type(value.type) and self._is_int_type(target_type):
-            if value.type.width < target_type.width:
+            value_width = cast(_InlineIRIntegerType, value.type).width
+            target_width = cast(_InlineIRIntegerType, target_type).width
+            if value_width < target_width:
                 return (
                     self._zext(value, target_type)
                     if source_unsigned
                     else self._sext(value, target_type)
                 )
-            if value.type.width > target_type.width:
+            if value_width > target_width:
                 return self._trunc(value, target_type)
             return value
         if self._is_int_type(value.type) and self._is_float_type(target_type):
@@ -379,11 +382,13 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return None
 
     def _inline_type_is_unsigned(
-        self, type_name: str
+        self: InlineBuiltinCodegenHost, type_name: str
     ) -> bool:
         return type_name == "bool" or bool(re.match(r"^uint\d+$", type_name))
 
-    def _inline_type_width(self, type_name: str) -> int:
+    def _inline_type_width(
+        self: InlineBuiltinCodegenHost, type_name: str
+    ) -> int:
         if type_name == "bool":
             return 1
         match = re.match(r"^(?:u?int|float)(\d+)$", type_name)
@@ -392,7 +397,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return int(match.group(1))
 
     def _emit_float_to_int_saturating_conversion(
-        self,
+        self: InlineBuiltinCodegenHost,
         value: _InlineIRValue,
         target_type: object,
         *,
@@ -411,12 +416,12 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         )
 
     def _llvm_intrinsic_int_suffix(
-        self, typ: _InlineIRIntegerType
+        self: InlineBuiltinCodegenHost, typ: _InlineIRIntegerType
     ) -> str:
         return f"i{typ.width}"
 
     def _llvm_intrinsic_float_suffix(
-        self, typ: object
+        self: InlineBuiltinCodegenHost, typ: object
     ) -> str:
         if self._is_float32_type(typ):
             return "f32"
@@ -427,12 +432,12 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         )
 
     def _inline_type_is_float_name(
-        self, type_name: str
+        self: InlineBuiltinCodegenHost, type_name: str
     ) -> bool:
         return type_name.startswith("float")
 
     def _inline_common_numeric_type_name(
-        self, lhs_type: str, rhs_type: str
+        self: InlineBuiltinCodegenHost, lhs_type: str, rhs_type: str
     ) -> str:
         if self._inline_type_is_float_name(lhs_type) or self._inline_type_is_float_name(
             rhs_type
@@ -456,14 +461,14 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         return f"int{width}"
 
     def _inline_common_numeric_type(
-        self, lhs_type: str, rhs_type: str
+        self: InlineBuiltinCodegenHost, lhs_type: str, rhs_type: str
     ) -> object:
         return self._llvm_type_name(
             self._inline_common_numeric_type_name(lhs_type, rhs_type)
         )
 
     def _emit_float_trunc(
-        self,
+        self: InlineBuiltinCodegenHost,
         value: _InlineIRValue,
         name: str,
     ) -> _InlineIRValue:
