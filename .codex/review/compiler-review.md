@@ -1670,3 +1670,8 @@ TypeFlow bootstrap 与 profiler 依赖，保持 `load_semantic_hir()` 公共签�
 flag、lvalue materialization 与 callable-storage metadata 的 `FunctionLoweringHost` 静态能力声明；为 `MirLowerer` class field/method session view
 恢复兼容 setter。BasedPyright/Ruff/compileall 目标门禁通过，sequence iterator + callable-storage 精准回归 `264 passed / 3 subtests`；行为、zero-cost
 EH 与 callable-storage ABI 保持不变。该批次不代表三大 composition-root 完整 owner migration 或 PRE-013 全量门禁完成。
+
+2026-10-01 PRE-002 MIR variable-lowering host contract closure：为 `variables.py` 补齐变量重定义、constructor、function alias、dict-view、tuple
+ metadata、cleanup owner 与 callable-storage 协作的 `FunctionLoweringHost` contract；仅增加 HIR 类型/constructor call 的静态收窄。目标
+ BasedPyright/Ruff/compileall 通过，container + class-assign integration `153 passed`；MirLowerer 完整 session/collaborator migration 与 PRE-013
+ 全量门禁仍未完成。

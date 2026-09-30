@@ -3224,3 +3224,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   compileall 通过，sequence iterator + callable-storage 精准回归 `264 passed / 3 subtests`。
 - 该批次只关闭一个 MIR host-contract 与兼容性缺口；其余 TypeFlow/tools 类型库存、三大 composition-root 完整 owner migration 和 PRE-013
   全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR variable-lowering host contract closure
+
+- 为 `cyc/mir/variables.py` 补齐显式 `FunctionLoweringHost` contract，覆盖变量重定义、构造器 lowering、function alias、dict-view 初始化、tuple
+  callable metadata、cleanup owner 重置与 callable-storage 迁移；对 resolved HIR 类型和 constructor call 仅增加静态收窄，不改变运行时分派。
+- 目标模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall 通过；container + class-assign integration `153 passed`；此前
+  callable-storage/sequence 精准回归保持 `264 passed / 3 subtests`。
+- 该批次仍属于 MIR fragment host-contract 收口，不宣称 MirLowerer 完整 session/collaborator migration；TypeFlow/tools 剩余类型库存与 PRE-013
+  全量门禁仍未完成。

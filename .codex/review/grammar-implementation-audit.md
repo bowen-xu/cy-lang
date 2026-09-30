@@ -1864,3 +1864,7 @@ TypeInferrer module session、MIR zero-cost catch body、MirLowerer declaration 
 ownership 与 callable-storage 能力，`MirLowerer` class field/method session view 保留兼容 setter；目标 BasedPyright/Ruff/compileall 通过，sequence
 iterator + callable-storage `264 passed / 3 subtests`。未修改生成代码或 `lljit/`；TypeFlow/tools 类型库存、三大 composition-root 完整迁移及 PRE-013
 全量 compiler/ABI/LLJIT/native 验证仍未完成。
+
+2026-10-01 PRE-002 MIR variable-lowering host contract closure：`variables.py` 现显式消费变量重定义、constructor、function alias、dict-view、tuple
+ callable metadata、cleanup owner 与 callable-storage 协作能力；目标 BasedPyright/Ruff/compileall 通过，container + class-assign `153 passed`。
+ 未修改生成代码或 `lljit/`；MirLowerer 完整 owner migration、TypeFlow/tools 剩余类型库存和 PRE-013 全量验证仍待处理。
