@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import (
     compiler_gate_probe_errors,
 )
@@ -23,12 +27,70 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _ExternalLifecycleWorkspaceState(Protocol):
+    """声明 external lifecycle workspace-06 阶段的 state 能力。"""
+
+    tmp_path: Path
+    checks: dict[str, bool]
+    errors: list[str]
+    compile_externalized: Callable[[Path, str, str], tuple[str, str]]
+    compile_dependency_module_global_lifecycle: Callable[
+        [Path], tuple[str, str, str]
+    ]
+    compile_dependency_module_global_rollback: Callable[[Path], tuple[str, str]]
+    compile_dependency_module_global_container_lifecycle: Callable[
+        [Path], tuple[str, str, str]
+    ]
+    compile_dependency_module_global_container_rollback: Callable[
+        [Path], tuple[str, str]
+    ]
+    fill_parameter_ir_checks: Callable[
+        [str, str, str, dict[str, bool]], None
+    ]
+    fill_variant_list_parameter_ir_checks: Callable[
+        [str, str, str, dict[str, bool]], None
+    ]
+    normal_variant_list_parameter_source: str
+    unwind_variant_list_parameter_source: str
+    normal_parameter_source: str
+    unwind_parameter_source: str
+    normal_variant_list_parameter_ir_checks: dict[str, bool]
+    unwind_variant_list_parameter_ir_checks: dict[str, bool]
+    normal_parameter_ir_checks: dict[str, bool]
+    unwind_parameter_ir_checks: dict[str, bool]
+    dependency_module_global_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_container_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_container_rollback_ir_checks: dict[str, bool]
+    normal_variant_list_param_ir: str
+    normal_variant_list_consume_ir: str
+    normal_variant_list_main_ir: str
+    unwind_variant_list_param_ir: str
+    unwind_variant_list_consume_ir: str
+    unwind_variant_list_main_ir: str
+    normal_param_ir: str
+    normal_consume_ir: str
+    normal_param_main_ir: str
+    unwind_param_ir: str
+    unwind_consume_ir: str
+    unwind_param_main_ir: str
+    dep_lifecycle_ir: str
+    dep_init_ir: str
+    dep_fini_ir: str
+    rollback_ir: str
+    rollback_init_ir: str
+    container_ir: str
+    container_init_ir: str
+    container_fini_ir: str
+    container_rollback_ir: str
+    container_rollback_init_ir: str
+
+
+def run(state: _ExternalLifecycleWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:

@@ -1490,6 +1490,10 @@ fixture 准备调用的返回值被有意忽略；调用顺序、异常传播、
 source、探针回调、返回码、checks 和 errors 能力；18 组 executable probe 的顺序、stderr 边界、异常传播、检查条件与 ABI 语义不变。
 目标模块 BasedPyright 从 167 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
 
+2026-10-01 PRE-002 external lifecycle workspace-06 state contract：为 workspace-06 收窄 externalized/module-global/container 编译回调、
+parameter IR 检查回调、检查字典、source/IR 字段和错误状态；variant/list/container cleanup、zero-cost EH 检查顺序与 ABI 边界不变。
+目标模块 BasedPyright 从 227 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
 2026-10-01 PRE-002 external lifecycle workspace-08 state contract：为 workspace-08 声明专用 state Protocol，收窄 4 个 module-global
 compile callback、4 组 IR 检查字典与 IR 文本字段；tuple/set/dict/list lifecycle/rollback 探针顺序、zero-cost EH 检查和 ABI 边界不变。
 目标模块 BasedPyright 从 124 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
