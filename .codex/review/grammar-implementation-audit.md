@@ -1827,3 +1827,9 @@ BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate 
 2026-10-01 external lifecycle workspace-04 state contract：workspace-04 已通过专用 Protocol 收窄编译回调、IR 检查回调、checks、
 source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
 `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
+
+2026-10-01 current gate snapshot：ownership audit `0 findings`，compiler dependency `560 modules / 2108 edges / 0 SCC`，手写范围
+ compileall 通过；排除 generated primitive/Unicode/ANTLR 后 Ruff 通过。coding-standard strict `924 modules / 0 findings`，但全仓
+ BasedPyright 仍有 `4603 errors / 28114 warnings`，`tests/unit` 仅完成 `4556` 项收集，长测中止且无全量通过证据。TypeInferrer/session
+ 已有局部 `0/0` 目标门禁，但 MirLowerer/LLVMCodeGen 完整 owner migration、剩余长函数和 PRE-013 全量验证仍列为未完成；生成代码与
+ `lljit/` 仍未修改。

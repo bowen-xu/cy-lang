@@ -1634,3 +1634,8 @@ PRE-010/PRE-011、composition-root owner migration 与 PRE-013 全量门禁仍�
 检查和 monomorphized append 行为保持不变；同时将 semantic/Cref host 的共享属性契约显式化，并用受控 replacement 取代 mixin 直接写入。目标 BasedPyright `0 errors / 0 warnings`；HIR structure `17 passed / 41 subtests`，scope-overloader
 `126 passed`，3 个 const-eval 失败在既有 baseline 复现，compileall/Ruff 与 coding-standard strict `924/0` 通过。完整 TypeInferrer/MirLowerer/LLVMCodeGen
 session/collaborator 迁移仍未完成。
+
+2026-10-01 current gate snapshot：手写编译器范围 compileall 通过；排除 generated primitive/Unicode/ANTLR 后 Ruff 通过；feature ownership
+ audit `0 findings`，compiler dependency `560 modules / 2108 edges / 0 SCC`。coding-standard strict 为 `924/0`，TypeInferrer/session
+ 目标文件 BasedPyright 为 `0/0`。全仓 BasedPyright 仍为 `4603 errors / 28114 warnings`；`tests/unit` 收集 `4556` 项，本轮长测因无输出
+ 中止，未作为全量通过证据。PRE-013 全量 compiler/ABI/LLJIT/native 门禁与三大 composition-root 完整迁移继续保持未完成状态。

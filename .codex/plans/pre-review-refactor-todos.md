@@ -3143,6 +3143,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
 - 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
 
+### 2026-10-01 current gate snapshot
+
+- 手写范围 compileall 通过；Ruff 在排除 generated primitive/Unicode/ANTLR 后为 0 findings；feature ownership `0 findings`；compiler dependency `560 modules / 2108 edges / 0 SCC`。
+- coding-standard strict 当前为 `924 modules / 0 findings`；TypeInferrer/session 目标文件 BasedPyright 为 `0 errors / 0 warnings`。
+- 全仓 BasedPyright 仍为 `4603 errors / 28114 warnings`（包含开放式 mixin 级联诊断）；`tests/unit` 收集 `4556` 项，本轮无输出长测中止，未作为全量通过证据。
+- 因此 PRE-013 仍未完成；不得把局部门禁绿灯误报为全量完成。
+
 ### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
 
 - 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。
