@@ -1254,3 +1254,10 @@ loop target binding、控制流 block、body/step 编排。dict view ownership f
 metadata、cleanup 与 MIR opcode 顺序保持不变。新模块 BasedPyright `0/0`、Ruff/compileall、coding-standard `900/0`、
 feature ownership passed，dict-view/container 精准回归 `49 passed / 78 deselected`。其余大模块、完整 composition-root
 解耦与 PRE-013 最终门禁仍待处理。
+
+2026-10-01 PRE-009 MIR array allocation closure：`lifetimes.py` 的 array allocation、placement-array、array metadata
+和 element-address 阶段已迁入 `lifetime_array_allocations.py`；原模块保留 zero-cost constructor cleanup landing、object
+construction、`del` 和异常 payload cleanup。array storage ownership、constructor argument materialization、callable-storage
+ABI、placement alias 与 MIR opcode/异常边界保持不变。新模块 BasedPyright `0/0`、Ruff/compileall、coding-standard `901/0`、
+feature ownership passed，array/new/placement 精准回归 `21 passed / 22 deselected`。其余 EH cleanup、大模块、完整
+composition-root 与 PRE-013 最终门禁仍待处理。

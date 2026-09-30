@@ -2575,3 +2575,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   0 findings`、feature ownership audit passed；dict-view/container 精准回归 `49 passed / 78 deselected`。
 - 原 `dict_views.py` 由 679 行降至 497 行；其余大模块、composition-root 完整 session/collaborator、PRE-010 长函数和
   PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 MIR array allocation closure
+
+- 将 `cyc/mir/lifetimes.py` 的 array allocation、placement-array、array metadata 和 element-address 阶段迁入
+  `cyc/mir/lifetime_array_allocations.py`，保留 zero-cost constructor cleanup landing、object construction、`del`
+  和 cleanup payload 路径在原模块。保持 array storage ownership、constructor argument materialization、callable-storage
+  ABI、placement alias 与 MIR opcode/异常边界不变。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall、Python coding-standard strict `901 modules /
+  0 findings`、feature ownership audit passed；array/new/placement 精准回归 `21 passed / 22 deselected`。
+- 原 `lifetimes.py` 由 652 行降至 442 行；zero-cost cleanup landing 与其余大模块、composition-root 完整
+  session/collaborator、PRE-010 长函数和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。

@@ -1474,3 +1474,9 @@ callable-clean target 判断已拆至 `dict_view_values.py`，主 `dict_views.py
 flag、callable-storage metadata、cleanup 与 MIR block 语义保持不变。原模块 679→497 行，新模块 BasedPyright `0/0`、
 Ruff/compileall、coding-standard `900/0`，dict-view/container 精准回归 `49 passed`，feature ownership passed。剩余
 大模块及最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+2026-10-01 MIR array allocation closure：array allocation、placement-array、metadata 和 element-address 阶段已从
+`lifetimes.py` 拆至 `lifetime_array_allocations.py`，zero-cost constructor cleanup 与 object/`del` 路径保持原边界；
+ownership、callable-storage ABI、placement alias 和异常 cleanup 语义不变。原模块 652→442 行，新模块 BasedPyright `0/0`、
+Ruff/compileall、coding-standard `901/0`，array/new/placement 精准回归 `21 passed`，feature ownership passed。剩余
+EH cleanup、大模块及最终 ABI/LLJIT/native 门禁继续列为未完成。

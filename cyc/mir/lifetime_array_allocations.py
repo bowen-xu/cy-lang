@@ -1,0 +1,325 @@
+"""MIR lowering for array allocation and placement construction."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirExpression,
+    HirFunction,
+    HirListLiteral,
+    HirLiteral,
+    HirNewExpr,
+    HirPrimitiveType,
+    HirRefType,
+    HirType,
+    PrimitiveKind,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
+
+else:
+
+    class LoweringHost(Protocol):
+        """运行时不实例化的静态宿主占位。"""
+
+__all__: list[str] = ["LifetimeArrayAllocationMixin", "NewArrayMetadata"]
+
+
+class NewArrayMetadata(TypedDict):
+    """描述 array allocation 与元素构造共享的 MIR metadata。"""
+
+    array_type: HirArrayType
+    callable_storage_abi: CallableStorageAbi | None
+    values: list[MirVar]
+    elem_class_name: str | None
+    elem_ctor: HirFunction | None
+    elem_ctor_args: list[MirVar]
+
+
+class LifetimeArrayAllocationHost(LoweringHost, Protocol):
+    """声明 array allocation lowering 所需的宿主能力。"""
+
+    _current_block: MirBasicBlock
+
+    def _type_can_use_clean_callable_storage_context(self, typ: HirType) -> bool: ...
+
+    def _lower_expr_with_callable_abi_context(
+        self,
+        expr: HirExpression,
+        *,
+        expected_type: HirType,
+        allow_clean_callable: bool,
+    ) -> tuple[MirVar, HirType | None]: ...
+
+    def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+
+    def _callable_storage_abi_for_clean_signature(
+        self, typ: HirType
+    ) -> CallableStorageAbi | None: ...
+
+    def _mark_ref_inner_clean_callable_storage_abi(
+        self, var: MirVar, typ: HirType | None
+    ) -> None: ...
+
+    def _apply_array_element_callable_storage_metadata(
+        self,
+        elem_addr: MirVar,
+        elem_type: HirType,
+        array_var: MirVar,
+        array_callable_storage_abi: CallableStorageAbi | None,
+    ) -> None: ...
+
+    def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar: ...
+
+    def _new_array_meta(
+        self,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+        *,
+        owns_storage: bool,
+    ) -> NewArrayMetadata: ...
+
+    def _array_default_ctors_use_zero_cost(self, meta: NewArrayMetadata) -> bool: ...
+
+    def _uses_zero_cost_exceptions(self) -> bool: ...
+
+    def _complete_call_args(
+        self,
+        function: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression],
+        *,
+        skip_self: bool,
+    ) -> list[HirExpression]: ...
+
+    def _emit_zero_cost_array_default_ctors(
+        self, array_var: MirVar, meta: NewArrayMetadata, *, owns_storage: bool
+    ) -> None: ...
+
+
+class LifetimeArrayAllocationMixin:
+    """Lower array allocation and placement construction."""
+
+    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_new_array_expr(
+        self: LifetimeArrayAllocationHost,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+    ) -> ExpressionLoweringResult:
+        meta = self._new_array_meta(expr, target_type, owns_storage=True)
+        var = self._current_func.new_var("newarray")
+        var.type = expr.resolved_type
+        var.callable_storage_abi = meta.get("callable_storage_abi")
+        self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)
+        if self._array_default_ctors_use_zero_cost(meta):
+            allocation_meta = dict(meta)
+            allocation_meta["elem_ctor"] = None
+            allocation_meta["elem_ctor_args"] = []
+            allocation_meta["skip_elem_ctor"] = True
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.NEW_ARRAY,
+                    dest=var,
+                    rhs=MirOperand(kind="const", value=allocation_meta),
+                )
+            )
+            self._emit_zero_cost_array_default_ctors(var, meta, owns_storage=True)
+            return var, expr.resolved_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.NEW_ARRAY,
+                dest=var,
+                rhs=MirOperand(kind="const", value=meta),
+            )
+        )
+        return var, expr.resolved_type
+
+    def _lower_placement_new_array_expr(
+        self: LifetimeArrayAllocationHost,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+    ) -> ExpressionLoweringResult:
+        placement = expr.placement
+        if placement is None:
+            raise TypeError("placement array construction requires a target")
+        placement_type = self._canonical_type(placement.resolved_type)
+        if isinstance(placement_type, HirRefType):
+            place_var, _ = self._lower_expr(placement)
+        else:
+            place_var = self._lower_lvalue_addr(placement)
+        meta = self._new_array_meta(expr, target_type, owns_storage=False)
+        if self._array_default_ctors_use_zero_cost(meta):
+            allocation_meta = dict(meta)
+            allocation_meta["elem_ctor"] = None
+            allocation_meta["elem_ctor_args"] = []
+            allocation_meta["skip_elem_ctor"] = True
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.PLACEMENT_ARRAY,
+                    lhs=MirOperand(kind="var", value=place_var),
+                    rhs=MirOperand(kind="const", value=allocation_meta),
+                )
+            )
+            self._emit_zero_cost_array_default_ctors(
+                place_var, meta, owns_storage=False
+            )
+            if isinstance(placement_type, HirRefType):
+                place_var.callable_storage_abi = meta.get("callable_storage_abi")
+                self._mark_ref_inner_clean_callable_storage_abi(
+                    place_var, expr.resolved_type
+                )
+                return place_var, expr.resolved_type
+            result = self._current_func.new_var("placement_array")
+            result.type = expr.resolved_type
+            result.callable_storage_abi = meta.get("callable_storage_abi")
+            self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.PTR_ADD,
+                    dest=result,
+                    lhs=MirOperand(kind="var", value=place_var),
+                    rhs=MirOperand(
+                        kind="const",
+                        value=0,
+                        type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                    ),
+                )
+            )
+            return result, expr.resolved_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.PLACEMENT_ARRAY,
+                lhs=MirOperand(kind="var", value=place_var),
+                rhs=MirOperand(kind="const", value=meta),
+            )
+        )
+        if isinstance(placement_type, HirRefType):
+            place_var.callable_storage_abi = meta.get("callable_storage_abi")
+            self._mark_ref_inner_clean_callable_storage_abi(
+                place_var, expr.resolved_type
+            )
+            return place_var, expr.resolved_type
+        result = self._current_func.new_var("placement_array")
+        result.type = expr.resolved_type
+        result.callable_storage_abi = meta.get("callable_storage_abi")
+        self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.PTR_ADD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=place_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value=0,
+                    type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                ),
+            )
+        )
+        return result, expr.resolved_type
+
+    def _new_array_meta(
+        self: LifetimeArrayAllocationHost,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+        *,
+        owns_storage: bool,
+    ) -> NewArrayMetadata:
+        values: list[MirVar] = []
+        if expr.args:
+            initializer = expr.args[0]
+            if not isinstance(initializer, HirListLiteral):
+                raise TypeError("array initializer must be a list literal")
+            allow_clean_elem = self._type_can_use_clean_callable_storage_context(
+                target_type.inner
+            )
+            for element in initializer.elements:
+                element_var, _ = self._lower_expr_with_callable_abi_context(
+                    element,
+                    expected_type=target_type.inner,
+                    allow_clean_callable=allow_clean_elem,
+                )
+                values.append(element_var)
+        elem_class_name = self._class_name_from_type(target_type.inner)
+        resolved_constructor = expr.resolved_element_constructor
+        if resolved_constructor is not None and not isinstance(
+            resolved_constructor,
+            HirFunction,
+        ):
+            raise TypeError("array element constructor must resolve to a function")
+        ctor = resolved_constructor
+        ctor_args: list[MirVar] = []
+        if ctor is not None and not expr.args:
+            for arg in self._complete_call_args(ctor, [], {}, skip_self=True):
+                arg_var, _ = self._lower_expr(arg)
+                ctor_args.append(arg_var)
+        return {
+            "array_type": target_type,
+            "callable_storage_abi": self._callable_storage_abi_for_clean_signature(
+                target_type
+            ),
+            "values": values,
+            "elem_class_name": elem_class_name,
+            "elem_ctor": ctor,
+            "elem_ctor_args": ctor_args,
+        }
+
+    def _array_default_ctors_use_zero_cost(
+        self: LifetimeArrayAllocationHost, meta: NewArrayMetadata
+    ) -> bool:
+        ctor = meta.get("elem_ctor")
+        return (
+            ctor is not None
+            and not meta.get("values")
+            and self._uses_zero_cost_exceptions()
+        )
+
+    def _array_static_size_value(
+        self: LifetimeArrayAllocationHost, array_type: HirArrayType
+    ) -> int:
+        size = array_type.size
+        if isinstance(size, HirLiteral):
+            size = size.value
+        if size == "..." or size is None:
+            raise TypeError(
+                f"Cannot lower array lifetime without concrete size: {array_type}"
+            )
+        if isinstance(size, int):
+            return size
+        if isinstance(size, str):
+            return int(size)
+        raise TypeError(f"array size must be an integer literal: {size!r}")
+
+    def _emit_array_element_addr(
+        self: LifetimeArrayAllocationHost,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        index: int,
+        array_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> MirVar:
+        array_callable_storage_abi = (
+            array_callable_storage_abi or array_var.callable_storage_abi
+        )
+        elem_addr = self._current_func.new_var("array_ctor_elem")
+        elem_addr.type = array_type.inner
+        self._apply_array_element_callable_storage_metadata(
+            elem_addr,
+            array_type.inner,
+            array_var,
+            array_callable_storage_abi,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=elem_addr,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="const", value=index),
+            )
+        )
+        return elem_addr
