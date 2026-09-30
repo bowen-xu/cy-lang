@@ -22,6 +22,142 @@ __all__: list[str] = ["ExceptionStatementUnwindAnalysisMixin"]
 class ExceptionStatementUnwindAnalysisMixin:
     """汇总单条语句及其控制流分支可能传播的异常集合。"""
 
+    def _raise_stmt_unwind_exception_names(
+        self: ExceptionUnwindHost,
+        stmt: HirRaise,
+        *,
+        current_func: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        context: TryCallableContext,
+        bare_raise_exception_names: set[str] | None,
+        record_view_reraise_names: set[str],
+        record_view_container_names: set[str],
+    ) -> set[str] | None:
+        """分析 raise 语句的 bare、用户异常和精确异常三条路径。"""
+        if stmt.expr is None:
+            return (
+                None
+                if bare_raise_exception_names is None
+                else set(bare_raise_exception_names)
+            )
+        if (
+            bare_raise_exception_names is not None
+            and self._stmt_is_exception_record_view_reraise(
+                stmt,
+                record_view_reraise_names,
+                record_view_container_names,
+            )
+        ):
+            return set(bare_raise_exception_names)
+        if self._is_user_exception_object_raise(stmt):
+            class_name = stmt.raise_metadata.object_class_name
+            expr_names = self._raise_expr_unwind_exception_names(
+                stmt,
+                visiting,
+                current_func=current_func,
+                **context.as_mutable_support_kwargs(),
+            )
+            if class_name is None or expr_names is None:
+                return None
+            return {class_name} | expr_names
+        if not self._raise_supports_zero_cost_fast_path(
+            stmt,
+            visiting=visiting,
+            current_func=current_func,
+            **context.as_mutable_support_kwargs(),
+        ):
+            return None
+        exact_name = self._zero_cost_raise_exact_exception_name(stmt)
+        if exact_name is None:
+            return None
+        expr_names = self._raise_expr_unwind_exception_names(
+            stmt,
+            visiting,
+            current_func=current_func,
+            **context.as_mutable_support_kwargs(),
+        )
+        if expr_names is None:
+            return None
+        return {exact_name} | expr_names
+
+    def _nested_stmt_unwind_exception_names(
+        self: ExceptionUnwindHost,
+        stmt: HirStatement,
+        *,
+        current_func: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        context: TryCallableContext,
+        bare_raise_exception_names: set[str] | None,
+    ) -> set[str] | None:
+        """递归扫描 if/match/loop 子体，并在条件分支后合并共同 clean proof。"""
+        names: set[str] = set()
+        if isinstance(stmt, HirIf):
+            branch_bodies = [stmt.then_body]
+            branch_bodies.extend(elif_body for _, elif_body in stmt.elif_clauses)
+            if stmt.else_body:
+                branch_bodies.append(stmt.else_body)
+            branch_contexts: list[TryCallableContext] = []
+            for branch_body in branch_bodies:
+                branch_context = context.copy()
+                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
+                    branch_body,
+                    current_func,
+                    visiting,
+                    **branch_context.as_mutable_support_kwargs(),
+                    bare_raise_exception_names=bare_raise_exception_names,
+                )
+                if branch_names is None:
+                    return None
+                names.update(branch_names)
+                branch_contexts.append(branch_context)
+            if not stmt.else_body:
+                branch_contexts.append(context.copy())
+            context.retain_common_proofs(branch_contexts)
+            return names
+        if isinstance(stmt, HirMatch):
+            for case in stmt.cases:
+                case_context = context.copy()
+                self._update_zero_cost_support_context_from_match_case(
+                    case,
+                    case_context.as_zero_cost_support_context(),
+                )
+                case_names = self._body_unwind_exception_names_in_zero_cost_context(
+                    case.body,
+                    current_func,
+                    visiting,
+                    **case_context.as_mutable_support_kwargs(),
+                    bare_raise_exception_names=bare_raise_exception_names,
+                )
+                if case_names is None:
+                    return None
+                names.update(case_names)
+            return names
+        if isinstance(stmt, HirWhile):
+            body_context = context.copy()
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(
+                stmt.body,
+                current_func,
+                visiting,
+                **body_context.as_mutable_support_kwargs(),
+                bare_raise_exception_names=bare_raise_exception_names,
+            )
+            return None if body_names is None else set(body_names)
+        if isinstance(stmt, HirFor):
+            body_context = context.copy()
+            self._update_zero_cost_support_context_from_for_targets(
+                stmt,
+                body_context.as_zero_cost_support_context(),
+            )
+            body_names = self._body_unwind_exception_names_in_zero_cost_context(
+                stmt.body,
+                current_func,
+                visiting,
+                **body_context.as_mutable_support_kwargs(),
+                bare_raise_exception_names=bare_raise_exception_names,
+            )
+            return None if body_names is None else set(body_names)
+        return names
+
     def _stmt_unwind_exception_names_in_zero_cost_context(
         self: ExceptionUnwindHost,
         stmt: HirStatement,
@@ -107,79 +243,15 @@ class ExceptionStatementUnwindAnalysisMixin:
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         if isinstance(stmt, HirRaise):
-            if stmt.expr is None:
-                return (
-                    None
-                    if bare_raise_exception_names is None
-                    else set(bare_raise_exception_names)
-                )
-            if (
-                bare_raise_exception_names is not None
-                and self._stmt_is_exception_record_view_reraise(
-                    stmt,
-                    record_view_reraise_names,
-                    record_view_container_names,
-                )
-            ):
-                return set(bare_raise_exception_names)
-            if self._is_user_exception_object_raise(stmt):
-                class_name = stmt.raise_metadata.object_class_name
-                expr_names = self._raise_expr_unwind_exception_names(
-                    stmt,
-                    visiting,
-                    current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                )
-                if class_name is None or expr_names is None:
-                    return None
-                return {class_name} | expr_names
-            if not self._raise_supports_zero_cost_fast_path(
+            return self._raise_stmt_unwind_exception_names(
                 stmt,
+                current_func=current_func,
                 visiting=visiting,
-                current_func=current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
-            ):
-                return None
-            exact_name = self._zero_cost_raise_exact_exception_name(stmt)
-            if exact_name is None:
-                return None
-            expr_names = self._raise_expr_unwind_exception_names(
-                stmt,
-                visiting,
-                current_func=current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                context=context,
+                bare_raise_exception_names=bare_raise_exception_names,
+                record_view_reraise_names=record_view_reraise_names,
+                record_view_container_names=record_view_container_names,
             )
-            if expr_names is None:
-                return None
-            return {exact_name} | expr_names
         if isinstance(stmt, HirTry):
             if self._try_finally_supports_zero_cost_normal_only(
                 stmt, current_func=current_func, visiting=visiting
@@ -241,74 +313,14 @@ class ExceptionStatementUnwindAnalysisMixin:
         if expr_names is None:
             return None
         names = set(expr_names)
-        if isinstance(stmt, HirIf):
-            # 第一步：所有条件分支从相同入口证明开始，分别累计可能抛出的异常。
-            branch_bodies = [stmt.then_body]
-            branch_bodies.extend(elif_body for _, elif_body in stmt.elif_clauses)
-            if stmt.else_body:
-                branch_bodies.append(stmt.else_body)
-            branch_contexts: list[TryCallableContext] = []
-            for branch_body in branch_bodies:
-                branch_context = context.copy()
-                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
-                    branch_body,
-                    current_func,
-                    visiting,
-                    **branch_context.as_mutable_support_kwargs(),
-                    bare_raise_exception_names=bare_raise_exception_names,
-                )
-                if branch_names is None:
-                    return None
-                names.update(branch_names)
-                branch_contexts.append(branch_context)
-
-            # 第二步：无 else 时保留条件均不命中的入口路径，再求共同证明。
-            if not stmt.else_body:
-                branch_contexts.append(context.copy())
-            context.retain_common_proofs(branch_contexts)
-        elif isinstance(stmt, HirMatch):
-            for case in stmt.cases:
-                case_context = context.copy()
-                self._update_zero_cost_support_context_from_match_case(
-                    case,
-                    case_context.as_zero_cost_support_context(),
-                )
-                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
-                    case.body,
-                    current_func,
-                    visiting,
-                    **case_context.as_mutable_support_kwargs(),
-                    bare_raise_exception_names=bare_raise_exception_names,
-                )
-                if branch_names is None:
-                    return None
-                names.update(branch_names)
-        elif isinstance(stmt, HirWhile):
-            body_context = context.copy()
-            body_names = self._body_unwind_exception_names_in_zero_cost_context(
-                stmt.body,
-                current_func,
-                visiting,
-                **body_context.as_mutable_support_kwargs(),
-                bare_raise_exception_names=bare_raise_exception_names,
-            )
-            if body_names is None:
-                return None
-            names.update(body_names)
-        elif isinstance(stmt, HirFor):
-            body_context = context.copy()
-            self._update_zero_cost_support_context_from_for_targets(
-                stmt,
-                body_context.as_zero_cost_support_context(),
-            )
-            body_names = self._body_unwind_exception_names_in_zero_cost_context(
-                stmt.body,
-                current_func,
-                visiting,
-                **body_context.as_mutable_support_kwargs(),
-                bare_raise_exception_names=bare_raise_exception_names,
-            )
-            if body_names is None:
-                return None
-            names.update(body_names)
+        nested_names = self._nested_stmt_unwind_exception_names(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+            context=context,
+            bare_raise_exception_names=bare_raise_exception_names,
+        )
+        if nested_names is None:
+            return None
+        names.update(nested_names)
         return names

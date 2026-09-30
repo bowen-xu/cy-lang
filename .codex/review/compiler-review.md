@@ -1570,6 +1570,11 @@ generic cleanup/call-effect 判定抽为窄协作方法；catch 主编排继续�
 clean callable iterator 证明和 fail-closed 截断语义不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed /
 35 subtests` 与 coding-standard strict `922/0` 通过。其余 PRE-010/PRE-011、composition-root owner migration 和 PRE-013 全量门禁仍待处理。
 
+2026-10-01 PRE-010 MIR statement-unwind analysis closure：将 `exception_statement_unwind_analysis.py` 的 raise 分析与 if/match/while/for
+递归分支扫描抽为独立协作方法，主方法由 290 行降至 166 行；bare raise、record-view re-raise、用户异常对象、精确异常名及共同 clean
+proof 合并顺序保持不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；剩余
+PRE-010/PRE-011、composition-root owner migration 和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 HIR loop inference closure：将 for-loop iterable normalization、collection/iterator family target inference 与
 protocol fallback 抽为独立协作方法，主入口保留 assigned/deleted/destructor state 生命周期和 body inference；range/enumerate、target arity、
 dict-view 与 protocol dispatch 顺序保持不变。目标模块 compileall/Ruff 通过，tuple/enumerate integration `59 passed`，coding-standard
