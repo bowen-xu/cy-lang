@@ -1547,3 +1547,8 @@ session/collaborator 和 PRE-013 全量门禁仍未完成。
 duck/union 单态化顺序抽为专用协作方法，主入口保留方法解析、receiver/interface 约束、参数完成和 destructor boundary；`skip_self`、owner
 class、resolved function/type 与 ABI 行为保持不变。目标模块/host stub BasedPyright、Ruff、compileall 通过；call-expression structure
 `10 passed / 42 subtests`。完整 TypeInferrer session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
+2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：将 finally body 扫描中的循环 target clean-context 更新、return-call
+zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
+context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余
+PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量门禁仍未完成。

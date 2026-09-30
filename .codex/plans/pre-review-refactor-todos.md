@@ -2967,6 +2967,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 BasedPyright 从 40 条告警降至 `0 errors / 0 warnings`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过。未改变 gate fixture、zero-cost EH IR 检查或 ABI 探针语义。
 - 其余 workspace/verify state contract、composition-root 和 PRE-013 长门禁仍未完成。
 
+### 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure
+
+- 将 `cyc/mir/exception_finally_body_analysis.py::_finally_body_supports_zero_cost_cleanup` 中循环 target clean-context 更新和 return-call zero-cost 判定抽为两个窄协作方法；主扫描保留 statement walker、raise/try/decl/del fail-closed 顺序。
+- 通过 `ExceptionFinallyHost` 显式声明 `CleanCallableAnalysisContext` 协作边界；保持 zero-cost EH、clean callable context、nested try 和 cleanup 语义不变。
+- 原长函数由 241 行降至 177 行；目标模块/host stub BasedPyright、Ruff、compileall 通过，`tests/unit/test_mir_eh.py` 为 `143 passed`，coding-standard strict `922 modules / 0 findings`。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。

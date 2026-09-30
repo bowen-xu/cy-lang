@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.mir.exception_contract import CleanCallableAnalysisContext
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
 __all__: list[str] = ["ExceptionFinallyBodyAnalysisMixin"]
@@ -23,6 +24,88 @@ from cyc.hir.nodes import (
 
 class ExceptionFinallyBodyAnalysisMixin:
     """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+
+    def _finally_return_statement_supports_zero_cost(
+        self: ExceptionFinallyHost,
+        statement: HirReturn,
+        *,
+        allow_calls: bool,
+        current_func: HirFunction | None,
+        context: CleanCallableAnalysisContext,
+    ) -> bool:
+        """检查 finally 中 return 的调用是否保持 zero-cost 边界。"""
+
+        if not self._stmt_contains_call_expr(statement):
+            return True
+        if not allow_calls:
+            return False
+        return self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+            statement,
+            current_func=current_func,
+            **context,
+        )
+
+    def _update_finally_loop_clean_callable_context(
+        self: ExceptionFinallyHost,
+        stmt: HirFor,
+        context: CleanCallableAnalysisContext,
+    ) -> None:
+        """把循环 target 的 clean callable 证明并入 finally 扫描上下文。"""
+
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_list_loop(
+                stmt,
+                context["clean_callable_list_names"],
+                context["clean_callable_tuple_names"],
+                context["clean_callable_dict_names"],
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_tuple_loop(
+                stmt, context["clean_callable_tuple_names"]
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_dict_view_loop(
+                stmt, context["clean_callable_dict_names"]
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_array_loop(
+                stmt, context["clean_callable_array_names"]
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_list_iterator_loop(
+                stmt, context["clean_callable_list_iterator_names"]
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_set_iterator_loop(
+                stmt, context["clean_callable_set_iterator_names"]
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_tuple_iterator_loop(
+                stmt,
+                context["clean_callable_tuple_names"],
+                context["clean_callable_tuple_iterator_names"],
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_array_iterator_loop(
+                stmt,
+                context["clean_callable_array_names"],
+                context["clean_callable_array_iterator_names"],
+            )
+        )
+        context["clean_callable_names"].update(
+            self._clean_callable_targets_from_dict_view_iterator_loop(
+                stmt,
+                context["clean_callable_dict_names"],
+                context["clean_callable_dict_view_iterator_names"],
+            )
+        )
 
     def _finally_body_supports_zero_cost_cleanup(
         self: ExceptionFinallyHost,
@@ -104,24 +187,12 @@ class ExceptionFinallyBodyAnalysisMixin:
             if isinstance(nested, HirReturn):
                 if not allow_return:
                     return False
-                if self._stmt_contains_call_expr(nested) and not (
-                    allow_calls
-                    and self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
-                        nested,
-                        current_func=current_func,
-                        clean_callable_names=clean_callable_names,
-                        clean_callable_list_names=clean_callable_list_names,
-                        clean_callable_dict_names=clean_callable_dict_names,
-                        clean_callable_set_names=clean_callable_set_names,
-                        clean_callable_tuple_names=clean_callable_tuple_names,
-                        clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                        clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                        clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                        clean_callable_dict_view_iterator_names=(
-                            clean_callable_dict_view_iterator_names
-                        ),
-                        legacy_callable_boundary_names=legacy_callable_boundary_names,
-                    )
+                clean_context["legacy_callable_boundary_names"] = legacy_callable_boundary_names
+                if not self._finally_return_statement_supports_zero_cost(
+                    nested,
+                    allow_calls=allow_calls,
+                    current_func=current_func,
+                    context=clean_context,
                 ):
                     return False
                 continue
@@ -147,60 +218,8 @@ class ExceptionFinallyBodyAnalysisMixin:
                     continue
                 return False
             if isinstance(nested, HirFor):
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_list_loop(
-                        nested,
-                        clean_callable_list_names,
-                        clean_callable_tuple_names,
-                        clean_callable_dict_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(
-                        nested, clean_callable_tuple_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(
-                        nested, clean_callable_dict_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_array_loop(
-                        nested, clean_callable_array_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(
-                        nested, clean_callable_list_iterator_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_set_iterator_loop(
-                        nested, clean_callable_set_iterator_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_iterator_loop(
-                        nested,
-                        clean_callable_tuple_names,
-                        clean_callable_tuple_iterator_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_array_iterator_loop(
-                        nested,
-                        clean_callable_array_names,
-                        clean_callable_array_iterator_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_iterator_loop(
-                        nested,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
+                clean_context["legacy_callable_boundary_names"] = legacy_callable_boundary_names
+                self._update_finally_loop_clean_callable_context(nested, clean_context)
                 continue
             if isinstance(nested, (HirWhile, HirFunction)):
                 return False

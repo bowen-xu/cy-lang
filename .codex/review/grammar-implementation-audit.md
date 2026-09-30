@@ -1693,6 +1693,10 @@ coding-standard strict `922/0`；其余 gate state contract、composition-root �
 source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
 `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
 
+2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：`exception_finally_body_analysis.py` 的 finally 扫描函数由 241 行降至
+177 行，新增循环上下文与 return-call 协作契约；BasedPyright/Ruff/compileall 通过，MIR EH `143 passed`，未修改生成代码或 `lljit/`。
+zero-cost EH、cleanup、nested try 和 callable context 边界保持不变，其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。
+
 2026-10-01 callable-storage prepare/verify payload typing batch：prepare-03/04 的 raw-check 字典和 violation 列表、verify-01/04/08 的
 iterator/payload/union extraction 局部类型已收窄；gate steps 为 `58 files / 0 errors / 5,042 warnings`，目标文件 Ruff/compileall 通过。
 该批次未触碰生成代码或 `lljit/`，也未改变 zero-cost EH、payload ownership、cleanup 或 native ABI 边界；verify 共享 collaborator 的动态

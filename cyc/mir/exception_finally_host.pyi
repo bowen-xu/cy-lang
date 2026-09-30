@@ -10,6 +10,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirNameRef,
     HirRaise,
+    HirReturn,
     HirStatement,
     HirTry,
     HirType,
@@ -295,6 +296,19 @@ class ExceptionFinallyHost(
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool: ...
+    def _finally_return_statement_supports_zero_cost(
+        self,
+        statement: HirReturn,
+        *,
+        allow_calls: bool,
+        current_func: HirFunction | None,
+        context: CleanCallableAnalysisContext,
+    ) -> bool: ...
+    def _update_finally_loop_clean_callable_context(
+        self,
+        stmt: HirFor,
+        context: CleanCallableAnalysisContext,
+    ) -> None: ...
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool: ...
     def _is_user_exception_raise(self, stmt: HirRaise) -> bool: ...
     def _is_zero_cost_user_exception_constructor_raise(
