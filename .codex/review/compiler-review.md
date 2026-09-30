@@ -1623,3 +1623,9 @@ exception ABI 和 fail-closed 顺序不变。compileall/Ruff、MIR EH `143 passe
 clean-context copy 抽为窄协作方法，主扫描由 240 行降至 192 行；loop-exit 事实、nested try、cleanup/call effect 和 zero-cost EH
 边界保持不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；剩余 PRE-010/PRE-011、
 composition-root owner migration 与 PRE-013 全量门禁仍未完成。
+
+2026-10-01 PRE-004 TypeInferrer module-session ownership increment：新增 `TypeInferenceModuleSession` 集中拥有当前模块与 binding
+索引，`infer()`/`configure_module_bindings()` 改为显式 session API；现有 mixin 私有访问通过明确属性边界兼容，声明顺序、alias/protocol
+检查和 monomorphized append 行为保持不变。HIR structure `17 passed / 41 subtests`，scope-overloader `126 passed`，3 个 const-eval
+失败在既有 baseline 复现，compileall/Ruff 与 coding-standard strict `922/0` 通过。完整 TypeInferrer/MirLowerer/LLVMCodeGen
+session/collaborator 迁移仍未完成。

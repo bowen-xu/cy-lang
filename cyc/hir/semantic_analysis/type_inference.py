@@ -45,6 +45,7 @@ from cyc.hir.semantic_analysis.type_alias_inference import (
     resolve_type_alias,
 )
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
+from cyc.hir.semantic_analysis.type_inference_session import TypeInferenceModuleSession
 from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
 from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
 
@@ -100,6 +101,7 @@ class TypeInferrer(
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
 
     def __init__(self) -> None:
+        self._module_session = TypeInferenceModuleSession()
         self._type_error_cls: type[Exception] = TypeInferError
         self._assigned: set[str] = set()  # definitely assigned variables
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
@@ -138,6 +140,86 @@ class TypeInferrer(
         self._match_narrowing_stack: list[dict[str, HirType]] = []
         self._unpack_temp_counter: int = 0
 
+    @property
+    def _module(self) -> HirModule | None:
+        """返回当前模块。"""
+
+        return self._module_session.module
+
+    @_module.setter
+    def _module(self, value: HirModule | None) -> None:
+        self._module_session.module = value
+
+    @property
+    def _classes(self) -> dict[str, HirClass]:
+        """返回当前模块的类索引。"""
+
+        return self._module_session.classes
+
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None:
+        self._module_session.classes = value
+
+    @property
+    def _class_aliases(self) -> dict[str, HirClass]:
+        """返回当前模块的类别名索引。"""
+
+        return self._module_session.class_aliases
+
+    @_class_aliases.setter
+    def _class_aliases(self, value: dict[str, HirClass]) -> None:
+        self._module_session.class_aliases = value
+
+    @property
+    def _type_aliases(self) -> dict[str, HirType]:
+        """返回当前模块的类型别名索引。"""
+
+        return self._module_session.type_aliases
+
+    @_type_aliases.setter
+    def _type_aliases(self, value: dict[str, HirType]) -> None:
+        self._module_session.type_aliases = value
+
+    @property
+    def _protocols(self) -> dict[str, HirProtocol]:
+        """返回当前模块的协议索引。"""
+
+        return self._module_session.protocols
+
+    @_protocols.setter
+    def _protocols(self, value: dict[str, HirProtocol]) -> None:
+        self._module_session.protocols = value
+
+    @property
+    def _resolving_type_aliases(self) -> set[str]:
+        """返回正在解析的类型别名集合。"""
+
+        return self._module_session.resolving_type_aliases
+
+    @_resolving_type_aliases.setter
+    def _resolving_type_aliases(self, value: set[str]) -> None:
+        self._module_session.resolving_type_aliases = value
+
+    @property
+    def _module_assigned(self) -> set[str]:
+        """返回模块级确定赋值名称集合。"""
+
+        return self._module_session.module_assigned
+
+    @_module_assigned.setter
+    def _module_assigned(self, value: set[str]) -> None:
+        self._module_session.module_assigned = value
+
+    @property
+    def _grounding(self) -> GroundingSpace:
+        """返回当前模块的 grounding 空间。"""
+
+        return self._module_session.grounding
+
+    @_grounding.setter
+    def _grounding(self, value: GroundingSpace) -> None:
+        self._module_session.grounding = value
+
     def infer(self, module: HirModule) -> HirModule:
         """
         名称解析之后，`TypeInferrer().infer(hir_module)` 进行类型推断。
@@ -164,13 +246,13 @@ class TypeInferrer(
     ) -> None:
         """接收模块级类型绑定，集中维护推断 session 的输入索引。"""
 
-        self._classes = classes
-        self._class_aliases = {}
-        self._type_aliases = type_aliases
-        self._resolving_type_aliases = set()
-        self._protocols = protocols
-        self._grounding = grounding
-        self._module_assigned = module_assigned
+        self._module_session.configure_bindings(
+            classes,
+            type_aliases,
+            protocols,
+            grounding,
+            module_assigned,
+        )
 
     def mark_module_variable_assigned(self, name: str) -> None:
         """登记模块级变量的确定赋值事实。"""
@@ -216,7 +298,7 @@ class TypeInferrer(
         self._destructor_self_ref_receivers = set()
         self._mono_instances = []
         self._generic_class_instances = {}
-        self._module = module
+        self._module_session.reset(module)
         self._current_function = None
         self._const_method_self = False
         self._inferred_functions = set()

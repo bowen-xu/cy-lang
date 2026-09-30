@@ -3143,6 +3143,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
 - 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
 
+### 2026-10-01 PRE-004 TypeInferrer module-session ownership increment
+
+- 新增 `TypeInferenceModuleSession`，集中拥有当前模块、class/protocol/type-alias 索引、alias resolving 状态、module-assigned 集合和 grounding 空间；`TypeInferrer` 通过显式属性边界兼容现有 feature mixin 调用。
+- `infer()` 的模块 reset 与 `configure_module_bindings()` 已改为调用 session API；不改变声明顺序、类型别名解析、协议检查或单态化追加行为。
+- 验证：目标 compileall/Ruff 通过；HIR structure `17 passed / 41 subtests`；scope-overloader `126 passed / 3 个已知 baseline const-eval 失败`；全仓 coding-standard strict `922 modules / 0 findings`。
+- 这是 composition-root 的增量 owner 迁移，不宣称 TypeInferrer 完整 session/collaborator 解耦；MirLowerer、LLVMCodeGen、剩余 PRE-010/PRE-011 与 PRE-013 仍未完成。
+
 ### 2026-10-01 PRE-010 MIR finally-loop exit analysis closure
 
 - 将 `exception_finally_loop_analysis.py` 的 if/elif/else/match 分支 clean-context 递归扫描抽为独立协作方法；主扫描继续负责 nested try、return/raise/loop 拒绝、var/del cleanup 和 call effect 判定。
