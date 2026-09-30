@@ -71,6 +71,7 @@ from cyc.mir.lower_contract import FinallyFrame
 from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringMixin
 from cyc.mir.lower_statement_finally import StatementFinallyLoweringMixin
 from cyc.mir.lowering_capabilities import validate_mir_lowering_capabilities
+from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lvalues import LvalueLoweringMixin
 from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.reflection import ReflectionLoweringMixin
@@ -132,9 +133,9 @@ class MirLowerer(
         super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
-        self._externalize_imported_dependencies: bool = (
-            externalize_imported_dependencies
-        )
+        self._module_session: MirLoweringModuleSession = MirLoweringModuleSession.create()
+        self._externalize_imported_dependencies: bool = externalize_imported_dependencies
+        self._module_name: str | None = None
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
         self._current_func: MirFunction = cast(MirFunction, cast(object, None))
@@ -143,11 +144,6 @@ class MirLowerer(
             cast(object, None),
         )
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
-        self._class_fields: dict[str, dict[str, int]] = {}  # class → {field: idx}
-        self._class_methods: dict[str, set[str]] = {}  # class → mangled method names
-        self._classes: dict[str, HirClass] = {}
-        self._protocols: dict[str, HirProtocol] = {}
-        self._module_name: str | None = None
         self._lowered_class_ids: set[int] = set()
         self._lowered_class_keys: set[tuple[str | None, str]] = set()
         self._loop_stack: list[CleanupLoopInfo] = []
@@ -201,6 +197,38 @@ class MirLowerer(
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
         self._exception_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
         self._control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
+
+    @property
+    def _classes(self) -> dict[str, HirClass]:
+        """返回当前模块的 class 声明索引。"""
+
+        return self._module_session.classes
+
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None:
+        self._module_session.classes = value
+
+    @property
+    def _protocols(self) -> dict[str, HirProtocol]:
+        """返回当前模块的 protocol 声明索引。"""
+
+        return self._module_session.protocols
+
+    @_protocols.setter
+    def _protocols(self, value: dict[str, HirProtocol]) -> None:
+        self._module_session.protocols = value
+
+    @property
+    def _class_fields(self) -> dict[str, dict[str, int]]:
+        """返回 class field 到 ABI index 的模块索引。"""
+
+        return self._module_session.class_fields
+
+    @property
+    def _class_methods(self) -> dict[str, set[str]]:
+        """返回 class method 名称的模块索引。"""
+
+        return self._module_session.class_methods
 
     def capture_function_execution_state(self) -> FunctionExecutionState:
         """返回完整函数执行状态快照。"""

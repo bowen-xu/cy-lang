@@ -1838,3 +1838,8 @@ source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。�
  try 总控中隔离，保留 unmatched rethrow、outer cleanup 与 after-block 的生命周期编排；目标模块 BasedPyright/Ruff/compileall 通过，
  MIR EH 与 exception integration `425 passed / 35 subtests`。未修改生成代码或 `lljit/`；剩余特殊长函数、composition-root 完整迁移和
  PRE-013 全量门禁继续列为未完成。
+
+2026-10-01 PRE-004 MIR declaration-session ownership increment：`MirLoweringModuleSession` 现在集中拥有当前模块的 class/protocol 与
+ field/method 索引，root 只通过显式属性提供 feature fragment 视图；lower dependency 结构测试 `8 passed / 11 subtests`，MIR EH 与
+ exception integration `434 passed / 46 subtests`。未修改生成代码或 `lljit/`；MirLowerer/LLVMCodeGen 完整 owner migration、剩余长函数与
+ PRE-013 全量门禁仍列为未完成。

@@ -3158,6 +3158,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   BasedPyright `0 errors / 0 warnings`，compileall/Ruff 通过，MIR EH 与 exception integration `425 passed / 35 subtests`。
 - 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration 与 PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
 
+### 2026-10-01 PRE-004 MIR declaration-session ownership increment
+
+- 新增 `MirLoweringModuleSession`，集中拥有 `MirLowerer` 当前模块的 class/protocol 声明索引、class field/method ABI 索引；root
+  通过显式 properties 向 feature fragments 暴露兼容视图，函数级执行状态、cleanup/EH 栈和递归算法保持原 owner。
+- 新增 lower dependency 结构测试锁定 session 引用一致性；目标模块 compileall/Ruff/BasedPyright `0/0`，lower dependency `8 passed / 11 subtests`，
+  MIR EH 与 exception integration `434 passed / 46 subtests`。
+- 这是 MirLowerer owner migration 的增量，不宣称三大 composition-root 完整 session/collaborator 解耦；剩余特殊长函数与 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
 
 - 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。

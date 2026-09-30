@@ -9,6 +9,7 @@ from typing import Final, cast
 
 from cyc.mir.lower import MirLowerer
 from cyc.mir.lower_host import LoweringHost
+from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
@@ -133,6 +134,16 @@ class MirLowerDependencyTests(unittest.TestCase):
             _FRAGMENTS,
             tuple(base.__module__ for base in MirLowerer.__mro__[1:5]),
         )
+
+    def test_module_declaration_indexes_are_owned_by_session(self) -> None:
+        """模块声明索引应通过显式 session 暴露给 feature fragments。"""
+
+        lowerer = MirLowerer()
+        self.assertIsInstance(lowerer._module_session, MirLoweringModuleSession)
+        self.assertIs(lowerer._module_session.classes, lowerer._classes)
+        self.assertIs(lowerer._module_session.protocols, lowerer._protocols)
+        self.assertIs(lowerer._module_session.class_fields, lowerer._class_fields)
+        self.assertIs(lowerer._module_session.class_methods, lowerer._class_methods)
 
     def test_family_has_no_dynamic_probes_any_or_suppression(self) -> None:
         """target family 不得恢复动态字段探测、宽泛 Any 或文件级抑制。"""
