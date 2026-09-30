@@ -850,6 +850,12 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 收口 PRE-002 literal/pattern host contract：`typeflow/engine_literals_and_patterns.py` 增加最小
+`_LiteralPatternHost` 协作协议，覆盖模式绑定、literal 构造、静态容器 facts 和 hashability 检查；运行时 MRO、
+常量折叠、类型收窄、payload ownership 与 cleanup 保持不变。验证为 Ruff、目标 BasedPyright `0 errors / 65 warnings`、
+TypeFlow `2129 passed / 383 subtests`；提交 `b25da5d0`。全目录 TypeFlow 静态快照为 `21 errors / 8004 warnings`，
+剩余为 composition-root 协议 self 绑定、reporting 导入环与少量 object 边界，记录为后续结构债务。
+
 2026-09-30 完成 PRE-002 statement transfer host contract：`typeflow/engine_statement_transfer.py` 改用显式宿主协作
 协议，覆盖 exception edge/payload/handler refinement、module/global declaration、invoke/return transfer 与 expected
 annotation；保持 zero-cost EH handler 顺序、payload ownership、声明 storage 与 cleanup 语义。目标 BasedPyright

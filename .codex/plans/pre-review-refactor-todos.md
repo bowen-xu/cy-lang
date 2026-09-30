@@ -1931,6 +1931,24 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 literal/pattern host contract（本轮收口）
+
+- 为 `typeflow/engine_literals_and_patterns.py` 建立 `_LiteralPatternHost` 最小宿主协作契约，覆盖模式绑定、
+  list/array/set/tuple/dict literal 构造、静态 tuple/array facts 与 hashability 检查；不改变常量折叠、类型收窄、
+  payload ownership 或容器 cleanup 语义。
+- 验证：目标 Ruff、BasedPyright `0 errors / 65 warnings`、完整 TypeFlow `2129 passed / 383 subtests`；提交
+  `b25da5d0 refactor(typeflow): contract literal pattern host`。
+- 当前 `basedpyright typeflow` 快照为 `21 errors / 8004 warnings`。剩余错误集中在 composition-root 对协议
+  self 的静态绑定、reporting 的历史导入环与少量 object 边界；它们记录为后续结构债务，不在本轮扩大高风险重构。
+
+### 当前收口范围与暂缓项
+
+- 本轮以行为安全和可审查提交为优先；`typeflow/` 的 21 条级联静态错误、三大 composition root 完整
+  session/collaborator 迁移、40 个大模块实拆、长函数 PRE-010、动态访问 PRE-011，以及 PRE-013 全量
+  compileall/Ruff/BasedPyright、ABI/LLJIT/native 门禁仍未宣称完成。
+- `tools/` 与其编号分片、reader/prepare/verify 长职责继续保留独立待办；生成代码、ANTLR、primitive registry、
+  Unicode 数据和 `lljit/` 子模块不计入本轮人工改造范围。
+
 ### 2026-09-30 PRE-002 statement transfer host contract
 
 - 为 `typeflow/engine_statement_transfer.py` 建立显式宿主协作契约，覆盖 exception edge/payload/handler refinement、

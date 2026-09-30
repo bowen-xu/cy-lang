@@ -1248,6 +1248,12 @@ composition-root、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
 compileall/Ruff、TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `780 errors / 8895 warnings`。adapter、
 tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
 
+2026-09-30 收口 PRE-002 literal/pattern host contract：`typeflow/engine_literals_and_patterns.py` 增加最小
+`_LiteralPatternHost` 协作协议，覆盖模式绑定、literal 构造、静态容器 facts 和 hashability 检查；不改变语法
+单元行为、常量折叠、类型收窄、payload ownership 或 cleanup。目标 Ruff、BasedPyright `0 errors / 65 warnings`、
+TypeFlow `2129 passed / 383 subtests` 通过，提交 `b25da5d0`。全目录 TypeFlow 静态快照为 `21 errors / 8004 warnings`；
+composition-root 协议 self 绑定、reporting 导入环、tools/长函数和最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 PRE-002 static membership host contract：`typeflow/engine_static_membership.py` 建立显式宿主协作协议，
 明确 tuple/list/set/dict/iterator 静态 membership、动态 key marker、类型重叠与常量结果边界；保持未知值三态结果、
 容器事实与 key/value ownership。目标 BasedPyright `0 errors / 60 warnings`、compileall/Ruff、TypeFlow
