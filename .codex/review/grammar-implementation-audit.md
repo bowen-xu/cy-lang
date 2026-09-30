@@ -1331,6 +1331,11 @@ container cleanup 与 IR builder 能力，recursive callable-storage metadata �
 相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 residual codegen host contracts：Container cleanup composition root、dict runtime set、vref
+result-layout field projection 与 wrapper builder 均补齐静态 host 边界；container/vref ownership、cleanup 与 ABI 不变。
+相关 structure tests `30 passed / 64 subtests`，目标 BasedPyright 错误清零，Ruff/compileall 与 compiler
+coding-standard `519 modules / 0 findings` 通过。numeric/objects/externs 大模块及 PRE-013 最终门禁仍未完成。
+
 2026-09-30 完成 EH catch field host contract：EH host stub 声明 caught-message value 与 `i8`/`i64` 能力，统一
 catch/payload 字段读取 fragment 的静态宿主边界；begin/end catch、payload/message ownership 与 exception-state ABI
 保持不变。目标 BasedPyright `0 errors / 5 warnings`、Ruff、compileall、EH structure `4 passed`。zero-cost EH 全量

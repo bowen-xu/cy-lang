@@ -34,6 +34,14 @@ class _DictSetHost(Protocol):
         name: str = "",
     ) -> ContainerIRValueLike: ...
 
+    def _emit_dict_set_with_key_ptr(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key_pointer: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        value_type: object,
+    ) -> None: ...
+
 
 class DictContainerRuntimeOperationsMixin(_DictContainerHostBase):
     """把 retained key/value 写入 dict runtime storage。"""

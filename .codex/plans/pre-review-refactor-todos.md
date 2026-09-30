@@ -2335,3 +2335,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   runtime-empty host 与实际组合 root 一致；不改变 begin/end catch、payload/message 读取或 exception-state 写入。
 - 验证：目标 BasedPyright `0 errors / 5 warnings`，Ruff、compileall 与 EH structure `4 passed` 通过。
 - zero-cost EH 全量 integration、其余 EH fragment 静态库存和 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 residual codegen host contracts
+
+- 收口 `ContainerCleanupCodegenMixin` 的 composition-root host 标注，并补齐 dict runtime set、vref result-layout
+  field projection 与 wrapper builder 的静态协作声明；这些修改只收窄已有 provider 边界，不改变 container/vref ABI。
+- 验证：相关四组 structure tests `30 passed / 64 subtests`，compiler coding-standard `519 modules / 0 findings`，
+  目标 BasedPyright 错误清零，compileall/Ruff 通过。
+- `numeric.py`、`objects.py`、`externs.py`、`inline_builtins.py` 等大库存及 PRE-013 最终门禁仍未完成。

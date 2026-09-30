@@ -17,7 +17,7 @@ __all__: list[str] = ["VrefWrapperCodegenDefaultsAndSignaturesMixin"]
 class VrefWrapperCodegenDefaultsAndSignaturesMixin:
     """实现 clean wrapper signature、协议默认实现与未实现 stub。"""
 
-    _builder: object
+    _builder: object  # pyright: ignore[reportUninitializedInstanceVariable]  # 由组合根 host 初始化
 
     def _vref_unimplemented_stub(
         self: VrefWrapperCodegenHost,

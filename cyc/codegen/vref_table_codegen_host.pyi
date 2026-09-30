@@ -207,6 +207,13 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     def _emit_type_object_result_layout_lookup_value(
         self, type_id: VrefTableIRValueLike, *, name: str
     ) -> VrefTableIRValueLike: ...
+    def _type_object_owned_result_field_value(
+        self,
+        value: VrefTableIRValueLike,
+        field: str,
+        *,
+        name: str,
+    ) -> VrefTableIRValueLike: ...
     def _emit_type_object_static_witness_table(
         self, table: MirTypeObjectStaticWitnessTable
     ) -> None: ...

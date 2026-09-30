@@ -1103,6 +1103,11 @@ ABI/LLJIT/native 门禁仍按待办保留。
 读取或 exception-state 写入。目标 BasedPyright `0 errors / 5 warnings`、Ruff、compileall 与 EH structure `4 passed`。
 zero-cost EH 全量 integration、其余 EH fragment 静态库存和 PRE-013 最终门禁仍未完成。
 
+2026-09-30 完成 PRE-004 residual codegen host contracts：收口 `ContainerCleanupCodegenMixin` composition-root
+host 标注，并补齐 dict runtime set、vref result-layout field projection 与 wrapper builder 的静态协作声明；不改变
+container/vref ABI。相关 structure tests `30 passed / 64 subtests`，compiler coding-standard `519 modules / 0 findings`，
+目标 BasedPyright 错误清零，compileall/Ruff 通过。numeric/objects/externs 等大库存和 PRE-013 最终门禁仍未完成。
+
 2026-09-30 完成 PRE-004 container slice cleanup host contract：`container_slice_cleanup.py` 以显式组合协议声明
 container cleanup、slice bound 与 IR builder 能力，recursive callable-storage 投影在 MIR/codegen metadata 边界做
 窄类型收口；保持替换区间析构顺序、正反向/扩展切片、ownership 与 LLVM ABI。目标 compileall、Ruff、BasedPyright

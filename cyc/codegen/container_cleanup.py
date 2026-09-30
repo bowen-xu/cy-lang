@@ -34,7 +34,8 @@ else:
 __all__: list[str] = ["ContainerCleanupCodegenMixin"]
 
 
-class ContainerCleanupCodegenMixin(
+# LLVMCodeGen 会在 composition root 提供 ContainerCleanupHost 的具体能力。
+class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     ContainerCleanupIteratorViewsMixin,
     ContainerCleanupFreeDispatchMixin,
     ContainerCleanupElementDestructorsMixin,
