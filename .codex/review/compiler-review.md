@@ -1505,3 +1505,8 @@ compile callback、4 组 IR 检查字典与 IR 文本字段；tuple/set/dict/lis
 2026-10-01 PRE-002 external lifecycle workspace-07 state contract：为 workspace-07 收窄 6 个 module-global lifecycle/rollback 编译回调、
 6 组 IR 检查字典和 15 个 IR 文本字段；dict/variant/array 探针顺序、异常传播、zero-cost EH 检查和 ABI 边界保持不变。目标模块
 BasedPyright 从 191 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+BasedPyright 从 233 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
+2026-10-01 PRE-002 external lifecycle workspace-04 state contract：为 workspace-04 收窄 externalized 编译、5 组 IR 检查回调、10 组
+检查字典、source/IR 字段；tuple/set/dict/variant 参数 cleanup、resume、异常检查顺序与 ABI 边界保持不变。目标模块 BasedPyright
+从 227 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。

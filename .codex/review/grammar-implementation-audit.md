@@ -1708,3 +1708,8 @@ IR 检查字典和 IR 文本字段；未改变探针顺序、zero-cost EH 或 AB
 2026-10-01 external lifecycle workspace-02 state contract：workspace-02 已通过专用 state Protocol 收窄 32 个 source、探针回调、
 返回码、checks 和 errors 能力；未改变 executable probe 顺序、stderr/异常边界或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，
 coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
+BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
+
+2026-10-01 external lifecycle workspace-04 state contract：workspace-04 已通过专用 Protocol 收窄编译回调、IR 检查回调、checks、
+source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
+`922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
