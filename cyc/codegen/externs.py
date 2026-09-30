@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from cyc.codegen.externs_host import ExternDeclCodegenHost
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
     EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL,
@@ -28,14 +29,14 @@ class ExternDeclCodegenMixin:
     """Declare C/runtime functions used by generated LLVM IR."""
 
     def _declare_runtime_function(
-        self,
+        self: ExternDeclCodegenHost,
         name: str,
         ret_type: object,
         arg_types: Sequence[object] = (),
     ) -> object:
         return self._create_function(name, ret_type, arg_types)
 
-    def _llvm_type_name(self, name: str) -> object:
+    def _llvm_type_name(self: ExternDeclCodegenHost, name: str) -> object:
         mapping = {
             "int8": self._int8,
             "uint8": self._int8,
@@ -54,8 +55,10 @@ class ExternDeclCodegenMixin:
         }
         return mapping.get(name, self._int64)
 
-    def _declare_externs(self) -> None:
-        self._str_llvm_type = self._struct_type([self._ptr_to(self._int8), self._int64])
+    def _declare_externs(self: ExternDeclCodegenHost) -> None:
+        self._str_llvm_type = self._struct_type(  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+            [self._ptr_to(self._int8), self._int64]
+        )
         for grounded in all_grounded_functions():
             if is_supported_inline_primitive(grounded):
                 continue
@@ -71,7 +74,7 @@ class ExternDeclCodegenMixin:
         self._declare_eh_externs()
         self._declare_runtime_function("cy_panic_null_ref", self._void)
 
-    def _declare_memory_externs(self) -> None:
+    def _declare_memory_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
         self._declare_runtime_function(
             "malloc", self._ptr_to(self._int64), [self._int64]
@@ -92,7 +95,7 @@ class ExternDeclCodegenMixin:
             [self._ptr_to(self._type_object_owned_result_type)],
         )
 
-    def _declare_list_externs(self) -> None:
+    def _declare_list_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
         self._declare_runtime_function("cy_list_create", i8_ptr, [self._int64])
         self._declare_runtime_function("cy_list_free", self._void, [i8_ptr])
@@ -118,7 +121,7 @@ class ExternDeclCodegenMixin:
             ],
         )
 
-    def _declare_dict_externs(self) -> None:
+    def _declare_dict_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
         hash_fn = self._fn_ptr_type(self._int64, [i8_ptr])
         eq_fn = self._fn_ptr_type(self._int64, [i8_ptr, i8_ptr])
@@ -143,7 +146,7 @@ class ExternDeclCodegenMixin:
         self._declare_runtime_function("cy_dict_remove", self._int64, [i8_ptr, i8_ptr])
         self._declare_runtime_function("cy_dict_len", self._int64, [i8_ptr])
 
-    def _declare_set_externs(self) -> None:
+    def _declare_set_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
         hash_fn = self._fn_ptr_type(self._int64, [i8_ptr])
         eq_fn = self._fn_ptr_type(self._int64, [i8_ptr, i8_ptr])
@@ -160,7 +163,7 @@ class ExternDeclCodegenMixin:
         self._declare_runtime_function("cy_set_remove", self._int64, [i8_ptr, i8_ptr])
         self._declare_runtime_function("cy_set_len", self._int64, [i8_ptr])
 
-    def _declare_eh_externs(self) -> None:
+    def _declare_eh_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
         self._declare_runtime_function(EH_THROW_SYMBOL, self._void, [i8_ptr])
         self._declare_runtime_function(EH_RETHROW_SYMBOL, self._void, [i8_ptr])

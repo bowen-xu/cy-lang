@@ -2404,3 +2404,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `18 passed / 28 subtests`。
 - numeric/objects/externs/inline_builtins 大模块、LLVM composition-root 签名冲突、长函数拆分和 PRE-013 最终
   ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-004 extern declaration host contract
+
+- 新增 runtime-empty `ExternDeclCodegenHost`，将 runtime symbol、primitive type mapping、memory/container/EH extern
+  declaration 所需的 LLVM type/building 能力从 `ExternDeclCodegenMixin` 的开放式 `self` 收窄为显式 host boundary；
+  不改变任何外部符号、函数签名或 native ABI。
+- 验证：extern declaration 模块 BasedPyright `0 errors / 39 warnings`，Ruff、compileall 通过。
+- numeric/objects/inline_builtins/LLVM composition-root 签名冲突、长函数拆分和 PRE-013 最终 ABI/LLJIT/native
+  门禁仍未完成。

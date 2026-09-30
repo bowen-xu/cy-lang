@@ -1354,6 +1354,11 @@ ownership、vref table ABI 或 native IR。相关 7 个模块 BasedPyright `0 er
 `18 passed / 28 subtests` 通过。numeric/objects/externs/inline_builtins、composition-root 签名统一、长函数及
 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 extern declaration host contract：`ExternDeclCodegenHost` 明确 primitive type mapping、runtime symbol
+declaration 与 memory/container/EH extern provider，保持外部符号、函数签名和 native ABI 不变。目标 BasedPyright
+`0 errors / 39 warnings`、Ruff/compileall 通过。numeric/objects/inline_builtins、composition-root 签名统一、长函数
+及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 global declaration host contract：`globals.py` 通过独立 `global_codegen_host` 声明 global cache、
 callable-storage ABI、tuple layout 与 initializer/linkage provider，LLVM composition root 仅在调用边界适配；global
 初始化、读取与 ABI 保持不变。目标 BasedPyright `0 errors / 0 warnings`，Ruff/compileall、compiler coding-standard

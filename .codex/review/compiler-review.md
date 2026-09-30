@@ -1152,3 +1152,9 @@ personality、callable retain 与 function-cache 协作声明，补齐 `SetConta
 vref table ABI 与 native IR 生成。相关 7 个模块 BasedPyright `0 errors`，Ruff/compileall 通过，structure tests
 `18 passed / 28 subtests`。numeric/objects/externs/inline_builtins、LLVM composition-root 签名冲突、长函数和 PRE-013
 最终 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 完成 PRE-004 extern declaration host contract：新增 runtime-empty `ExternDeclCodegenHost`，将 runtime
+symbol、primitive type mapping、memory/container/EH extern declaration 的 LLVM type/building 能力从开放式 `self`
+收窄为显式 host boundary；不改变外部符号、函数签名或 native ABI。目标 BasedPyright `0 errors / 39 warnings`、
+Ruff、compileall 通过。numeric/objects/inline_builtins、LLVM composition-root 签名冲突、长函数和 PRE-013 最终
+ABI/LLJIT/native 门禁仍未完成。
