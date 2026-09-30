@@ -5,8 +5,8 @@ from cyc.main_dependencies import (
     dependency_source_artifacts,
     dependency_source_import_abi_irs,
     dependency_source_import_artifacts,
-    discover_direct_import_source_paths,
     discover_dependency_object_abi_sidecars,
+    discover_direct_import_source_paths,
     discover_import_source_paths,
     read_ir_inputs,
 )

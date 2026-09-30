@@ -31,6 +31,8 @@ from typeflow.types import (
     TypeKind,
     type_members_from_storage_type,
 )
+
+
 class _ReferenceValuesHost(Protocol):
     """声明 ref/vref/lvalue 分析所需的最小宿主协作面。"""
 
