@@ -1545,6 +1545,10 @@ builder 其余 arithmetic/memory contract、其他 codegen 大模块、compositi
 passed，IR factory/native provider structure `14 passed / 32 subtests`；剩余 cleanup contract、composition-root 与最终
 ABI/LLJIT/native 验证继续列入待办。
 
+2026-10-01 composition-root direct typing snapshot：`TypeInferrer`、`MirLowerer`、`LLVMCodeGen` 直接源文件
+BasedPyright 均为 `0 errors / 0 warnings`；运行时 MRO、状态 owner 和完整 session/collaborator 解耦仍按 PRE-004 继续
+审查，未将单文件快照当作完整结构完成证据。
+
 2026-10-01 tools MIR/HIR write-audit typing batch：`tools/audit_mir_hir_writes.py` 的 visitor 已补齐 `module_path` 类型与
 `NodeVisitor` override 标注；未改变 HIR 语义字段写入白名单、fail-closed 行为或扫描范围。目标 BasedPyright `0/0`、
 Ruff/compileall，`test_mir_hir_write_structure.py` `2 passed`，coding-standard `921/0` 通过；tools 余下 Any/unknown

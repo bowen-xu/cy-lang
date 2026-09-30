@@ -1417,3 +1417,7 @@ composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁�
 `module_path` 类型和 `NodeVisitor` override 标注，保持 HIR 语义写入登记、fail-closed 扫描和报告结构不变。目标模块
 BasedPyright `0/0`、Ruff/compileall，结构测试 `2 passed`，coding-standard `921/0`；tools 其余 Any/unknown 类型和最终
 compiler/ABI/LLJIT/native 门禁仍待完成。
+
+2026-10-01 PRE-004 composition-root direct typing snapshot refresh：重新运行 `type_inference.py`、`lower.py` 与
+`llvm_gen.py` 的直接 BasedPyright 检查，三者均为 `0 errors / 0 warnings`；该结果仅更新静态快照，不把完整
+semantic/lowering/codegen session owner 解耦误报为完成。

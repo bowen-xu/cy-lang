@@ -223,9 +223,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 
 | composition root | 直接 bases | runtime MRO | `self` 状态字段 | 单文件 BasedPyright |
 | --- | ---: | ---: | ---: | ---: |
-| `TypeInferrer` | 21 | 73 | 34 | 23 errors / 6 warnings |
-| `MirLowerer` | 33 | 195 | 54 | 136 errors / 9 warnings |
-| `LLVMCodeGen` | 15 | 119 | 46 | 161 errors / 29 warnings |
+| `TypeInferrer` | 21 | 73 | 34 | 0 errors / 0 warnings（direct file） |
+| `MirLowerer` | 33 | 195 | 54 | 0 errors / 0 warnings（direct file） |
+| `LLVMCodeGen` | 15 | 119 | 46 | 0 errors / 0 warnings（direct file） |
 
 - [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
 - [x] `TypeInferrer` 首个职责闭包：类/协议/类型别名绑定收集、`ilist` 结构检查和类型别名解析已迁入
@@ -2858,3 +2858,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   明确 `Path`/`bool` 输入；保留 manifest 解析、ownership violation 分类、JSON 输出及 fail-closed 退出码。
 - 验证：目标脚本 BasedPyright `0 errors / 0 warnings`、Ruff、compileall；`test_compiler_feature_ownership.py` `2 passed`；
   coding-standard strict 继续为 `921 modules / 0 findings`。
+
+### 2026-10-01 PRE-004 composition-root direct typing snapshot refresh
+
+- 重新运行三个 composition root 的直接文件检查：`type_inference.py`、`lower.py`、`llvm_gen.py` 均为 BasedPyright
+  `0 errors / 0 warnings`；计划表已将旧的初始错误数替换为当前快照。
+- 该证据只覆盖直接文件静态类型，不等同于完整 semantic/lowering/codegen session owner 迁移；三大 root 的完整
+  collaborator/state 解耦仍保留在 PRE-004 待办。
