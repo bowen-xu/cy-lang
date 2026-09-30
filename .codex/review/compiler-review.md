@@ -883,6 +883,12 @@ BasedPyright 分别为 `0 errors / 39 warnings` 与 `0 errors / 41 warnings`，c
 `2129 passed / 383 subtests`；全目录静态快照降至 `1167 errors / 9334 warnings`。static operators 数值常量比较、
 adapter/tools 其余库存、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 call argument projection host contract：`engine_call_argument_projection.py` 改用显式宿主
+协作协议，覆盖 star/kwstar 参数投影、builtin expected annotation、lvalue 参数稳定表达式与 keyword/positional
+布局；保持参数展开顺序、expected propagation 和调用 ABI。目标 BasedPyright `0 errors / 51 warnings`、compileall/Ruff
+通过，完整 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1090 errors / 9237 warnings`。static operators
+数值常量契约、adapter/tools 其余库存、composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 declared-effects host contract：`engine_declared_effects.py` 改用显式宿主协作协议，覆盖
 声明式 return/field/index/global effect metadata 解析、字段路径识别与参数索引映射；补齐 Return 无值分支，保持
 effect ownership、字段路径和外部 summary 语义。目标 BasedPyright `0 errors / 50 warnings`、compileall/Ruff 通过，

@@ -1986,6 +1986,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1167 errors / 9334 warnings`。
 - static operators 数值常量比较、adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-002 call argument projection host contract
+
+- 为 `typeflow/engine_call_argument_projection.py` 建立显式宿主协作协议，覆盖 star/kwstar 参数投影、builtin expected
+  annotation、lvalue 参数稳定表达式与 keyword/positional 布局；保持参数展开顺序、expected propagation 和调用 ABI。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 51 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照降至 `1090 errors / 9237 warnings`。
+- static operators 数值常量契约、adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-002 lvalue cleanup host contract
 
 - 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、
