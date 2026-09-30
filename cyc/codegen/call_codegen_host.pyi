@@ -426,6 +426,8 @@ class CallCodegenHost(Protocol):
         value: ContainerIRValueLike,
         array_type: HirArrayType,
         source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_dict_for_value_boundary(
         self,

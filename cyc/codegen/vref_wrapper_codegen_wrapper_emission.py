@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import cast
 
 from cyc.codegen.vref_wrapper_codegen_contracts import (
     VrefIRFunctionLike,
@@ -28,7 +29,7 @@ __all__: list[str] = ["VrefWrapperCodegenWrapperEmissionMixin"]
 class VrefWrapperCodegenWrapperEmissionMixin:
     """生成实际方法、协议默认方法或缺失实现对应的 clean wrapper。"""
 
-    _builder: object
+    _builder: object  # pyright: ignore[reportUninitializedInstanceVariable]  # 由组合根 host 初始化
 
     def _vref_clean_wrapper(
         self: VrefWrapperCodegenHost,
@@ -208,7 +209,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         self._emit_vref_clean_wrapper_clean_target_call(
             wrapper,
             wrapper_name,
-            real_function,
+            cast(VrefIRFunctionLike, real_function),
             arguments,
             function_type,
             interface_method.return_type,

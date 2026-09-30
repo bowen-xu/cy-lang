@@ -2343,3 +2343,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：相关四组 structure tests `30 passed / 64 subtests`，compiler coding-standard `519 modules / 0 findings`，
   目标 BasedPyright 错误清零，compileall/Ruff 通过。
 - `numeric.py`、`objects.py`、`externs.py`、`inline_builtins.py` 等大库存及 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 vref wrapper and array-retain boundaries
+
+- 补齐 vref wrapper builder 的组合根字段声明，并将 wrapper cache 中已由 codegen 创建的 function value 在调用边界
+  显式收窄；同步修正 direct array retain 的 callable-storage ABI 参数 contract，保持 wrapper、array ownership 和 ABI。
+- 验证：vref wrapper structure `8 passed / 16 subtests`，目标 BasedPyright 错误清零，Ruff、compileall 与 compiler
+  coding-standard `519 modules / 0 findings` 通过。
+- numeric/objects/externs 等大模块、EH/containers 其余静态库存与 PRE-013 最终门禁仍未完成。

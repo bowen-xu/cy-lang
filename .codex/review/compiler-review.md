@@ -1113,3 +1113,8 @@ container cleanup、slice bound 与 IR builder 能力，recursive callable-stora
 窄类型收口；保持替换区间析构顺序、正反向/扩展切片、ownership 与 LLVM ABI。目标 compileall、Ruff、BasedPyright
 `0 errors / 12 warnings`，相关 callable-storage/container integration `13 passed`。其余 composition-root、长函数、
 全仓静态告警和 PRE-013 ABI/LLJIT/native 门禁仍按待办保留。
+
+2026-09-30 完成 PRE-004 vref wrapper and array-retain boundaries：补齐 wrapper builder 的组合根字段声明，将已由
+codegen 创建的 function value 在调用边界显式收窄，并修正 direct array retain 的 callable-storage ABI 参数 contract；
+保持 wrapper、array ownership 与 ABI。vref wrapper structure `8 passed / 16 subtests`，目标 BasedPyright 错误清零，
+Ruff、compileall 与 compiler coding-standard `519 modules / 0 findings` 通过。大模块静态库存和 PRE-013 最终门禁仍未完成。

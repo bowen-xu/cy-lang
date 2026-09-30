@@ -1331,6 +1331,11 @@ container cleanup 与 IR builder 能力，recursive callable-storage metadata �
 相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 vref wrapper and array-retain boundaries：wrapper builder 的组合根字段、cache function value 调用
+边界与 direct array retain 的 callable-storage ABI 参数均已显式声明；wrapper、array ownership 与 ABI 保持不变。
+vref wrapper structure `8 passed / 16 subtests`，目标 BasedPyright 错误清零，Ruff/compileall 与 compiler
+coding-standard `519 modules / 0 findings` 通过。大模块静态库存及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 residual codegen host contracts：Container cleanup composition root、dict runtime set、vref
 result-layout field projection 与 wrapper builder 均补齐静态 host 边界；container/vref ownership、cleanup 与 ABI 不变。
 相关 structure tests `30 passed / 64 subtests`，目标 BasedPyright 错误清零，Ruff/compileall 与 compiler
