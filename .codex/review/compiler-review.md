@@ -1464,3 +1464,7 @@ state Protocol，显式声明 source/root/compile 入口和生命周期探针回
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、
 ABI、LLJIT/native 长门禁误报为通过，三大 composition-root 完整 session/collaborator、剩余大模块、PRE-010/PRE-011 和 PRE-013
 继续列为未完成。
+
+2026-10-01 PRE-002 external lifecycle prepare-02 string cleanup：将 prepare-02 的 19 处隐式源码字符串拼接改为显式拼接，保持
+`textwrap.dedent` 内容、fixture 行为、gate 状态字段与 ABI 边界不变。目标模块 BasedPyright/Ruff/compileall 0/0，coding-standard
+strict `922/0`；其他 gate state contract 与 PRE-013 runtime gate 继续待办。

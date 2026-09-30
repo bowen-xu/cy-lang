@@ -1667,3 +1667,7 @@ source/root/compile 入口和生命周期探针回调，并消费文件写入返
 audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
 本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、
 PRE-010/PRE-011 与 PRE-013 仍是明确未完成项。生成代码和 `lljit/` 子模块继续排除。
+
+2026-10-01 external lifecycle prepare-02 string cleanup：prepare-02 的 19 处隐式源码字符串拼接已显式化；未改变 dedent 输入、
+fixture 语义、gate 状态字段或 ABI 检查边界。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate
+state contract、composition-root owner 解耦与 PRE-013 长门禁仍待处理。

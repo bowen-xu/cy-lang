@@ -2934,3 +2934,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   因此 PRE-013 仍未完成。
 - 仍保留为真实未完成项：三大 composition-root 的完整 session/collaborator owner 迁移、约 20 个职责闭包大模块、PRE-010 长函数、
   PRE-011 动态访问/宽异常边界，以及 PRE-013 全量验证。生成代码与 `lljit/` 子模块不计入人工规范债务。
+
+### 2026-10-01 PRE-002 external lifecycle prepare-02 string cleanup
+
+- 将 `external_lifecycle_prepare_02.py` 的 19 处隐式源码字符串拼接改为显式拼接；保留 `textwrap.dedent` 输入、fixture 语义、gate 状态字段和 ABI 检查边界。
+- 目标模块 BasedPyright/Ruff/compileall 均通过（`0 errors / 0 warnings`）；全仓 coding-standard strict `922 modules / 0 findings`。
+- 其他 gate state contract、三大 composition-root 完整 owner 解耦、PRE-010/PRE-011 与 PRE-013 长门禁仍未完成。
