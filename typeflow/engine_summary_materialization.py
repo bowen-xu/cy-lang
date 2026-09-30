@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+from typing import Protocol
+
 __all__ = ["SummaryMaterialization"]
 
 from typeflow.domain import (
@@ -25,11 +28,83 @@ from typeflow.model import (
 )
 
 
+class _SummaryMaterializationHost(Protocol):
+    """summary return/effect materialization 所需的最小宿主契约。"""
+
+    max_variant_members: int
+    _field_access_path: Callable[[Expr], tuple[Name | None, tuple[str, ...]]]
+    _lookup_value_field_path: Callable[..., AbstractValue | None]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _field_storage_type: Callable[..., str]
+    _lookup_value_field: Callable[..., AbstractValue | None]
+    _contained_field_storage_type: Callable[..., str]
+    _lookup_contained_value_field: Callable[..., AbstractValue | None]
+    _contained_object_owner_value: Callable[..., AbstractValue | None]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _materialize_summary_return: Callable[..., AbstractValue]
+    _possible_static_index_values: Callable[[AbstractValue], Iterable[AbstractValue]]
+    _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_list_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
+    _replace_static_container_facts: Callable[..., TypeEnv]
+    _list_prefix_const_preserving_tail: Callable[..., object]
+    _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _tuple_const_from_values: Callable[..., object]
+    _static_dict_entries: Callable[
+        [AbstractValue], tuple[tuple[object, AbstractValue], ...] | None
+    ]
+
+    def _field_index_field_access_path(
+        self, expr: Expr
+    ) -> tuple[Name | None, tuple[str, ...], object, tuple[str, ...]]: ...
+
+    def _field_index_param_field_access_path(
+        self, expr: Expr
+    ) -> tuple[Name | None, tuple[str, ...], str | None, tuple[str, ...]]: ...
+
+    def _direct_return_param_index_field(
+        self, function: FunctionDef
+    ) -> tuple[int, object, tuple[str, ...]] | None: ...
+
+    def _index_field_access_path(
+        self, expr: Expr
+    ) -> tuple[Name | None, object, tuple[str, ...]]: ...
+
+    def _direct_return_param_index_param_field(
+        self, function: FunctionDef
+    ) -> tuple[int, int, tuple[str, ...]] | None: ...
+
+    def _index_param_field_access_path(
+        self, expr: Expr
+    ) -> tuple[Name | None, str | None, tuple[str, ...]]: ...
+
+    def _function_param_index(self, function: FunctionDef, name: str) -> int | None: ...
+
+    def _direct_return_deref_param(self, function: FunctionDef) -> int | None: ...
+
+    def _materialize_summary_return_for_call(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _summary_static_index_value(self, value: object) -> AbstractValue: ...
+
+    def _summary_effect_index_value(
+        self, summary: FunctionSummary, value: object, args: list[AbstractValue]
+    ) -> AbstractValue: ...
+
+    def _summary_effect_index_is_unknown(self, value: AbstractValue) -> bool: ...
+
+    def _mark_possible_index_values_maybe_deleted(
+        self, receiver: AbstractValue, env: TypeEnv
+    ) -> TypeEnv: ...
+
+    def _maybe_update_unknown_index_static_facts(self, *args: object, **kwargs: object) -> TypeEnv: ...
+
+
 class SummaryMaterialization:
     """将 summary return、index 和 field effects 物化到调用环境。"""
 
     def _field_index_field_access_path(
-        self,
+        self: _SummaryMaterializationHost,
         expr: Expr,
     ) -> tuple[Name | None, tuple[str, ...], object, tuple[str, ...]]:
         fields: list[str] = []
@@ -46,7 +121,7 @@ class SummaryMaterialization:
         return root, container_path, current.index.value, tuple(fields)
 
     def _field_index_param_field_access_path(
-        self,
+        self: _SummaryMaterializationHost,
         expr: Expr,
     ) -> tuple[Name | None, tuple[str, ...], str | None, tuple[str, ...]]:
         fields: list[str] = []
@@ -63,13 +138,13 @@ class SummaryMaterialization:
         return root, container_path, current.index.name, tuple(fields)
 
     def _direct_return_param_index_field(
-        self,
+        self: _SummaryMaterializationHost,
         function: FunctionDef,
     ) -> tuple[int, object, tuple[str, ...]] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
-        if not isinstance(stmt, Return):
+        if not isinstance(stmt, Return) or stmt.value is None:
             return None
         root, index_value, path = self._index_field_access_path(stmt.value)
         if root is None or not path:
@@ -79,7 +154,9 @@ class SummaryMaterialization:
                 return index, index_value, path
         return None
 
-    def _index_field_access_path(self, expr: Expr) -> tuple[Name | None, object, tuple[str, ...]]:
+    def _index_field_access_path(
+        self: _SummaryMaterializationHost, expr: Expr
+    ) -> tuple[Name | None, object, tuple[str, ...]]:
         fields: list[str] = []
         current = expr
         while isinstance(current, FieldAccess):
@@ -95,13 +172,13 @@ class SummaryMaterialization:
         return current.receiver, current.index.value, tuple(fields)
 
     def _direct_return_param_index_param_field(
-        self,
+        self: _SummaryMaterializationHost,
         function: FunctionDef,
     ) -> tuple[int, int, tuple[str, ...]] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
-        if not isinstance(stmt, Return):
+        if not isinstance(stmt, Return) or stmt.value is None:
             return None
         root, index_param_name, path = self._index_param_field_access_path(stmt.value)
         if root is None or index_param_name is None or not path:
@@ -113,7 +190,7 @@ class SummaryMaterialization:
         return receiver_index, index_param, path
 
     def _index_param_field_access_path(
-        self, expr: Expr
+        self: _SummaryMaterializationHost, expr: Expr
     ) -> tuple[Name | None, str | None, tuple[str, ...]]:
         fields: list[str] = []
         current = expr
@@ -129,13 +206,17 @@ class SummaryMaterialization:
         fields.reverse()
         return current.receiver, current.index.name, tuple(fields)
 
-    def _function_param_index(self, function: FunctionDef, name: str) -> int | None:
+    def _function_param_index(
+        self: _SummaryMaterializationHost, function: FunctionDef, name: str
+    ) -> int | None:
         for index, param in enumerate(function.params):
             if param.name == name:
                 return index
         return None
 
-    def _direct_return_deref_param(self, function: FunctionDef) -> int | None:
+    def _direct_return_deref_param(
+        self: _SummaryMaterializationHost, function: FunctionDef
+    ) -> int | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -150,7 +231,7 @@ class SummaryMaterialization:
         return None
 
     def _materialize_summary_return_for_call(
-        self,
+        self: _SummaryMaterializationHost,
         summary: FunctionSummary,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -301,7 +382,9 @@ class SummaryMaterialization:
             materialization_site=materialization_site,
         )
 
-    def _summary_static_index_value(self, value: object) -> AbstractValue:
+    def _summary_static_index_value(
+        self: _SummaryMaterializationHost, value: object
+    ) -> AbstractValue:
         if isinstance(value, bool):
             return AbstractValue.of_type("bool", const_value=value, origin="summary return index")
         if isinstance(value, int):
@@ -315,7 +398,7 @@ class SummaryMaterialization:
         return AbstractValue.unknown(origin="summary return index")
 
     def _summary_effect_index_value(
-        self,
+        self: _SummaryMaterializationHost,
         summary: FunctionSummary,
         value: object,
         args: list[AbstractValue],
@@ -330,11 +413,13 @@ class SummaryMaterialization:
             return AbstractValue.unknown(origin="summary effect index")
         return self._summary_static_index_value(value)
 
-    def _summary_effect_index_is_unknown(self, value: AbstractValue) -> bool:
+    def _summary_effect_index_is_unknown(
+        self: _SummaryMaterializationHost, value: AbstractValue
+    ) -> bool:
         return value.const_value is UNKNOWN_CONST
 
     def _mark_possible_index_values_maybe_deleted(
-        self,
+        self: _SummaryMaterializationHost,
         receiver: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
@@ -344,7 +429,7 @@ class SummaryMaterialization:
         return current
 
     def _maybe_update_unknown_index_static_facts(
-        self,
+        self: _SummaryMaterializationHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         value: AbstractValue,
