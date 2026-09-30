@@ -1959,6 +1959,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native 门禁
   仍未完成。
 
+### 2026-09-30 PRE-002 expression/predicate/invoke host contracts
+
+- 为 `typeflow/engine_expression_dispatch.py`、`engine_expected_predicates.py` 与 `engine_invoke.py` 建立显式宿主
+  协作协议，覆盖表达式分派、谓词期望推导、callable/type-object invoke、参数展开与 callable storage fallback；
+  同时将 TypeLiteral 未解析注解转为明确 TypeFlowError，不改变正常表达式、泛型、ownership 或调用布局语义。
+- 验证：目标 compileall、Ruff、BasedPyright 均为 `0 errors`；完整 TypeFlow `2129 passed / 383 subtests`；全目录
+  TypeFlow 静态快照降至 `1285 errors / 9486 warnings`。
+- static operators 的数值常量比较仍需独立的精确常量类型契约；adapter、tools 其余库存、composition-root、长
+  函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-002 lvalue cleanup host contract
 
 - 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、
