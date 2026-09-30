@@ -242,6 +242,11 @@ class MirLowerer(
 
         self._module_session.class_methods = value
 
+    def _set_current_block(self, block: MirBasicBlock) -> None:
+        """为 feature fragment 提供受控的当前 block 切换边界。"""
+
+        self._current_block = block
+
     def capture_function_execution_state(self) -> FunctionExecutionState:
         """返回完整函数执行状态快照。"""
 

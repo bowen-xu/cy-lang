@@ -1866,5 +1866,9 @@ iterator + callable-storage `264 passed / 3 subtests`。未修改生成代码或
 全量 compiler/ABI/LLJIT/native 验证仍未完成。
 
 2026-10-01 PRE-002 MIR variable-lowering host contract closure：`variables.py` 现显式消费变量重定义、constructor、function alias、dict-view、tuple
- callable metadata、cleanup owner 与 callable-storage 协作能力；目标 BasedPyright/Ruff/compileall 通过，container + class-assign `153 passed`。
- 未修改生成代码或 `lljit/`；MirLowerer 完整 owner migration、TypeFlow/tools 剩余类型库存和 PRE-013 全量验证仍待处理。
+callable metadata、cleanup owner 与 callable-storage 协作能力；目标 BasedPyright/Ruff/compileall 通过，container + class-assign `153 passed`。
+未修改生成代码或 `lljit/`；MirLowerer 完整 owner migration、TypeFlow/tools 剩余类型库存和 PRE-013 全量验证仍待处理。
+
+2026-10-01 PRE-002/PRE-010 MIR dict-view membership context closure：`dict_view_membership.py` 现使用命名 block context 和显式 host contract，
+不再以 `dict[str, object]` 传递控制流状态；目标 BasedPyright/Ruff/compileall 通过，dict-view/membership `49 passed`。未修改生成代码或 `lljit/`，
+其余 composition-root、TypeFlow/tools 与 PRE-013 全量门禁仍待处理。

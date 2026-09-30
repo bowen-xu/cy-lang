@@ -3233,3 +3233,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   callable-storage/sequence 精准回归保持 `264 passed / 3 subtests`。
 - 该批次仍属于 MIR fragment host-contract 收口，不宣称 MirLowerer 完整 session/collaborator migration；TypeFlow/tools 剩余类型库存与 PRE-013
   全量门禁仍未完成。
+
+### 2026-10-01 PRE-002/PRE-010 MIR dict-view membership context closure
+
+- 将 `cyc/mir/dict_view_membership.py` 中的 `dict[str, object]` 控制流状态替换为命名 `_DictViewMembershipBlocks`，并通过显式 host contract
+  声明 membership scan、dict-view key/value、tuple element 与 block-step 协作；block 切换由窄 helper 负责，避免 fragment 依赖未声明的动态状态。
+- 保持 dict.values/items membership 的扫描顺序、短路分支、cleanup 与 ABI 行为；目标 BasedPyright/Ruff/compileall `0/0`，dict-view/membership
+  精准回归 `49 passed`。
+- 该批次只收窄一个 MIR feature fragment 的状态边界；剩余 TypeFlow/tools、三大 composition-root 完整 migration 与 PRE-013 全量门禁仍未完成。

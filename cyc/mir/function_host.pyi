@@ -36,6 +36,7 @@ from cyc.hir.nodes import (
     HirNewExpr,
     HirNode,
     HirParam,
+    HirPrimitiveType,
     HirProtocol,
     HirProtocolMethod,
     HirRaise,
@@ -100,6 +101,16 @@ class _HashIteratorSpec(Protocol):
     addr_opcode: Opcode
     addr_meta_key: str
 
+
+class _DictViewMembershipBlocks(Protocol):
+    """描述 dict-view membership 扫描的控制流 block。"""
+
+    cond: MirBasicBlock
+    body: MirBasicBlock
+    found: MirBasicBlock
+    step: MirBasicBlock
+    merge: MirBasicBlock
+
 class FunctionLoweringHost(Protocol):
     """声明函数 fragments 从完整 MIR lowerer 消费的能力。"""
 
@@ -146,6 +157,8 @@ class FunctionLoweringHost(Protocol):
     _capture_parameter_modes: FunctionCaptureParameterModes
     function_class_callable_storage: dict[str, ClassCallableFieldStorageMetadata]
     _vref_clean_callable_param_indices: dict[int, frozenset[int]]
+
+    def _set_current_block(self, block: MirBasicBlock) -> None: ...
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None: ...
     def apply_function_module_state(self, state: FunctionModuleState) -> None: ...
@@ -692,6 +705,99 @@ class FunctionLoweringHost(Protocol):
         obj_var: MirVar,
         owns_source: bool = False,
     ) -> tuple[MirVar, HirType | None]: ...
+    def _lower_dict_view_membership(
+        self, expr: HirExpression, needle_expr: HirExpression
+    ) -> MirVar: ...
+    def _lower_dict_values_membership(
+        self, expr: HirExpression, needle_var: MirVar
+    ) -> MirVar: ...
+    def _lower_dict_items_membership(
+        self, expr: HirExpression, needle_expr: HirExpression
+    ) -> MirVar: ...
+    def _alloc_initialized_slot(self, name: str, typ: HirType) -> MirVar: ...
+    def _lower_dict_view_len(self, dict_var: MirVar, name: str) -> MirVar: ...
+    def _lower_dict_values_len(self, dict_var: MirVar) -> MirVar: ...
+    def _new_dict_view_membership_blocks(
+        self, prefix: str
+    ) -> object: ...
+    def _new_dict_values_membership_blocks(
+        self,
+    ) -> object: ...
+    def _lower_dict_view_membership_cond(
+        self,
+        idx_alloc: MirVar,
+        len_var: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: _DictViewMembershipBlocks,
+        prefix: str,
+    ) -> MirVar: ...
+    def _lower_dict_values_membership_cond(
+        self,
+        idx_alloc: MirVar,
+        len_var: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: _DictViewMembershipBlocks,
+    ) -> MirVar: ...
+    def _lower_dict_values_membership_body(
+        self,
+        expr: HirExpression,
+        dict_var: MirVar,
+        idx_val: MirVar,
+        needle_var: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: _DictViewMembershipBlocks,
+    ) -> None: ...
+    def _lower_dict_items_membership_body(
+        self,
+        view_type: HirType,
+        dict_var: MirVar,
+        idx_val: MirVar,
+        needle_key: MirVar,
+        needle_value: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: _DictViewMembershipBlocks,
+    ) -> None: ...
+    def _lower_dict_view_membership_found(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: _DictViewMembershipBlocks,
+    ) -> None: ...
+    def _lower_dict_values_membership_found(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: _DictViewMembershipBlocks,
+    ) -> None: ...
+    def _lower_dict_view_step(
+        self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
+    ) -> None: ...
+    def _load_dict_view_membership_result(
+        self, result_alloc: MirVar, bool_type: HirPrimitiveType, name: str
+    ) -> MirVar: ...
+    def _load_dict_values_membership_result(
+        self, result_alloc: MirVar, bool_type: HirPrimitiveType
+    ) -> MirVar: ...
+    def _load_view_membership_operand(
+        self, addr: MirVar, typ: HirType, name: str
+    ) -> MirVar: ...
+    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType: ...
+    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType: ...
+    def _lower_dict_view_key(
+        self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
+    ) -> MirVar: ...
+    def _lower_dict_view_value(
+        self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
+    ) -> MirVar: ...
+    def _tuple_elem_addr(
+        self, tuple_var: MirVar, elem_type: HirType, index: int, name: str
+    ) -> MirVar: ...
+    def _lower_dict_items_membership_tuple_addr(
+        self, needle_expr: HirExpression
+    ) -> MirVar: ...
+    def _lower_dict_items_membership_scan(
+        self, expr: HirExpression, needle_key: MirVar, needle_value: MirVar
+    ) -> MirVar: ...
     def _effective_vref_receiver_expr(self, expr: HirExpression) -> HirExpression: ...
     def _emit_call_or_invoke(
         self,

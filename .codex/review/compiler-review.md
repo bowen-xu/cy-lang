@@ -1672,6 +1672,10 @@ flag、lvalue materialization 与 callable-storage metadata 的 `FunctionLowerin
 EH 与 callable-storage ABI 保持不变。该批次不代表三大 composition-root 完整 owner migration 或 PRE-013 全量门禁完成。
 
 2026-10-01 PRE-002 MIR variable-lowering host contract closure：为 `variables.py` 补齐变量重定义、constructor、function alias、dict-view、tuple
- metadata、cleanup owner 与 callable-storage 协作的 `FunctionLoweringHost` contract；仅增加 HIR 类型/constructor call 的静态收窄。目标
- BasedPyright/Ruff/compileall 通过，container + class-assign integration `153 passed`；MirLowerer 完整 session/collaborator migration 与 PRE-013
- 全量门禁仍未完成。
+metadata、cleanup owner 与 callable-storage 协作的 `FunctionLoweringHost` contract；仅增加 HIR 类型/constructor call 的静态收窄。目标
+BasedPyright/Ruff/compileall 通过，container + class-assign integration `153 passed`；MirLowerer 完整 session/collaborator migration 与 PRE-013
+全量门禁仍未完成。
+
+2026-10-01 PRE-002/PRE-010 MIR dict-view membership context closure：将 `dict_view_membership.py` 的宽 `dict[str, object]` block 状态收窄为命名
+`_DictViewMembershipBlocks`，并登记 membership scan、dict-view key/value、tuple element 与 block-step host contract。目标
+BasedPyright/Ruff/compileall 通过，dict-view/membership 精准回归 `49 passed`；不改变扫描、cleanup 或 ABI 顺序。
