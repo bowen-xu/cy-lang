@@ -850,6 +850,12 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 unary/membership host contract：`typeflow/engine_unary_membership.py` 改用显式宿主协作协议，
+覆盖 unary/dunder effect、class operator summary、membership type/hash/static-result 分析；保持 operator dispatch、
+StopIteration、hashability 与 payload/cleanup 语义。目标 BasedPyright `0 errors / 42 warnings`、Ruff/compileall、
+TypeFlow `2129 passed / 383 subtests` 通过；全目录 TypeFlow 静态快照为 `922 errors / 9084 warnings`。adapter、tools
+其余静态债务、composition-root、长函数与全量 ABI/LLJIT/native 回归仍待处理。
+
 2026-09-30 完成 PRE-013 hand-written Ruff closure：修复 `cyc/_main_dependencies.py` 与
 `typeflow/engine_reference_values.py` 的导入排序；生成的 `cyc/grounding/primitive_types.py` 按约束未直接修改。
 compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；coding-standard strict `876 modules / 0 findings`、

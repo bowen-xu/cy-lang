@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 unary/membership host contract
+
+- 为 `typeflow/engine_unary_membership.py` 建立显式宿主协作契约，覆盖 unary/dunder effect、class operator summary、
+  membership type/hash/static-result 分析；不改变 operator dispatch、StopIteration、hashability 或 payload/cleanup
+  语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 42 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照为 `922 errors / 9084 warnings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-013 hand-written Ruff closure
 
 - 修复 `cyc/_main_dependencies.py` 与 `typeflow/engine_reference_values.py` 的导入排序；生成的

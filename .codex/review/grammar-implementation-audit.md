@@ -1197,3 +1197,9 @@ effect ownership、字段路径和外部 summary 语义。目标 BasedPyright `0
 compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；coding-standard strict `876 modules / 0 findings`、
 feature ownership audit `0 findings` 与 ownership 单测 `2 passed`。tools 编号分片/类型库存、adapter 动态边界、
 composition-root、长函数及全量 ABI/LLJIT/native 回归仍待处理。
+
+2026-09-30 完成 PRE-002 unary/membership host contract：`typeflow/engine_unary_membership.py` 建立显式宿主协作协议，
+明确 unary/dunder effect、class operator summary 与 membership type/hash/static-result 边界；保持 operator dispatch、
+StopIteration、hashability、payload ownership 与 cleanup 语义。目标 BasedPyright `0 errors / 42 warnings`、
+compileall/Ruff、TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `922 errors / 9084 warnings`。adapter、
+tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
