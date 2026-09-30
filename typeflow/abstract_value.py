@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typeflow.diagnostics import Origin
 from typeflow.type_set import TypeSet
 from typeflow.types import TypeKey, parse_type
-from typeflow.value_domain import UNKNOWN_CONST, LazyIteratorEffect, TypeCertainty
+from typeflow.value_metadata import UNKNOWN_CONST, LazyIteratorEffect, TypeCertainty
 from typeflow.value_operations import (
     join_lazy_iterator_effects,
     join_origins,

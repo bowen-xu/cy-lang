@@ -8,7 +8,7 @@ from typeflow.diagnostics import Origin
 from typeflow.type_bounds import join_top_bounds
 from typeflow.type_set import TypeSet
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
-from typeflow.value_domain import LazyIteratorEffect
+from typeflow.value_metadata import LazyIteratorEffect
 from typeflow.variant_fact import VariantFact
 
 __all__: list[str] = [

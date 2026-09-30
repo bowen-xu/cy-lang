@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["LazyIteratorEffects"]
 
 from dataclasses import replace
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.domain import (
     AbstractValue,
@@ -188,22 +188,31 @@ class LazyIteratorEffects:
     def _lazy_iterator_current_arg_groups(
         self: _LazyIteratorEffectsHost, effect: LazyIteratorEffect
     ) -> tuple[tuple[AbstractValue, ...], ...]:
-        return effect.arg_groups
+        return cast(tuple[tuple[AbstractValue, ...], ...], effect.arg_groups)
 
     def _lazy_iterator_current_arg_group_batch(
         self: _LazyIteratorEffectsHost,
         effect: LazyIteratorEffect,
     ) -> tuple[tuple[AbstractValue, ...], ...]:
-        return effect.arg_group_batches[0] if effect.arg_group_batches else ()
+        return cast(
+            tuple[tuple[AbstractValue, ...], ...],
+            effect.arg_group_batches[0] if effect.arg_group_batches else (),
+        )
 
     def _lazy_iterator_remaining_arg_group_batches(
         self: _LazyIteratorEffectsHost,
         effect: LazyIteratorEffect,
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
         if effect.arg_group_batches:
-            return effect.arg_group_batches[1:]
+            return cast(
+                tuple[tuple[tuple[AbstractValue, ...], ...], ...],
+                effect.arg_group_batches[1:],
+            )
         if effect.arg_groups:
-            return tuple((group,) for group in effect.arg_groups[1:])
+            return cast(
+                tuple[tuple[tuple[AbstractValue, ...], ...], ...],
+                tuple((group,) for group in effect.arg_groups[1:]),
+            )
         return ()
 
     def _apply_lazy_iterator_remaining_success_effects(
