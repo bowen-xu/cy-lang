@@ -1326,6 +1326,13 @@ provider surface 与 LLVM ABI 边界保持不变。三个模块 BasedPyright `0/
 中止，未将其误报为通过。窄范围 IR factory/native provider、MIR EH、exception integration、payload/codegen EH 及
 coding/ownership gate 证据保持有效；全量 compiler/integration、ABI、LLJIT/native 长门禁仍待执行。
 
+2026-10-01 PRE-009 HIR closed-interface call contract closure：closed-interface ABI 参数检查、嵌套类型 mismatch、variant
+member 选择/装箱与 runtime callable escape 已迁入 `call_closed_interface.py`；`CallExpressionInferenceMixin` 通过公开
+`ClosedInterfaceCallMixin` 组合该职责，`call_expression_host.pyi` 同步声明所需协作能力。旧调用入口、诊断文本、HIR
+类型/ABI 语义保持不变。新模块 BasedPyright `0/0`、Ruff/compileall，调用结构/interface ABI/scope semantics
+`282 passed / 42 subtests`，coding-standard strict `916/0`，feature ownership passed；`calls.py` 由 601 行降至 362 行。
+其余 call resolution、composition-root session/collaborator 与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍待处理。
+
 2026-10-01 PRE-009 codegen IR backend narrow contract closure：cache-key、constant 与 zero-cost EH provider 已分别
 迁入 `ir_backend_cache_key_provider.py`、`ir_backend_constant_provider.py`、`ir_backend_eh_provider.py`；原 facade 继续
 re-export 兼容名称并保留 builder/aggregate contract 与 migration manifest。cache identity、constant construction、native

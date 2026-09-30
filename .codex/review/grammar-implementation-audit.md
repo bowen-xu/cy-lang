@@ -1548,3 +1548,9 @@ ABI/LLJIT/native 验证继续列入待办。
 2026-10-01 PRE-013 full-suite probe：全量 `tests/unit` + `tests/integration` 尝试运行约两分钟无输出后中止；不作为
 通过证据。IR factory/native provider、MIR EH、exception integration、payload/codegen EH 的窄回归仍有明确通过记录，
 全量 compiler/ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 HIR closed-interface call contract closure：closed-interface ABI 参数检查、variant coercion 与 class-value
+mismatch 已独立到 `call_closed_interface.py`，调用 facade 通过公开 mixin 组合，host `.pyi` 明确声明 runtime escape、
+protocol coercion 与 variant boxing 边界。未修改 ANTLR/grammar、HIR node 形状或 ABI 语义；调用结构/interface ABI/scope
+semantics `282 passed / 42 subtests`，新模块 BasedPyright `0/0`、Ruff/compileall，coding-standard `916/0`，feature
+ownership passed。剩余 call facade、composition-root 与最终 compiler/ABI/LLJIT/native 验证继续待办。

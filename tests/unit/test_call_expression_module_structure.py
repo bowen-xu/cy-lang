@@ -27,6 +27,7 @@ _CONTRACT: Final[str] = f"{_PACKAGE}.call_contract"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     f"{_PACKAGE}.call_dispatch",
     f"{_PACKAGE}.call_argument_dispatch",
+    f"{_PACKAGE}.call_closed_interface",
     f"{_PACKAGE}.call_method_resolution",
     f"{_PACKAGE}.call_interface_dispatch",
     f"{_PACKAGE}.call_target_resolution",
@@ -42,6 +43,7 @@ _FRAGMENTS: Final[tuple[str, ...]] = (
 _PUBLIC_CLASSES: Final[tuple[str, ...]] = (
     "CallDispatchMixin",
     "CallArgumentDispatchMixin",
+    "ClosedInterfaceCallMixin",
     "CallMethodResolutionMixin",
     "CallInterfaceDispatchMixin",
     "CallTargetResolutionMixin",
@@ -130,8 +132,8 @@ class CallExpressionModuleStructureTests(unittest.TestCase):
         ]
         self.assertEqual([], offenders)
 
-    def test_facade_composes_exactly_thirteen_public_responsibilities(self) -> None:
-        """facade 只按既有顺序组合十三个公开职责。"""
+    def test_facade_composes_exactly_fourteen_public_responsibilities(self) -> None:
+        """facade 只按既有顺序组合十四个公开职责。"""
 
         tree = _tree(_FACADE)
         imports = {
@@ -208,7 +210,7 @@ class CallExpressionModuleStructureTests(unittest.TestCase):
         self.assertEqual(set(), shadowing_names)
         self.assertEqual(
             _PUBLIC_CLASSES,
-            tuple(base.__name__ for base in CallExpressionInferenceMixin.__mro__[1:14]),
+            tuple(base.__name__ for base in CallExpressionInferenceMixin.__mro__[1:15]),
         )
         self.assertEqual(
             ("CallExpressionInferenceMixinBase",),

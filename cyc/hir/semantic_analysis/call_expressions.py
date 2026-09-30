@@ -1,6 +1,7 @@
 """组合 HIR 调用表达式推导职责。"""
 
 from cyc.hir.semantic_analysis.call_argument_dispatch import CallArgumentDispatchMixin
+from cyc.hir.semantic_analysis.call_closed_interface import ClosedInterfaceCallMixin
 from cyc.hir.semantic_analysis.call_constructors import CallConstructorResolutionMixin
 from cyc.hir.semantic_analysis.call_contract import BUILTIN_CALL_NAMES
 from cyc.hir.semantic_analysis.call_destructor_expressions import (
@@ -29,6 +30,7 @@ __all__: list[str] = ["BUILTIN_CALL_NAMES", "CallExpressionInferenceMixin"]
 class CallExpressionInferenceMixin(
     CallDispatchMixin,
     CallArgumentDispatchMixin,
+    ClosedInterfaceCallMixin,
     CallMethodResolutionMixin,
     CallInterfaceDispatchMixin,
     CallTargetResolutionMixin,

@@ -9,6 +9,7 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirFuncType,
+    HirGenericParam,
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirModule,
@@ -17,6 +18,7 @@ from cyc.hir.nodes import (
     HirStatement,
     HirType,
     HirUnresolvedType,
+    HirVariantConsExpr,
     HirVarDecl,
 )
 from cyc.hir.scope_contract import OverloadSetView, SemanticScopeView
@@ -34,6 +36,7 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
     _allow_destructor_exception_constructor_call: bool
     _assigned: set[str]
     _classes: dict[str, HirClass]
+    _current_generic_params: list[HirGenericParam]
     _destructor_local_constructor_receivers: set[str]
     _destructor_self_ref_receivers: set[str]
     _generic_class_instances: dict[GenericClassInstanceKey, HirClass]
@@ -44,6 +47,9 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
     _unpack_temp_counter: int
 
     def _callable_runtime_param_type(self, param_type: HirType) -> HirType: ...
+    def _callable_params(
+        self, func: HirFunction, *, param_offset: int = 0
+    ) -> list[HirParam]: ...
     def _check_call_kwargs(self, func: HirFunction, call: HirCall) -> None: ...
     def _check_explicit_numeric_conversion_assignable(
         self,
@@ -93,6 +99,9 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
         expr: HirExpression,
         expected_type: HirType,
     ) -> HirExpression: ...
+    def _coerce_protocol_value(
+        self, expected_type: HirType, expr: HirExpression
+    ) -> HirExpression: ...
     def _coerce_cref_rvalue(
         self,
         expr: HirExpression,
@@ -107,6 +116,13 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
         closed_interface: bool = False,
     ) -> None: ...
     def _current_function_is_destructor(self) -> bool: ...
+    def _check_function_value_runtime_escape(
+        self,
+        declared: HirType,
+        value: HirExpression,
+        *,
+        context: str = "assignment",
+    ) -> None: ...
     def _ensure_concrete_class(self, cls: HirClass, context: str) -> None: ...
     def _function_effective_return_type(self, func: HirFunction) -> HirType | None: ...
     def _function_has_class_constraint_params(
@@ -228,6 +244,12 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None: ...
+    def _box_variant_expr(
+        self, target_type: HirType, value: HirExpression
+    ) -> HirVariantConsExpr: ...
+    def _coerce_selected_ref_like_variant_member(
+        self, expr: HirVariantConsExpr
+    ) -> None: ...
     def _protocol_interface_methods(
         self, protocol_type: HirType
     ) -> list[HirFunction]: ...

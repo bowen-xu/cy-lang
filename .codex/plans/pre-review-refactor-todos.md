@@ -366,7 +366,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `cyc/hir/builder_statements.py`（612，已降至 421）
 - [ ] `cyc/mir/tuples.py`（608）
 - [x] `cyc/mir/control_flow.py`（601，已降至 490）
-- [ ] `cyc/hir/semantic_analysis/calls.py`（601）
+- [x] `cyc/hir/semantic_analysis/calls.py`（601 → 362，closed-interface ABI/variant coercion 已迁出）
 - [ ] `cyc/mir/exception_try_callable_context.py`（600）
 
 应先标记而非机械拆分的候选：
@@ -391,7 +391,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分增量 | `cyc/mir/exception_try_callable_context.py`（601 → 479） | 递归 try-path 状态搜索已迁入独立路径分析函数；context 建立、storage 更新和结果适配仍由原 mixin 拥有。 |
 | 拆分完成 | `cyc/mir/control_flow.py`（601 → 490） | 静态条件、`isinstance` 类型关系、range 常量方向与预声明去重迁入独立静态分析模块；branch/loop lowering 与 cleanup edge 作为同一控制流编排职责保留。 |
 | 拆分 | `cyc/mir/tuples.py`（608） | tuple construction、projection、copy/destroy 与 callable metadata 混合；按 tuple ABI/lifecycle 拆分。 |
-| 拆分 | `cyc/hir/semantic_analysis/calls.py`（601） | overload candidate、module call、kwargs 和 class method resolution 混合；按 call family 拆分。 |
+| 拆分增量 | `cyc/hir/semantic_analysis/calls.py`（601 → 362） | closed-interface ABI 参数检查、variant coercion 与 class-value mismatch 已迁入 `call_closed_interface.py`；其余 call resolution/argument completion 仍由 facade 协调。 |
 | 拆分 | `cyc/mir/list_index_loops.py`（597） | 具体 index-loop 函数已拆分，但 list metadata 与 loop lowering 仍在同一 feature family；暂保留为 cohesive family，继续观察闭包边界。 |
 | 拆分 | `cyc/mir/expression_result_storage.py`（594） | result storage、temporary ownership 与 aggregate materialization 混合；按 scalar/aggregate/cleanup 拆分。 |
 | 拆分 | `cyc/hir/semantic_analysis/expression_forms.py`（583） | expression form dispatch 与类型约束/错误转换混合；按 grammar expression family 拆分。 |
@@ -2703,3 +2703,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 尝试运行 `tests/unit` 与 `tests/integration` 全量快照；约两分钟无任何测试输出后主动中止，避免继续消耗执行额度。
 - 该结果不作为通过证据；窄范围 IR factory/native provider、MIR EH、exception integration、payload/codegen EH 和
   coding/ownership 门禁证据保持有效。全量 compiler/integration、容器/vref/EH、ABI 与 LLJIT/native 长门禁继续待执行。
+
+### 2026-10-01 PRE-009 HIR closed-interface call contract closure
+
+- 将 `cyc/hir/semantic_analysis/calls.py` 中 closed-interface ABI 参数检查、嵌套类型 mismatch 判定、variant member
+  选择/装箱和 runtime callable escape 检查迁入 `call_closed_interface.py`；`CallExpressionInferenceMixin` 通过公开
+  `ClosedInterfaceCallMixin` 组合该职责，旧调用入口和诊断文本保持兼容。
+- 扩充 `call_expression_host.pyi` 的显式协作契约（callable params、protocol coercion、variant boxing、runtime
+  escape 与当前 generic session），不引入动态属性或 facade 反向导入。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`、Ruff/compileall；调用结构、interface ABI 与 scope semantics
+  `282 passed / 42 subtests`；Python coding-standard strict `916 modules / 0 findings`；feature ownership audit
+  passed；`git diff --check` 通过。
+- `calls.py` 由 601 行降至 362 行；其余 call resolution/argument completion、composition-root session 解耦和
+  PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
