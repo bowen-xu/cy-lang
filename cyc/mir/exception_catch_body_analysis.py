@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFor, HirFunction, HirIf, HirMatch, HirStatement, HirWhile
+from cyc.mir.exception_catch_loop_targets import register_catch_loop_targets
 from cyc.mir.exception_contract import TryCallableContext
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
@@ -52,7 +53,7 @@ def _catch_loop_supports(
     """验证 loop catch 分支并隔离其 callable 证明状态。"""
 
     if isinstance(statement, HirFor):
-        _register_catch_loop_targets(host, statement, context)
+        register_catch_loop_targets(host, statement, context)
     if isinstance(statement, (HirFor, HirWhile)):
         return _catch_branch_body_supports(
             host,
@@ -66,151 +67,6 @@ def _catch_loop_supports(
             context=context.copy(),
         )
     return True
-
-
-def _register_catch_collection_targets(
-    host: ExceptionFinallyHost,
-    statement: HirFor,
-    context: TryCallableContext,
-) -> None:
-    """从 list/dict-view/tuple/array loop 推进 callable 证明。"""
-
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_list_loop(
-            statement,
-            context.clean_callable_list_names,
-            context.clean_callable_tuple_names,
-            context.clean_callable_dict_names,
-        )
-    )
-    context.clean_callable_list_names.update(
-        host._clean_callable_list_targets_from_list_loop(
-            statement,
-            context.clean_callable_list_names,
-            context.clean_callable_tuple_names,
-            context.clean_callable_dict_names,
-        )
-    )
-    context.clean_callable_dict_names.update(
-        host._clean_callable_dict_targets_from_list_loop(
-            statement,
-            context.clean_callable_list_names,
-            context.clean_callable_tuple_names,
-            context.clean_callable_dict_names,
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_dict_view_loop(
-            statement, context.clean_callable_dict_names
-        )
-    )
-    context.clean_callable_list_names.update(
-        host._clean_callable_list_targets_from_dict_view_loop(
-            statement, context.clean_callable_dict_names
-        )
-    )
-    context.clean_callable_dict_names.update(
-        host._clean_callable_dict_targets_from_dict_view_loop(
-            statement, context.clean_callable_dict_names
-        )
-    )
-    context.clean_callable_tuple_names.update(
-        host._clean_callable_tuple_targets_from_dict_items_loop(
-            statement, context.clean_callable_dict_names
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_tuple_loop(
-            statement, context.clean_callable_tuple_names
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_array_loop(
-            statement, context.clean_callable_array_names
-        )
-    )
-
-
-def _register_catch_iterator_targets(
-    host: ExceptionFinallyHost,
-    statement: HirFor,
-    context: TryCallableContext,
-) -> None:
-    """从 iterator loop 推进 callable 证明。"""
-
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_list_iterator_loop(
-            statement, context.clean_callable_list_iterator_names
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_set_iterator_loop(
-            statement, context.clean_callable_set_iterator_names
-        )
-    )
-    context.clean_callable_list_names.update(
-        host._clean_callable_list_targets_from_list_iterator_loop(
-            statement, context.clean_callable_list_iterator_names
-        )
-    )
-    context.clean_callable_dict_names.update(
-        host._clean_callable_dict_targets_from_list_iterator_loop(
-            statement, context.clean_callable_list_iterator_names
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_tuple_iterator_loop(
-            statement,
-            context.clean_callable_tuple_names,
-            context.clean_callable_tuple_iterator_names,
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_array_iterator_loop(
-            statement,
-            context.clean_callable_array_names,
-            context.clean_callable_array_iterator_names,
-        )
-    )
-    context.clean_callable_names.update(
-        host._clean_callable_targets_from_dict_view_iterator_loop(
-            statement,
-            context.clean_callable_dict_names,
-            context.clean_callable_dict_view_iterator_names,
-        )
-    )
-    context.clean_callable_list_names.update(
-        host._clean_callable_list_targets_from_dict_view_iterator_loop(
-            statement,
-            context.clean_callable_dict_names,
-            context.clean_callable_dict_view_iterator_names,
-        )
-    )
-    context.clean_callable_dict_names.update(
-        host._clean_callable_dict_targets_from_dict_view_iterator_loop(
-            statement,
-            context.clean_callable_dict_names,
-            context.clean_callable_dict_view_iterator_names,
-        )
-    )
-    context.clean_callable_tuple_names.update(
-        host._clean_callable_tuple_targets_from_dict_items_iterator_loop(
-            statement,
-            context.clean_callable_dict_names,
-            context.clean_callable_dict_view_iterator_names,
-        )
-    )
-
-
-def _register_catch_loop_targets(
-    host: ExceptionFinallyHost,
-    statement: HirFor,
-    context: TryCallableContext,
-) -> None:
-    """从各类容器 loop 推进 callable storage 证明。"""
-
-    _register_catch_collection_targets(host, statement, context)
-    _register_catch_iterator_targets(host, statement, context)
 
 
 def _catch_branch_body_supports(

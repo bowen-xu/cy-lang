@@ -1261,3 +1261,9 @@ construction、`del` 和异常 payload cleanup。array storage ownership、const
 ABI、placement alias 与 MIR opcode/异常边界保持不变。新模块 BasedPyright `0/0`、Ruff/compileall、coding-standard `901/0`、
 feature ownership passed，array/new/placement 精准回归 `21 passed / 22 deselected`。其余 EH cleanup、大模块、完整
 composition-root 与 PRE-013 最终门禁仍待处理。
+
+2026-10-01 PRE-009 MIR catch loop target proof closure：catch body analysis 中各类 collection/iterator loop 的
+callable-storage proof registration 已迁入 `exception_catch_loop_targets.py`；原模块保留分支 context copy、common-proof
+合并和语句级更新。clean callable 集合顺序、loop target ownership、zero-cost EH fast-path 与异常边界保持不变。新模块
+BasedPyright `0/0`、Ruff/compileall、coding-standard `902/0`、feature ownership passed，MIR EH + exception integration
+`425 passed / 35 subtests`。其余 EH 大模块、完整 composition-root 与 PRE-013 最终门禁仍待处理。

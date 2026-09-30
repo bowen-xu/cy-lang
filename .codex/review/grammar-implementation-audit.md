@@ -1480,3 +1480,9 @@ Ruff/compileall、coding-standard `900/0`，dict-view/container 精准回归 `49
 ownership、callable-storage ABI、placement alias 和异常 cleanup 语义不变。原模块 652→442 行，新模块 BasedPyright `0/0`、
 Ruff/compileall、coding-standard `901/0`，array/new/placement 精准回归 `21 passed`，feature ownership passed。剩余
 EH cleanup、大模块及最终 ABI/LLJIT/native 门禁继续列为未完成。
+
+2026-10-01 MIR catch loop target proof closure：catch body 中 collection/iterator loop 的 callable proof registration
+已拆至 `exception_catch_loop_targets.py`，主分析模块保留路径 context 与 common-proof 合并；clean callable 集合、ownership
+和 zero-cost EH fast-path 语义保持不变。原模块 524→380 行，新模块 BasedPyright `0/0`、Ruff/compileall、coding-standard
+`902/0`，MIR EH + exception integration `425 passed / 35 subtests`，feature ownership passed。剩余 EH 大模块及最终
+ABI/LLJIT/native 门禁继续列为未完成。
