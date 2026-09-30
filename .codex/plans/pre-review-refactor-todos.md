@@ -2674,3 +2674,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `912 modules / 0 findings`；feature ownership audit passed；IR factory/native provider structure `14 passed / 32 subtests`。
 - facade 由 687 行降至 650 行；builder contract、cleanup contract、三大 composition-root、PRE-010 长函数和
   PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 codegen IR backend builder control-flow closure
+
+- 将 `IRBackendBuilderProvider` 的 builder 定位、basic-block 状态、branch/return/invoke/landingpad/resume/switch
+  能力迁入 `ir_backend_builder_control_flow.py`；原 builder facade 继续 re-export 兼容名称并保留 memory/aggregate、
+  arithmetic/cast 能力。保持 zero-cost EH control-flow、terminator 状态、native provider surface 和 LLVM ABI 边界不变。
+- 验证：两个模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `913 modules / 0 findings`；feature ownership audit passed；IR factory/native provider structure `14 passed / 32 subtests`。
+- facade 由 650 行降至 551 行；builder 其余 arithmetic/memory contract、cleanup contract、composition-root、PRE-010
+  长函数和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。

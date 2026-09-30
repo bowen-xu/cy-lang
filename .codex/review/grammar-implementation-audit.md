@@ -1531,3 +1531,9 @@ builder/constant/EH contract、其他 codegen 大模块、composition-root 与�
 surface 或 cache identity。四个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `912/0`，feature
 ownership passed，IR factory/native provider structure `14 passed / 32 subtests`。builder contract、其他 codegen 大模块、
 composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 codegen IR backend builder control-flow closure：builder control-flow contract 已拆至
+`ir_backend_builder_control_flow.py`，原 `ir_backend_provider.py` 保持兼容 facade。未修改 ANTLR 生成物、HIR grammar、
+MIR/LLVM ABI、native provider surface 或 zero-cost EH terminator 语义。两个模块 BasedPyright `0/0`、Ruff/compileall，
+coding-standard strict `913/0`，feature ownership passed，IR factory/native provider structure `14 passed / 32 subtests`。
+builder 其余 arithmetic/memory contract、其他 codegen 大模块、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
