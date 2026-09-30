@@ -1959,6 +1959,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   降至 `2 errors / 7951 warnings`。剩余 2 条为 `abstract_value` 与 value-domain/operations 的真实导入环，
   未用 suppression 掩盖，继续作为独立结构债务处理。
 
+### 2026-09-30 PRE-002 value metadata domain
+
+- 新增 `typeflow/value_metadata.py` 作为 `UNKNOWN_CONST`、`DELETED_CONST`、`TypeCertainty` 和
+  `LazyIteratorEffect` 的 feature-neutral owner；`value_domain.py` 保留兼容转口，`abstract_value` 与
+  `value_operations` 不再反向依赖它。
+- lazy-iterator effect 的 opaque 元数据在 `engine_lazy_iterator_effects.py` 进入 `AbstractValue` 消费边界时
+  使用局部显式 `cast`，不改变实际 payload、ownership、StopIteration 或 cleanup 行为。
+- 验证：TypeFlow BasedPyright `0 errors / 7947 warnings`、Ruff、compileall、相关测试 `2163 passed /
+  587 subtests`；提交 `8324724c`。
+
 ### 2026-09-30 PRE-002 statement transfer host contract
 
 - 为 `typeflow/engine_statement_transfer.py` 建立显式宿主协作契约，覆盖 exception edge/payload/handler refinement、

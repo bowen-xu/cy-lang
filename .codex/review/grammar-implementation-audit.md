@@ -1254,6 +1254,12 @@ tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门�
 TypeFlow `2129 passed / 383 subtests` 通过，提交 `b25da5d0`。全目录 TypeFlow 静态快照为 `21 errors / 8004 warnings`；
 composition-root 协议 self 绑定、reporting 导入环、tools/长函数和最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 PRE-002 value metadata domain：将 `LazyIteratorEffect`、抽象值常量和确定性枚举迁入
+`typeflow/value_metadata.py`，`value_domain.py` 仅保留兼容导出，解除抽象值/值运算导入环；lazy-iterator
+边界显式收窄 opaque payload。BasedPyright `typeflow` 已为 `0 errors / 7947 warnings`，Ruff、compileall 与
+TypeFlow `2163 passed / 587 subtests` 通过，提交 `8324724c`。其余 composition-root、tools、长函数与最终
+ABI/LLJIT/native 门禁仍保持未完成记录。
+
 2026-09-30 完成 PRE-002 engine API/reporting contract：新增 `typeflow/engine_api.py` 窄入口契约，fixture、
 incremental session 和 HIR reporting 改为消费公开分析 API；reporting 结果模型与类型关系实现分别拆到
 `reporting_models.py`、`reporting_type_relation.py`，不改变语义 HIR 报告或 TypeFlow 行为。相关测试

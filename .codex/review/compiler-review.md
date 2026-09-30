@@ -863,6 +863,13 @@ TypeFlow mixin MRO 解耦；reporting 结果模型迁入 `reporting_models.py`�
 `2163 passed / 587 subtests` 通过；全目录 BasedPyright 降至 `2 errors / 7951 warnings`，仅剩
 `abstract_value`/value-domain/operations 导入环，未以 suppression 掩盖。
 
+2026-09-30 完成 PRE-002 value metadata domain：新增 `typeflow/value_metadata.py`，集中拥有抽象值共享的
+常量、`TypeCertainty` 与 `LazyIteratorEffect`；`value_domain.py` 仅保留兼容转口，解除
+`abstract_value → value_operations → value_domain → abstract_value` 导入环。lazy-iterator 在进入
+`AbstractValue` 消费边界时使用局部显式 `cast`，保持 payload/ownership/StopIteration/cleanup 语义。
+验证：BasedPyright `typeflow` `0 errors / 7947 warnings`、Ruff、compileall、TypeFlow `2163 passed /
+587 subtests`；提交 `8324724c`。
+
 2026-09-30 完成 PRE-002 statement transfer host contract：`typeflow/engine_statement_transfer.py` 改用显式宿主协作
 协议，覆盖 exception edge/payload/handler refinement、module/global declaration、invoke/return transfer 与 expected
 annotation；保持 zero-cost EH handler 顺序、payload ownership、声明 storage 与 cleanup 语义。目标 BasedPyright
