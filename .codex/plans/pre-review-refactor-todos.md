@@ -1977,6 +1977,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   全目录 TypeFlow 静态快照降至 `1256 errors / 9456 warnings`。
 - static operators 数值常量契约、adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-002 lazy iterator/bool reduction effects contract
+
+- 为 `typeflow/value_domain.py` 明确 `LazyIteratorEffect` 的 `AbstractValue`/`Expr` 元数据边界，并为
+  `engine_lazy_iterator_effects.py`、`engine_bool_reduction_effects.py` 建立显式宿主协作协议；保持 lazy cursor、
+  StopIteration、短路 bool reduction、payload ownership 与 cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright 分别为 `0 errors / 39 warnings` 与 `0 errors / 41 warnings`；完整
+  TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1167 errors / 9334 warnings`。
+- static operators 数值常量比较、adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-002 lvalue cleanup host contract
 
 - 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、
