@@ -1931,6 +1931,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 reporting type-relation ownership closure
+
+- 删除 `typeflow/reporting.py` 中重复的 `SemanticHIRTypeRelation` 实现，统一由
+  `typeflow/reporting_type_relation.py` 作为唯一 owner；`reporting.py` 保留同名兼容导出，保持既有 import/API
+  兼容，不改变 HIR 报告、子类型判断或 TypeFlow 行为。
+- 验证：目标模块 compileall、Ruff、BasedPyright（`0 errors / 7 warnings`）通过；相关 TypeFlow 测试
+  `2163 passed / 587 subtests` 通过。
+- 仍未完成：`typeflow/` 与 `tools/` 的全量 BasedPyright、三大 composition root 完整 session/collaborator
+  迁移、40 个大模块/长函数拆分及 PRE-013 全量 ABI/LLJIT/native 门禁。
+
 ### 2026-09-30 PRE-002 literal/pattern host contract（本轮收口）
 
 - 为 `typeflow/engine_literals_and_patterns.py` 建立 `_LiteralPatternHost` 最小宿主协作契约，覆盖模式绑定、

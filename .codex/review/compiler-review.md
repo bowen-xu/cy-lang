@@ -1058,3 +1058,9 @@ current-module 状态写回边界；保持 generic inference、method overload�
 目标 BasedPyright `0 errors / 51 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1672 errors / 10052 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
+2026-09-30 完成 PRE-002 reporting type-relation ownership closure：删除 `typeflow/reporting.py` 中重复的
+`SemanticHIRTypeRelation` 实现，统一由 `typeflow/reporting_type_relation.py` 维护，`reporting.py` 仅保留兼容导出。
+目标模块 compileall、Ruff、BasedPyright `0 errors / 7 warnings` 通过；相关 TypeFlow 测试 `2163 passed /
+587 subtests` 通过。全量 BasedPyright、composition-root session/collaborator、长函数与 PRE-013 ABI/LLJIT/native
+门禁仍待完成。

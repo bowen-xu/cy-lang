@@ -1294,3 +1294,8 @@ tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门�
 StopIteration、hashability、payload ownership 与 cleanup 语义。目标 BasedPyright `0 errors / 42 warnings`、
 compileall/Ruff、TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `922 errors / 9084 warnings`。adapter、
 tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
+
+2026-09-30 完成 PRE-002 reporting type-relation ownership closure：移除 reporting facade 内重复的类型关系算法，统一
+从 `reporting_type_relation.py` 导出 `SemanticHIRTypeRelation`，保持既有公开导入路径和子类型判定行为。目标模块
+compileall、Ruff、BasedPyright `0 errors / 7 warnings` 通过；相关 TypeFlow 测试 `2163 passed / 587 subtests` 通过。
+该批次仅收口结构重复；全量 BasedPyright、composition-root、长函数与最终 ABI/LLJIT/native 门禁仍未完成。
