@@ -870,6 +870,13 @@ annotations、callable parameter projection 与 class `__bool__`/`__str__` overl
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1536 errors / 9853 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 lvalue cleanup host contract：field/index lvalue 写回、delete/escape、for binding、
+iterator element ownership 与 tuple target 分发模块改用显式宿主协作协议；保持 deleted-slot、parameter child-delete、
+escape、local-ref/contained-object 与 cleanup 语义。目标 BasedPyright `0 errors / 69 warnings`、Ruff/compileall、
+完整 TypeFlow `2129 passed / 383 subtests` 与 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow
+全目录静态快照降至 `1494 errors / 9798 warnings`。adapter、tools 其余静态债务、composition-root、长函数和
+PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 type-object builtins host contract：type-object constructor、str overload、class dispatch、
 len metadata 与 iterator static facts 模块改用显式宿主协作协议；保持 primitive/class construction、interface dispatch、
 静态容器长度、iterator child facts 与 summary ownership 语义。目标 BasedPyright `0 errors / 64 warnings`、

@@ -1931,6 +1931,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 lvalue cleanup host contract
+
+- 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、
+  for binding、iterator element ownership 与 tuple target 分发；不改变 deleted-slot、parameter child-delete、
+  escape、local-ref/contained-object 或 cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 69 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `1494 errors / 9798 warnings`；coding-standard strict
+  `876 modules / 0 findings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
+  门禁仍未完成。
+
 ### 2026-09-30 PRE-002 class patterns host contract
 
 - 为 `typeflow/engine_class_patterns.py` 建立显式宿主协作契约，覆盖 tuple/class pattern、typeof equality/identity、
