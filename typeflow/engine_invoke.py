@@ -4,16 +4,20 @@ from __future__ import annotations
 
 __all__ = ["InvokeAnalysis"]
 
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Expr,
     Invoke,
 )
+from typeflow.policy import TypeFlowPolicy
 from typeflow.type_key_analysis import type_key_contains
 from typeflow.types import (
     TypeKey,
@@ -21,10 +25,96 @@ from typeflow.types import (
 )
 
 
+class _InvokeAnalysisHost(Protocol):
+    """invoke 分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    policy: TypeFlowPolicy
+    _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
+
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+
+    def _infer_call_args_and_exprs(
+        self, args: tuple[Expr, ...], env: TypeEnv
+    ) -> tuple[list[AbstractValue], list[Expr]]: ...
+
+    def _infer_kwarg_unpacks(
+        self, unpacks: tuple[Expr, ...], env: TypeEnv
+    ) -> tuple[tuple[str, AbstractValue], ...]: ...
+
+    def _kwarg_unpack_exprs(
+        self, unpacks: tuple[Expr, ...], env: TypeEnv
+    ) -> tuple[tuple[str, Expr], ...]: ...
+
+    def _is_type_object_value(self, value: AbstractValue) -> bool: ...
+
+    def _infer_type_object_call_named(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
+
+    def _type_object_value_name(self, value: AbstractValue) -> str: ...
+
+    def _complete_call_args(
+        self, *args: object, **kwargs: object
+    ) -> list[AbstractValue] | None: ...
+
+    def _complete_call_exprs(
+        self, *args: object, **kwargs: object
+    ) -> tuple[Expr, ...] | None: ...
+
+    def _infer_callable_candidate(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_callable_storage(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_mixed_type_object_invoke_members(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
+
+    def _infer_invoke_with_values(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
+
+    def _projected_positional_arg_count(self, args: tuple[Expr, ...]) -> int | None: ...
+
+    def _projected_call_kwargs(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[str, Expr], ...] | None: ...
+
+    def _type_object_constructor_expected_annotations_for_value(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]: ...
+
+    def _call_layout_expected_annotations(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None: ...
+
+    def _callable_signature_members(
+        self, value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _callable_generic_name(self, typ: TypeKey) -> str | None: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _bind_callable_generic_annotation(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+
+    def _substitute_callable_type_key(
+        self, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey: ...
+
+    def _non_callable_invoke_members(
+        self, value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
+
+
 class InvokeAnalysis:
     """推导 callable invoke、参数期望和非 callable 诊断。"""
 
-    def _infer_invoke(self, expr: Invoke, env: TypeEnv) -> AbstractValue:
+    def _infer_invoke(
+        self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv
+    ) -> AbstractValue:
         callable_value = self.infer_expr(expr.callable_expr, env)
         args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
         kwargs = tuple(
@@ -44,7 +134,7 @@ class InvokeAnalysis:
         )
 
     def _infer_invoke_with_values(
-        self,
+        self: _InvokeAnalysisHost,
         callable_value: AbstractValue,
         args: list[AbstractValue],
         arg_exprs: tuple[Expr, ...] | None = None,
@@ -170,7 +260,7 @@ class InvokeAnalysis:
         )
 
     def _invoke_expected_annotations(
-        self,
+        self: _InvokeAnalysisHost,
         callable_value: AbstractValue,
         expr: Invoke,
         env: TypeEnv,
@@ -254,7 +344,7 @@ class InvokeAnalysis:
         return tuple(positional), {}
 
     def _non_callable_invoke_members(
-        self, callable_value: AbstractValue
+        self: _InvokeAnalysisHost, callable_value: AbstractValue
     ) -> tuple[TypeKey, ...]:
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:
             return ()
