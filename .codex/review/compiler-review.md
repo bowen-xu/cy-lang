@@ -863,6 +863,13 @@ current-module 状态边界；保持符号可见性、别名解析、generic cla
 `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1578 errors / 9924 warnings`。adapter、tools 其余
 静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 builtin calls host contract：primitive/type/print/dict/container constructor expected
+annotations、callable parameter projection 与 class `__bool__`/`__str__` overload 模块改用显式宿主协作协议，并
+收紧 expected layout 返回类型；保持 builtin 参数布局、constructor dispatch、overload 选择与 ownership 语义。
+目标 BasedPyright `0 errors / 57 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与
+coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1536 errors / 9853 warnings`。
+adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 type-object builtins host contract：type-object constructor、str overload、class dispatch、
 len metadata 与 iterator static facts 模块改用显式宿主协作协议；保持 primitive/class construction、interface dispatch、
 静态容器长度、iterator child facts 与 summary ownership 语义。目标 BasedPyright `0 errors / 64 warnings`、
