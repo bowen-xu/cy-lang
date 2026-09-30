@@ -850,6 +850,13 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 function specialization host contract：`typeflow/engine_function_specialization.py` 改用显式
+宿主协作协议，覆盖 generic binding、declared metadata substitution、ref upcast、empty-dict coercion 与 dataclass
+IR annotation rewrite；明确 `current_module` 边界，不改变 specialization、generic bounds、reference ownership 或
+declared effect 语义。目标 BasedPyright `0 errors / 66 warnings`、Ruff/compileall、TypeFlow `2129 passed / 383 subtests`
+通过；全目录 TypeFlow 静态快照为 `604 errors / 8674 warnings`。adapter、tools 其余静态债务、composition-root、
+长函数与全量 ABI/LLJIT/native 回归仍待处理。
+
 2026-09-30 完成 PRE-002 function keys host contract：`typeflow/engine_function_keys.py` 改用显式宿主协作协议，覆盖
 function registration、storage/static specialization key、generic binding、cref autobind 与 declared-storage
 coercion；明确 `current_module` 与 specialization state 边界，不改变 overload、generic 或 reference ownership 语义。
