@@ -1614,3 +1614,7 @@ coding-standard strict `922/0` 通过，开放式 mixin BasedPyright 与基线�
 zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
 context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余
 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量门禁仍未完成。
+2026-10-01 PRE-010 MIR finally-return analysis closure：将 `exception_finally_return_analysis.py` 的 if/match 分支递归与 for-loop
+调用/context 传播抽为独立协作方法，主扫描由 241 行降至 179 行；保持 return-call zero-cost、nested try、loop clean proof、显式
+exception ABI 和 fail-closed 顺序不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；
+其余 PRE-010/PRE-011、composition-root owner migration 与 PRE-013 全量门禁仍待处理。

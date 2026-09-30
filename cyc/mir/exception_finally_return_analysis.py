@@ -28,6 +28,67 @@ from cyc.mir.exception_contract import TryCallableContext
 class ExceptionFinallyReturnAnalysisMixin:
     """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
 
+    def _try_finally_return_nested_branches(
+        self: ExceptionFinallyHost,
+        nested: HirIf | HirMatch,
+        current_func: HirFunction,
+        visiting: set[int] | None,
+        context: TryCallableContext,
+        saw_return: bool,
+    ) -> tuple[bool, bool]:
+        """递归扫描 if/match 分支并合并 return 事实。"""
+        branch_bodies = (
+            [nested.then_body, *(body for _, body in nested.elif_clauses)]
+            if isinstance(nested, HirIf)
+            else [case.body for case in nested.cases]
+        )
+        if isinstance(nested, HirIf) and nested.else_body:
+            branch_bodies.append(nested.else_body)
+        for branch_body in branch_bodies:
+            branch_context = context.copy()
+            supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
+                branch_body,
+                current_func,
+                visiting,
+                **branch_context.as_mutable_support_kwargs(),
+            )
+            if not supported:
+                return False, saw_return
+            saw_return = saw_return or branch_saw
+        return True, saw_return
+
+    def _try_finally_return_loop_supports_zero_cost(
+        self: ExceptionFinallyHost,
+        loop: HirFor,
+        current_func: HirFunction,
+        visiting: set[int] | None,
+        context: TryCallableContext,
+        saw_return: bool,
+    ) -> tuple[bool, bool]:
+        """验证 finally-return 扫描中的 for-loop 调用与 body。"""
+        if self._statement_dynamic_call_effect_summary(
+            loop,
+            current_func=current_func,
+            **context.as_mutable_support_kwargs(),
+            allow_clean_vref_dispatch=True,
+        ).dynamic_call_boundary:
+            return False, saw_return
+        if self._stmt_calls_explicit_exception_abi_function(
+            loop,
+            current_func,
+            **context.as_mutable_support_kwargs(),
+        ):
+            return False, saw_return
+        loop_context = context.copy()
+        self._update_finally_return_loop_context(loop, loop_context)
+        supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
+            loop.body,
+            current_func,
+            visiting,
+            **loop_context.as_mutable_support_kwargs(),
+        )
+        return supported, saw_return or branch_saw
+
     def _try_finally_return_body_supports_zero_cost(
         self: ExceptionFinallyHost,
         body: list[HirStatement],
@@ -122,89 +183,27 @@ class ExceptionFinallyReturnAnalysisMixin:
                     saw_return = True
                     continue
                 return False, saw_return
-            if isinstance(nested, HirIf):
-                branch_bodies = [nested.then_body]
-                branch_bodies.extend(elif_body for _, elif_body in nested.elif_clauses)
-                if nested.else_body:
-                    branch_bodies.append(nested.else_body)
-                for branch_body in branch_bodies:
-                    branch_context = context.copy()
-                    supported, branch_saw = (
-                        self._try_finally_return_body_supports_zero_cost(
-                            branch_body,
-                            current_func,
-                            visiting,
-                            **branch_context.as_mutable_support_kwargs(),
-                        )
-                    )
-                    if not supported:
-                        return False, saw_return
-                    saw_return = saw_return or branch_saw
-                continue
-            if isinstance(nested, HirMatch):
-                for case in nested.cases:
-                    case_context = context.copy()
-                    supported, branch_saw = (
-                        self._try_finally_return_body_supports_zero_cost(
-                            case.body,
-                            current_func,
-                            visiting,
-                            **case_context.as_mutable_support_kwargs(),
-                        )
-                    )
-                    if not supported:
-                        return False, saw_return
-                    saw_return = saw_return or branch_saw
-                continue
-            if isinstance(nested, HirFor):
-                if self._statement_dynamic_call_effect_summary(
-                    nested,
-                    current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                    allow_clean_vref_dispatch=True,
-                ).dynamic_call_boundary:
-                    return False, saw_return
-                if self._stmt_calls_explicit_exception_abi_function(
+            if isinstance(nested, (HirIf, HirMatch)):
+                supported, saw_return = self._try_finally_return_nested_branches(
                     nested,
                     current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                ):
-                    return False, saw_return
-                loop_context = context.copy()
-                self._update_finally_return_loop_context(nested, loop_context)
-                supported, branch_saw = (
-                    self._try_finally_return_body_supports_zero_cost(
-                        nested.body,
-                        current_func,
-                        visiting,
-                        **loop_context.as_mutable_support_kwargs(),
-                    )
+                    visiting,
+                    context,
+                    saw_return,
                 )
                 if not supported:
                     return False, saw_return
-                saw_return = saw_return or branch_saw
+                continue
+            if isinstance(nested, HirFor):
+                supported, saw_return = self._try_finally_return_loop_supports_zero_cost(
+                    nested,
+                    current_func,
+                    visiting,
+                    context,
+                    saw_return,
+                )
+                if not supported:
+                    return False, saw_return
                 continue
             if isinstance(
                 nested, (HirRaise, HirBreak, HirContinue, HirWhile, HirFunction)

@@ -3142,3 +3142,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 bare raise、record-view re-raise、用户异常对象、精确异常名、分支共同证明和 fail-closed `None` 语义不变；主函数由 290 行降至 166 行。
 - 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
 - 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
+
+### 2026-10-01 PRE-010 MIR finally-return analysis closure
+
+- 将 `exception_finally_return_analysis.py` 的 if/match 分支递归与 for-loop 调用/上下文传播抽为独立协作方法；主扫描继续负责 return/try/var-decl/del 的 fail-closed 判定与 clean context 生命周期。
+- 保持 return call zero-cost、nested try、loop target clean proof、显式 exception ABI 与 zero-cost EH 语义不变；主函数由 241 行降至 179 行。
+- 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
+- 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
