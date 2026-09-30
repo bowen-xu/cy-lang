@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 function keys host contract
+
+- 为 `typeflow/engine_function_keys.py` 建立显式宿主协作契约，覆盖 function registration、storage/static
+  specialization key、generic binding、cref autobind 与 declared-storage coercion；明确 `current_module` 和
+  specialization state 边界，不改变 overload、generic 或 reference ownership 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 44 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照为 `635 errors / 8671 warnings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-002 operators host contract
 
 - 为 `typeflow/engine_operators.py` 建立显式宿主协作契约，覆盖 identity/reference、list/tuple concat、binary

@@ -1198,6 +1198,12 @@ compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；
 feature ownership audit `0 findings` 与 ownership 单测 `2 passed`。tools 编号分片/类型库存、adapter 动态边界、
 composition-root、长函数及全量 ABI/LLJIT/native 回归仍待处理。
 
+2026-09-30 完成 PRE-002 function keys host contract：`typeflow/engine_function_keys.py` 建立显式宿主协作协议，明确
+function registration、storage/static specialization key、generic binding、cref autobind 与 declared-storage
+coercion 边界；保持 `current_module`、specialization state、overload、generic 与 reference ownership 语义。目标
+BasedPyright `0 errors / 44 warnings`、compileall/Ruff、TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为
+`635 errors / 8671 warnings`。adapter、tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
+
 2026-09-30 完成 PRE-002 operators host contract：`typeflow/engine_operators.py` 建立显式宿主协作协议，明确
 identity/reference、list/tuple concat、binary overload、pointer arithmetic、lambda capture escape 与 child-delete
 path 边界；保留 `_next_container_site` 状态生命周期，不改变 operator、ownership 或 StopIteration effect 语义。目标
