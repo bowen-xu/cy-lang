@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["TypeObjectBuiltins"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -23,6 +26,7 @@ from typeflow.engine_helpers import (
     normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     NewObject,
@@ -35,11 +39,68 @@ from typeflow.types import (
 )
 
 
+class _TypeObjectBuiltinsHost(Protocol):
+    """type-object constructor、len 和 iterator metadata 所需的宿主契约。"""
+
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _static_or_dynamic_sized_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_tuple_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _tuple_runtime_const: Callable[..., object]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+    _is_type_object_value: Callable[[AbstractValue], bool]
+    _infer_new_object_with_values: Callable[..., AbstractValue]
+    _infer_str_constructor_call: Callable[..., AbstractValue]
+    _infer_none_type_constructor_call: Callable[..., AbstractValue]
+    _infer_direct_primitive_constructor_call: Callable[..., AbstractValue]
+    _type_object_value_members: Callable[[AbstractValue], tuple[TypeKey, ...]]
+    _is_interface_type: Callable[[TypeKey], bool]
+    _type_object_dispatch_classes_for_target: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _qualified_class_name: Callable[[ClassDef], str]
+    _static_list_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_set_entry_maybe_present: Callable[[AbstractValue], bool]
+    _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_view_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_range_bounds: Callable[..., tuple[int, int, int] | None]
+    _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_iterable_prefix_tail_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]] | None
+    ]
+    _iter_prefix_const: Callable[..., object]
+    _static_iterable_len: Callable[..., int | None]
+
+    _dict_constructor_pair_type: Callable[..., tuple[TypeKey, TypeKey] | None]
+    _static_dict_constructor_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_pair_values: Callable[..., tuple[AbstractValue, AbstractValue] | None]
+    _infer_class_str_overload: Callable[..., AbstractValue | None]
+    _infer_class_str_like_overload: Callable[..., AbstractValue | None]
+    _type_object_call_target: Callable[..., AbstractValue | None]
+    _infer_type_object_call_named: Callable[..., AbstractValue]
+    _infer_type_object_primitive_constructor_call: Callable[..., AbstractValue]
+    _type_object_constructible_primitive_types: Callable[..., tuple[TypeKey, ...]]
+    _primitive_zero_value: Callable[..., AbstractValue]
+    _primitive_zero_const: Callable[..., object]
+    _type_object_constructible_class_names: Callable[..., tuple[str, ...]]
+    _constructible_class_name_for_type_object_target: Callable[..., str]
+    _supports_len: Callable[[TypeKey], bool]
+    _static_len_value: Callable[..., int | None]
+    _static_iter_len_value: Callable[..., int | None]
+    _static_iter_const: Callable[..., object]
+
+
 class TypeObjectBuiltins:
     """推导 type-object constructors、len 和 iterator metadata。"""
 
     def _dict_constructor_storage_types(
-        self,
+        self: _TypeObjectBuiltinsHost,
         source: AbstractValue,
         fallback_key: TypeKey,
         fallback_value: TypeKey,
@@ -69,7 +130,9 @@ class TypeObjectBuiltins:
                 return pair_type
         return fallback_key, fallback_value
 
-    def _dict_constructor_pair_type(self, typ: TypeKey) -> tuple[TypeKey, TypeKey] | None:
+    def _dict_constructor_pair_type(
+        self: _TypeObjectBuiltinsHost, typ: TypeKey
+    ) -> tuple[TypeKey, TypeKey] | None:
         if self._is_ref_like_type(typ):
             inner = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
             if len(inner.members) != 1:
@@ -109,7 +172,7 @@ class TypeObjectBuiltins:
         return parse_type(key_set.to_storage_type()), parse_type(value_set.to_storage_type())
 
     def _static_dict_constructor_entries(
-        self, source: AbstractValue
+        self: _TypeObjectBuiltinsHost, source: AbstractValue
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         entries = self._static_or_dynamic_sized_iterable_entries(source, "dict constructor")
         if entries is None:
@@ -129,7 +192,7 @@ class TypeObjectBuiltins:
         return normalize_static_dict_entries(tuple(dict_entries))
 
     def _static_pair_values(
-        self, value: AbstractValue
+        self: _TypeObjectBuiltinsHost, value: AbstractValue
     ) -> tuple[AbstractValue, AbstractValue] | None:
         entries = self._static_tuple_entries(value)
         if entries is not None:
@@ -173,12 +236,12 @@ class TypeObjectBuiltins:
         )
 
     def _infer_class_str_overload(
-        self, value: AbstractValue, value_type: TypeKey
+        self: _TypeObjectBuiltinsHost, value: AbstractValue, value_type: TypeKey
     ) -> AbstractValue | None:
         return self._infer_class_str_like_overload("str", "__str__", value, value_type)
 
     def _infer_class_str_like_overload(
-        self,
+        self: _TypeObjectBuiltinsHost,
         builtin_name: str,
         method_name: str,
         value: AbstractValue,
@@ -205,7 +268,9 @@ class TypeObjectBuiltins:
                 result = result.join(str_value, max_members=self.max_variant_members)
         return result if matched else None
 
-    def _type_object_call_target(self, name: str, env: TypeEnv) -> AbstractValue | None:
+    def _type_object_call_target(
+        self: _TypeObjectBuiltinsHost, name: str, env: TypeEnv
+    ) -> AbstractValue | None:
         binding = env.lookup(name)
         if binding is None or not binding.initialized or binding.deleted or binding.moved:
             return None
@@ -214,7 +279,7 @@ class TypeObjectBuiltins:
         return None
 
     def _infer_type_object_call_named(
-        self,
+        self: _TypeObjectBuiltinsHost,
         name: str,
         type_object: AbstractValue,
         args: list[AbstractValue],
@@ -245,7 +310,7 @@ class TypeObjectBuiltins:
         return result
 
     def _infer_type_object_primitive_constructor_call(
-        self,
+        self: _TypeObjectBuiltinsHost,
         typ: TypeKey,
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -261,7 +326,7 @@ class TypeObjectBuiltins:
         return self._infer_direct_primitive_constructor_call(typ, args)
 
     def _type_object_constructible_primitive_types(
-        self, name: str, type_object: AbstractValue
+        self: _TypeObjectBuiltinsHost, name: str, type_object: AbstractValue
     ) -> tuple[TypeKey, ...]:
         result: list[TypeKey] = []
         for member in sorted(self._type_object_value_members(type_object), key=str):
@@ -272,14 +337,14 @@ class TypeObjectBuiltins:
                 result.append(target)
         return tuple(result)
 
-    def _primitive_zero_value(self, typ: TypeKey) -> AbstractValue:
+    def _primitive_zero_value(self: _TypeObjectBuiltinsHost, typ: TypeKey) -> AbstractValue:
         return AbstractValue.of_type(
             typ,
             const_value=self._primitive_zero_const(typ),
             origin=f"type object zero {typ}",
         )
 
-    def _primitive_zero_const(self, typ: TypeKey) -> object:
+    def _primitive_zero_const(self: _TypeObjectBuiltinsHost, typ: TypeKey) -> object:
         if typ in INTEGER_PRIMITIVES:
             return 0
         if typ in FLOAT_PRIMITIVES:
@@ -293,7 +358,7 @@ class TypeObjectBuiltins:
         return UNKNOWN_CONST
 
     def _type_object_constructible_class_names(
-        self, name: str, type_object: AbstractValue
+        self: _TypeObjectBuiltinsHost, name: str, type_object: AbstractValue
     ) -> tuple[str, ...]:
         class_names: list[str] = []
         invalid: list[str] = []
@@ -327,13 +392,13 @@ class TypeObjectBuiltins:
         return tuple(dict.fromkeys(class_names))
 
     def _constructible_class_name_for_type_object_target(
-        self, target: TypeKey, class_def: ClassDef
+        self: _TypeObjectBuiltinsHost, target: TypeKey, class_def: ClassDef
     ) -> str:
         if target.kind == TypeKind.CLASS and self._lookup_class_by_name(str(target)) is class_def:
             return str(target)
         return self._qualified_class_name(class_def)
 
-    def _supports_len(self, typ: TypeKey) -> bool:
+    def _supports_len(self: _TypeObjectBuiltinsHost, typ: TypeKey) -> bool:
         if self._is_ref_like_type(typ):
             inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
             return all(self._supports_len(inner) for inner in inner_types.members)
@@ -355,7 +420,9 @@ class TypeObjectBuiltins:
             }
         )
 
-    def _static_len_value(self, value: AbstractValue, typ: TypeKey) -> int | None:
+    def _static_len_value(
+        self: _TypeObjectBuiltinsHost, value: AbstractValue, typ: TypeKey
+    ) -> int | None:
         if typ.kind == TypeKind.TUPLE:
             return len(typ.args)
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST}:
@@ -399,7 +466,9 @@ class TypeObjectBuiltins:
             return len(value.const_value.encode("utf-8"))
         return None
 
-    def _static_iter_len_value(self, value: AbstractValue) -> int | None:
+    def _static_iter_len_value(
+        self: _TypeObjectBuiltinsHost, value: AbstractValue
+    ) -> int | None:
         entries = self._static_iter_entries(value)
         if entries is not None:
             return len(entries)
@@ -410,7 +479,7 @@ class TypeObjectBuiltins:
             return None
         return length
 
-    def _static_iter_const(self, value: AbstractValue) -> object:
+    def _static_iter_const(self: _TypeObjectBuiltinsHost, value: AbstractValue) -> object:
         entries = self._static_iterable_entries(value)
         if entries is not None:
             return ("iter_static", entries)
