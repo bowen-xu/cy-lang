@@ -2619,3 +2619,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   0 findings`、feature ownership audit passed；match 精准回归 `132 passed / 109 deselected`。
 - 原 `match_control_flow.py` 由 775 行降至 619 行；其余 match binding/condition 大职责、EH 大模块、composition-root
   完整 session/collaborator、PRE-010 长函数和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 MIR payload-borrow return closure
+
+- 将 `cyc/mir/exception_payload_borrow_solver.py` 中 payload ref 与 payload-ref-container 的直接返回、只读方法递归
+  判定迁入 `cyc/mir/exception_payload_borrow_returns.py`；原 solver 保留 escape/store/call/mutation 与 alias-flow 编排。
+  保持 const-method 限制、递归 visiting guard、payload ownership、zero-cost EH cleanup 和 ABI 判定不变。
+- 验证：两个模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `905 modules / 0 findings`；compiler feature ownership audit passed；payload integration `6 passed / 13 subtests`、
+  codegen EH `23 passed / 38 subtests`，MIR EH + exception integration `425 passed / 35 subtests`。
+- 原 solver 由 733 行降至 543 行；剩余 payload alias/container flow、其他 EH 大模块、三大 composition-root 完整
+  session/collaborator 解耦、PRE-010 长函数和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。

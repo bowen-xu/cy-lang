@@ -1279,3 +1279,10 @@ BasedPyright `0/0`、Ruff/compileall、coding-standard `902/0`、feature ownersh
 guard、payload ownership、cleanup 和 zero-cost EH 边界保持不变。新模块与 facade BasedPyright `0/0`、Ruff/compileall，
 coding-standard strict `904/0`，feature ownership passed；MIR EH + exception integration `425 passed / 35 subtests`。
 record/container flow、payload solver、大模块、composition-root 完整解耦和最终 ABI/LLJIT/native 门禁仍是未完成项。
+
+2026-10-01 PRE-009 MIR payload-borrow return closure：payload ref 与 payload-ref-container 的直接返回判定已拆至
+`cyc/mir/exception_payload_borrow_returns.py`，solver 保留 escape/store/call/mutation 和 alias-flow 编排。const-method
+限制、递归 guard、payload ownership、zero-cost EH cleanup 与 ABI 判定保持不变。新模块与 facade BasedPyright `0/0`、
+Ruff/compileall，coding-standard strict `905/0`，feature ownership passed；payload integration `6 passed / 13 subtests`、
+codegen EH `23 passed / 38 subtests`、MIR EH + exception integration `425 passed / 35 subtests`。剩余 alias/container flow、
+EH 大模块、composition-root 完整解耦与最终 ABI/LLJIT/native 门禁仍待处理。

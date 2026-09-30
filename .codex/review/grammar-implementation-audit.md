@@ -1499,3 +1499,10 @@ record/container flow。未修改 ANTLR 生成物、HIR grammar、MIR/LLVM ABI�
 边界。两个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `904/0`，feature ownership passed，
 MIR EH + exception integration `425 passed / 35 subtests`。剩余非本批次语法单元、大型 facade、composition-root 与
 最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 MIR payload-borrow return closure：payload ref/ref-container 的直接返回和 const read-only helper 递归判定已
+独立到 `exception_payload_borrow_returns.py`，主 solver 继续负责 escape/store/call/mutation 与 alias-flow。未修改 ANTLR
+生成物、HIR grammar、MIR/LLVM ABI、payload ownership 或 zero-cost EH cleanup 边界。两个模块 BasedPyright `0/0`、
+Ruff/compileall，coding-standard strict `905/0`，feature ownership passed；payload integration `6 passed / 13 subtests`、
+codegen EH `23 passed / 38 subtests`、MIR EH + exception integration `425 passed / 35 subtests`。剩余 alias/container flow、
+其他异常语法单元、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
