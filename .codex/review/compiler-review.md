@@ -1163,3 +1163,9 @@ ABI/LLJIT/native 门禁仍未完成。
 `383 errors / 1275 warnings`，剩余错误集中于 `numeric.py`、`objects.py`、`inline_builtins.py` 与 `llvm_gen.py`。
 本轮不再对这四个高耦合库存做大范围行为改造；TypeFlow/tools 静态债务、三大 composition-root 完整
 session/collaborator 解耦、长函数拆分及 PRE-013 全量 compile/test、ABI、LLJIT/native 验证仍未完成。
+
+2026-09-30 完成 PRE-004 function host static composition boundary：`FunctionCodegenMixin` 运行时保留空 host marker，
+静态 composition root 使用空 base，function fragments 仍通过 `FunctionCodegenHost` self contract 获取 capability；
+不改变 MRO、function ABI 或 terminator 行为。function structure `6 passed / 7 subtests`，LLVM root BasedPyright
+错误由 40 降至 35。Vref/cleanup host protocol 冲突、numeric/objects/inline_builtins、TypeFlow/tools、长函数和
+PRE-013 最终门禁仍未完成。

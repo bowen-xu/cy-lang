@@ -1394,3 +1394,8 @@ integration、其余 EH fragment 和 PRE-013 最终 ABI/LLJIT/native 门禁仍�
 发射逻辑及 ABI 不变。结构测试 `6 passed / 7 subtests`，目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall
 与 compiler coding-standard `519 modules / 0 findings` 通过。numeric/objects/externs 静态库存及 PRE-013 最终
 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 完成 function host static composition boundary：运行时 MRO 继续包含空 `FunctionCodegenHost`，静态
+composition root 不再直接继承其 Protocol；function fragments 的显式 host contract、function ABI 和 terminator
+行为保持不变。结构测试 `6 passed / 7 subtests`，LLVM root 静态错误由 40 降至 35；其余 Vref/cleanup protocol
+冲突、numeric/objects/inline_builtins、TypeFlow/tools、长函数与 PRE-013 门禁仍未完成。

@@ -2422,3 +2422,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 本轮暂不继续展开这四个高耦合库存，避免在 tokens/时间受限时引入跨职责行为风险；其余 TypeFlow/tools 静态债务、
   TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 解耦、长函数拆分，以及 PRE-013 全量 compile/test、
   ABI、LLJIT/native 验证仍明确保持未完成，供人工 review 前继续处理。
+
+### 2026-09-30 PRE-004 function host static composition boundary
+
+- `FunctionCodegenMixin` 在运行时继续保留空 `FunctionCodegenHost` marker，静态 composition root 改用空 base；function
+  fragments 仍通过 `FunctionCodegenHost` self contract 获取 capability，避免 Protocol 直接进入 `LLVMCodeGen` 多重
+ 继承，不改变实际 MRO、function ABI 或 terminator 行为。
+- 验证：function structure `6 passed / 7 subtests`；LLVM root BasedPyright 错误由 40 降至 35。
+- Vref/cleanup host protocol 冲突、numeric/objects/inline_builtins 静态库存、TypeFlow/tools、长函数及 PRE-013
+  最终门禁仍未完成。
