@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["DictIndexValues"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -36,11 +38,58 @@ from typeflow.types import (
 )
 
 
+class _DictIndexValuesHost(Protocol):
+    """声明 dict/index value 推导所需的最小宿主协作面。"""
+
+    max_variant_members: int
+    _is_slice_value: Callable[..., bool]
+    _slice_result_type: Callable[..., AbstractValue | None]
+    _dynamic_slice_result_type: Callable[..., AbstractValue | None]
+    _infer_sequence_getitem: Callable[..., AbstractValue | None]
+    _slice_access_value: Callable[..., AbstractValue]
+    _dynamic_slice_access_value: Callable[..., AbstractValue]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _is_ref_like_type: Callable[..., bool]
+    _static_list_index_value: Callable[..., AbstractValue | None]
+    _single_container_element_storage: Callable[..., str | None]
+    _static_tuple_index_value: Callable[..., AbstractValue | None]
+    _tuple_index_contained_object_ids: Callable[..., frozenset[str]]
+    _tuple_index_local_ref_targets: Callable[..., frozenset[str]]
+    _dict_receiver_key_value_types: Callable[..., tuple[TypeKey, TypeKey]]
+    _type_set_assignable_to: Callable[..., bool]
+    _check_hashable_value: Callable[..., None]
+    _dict_possible_read_value: Callable[..., AbstractValue]
+    _reject_deleted_slot_value: Callable[..., None]
+    _lookup_method: Callable[..., object | None]
+    _dispatch_classes_for_type: Callable[..., tuple[object, ...]]
+    _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _type_sets_may_overlap: Callable[..., bool]
+    _tuple_const_from_values: Callable[..., object]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+
+    _index_access_with_values: Callable[..., AbstractValue]
+    _value_may_support_index_access: Callable[..., bool]
+    _type_may_support_index_access: Callable[..., bool]
+    _index_slice_expr: Callable[..., SliceExpr | None]
+    _static_slice_step_is_zero: Callable[..., bool]
+    _static_dict_key_value: Callable[..., AbstractValue | None]
+    _static_dict_key_present: Callable[..., bool | None]
+    _static_dict_dynamic_key_cannot_match: Callable[..., bool]
+    _static_dict_dynamic_value_cannot_match: Callable[..., bool]
+    _static_dict_entry_key_may_match: Callable[..., bool]
+    _static_dict_dynamic_remove_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
+    _static_dict_possible_values: Callable[..., AbstractValue | None]
+    _static_dict_popitem_value: Callable[..., AbstractValue]
+
+
 class DictIndexValues:
     """推导 dict key lookup、remove marker 和 possible values。"""
 
     def _index_access_with_values(
-        self,
+        self: _DictIndexValuesHost,
         expr: IndexAccess,
         receiver: AbstractValue,
         index: AbstractValue,
@@ -215,14 +264,16 @@ class DictIndexValues:
         self._reject_deleted_slot_value(result, "index slot")
         return result
 
-    def _value_may_support_index_access(self, value: AbstractValue) -> bool:
+    def _value_may_support_index_access(
+        self: _DictIndexValuesHost, value: AbstractValue
+    ) -> bool:
         if value.type_set.is_top:
             return True
         if value.type_set.is_bottom:
             return False
         return any(self._type_may_support_index_access(member) for member in value.type_set.members)
 
-    def _type_may_support_index_access(self, typ: TypeKey) -> bool:
+    def _type_may_support_index_access(self: _DictIndexValuesHost, typ: TypeKey) -> bool:
         if self._is_ref_like_type(typ):
             return any(
                 self._type_may_support_index_access(member)
@@ -242,14 +293,16 @@ class DictIndexValues:
             for class_def in self._dispatch_classes_for_type(typ)
         )
 
-    def _index_slice_expr(self, expr: IndexAccess, index: AbstractValue) -> SliceExpr | None:
+    def _index_slice_expr(
+        self: _DictIndexValuesHost, expr: IndexAccess, index: AbstractValue
+    ) -> SliceExpr | None:
         if isinstance(expr.index, SliceExpr):
             return expr.index
         if isinstance(index.const_value, SliceExpr):
             return index.const_value
         return None
 
-    def _static_slice_step_is_zero(self, expr: SliceExpr) -> bool:
+    def _static_slice_step_is_zero(self: _DictIndexValuesHost, expr: SliceExpr) -> bool:
         return (
             isinstance(expr.step, Literal)
             and isinstance(expr.step.value, int)
@@ -257,7 +310,7 @@ class DictIndexValues:
         )
 
     def _static_dict_key_value(
-        self, receiver: AbstractValue, index: AbstractValue
+        self: _DictIndexValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> AbstractValue | None:
         entries = self._static_dict_entries(receiver)
         if entries is None or index.const_value is UNKNOWN_CONST:
@@ -277,7 +330,7 @@ class DictIndexValues:
         return None
 
     def _static_dict_key_present(
-        self, receiver: AbstractValue, index: AbstractValue
+        self: _DictIndexValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> bool | None:
         entries = self._static_dict_entries(receiver)
         if entries is None or index.const_value is UNKNOWN_CONST:
@@ -308,7 +361,9 @@ class DictIndexValues:
         return state
 
     def _static_dict_dynamic_key_cannot_match(
-        self, entries: tuple[tuple[object, AbstractValue], ...], index: AbstractValue
+        self: _DictIndexValuesHost,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        index: AbstractValue,
     ) -> bool:
         if index.const_value is not UNKNOWN_CONST:
             return False
@@ -325,7 +380,9 @@ class DictIndexValues:
         return True
 
     def _static_dict_dynamic_value_cannot_match(
-        self, entries: tuple[tuple[object, AbstractValue], ...], value: AbstractValue
+        self: _DictIndexValuesHost,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        value: AbstractValue,
     ) -> bool:
         if value.const_value is not UNKNOWN_CONST:
             return False
@@ -336,7 +393,9 @@ class DictIndexValues:
                 return False
         return True
 
-    def _static_dict_entry_key_may_match(self, key: object, key_value: AbstractValue) -> bool:
+    def _static_dict_entry_key_may_match(
+        self: _DictIndexValuesHost, key: object, key_value: AbstractValue
+    ) -> bool:
         if key_value.const_value is not UNKNOWN_CONST:
             if not is_static_dict_key(key_value.const_value):
                 return False
@@ -359,7 +418,7 @@ class DictIndexValues:
         return self._type_sets_may_overlap(key_type, key_value.type_set)
 
     def _static_dict_dynamic_remove_entries(
-        self,
+        self: _DictIndexValuesHost,
         entries: tuple[tuple[object, AbstractValue], ...],
         key_value: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
@@ -386,7 +445,9 @@ class DictIndexValues:
         )
 
     def _static_dict_possible_values(
-        self, receiver: AbstractValue, key_value: AbstractValue | None = None
+        self: _DictIndexValuesHost,
+        receiver: AbstractValue,
+        key_value: AbstractValue | None = None,
     ) -> AbstractValue | None:
         entries = self._static_dict_entries(receiver)
         if entries is None:
@@ -417,7 +478,7 @@ class DictIndexValues:
         return result if not result.type_set.is_bottom else None
 
     def _static_dict_popitem_value(
-        self,
+        self: _DictIndexValuesHost,
         receiver: AbstractValue,
         key_storage_type: str,
         value_storage_type: str,
