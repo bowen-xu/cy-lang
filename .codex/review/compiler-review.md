@@ -1247,3 +1247,10 @@ Python coding-standard strict `894/0` 与 compiler feature ownership audit 全�
 integration `282 passed / 35 subtests`、HIR match `130 passed`、module/import `7 passed`、TypeFlow bridge `39 passed` 证据
 保持有效。最终 compiler/integration、容器/vref/EH、ABI、LLJIT/native 长门禁尚未执行；完整 composition-root 解耦、剩余
 大模块/长函数与 PRE-011 动态边界继续保留为未完成项。
+
+2026-10-01 PRE-009 MIR dict-view value materialization closure：dict view 的 key/value 地址读取、items tuple
+materialization 与 callable-clean target 判定已迁入 `cyc/mir/dict_view_values.py`；`dict_views.py` 保留 storage 初始化、
+loop target binding、控制流 block、body/step 编排。dict view ownership flag、key/value/item tuple ABI、callable-storage
+metadata、cleanup 与 MIR opcode 顺序保持不变。新模块 BasedPyright `0/0`、Ruff/compileall、coding-standard `900/0`、
+feature ownership passed，dict-view/container 精准回归 `49 passed / 78 deselected`。其余大模块、完整 composition-root
+解耦与 PRE-013 最终门禁仍待处理。

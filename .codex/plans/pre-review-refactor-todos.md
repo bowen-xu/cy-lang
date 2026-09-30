@@ -2565,3 +2565,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   0 findings`、feature ownership audit passed；完整 tuple integration `59 passed`。
 - 原 `tuples.py` 由 612 行降至 351 行；其余大模块、三大 composition-root 完整 session/collaborator、PRE-010 长函数和
   PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 MIR dict-view value materialization closure
+
+- 将 `cyc/mir/dict_views.py` 的 dict key/value materialization、items tuple 构造和 callable-clean target 判断迁入
+  `cyc/mir/dict_view_values.py`；主模块继续负责 view storage、loop target binding、控制流 block 和 step 编排。保持
+  dict view ownership flag、key/value/item tuple ABI、callable-storage metadata、loop cleanup 与 MIR opcode 顺序不变。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall、Python coding-standard strict `900 modules /
+  0 findings`、feature ownership audit passed；dict-view/container 精准回归 `49 passed / 78 deselected`。
+- 原 `dict_views.py` 由 679 行降至 497 行；其余大模块、composition-root 完整 session/collaborator、PRE-010 长函数和
+  PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。

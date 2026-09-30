@@ -1468,3 +1468,9 @@ compiler、ABI、LLJIT/native 长门禁明确保留，不将其误报为语法�
 coercion 和 callable-storage metadata 语义保持不变。原模块 612→351 行，三个模块 BasedPyright `0/0`、Ruff/compileall、
 coding-standard `899/0`，tuple integration `59 passed`，feature ownership passed。剩余大模块与最终 ABI/LLJIT/native
 门禁仍列为未完成。
+
+2026-10-01 MIR dict-view value materialization closure：dict view key/value materialization、items tuple 构造和
+callable-clean target 判断已拆至 `dict_view_values.py`，主 `dict_views.py` 保留 storage/loop orchestration；ownership
+flag、callable-storage metadata、cleanup 与 MIR block 语义保持不变。原模块 679→497 行，新模块 BasedPyright `0/0`、
+Ruff/compileall、coding-standard `900/0`，dict-view/container 精准回归 `49 passed`，feature ownership passed。剩余
+大模块及最终 ABI/LLJIT/native 门禁仍列为未完成。
