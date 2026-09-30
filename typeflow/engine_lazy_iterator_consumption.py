@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__ = ["LazyIteratorConsumption"]
 
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     LazyIteratorEffect,
@@ -19,11 +21,99 @@ from typeflow.types import (
 )
 
 
+class _LazyIteratorConsumptionHost(Protocol):
+    """lazy iterator consumption 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _lazy_iterator_all_arg_group_batches(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]: ...
+
+    def _apply_lazy_iterator_effect_batch(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_effect_after_pending_groups(
+        self, effect: LazyIteratorEffect
+    ) -> LazyIteratorEffect: ...
+
+    def _apply_lazy_iterator_next_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_source_exprs(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[Expr, ...]: ...
+
+    def _lazy_iterator_source_may_stop(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _apply_lazy_iterator_source_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_callback_may_raise_stop_iteration(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+
+    def _apply_lazy_iterator_callback_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _dict_type_object_has_builtin_method(
+        self, type_name: TypeKind | object, name: str
+    ) -> bool: ...
+
+    def _apply_membership_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+
+    def _apply_iterable_consumption_stop_prefix_and_normal_effects(
+        self, *args: object, **kwargs: object
+    ) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _read_ref_like_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _apply_iterable_consumption_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _list_sort_key_reverse_args(
+        self, args: list[AbstractValue]
+    ) -> tuple[AbstractValue | None, AbstractValue | None]: ...
+
+    def _dunder_backed_builtin_value_may_raise_stop_iteration(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+
+    def _apply_bool_like_value_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _sort_key_callback_may_raise_stop_iteration(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+
+    def _iterable_consumption_may_raise_stop_iteration(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+
+    def _apply_builtin_method_iterable_consumption_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _builtin_method_consumed_iterable_indices(
+        self, *args: object, **kwargs: object
+    ) -> tuple[int, ...]: ...
+
+
 class LazyIteratorConsumption:
     """编排 lazy iterator consumption batch 与 builtin method effects。"""
 
     def _apply_lazy_iterator_current_stop_effects(
-        self,
+        self: _LazyIteratorConsumptionHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,
@@ -109,7 +199,7 @@ class LazyIteratorConsumption:
         return branch if branch.reachable else env
 
     def _apply_lazy_iterator_effect_batch(
-        self,
+        self: _LazyIteratorConsumptionHost,
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
@@ -190,7 +280,7 @@ class LazyIteratorConsumption:
         return current
 
     def _builtin_consumed_iterable_indices(
-        self, name: str, args: list[AbstractValue]
+        self: _LazyIteratorConsumptionHost, name: str, args: list[AbstractValue]
     ) -> tuple[int, ...]:
         if name in {"list", "set", "tuple", "reversed"} and len(args) == 1:
             return (0,)
@@ -205,7 +295,7 @@ class LazyIteratorConsumption:
         return ()
 
     def _builtin_method_consumed_iterable_indices(
-        self,
+        self: _LazyIteratorConsumptionHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
@@ -261,7 +351,7 @@ class LazyIteratorConsumption:
         return tuple(sorted(consumed))
 
     def _apply_builtin_readonly_method_effects(
-        self,
+        self: _LazyIteratorConsumptionHost,
         method_name: str,
         receiver_expr: Expr,
         arg_exprs: tuple[Expr, ...],
@@ -292,7 +382,7 @@ class LazyIteratorConsumption:
         )
 
     def _apply_builtin_method_iterable_consumption_effects(
-        self,
+        self: _LazyIteratorConsumptionHost,
         method_name: str,
         arg_exprs: tuple[Expr, ...],
         receiver: AbstractValue,
@@ -330,7 +420,7 @@ class LazyIteratorConsumption:
         return current
 
     def _builtin_method_iterable_consumption_may_raise_stop_iteration(
-        self,
+        self: _LazyIteratorConsumptionHost,
         method_name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
