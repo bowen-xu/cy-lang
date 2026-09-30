@@ -1646,6 +1646,10 @@ session/collaborator 迁移仍未完成。
  integration `425 passed / 35 subtests`。剩余特殊长函数、composition-root 完整 owner migration 与 PRE-013 全量门禁仍未完成。
 
 2026-10-01 PRE-004 MIR declaration-session ownership increment：新增 `MirLoweringModuleSession` 集中拥有 class/protocol 声明与
- class field/method ABI 索引；`MirLowerer` 通过显式 properties 提供兼容视图，函数级执行状态和 EH/cleanup 生命周期未混入 session。
- 结构测试 `8 passed / 11 subtests`，MIR EH 与 exception integration `434 passed / 46 subtests`，目标模块 BasedPyright/Ruff/compileall
- 通过。该批次只推进 MirLowerer owner migration，三大 root 完整迁移与 PRE-013 全量门禁仍未完成。
+class field/method ABI 索引；`MirLowerer` 通过显式 properties 提供兼容视图，函数级执行状态和 EH/cleanup 生命周期未混入 session。
+结构测试 `8 passed / 11 subtests`，MIR EH 与 exception integration `434 passed / 46 subtests`，目标模块 BasedPyright/Ruff/compileall
+通过。该批次只推进 MirLowerer owner migration，三大 root 完整迁移与 PRE-013 全量门禁仍未完成。
+
+2026-10-01 post-session gate refresh：新增 session 后 coding-standard strict 为 `925 modules / 0 findings`；feature ownership `0 findings`；
+compiler dependency `561 modules / 2111 edges / 0 SCC`。这些是局部门禁证据，不代表全仓 BasedPyright、完整 composition-root 迁移或 PRE-013
+全量 compiler/ABI/LLJIT/native 验证完成。

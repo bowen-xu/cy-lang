@@ -3166,6 +3166,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   MIR EH 与 exception integration `434 passed / 46 subtests`。
 - 这是 MirLowerer owner migration 的增量，不宣称三大 composition-root 完整 session/collaborator 解耦；剩余特殊长函数与 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 post-session gate refresh
+
+- 新增 MIR session 后重新运行 coding-standard strict：`925 modules / 0 findings`；feature ownership 仍为 `0 findings`，compiler dependency
+  更新为 `561 modules / 2111 edges / 0 SCC`。
+- 该快照只证明静态边界与规范门禁保持通过；全仓 BasedPyright、三大 composition-root 完整迁移及 PRE-013 全量编译器/ABI/LLJIT/native
+  验证仍未完成。
+
 ### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
 
 - 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。
