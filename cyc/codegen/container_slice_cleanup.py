@@ -49,7 +49,6 @@ if TYPE_CHECKING:
             name: str = "",
         ) -> ContainerIRValueLike: ...
 
-
 else:
     _ContainerSliceCleanupHost = object
 

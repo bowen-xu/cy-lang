@@ -13,6 +13,7 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
 )
+from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import (
     HirArrayType,
     HirDictType,
@@ -106,7 +107,7 @@ class ContainerCleanupHost(Protocol):
         self,
         name: str,
         return_type: object,
-        argument_types: Iterable[object],
+        argument_types: Iterable[object] = (),
     ) -> ContainerIRFunctionLike: ...
     def _set_linkage(self, value: object, linkage: str) -> None: ...
     def _ir_builder_at(self, block: object) -> object: ...
@@ -132,7 +133,7 @@ class ContainerCleanupHost(Protocol):
     def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
     def _variant_member_callable_storage_abis(
         self,
-        variant_type: HirVariantType | HirUnionType,
+        variant_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> tuple[CallableStorageAbi | None, ...] | None: ...
@@ -196,20 +197,21 @@ class ContainerCleanupHost(Protocol):
         array_ptr: object,
         hir_type: HirArrayType,
         constructed_count: int,
-        metadata: OwnedArrayDestructorMetadata,
+        metadata: OwnedArrayDestructorMetadata | VariantInstructionMetadata | None = None,
     ) -> None: ...
     def _emit_callable_free_value(
         self,
-        value: object,
-        hir_type: HirFuncType,
+        callable_value: ContainerIRValueLike,
+        callable_type: HirFuncType | None = None,
         *,
         clean: bool,
     ) -> None: ...
     def _emit_tuple_destroy_for_ptr(
         self,
         tuple_ptr: object,
-        hir_type: HirTupleType,
+        tuple_type: HirTupleType,
         *,
+        callable_only: bool = False,
         callable_storage_abi: CallableStorageAbi | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,

@@ -1404,3 +1404,9 @@ composition root 不再直接继承其 Protocol；function fragments 的显式 h
 使用 runtime-empty marker，并在 extern/function/EH/value/vref dispatcher 调用处显式适配窄 host view。该批次未改动
 语法生成物、vref table ABI、payload ownership、zero-cost EH 或 native IR 边界；vref `0 errors / 88 warnings`，LLVM
 root 仍保留 25 个签名冲突，作为后续 composition-root 待办。
+
+2026-09-30 composition-root 收口复核：numeric/object/inline builtin dispatch 已使用显式 host contract；call、cleanup、
+variant 的静态签名与 IR provider 对齐，`LLVMCodeGen` 通过 `ABC` 作为动态 mixin 根。该批次未修改语法生成物、HIR/MIR
+语义、zero-cost EH、payload ownership 或 native ABI。compiler coding-standard `525 modules / 0 findings`，codegen
+BasedPyright `0 errors / 754 warnings`，Ruff/compileall 通过，相关精准测试 `63 passed / 57 subtests`。warnings 与
+TypeFlow/tools、长函数、PRE-013 最终 ABI/LLJIT/native 验证继续列为待办。

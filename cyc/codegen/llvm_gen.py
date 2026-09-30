@@ -6,6 +6,7 @@ LLVM. Codegen may use HIR class/interface surfaces for layout and ABI tables,
 but it should not re-run semantic resolution.
 """
 
+from abc import ABC
 from collections.abc import Callable
 from typing import cast
 
@@ -32,6 +33,8 @@ from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.memory import MemoryCodegenMixin
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.codegen.numeric import NumericCodegenMixin
+from cyc.codegen.numeric_codegen_host import NumericCodegenHost
+from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
 from cyc.codegen.types import LLVMTypeCodegenMixin
 from cyc.codegen.value_codegen_host import ValueCodegenHost
@@ -53,7 +56,8 @@ from cyc.target_info import default_triple
 __all__: list[str] = ["LLVMCodeGen"]
 
 
-class LLVMCodeGen(
+class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组合根 host
+    ABC,
     CallCodegenMixin,
     ClassTypeCodegenMixin,
     ContainerCodegenMixin,
@@ -353,30 +357,30 @@ class LLVMCodeGen(
     def _translate_instr(self, instr: MirInstr) -> None:
         if (
             cast(MemoryCodegenMixinBase, cast(object, self))._emit_memory_instr(instr)
-            or self._emit_numeric_instr(instr)
+            or cast(NumericCodegenHost, cast(object, self))._emit_numeric_instr(instr)
         ):
             pass
 
         elif instr.opcode == Opcode.NEW_OBJECT:
-            self._emit_new_object(instr)
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_new_object(instr)
 
         elif instr.opcode == Opcode.NEW_ARRAY:
-            self._emit_new_array(instr)
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_new_array(instr)
 
         elif instr.opcode == Opcode.PLACEMENT_ARRAY:
-            self._emit_placement_array(instr)
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_placement_array(instr)
 
         elif instr.opcode == Opcode.ARRAY_CTOR_CLEANUP:
-            self._emit_array_ctor_cleanup(instr)
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_array_ctor_cleanup(instr)
 
         elif instr.opcode == Opcode.ARRAY_COPY:
             cast(ListContainerHost, cast(object, self))._emit_array_copy(instr)
 
         elif instr.opcode == Opcode.DELETE_OBJECT:
-            self._emit_delete_object(instr)
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_delete_object(instr)
 
         elif instr.opcode == Opcode.DELETE_ARRAY:
-            self._emit_delete_array(instr)
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_delete_array(instr)
 
         elif self._emit_container_instr(instr):
             pass

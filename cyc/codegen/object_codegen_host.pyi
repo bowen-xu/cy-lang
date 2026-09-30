@@ -5,6 +5,7 @@ from typing import Protocol
 from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
+from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import HirArrayType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, MirVar
@@ -17,6 +18,13 @@ class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
 
     _class_types: dict[str, object]
     _func_cache: dict[str, object]
+
+    def _emit_new_object(self, instr: object) -> None: ...
+    def _emit_new_array(self, instr: object) -> None: ...
+    def _emit_placement_array(self, instr: object) -> None: ...
+    def _emit_array_ctor_cleanup(self, instr: object) -> None: ...
+    def _emit_delete_object(self, instr: object) -> None: ...
+    def _emit_delete_array(self, instr: object) -> None: ...
 
     def _bind_mir_var(
         self, variable: MirVar, value: object
@@ -37,7 +45,7 @@ class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
         array_ptr: object,
         hir_type: HirArrayType,
         constructed_count: int,
-        metadata: OwnedArrayDestructorMetadata | None = None,
+        metadata: OwnedArrayDestructorMetadata | VariantInstructionMetadata | None = None,
     ) -> None: ...
     def _emit_default_array_element_ctors(
         self,

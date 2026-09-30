@@ -2440,3 +2440,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   ownership、zero-cost EH 或 native IR ABI。
 - 验证：vref 模块 BasedPyright `0 errors / 88 warnings`，Ruff/compileall 通过；LLVM root 当前仍有 25 个既有
   多重继承签名冲突，numeric/objects/inline_builtins 静态库存及 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 composition-root host contract closure
+
+- 完成 numeric/object/inline builtin dispatcher 的显式 host view，并统一 call/container/variant cleanup 的静态签名：
+  builder/module 可选参数、callable payload、tuple cleanup、array destructor metadata 与 operand 可空性均与实际
+  provider 对齐；LLVM composition root 以 `ABC` 承载动态 mixin，并仅保留一处窄的 override 诊断说明。
+- 验证：compiler coding-standard strict `525 modules / 0 findings`；codegen BasedPyright `0 errors / 754 warnings`；
+  Ruff、compileall 通过；operator/heap/IR-factory/call structure 精准测试 `63 passed / 57 subtests`。
+- warnings 为既有静态库存；TypeFlow/tools、完整 session/collaborator 拆分、长函数及 PRE-013 全量编译器、ABI、
+  LLJIT/native 门禁仍记录为未完成，不在本批次宣称完成。

@@ -1174,3 +1174,10 @@ PRE-013 最终门禁仍未完成。
 通过 `VrefCodegenHost` 显式声明；`llvm_gen.py` 对 extern/function/EH/value/vref dispatcher 调用在 composition
 root 边界显式收窄。vref 模块 BasedPyright `0 errors / 88 warnings`，Ruff/compileall 通过；LLVM root 仍有 25 个
 多重继承签名冲突，未宣称 composition-root 全量完成或 PRE-013 门禁通过。
+
+2026-09-30 composition-root host contract closure：numeric/object/inline dispatcher 已在 MIR opcode 边界显式收窄，
+call/container/variant cleanup host 的 builder/module、callable payload、tuple/array destructor 签名与实际 IR provider
+统一。`LLVMCodeGen` 以 `ABC` 明确作为动态 mixin composition root，避免 Protocol 被误判为未实现抽象类；不改变
+zero-cost EH、payload ownership、cleanup 顺序或 LLJIT/native ABI。compiler strict `525/0`，codegen BasedPyright
+`0 errors / 754 warnings`，精准测试 `63 passed / 57 subtests`。剩余 warnings、TypeFlow/tools、长函数和 PRE-013
+全量门禁仍未完成。
