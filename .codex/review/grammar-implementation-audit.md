@@ -1331,6 +1331,12 @@ container cleanup 与 IR builder 能力，recursive callable-storage metadata �
 相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 class layout host contract：`classes.py` 通过独立 `class_codegen_host` 声明 HIR class map、
+callable-storage metadata、field layout 与 LLVM type provider，LLVM composition root 仅在调用边界适配；class value、
+field ownership 与 ABI 保持不变。目标 BasedPyright `0 errors / 1 warning`，Ruff/compileall、compiler coding-standard
+`521 modules / 0 findings` 与 class value/field assignment 精准集成 `26 passed` 通过。其余 codegen 大模块及 PRE-013
+最终门禁仍未完成。
+
 2026-09-30 完成 global declaration host contract：`globals.py` 通过独立 `global_codegen_host` 声明 global cache、
 callable-storage ABI、tuple layout 与 initializer/linkage provider，LLVM composition root 仅在调用边界适配；global
 初始化、读取与 ABI 保持不变。目标 BasedPyright `0 errors / 0 warnings`，Ruff/compileall、compiler coding-standard

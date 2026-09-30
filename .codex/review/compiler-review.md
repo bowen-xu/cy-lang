@@ -677,6 +677,11 @@ composition-root 完整迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完
 coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow
 全目录静态快照降至 `3878 errors / 13199 warnings`。其余类型债务、composition-root owner 迁移和 PRE-013
 最终门禁仍未完成。
+
+2026-09-30 完成 PRE-004 class layout host contract：新增 `class_codegen_host` 静态 contract，明确 HIR class map、
+callable-storage metadata、field layout 与 LLVM type provider；`classes.py` 不再依赖开放式 `self`，LLVM composition
+root 在调用边界适配。目标 BasedPyright `0 errors / 1 warning`，Ruff/compileall、compiler coding-standard
+`521 modules / 0 findings` 通过；class value/field assignment 精准集成 `26 passed`。其余大模块与 PRE-013 最终门禁仍未完成。
 2026-09-30 完成 PRE-002 iterable calls host contract：`engine_iterable_calls.py` 以显式宿主 Protocol 声明
 iterable builtin、iterator、print/zip marker 与 reduction 协作；保持 sorted/next/bool/sum 的静态事实、
 ownership 子事实和异常语义。目标 BasedPyright `0 errors / 86 warnings`、Ruff/compileall、coding-standard strict

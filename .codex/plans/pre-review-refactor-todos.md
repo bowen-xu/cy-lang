@@ -2367,3 +2367,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、compiler coding-standard `520 modules / 0 findings`；
   module global initializer/read 精准集成 `3 passed`。
 - 其余 codegen 大模块、全量 BasedPyright 与 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-004 class layout host contract
+
+- 新增 `class_codegen_host` 静态 contract，明确 HIR class map、callable-storage metadata、field layout 与 LLVM type
+  provider；`classes.py` 的 class layout lowering 不再依赖开放式 `self`，LLVM composition root 在调用边界适配。
+- 验证：目标 BasedPyright `0 errors / 1 warning`，Ruff、compileall、compiler coding-standard `521 modules / 0 findings`；
+  class value/field assignment 精准集成 `26 passed`。
+- 其余 codegen 大模块、全量 BasedPyright 与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

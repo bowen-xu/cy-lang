@@ -11,6 +11,7 @@ from typing import cast
 
 from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.calls import CallCodegenMixin
+from cyc.codegen.class_codegen_host import ClassCodegenHost
 from cyc.codegen.classes import ClassTypeCodegenMixin
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
@@ -287,7 +288,7 @@ class LLVMCodeGen(
         self._mir_function_cache = {func.name: func for func in mir.functions}
         # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
         for cls in self._hir_classes:
-            self._declare_class_type(cls)
+            cast(ClassCodegenHost, cast(object, self))._declare_class_type(cls)
         cast(GlobalCodegenHost, cast(object, self))._declare_global_vars(
             mir.global_vars
         )

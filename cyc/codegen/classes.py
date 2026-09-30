@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.codegen.class_codegen_host import ClassCodegenHost
 from cyc.hir.class_layout import (
     class_inheritance_chain,
     ordered_class_field_names,
@@ -17,7 +18,7 @@ __all__: list[str] = ["ClassTypeCodegenMixin"]
 class ClassTypeCodegenMixin:
     """Declare LLVM class struct layouts from HIR class metadata."""
 
-    def _declare_class_type(self, cls: HirClass) -> None:
+    def _declare_class_type(self: ClassCodegenHost, cls: HirClass) -> None:
         """Declare LLVM struct type for a class. Also handles inheritance."""
         field_names = self._ordered_class_field_names(cls)
         field_types_by_name = ordered_class_field_types(cls, self._hir_class_map)
@@ -31,7 +32,7 @@ class ClassTypeCodegenMixin:
         self._class_types[cls.name] = self._struct_type(field_types)
 
     def _llvm_class_field_type(
-        self,
+        self: ClassCodegenHost,
         cls: HirClass,
         field_name: str,
         field_type: HirType | None,
@@ -61,7 +62,7 @@ class ClassTypeCodegenMixin:
         return self._llvm_type(field_type)
 
     def _class_field_clean_storage_abi(
-        self,
+        self: ClassCodegenHost,
         cls: HirClass,
         field_name: str,
     ) -> CallableStorageAbi | None:
@@ -73,7 +74,7 @@ class ClassTypeCodegenMixin:
         return metadata.field_storage_abis.get(field_name)
 
     def _class_field_callable_storage_metadata(
-        self,
+        self: ClassCodegenHost,
         cls: HirClass,
         field_name: str,
     ) -> ClassCallableFieldStorageMetadata | None:
@@ -91,9 +92,12 @@ class ClassTypeCodegenMixin:
                 return metadata
         return None
 
-    def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]:
+    def _ordered_class_field_types(
+        self: ClassCodegenHost,
+        cls: HirClass,
+    ) -> list[HirType | None]:
         field_types = ordered_class_field_types(cls, self._hir_class_map)
         return [field_types.get(name) for name in self._ordered_class_field_names(cls)]
 
-    def _ordered_class_field_names(self, cls: HirClass) -> list[str]:
+    def _ordered_class_field_names(self: ClassCodegenHost, cls: HirClass) -> list[str]:
         return ordered_class_field_names(cls, self._hir_class_map)
