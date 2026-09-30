@@ -1322,6 +1322,10 @@ provider surface 与 LLVM ABI 边界保持不变。三个模块 BasedPyright `0/
 `915/0`、feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。facade 由 833 行降至
 271 行；cleanup contract、composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍待处理。
 
+2026-10-01 PRE-013 full-suite probe record：尝试运行 `tests/unit` 与 `tests/integration` 全量套件，约两分钟无输出后
+中止，未将其误报为通过。窄范围 IR factory/native provider、MIR EH、exception integration、payload/codegen EH 及
+coding/ownership gate 证据保持有效；全量 compiler/integration、ABI、LLJIT/native 长门禁仍待执行。
+
 2026-10-01 PRE-009 codegen IR backend narrow contract closure：cache-key、constant 与 zero-cost EH provider 已分别
 迁入 `ir_backend_cache_key_provider.py`、`ir_backend_constant_provider.py`、`ir_backend_eh_provider.py`；原 facade 继续
 re-export 兼容名称并保留 builder/aggregate contract 与 migration manifest。cache identity、constant construction、native

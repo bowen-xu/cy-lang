@@ -2697,3 +2697,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   subtests`；`git diff --check` 通过。
 - `ir_backend_provider.py` 由 833 行降至 271 行，PRE-009 该 facade 复核项关闭；cleanup contract、三大
   composition-root、PRE-010 长函数和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-013 full-suite probe record
+
+- 尝试运行 `tests/unit` 与 `tests/integration` 全量快照；约两分钟无任何测试输出后主动中止，避免继续消耗执行额度。
+- 该结果不作为通过证据；窄范围 IR factory/native provider、MIR EH、exception integration、payload/codegen EH 和
+  coding/ownership 门禁证据保持有效。全量 compiler/integration、容器/vref/EH、ABI 与 LLJIT/native 长门禁继续待执行。
