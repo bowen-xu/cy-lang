@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["SliceValues"]
 
 from typeflow.classes import ClassDef
@@ -16,6 +19,7 @@ from typeflow.engine_helpers import (
 from typeflow.functions import (
     FunctionDef,
     FunctionKey,
+    FunctionSummary,
 )
 from typeflow.model import (
     Expr,
@@ -23,6 +27,7 @@ from typeflow.model import (
     Literal,
     SliceExpr,
 )
+from typeflow.policy import TypeFlowPolicy
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -31,11 +36,68 @@ from typeflow.types import (
 )
 
 
+class _SliceValuesHost(Protocol):
+    """slice value 与 sequence protocol 分析所需的最小宿主契约。"""
+
+    policy: TypeFlowPolicy
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _prepare_method_call: Callable[
+        ...,
+        tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None,
+    ]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _arg_storage_signature: Callable[[list[AbstractValue]], tuple[str, ...]]
+    _solve_prepared_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _container_site_id: Callable[[Expr | None, str], str]
+    _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_list_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
+    _values_local_ref_targets: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
+    _values_contained_object_ids: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
+    _list_prefix_const_preserving_tail: Callable[..., object]
+    _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _tuple_const_from_values: Callable[[tuple[AbstractValue, ...]], object]
+    _tuple_runtime_const: Callable[[AbstractValue], object]
+
+    def _apply_sequence_setitem_stop_iteration_prefix_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_prepared_protocol_method_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _is_builtin_indexable_type(self, typ: TypeKey) -> bool: ...
+
+    def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
+
+    def _list_like_result_storage_from_receiver(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> str: ...
+
+    def _list_prefix_static_slice_entries(
+        self, prefix: tuple[AbstractValue, ...], slice_expr: SliceExpr
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _list_prefix_static_slice_prefix_entries(
+        self, prefix: tuple[AbstractValue, ...], slice_expr: SliceExpr
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+
 class SliceValues:
     """推导 slice access、sequence protocol 和静态 slice values。"""
 
     def _apply_sequence_setitem_stop_iteration_prefix_effects(
-        self,
+        self: _SliceValuesHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         index_expr: Expr,
@@ -132,7 +194,7 @@ class SliceValues:
         return current
 
     def _apply_prepared_protocol_method_effects(
-        self,
+        self: _SliceValuesHost,
         class_def: ClassDef,
         method: FunctionDef,
         call_args: list[AbstractValue],
@@ -161,7 +223,7 @@ class SliceValues:
             materialization_site=materialization_site,
         )
 
-    def _is_builtin_indexable_type(self, typ: TypeKey) -> bool:
+    def _is_builtin_indexable_type(self: _SliceValuesHost, typ: TypeKey) -> bool:
         return typ.kind in {
             TypeKind.LIST,
             TypeKind.ILIST,
@@ -171,7 +233,9 @@ class SliceValues:
             TypeKind.DICT,
         }
 
-    def _read_sequence_item_value(self, value: AbstractValue) -> AbstractValue:
+    def _read_sequence_item_value(
+        self: _SliceValuesHost, value: AbstractValue
+    ) -> AbstractValue:
         if value.type_set.is_top:
             return AbstractValue.unknown(origin="sequence __getitem__")
         read_set = TypeSet.bottom()
@@ -193,7 +257,10 @@ class SliceValues:
         return AbstractValue.from_type_set(read_set, origin="sequence __getitem__")
 
     def _slice_result_type(
-        self, receiver: AbstractValue, typ: TypeKey, expr: SliceExpr
+        self: _SliceValuesHost,
+        receiver: AbstractValue,
+        typ: TypeKey,
+        expr: SliceExpr,
     ) -> str | None:
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
             return self._list_like_result_storage_from_receiver(receiver, typ)
@@ -216,7 +283,9 @@ class SliceValues:
             return str(TypeKey(TypeKind.TUPLE, args=typ.args))
         return None
 
-    def _dynamic_slice_result_type(self, receiver: AbstractValue, typ: TypeKey) -> str | None:
+    def _dynamic_slice_result_type(
+        self: _SliceValuesHost, receiver: AbstractValue, typ: TypeKey
+    ) -> str | None:
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
             return self._list_like_result_storage_from_receiver(receiver, typ)
         if typ.kind == TypeKind.ARRAY and typ.args:
@@ -225,7 +294,9 @@ class SliceValues:
             return str(TypeKey(TypeKind.TUPLE, args=typ.args))
         return None
 
-    def _list_like_result_storage_from_receiver(self, receiver: AbstractValue, typ: TypeKey) -> str:
+    def _list_like_result_storage_from_receiver(
+        self: _SliceValuesHost, receiver: AbstractValue, typ: TypeKey
+    ) -> str:
         if receiver.storage_type is not None:
             storage = parse_type(receiver.storage_type)
             if storage.kind in {TypeKind.LIST, TypeKind.ILIST} and storage.args:
@@ -235,7 +306,7 @@ class SliceValues:
         return f"list[{typ.args[0]}]"
 
     def _dynamic_slice_access_value(
-        self,
+        self: _SliceValuesHost,
         access_expr: IndexAccess,
         typ: TypeKey,
         receiver: AbstractValue,
@@ -254,7 +325,7 @@ class SliceValues:
         )
 
     def _slice_access_value(
-        self,
+        self: _SliceValuesHost,
         access_expr: IndexAccess,
         typ: TypeKey,
         receiver: AbstractValue,
@@ -364,14 +435,14 @@ class SliceValues:
             origin="index",
         )
 
-    def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool:
+    def _slice_has_constant_bounds(self: _SliceValuesHost, expr: SliceExpr) -> bool:
         return all(
             part is None or isinstance(part, Literal) and isinstance(part.value, int)
             for part in (expr.start, expr.stop, expr.step)
         )
 
     def _list_prefix_static_slice_entries(
-        self,
+        self: _SliceValuesHost,
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
@@ -394,7 +465,7 @@ class SliceValues:
         return tuple(prefix[index] for index in selected_indices)
 
     def _list_prefix_static_slice_prefix_entries(
-        self,
+        self: _SliceValuesHost,
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
