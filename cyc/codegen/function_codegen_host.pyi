@@ -54,6 +54,34 @@ class FunctionCodegenHost(Protocol):
     def _translate_return(self, terminator: MirInstr) -> None: ...
     def _translate_noreturn_call(self, terminator: MirInstr) -> None: ...
     def _translate_conditional_branch(self, terminator: MirInstr) -> None: ...
+    def _return_storage_type(
+        self,
+        function: MirFunction,
+        return_hir_type: HirType,
+    ) -> object: ...
+    def _reference_return_storage_type(
+        self,
+        function: MirFunction,
+        return_hir_type: object,
+    ) -> object | None: ...
+    def _method_receiver_type(self, function: MirFunction) -> object | None: ...
+    def _parameter_type(
+        self,
+        function: MirFunction,
+        parameter: MirVar,
+        index: int,
+        receiver_type: object | None,
+    ) -> object: ...
+    def _hir_parameter_type(
+        self,
+        parameter: MirVar,
+        parameter_type: HirType,
+    ) -> object: ...
+    def _reference_parameter_type(
+        self,
+        parameter: MirVar,
+        parameter_type: object,
+    ) -> object | None: ...
     def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
     def _llvm_type_for_callable_storage_abi(
         self,

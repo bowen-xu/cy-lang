@@ -2375,3 +2375,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 BasedPyright `0 errors / 1 warning`，Ruff、compileall、compiler coding-standard `521 modules / 0 findings`；
   class value/field assignment 精准集成 `26 passed`。
 - 其余 codegen 大模块、全量 BasedPyright 与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-004 function body/declaration contract completion
+
+- 补齐 `FunctionCodegenHost` 的 return/reference/receiver/parameter layout 方法，并将逐函数 builder/cache/EH 状态声明为
+  明确的 function-entry 生命周期；MIR HIR-type 与 backend function value 只在消费边界收窄。
+- 验证：body/declaration BasedPyright 均 `0 errors`（body 7 warnings、declaration 0 warnings），Ruff、compileall、
+  compiler coding-standard `521 modules / 0 findings`，function structure `6 passed / 7 subtests`。
+- 其余 codegen 大模块、composition-root provider 签名统一与 PRE-013 最终门禁仍未完成。

@@ -682,6 +682,11 @@ coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passe
 callable-storage metadata、field layout 与 LLVM type provider；`classes.py` 不再依赖开放式 `self`，LLVM composition
 root 在调用边界适配。目标 BasedPyright `0 errors / 1 warning`，Ruff/compileall、compiler coding-standard
 `521 modules / 0 findings` 通过；class value/field assignment 精准集成 `26 passed`。其余大模块与 PRE-013 最终门禁仍未完成。
+
+2026-09-30 完成 PRE-004 function body/declaration contract：补齐 `FunctionCodegenHost` 的 return/reference/receiver/
+parameter layout 方法，并显式声明逐函数 builder/cache/EH 状态生命周期；MIR HIR-type 与 backend function value 仅在
+消费边界收窄。body/declaration BasedPyright 均 `0 errors`，Ruff/compileall、compiler coding-standard
+`521 modules / 0 findings` 与 function structure `6 passed / 7 subtests` 通过。provider 签名统一与 PRE-013 仍未完成。
 2026-09-30 完成 PRE-002 iterable calls host contract：`engine_iterable_calls.py` 以显式宿主 Protocol 声明
 iterable builtin、iterator、print/zip marker 与 reduction 协作；保持 sorted/next/bool/sum 的静态事实、
 ownership 子事实和异常语义。目标 BasedPyright `0 errors / 86 warnings`、Ruff/compileall、coding-standard strict
