@@ -1657,3 +1657,7 @@ compiler dependency `561 modules / 2111 edges / 0 SCC`。这些是局部门禁�
 2026-10-01 PRE-009 HIR module-load context closure：新增私有 `_ModuleLoadContext` 收拢 load/import recursion 的 cache、路径、module name、
 TypeFlow bootstrap 与 profiler 依赖，保持 `load_semantic_hir()` 公共签名及 semantic phase 顺序不变。目标模块 compileall/Ruff/BasedPyright
 `0 errors`，scope/ref-model integration `513 passed`；其他大模块、composition-root 完整 owner migration 与 PRE-013 全量门禁仍未完成。
+
+2026-10-01 static type gate refresh：目录级 BasedPyright 为 `typeflow/ 189 files / 0 errors / 7735 warnings`、`tools/ 125 files / 0 errors /
+6036 warnings`；`cyc/` 全目录为 `664 files / 4618 errors / 14428 warnings`，含 ANTLR/generated parser。该证据不替代排除生成源后的
+手写 compiler 类型门禁，也不代表 PRE-002/PRE-013 完成。

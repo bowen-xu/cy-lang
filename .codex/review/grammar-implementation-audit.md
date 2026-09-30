@@ -1851,3 +1851,7 @@ compiler/ABI/LLJIT/native 验证；生成代码与 `lljit/` 仍未修改。
 2026-10-01 PRE-009 HIR module-load context closure：递归 import 的路径、cache、module naming、TypeFlow bootstrap 与 profiler 已由
  `_ModuleLoadContext` 显式持有；公开 loader API、builtin/import cycle 和 semantic phase 顺序保持不变。目标模块 compileall/Ruff/BasedPyright
  通过，scope/ref-model integration `513 passed`；未修改生成代码或 `lljit/`，剩余大模块、composition-root 完整迁移与 PRE-013 仍待处理。
+
+2026-10-01 static type gate refresh：`typeflow/` `189 files / 0 errors / 7735 warnings`，`tools/` `125 files / 0 errors / 6036 warnings`；`cyc/`
+全目录 `664 files / 4618 errors / 14428 warnings` 包含生成 parser，故不能作为手写 compiler 类型债务的最终结论。PRE-002 全仓类型收口、
+composition-root 完整迁移与 PRE-013 全量验证仍未完成。

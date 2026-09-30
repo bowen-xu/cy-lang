@@ -3181,6 +3181,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标模块 compileall/Ruff/BasedPyright `0 errors`，scope/ref-model integration `513 passed`；剩余大模块、composition-root 完整迁移与
   PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 static type gate refresh
+
+- 分目录 BasedPyright 当前证据：`typeflow/` 为 `189 files / 0 errors / 7735 warnings`，`tools/` 为 `125 files / 0 errors / 6036 warnings`。
+- `cyc/` 全目录快照为 `664 files / 4618 errors / 14428 warnings`，其中包含 ANTLR/generated parser；不能据此宣称手写 compiler 类型门禁完成。
+- 这些目录快照与 coding-standard strict、ownership/dependency audit 分开记录；PRE-002 全仓类型收口与 PRE-013 仍未完成。
+
 ### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
 
 - 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。
