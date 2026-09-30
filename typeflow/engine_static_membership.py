@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["StaticMembership"]
 
 from dataclasses import replace
@@ -27,11 +30,82 @@ from typeflow.types import (
 )
 
 
+class _StaticMembershipHost(Protocol):
+    """静态 membership 结果分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    _static_tuple_search_entries: Callable[
+        [AbstractValue, TypeKey], tuple[AbstractValue, ...] | None
+    ]
+    _tuple_runtime_const: Callable[[AbstractValue], object]
+    _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_list_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
+    _static_set_entries_value_present: Callable[..., bool | None]
+    _static_dict_entries: Callable[
+        [AbstractValue], tuple[tuple[object, AbstractValue], ...] | None
+    ]
+    _static_dict_dynamic_key_cannot_match: Callable[..., bool]
+    _static_dict_key_present: Callable[..., bool | None]
+    _static_dict_view_entries: Callable[
+        [AbstractValue], tuple[tuple[object, AbstractValue], ...] | None
+    ]
+    _static_dict_dynamic_value_cannot_match: Callable[..., bool]
+    _static_range_bounds: Callable[[AbstractValue], tuple[int, int, int] | None]
+    _static_iter_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_iter_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
+    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _type_sets_may_overlap: Callable[[TypeSet, TypeSet], bool]
+    _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+
+    def _static_entries_membership_result(
+        self, item: AbstractValue, entries: tuple[AbstractValue, ...]
+    ) -> bool | None: ...
+
+    def _static_entries_contain_type_objects(
+        self, entries: tuple[AbstractValue, ...]
+    ) -> bool: ...
+
+    def _static_dict_items_membership_result(
+        self,
+        item: AbstractValue,
+        entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> bool | None: ...
+
+    def _static_dict_values_membership_result(
+        self,
+        item: AbstractValue,
+        entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> bool | None: ...
+
+    def _static_dict_static_key_item_membership_result(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        key_value: AbstractValue,
+        value_value: AbstractValue,
+    ) -> bool | None: ...
+
+    def _dict_item_value_definitely_matches(
+        self, value: AbstractValue, value_value: AbstractValue
+    ) -> bool: ...
+
+    def _dict_item_value_may_match(
+        self, value: AbstractValue, value_value: AbstractValue
+    ) -> bool: ...
+
+    def _dynamic_tuple_pair_membership_parts(
+        self, item: AbstractValue
+    ) -> tuple[AbstractValue, AbstractValue] | None: ...
+
+
 class StaticMembership:
     """计算 tuple/dict/static-entry membership 的确定性结果。"""
 
     def _static_membership_result(
-        self,
+        self: _StaticMembershipHost,
         item: AbstractValue,
         container: AbstractValue,
         container_type: TypeKey,
@@ -156,7 +230,7 @@ class StaticMembership:
         return None
 
     def _static_entries_membership_result(
-        self,
+        self: _StaticMembershipHost,
         item: AbstractValue,
         entries: tuple[AbstractValue, ...],
     ) -> bool | None:
@@ -172,7 +246,9 @@ class StaticMembership:
             return None
         return False
 
-    def _static_entries_contain_type_objects(self, entries: tuple[AbstractValue, ...]) -> bool:
+    def _static_entries_contain_type_objects(
+        self: _StaticMembershipHost, entries: tuple[AbstractValue, ...]
+    ) -> bool:
         return any(
             any(member.kind == TypeKind.TYPE_OBJECT for member in entry.type_set.members)
             for entry in entries
@@ -180,7 +256,7 @@ class StaticMembership:
         )
 
     def _static_dict_items_membership_result(
-        self,
+        self: _StaticMembershipHost,
         item: AbstractValue,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool | None:
@@ -263,7 +339,7 @@ class StaticMembership:
         return False
 
     def _static_dict_values_membership_result(
-        self,
+        self: _StaticMembershipHost,
         item: AbstractValue,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool | None:
@@ -309,7 +385,7 @@ class StaticMembership:
         return False
 
     def _static_dict_static_key_item_membership_result(
-        self,
+        self: _StaticMembershipHost,
         entries: tuple[tuple[object, AbstractValue], ...],
         key_value: AbstractValue,
         value_value: AbstractValue,
@@ -350,7 +426,7 @@ class StaticMembership:
         return state
 
     def _dict_item_value_definitely_matches(
-        self, value: AbstractValue, value_value: AbstractValue
+        self: _StaticMembershipHost, value: AbstractValue, value_value: AbstractValue
     ) -> bool:
         return (
             value.const_value is not UNKNOWN_CONST
@@ -358,7 +434,9 @@ class StaticMembership:
             and value.const_value == value_value.const_value
         )
 
-    def _dict_item_value_may_match(self, value: AbstractValue, value_value: AbstractValue) -> bool:
+    def _dict_item_value_may_match(
+        self: _StaticMembershipHost, value: AbstractValue, value_value: AbstractValue
+    ) -> bool:
         if value.const_value is not UNKNOWN_CONST and value_value.const_value is not UNKNOWN_CONST:
             return value.const_value == value_value.const_value
         if value_value.const_value is not UNKNOWN_CONST and value.const_value is UNKNOWN_CONST:
@@ -368,7 +446,7 @@ class StaticMembership:
         return False
 
     def _dynamic_tuple_pair_membership_parts(
-        self, item: AbstractValue
+        self: _StaticMembershipHost, item: AbstractValue
     ) -> tuple[AbstractValue, AbstractValue] | None:
         if item.const_value is not UNKNOWN_CONST or item.type_set.is_top or item.type_set.is_bottom:
             return None
