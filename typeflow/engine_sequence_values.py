@@ -4,9 +4,11 @@ from __future__ import annotations
 
 __all__ = ["SequenceValues"]
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
+from typing import Protocol
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -20,8 +22,9 @@ from typeflow.engine_helpers import (
     normalize_static_dict_entries,
 )
 from typeflow.engine_model import TypeFlowError
-from typeflow.functions import FunctionKey
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import Expr
+from typeflow.policy import TypeFlowPolicy
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -29,11 +32,67 @@ from typeflow.types import (
 )
 
 
+class _SequenceValuesHost(Protocol):
+    """sequence 静态值与 getitem effect 推导所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    policy: TypeFlowPolicy
+    _summaries: dict[FunctionKey, FunctionSummary]
+    _static_dict_possible_values: Callable[..., AbstractValue | None]
+    _type_set_assignable_to: Callable[[TypeSet, str], bool]
+    _read_sequence_item_value: Callable[..., AbstractValue]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_method: Callable[..., object | None]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _is_builtin_indexable_type: Callable[[TypeKey], bool]
+    _value_may_support_index_access: Callable[..., bool]
+    _prepare_method_call: Callable[
+        ...,
+        tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None,
+    ]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _arg_storage_signature: Callable[[list[AbstractValue]], tuple[str, ...]]
+    _apply_summary_effects: Callable[..., TypeEnv]
+
+    _dict_possible_read_value: Callable[..., AbstractValue]
+    _static_tuple_index_value: Callable[..., AbstractValue | None]
+    _static_tuple_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_tuple_search_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _tuple_runtime_const: Callable[..., object]
+    _static_list_index_value: Callable[..., AbstractValue | None]
+    _static_list_pop_value: Callable[..., AbstractValue]
+    _static_set_pop_value: Callable[..., AbstractValue]
+    _static_list_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _list_prefix_const: Callable[
+        ...,
+        tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]],
+    ]
+    _static_list_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_list_prefix_tail_child_facts: Callable[..., tuple[frozenset[str], frozenset[str]] | None]
+    _list_prefix_const_preserving_tail: Callable[
+        ...,
+        tuple[str, tuple[AbstractValue, ...]]
+        | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]],
+    ]
+    _receiver_has_kind: Callable[..., bool]
+    _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _infer_sequence_getitem: Callable[..., AbstractValue | None]
+    _infer_sequence_getitem_raw: Callable[..., AbstractValue | None]
+    _sequence_getitem_may_raise_stop_iteration: Callable[..., bool]
+    _apply_sequence_getitem_effects: Callable[..., TypeEnv]
+
+
 class SequenceValues:
     """推导 tuple/list/set 静态 index、pop 和 entries values。"""
 
     def _dict_possible_read_value(
-        self,
+        self: _SequenceValuesHost,
         receiver: AbstractValue,
         value_storage_type: str,
         origin: str,
@@ -60,7 +119,7 @@ class SequenceValues:
         return possible.with_type_set(possible.type_set, origin=origin)
 
     def _static_tuple_index_value(
-        self, receiver: AbstractValue, position: int
+        self: _SequenceValuesHost, receiver: AbstractValue, position: int
     ) -> AbstractValue | None:
         entries = self._static_tuple_entries(receiver)
         if entries is not None:
@@ -78,7 +137,9 @@ class SequenceValues:
             return None
         return None
 
-    def _static_tuple_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_tuple_entries(
+        self: _SequenceValuesHost, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 3:
             return None
         marker, _, entries = receiver.const_value
@@ -89,7 +150,7 @@ class SequenceValues:
         return entries
 
     def _static_tuple_search_entries(
-        self, receiver: AbstractValue, typ: TypeKey
+        self: _SequenceValuesHost, receiver: AbstractValue, typ: TypeKey
     ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_tuple_entries(receiver)
         if entries is not None:
@@ -102,7 +163,7 @@ class SequenceValues:
             for element_type, item in zip(typ.args, const_tuple, strict=True)
         )
 
-    def _tuple_runtime_const(self, receiver: AbstractValue) -> object:
+    def _tuple_runtime_const(self: _SequenceValuesHost, receiver: AbstractValue) -> object:
         if not isinstance(receiver.const_value, tuple):
             return receiver.const_value
         if len(receiver.const_value) == 3 and receiver.const_value[0] == "tuple_static":
@@ -110,7 +171,7 @@ class SequenceValues:
         return receiver.const_value
 
     def _static_list_index_value(
-        self, receiver: AbstractValue, index: AbstractValue
+        self: _SequenceValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> AbstractValue | None:
         entries = self._static_list_entries(receiver)
         if not isinstance(index.const_value, int):
@@ -128,7 +189,7 @@ class SequenceValues:
         return None
 
     def _static_list_pop_value(
-        self,
+        self: _SequenceValuesHost,
         receiver: AbstractValue,
         args: list[AbstractValue],
         element_type: str,
@@ -165,7 +226,9 @@ class SequenceValues:
             origin="list.pop",
         )
 
-    def _static_set_pop_value(self, receiver: AbstractValue, element_type: str) -> AbstractValue:
+    def _static_set_pop_value(
+        self: _SequenceValuesHost, receiver: AbstractValue, element_type: str
+    ) -> AbstractValue:
         entries = self._static_list_entries(receiver)
         if entries:
             value = AbstractValue.bottom()
@@ -181,7 +244,9 @@ class SequenceValues:
             origin="set.pop",
         )
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_list_entries(
+        self: _SequenceValuesHost, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
             return None
         entries: list[AbstractValue] = []
@@ -192,7 +257,7 @@ class SequenceValues:
         return tuple(entries)
 
     def _list_prefix_const(
-        self,
+        self: _SequenceValuesHost,
         entries: Iterable[AbstractValue],
         *,
         tail_local_ref_targets: frozenset[str] = frozenset(),
@@ -213,7 +278,7 @@ class SequenceValues:
         return ("list_prefix", prefix)
 
     def _static_list_prefix_entries(
-        self, receiver: AbstractValue
+        self: _SequenceValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
         if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) not in {2, 4}:
             return None
@@ -226,7 +291,7 @@ class SequenceValues:
         return entries
 
     def _static_list_prefix_tail_child_facts(
-        self,
+        self: _SequenceValuesHost,
         receiver: AbstractValue,
     ) -> tuple[frozenset[str], frozenset[str]] | None:
         if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 4:
@@ -238,10 +303,18 @@ class SequenceValues:
             contained_object_ids, frozenset
         ):
             return None
-        return local_ref_targets, contained_object_ids
+        if not all(
+            isinstance(item, str)
+            for item in (*local_ref_targets, *contained_object_ids)
+        ):
+            return None
+        return (
+            frozenset(item for item in local_ref_targets if isinstance(item, str)),
+            frozenset(item for item in contained_object_ids if isinstance(item, str)),
+        )
 
     def _list_prefix_const_preserving_tail(
-        self,
+        self: _SequenceValuesHost,
         receiver: AbstractValue,
         entries: Iterable[AbstractValue],
     ) -> (
@@ -259,11 +332,13 @@ class SequenceValues:
             tail_child_facts_known=True,
         )
 
-    def _receiver_has_kind(self, receiver: AbstractValue, kind: TypeKind) -> bool:
+    def _receiver_has_kind(
+        self: _SequenceValuesHost, receiver: AbstractValue, kind: TypeKind
+    ) -> bool:
         return any(member.kind == kind for member in receiver.type_set.members)
 
     def _static_dict_entries(
-        self, receiver: AbstractValue
+        self: _SequenceValuesHost, receiver: AbstractValue
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
             return None
@@ -280,7 +355,7 @@ class SequenceValues:
         return normalize_static_dict_entries(tuple(entries))
 
     def _infer_sequence_getitem(
-        self,
+        self: _SequenceValuesHost,
         receiver: AbstractValue,
         receiver_type: TypeKey,
         index: AbstractValue,
@@ -290,7 +365,7 @@ class SequenceValues:
         return self._read_sequence_item_value(raw) if raw is not None else None
 
     def _infer_sequence_getitem_raw(
-        self,
+        self: _SequenceValuesHost,
         receiver: AbstractValue,
         receiver_type: TypeKey,
         index: AbstractValue,
@@ -330,7 +405,10 @@ class SequenceValues:
         return result if matched else None
 
     def _sequence_getitem_may_raise_stop_iteration(
-        self, receiver: AbstractValue, index: AbstractValue, env: TypeEnv | None
+        self: _SequenceValuesHost,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        env: TypeEnv | None,
     ) -> bool:
         if receiver.type_set.is_top:
             return True
@@ -376,7 +454,7 @@ class SequenceValues:
         return env is None and not saw_applicable
 
     def _apply_sequence_getitem_effects(
-        self,
+        self: _SequenceValuesHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         index_expr: Expr,
