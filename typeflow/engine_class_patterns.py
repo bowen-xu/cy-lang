@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__ = ["ClassPatterns"]
 
+from collections.abc import Callable
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -22,14 +25,57 @@ from typeflow.model import (
     Name,
     TypeOf,
 )
-from typeflow.types import TypeKind
+from typeflow.types import TypeKey, TypeKind
+
+
+class _ClassPatternsHost(Protocol):
+    """class pattern 与 typeof refinement 所需的最小宿主协作契约。"""
+
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
+    _field_access_with_value: Callable[..., AbstractValue]
+    _refine_field_access_env: Callable[..., TypeEnv]
+    _index_refinement_receiver: Callable[..., tuple[Expr | None, AbstractValue | None]]
+    _index_access_with_values: Callable[..., AbstractValue]
+    _refine_static_index_access_env: Callable[..., TypeEnv]
+    _runtime_storage_candidate_members: Callable[..., tuple[TypeKey, ...]]
+    _tuple_pattern_matching_type_set: Callable[..., TypeSet]
+    _class_pattern_matching_type_set: Callable[..., TypeSet]
+    _refine_binding: Callable[..., TypeEnv]
+    _deref_value: Callable[..., AbstractValue]
+    _refine_deref_access_env: Callable[..., TypeEnv]
+    _typeof_equality_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+
+    _refine_tuple_pattern_field_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_tuple_pattern_index_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _tuple_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _refine_class_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_class_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_class_pattern_field_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_class_pattern_index_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _class_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
+    _refine_typeof_equality_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_typeof_subject_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_typeof_identity_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _type_reflection_subject_expr: Callable[..., Expr | None]
+    _refine_typeof_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_typeof_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_typeof_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _type_object_target_type_set_if_known: Callable[..., TypeSet | None]
 
 
 class ClassPatterns:
     """处理 class pattern、typeof 和 type-object target refinement。"""
 
     def _refine_tuple_pattern_field_access_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: FieldAccess,
         elements: tuple[MatchPattern, ...],
         env: TypeEnv,
@@ -56,7 +102,7 @@ class ClassPatterns:
         return true_env, false_env
 
     def _refine_tuple_pattern_index_access_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: IndexAccess,
         elements: tuple[MatchPattern, ...],
         env: TypeEnv,
@@ -88,7 +134,7 @@ class ClassPatterns:
         return true_env, false_env
 
     def _tuple_pattern_refined_type_sets(
-        self,
+        self: _ClassPatternsHost,
         subject: TypeSet,
         elements: tuple[MatchPattern, ...],
     ) -> tuple[TypeSet, TypeSet]:
@@ -101,7 +147,7 @@ class ClassPatterns:
         return matching, candidates.subtract(matching)
 
     def _refine_class_pattern_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: ClassPatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
@@ -128,7 +174,7 @@ class ClassPatterns:
         return true_env, false_env
 
     def _refine_class_pattern_deref_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: Deref,
         pattern: MatchPattern,
         env: TypeEnv,
@@ -155,7 +201,7 @@ class ClassPatterns:
         return true_env, false_env
 
     def _refine_class_pattern_field_access_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: FieldAccess,
         pattern: MatchPattern,
         env: TypeEnv,
@@ -182,7 +228,7 @@ class ClassPatterns:
         return true_env, false_env
 
     def _refine_class_pattern_index_access_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: IndexAccess,
         pattern: MatchPattern,
         env: TypeEnv,
@@ -214,7 +260,7 @@ class ClassPatterns:
         return true_env, false_env
 
     def _class_pattern_refined_type_sets(
-        self,
+        self: _ClassPatternsHost,
         subject: TypeSet,
         pattern: MatchPattern,
     ) -> tuple[TypeSet, TypeSet]:
@@ -227,7 +273,7 @@ class ClassPatterns:
         return matching, candidates.subtract(matching)
 
     def _refine_typeof_equality_condition(
-        self, expr: BinOp, env: TypeEnv
+        self: _ClassPatternsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         subject: Expr | None = None
         target_expr: Expr | None = None
@@ -250,7 +296,7 @@ class ClassPatterns:
         return self._refine_typeof_subject_condition(subject, target, env, expr.op)
 
     def _refine_typeof_subject_condition(
-        self,
+        self: _ClassPatternsHost,
         subject: Expr,
         target: TypeSet,
         env: TypeEnv,
@@ -291,7 +337,7 @@ class ClassPatterns:
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_typeof_identity_condition(
-        self, expr: BinOp, env: TypeEnv
+        self: _ClassPatternsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         if expr.op not in {"is", "is not"}:
             return None
@@ -300,7 +346,9 @@ class ClassPatterns:
             BinOp(equality_op, expr.left, expr.right), env
         )
 
-    def _type_reflection_subject_expr(self, expr: Expr) -> Expr | None:
+    def _type_reflection_subject_expr(
+        self: _ClassPatternsHost, expr: Expr
+    ) -> Expr | None:
         if isinstance(expr, TypeOf):
             return expr.expr
         if (
@@ -314,7 +362,7 @@ class ClassPatterns:
         return None
 
     def _refine_typeof_index_access_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: IndexAccess,
         target: TypeSet,
         env: TypeEnv,
@@ -351,7 +399,7 @@ class ClassPatterns:
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_typeof_field_access_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: FieldAccess,
         target: TypeSet,
         env: TypeEnv,
@@ -373,7 +421,7 @@ class ClassPatterns:
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
     def _refine_typeof_deref_condition(
-        self,
+        self: _ClassPatternsHost,
         expr: Deref,
         target: TypeSet,
         env: TypeEnv,
@@ -399,7 +447,9 @@ class ClassPatterns:
         )
         return (equal_env, not_equal_env) if op == "==" else (not_equal_env, equal_env)
 
-    def _type_object_target_type_set_if_known(self, value: AbstractValue) -> TypeSet | None:
+    def _type_object_target_type_set_if_known(
+        self: _ClassPatternsHost, value: AbstractValue
+    ) -> TypeSet | None:
         if value.type_set.is_top:
             return None
         if value.type_set.is_bottom:
