@@ -1699,6 +1699,12 @@ try、显式 exception ABI 与 clean callable 边界保持不变。目标 compil
 35 subtests`，coding-standard strict `922/0`。剩余 composition-root session/collaborator、PRE-010/PRE-011 其他特殊长函数与 PRE-013 全量
 门禁仍未完成；生成代码和 `lljit/` 子模块未修改。
 
+2026-10-01 PRE-010 MIR body-unwind analysis closure：将 body 扫描中的 for-loop clean-callable 传播与语句后 alias/container/callable 状态
+迁移到窄协作方法；主体只保留异常集合累计、顺序扫描和不可 fallthrough 截断，函数由 236 行降至 127 行。set/list/dict/tuple iterator
+clean proof、payload ownership、legacy callable boundary 与 zero-cost EH 行为保持不变；MIR EH `143 passed`、exception integration
+`282 passed / 35 subtests`、compileall/Ruff 和 coding-standard strict `922/0` 通过。其他 PRE-010/PRE-011 长函数、composition-root
+session/collaborator 和 PRE-013 最终门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：`exception_finally_body_analysis.py` 的 finally 扫描函数由 241 行降至
 177 行，新增循环上下文与 return-call 协作契约；BasedPyright/Ruff/compileall 通过，MIR EH `143 passed`，未修改生成代码或 `lljit/`。
 zero-cost EH、cleanup、nested try 和 callable context 边界保持不变，其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。

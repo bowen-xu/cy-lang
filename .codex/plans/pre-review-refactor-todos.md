@@ -3128,3 +3128,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `exception_catch_statement_analysis.py` 的 catch 语句判定拆为 payload-safety、return-special-form 和 generic cleanup/call-effect 协作方法；主流程继续保留 raise、nested-try、break/continue、delete 与 var-decl 的 fail-closed 顺序。
 - 保持 zero-cost EH、payload borrow ownership、cleanup effect、显式 exception ABI 与 clean callable dispatch 语义不变；目标 compileall/Ruff 通过，MIR EH `143 passed`，exception integration `282 passed / 35 subtests`，全仓 coding-standard strict `922 modules / 0 findings`。
 - 仍未完成的非阻塞项：TypeInferrer/MirLowerer/LLVMCodeGen composition-root 全量 owner migration、剩余 PRE-010/PRE-011 特殊长函数、PRE-013 全量编译器/ABI/LLJIT 门禁；生成代码与 `lljit/` 继续排除。
+
+### 2026-10-01 PRE-010 MIR body-unwind analysis closure
+
+- 将 `exception_body_unwind_analysis.py` 中 for-loop clean-callable 传播与单条语句后的 alias/container/callable 状态更新抽为独立协作方法；body 总控继续负责顺序扫描、异常集合合并、fail-closed `None` 与不可 fallthrough 截断。
+- 保持 set/list/dict/tuple iterator 的 clean callable 证明、payload re-raise/container alias、legacy callable boundary 和 zero-cost unwind 语义不变；主体函数由 236 行降至 127 行。
+- 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、全仓 coding-standard strict `922 modules / 0 findings`。
+- 仍未完成：其余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。

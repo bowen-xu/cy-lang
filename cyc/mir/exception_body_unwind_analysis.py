@@ -23,6 +23,178 @@ __all__: list[str] = ["ExceptionBodyUnwindAnalysisMixin"]
 class ExceptionBodyUnwindAnalysisMixin:
     """维护 body 内 clean callable 证明并累计可能传播的异常。"""
 
+    def _update_clean_callable_context_from_for_stmt(
+        self: ExceptionUnwindHost,
+        stmt: HirFor,
+        *,
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_tuple_names: set[str],
+        clean_callable_list_iterator_names: set[str],
+        clean_callable_set_iterator_names: set[str],
+        clean_callable_tuple_iterator_names: set[str],
+        clean_callable_dict_view_iterator_names: set[str],
+    ) -> None:
+        """从 for-loop 的来源容器向 clean callable 上下文传播目标类型。"""
+        clean_callable_names.update(
+            self._clean_callable_targets_from_list_loop(
+                stmt,
+                clean_callable_list_names,
+                clean_callable_tuple_names,
+                clean_callable_dict_names,
+            )
+        )
+        clean_callable_list_names.update(
+            self._clean_callable_list_targets_from_list_loop(
+                stmt,
+                clean_callable_list_names,
+                clean_callable_tuple_names,
+                clean_callable_dict_names,
+            )
+        )
+        clean_callable_dict_names.update(
+            self._clean_callable_dict_targets_from_list_loop(
+                stmt,
+                clean_callable_list_names,
+                clean_callable_tuple_names,
+                clean_callable_dict_names,
+            )
+        )
+        clean_callable_names.update(
+            self._clean_callable_targets_from_dict_view_loop(
+                stmt, clean_callable_dict_names
+            )
+        )
+        clean_callable_list_names.update(
+            self._clean_callable_list_targets_from_dict_view_loop(
+                stmt, clean_callable_dict_names
+            )
+        )
+        clean_callable_dict_names.update(
+            self._clean_callable_dict_targets_from_dict_view_loop(
+                stmt, clean_callable_dict_names
+            )
+        )
+        clean_callable_tuple_names.update(
+            self._clean_callable_tuple_targets_from_dict_items_loop(
+                stmt, clean_callable_dict_names
+            )
+        )
+        clean_callable_names.update(
+            self._clean_callable_targets_from_tuple_loop(
+                stmt, clean_callable_tuple_names
+            )
+        )
+        clean_callable_names.update(
+            self._clean_callable_targets_from_list_iterator_loop(
+                stmt, clean_callable_list_iterator_names
+            )
+        )
+        clean_callable_names.update(
+            self._clean_callable_targets_from_set_iterator_loop(
+                stmt, clean_callable_set_iterator_names
+            )
+        )
+        clean_callable_list_names.update(
+            self._clean_callable_list_targets_from_list_iterator_loop(
+                stmt,
+                clean_callable_list_iterator_names,
+            )
+        )
+        clean_callable_dict_names.update(
+            self._clean_callable_dict_targets_from_list_iterator_loop(
+                stmt,
+                clean_callable_list_iterator_names,
+            )
+        )
+        clean_callable_names.update(
+            self._clean_callable_targets_from_tuple_iterator_loop(
+                stmt,
+                clean_callable_tuple_names,
+                clean_callable_tuple_iterator_names,
+            )
+        )
+        clean_callable_names.update(
+            self._clean_callable_targets_from_dict_view_iterator_loop(
+                stmt,
+                clean_callable_dict_names,
+                clean_callable_dict_view_iterator_names,
+            )
+        )
+        clean_callable_list_names.update(
+            self._clean_callable_list_targets_from_dict_view_iterator_loop(
+                stmt,
+                clean_callable_dict_names,
+                clean_callable_dict_view_iterator_names,
+            )
+        )
+        clean_callable_dict_names.update(
+            self._clean_callable_dict_targets_from_dict_view_iterator_loop(
+                stmt,
+                clean_callable_dict_names,
+                clean_callable_dict_view_iterator_names,
+            )
+        )
+        clean_callable_tuple_names.update(
+            self._clean_callable_tuple_targets_from_dict_items_iterator_loop(
+                stmt,
+                clean_callable_dict_names,
+                clean_callable_dict_view_iterator_names,
+            )
+        )
+
+    def _update_body_unwind_context_from_stmt(
+        self: ExceptionUnwindHost,
+        stmt: HirStatement,
+        *,
+        record_view_reraise_names: set[str],
+        record_view_container_names: set[str],
+        legacy_callable_boundary_names: set[str],
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_set_names: set[str],
+        clean_callable_tuple_names: set[str],
+        clean_callable_array_names: set[str],
+        clean_callable_list_iterator_names: set[str],
+        clean_callable_set_iterator_names: set[str],
+        clean_callable_tuple_iterator_names: set[str],
+        clean_callable_dict_view_iterator_names: set[str],
+    ) -> bool:
+        """更新单条语句后的 alias/container/callable 状态，并返回是否可继续落入下一条。"""
+        alias_name, source_name = self._except_binding_alias_pair(stmt)
+        if alias_name is not None and source_name in record_view_reraise_names:
+            record_view_reraise_names.add(alias_name)
+        if (
+            isinstance(stmt, HirVarDecl)
+            and not stmt.is_global
+            and not stmt.is_nonlocal
+            and stmt.initializer is not None
+            and self._expr_is_exception_record_container_aggregate_literal(
+                stmt.initializer,
+                record_view_reraise_names,
+            )
+        ):
+            record_view_container_names.add(stmt.name)
+        self._update_clean_callable_context_from_stmt(
+            stmt,
+            clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+        )
+        self._update_legacy_callable_boundary_context_from_stmt(
+            stmt, legacy_callable_boundary_names
+        )
+        return self._function_support_stmt_can_fallthrough(stmt)
+
     def _body_unwind_exception_names_in_zero_cost_context(
         self: ExceptionUnwindHost,
         body: list[HirStatement],
@@ -100,111 +272,16 @@ class ExceptionBodyUnwindAnalysisMixin:
                 if self._stmt_redefines_name(stmt, container_name):
                     record_view_container_names.discard(container_name)
             if isinstance(stmt, HirFor):
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_list_loop(
-                        stmt,
-                        clean_callable_list_names,
-                        clean_callable_tuple_names,
-                        clean_callable_dict_names,
-                    )
-                )
-                clean_callable_list_names.update(
-                    self._clean_callable_list_targets_from_list_loop(
-                        stmt,
-                        clean_callable_list_names,
-                        clean_callable_tuple_names,
-                        clean_callable_dict_names,
-                    )
-                )
-                clean_callable_dict_names.update(
-                    self._clean_callable_dict_targets_from_list_loop(
-                        stmt,
-                        clean_callable_list_names,
-                        clean_callable_tuple_names,
-                        clean_callable_dict_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(
-                        stmt, clean_callable_dict_names
-                    )
-                )
-                clean_callable_list_names.update(
-                    self._clean_callable_list_targets_from_dict_view_loop(
-                        stmt, clean_callable_dict_names
-                    )
-                )
-                clean_callable_dict_names.update(
-                    self._clean_callable_dict_targets_from_dict_view_loop(
-                        stmt, clean_callable_dict_names
-                    )
-                )
-                clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_loop(
-                        stmt, clean_callable_dict_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(
-                        stmt, clean_callable_tuple_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(
-                        stmt, clean_callable_list_iterator_names
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_set_iterator_loop(
-                        stmt, clean_callable_set_iterator_names
-                    )
-                )
-                clean_callable_list_names.update(
-                    self._clean_callable_list_targets_from_list_iterator_loop(
-                        stmt,
-                        clean_callable_list_iterator_names,
-                    )
-                )
-                clean_callable_dict_names.update(
-                    self._clean_callable_dict_targets_from_list_iterator_loop(
-                        stmt,
-                        clean_callable_list_iterator_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_iterator_loop(
-                        stmt,
-                        clean_callable_tuple_names,
-                        clean_callable_tuple_iterator_names,
-                    )
-                )
-                clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-                clean_callable_list_names.update(
-                    self._clean_callable_list_targets_from_dict_view_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-                clean_callable_dict_names.update(
-                    self._clean_callable_dict_targets_from_dict_view_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
-                )
-                clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_iterator_loop(
-                        stmt,
-                        clean_callable_dict_names,
-                        clean_callable_dict_view_iterator_names,
-                    )
+                self._update_clean_callable_context_from_for_stmt(
+                    stmt,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 )
             stmt_names = self._stmt_unwind_exception_names_in_zero_cost_context(
                 stmt,
@@ -227,36 +304,22 @@ class ExceptionBodyUnwindAnalysisMixin:
             if stmt_names is None:
                 return None
             names.update(stmt_names)
-            alias_name, source_name = self._except_binding_alias_pair(stmt)
-            if alias_name is not None and source_name in record_view_reraise_names:
-                record_view_reraise_names.add(alias_name)
-            if (
-                isinstance(stmt, HirVarDecl)
-                and not stmt.is_global
-                and not stmt.is_nonlocal
-                and stmt.initializer is not None
-                and self._expr_is_exception_record_container_aggregate_literal(
-                    stmt.initializer,
-                    record_view_reraise_names,
-                )
-            ):
-                record_view_container_names.add(stmt.name)
-            self._update_clean_callable_context_from_stmt(
+            if not self._update_body_unwind_context_from_stmt(
                 stmt,
-                clean_callable_names,
+                record_view_reraise_names=record_view_reraise_names,
+                record_view_container_names=record_view_container_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+                clean_callable_names=clean_callable_names,
                 clean_callable_list_names=clean_callable_list_names,
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_array_names=clean_callable_array_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            )
-            self._update_legacy_callable_boundary_context_from_stmt(
-                stmt, legacy_callable_boundary_names
-            )
-            if not self._function_support_stmt_can_fallthrough(stmt):
+            ):
                 return names
         return names
 
