@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["StaticMembershipEffects"]
 
 from dataclasses import replace
@@ -18,11 +21,67 @@ from typeflow.model import (
 )
 
 
+class _StaticMembershipEffectsHost(Protocol):
+    """lazy iterator static membership effects 所需的最小宿主契约。"""
+
+    max_variant_members: int
+    _apply_lazy_iterator_effect_batch: Callable[..., TypeEnv]
+    _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
+    _apply_bool_like_value_effects: Callable[..., TypeEnv]
+    _static_bool_like_value_truth: Callable[[AbstractValue], bool | None]
+    _apply_lazy_iterator_static_consumption_effect: Callable[..., TypeEnv]
+    _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
+    _static_iter_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_iter_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
+    _lazy_iterator_all_arg_group_batches: Callable[
+        [LazyIteratorEffect], tuple[tuple[tuple[AbstractValue, ...], ...], ...]
+    ]
+    _apply_lazy_iterator_effect: Callable[..., TypeEnv]
+    _lazy_iterator_effect_after_pending_groups: Callable[
+        [LazyIteratorEffect], LazyIteratorEffect
+    ]
+    _advance_lazy_iterator_effects_by_count: Callable[
+        [tuple[LazyIteratorEffect, ...], int], tuple[LazyIteratorEffect, ...]
+    ]
+    _replace_iter_prefix_value: Callable[..., AbstractValue]
+    _values_local_ref_targets: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
+    _values_contained_object_ids: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
+    _assign_static_iterator_expr: Callable[..., TypeEnv]
+    _type_sets_may_overlap: Callable[..., bool]
+
+    def _lazy_iterator_static_bool_reduction_plans(
+        self, name: str, entries: tuple[AbstractValue, ...], batch_count: int
+    ) -> tuple[tuple[int, bool], ...]: ...
+
+    def _static_bool_reduction_entry_truth(self, entry: AbstractValue) -> bool | None: ...
+
+    def _apply_lazy_iterator_membership_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_static_membership_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_static_membership_consumption_plans(
+        self,
+        item: AbstractValue,
+        entries: tuple[AbstractValue, ...],
+        batch_count: int,
+    ) -> tuple[tuple[int, bool], ...]: ...
+
+    def _static_membership_entry_match(
+        self, item: AbstractValue, entry: AbstractValue
+    ) -> bool | None: ...
+
+
 class StaticMembershipEffects:
     """应用 static membership consumption 和 truth plans。"""
 
     def _apply_lazy_iterator_static_prefix_stop_effect(
-        self,
+        self: _StaticMembershipEffectsHost,
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
@@ -82,7 +141,7 @@ class StaticMembershipEffects:
         return branch
 
     def _lazy_iterator_static_bool_reduction_plans(
-        self,
+        self: _StaticMembershipEffectsHost,
         name: str,
         entries: tuple[AbstractValue, ...],
         batch_count: int,
@@ -106,11 +165,13 @@ class StaticMembershipEffects:
         plans.append((batch_count, True))
         return tuple(dict.fromkeys(plans))
 
-    def _static_bool_reduction_entry_truth(self, entry: AbstractValue) -> bool | None:
+    def _static_bool_reduction_entry_truth(
+        self: _StaticMembershipEffectsHost, entry: AbstractValue
+    ) -> bool | None:
         return self._static_bool_like_value_truth(entry)
 
     def _apply_lazy_iterator_membership_effects(
-        self,
+        self: _StaticMembershipEffectsHost,
         item: AbstractValue,
         iterator_expr: Expr,
         iterator: AbstractValue,
@@ -160,7 +221,7 @@ class StaticMembershipEffects:
         return current if current.reachable else env
 
     def _apply_lazy_iterator_static_membership_effect(
-        self,
+        self: _StaticMembershipEffectsHost,
         item: AbstractValue,
         iterator_expr: Expr,
         iterator: AbstractValue,
@@ -238,7 +299,7 @@ class StaticMembershipEffects:
         return branch
 
     def _lazy_iterator_static_membership_consumption_plans(
-        self,
+        self: _StaticMembershipEffectsHost,
         item: AbstractValue,
         entries: tuple[AbstractValue, ...],
         batch_count: int,
@@ -257,7 +318,7 @@ class StaticMembershipEffects:
         return tuple(dict.fromkeys(plans))
 
     def _static_membership_entry_match(
-        self, item: AbstractValue, entry: AbstractValue
+        self: _StaticMembershipEffectsHost, item: AbstractValue, entry: AbstractValue
     ) -> bool | None:
         if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
             return item.const_value == entry.const_value
