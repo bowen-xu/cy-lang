@@ -1333,6 +1333,11 @@ expression/attribute-call/cleanup/IR-factory 结构回归 `50 passed / 116 subte
 lowerer MRO，并使用公开 exception ABI scanner 路径。三大 root 的单文件 BasedPyright 均为 `0/0`，但完整 session/
 collaborator 迁移仍待完成。
 
+2026-10-01 PRE-009 long-module inventory refresh：复核当前行数后确认 `dict_views.py` 496、`lifetimes.py` 442、
+`tuples.py` 339、`builder_expressions.py` 463、`exception_try_callable_context.py` 482，均已有职责模块拆分证据；
+计划清单已去除这些过期未完成标记。exception record flow、cleanup/EH/variables、expression-result storage 等真实大模块
+及完整 session/state 迁移仍保留。
+
 2026-10-01 PRE-009 codegen IR backend builder control-flow closure：builder 定位、block 状态与 branch/return/
 invoke/landingpad/resume/switch 能力已拆至 `ir_backend_builder_control_flow.py`；原 facade 保留兼容 re-export、
 memory/aggregate、arithmetic/cast 和完整 provider 聚合。zero-cost EH control-flow、terminator 状态、native provider

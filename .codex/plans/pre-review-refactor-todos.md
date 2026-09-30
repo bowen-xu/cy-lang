@@ -363,14 +363,14 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `cyc/mir/match_control_flow.py`（619 → 298；case binding/storage 已迁出）
 - [x] `cyc/codegen/callable_storage_meta.py`（693）
 - [ ] `cyc/hir/modules.py`（647 → 455，设置/后分析已拆出；typed load session 仍待完成）
-- [ ] `cyc/mir/dict_views.py`（619）
-- [ ] `cyc/hir/builder_expressions.py`（619）
-- [ ] `cyc/mir/lifetimes.py`（612）
+- [x] `cyc/mir/dict_views.py`（619 → 496；view model/value lowering 与 loop stage 已迁出）
+- [x] `cyc/hir/builder_expressions.py`（619 → 463；constructor/reference grammar families 已迁出）
+- [x] `cyc/mir/lifetimes.py`（612 → 442；array allocation 与 cleanup path 已迁出）
 - [x] `cyc/hir/builder_statements.py`（612，已降至 421）
-- [ ] `cyc/mir/tuples.py`（608）
+- [x] `cyc/mir/tuples.py`（608 → 339；tuple subscript/iterator/membership 等职责已迁出）
 - [x] `cyc/mir/control_flow.py`（601，已降至 490）
 - [x] `cyc/hir/semantic_analysis/calls.py`（601 → 362，closed-interface ABI/variant coercion 已迁出）
-- [ ] `cyc/mir/exception_try_callable_context.py`（600）
+- [x] `cyc/mir/exception_try_callable_context.py`（600 → 482；path search 已迁出）
 
 应先标记而非机械拆分的候选：
 
@@ -387,13 +387,13 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分增量 | `cyc/mir/match_control_flow.py`（619 → 298） | case binding、narrowed subject、tuple/class/variant storage materialization 已迁入 `match_binding_lowering.py`；facade 仅保留 dispatch/condition 与 scope orchestration。 |
 | 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
 | 拆分增量 | `cyc/hir/modules.py`（647 → 455） | 已拆出 builtin/入口/签名初始化与 TypeFlow/全局初始化后分析；typed load session、cache 和 import graph 生命周期仍待独立收口。 |
-| 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
+| 拆分完成 | `cyc/mir/dict_views.py`（619 → 496） | view model、value materialization 与 loop stages 已分别迁入 `dict_view_model.py`、`dict_view_values.py` 与 iterator/loop 职责模块；原模块保留 dict-view lowering 编排。 |
 | 拆分增量 | `cyc/hir/builder_expressions.py`（619 → 477） | constructor/type-query 与 reference/cast grammar family 已迁出；trailer/argument/assignment 与基础表达式折叠仍由原 builder 拥有。 |
 | 拆分增量 | `cyc/hir/builder_statements.py`（612 → 421） | match/case grammar construction 已迁入 `builder_match_statements.py` 并由显式 visitor contract 驱动；statement declaration/control/exception 编排仍保留在原 builder。 |
-| 拆分 | `cyc/mir/lifetimes.py`（612） | ownership registration、copy/destroy 和 scope transition 混合；按 lifecycle contract 拆分。 |
-| 拆分增量 | `cyc/mir/exception_try_callable_context.py`（601 → 479） | 递归 try-path 状态搜索已迁入独立路径分析函数；context 建立、storage 更新和结果适配仍由原 mixin 拥有。 |
+| 拆分完成 | `cyc/mir/lifetimes.py`（612 → 442） | array allocation 与 cleanup path 已迁入 `lifetime_array_allocations.py` 等职责模块；原模块保留 lifecycle 编排。 |
+| 拆分完成 | `cyc/mir/exception_try_callable_context.py`（601 → 482） | 递归 try-path 状态搜索已迁入 `exception_try_callable_path.py`；原 mixin 保留 context 建立、storage 更新和结果适配。 |
 | 拆分完成 | `cyc/mir/control_flow.py`（601 → 490） | 静态条件、`isinstance` 类型关系、range 常量方向与预声明去重迁入独立静态分析模块；branch/loop lowering 与 cleanup edge 作为同一控制流编排职责保留。 |
-| 拆分 | `cyc/mir/tuples.py`（608） | tuple construction、projection、copy/destroy 与 callable metadata 混合；按 tuple ABI/lifecycle 拆分。 |
+| 拆分完成 | `cyc/mir/tuples.py`（608 → 339） | tuple subscript、iterator、membership 与 callable metadata 子职责已迁出；原模块保留 tuple ABI/lifecycle 编排。 |
 | 拆分增量 | `cyc/hir/semantic_analysis/calls.py`（601 → 362） | closed-interface ABI 参数检查、variant coercion 与 class-value mismatch 已迁入 `call_closed_interface.py`；其余 call resolution/argument completion 仍由 facade 协调。 |
 | 拆分 | `cyc/mir/list_index_loops.py`（597） | 具体 index-loop 函数已拆分，但 list metadata 与 loop lowering 仍在同一 feature family；暂保留为 cohesive family，继续观察闭包边界。 |
 | 拆分 | `cyc/mir/expression_result_storage.py`（594） | result storage、temporary ownership 与 aggregate materialization 混合；按 scalar/aggregate/cleanup 拆分。 |
@@ -2788,3 +2788,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 更新 constructor/expression/attribute-call 结构测试，使其验证 runtime host 不进入 lowerer MRO，并同步 gate scanner
   已迁移到公开 `exception_abi_audit_scanning.py` 的路径。精准结构/IR factory 回归 `50 passed / 116 subtests`（1 个
   既有 PytestCollectionWarning）。完整 session/collaborator 迁移仍未完成，未将 root 单文件 0/0 等同于全量完成。
+
+### 2026-10-01 PRE-009 long-module inventory refresh
+
+- 根据当前文件快照修正过期清单：`dict_views.py` 619→496、`lifetimes.py` 612→442、`tuples.py` 608→339、
+  `builder_expressions.py` 619→463、`exception_try_callable_context.py` 600→482；这些模块已有职责拆分证据，标记为已完成的
+  增量，不再作为“未处理的大模块”重复计算。
+- 仍保留为未完成的是真正超过阈值且尚未闭合的模块（例如 exception record flow、cleanup contract、EH、variables、
+  expression result storage 与若干 HIR/codegen family），以及三大 root 的完整 session/state 迁移。
