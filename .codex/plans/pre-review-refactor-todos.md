@@ -245,6 +245,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为
   `_prepare_module_declarations`、`_emit_module_abi_indexes`；`generate()` 仅保留声明、body、index 三阶段顺序。
+- [x] `LLVMCodeGen` instruction dispatch 增量：将 MIR opcode 到 feature host 的委派迁入
+  `cyc/codegen/llvm_instruction_dispatch.py`；root 仅保留 session/module 编排，zero-cost EH、container、vref 与
+  native ABI 行为保持不变。
 - [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
 
@@ -2729,3 +2732,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   通过。
 - 原 `match_control_flow.py` 由 619 行降至 298 行，新 binding 模块 451 行；剩余 EH/cleanup 大模块、composition-root
   session/collaborator 与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-004 LLVM instruction dispatch collaborator closure
+
+- 将 `LLVMCodeGen._translate_instr` 的 MIR opcode dispatch 迁入 `cyc/codegen/llvm_instruction_dispatch.py`，以
+  `LLVMInstructionDispatchHost` 和 `_VrefInstructionHost` 声明直接协作能力；`LLVMCodeGen` 仅保留 module/session
+  编排与公开兼容入口。
+- 保持 memory/numeric/container/object/variant/EH/call/vref/type-object 的 dispatch 顺序、zero-cost EH、payload
+  ownership、MIR/LLVM ABI 和 native provider 边界不变；ownership audit 要求不从 shared collaborator 反向导入具体
+  vref feature，改用窄 Protocol。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`、Ruff/compileall；IR factory/native provider/interface ABI
+  `55 passed / 57 subtests`，codegen EH 精准 `4 passed / 850 deselected`；feature ownership audit passed；当前
+  `llvm_gen.py` 347 行，新 collaborator 210 行。
+- 完整 LLVM session/collaborator 迁移、numeric/objects/inline builtins 静态库存和 PRE-013 全量 compiler/ABI/
+  LLJIT/native 门禁仍未完成。

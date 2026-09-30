@@ -1340,6 +1340,13 @@ callable metadata 与 cleanup 生命周期保持不变。新模块 BasedPyright 
 `152 passed / 17 subtests`，coding-standard strict `917/0`，feature ownership passed；facade 619→298 行，新模块 451 行。
 其余 EH/cleanup、composition-root 与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍待处理。
 
+2026-10-01 PRE-004 LLVM instruction dispatch collaborator closure：`LLVMCodeGen._translate_instr` 已迁入
+`llvm_instruction_dispatch.py`，由 `LLVMInstructionDispatchHost` 与窄 `_VrefInstructionHost` 提供显式协作边界；root
+仅保留 module/session 编排。dispatch 顺序、zero-cost EH、payload ownership、MIR/LLVM ABI 与 native provider surface
+保持不变。新模块 BasedPyright `0/0`、Ruff/compileall，IR factory/native provider/interface ABI `55 passed / 57
+subtests`，codegen EH 精准 `4 passed / 850 deselected`，feature ownership passed；`llvm_gen.py` 347 行、collaborator
+210 行。完整 LLVM session/collaborator、numeric/objects/inline builtins 与 PRE-013 最终门禁仍待处理。
+
 2026-10-01 PRE-009 codegen IR backend narrow contract closure：cache-key、constant 与 zero-cost EH provider 已分别
 迁入 `ir_backend_cache_key_provider.py`、`ir_backend_constant_provider.py`、`ir_backend_eh_provider.py`；原 facade 继续
 re-export 兼容名称并保留 builder/aggregate contract 与 migration manifest。cache identity、constant construction、native

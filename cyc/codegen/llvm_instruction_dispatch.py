@@ -1,0 +1,210 @@
+"""MIR instruction dispatch for the LLVM codegen composition root."""
+
+from __future__ import annotations
+
+from typing import Protocol, cast
+
+from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.eh_codegen_contracts import EHIRValueLike
+from cyc.codegen.eh_codegen_host import EHCodegenHost
+from cyc.codegen.function_codegen_host import FunctionCodegenHost
+from cyc.codegen.list_container_host import ListContainerHost
+from cyc.codegen.memory_host import MemoryCodegenMixinBase
+from cyc.codegen.numeric_codegen_host import NumericCodegenHost
+from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
+from cyc.codegen.value_codegen_host import ValueCodegenHost
+from cyc.codegen.variant_codegen_host import VariantCodegenHost
+from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
+from cyc.hir.nodes import HirType
+from cyc.mir.ir import MirInstr, Opcode
+
+__all__: list[str] = ["LLVMInstructionDispatchMixin"]
+
+
+class LLVMInstructionDispatchHost(Protocol):
+    """声明 instruction dispatch 直接消费的 composition-root 能力。"""
+
+    def _emit_container_instr(self, instr: MirInstr) -> bool: ...
+    def _get_global(self, name: str) -> object: ...
+    def _call(self, function: object, args: object) -> object: ...
+    def _unreachable(self) -> object: ...
+    def _get_operand(self, operand: object) -> object: ...
+    def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = False,
+    ) -> object: ...
+
+
+class _VrefInstructionHost(Protocol):
+    """声明 vref instruction emitter 的单一窄边界。"""
+
+    def _emit_vref_instr(self, instr: MirInstr) -> bool: ...
+
+
+class LLVMInstructionDispatchMixin:
+    """按 MIR opcode 将指令委派给对应的 codegen feature host。"""
+    def _translate_instr(
+        self: LLVMInstructionDispatchHost, instr: MirInstr
+    ) -> None:
+        if (
+            cast(MemoryCodegenMixinBase, cast(object, self))._emit_memory_instr(instr)
+            or cast(NumericCodegenHost, cast(object, self))._emit_numeric_instr(instr)
+        ):
+            pass
+
+        elif instr.opcode == Opcode.NEW_OBJECT:
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_new_object(instr)
+
+        elif instr.opcode == Opcode.NEW_ARRAY:
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_new_array(instr)
+
+        elif instr.opcode == Opcode.PLACEMENT_ARRAY:
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_placement_array(instr)
+
+        elif instr.opcode == Opcode.ARRAY_CTOR_CLEANUP:
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_array_ctor_cleanup(instr)
+
+        elif instr.opcode == Opcode.ARRAY_COPY:
+            cast(ListContainerHost, cast(object, self))._emit_array_copy(instr)
+
+        elif instr.opcode == Opcode.DELETE_OBJECT:
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_delete_object(instr)
+
+        elif instr.opcode == Opcode.DELETE_ARRAY:
+            cast(ObjectLifecycleCodegenHost, cast(object, self))._emit_delete_array(instr)
+
+        elif self._emit_container_instr(instr):
+            pass
+
+        elif instr.opcode == Opcode.ITERATOR_FREE:
+            cast(ContainerCleanupHost, cast(object, self))._emit_iterator_free(instr)
+
+        elif instr.opcode == Opcode.DICT_VIEW_FREE:
+            cast(ContainerCleanupHost, cast(object, self))._emit_dict_view_free(instr)
+
+        elif instr.opcode == Opcode.VARIANT_NEW:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_new(instr)
+
+        elif instr.opcode == Opcode.VARIANT_TAG:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_tag(instr)
+
+        elif instr.opcode == Opcode.VARIANT_TYPE_ID:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_type_id(instr)
+
+        elif instr.opcode == Opcode.VARIANT_HASATTR:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_hasattr(instr)
+
+        elif instr.opcode == Opcode.VARIANT_UNWRAP:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_unwrap(instr)
+
+        elif instr.opcode == Opcode.VARIANT_MEMBER_ADDR:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_member_addr(instr)
+
+        elif instr.opcode == Opcode.VARIANT_COPY:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_copy(instr)
+
+        elif instr.opcode == Opcode.VARIANT_DESTROY:
+            cast(VariantCodegenHost, cast(object, self))._emit_variant_destroy(instr)
+
+        elif instr.opcode == Opcode.TUPLE_COPY:
+            cast(VariantCodegenHost, cast(object, self))._emit_tuple_copy(instr)
+
+        elif instr.opcode == Opcode.TUPLE_DESTROY:
+            cast(VariantCodegenHost, cast(object, self))._emit_tuple_destroy(instr)
+
+        elif instr.opcode == Opcode.TRAP:
+            panic = self._get_global("cy_panic_null_ref")
+            _ = self._call(panic, [])
+            _ = self._unreachable()
+
+        elif instr.opcode == Opcode.THROW:
+            exception_object = (
+                cast(EHIRValueLike, self._get_operand(instr.lhs))
+                if instr.lhs is not None
+                else None
+            )
+            cast(EHCodegenHost, cast(object, self))._emit_throw(exception_object)
+
+        elif instr.opcode == Opcode.BITCAST:
+            value = cast(ValueCodegenHost, cast(object, self))._get_operand(instr.lhs)
+            if instr.rhs is None:
+                raise TypeError("BITCAST requires a target type operand")
+            target_hir_type = instr.rhs.value
+            if target_hir_type is not None and not isinstance(target_hir_type, HirType):
+                raise TypeError("BITCAST target type must be HIR type metadata")
+            target_type = self._llvm_type(target_hir_type)
+            result = self._coerce_value_to_type(
+                value,
+                target_type,
+                target_unsigned=cast(
+                    FunctionCodegenHost, cast(object, self)
+                )._is_unsigned_type(target_hir_type),
+            )
+            if instr.dest is None:
+                raise TypeError("BITCAST requires a destination")
+            _ = cast(FunctionCodegenHost, cast(object, self))._bind_mir_var(
+                instr.dest, result
+            )
+
+        elif instr.opcode == Opcode.STR_LEN:
+            cast(CallCodegenHost, cast(object, self))._emit_str_len(instr)
+
+        elif instr.opcode == Opcode.STR_BYTE_AT:
+            cast(CallCodegenHost, cast(object, self))._emit_str_byte_at(instr)
+
+        elif instr.opcode == Opcode.STR_BYTE_SLICE:
+            cast(CallCodegenHost, cast(object, self))._emit_str_byte_slice(instr)
+
+        elif instr.opcode == Opcode.STR_CODEPOINT_AT:
+            cast(CallCodegenHost, cast(object, self))._emit_str_codepoint_at(instr)
+
+        elif instr.opcode == Opcode.STR_CODEPOINT_LEN:
+            cast(CallCodegenHost, cast(object, self))._emit_str_codepoint_len(instr)
+
+        elif instr.opcode == Opcode.STR_GRAPHEME_LEN:
+            cast(CallCodegenHost, cast(object, self))._emit_str_grapheme_len(instr)
+
+        elif (
+            cast(CallCodegenHost, cast(object, self))._emit_call_instr(instr)
+            or cast(_VrefInstructionHost, cast(object, self))._emit_vref_instr(instr)
+        ):
+            pass
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_TABLE_DISPATCH:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_table_dispatch(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_STATIC_CALL:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_static_call(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_constructor_call(instr)
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_RESULT_LAYOUT_LOOKUP:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_result_layout_lookup(
+                instr
+            )
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_FIELD:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_owned_result_field(
+                instr
+            )
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_VREF:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_owned_result_vref(
+                instr
+            )
+
+        elif instr.opcode == Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY:
+            cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_owned_result_destroy(
+                instr
+            )
+
+        else:
+            raise NotImplementedError(
+                f"Unsupported MIR opcode during LLVM codegen: {instr.opcode}"
+            )
