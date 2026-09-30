@@ -1969,6 +1969,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：TypeFlow BasedPyright `0 errors / 7947 warnings`、Ruff、compileall、相关测试 `2163 passed /
   587 subtests`；提交 `8324724c`。
 
+### 2026-09-30 PRE-001 handwritten coding-standard closure
+
+- 对本轮新增/迁移的 TypeFlow adapter、engine API、reporting contract 做安全 Ruff format，并为 Protocol
+  公开入口补齐中文 Docstring；未改动运行时分派、ABI、ownership 或异常语义。
+- 全仓手写 Python strict coding-standard 已验证为 `881 modules / 0 findings`；提交
+  `5e05be23 style(typeflow): close handwritten coding standard findings`。
+
 ### 2026-09-30 PRE-002 statement transfer host contract
 
 - 为 `typeflow/engine_statement_transfer.py` 建立显式宿主协作契约，覆盖 exception edge/payload/handler refinement、

@@ -870,6 +870,11 @@ TypeFlow mixin MRO 解耦；reporting 结果模型迁入 `reporting_models.py`�
 验证：BasedPyright `typeflow` `0 errors / 7947 warnings`、Ruff、compileall、TypeFlow `2163 passed /
 587 subtests`；提交 `8324724c`。
 
+2026-09-30 完成 PRE-001 handwritten coding-standard closure：对新增/迁移的 TypeFlow adapter、engine API、
+reporting contract 执行安全 Ruff format，补齐 Protocol 公开入口中文 Docstring；全仓手写 Python strict
+coding-standard 已为 `881 modules / 0 findings`，提交 `5e05be23`。该结果不等价于 BasedPyright warnings、
+composition-root、长函数或最终 ABI/LLJIT/native 门禁完成。
+
 2026-09-30 完成 PRE-002 statement transfer host contract：`typeflow/engine_statement_transfer.py` 改用显式宿主协作
 协议，覆盖 exception edge/payload/handler refinement、module/global declaration、invoke/return transfer 与 expected
 annotation；保持 zero-cost EH handler 顺序、payload ownership、声明 storage 与 cleanup 语义。目标 BasedPyright

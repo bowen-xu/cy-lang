@@ -1260,6 +1260,11 @@ composition-root 协议 self 绑定、reporting 导入环、tools/长函数和�
 TypeFlow `2163 passed / 587 subtests` 通过，提交 `8324724c`。其余 composition-root、tools、长函数与最终
 ABI/LLJIT/native 门禁仍保持未完成记录。
 
+2026-09-30 完成 PRE-001 handwritten coding-standard closure：对 TypeFlow adapter、engine API 和 reporting
+contract 的新增/迁移代码执行安全格式化并补齐 Protocol Docstring；全仓手写 Python strict coding-standard
+为 `881 modules / 0 findings`，提交 `5e05be23`。BasedPyright warnings、composition-root、长职责拆分和
+最终 ABI/LLJIT/native 验证仍按待办记录。
+
 2026-09-30 完成 PRE-002 engine API/reporting contract：新增 `typeflow/engine_api.py` 窄入口契约，fixture、
 incremental session 和 HIR reporting 改为消费公开分析 API；reporting 结果模型与类型关系实现分别拆到
 `reporting_models.py`、`reporting_type_relation.py`，不改变语义 HIR 报告或 TypeFlow 行为。相关测试
