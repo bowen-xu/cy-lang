@@ -2597,6 +2597,19 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 原 `exception_catch_body_analysis.py` 由 524 行降至 380 行；其余 EH 大模块、composition-root 完整
   session/collaborator、PRE-010 长函数和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
 
+### 2026-10-01 PRE-009 MIR exception-record identity-call closure
+
+- 将 `cyc/mir/exception_record_flow_analyzer.py` 中 identity-preserving call、参数来源递归判定和 alias pair
+  解析迁入 `cyc/mir/exception_record_identity_calls.py`；record/container flow、use-kind 与 payload 编排仍由
+  原 analyzer 负责。保持 overload convergence、recursive visiting guard、exception-record identity、payload
+  ownership 和 cleanup 语义不变。
+- 验证：两个模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `904 modules / 0 findings`；compiler feature ownership audit passed；MIR EH + exception integration
+  `425 passed / 35 subtests`。
+- 原 analyzer 由 1055 行降至 920 行；剩余 record/container flow、payload solver、EH 大模块、三大
+  composition-root 完整 session/collaborator 解耦、PRE-010 长函数和 PRE-013 最终 compiler/ABI/LLJIT/native
+  门禁仍未完成。
+
 ### 2026-10-01 PRE-009 MIR match variant subset closure
 
 - 将 `cyc/mir/match_control_flow.py` 中 variant subset binding 的 tag dispatch、unwrap/rebox 与 merge case 发射迁入

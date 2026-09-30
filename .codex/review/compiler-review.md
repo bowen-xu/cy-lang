@@ -1273,3 +1273,9 @@ callable-storage proof registration 已迁入 `exception_catch_loop_targets.py`�
 合并和语句级更新。clean callable 集合顺序、loop target ownership、zero-cost EH fast-path 与异常边界保持不变。新模块
 BasedPyright `0/0`、Ruff/compileall、coding-standard `902/0`、feature ownership passed，MIR EH + exception integration
 `425 passed / 35 subtests`。其余 EH 大模块、完整 composition-root 与 PRE-013 最终门禁仍待处理。
+
+2026-10-01 PRE-009 MIR exception-record identity-call closure：identity-preserving call 的 alias/source resolution 已拆至
+`cyc/mir/exception_record_identity_calls.py`，flow analyzer 保留 record/container/use-kind 编排；overload 收敛、递归
+guard、payload ownership、cleanup 和 zero-cost EH 边界保持不变。新模块与 facade BasedPyright `0/0`、Ruff/compileall，
+coding-standard strict `904/0`，feature ownership passed；MIR EH + exception integration `425 passed / 35 subtests`。
+record/container flow、payload solver、大模块、composition-root 完整解耦和最终 ABI/LLJIT/native 门禁仍是未完成项。

@@ -1492,3 +1492,10 @@ ABI/LLJIT/native 门禁继续列为未完成。
 variant selection、ownership、callable metadata、trap 和 MIR block 语义保持不变。原模块 775→619 行，新模块 BasedPyright
 `0/0`、Ruff/compileall、coding-standard `903/0`，match 精准回归 `132 passed`，feature ownership passed。剩余 match
 binding/condition、大型 EH 及最终 ABI/LLJIT/native 门禁继续列为未完成。
+
+2026-10-01 MIR exception-record identity-call closure：exception-record identity call 的单参数 source resolution、
+函数 identity-return 判定与 catch alias pair 已独立到 `exception_record_identity_calls.py`；主 analyzer 继续负责
+record/container flow。未修改 ANTLR 生成物、HIR grammar、MIR/LLVM ABI、payload ownership 或 zero-cost EH cleanup
+边界。两个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `904/0`，feature ownership passed，
+MIR EH + exception integration `425 passed / 35 subtests`。剩余非本批次语法单元、大型 facade、composition-root 与
+最终 ABI/LLJIT/native 验证继续列入待办。
