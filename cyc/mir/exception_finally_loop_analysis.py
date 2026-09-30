@@ -25,10 +25,26 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 
 class ExceptionFinallyLoopAnalysisMixin:
     """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+
+    def _try_finally_loop_exit_branch_supports_zero_cost(
+        self: ExceptionFinallyHost,
+        body: list[HirStatement],
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+        context: TryCallableContext,
+    ) -> tuple[bool, bool]:
+        """用分支入口的 clean-context 递归扫描 finally loop 子体。"""
+        return self._try_finally_loop_exit_body_supports_zero_cost(
+            body,
+            current_func,
+            visiting,
+            **context.as_mutable_support_kwargs(),
+        )
 
     def _local_exact_class_value_decl_initializer_may_unwind(
         self: ExceptionFinallyHost,
@@ -123,6 +139,10 @@ class ExceptionFinallyLoopAnalysisMixin:
             "clean_callable_dict_view_iterator_names"
         ]
         legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
+        context = TryCallableContext.from_normalized_context(
+            clean_context,
+            legacy_callable_boundary_names,
+        )
         for nested in body:
             if isinstance(nested, (HirBreak, HirContinue)):
                 saw_loop_exit = True
@@ -139,70 +159,31 @@ class ExceptionFinallyLoopAnalysisMixin:
                     continue
                 return False, saw_loop_exit
             if isinstance(nested, HirIf):
-                supported, branch_saw = (
-                    self._try_finally_loop_exit_body_supports_zero_cost(
-                        nested.then_body,
-                        current_func,
-                        visiting,
-                        set(clean_callable_names),
-                        set(clean_callable_list_names),
-                        set(clean_callable_dict_names),
-                        set(clean_callable_set_names),
-                        set(clean_callable_tuple_names),
-                        set(clean_callable_array_names),
-                        set(clean_callable_list_iterator_names),
-                        set(clean_callable_set_iterator_names),
-                        set(clean_callable_tuple_iterator_names),
-                        set(clean_callable_array_iterator_names),
-                        set(clean_callable_dict_view_iterator_names),
-                        set(legacy_callable_boundary_names),
-                    )
+                supported, branch_saw = self._try_finally_loop_exit_branch_supports_zero_cost(
+                    nested.then_body,
+                    current_func,
+                    visiting,
+                    context.copy(),
                 )
                 if not supported:
                     return False, saw_loop_exit
                 saw_loop_exit = saw_loop_exit or branch_saw
                 for _, elif_body in nested.elif_clauses:
-                    supported, branch_saw = (
-                        self._try_finally_loop_exit_body_supports_zero_cost(
-                            elif_body,
-                            current_func,
-                            visiting,
-                            set(clean_callable_names),
-                            set(clean_callable_list_names),
-                            set(clean_callable_dict_names),
-                            set(clean_callable_set_names),
-                            set(clean_callable_tuple_names),
-                            set(clean_callable_array_names),
-                            set(clean_callable_list_iterator_names),
-                            set(clean_callable_set_iterator_names),
-                            set(clean_callable_tuple_iterator_names),
-                            set(clean_callable_array_iterator_names),
-                            set(clean_callable_dict_view_iterator_names),
-                            set(legacy_callable_boundary_names),
-                        )
+                    supported, branch_saw = self._try_finally_loop_exit_branch_supports_zero_cost(
+                        elif_body,
+                        current_func,
+                        visiting,
+                        context.copy(),
                     )
                     if not supported:
                         return False, saw_loop_exit
                     saw_loop_exit = saw_loop_exit or branch_saw
                 if nested.else_body:
-                    supported, branch_saw = (
-                        self._try_finally_loop_exit_body_supports_zero_cost(
-                            nested.else_body,
-                            current_func,
-                            visiting,
-                            set(clean_callable_names),
-                            set(clean_callable_list_names),
-                            set(clean_callable_dict_names),
-                            set(clean_callable_set_names),
-                            set(clean_callable_tuple_names),
-                            set(clean_callable_array_names),
-                            set(clean_callable_list_iterator_names),
-                            set(clean_callable_set_iterator_names),
-                            set(clean_callable_tuple_iterator_names),
-                            set(clean_callable_array_iterator_names),
-                            set(clean_callable_dict_view_iterator_names),
-                            set(legacy_callable_boundary_names),
-                        )
+                    supported, branch_saw = self._try_finally_loop_exit_branch_supports_zero_cost(
+                        nested.else_body,
+                        current_func,
+                        visiting,
+                        context.copy(),
                     )
                     if not supported:
                         return False, saw_loop_exit
@@ -210,24 +191,11 @@ class ExceptionFinallyLoopAnalysisMixin:
                 continue
             if isinstance(nested, HirMatch):
                 for case in nested.cases:
-                    supported, branch_saw = (
-                        self._try_finally_loop_exit_body_supports_zero_cost(
-                            case.body,
-                            current_func,
-                            visiting,
-                            set(clean_callable_names),
-                            set(clean_callable_list_names),
-                            set(clean_callable_dict_names),
-                            set(clean_callable_set_names),
-                            set(clean_callable_tuple_names),
-                            set(clean_callable_array_names),
-                            set(clean_callable_list_iterator_names),
-                            set(clean_callable_set_iterator_names),
-                            set(clean_callable_tuple_iterator_names),
-                            set(clean_callable_array_iterator_names),
-                            set(clean_callable_dict_view_iterator_names),
-                            set(legacy_callable_boundary_names),
-                        )
+                    supported, branch_saw = self._try_finally_loop_exit_branch_supports_zero_cost(
+                        case.body,
+                        current_func,
+                        visiting,
+                        context.copy(),
                     )
                     if not supported:
                         return False, saw_loop_exit

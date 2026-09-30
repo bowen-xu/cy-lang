@@ -1715,6 +1715,11 @@ clean proof、payload ownership、legacy callable boundary 与 zero-cost EH 行�
 `282 passed / 35 subtests`、compileall/Ruff 和 coding-standard strict `922/0` 通过。其他 PRE-010/PRE-011 长函数、composition-root
 session/collaborator 和 PRE-013 最终门禁仍未完成。
 
+2026-10-01 PRE-010 MIR finally-loop exit analysis closure：`exception_finally_loop_analysis.py` 将 if/elif/else/match 分支递归扫描和
+clean-context 复制迁入 `_try_finally_loop_exit_branch_supports_zero_cost`；主体由 240 行降至 192 行，保持 loop-exit/call/cleanup
+fail-closed、nested try 与 zero-cost EH 语义不变。MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、compileall/Ruff
+通过；其余 PRE-010/PRE-011、composition-root session/collaborator 与 PRE-013 最终门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：`exception_finally_body_analysis.py` 的 finally 扫描函数由 241 行降至
 177 行，新增循环上下文与 return-call 协作契约；BasedPyright/Ruff/compileall 通过，MIR EH `143 passed`，未修改生成代码或 `lljit/`。
 zero-cost EH、cleanup、nested try 和 callable context 边界保持不变，其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。

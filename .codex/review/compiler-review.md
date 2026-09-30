@@ -1618,3 +1618,8 @@ PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量门禁
 调用/context 传播抽为独立协作方法，主扫描由 241 行降至 179 行；保持 return-call zero-cost、nested try、loop clean proof、显式
 exception ABI 和 fail-closed 顺序不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；
 其余 PRE-010/PRE-011、composition-root owner migration 与 PRE-013 全量门禁仍待处理。
+
+2026-10-01 PRE-010 MIR finally-loop exit analysis closure：将 `exception_finally_loop_analysis.py` 的 if/elif/else/match 分支递归与
+clean-context copy 抽为窄协作方法，主扫描由 240 行降至 192 行；loop-exit 事实、nested try、cleanup/call effect 和 zero-cost EH
+边界保持不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；剩余 PRE-010/PRE-011、
+composition-root owner migration 与 PRE-013 全量门禁仍未完成。
