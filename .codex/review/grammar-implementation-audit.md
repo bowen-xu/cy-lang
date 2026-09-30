@@ -1554,3 +1554,9 @@ mismatch 已独立到 `call_closed_interface.py`，调用 facade 通过公开 mi
 protocol coercion 与 variant boxing 边界。未修改 ANTLR/grammar、HIR node 形状或 ABI 语义；调用结构/interface ABI/scope
 semantics `282 passed / 42 subtests`，新模块 BasedPyright `0/0`、Ruff/compileall，coding-standard `916/0`，feature
 ownership passed。剩余 call facade、composition-root 与最终 compiler/ABI/LLJIT/native 验证继续待办。
+
+2026-10-01 MIR match binding contract closure：match case binding、narrowed subject、tuple/class/variant storage 与
+callable metadata 已独立到 `match_binding_lowering.py`，主 facade 仅保留 dispatch/condition/scope 编排；通过窄 host
+protocol 维持单向依赖。未修改 ANTLR/grammar、HIR 节点、variant ABI 或 native 边界；match pattern/variant/EH `152 passed /
+17 subtests`，新模块 BasedPyright `0/0`、Ruff/compileall，coding-standard `917/0`，feature ownership passed。剩余
+EH/cleanup 大模块、composition-root 与最终 compiler/ABI/LLJIT/native 验证继续列入待办。

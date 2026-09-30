@@ -357,7 +357,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `cyc/mir/exception_record_flow_analyzer.py`（1,055）
 - [x] `cyc/codegen/ir_backend_provider.py`（833 → 271；type/module、narrow provider 与 builder family 已拆出，facade 仅保留聚合 contract/manifest）
 - [ ] `cyc/mir/cleanup_contract.py`（766）
-- [ ] `cyc/mir/match_control_flow.py`（741）
+- [x] `cyc/mir/match_control_flow.py`（619 → 298；case binding/storage 已迁出）
 - [x] `cyc/codegen/callable_storage_meta.py`（693）
 - [ ] `cyc/hir/modules.py`（647 → 455，设置/后分析已拆出；typed load session 仍待完成）
 - [ ] `cyc/mir/dict_views.py`（619）
@@ -381,7 +381,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 |---|---|---|
 | 拆分 | `cyc/mir/exception_record_flow_analyzer.py`（1,055） | record-flow 查询、payload alias 和 cleanup 判定有多个变化原因；后续按 query/ownership/cleanup 闭包拆分。 |
 | 拆分完成 | `cyc/codegen/ir_backend_provider.py`（833 → 271） | type/module、cache/constant/EH 与 builder control-flow/memory/arithmetic contract 已迁入职责模块；原 facade 仅保留兼容聚合、`IRBackendProvider` 与 migration manifest。 |
-| 拆分 | `cyc/mir/match_control_flow.py`（739） | match 编排、case binding、narrowing 与 variant ABI 混合；保留递归 pattern helper，拆出 orchestration。 |
+| 拆分增量 | `cyc/mir/match_control_flow.py`（619 → 298） | case binding、narrowed subject、tuple/class/variant storage materialization 已迁入 `match_binding_lowering.py`；facade 仅保留 dispatch/condition 与 scope orchestration。 |
 | 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
 | 拆分增量 | `cyc/hir/modules.py`（647 → 455） | 已拆出 builtin/入口/签名初始化与 TypeFlow/全局初始化后分析；typed load session、cache 和 import graph 生命周期仍待独立收口。 |
 | 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
@@ -2716,3 +2716,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   passed；`git diff --check` 通过。
 - `calls.py` 由 601 行降至 362 行；其余 call resolution/argument completion、composition-root session 解耦和
   PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 MIR match binding contract closure
+
+- 将 `cyc/mir/match_control_flow.py` 的 case binding、narrowed subject、tuple/class binding address、variant subset
+  materialization 与 callable-storage metadata 迁入 `match_binding_lowering.py`；facade 保留 match dispatch、condition
+  和 scope orchestration，使用 `_MatchBindingHost` 明确最小静态协作能力。
+- 保持 pattern binding、variant tag/member ABI、clean callable metadata、MIR block/terminator 和 cleanup 生命周期不变；
+  未修改 HIR grammar、生成文件、LLJIT/native ABI 或调用方入口。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`、Ruff/compileall；match pattern/variant/EH 精准回归 `152 passed /
+  17 subtests`；Python coding-standard strict `917 modules / 0 findings`；feature ownership audit passed；`git diff --check`
+  通过。
+- 原 `match_control_flow.py` 由 619 行降至 298 行，新 binding 模块 451 行；剩余 EH/cleanup 大模块、composition-root
+  session/collaborator 与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。

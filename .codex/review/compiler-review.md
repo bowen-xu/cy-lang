@@ -1333,6 +1333,13 @@ member 选择/装箱与 runtime callable escape 已迁入 `call_closed_interface
 `282 passed / 42 subtests`，coding-standard strict `916/0`，feature ownership passed；`calls.py` 由 601 行降至 362 行。
 其余 call resolution、composition-root session/collaborator 与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍待处理。
 
+2026-10-01 PRE-009 MIR match binding contract closure：case binding、narrowed subject、tuple/class binding address、variant
+subset materialization 与 callable-storage metadata 已迁入 `match_binding_lowering.py`；`match_control_flow.py` 保留
+dispatch/condition/scope orchestration，并以 `_MatchBindingHost` 声明窄协作边界。MIR block/terminator、variant ABI、clean
+callable metadata 与 cleanup 生命周期保持不变。新模块 BasedPyright `0/0`、Ruff/compileall，match pattern/variant/EH
+`152 passed / 17 subtests`，coding-standard strict `917/0`，feature ownership passed；facade 619→298 行，新模块 451 行。
+其余 EH/cleanup、composition-root 与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍待处理。
+
 2026-10-01 PRE-009 codegen IR backend narrow contract closure：cache-key、constant 与 zero-cost EH provider 已分别
 迁入 `ir_backend_cache_key_provider.py`、`ir_backend_constant_provider.py`、`ir_backend_eh_provider.py`；原 facade 继续
 re-export 兼容名称并保留 builder/aggregate contract 与 migration manifest。cache identity、constant construction、native
