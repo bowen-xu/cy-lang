@@ -2478,3 +2478,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 仍未完成且明确保留：40 个大模块的实际拆分、TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator
   解耦、PRE-010 长函数、PRE-011 动态访问/宽异常边界，以及 PRE-013 全量编译器、容器/vref/EH、ABI、LLJIT/native
   最终门禁；`typeflow/`、`tools/` 的 warnings 与非错误级静态库存不作为本批次阻塞项。
+
+### 2026-10-01 PRE-009/PRE-010 MIR control-flow static condition closure
+
+- 将 `cyc/mir/control_flow.py` 中的静态条件、`isinstance` 类型关系和运行时 class-interface 判定迁入
+  `cyc/mir/control_flow_static_conditions.py`；新模块只依赖显式 `ControlFlowStaticConditionHost` 查询 contract，
+  控制流 facade 仅保留 lowering 编排与兼容包装。没有改变分支选择、variant narrowing、循环 lowering、MIR opcode、
+  zero-cost EH 或 ownership 行为。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、coding-standard strict `890 modules / 0 findings`；
+  MIR EH `143 passed`，exception integration `282 passed / 35 subtests`，scope static-while 精准回归 `3 passed`，
+  feature ownership audit `passed`。
+- 这是超大 MIR 控制流职责拆分的增量，不宣称 `control_flow.py` 全量拆分或 PRE-009/PRE-010 完成；其余大模块、三大
+  composition-root session/collaborator、最终 PRE-013 全量/ABI/LLJIT/native 门禁仍在待办。

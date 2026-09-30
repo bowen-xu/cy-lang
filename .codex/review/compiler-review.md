@@ -1197,3 +1197,10 @@ compiler primitive gate 与 exception/lifecycle schema 已统一 JSON object/arr
 --level error` `0 errors`、tools compileall/Ruff 通过、feature ownership audit passed；精准回归 `42 passed / 25
 subtests` 与 feature ownership `2 passed`。仍保留大模块拆分、三大 composition-root 完整 collaborator 解耦、长函数
 及 PRE-013 全量编译器/ABI/LLJIT/native 验证待办。
+
+2026-10-01 MIR control-flow static condition closure：`control_flow.py` 的静态条件、`isinstance` 类型关系和运行时
+class-interface 查询已迁入独立 `control_flow_static_conditions.py`，通过 `ControlFlowStaticConditionHost` 明确
+只读能力边界；facade 仅保留 lowering 编排与兼容包装。没有改变分支/循环 lowering、variant narrowing、MIR opcode、
+zero-cost EH、payload ownership 或 ABI。新模块 BasedPyright `0/0`，coding-standard `890/0`，MIR EH `143 passed`、
+exception integration `282 passed / 35 subtests`、scope 精准 `3 passed`；其余大模块与完整 composition-root session
+迁移继续列为待办。

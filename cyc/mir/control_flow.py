@@ -2,27 +2,29 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.nodes import (
     HirBinOp,
-    HirCrefType,
     HirExpression,
     HirIf,
     HirIsinstance,
     HirLiteral,
-    HirPrimitiveType,
-    HirRefType,
     HirStatement,
     HirType,
     HirUnaryOp,
-    HirUnresolvedType,
     HirVarDecl,
     HirVariantType,
-    HirVrefType,
     HirWhile,
 )
-from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.control_flow_static_conditions import (
+    ControlFlowStaticConditionHost,
+    static_condition_bool,
+    static_isinstance_bool,
+    static_type_matches_isinstance,
+)
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow import MatchLoweringMixin
 
@@ -312,31 +314,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         return narrowed_slot
 
     def _static_condition_bool(self, expr: HirExpression) -> bool | None:
-        isinstance_value = self._static_isinstance_bool(expr)
-        if isinstance_value is not None:
-            return isinstance_value
-        if isinstance(expr, HirUnaryOp) and expr.op == "not":
-            operand_value = self._static_condition_bool(expr.operand)
-            if operand_value is not None:
-                return not operand_value
-            return None
-        if isinstance(expr, HirBinOp) and expr.op in ("and", "or"):
-            left = self._static_condition_bool(expr.left)
-            if expr.op == "and":
-                if left is False:
-                    return False
-                if left is True:
-                    return self._static_condition_bool(expr.right)
-                return None
-            if left is True:
-                return True
-            if left is False:
-                return self._static_condition_bool(expr.right)
-            return None
-        try:
-            return bool(eval_const_expr(expr))
-        except ConstEvalError:
-            return None
+        host = cast(ControlFlowStaticConditionHost, cast(object, self))
+        return static_condition_bool(host, expr)
 
     def _lower_static_condition_effects(self, expr: HirExpression) -> None:
         try:
@@ -366,71 +345,16 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         self._lower_expr(expr)
 
     def _static_isinstance_bool(self, expr: HirExpression) -> bool | None:
-        if not isinstance(expr, HirIsinstance):
-            return None
-        subject_type = self._canonical_type(expr.expr.resolved_type)
-        if subject_type is None or self._is_dynamic_isinstance_subject_type(
-            subject_type
-        ):
-            return None
-        return self._static_type_matches_isinstance(subject_type, expr.type)
+        host = cast(ControlFlowStaticConditionHost, cast(object, self))
+        return static_isinstance_bool(host, expr)
 
     def _static_type_matches_isinstance(
         self,
         subject_type: HirType,
         target_type: HirType,
     ) -> bool | None:
-        subject_type = self._canonical_type(subject_type)
-        if isinstance(subject_type, (HirRefType, HirCrefType)):
-            subject_type = self._canonical_type(subject_type.inner)
-        if is_variant_family_type(target_type):
-            saw_static = False
-            for member in target_type.members:
-                result = self._static_type_matches_isinstance(subject_type, member)
-                if result is True:
-                    return True
-                if result is not None:
-                    saw_static = True
-            return False if saw_static else None
-
-        subject_type = self._canonical_type(subject_type)
-        target_type = self._canonical_type(target_type)
-        if isinstance(subject_type, HirPrimitiveType) and isinstance(
-            target_type, HirPrimitiveType
-        ):
-            return subject_type.kind == target_type.kind
-        if (
-            isinstance(subject_type, HirUnresolvedType)
-            and self._is_runtime_protocol_type(target_type)
-            and subject_type.name in self._classes
-        ):
-            return self._type_satisfies_runtime_protocol(subject_type, target_type)
-        if (
-            isinstance(subject_type, HirUnresolvedType)
-            and isinstance(target_type, HirUnresolvedType)
-            and subject_type.name in self._classes
-            and target_type.name in self._classes
-        ):
-            if self._is_subclass_name(subject_type.name, target_type.name):
-                return True
-            interface_result = self._type_satisfies_runtime_class_interface(
-                subject_type, target_type
-            )
-            if interface_result is not None:
-                return interface_result
-            return False
-        if (
-            isinstance(subject_type, HirUnresolvedType)
-            and self._is_runtime_class_interface_type(target_type)
-            and subject_type.name in self._classes
-        ):
-            return self._type_satisfies_runtime_class_interface(
-                subject_type, target_type
-            )
-        return None
-
-    def _is_dynamic_isinstance_subject_type(self, typ: HirType) -> bool:
-        return isinstance(typ, HirVrefType) or is_variant_family_type(typ)
+        host = cast(ControlFlowStaticConditionHost, cast(object, self))
+        return static_type_matches_isinstance(host, subject_type, target_type)
 
     def _preallocate_variant_union_locals(self, stmt: HirStatement) -> None:
         for decl in self._predeclared_variant_union_decls(stmt):

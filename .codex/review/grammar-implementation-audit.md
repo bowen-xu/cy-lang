@@ -1425,3 +1425,9 @@ ANTLR/生成文件、HIR/MIR 语义、zero-cost EH、payload ownership 或 LLJIT
 `889/0`、tools BasedPyright error level `0`、compileall/Ruff、feature ownership `passed`，精准测试 `42 passed /
 25 subtests` 和 `2 passed`。剩余拆分、composition-root 完整解耦、长函数与最终全量/ABI/LLJIT/native 门禁继续列为
 未完成。
+
+2026-10-01 MIR control-flow static condition closure：静态条件与 `isinstance` 类型关系分析已从
+`cyc/mir/control_flow.py` 提取到独立模块，并以窄 `ControlFlowStaticConditionHost` 读取类型查询能力；语法生成物、
+HIR 语义、MIR 指令、zero-cost EH、payload ownership 与 native ABI 均未改变。新模块 `0 errors / 0 warnings`，
+MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、scope 精准 `3 passed`。该批次仅完成真实
+职责闭包的一部分，剩余大模块、composition-root 全量迁移和最终门禁继续保留。
