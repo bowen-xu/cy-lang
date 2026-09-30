@@ -6,6 +6,7 @@ __all__ = ["DeclaredEffects"]
 
 from collections.abc import Iterable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
@@ -22,12 +23,57 @@ from typeflow.model import (
     Name,
     Return,
 )
+from typeflow.types import TypeKey
+
+
+class _DeclaredEffectsHost(Protocol):
+    """声明 effect metadata 读取所需的最小宿主协作契约。"""
+
+    def _resolve_annotation(self, annotation: str | None) -> str | None: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _field_storage_type(self, value: AbstractValue, field_name: str) -> str: ...
+
+    def _function_param_index(
+        self, function: FunctionDef, name: str
+    ) -> int | None: ...
+
+    def _field_index_param_field_access_path(
+        self, expr: Expr | None
+    ) -> tuple[Name | None, tuple[str, ...], str | None, tuple[str, ...]]: ...
+
+    def _field_index_field_access_path(
+        self, expr: Expr | None
+    ) -> tuple[Name | None, tuple[str, ...], object, tuple[str, ...]]: ...
+
+    def _field_access_path(
+        self, expr: Expr
+    ) -> tuple[Name | None, tuple[str, ...]]: ...
+
+    def _collect_declared_return_field_writes(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
+
+    def _declared_field_storage_type(
+        self, *args: object, **kwargs: object
+    ) -> str: ...
+
+    def _declared_annotation_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
+
+    def _declared_return_field_spec(
+        self, *args: object, **kwargs: object
+    ) -> tuple[str | None, dict[str, object]]: ...
 
 
 class DeclaredEffects:
     """读取函数声明的 field/index/return/global effect metadata。"""
 
-    def _external_function_return(self, function: FunctionDef) -> AbstractValue:
+    def _external_function_return(
+        self: _DeclaredEffectsHost, function: FunctionDef
+    ) -> AbstractValue:
         return_annotation = self._resolve_annotation(function.return_annotation)
         object_ids = (
             ("return",)
@@ -45,7 +91,7 @@ class DeclaredEffects:
         )
 
     def _declared_param_field_writes(
-        self,
+        self: _DeclaredEffectsHost,
         writes: dict[tuple[int, str], str],
     ) -> dict[tuple[int, str], AbstractValue]:
         return {
@@ -58,7 +104,7 @@ class DeclaredEffects:
         }
 
     def _declared_param_index_writes(
-        self,
+        self: _DeclaredEffectsHost,
         writes: dict[tuple[int, object], str],
     ) -> dict[tuple[int, object], AbstractValue]:
         return {
@@ -71,7 +117,7 @@ class DeclaredEffects:
         }
 
     def _declared_param_field_index_writes(
-        self,
+        self: _DeclaredEffectsHost,
         writes: dict[tuple[int, tuple[str, ...], object], str],
     ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
         return {
@@ -84,7 +130,7 @@ class DeclaredEffects:
         }
 
     def _declared_param_index_field_writes(
-        self,
+        self: _DeclaredEffectsHost,
         writes: dict[tuple[int, object, tuple[str, ...]], str],
     ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
         return {
@@ -97,7 +143,7 @@ class DeclaredEffects:
         }
 
     def _declared_param_field_index_field_writes(
-        self,
+        self: _DeclaredEffectsHost,
         writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str],
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
         return {
@@ -113,7 +159,7 @@ class DeclaredEffects:
         }
 
     def _declared_return_field_writes(
-        self,
+        self: _DeclaredEffectsHost,
         writes: dict[str, object],
         *,
         root_annotation: str | None = None,
@@ -128,7 +174,7 @@ class DeclaredEffects:
         return result
 
     def _collect_declared_return_field_writes(
-        self,
+        self: _DeclaredEffectsHost,
         owner_id: str,
         owner_annotation: str | None,
         writes: dict[str, object],
@@ -167,7 +213,9 @@ class DeclaredEffects:
                     child_id, annotation, nested_writes, result
                 )
 
-    def _declared_return_field_spec(self, spec: object) -> tuple[str | None, dict[str, object]]:
+    def _declared_return_field_spec(
+        self: _DeclaredEffectsHost, spec: object
+    ) -> tuple[str | None, dict[str, object]]:
         if isinstance(spec, dict):
             annotation = spec.get("annotation", spec.get("type"))
             nested = (
@@ -181,7 +229,9 @@ class DeclaredEffects:
             return (str(annotation) if annotation is not None else None), dict(nested)
         return str(spec), {}
 
-    def _declared_field_storage_type(self, owner_annotation: str | None, field_name: str) -> str:
+    def _declared_field_storage_type(
+        self: _DeclaredEffectsHost, owner_annotation: str | None, field_name: str
+    ) -> str:
         if owner_annotation is None:
             return "unknown"
         owner_value = self._declared_annotation_value(
@@ -194,7 +244,7 @@ class DeclaredEffects:
             return "unknown"
 
     def _declared_annotation_value(
-        self,
+        self: _DeclaredEffectsHost,
         annotation: str | None,
         *,
         origin: str,
@@ -211,7 +261,9 @@ class DeclaredEffects:
             origin=origin,
         )
 
-    def _declared_global_writes(self, writes: dict[str, str]) -> dict[str, BindingFact]:
+    def _declared_global_writes(
+        self: _DeclaredEffectsHost, writes: dict[str, str]
+    ) -> dict[str, BindingFact]:
         return {
             name: BindingFact(
                 name,
@@ -227,7 +279,9 @@ class DeclaredEffects:
             for name, annotation in writes.items()
         }
 
-    def _direct_return_param_field(self, function: FunctionDef) -> tuple[int, str] | None:
+    def _direct_return_param_field(
+        self: _DeclaredEffectsHost, function: FunctionDef
+    ) -> tuple[int, str] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -242,12 +296,14 @@ class DeclaredEffects:
         return None
 
     def _direct_return_param_field_path(
-        self, function: FunctionDef
+        self: _DeclaredEffectsHost, function: FunctionDef
     ) -> tuple[int, tuple[str, ...]] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
         if not isinstance(stmt, Return):
+            return None
+        if stmt.value is None:
             return None
         root, path = self._field_access_path(stmt.value)
         if root is None or len(path) < 2:
@@ -257,7 +313,9 @@ class DeclaredEffects:
                 return index, path
         return None
 
-    def _field_access_path(self, expr: Expr) -> tuple[Name | None, tuple[str, ...]]:
+    def _field_access_path(
+        self: _DeclaredEffectsHost, expr: Expr
+    ) -> tuple[Name | None, tuple[str, ...]]:
         fields: list[str] = []
         current = expr
         while isinstance(current, FieldAccess):
@@ -268,7 +326,9 @@ class DeclaredEffects:
         fields.reverse()
         return current, tuple(fields)
 
-    def _direct_return_param_index(self, function: FunctionDef) -> tuple[int, object] | None:
+    def _direct_return_param_index(
+        self: _DeclaredEffectsHost, function: FunctionDef
+    ) -> tuple[int, object] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -282,7 +342,9 @@ class DeclaredEffects:
                 return index, access.index.value
         return None
 
-    def _direct_return_param_index_param(self, function: FunctionDef) -> tuple[int, int] | None:
+    def _direct_return_param_index_param(
+        self: _DeclaredEffectsHost, function: FunctionDef
+    ) -> tuple[int, int] | None:
         if len(function.body) != 1:
             return None
         stmt = function.body[0]
@@ -298,7 +360,7 @@ class DeclaredEffects:
         return receiver_index, index_param
 
     def _direct_return_param_field_index(
-        self,
+        self: _DeclaredEffectsHost,
         function: FunctionDef,
     ) -> tuple[int, tuple[str, ...], object] | None:
         if len(function.body) != 1:
@@ -318,7 +380,7 @@ class DeclaredEffects:
         return None
 
     def _direct_return_param_field_index_param(
-        self,
+        self: _DeclaredEffectsHost,
         function: FunctionDef,
     ) -> tuple[int, tuple[str, ...], int] | None:
         if len(function.body) != 1:
@@ -339,7 +401,7 @@ class DeclaredEffects:
         return receiver_index, path, index_param
 
     def _direct_return_param_field_index_param_field(
-        self,
+        self: _DeclaredEffectsHost,
         function: FunctionDef,
     ) -> tuple[int, tuple[str, ...], int, tuple[str, ...]] | None:
         if len(function.body) != 1:
@@ -359,7 +421,7 @@ class DeclaredEffects:
         return receiver_index, container_path, index_param, field_path
 
     def _direct_return_param_field_index_field(
-        self,
+        self: _DeclaredEffectsHost,
         function: FunctionDef,
     ) -> tuple[int, tuple[str, ...], object, tuple[str, ...]] | None:
         if len(function.body) != 1:
