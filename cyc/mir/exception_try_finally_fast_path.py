@@ -1,6 +1,12 @@
 """组合 try/finally 快路径分析的真实递归闭包。"""
 
 from cyc.mir.exception_finally_body_analysis import ExceptionFinallyBodyAnalysisMixin
+from cyc.mir.exception_finally_cleanup_lowering import (
+    ExceptionFinallyCleanupLoweringMixin,
+)
+from cyc.mir.exception_finally_cleanup_regions import (
+    ExceptionFinallyCleanupRegionsMixin,
+)
 from cyc.mir.exception_finally_loop_analysis import ExceptionFinallyLoopAnalysisMixin
 from cyc.mir.exception_finally_nested_analysis import (
     ExceptionFinallyNestedAnalysisMixin,
@@ -39,5 +45,7 @@ class ExceptionTryFinallyFastPathAnalyzer(
     ExceptionFinallyBodyAnalysisMixin,
     ExceptionFinallyNestedAnalysisMixin,
     ExceptionZeroCostCallAnalysisMixin,
+    ExceptionFinallyCleanupLoweringMixin,
+    ExceptionFinallyCleanupRegionsMixin,
 ):
     """在单一分析对象上解析 try/finally 快路径的互递归判断。"""

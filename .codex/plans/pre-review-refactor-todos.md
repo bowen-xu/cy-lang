@@ -2760,3 +2760,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `git diff --check` 通过。
 - 剩余：record identity/use-kind 核心、EH/cleanup 大模块、三大 composition-root 完整 session/collaborator、PRE-010
   长函数与 PRE-013 最终 compiler/ABI/LLJIT/native 门禁；这些继续记录为后续收口项。
+
+### 2026-10-01 PRE-009 finally cleanup composition-root closure
+
+- 将 `ExceptionFinallyCleanupLoweringMixin` 与 `ExceptionFinallyCleanupRegionsMixin` 的组合根从
+  `cyc/mir/exceptions.py` 下沉到 `ExceptionTryFinallyFastPathAnalyzer`；facade 仅组合 analyzer，不再直接导入
+  finally 实现分片。这样修复了 facade↔fragment 结构门禁，同时保持 zero-cost EH cleanup region、landing-pad、resume/
+  rethrow 和 cleanup ownership 行为不变。
+- 验证：finally/lowering/unwind/record dependency 精准回归 `40 passed / 82 subtests`；相关模块 compileall、Ruff、
+  BasedPyright `0 errors / 0 warnings`。其余 cleanup contract、其他 composition-root 与 PRE-013 长门禁仍未完成。

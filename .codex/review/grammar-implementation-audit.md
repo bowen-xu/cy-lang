@@ -1552,6 +1552,11 @@ zero-cost EH、payload ownership 或 native provider 边界；相关 MIR depende
 coding-standard `919/0`、feature ownership passed。record identity/use-kind 核心、其他 EH/cleanup 大模块、composition-root
 与最终 compiler/ABI/LLJIT/native 验证继续待办。
 
+2026-10-01 finally cleanup composition-root closure：finally cleanup lowering/regions 已迁入
+`ExceptionTryFinallyFastPathAnalyzer` 的组合根，`exceptions.py` 仅保留 analyzer 导入；zero-cost EH cleanup、landing-pad
+和 rethrow/resume 边界未改变。finally/lowering/unwind/record dependency `40 passed / 82 subtests`，目标模块
+BasedPyright `0/0`、Ruff/compileall 通过；cleanup contract、其他大模块与最终 ABI/LLJIT/native 验证继续待办。
+
 2026-10-01 PRE-013 full-suite probe：全量 `tests/unit` + `tests/integration` 尝试运行约两分钟无输出后中止；不作为
 通过证据。IR factory/native provider、MIR EH、exception integration、payload/codegen EH 的窄回归仍有明确通过记录，
 全量 compiler/ABI/LLJIT/native 验证继续列入待办。

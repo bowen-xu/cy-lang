@@ -25,12 +25,6 @@ from cyc.mir.exception_catch_statement_analysis import (
 from cyc.mir.exception_constructor_cleanup import ExceptionConstructorCleanupMixin
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_effect_summary import ExceptionEffectSummaryMixin
-from cyc.mir.exception_finally_cleanup_lowering import (
-    ExceptionFinallyCleanupLoweringMixin,
-)
-from cyc.mir.exception_finally_cleanup_regions import (
-    ExceptionFinallyCleanupRegionsMixin,
-)
 from cyc.mir.exception_lowering_state import ExceptionLoweringStateMixin
 from cyc.mir.exception_nested_try_unwind_analysis import (
     ExceptionNestedTryUnwindAnalysisMixin,
@@ -114,8 +108,6 @@ class ExceptionLoweringMixin(
     ExceptionPayloadBorrowAnalysisMixin,
     ExceptionPayloadTypeAnalysisMixin,
     ExceptionPayloadEscapeAnalysisMixin,
-    ExceptionFinallyCleanupLoweringMixin,
-    ExceptionFinallyCleanupRegionsMixin,
     ExceptionTryCatchLoweringMixin,
     ExceptionReraiseTransferMixin,
     ExceptionCatchPayloadCleanupMixin,

@@ -21,14 +21,13 @@ _FACADE: Final[str] = "cyc.mir.exceptions"
 _CONTRACT: Final[str] = "cyc.mir.exception_lowering_contract"
 _STATE: Final[str] = "cyc.mir.exception_lowering_state"
 _HOST: Final[str] = "cyc.mir.exception_lowering_host"
+_FINALLY_ANALYZER: Final[str] = "cyc.mir.exception_try_finally_fast_path"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_raise_dispatch",
     "cyc.mir.exception_raise_zero_cost_support",
     "cyc.mir.exception_raise_callable_context",
     "cyc.mir.exception_raise_object_construction",
     "cyc.mir.exception_raise_constructor_cleanup",
-    "cyc.mir.exception_finally_cleanup_lowering",
-    "cyc.mir.exception_finally_cleanup_regions",
     "cyc.mir.exception_try_catch_lowering",
     "cyc.mir.exception_reraise_transfer",
     "cyc.mir.exception_catch_payload_cleanup",
@@ -40,8 +39,6 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ExceptionRaiseCallableContextMixin",
     "ExceptionRaiseObjectConstructionMixin",
     "ExceptionRaiseConstructorCleanupMixin",
-    "ExceptionFinallyCleanupLoweringMixin",
-    "ExceptionFinallyCleanupRegionsMixin",
     "ExceptionTryCatchLoweringMixin",
     "ExceptionReraiseTransferMixin",
     "ExceptionCatchPayloadCleanupMixin",
@@ -116,6 +113,29 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
             (_STATE, "ExceptionLoweringStateMixin"),
         }
         self.assertEqual(expected, imports)
+
+    def test_finally_analyzer_composes_cleanup_responsibilities(self) -> None:
+        """finally analyzer 应拥有 cleanup lowering 的组合根。"""
+
+        tree = _tree(_FINALLY_ANALYZER)
+        imported = {
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            and node.module
+            in {
+                "cyc.mir.exception_finally_cleanup_lowering",
+                "cyc.mir.exception_finally_cleanup_regions",
+            }
+            for alias in node.names
+        }
+        self.assertEqual(
+            {
+                "ExceptionFinallyCleanupLoweringMixin",
+                "ExceptionFinallyCleanupRegionsMixin",
+            },
+            imported,
+        )
 
     def test_responsibilities_export_public_mixins_without_back_edges(self) -> None:
         """职责模块导出公开 mixin，且不反向导入 facade 或私有符号。"""

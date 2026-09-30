@@ -1315,6 +1315,12 @@ zero-cost EH fail-closed 语义。payload-borrow mixin 的静态宿主声明同�
 精准回归 `164 passed / 38 subtests`，coding-standard `919/0`、feature ownership passed。record identity/use-kind 核心、
 EH/cleanup 大模块、composition-root 完整迁移和 PRE-013 compiler/ABI/LLJIT/native 门禁仍待完成。
 
+2026-10-01 PRE-009 finally cleanup composition-root closure：`ExceptionFinallyCleanupLoweringMixin` 与
+`ExceptionFinallyCleanupRegionsMixin` 已由 `ExceptionTryFinallyFastPathAnalyzer` 组合，`cyc.mir.exceptions` 不再直接
+导入 finally 实现分片；zero-cost EH cleanup region、landing-pad、resume/rethrow 与 ownership 语义保持不变。finally/
+lowering/unwind/record dependency 精准回归 `40 passed / 82 subtests`，相关模块 BasedPyright `0/0`、Ruff/compileall
+通过。cleanup contract、其他 composition-root 与 PRE-013 最终门禁仍待完成。
+
 2026-10-01 PRE-009 codegen IR backend builder control-flow closure：builder 定位、block 状态与 branch/return/
 invoke/landingpad/resume/switch 能力已拆至 `ir_backend_builder_control_flow.py`；原 facade 保留兼容 re-export、
 memory/aggregate、arithmetic/cast 和完整 provider 聚合。zero-cost EH control-flow、terminator 状态、native provider
