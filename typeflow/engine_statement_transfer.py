@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+from typing import Protocol
+
 __all__ = ["StatementTransferAnalysis"]
 
-from collections.abc import Iterable
-
 from typeflow.cfg import Edge
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
@@ -17,6 +19,7 @@ from typeflow.model import (
     Expr,
     Invoke,
     Name,
+    NewObject,
     VarDecl,
 )
 from typeflow.types import (
@@ -27,10 +30,122 @@ from typeflow.types import (
 )
 
 
+class _StatementTransferHost(Protocol):
+    """statement transfer 与 exception edge 分析所需的最小宿主契约。"""
+
+    max_variant_members: int
+    _initializing_module_globals: bool
+    _return_annotation_stack: list[str | None]
+    _refine_binding: Callable[..., TypeEnv]
+    _resolve_annotation: Callable[[str | None], str | None]
+    _is_ref_like_type: Callable[[TypeKey], bool]
+    _static_exception_types: Callable[[Expr], Iterable[TypeKey] | None]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _annotation_members: Callable[[str], tuple[TypeKey, ...]]
+    _type_assignable_to: Callable[[TypeKey, TypeKey], bool]
+    _check_storage_hashability: Callable[[str | None], None]
+    _assign_value_to_name: Callable[..., TypeEnv]
+    _explicit_expr_storage_type: Callable[..., str | None]
+    _check_assignable: Callable[..., None]
+    _coerce_value_for_declared_storage: Callable[..., AbstractValue]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _invoke_expected_annotations: Callable[
+        ...,
+        tuple[tuple[str | None, ...] | None, dict[str, str | None] | None],
+    ]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
+    _type_object_constructor_expr_for_expected_value: Callable[
+        [str, AbstractValue, str], NewObject | None
+    ]
+    _type_object_value_name: Callable[[AbstractValue], str]
+    _infer_new_object_with_values: Callable[..., AbstractValue]
+    _apply_constructor_effects: Callable[..., TypeEnv]
+    _infer_invoke_with_values: Callable[..., AbstractValue]
+    _apply_invoke_effects: Callable[..., TypeEnv]
+
+    def _transfer_exception_edge(self, edge: Edge, env: TypeEnv) -> TypeEnv: ...
+
+    def _refine_exception_value_for_handler(
+        self, value: Expr, type_set: TypeSet, env: TypeEnv
+    ) -> TypeEnv: ...
+
+    def _refine_exception_value_for_unhandled(
+        self, value: Expr, handlers: tuple[str | None, ...], env: TypeEnv
+    ) -> TypeEnv: ...
+
+    def _bind_exception_value_from_edge(
+        self, edge: Edge, value: Expr, env: TypeEnv
+    ) -> TypeEnv: ...
+
+    def _exception_payload_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
+
+    def _exception_value_type_set(self, value: Expr, env: TypeEnv) -> TypeSet | None: ...
+
+    def _exception_surface_type_set(self, type_set: TypeSet) -> TypeSet: ...
+
+    def _exception_surface_members_from_types(
+        self, types: Iterable[TypeKey]
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _exception_surface_members_from_type(
+        self, typ: TypeKey
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _exception_type_set_matches_handler(
+        self, possible: TypeSet, handler_type: str
+    ) -> bool: ...
+
+    def _exception_type_set_for_handler_edge(
+        self, *args: object, **kwargs: object
+    ) -> TypeSet: ...
+
+    def _exception_type_set_may_be_unhandled(
+        self, possible: TypeSet, handlers: tuple[str | None, ...]
+    ) -> bool: ...
+
+    def _unhandled_exception_type_set(
+        self, possible: TypeSet, handlers: tuple[str | None, ...]
+    ) -> TypeSet: ...
+
+    def _exception_type_matches_any_handler(
+        self, raised_type: TypeKey, handlers: tuple[str | None, ...]
+    ) -> bool: ...
+
+    def _declare(self, stmt: VarDecl, env: TypeEnv) -> TypeEnv: ...
+
+    def _infer_decl_initializer_for_statement(
+        self, initializer: Expr, env: TypeEnv, annotation: str | None
+    ) -> tuple[AbstractValue, TypeEnv]: ...
+
+    def _infer_invoke_for_statement(
+        self, *args: object, **kwargs: object
+    ) -> tuple[AbstractValue, TypeEnv]: ...
+
+    def _infer_return_expr_for_statement(
+        self, expr: Expr, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]: ...
+
+    def _current_return_annotation(self) -> str | None: ...
+
+
 class StatementTransferAnalysis:
     """实现声明、返回和异常控制边的语句转移。"""
 
-    def _transfer_exception_edge(self, edge: Edge, env: TypeEnv) -> TypeEnv:
+    def _transfer_exception_edge(
+        self: _StatementTransferHost, edge: Edge, env: TypeEnv
+    ) -> TypeEnv:
         exception_value = edge.exception_value
         if exception_value is None:
             return env
@@ -58,7 +173,7 @@ class StatementTransferAnalysis:
         return env
 
     def _refine_exception_value_for_handler(
-        self, value: Expr, type_set: TypeSet, env: TypeEnv
+        self: _StatementTransferHost, value: Expr, type_set: TypeSet, env: TypeEnv
     ) -> TypeEnv:
         if not isinstance(value, Name):
             return env
@@ -68,7 +183,7 @@ class StatementTransferAnalysis:
         return self._refine_binding(env, binding, type_set, "except handler")
 
     def _refine_exception_value_for_unhandled(
-        self,
+        self: _StatementTransferHost,
         value: Expr,
         handlers: tuple[str | None, ...],
         env: TypeEnv,
@@ -81,7 +196,9 @@ class StatementTransferAnalysis:
         remaining = self._unhandled_exception_type_set(binding.value.type_set, handlers)
         return self._refine_binding(env, binding, remaining, "unhandled exception")
 
-    def _bind_exception_value_from_edge(self, edge: Edge, value: Expr, env: TypeEnv) -> TypeEnv:
+    def _bind_exception_value_from_edge(
+        self: _StatementTransferHost, edge: Edge, value: Expr, env: TypeEnv
+    ) -> TypeEnv:
         bind_name = edge.exception_bind_name
         if bind_name is None:
             return env
@@ -100,7 +217,7 @@ class StatementTransferAnalysis:
         )
 
     def _exception_payload_value(
-        self,
+        self: _StatementTransferHost,
         value: Expr,
         env: TypeEnv,
         handler_type: str | None,
@@ -131,7 +248,9 @@ class StatementTransferAnalysis:
             return AbstractValue.from_type_set(possible, origin="except payload")
         return AbstractValue.unknown(origin="except payload")
 
-    def _exception_value_type_set(self, value: Expr, env: TypeEnv) -> TypeSet | None:
+    def _exception_value_type_set(
+        self: _StatementTransferHost, value: Expr, env: TypeEnv
+    ) -> TypeSet | None:
         static_types = self._static_exception_types(value)
         if static_types is not None:
             return TypeSet.from_iterable(static_types)
@@ -141,7 +260,9 @@ class StatementTransferAnalysis:
                 return self._exception_surface_type_set(binding.value.type_set)
         return None
 
-    def _exception_surface_type_set(self, type_set: TypeSet) -> TypeSet:
+    def _exception_surface_type_set(
+        self: _StatementTransferHost, type_set: TypeSet
+    ) -> TypeSet:
         if type_set.is_top or type_set.is_bottom:
             return type_set
         result = TypeSet.bottom()
@@ -153,7 +274,7 @@ class StatementTransferAnalysis:
         return result
 
     def _exception_surface_members_from_types(
-        self, types: Iterable[TypeKey]
+        self: _StatementTransferHost, types: Iterable[TypeKey]
     ) -> tuple[TypeKey, ...]:
         result: list[TypeKey] = []
         for typ in types:
@@ -162,7 +283,9 @@ class StatementTransferAnalysis:
                     result.append(member)
         return tuple(result)
 
-    def _exception_surface_members_from_type(self, typ: TypeKey) -> tuple[TypeKey, ...]:
+    def _exception_surface_members_from_type(
+        self: _StatementTransferHost, typ: TypeKey
+    ) -> tuple[TypeKey, ...]:
         if self._is_ref_like_type(typ) and typ.args:
             return tuple(type_members_from_storage_type(typ.args[0]))
         if typ.kind == TypeKind.TYPE_OBJECT and typ.args:
@@ -176,7 +299,9 @@ class StatementTransferAnalysis:
             return exception_members or (typ,)
         return (typ,)
 
-    def _exception_type_set_matches_handler(self, possible: TypeSet, handler_type: str) -> bool:
+    def _exception_type_set_matches_handler(
+        self: _StatementTransferHost, possible: TypeSet, handler_type: str
+    ) -> bool:
         if possible.is_bottom:
             return False
         if possible.is_top:
@@ -189,7 +314,7 @@ class StatementTransferAnalysis:
         )
 
     def _exception_type_set_for_handler_edge(
-        self,
+        self: _StatementTransferHost,
         possible: TypeSet,
         handler_type: str,
         prior_handlers: tuple[str | None, ...],
@@ -211,7 +336,9 @@ class StatementTransferAnalysis:
         )
 
     def _exception_type_set_may_be_unhandled(
-        self, possible: TypeSet, handlers: tuple[str | None, ...]
+        self: _StatementTransferHost,
+        possible: TypeSet,
+        handlers: tuple[str | None, ...],
     ) -> bool:
         if possible.is_bottom:
             return False
@@ -223,7 +350,9 @@ class StatementTransferAnalysis:
         return False
 
     def _unhandled_exception_type_set(
-        self, possible: TypeSet, handlers: tuple[str | None, ...]
+        self: _StatementTransferHost,
+        possible: TypeSet,
+        handlers: tuple[str | None, ...],
     ) -> TypeSet:
         if possible.is_bottom or possible.is_top:
             return possible
@@ -234,7 +363,9 @@ class StatementTransferAnalysis:
         )
 
     def _exception_type_matches_any_handler(
-        self, raised_type: TypeKey, handlers: tuple[str | None, ...]
+        self: _StatementTransferHost,
+        raised_type: TypeKey,
+        handlers: tuple[str | None, ...],
     ) -> bool:
         for handler_type in handlers:
             if handler_type is None:
@@ -244,7 +375,9 @@ class StatementTransferAnalysis:
                     return True
         return False
 
-    def _declare(self, stmt: VarDecl, env: TypeEnv) -> TypeEnv:
+    def _declare(
+        self: _StatementTransferHost, stmt: VarDecl, env: TypeEnv
+    ) -> TypeEnv:
         if stmt.initializer is None:
             annotation = self._resolve_annotation(stmt.annotation)
             self._check_storage_hashability(annotation)
@@ -296,7 +429,7 @@ class StatementTransferAnalysis:
         )
 
     def _infer_decl_initializer_for_statement(
-        self,
+        self: _StatementTransferHost,
         initializer: Expr,
         env: TypeEnv,
         annotation: str | None,
@@ -306,7 +439,7 @@ class StatementTransferAnalysis:
         return self._infer_expr_for_statement_with_expected(initializer, env, annotation)
 
     def _infer_invoke_for_statement(
-        self,
+        self: _StatementTransferHost,
         expr: Invoke,
         env: TypeEnv,
         *,
@@ -380,12 +513,12 @@ class StatementTransferAnalysis:
         )
 
     def _infer_return_expr_for_statement(
-        self, expr: Expr, env: TypeEnv
+        self: _StatementTransferHost, expr: Expr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         expected_return = self._current_return_annotation()
         if expected_return is not None:
             return self._infer_expr_for_statement_with_expected(expr, env, expected_return)
         return self._infer_expr_for_statement(expr, env)
 
-    def _current_return_annotation(self) -> str | None:
+    def _current_return_annotation(self: _StatementTransferHost) -> str | None:
         return self._return_annotation_stack[-1] if self._return_annotation_stack else None
