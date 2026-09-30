@@ -1640,6 +1640,11 @@ argparse namespace，未改变 gate/preset/category、dry-run、JSON 或 keep-go
 test_typeflow_gate 19 passed，coding-standard 922/0。tools 其他 gate 类型边界、完整 TypeFlow warning 收口和 PRE-013 长门禁
 仍列为未完成。
 
+2026-10-01 callable-storage gate state contract：compiler gate 的 callable-storage prepare-02 阶段已使用专用 Protocol
+声明 55 个共享 state 能力，运行时 CompilerGateState、gate 顺序和 ABI 检查 token 未改变。目标 BasedPyright 从 206 warnings
+降至 0/0，Ruff/compileall、container cleanup structure `8 passed / 18 subtests`、coding-standard `922/0` 通过。完整 runtime
+optimization gate 因无输出中止，不作为通过证据；其余 gate state contract 和 PRE-013 继续待办。
+
 2026-10-01 收口复核：工作树干净；`compileall cyc typeflow tools`、Python coding-standard strict `921/0`、feature ownership
 audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
 本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、

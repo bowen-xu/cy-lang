@@ -1434,6 +1434,12 @@ helper 与 argparse 输入收窄，保持 gate/preset/category 选择及 dry-run
 BasedPyright 0/0，test_typeflow_gate 19 passed，全仓 coding-standard 922/0；tools 其他 gate reader/prepare/verify 类型
 库存、完整 TypeFlow warning 收口和 PRE-013 长门禁仍未完成。
 
+2026-10-01 PRE-002 callable-storage gate state contract：为 tools/compiler_gate_steps/callable_storage_prepare_02.py 增加
+阶段专用 _CallableStoragePrepareState Protocol，显式声明 55 个 source/index/boolean/method_source 能力；运行时继续使用
+既有 CompilerGateState，gate 顺序和状态字段不变。目标模块 BasedPyright 从 206 warnings 降至 0/0，Ruff/compileall 与
+container cleanup structure `8 passed / 18 subtests` 通过，coding-standard `922/0`。完整 compiler runtime optimization
+gate 无输出后中止，未作为通过证据；其他 gate phase state contract 和 PRE-013 继续待办。
+
 2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
 `compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、

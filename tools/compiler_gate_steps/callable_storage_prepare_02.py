@@ -2,13 +2,75 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStoragePrepareState(Protocol):
+    """声明 callable-storage prepare 阶段消费和发布的 state 能力。"""
+
+    method_source: Callable[[str, str], str]
+    codegen_calls_source: str
+    codegen_container_cleanup_source: str
+    codegen_types_source: str
+    codegen_memory_source: str
+    mir_functions_source: str
+    mir_call_builtins_source: str
+    mir_exceptions_source: str
+    mir_constructors_source: str
+    mir_call_attr_source: str
+    mir_expressions_source: str
+    expression_calls_source: str
+    callable_cleanup_helpers_require_explicit_clean: bool
+    container_dtor_source: str
+    tuple_owned_dtor_source: str
+    cleanup_wrapper_key_prefers_recursive_abi: bool
+    closure_lifecycle_suffix_source: str
+    closure_copy_source: str
+    closure_release_source: str
+    closure_lifecycle_helper_key_uses_capture_layout: bool
+    callable_clean_thunk_source: str
+    callable_clean_thunk_key_uses_capture_layout: bool
+    llvm_tuple_type_source: str
+    tuple_child_storage_abi_precedes_legacy_fallback: bool
+    llvm_legacy_signature_source: str
+    legacy_signature_handles_variant_family_explicitly: bool
+    legacy_signature_variant_precedes_generic_type_fallback: bool
+    runtime_callable_scanner_resolved_param_type_fallback: bool
+    vref_callable_param_metadata_source: str
+    vref_callable_param_metadata_resolved_type_fallback: bool
+    vref_dispatch_param_retain_consumes_clean_callable_storage_abi: bool
+    for_stmt_support_source: str
+    stmt_base_support_source: str
+    for_body_context_index: int
+    for_target_update_index: int
+    for_expr_check_index: int
+    runtime_callable_source: str
+    update_clean_context_source: str
+    emit_store_source: str
+    callable_iterator_construction_source: str
+    clean_array_value_source: str
+    callable_storage_match_source: str
+    array_iter_lowering_source: str
+    array_iter_source_metadata_source: str
+    ref_array_iterator_source_source: str
+    try_support_source: str
+    catch_body_support_source: str
+    finally_body_support_source: str
+    nested_return_control_flow_source: str
+    stmt_call_unwind_names_source: str
+    call_unwind_names_source: str
+    clean_callable_call_unwind_names_source: str
+    array_callable_loop_context_preserves_clean_abi: bool
+    call_param_type_helper_resolved_type_fallback: bool
+    call_site_expected_type_resolved_type_fallback: bool
+
+
+def run(state: _CallableStoragePrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -313,7 +375,7 @@ def run(state: CompilerGateState) -> object:
     )
     state.for_expr_check_index = state.for_stmt_support_source.find(
         "if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, "
-        "func, body_context):"
+        + "func, body_context):"
     )
     state.runtime_callable_source = state.method_source(
         state.mir_functions_source, "_expr_uses_runtime_callable_call"
@@ -456,7 +518,7 @@ def run(state: CompilerGateState) -> object:
         )
         and (
             "clean_callable_array_iterator_names="
-            'clean_context["clean_callable_array_iterator_names"]'
+            + 'clean_context["clean_callable_array_iterator_names"]'
             in state.nested_return_control_flow_source
         )
         and (

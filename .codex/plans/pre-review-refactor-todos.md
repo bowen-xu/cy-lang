@@ -2886,6 +2886,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   strict `922 modules / 0 findings`。
 - tools 其他 gate reader/prepare/verify 类型库存、完整 TypeFlow warning 收口和 PRE-013 长门禁继续列为未完成。
 
+### 2026-10-01 PRE-002 callable-storage gate state contract
+
+- 为 tools/compiler_gate_steps/callable_storage_prepare_02.py 增加阶段专用 _CallableStoragePrepareState Protocol，显式声明
+  55 个 source、index、boolean 和 method_source 能力；运行时仍使用既有 CompilerGateState，不改变 gate 顺序或状态字段。
+- 目标模块 BasedPyright 从 206 warnings 降至 0 errors / 0 warnings，Ruff、compileall 与 container cleanup structure
+  `8 passed / 18 subtests` 通过；全仓 coding-standard strict 保持 `922 modules / 0 findings`。
+- 完整 compiler runtime optimization gate 本轮无输出后中止，未作为通过证据；其他 gate phase 的 state contract 与 PRE-013
+  长门禁继续列为未完成。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。
