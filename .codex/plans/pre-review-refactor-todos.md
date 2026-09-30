@@ -1942,6 +1942,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 expected method call host contract
+
+- 为 `typeflow/engine_expected_method_call.py` 建立显式宿主协作契约，覆盖 method receiver expected annotation、
+  generic class binding、dict/set/str builtin receiver 推导与 method-call effect application；收紧 current-module
+  状态写回边界，不改变 generic inference、method overload、container receiver 或 ownership 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 51 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `1672 errors / 10052 warnings`；coding-standard strict
+  `876 modules / 0 findings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
+  门禁仍未完成。
+
 ### 2026-09-30 PRE-002 sequence values host contract
 
 - 为 `typeflow/engine_sequence_values.py` 建立显式宿主协作契约，覆盖静态 tuple/list/dict entries、prefix tail

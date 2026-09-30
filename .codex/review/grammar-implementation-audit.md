@@ -1104,3 +1104,9 @@ len metadata 与 iterator static facts 模块改用显式宿主协作协议；�
 compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；全目录
 静态快照降至 `1716 errors / 10134 warnings`。adapter、tools 其余静态债务、composition-root 和最终 ABI/LLJIT/
 native 门禁仍待处理。
+2026-09-30 完成 PRE-002 expected method call host contract：method receiver expected annotation、generic class
+binding、dict/set/str builtin receiver 推导与 method-call effect application 模块改用显式宿主协作协议，并收紧
+current-module 状态写回边界；保持 generic inference、method overload、container receiver 与 ownership 语义。目标
+BasedPyright `0 errors / 51 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
+TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `1672 errors / 10052 warnings`。adapter、tools
+其余静态债务、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
