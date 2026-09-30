@@ -1931,6 +1931,18 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-004 vref codegen contract closure
+
+- 为 `cyc/codegen/vref.py` 建立显式组合 host contract，补齐 vref 指令所需的 IR、trap、phi、unsigned 和 class-pointer
+  能力；使用 `mir_instruction_dest`、HIR metadata 收窄与 MIR 参数校验，消除开放式 `self`、可空 destination 和
+  未解析 payload 访问，不改变 vref ABI、类型检查、动态调用或 class pointer adjustment 行为。
+- 同步让 `VrefTableCodegenHost` 组合 wrapper host contract，并恢复 `VrefWrapperCodegenMixin` 的 runtime-empty host
+  MRO 边界，避免静态 contract stub 遮蔽运行时 fragment。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 75 warnings`；compiler coding-standard strict
+  `519 modules / 0 findings`；vref 单元/结构/集成测试 `234 passed / 42 subtests`。
+- 仍未完成：全仓 BasedPyright（当前含生成 ANTLR 的原始快照为 `12895 errors / 32925 warnings`，生成目录不计入
+  手写债务）、tools gate 分片、三大 composition root 完整迁移、长函数及 PRE-013 ABI/LLJIT/native 全量门禁。
+
 ### 2026-09-30 PRE-002 reporting type-relation ownership closure
 
 - 删除 `typeflow/reporting.py` 中重复的 `SemanticHIRTypeRelation` 实现，统一由

@@ -1059,6 +1059,12 @@ current-module 状态写回边界；保持 generic inference、method overload�
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1672 errors / 10052 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-004 vref codegen contract closure：`cyc/codegen/vref.py` 改用显式组合 host contract，补齐
+IR/trap/phi/unsigned/class-pointer 能力，并通过 `mir_instruction_dest`、HIR metadata 与 MIR 参数边界收窄消除开放式
+`self` 访问；同步恢复 wrapper runtime-empty host MRO。保持 vref ABI、类型检查、动态调用与 pointer adjustment 语义。
+目标 compileall、Ruff、BasedPyright `0 errors / 75 warnings`、compiler coding-standard `519 modules / 0 findings` 通过；
+vref 相关测试 `234 passed / 42 subtests`。全仓静态、tools gate、composition-root 和最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 PRE-002 reporting type-relation ownership closure：删除 `typeflow/reporting.py` 中重复的
 `SemanticHIRTypeRelation` 实现，统一由 `typeflow/reporting_type_relation.py` 维护，`reporting.py` 仅保留兼容导出。
 目标模块 compileall、Ruff、BasedPyright `0 errors / 7 warnings` 通过；相关 TypeFlow 测试 `2163 passed /

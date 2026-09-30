@@ -1299,3 +1299,8 @@ tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门�
 从 `reporting_type_relation.py` 导出 `SemanticHIRTypeRelation`，保持既有公开导入路径和子类型判定行为。目标模块
 compileall、Ruff、BasedPyright `0 errors / 7 warnings` 通过；相关 TypeFlow 测试 `2163 passed / 587 subtests` 通过。
 该批次仅收口结构重复；全量 BasedPyright、composition-root、长函数与最终 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 完成 PRE-004 vref codegen contract closure：vref lowering 使用显式组合 host contract，MIR destination、HIR
+metadata、动态调用参数和 runtime-empty wrapper host 均有窄边界；不改变 vref ABI、ownership、类型检查或动态 dispatch。
+目标 compileall、Ruff、BasedPyright `0 errors / 75 warnings`、compiler coding-standard `519 modules / 0 findings` 通过；
+vref 单元/结构/集成测试 `234 passed / 42 subtests`。tools gate、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍未完成。
