@@ -1930,3 +1930,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
+
+### 2026-09-30 PRE-002 sequence values host contract
+
+- 为 `typeflow/engine_sequence_values.py` 建立显式宿主协作契约，覆盖静态 tuple/list/dict entries、prefix tail
+  child facts、sequence `__getitem__` 推导与 StopIteration/summary effects；同时收紧 prefix ownership fact 的
+  字符串边界，不改变 index dispatch、容器常量、引用读取、contained-object 或 summary cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 95 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `1757 errors / 10212 warnings`；coding-standard strict
+  `876 modules / 0 findings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
+  门禁仍未完成。

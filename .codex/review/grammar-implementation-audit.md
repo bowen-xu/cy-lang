@@ -1091,3 +1091,9 @@ reduction 的 expected annotation 推导模块改用显式宿主协作协议，�
 Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与 TypeFlow `2129 passed / 383 subtests` 通过；
 全目录静态快照降至 `1793 errors / 10264 warnings`。adapter、tools 其余静态债务、composition-root 和最终
 ABI/LLJIT/native 门禁仍待处理。
+2026-09-30 完成 PRE-002 sequence values host contract：静态 tuple/list/dict entries、prefix tail child facts、
+sequence `__getitem__` 推导与 StopIteration/summary effects 模块改用显式宿主协作协议，并收紧 prefix ownership
+fact 的字符串边界；保持 index dispatch、容器常量、引用读取、contained-object 与 summary cleanup 语义。目标
+BasedPyright `0 errors / 95 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
+TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `1757 errors / 10212 warnings`。adapter、tools
+其余静态债务、composition-root 和最终 ABI/LLJIT/native 门禁仍待处理。
