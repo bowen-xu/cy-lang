@@ -3122,3 +3122,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   source、探针回调、返回码、checks 和 errors 能力；不改变 18 组 executable probe 的顺序、允许 stderr 边界或检查条件。
 - 目标模块 BasedPyright 从 167 条告警降至 `0 errors / 0 warnings`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过。
 - 其余 workspace/verify state contract、composition-root 和 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-010 MIR catch-statement analysis closure
+
+- 将 `exception_catch_statement_analysis.py` 的 catch 语句判定拆为 payload-safety、return-special-form 和 generic cleanup/call-effect 协作方法；主流程继续保留 raise、nested-try、break/continue、delete 与 var-decl 的 fail-closed 顺序。
+- 保持 zero-cost EH、payload borrow ownership、cleanup effect、显式 exception ABI 与 clean callable dispatch 语义不变；目标 compileall/Ruff 通过，MIR EH `143 passed`，exception integration `282 passed / 35 subtests`，全仓 coding-standard strict `922 modules / 0 findings`。
+- 仍未完成的非阻塞项：TypeInferrer/MirLowerer/LLVMCodeGen composition-root 全量 owner migration、剩余 PRE-010/PRE-011 特殊长函数、PRE-013 全量编译器/ABI/LLJIT 门禁；生成代码与 `lljit/` 继续排除。

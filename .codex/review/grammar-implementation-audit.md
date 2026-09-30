@@ -1693,6 +1693,12 @@ coding-standard strict `922/0`；其余 gate state contract、composition-root �
 source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
 `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。
 
+2026-10-01 PRE-010 MIR catch-statement analysis closure：`exception_catch_statement_analysis.py` 已将 payload borrow safety、return fast-path
+和 generic cleanup/call-effect 扫描拆为独立协作方法，catch 主函数不再同时承担所有 effect 汇总细节；zero-cost EH、payload ownership、nested
+try、显式 exception ABI 与 clean callable 边界保持不变。目标 compileall/Ruff 通过，MIR EH `143 passed`，exception integration `282 passed /
+35 subtests`，coding-standard strict `922/0`。剩余 composition-root session/collaborator、PRE-010/PRE-011 其他特殊长函数与 PRE-013 全量
+门禁仍未完成；生成代码和 `lljit/` 子模块未修改。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：`exception_finally_body_analysis.py` 的 finally 扫描函数由 241 行降至
 177 行，新增循环上下文与 return-call 协作契约；BasedPyright/Ruff/compileall 通过，MIR EH `143 passed`，未修改生成代码或 `lljit/`。
 zero-cost EH、cleanup、nested try 和 callable context 边界保持不变，其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。

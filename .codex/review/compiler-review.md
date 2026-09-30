@@ -1560,6 +1560,11 @@ callable slot 与 match narrowing invalidation 顺序保持不变。目标模块
 container integration `127 passed`，coding-standard strict `922/0`；fragment 的开放式 mixin BasedPyright 诊断与基线一致。其余
 PRE-010/PRE-011、composition-root session/collaborator 和 PRE-013 全量门禁仍未完成。
 
+2026-10-01 PRE-010 MIR catch-statement analysis closure：将 `exception_catch_statement_analysis.py` 的 payload safety、return 特殊控制流和
+generic cleanup/call-effect 判定抽为窄协作方法；catch 主编排继续保持 raise、nested try、break/continue、delete、var-decl 的原有 fail-closed
+顺序与 host contract。MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、compileall/Ruff 与 coding-standard strict
+`922/0` 通过。剩余 composition-root owner migration、PRE-010/PRE-011 特殊长函数和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 HIR loop inference closure：将 for-loop iterable normalization、collection/iterator family target inference 与
 protocol fallback 抽为独立协作方法，主入口保留 assigned/deleted/destructor state 生命周期和 body inference；range/enumerate、target arity、
 dict-view 与 protocol dispatch 顺序保持不变。目标模块 compileall/Ruff 通过，tuple/enumerate integration `59 passed`，coding-standard
