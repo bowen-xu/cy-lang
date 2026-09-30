@@ -118,11 +118,13 @@ codegen composition root
 
 ### 2026-10-01 当前机器快照
 
-- `tools/audit_compiler_dependencies.py`：555 个编译器模块、2,085 条边、0 个 SCC、0 条阶段反向依赖。
+- `tools/audit_compiler_dependencies.py`：561 个编译器模块、2,111 条边、0 个 SCC、0 条阶段反向依赖。
 - `tools/audit_compiler_feature_ownership.py`：feature ownership manifest 通过，无 residual finding。
-- `tools/audit_python_coding_standard.py --scope all --strict`：919 个手写模块、0 条规范 finding；TypeFlow/tools
-  BasedPyright 的 error-level gate 为 0 errors。默认 warning-level 仍包含大量跨职责私有访问提示，不能等同于完整
+- `tools/audit_python_coding_standard.py --scope all --strict`：925 个手写模块、0 条规范 finding；目录级
+  BasedPyright 的 error-level gate 为 `typeflow/ 0 errors`、`tools/ 0 errors`。默认 warning-level 仍包含大量跨职责私有访问提示，不能等同于完整
   session/collaborator 解耦完成。
+- HIR module-load context、MirLowerer declaration session 和 zero-cost catch-body closure 已形成独立提交并通过窄回归；
+  TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 迁移仍未完成。
 - 上述快照取代本文件 2026-08-11 的历史下界，不改变其审计方法、架构不变量和未完成项记录。
 
 ### M0：依赖与规范门禁
@@ -263,3 +265,14 @@ conda run --no-capture-output -n cylang python tools/audit_cy_lljit_backend.py
 residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该基线只允许删除，
 不允许新增或扩大。全部问题归零仍是 M7 完成条件，不会把“未增加历史债务”视为
 “已符合规范”。
+
+### 2026-10-01：后续结构批次
+
+| 提交 | 切片 | 稳定边界 |
+| --- | --- | --- |
+| `81af7009` | TypeInferrer module session | 模块声明与 alias/protocol/grounding 输入由显式 session 拥有 |
+| `2fe2457a` | MIR zero-cost catch body | catch binding/body/cleanup 从 try 总控隔离，保持 payload ownership 与 EH 顺序 |
+| `7ff40366` | MirLowerer declaration session | class/protocol 与 field/method ABI 索引由模块 session 拥有 |
+| `ad5688f9` | HIR module-load context | 递归 import 的 cache/path/bootstrap/profiler 参数由显式 context 传递 |
+
+这些批次均未修改生成代码或 `lljit/`；PRE-013 全量 compiler、ABI、LLJIT/native 验证仍待完成。

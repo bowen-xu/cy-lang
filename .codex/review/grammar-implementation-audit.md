@@ -1855,3 +1855,7 @@ compiler/ABI/LLJIT/native 验证；生成代码与 `lljit/` 仍未修改。
 2026-10-01 static type gate refresh：`typeflow/` `189 files / 0 errors / 7735 warnings`，`tools/` `125 files / 0 errors / 6036 warnings`；`cyc/`
 全目录 `664 files / 4618 errors / 14428 warnings` 包含生成 parser，故不能作为手写 compiler 类型债务的最终结论。PRE-002 全仓类型收口、
 composition-root 完整迁移与 PRE-013 全量验证仍未完成。
+
+2026-10-01 syntax-unit plan baseline refresh：模块依赖与规范快照已同步为 `561/2111/0 SCC`、`925/0 findings`；计划执行记录新增
+TypeInferrer module session、MIR zero-cost catch body、MirLowerer declaration session 和 HIR module-load context 批次。生成代码与
+`lljit/` 仍未修改，完整 composition-root 与 PRE-013 继续列为未完成。

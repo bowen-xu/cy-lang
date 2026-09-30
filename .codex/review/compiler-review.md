@@ -1661,3 +1661,7 @@ TypeFlow bootstrap 与 profiler 依赖，保持 `load_semantic_hir()` 公共签�
 2026-10-01 static type gate refresh：目录级 BasedPyright 为 `typeflow/ 189 files / 0 errors / 7735 warnings`、`tools/ 125 files / 0 errors /
 6036 warnings`；`cyc/` 全目录为 `664 files / 4618 errors / 14428 warnings`，含 ANTLR/generated parser。该证据不替代排除生成源后的
 手写 compiler 类型门禁，也不代表 PRE-002/PRE-013 完成。
+
+2026-10-01 syntax-unit plan baseline refresh：将模块依赖快照更新为 `561 modules / 2111 edges / 0 SCC`，coding-standard 更新为
+`925 modules / 0 findings`，并登记 TypeInferrer session、MIR catch-body、MirLowerer declaration session 与 HIR module-load context
+四个后续结构批次；完整 composition-root migration 与 PRE-013 仍保持未完成。
