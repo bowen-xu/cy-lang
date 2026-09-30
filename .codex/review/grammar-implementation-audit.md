@@ -1330,3 +1330,9 @@ container cleanup 与 IR builder 能力，recursive callable-storage metadata �
 切片的析构顺序、ownership 和 LLVM ABI 均保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 12 warnings`，
 相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 完成 function codegen host MRO closure：`FunctionCodegenHost` 作为 runtime-empty host 接入
+`FunctionCodegenMixin` 的 composition root，host stub 补齐 terminator helper 协作方法；return、branch、trap、EH
+发射逻辑及 ABI 不变。结构测试 `6 passed / 7 subtests`，目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall
+与 compiler coding-standard `519 modules / 0 findings` 通过。numeric/objects/externs 静态库存及 PRE-013 最终
+ABI/LLJIT/native 门禁仍未完成。

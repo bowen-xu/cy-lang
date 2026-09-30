@@ -1092,6 +1092,12 @@ BasedPyright `0 errors`、coding-standard `882 modules / 0 findings` 通过；ga
 另有 3 个既有 callable-storage source-guard 布尔证据失败（`errors=[]`）。全仓手写 BasedPyright（排除 ANTLR）降至
 `884 files / 4628 errors / 27854 warnings`，剩余库存集中于 numeric、HIR/MIR fragments，PRE-013 仍未完成。
 
+2026-09-30 完成 PRE-004 function codegen host MRO closure：将空 runtime `FunctionCodegenHost` 接入
+`FunctionCodegenMixin` composition root，并在 `.pyi` 中声明 terminator helper，使静态调用边界与实际 MRO 一致；不改动
+return/branch/trap/EH 发射逻辑。function codegen structure `6 passed / 7 subtests`，目标 BasedPyright `0 errors / 0 warnings`，
+Ruff、compileall 与 compiler coding-standard `519 modules / 0 findings` 通过。numeric/objects/externs 静态库存和最终
+ABI/LLJIT/native 门禁仍按待办保留。
+
 2026-09-30 完成 PRE-004 container slice cleanup host contract：`container_slice_cleanup.py` 以显式组合协议声明
 container cleanup、slice bound 与 IR builder 能力，recursive callable-storage 投影在 MIR/codegen metadata 边界做
 窄类型收口；保持替换区间析构顺序、正反向/扩展切片、ownership 与 LLVM ABI。目标 compileall、Ruff、BasedPyright

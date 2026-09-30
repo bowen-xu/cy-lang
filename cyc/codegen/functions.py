@@ -6,6 +6,7 @@ from cyc.codegen.function_codegen_body import FunctionCodegenBodyMixin
 from cyc.codegen.function_codegen_declarations import (
     FunctionCodegenDeclarationsMixin,
 )
+from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.codegen.function_codegen_terminators import (
     FunctionCodegenTerminatorsMixin,
 )
@@ -13,9 +14,11 @@ from cyc.codegen.function_codegen_terminators import (
 __all__: list[str] = ["FunctionCodegenMixin"]
 
 
-class FunctionCodegenMixin(
+# LLVMCodeGen 会在组合根补齐 FunctionCodegenHost 的运行时能力。
+class FunctionCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     FunctionCodegenDeclarationsMixin,
     FunctionCodegenBodyMixin,
     FunctionCodegenTerminatorsMixin,
+    FunctionCodegenHost,
 ):
     """组合 function signature、basic block body 与 terminator translation。"""

@@ -2320,3 +2320,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
+
+### 2026-09-30 PRE-004 function codegen host MRO closure
+
+- 将 `FunctionCodegenHost` 接入 `FunctionCodegenMixin` 的 composition-root MRO，并在 host stub 中声明 terminator
+  helper 协作方法；修复了 fragment 自身可调用但静态 host 不完整的问题，不改变 return/branch/trap/EH 发射逻辑。
+- 验证：function codegen structure `6 passed / 7 subtests`，目标 BasedPyright `0 errors / 0 warnings`，Ruff、
+  compileall 与 compiler coding-standard `519 modules / 0 findings` 通过。
+- 其余 codegen numeric/objects/externs 静态库存、长函数和 PRE-013 ABI/LLJIT/native 门禁仍未完成。
