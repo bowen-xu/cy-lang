@@ -74,7 +74,9 @@ class _SequenceValuesHost(Protocol):
         | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]],
     ]
     _static_list_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
-    _static_list_prefix_tail_child_facts: Callable[..., tuple[frozenset[str], frozenset[str]] | None]
+    _static_list_prefix_tail_child_facts: Callable[
+        ..., tuple[frozenset[str], frozenset[str]] | None
+    ]
     _list_prefix_const_preserving_tail: Callable[
         ...,
         tuple[str, tuple[AbstractValue, ...]]
