@@ -821,3 +821,10 @@ BasedPyright `0 errors / 0 warnings`、Ruff/compileall、ownership 单测 `2 pas
 2026-09-30 完成 PRE-002 callable values host contract：callable invoke/storage、type-object invoke、lambda summary、generic callable binding、effect materialization 与 stop-iteration filtering 模块改用显式宿主协作协议；保持 callable ABI、summary ownership、unknown-external policy 与 constructor dispatch 语义。目标 BasedPyright `0 errors / 58 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings`、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `1934 errors / 10466 warnings`。adapter、StopIteration carrier 主模块、其余 tools 类型债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
 2026-09-30 完成 PRE-002 interface relation contracts：class/interface relations 与 interface validation 模块改用显式宿主协作协议，覆盖 MRO、associated type、signature/effect validation 与 soft-interface fallback；保持接口判定、泛型绑定、effects、ownership 与 zero-cost EH 语义。目标 BasedPyright 分别为 `0 errors / 90 warnings` 与 `0 errors / 83 warnings`，Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow 全目录静态快照降至 `2390 errors / 11153 warnings`。此前暂缓的 `typeflow/`、`tools/` 已恢复纳入范围，但 adapter/StopIteration carrier、tools 类型债务、composition-root 解耦、长函数和 PRE-013 最终门禁仍待完成。
+
+2026-09-30 完成 PRE-002 dict/index values host contract：slice/index 分派、静态 list/tuple/dict facts、
+dynamic dict marker 与 popitem tuple 模块改用显式宿主协作协议；保持容器索引错误、静态 key 匹配、引用读取、
+ownership 与 local-ref 语义。目标 BasedPyright `0 errors / 49 warnings`、Ruff/compileall、完整 TypeFlow
+`2129 passed / 383 subtests` 与 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态
+快照降至 `1883 errors / 10380 warnings`。此前暂缓的 `typeflow/`、`tools/` 已恢复纳入范围；adapter、
+StopIteration carrier、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。

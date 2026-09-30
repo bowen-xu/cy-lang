@@ -1897,3 +1897,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `876 modules / 0 findings`，ownership audit `passed=true`。
 - adapter 动态类型债务、tools 静态债务、composition-root 完整迁移、长函数拆分和 PRE-013 最终 ABI/LLJIT/
   native 门禁仍记录为未完成。
+
+### 2026-09-30 PRE-002 dict/index values host contract
+
+- 为 `typeflow/engine_dict_index_values.py` 建立显式宿主协作契约，覆盖 slice/index 分派、静态 list/tuple/dict
+  facts、dynamic dict marker、popitem tuple 与 ownership 传播；不改变容器索引错误、静态 key 匹配、引用读取、
+  contained-object 或 local-ref 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 49 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `1883 errors / 10380 warnings`；coding-standard strict
+  `876 modules / 0 findings`。
+- 此前暂缓的 `typeflow/`、`tools/` 已恢复纳入范围；adapter、StopIteration carrier、tools 其余静态债务、
+  composition-root 完整迁移、长函数拆分及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
