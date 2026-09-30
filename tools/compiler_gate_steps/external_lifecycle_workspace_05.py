@@ -59,8 +59,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal tuple-dict-list by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal tuple-dict-list by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         (
@@ -100,8 +100,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind tuple-dict-list by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind tuple-dict-list by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_array_ir, state.normal_array_scope_ir = state.compile_externalized(
@@ -181,8 +181,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal array by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal array by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_array_param_ir, state.unwind_array_consume_ir = (
@@ -221,8 +221,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind array by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind array by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_variant_param_ir, state.normal_variant_consume_ir = (
@@ -252,8 +252,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal variant by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal variant by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_variant_param_ir, state.unwind_variant_consume_ir = (
@@ -292,8 +292,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind variant by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind variant by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_variant_list_ir, state.normal_variant_list_scope_ir = (
@@ -318,8 +318,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal variant-list scope-exit IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal variant-list scope-exit IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_variant_list_ir, state.unwind_variant_list_scope_ir = (
@@ -350,6 +350,6 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind variant-list scope-exit IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind variant-list scope-exit IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )

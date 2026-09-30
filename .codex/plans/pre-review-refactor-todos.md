@@ -2946,3 +2946,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `external_lifecycle_workspace_01.py` 的 26 处隐式异常消息字符串拼接改为显式拼接，保留异常文本和 gate 检查语义。
 - 目标模块 Ruff/compileall 通过；BasedPyright 剩余 170 条均为既有共享 `CompilerGateState` 的 `reportAny`，已与格式问题分离。
 - workspace 阶段 state Protocol、其余 gate 类型库存和 PRE-013 长门禁继续列为未完成。
+
+### 2026-10-01 PRE-002 compiler gate fixture string normalization batch
+
+- 对 `tools/compiler_gate_steps/` 的 34 个 gate fixture/verify/workspace 阶段批量显式化 1,286 处隐式字符串拼接，并清理 143 个无占位符 `f` 前缀；仅改变 Python 源码拼接表达方式，不改变 dedent fixture、异常文本、gate token 或 ABI 探针语义。
+- 目录 BasedPyright `0 errors / 6,889 warnings`，`reportImplicitStringConcatenation=0`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过；新旧 AST 的所有 `textwrap.dedent` 字符串值比较无差异。
+- 剩余 6,771 条主要为共享 `CompilerGateState` 的 `reportAny`；state Protocol、其他 tools 类型边界、composition-root 和 PRE-013 长门禁仍未完成。

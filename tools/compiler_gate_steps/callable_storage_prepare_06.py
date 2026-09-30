@@ -119,8 +119,9 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 has_clean_callable_invoke 操作。"""
         return (
             re.search(
-                rf'(?:call|invoke)\s+i64\s+%"?(?:invoke_)?callable_code[^"\s(]*"?\('
-                rf'(?:i8\*|ptr)\s+%"?(?:invoke_)?callable_env[^",\s)]*"?,\s+i64\s+{callable_arg}\)',
+                r'(?:call|invoke)\s+i64\s+%"?(?:invoke_)?callable_code[^"\s(]*"?\('
+                + r'(?:i8\*|ptr)\s+%"?(?:invoke_)?callable_env[^",\s)]*"?,\s+'
+                + rf'i64\s+{callable_arg}\)',
                 ir,
             )
             is not None

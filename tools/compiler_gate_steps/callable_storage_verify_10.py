@@ -230,7 +230,7 @@ def run(state: CompilerGateState) -> object:
                 _entry_05
             ),
             "type_object_static_cref_container_callable_return_"
-            "immediate_call_preserves_clean_abi": (
+            + "immediate_call_preserves_clean_abi": (
                 _entry_06
             ),
             "vref_dynamic_return_isinstance_narrowing_preserves_recursive_abi": all(

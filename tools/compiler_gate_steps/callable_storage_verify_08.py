@@ -185,8 +185,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"union variant constructor recursive storage probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "union variant constructor recursive storage probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.union_runtime_callable_storage_ok = (
         state.union_abi is not None

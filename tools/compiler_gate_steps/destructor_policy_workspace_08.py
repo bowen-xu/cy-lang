@@ -27,16 +27,16 @@ def run(state: CompilerGateState) -> object:
     state.cleanup_owning_nested_helper_field_alias_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    def __del__(self):\n "
-            "                       pass\n\n                    def fail(self):\n  "
-            '                      raise RuntimeError("bad cleanup-owning nested helper '
-            'field alias")\n\n                class Helper:\n                    leaf: '
-            "Leaf\n\n                    def __init__(self):\n                     "
-            "   self.leaf = Leaf()\n\n                class Box:\n                 "
-            "   def outer(self):\n                        h = Helper()\n           "
-            "             leaf = h.leaf\n                        leaf.fail()\n\n   "
-            "                 def __del__(self):\n                        self.outer()\n\n "
-            "               def main() -> int64:\n                    b = Box()\n  "
-            "                  return 0\n                "
+            + "                       pass\n\n                    def fail(self):\n  "
+            + '                      raise RuntimeError("bad cleanup-owning nested helper '
+            + 'field alias")\n\n                class Helper:\n                    leaf: '
+            + "Leaf\n\n                    def __init__(self):\n                     "
+            + "   self.leaf = Leaf()\n\n                class Box:\n                 "
+            + "   def outer(self):\n                        h = Helper()\n           "
+            + "             leaf = h.leaf\n                        leaf.fail()\n\n   "
+            + "                 def __del__(self):\n                        self.outer()\n\n "
+            + "               def main() -> int64:\n                    b = Box()\n  "
+            + "                  return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -62,7 +62,7 @@ def run(state: CompilerGateState) -> object:
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected cleanup-owning nested-helper field-alias exception: {type(exc).__name__}: "
-            f"{exc}"
+            + f"{exc}"
         )
     state.cleanup_owning_constructor_path = (
         state.tmp_path / "cleanup_owning_constructor_destructor.cy"
@@ -70,10 +70,10 @@ def run(state: CompilerGateState) -> object:
     state.cleanup_owning_constructor_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def __del__(self):\n "
-            "                       pass\n\n                class Box:\n           "
-            "         def __del__(self):\n                        h = Helper()\n\n "
-            "               def main() -> int64:\n                    b = Box()\n  "
-            "                  return 0\n                "
+            + "                       pass\n\n                class Box:\n           "
+            + "         def __del__(self):\n                        h = Helper()\n\n "
+            + "               def main() -> int64:\n                    b = Box()\n  "
+            + "                  return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -96,19 +96,19 @@ def run(state: CompilerGateState) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected cleanup-owning constructor exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected cleanup-owning constructor exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.active_unwind_path = state.tmp_path / "active_unwind_destructor.cy"
     state.active_unwind_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def __del__(self):\n "
-            '                       raise RuntimeError("bad destructor")\n\n       '
-            "         def main() -> int64:\n                    try:\n             "
-            '           b = Box()\n                        raise ValueError("original")\n '
-            "                   except RuntimeError:\n                        return "
-            "7\n                    except ValueError:\n                        return "
-            "9\n                "
+            + '                       raise RuntimeError("bad destructor")\n\n       '
+            + "         def main() -> int64:\n                    try:\n             "
+            + '           b = Box()\n                        raise ValueError("original")\n '
+            + "                   except RuntimeError:\n                        return "
+            + "7\n                    except ValueError:\n                        return "
+            + "9\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -148,21 +148,21 @@ def run(state: CompilerGateState) -> object:
         if not all(state.active_unwind_ir_checks.values()):
             state.errors.append(
                 "active-unwind destructor double-exception policy did not produce expected "
-                "terminate-style cleanup IR"
+                + "terminate-style cleanup IR"
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected active-unwind destructor exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected active-unwind destructor exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.clean_path = state.tmp_path / "clean_destructor.cy"
     state.clean_path.write_text(
         textwrap.dedent(
             "\n                def helper() -> int64:\n                    return 1\n\n "
-            "               class Box:\n                    def __del__(self):\n   "
-            "                     helper()\n\n                def main() -> int64:\n "
-            "                   b = Box()\n                    return 0\n          "
-            "      "
+            + "               class Box:\n                    def __del__(self):\n   "
+            + "                     helper()\n\n                def main() -> int64:\n "
+            + "                   b = Box()\n                    return 0\n          "
+            + "      "
         ).lstrip(),
         encoding="utf-8",
     )

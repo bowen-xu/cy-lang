@@ -63,7 +63,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing destructor local-constructor-method call did not produce "
-                "expected clean EH IR"
+                + "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -71,8 +71,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor local-constructor-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor local-constructor-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_local_constructor_method_call_path = (
         state.tmp_path / "throwing_nested_helper_local_constructor_method_destructor.cy"
@@ -80,13 +80,13 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_local_constructor_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad nested helper local constructo'
-            'r")\n\n                class Factory:\n                    @staticmethod\n'
-            "                    def outer():\n                        h = Helper()\n  "
-            "                      h.fail()\n\n                class Box:\n            "
-            "        def __del__(self):\n                        Factory.outer()\n\n   "
-            "             def main() -> int64:\n                    b = Box()\n        "
-            "            return 0\n                "
+            + '                    raise RuntimeError("bad nested helper local constructo'
+            + 'r")\n\n                class Factory:\n                    @staticmethod\n'
+            + "                    def outer():\n                        h = Helper()\n  "
+            + "                      h.fail()\n\n                class Box:\n            "
+            + "        def __del__(self):\n                        Factory.outer()\n\n   "
+            + "             def main() -> int64:\n                    b = Box()\n        "
+            + "            return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -125,7 +125,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing nested-helper local-constructor-method call did not produce "
-                "expected clean EH IR"
+                + "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -133,8 +133,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested-helper local-constructor-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested-helper local-constructor-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_local_constructor_field_method_call_path = (
         state.tmp_path
@@ -143,15 +143,15 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_local_constructor_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    def fail(self):\n      "
-            '                  raise RuntimeError("bad nested helper local field method'
-            '")\n\n                class Helper:\n                    leaf: Leaf\n\n   '
-            "                 def __init__(self):\n                        self.leaf = "
-            "Leaf()\n\n                class Factory:\n                    @staticmetho"
-            "d\n                    def outer():\n                        h = Helper()"
-            "\n                        h.leaf.fail()\n\n                class Box:\n   "
-            "                 def __del__(self):\n                        Factory.outer"
-            "()\n\n                def main() -> int64:\n                    b = Box()"
-            "\n                    return 0\n                "
+            + '                  raise RuntimeError("bad nested helper local field method'
+            + '")\n\n                class Helper:\n                    leaf: Leaf\n\n   '
+            + "                 def __init__(self):\n                        self.leaf = "
+            + "Leaf()\n\n                class Factory:\n                    @staticmetho"
+            + "d\n                    def outer():\n                        h = Helper()"
+            + "\n                        h.leaf.fail()\n\n                class Box:\n   "
+            + "                 def __del__(self):\n                        Factory.outer"
+            + "()\n\n                def main() -> int64:\n                    b = Box()"
+            + "\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -192,7 +192,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing nested-helper local-constructor-field-method call did not "
-                "produce expected clean EH IR"
+                + "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -200,8 +200,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested-helper local-constructor-field-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested-helper local-constructor-field-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_local_constructor_field_alias_method_call_path = (
         state.tmp_path
@@ -210,15 +210,15 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_local_constructor_field_alias_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    def fail(self):\n      "
-            '                  raise RuntimeError("bad nested helper local field alias '
-            'method")\n\n                class Helper:\n                    leaf: Leaf'
-            "\n\n                    def __init__(self):\n                        self."
-            "leaf = Leaf()\n\n                class Box:\n                    def outer"
-            "(self):\n                        h = Helper()\n                        lea"
-            "f = h.leaf\n                        leaf.fail()\n\n                    def"
-            " __del__(self):\n                        self.outer()\n\n                d"
-            "ef main() -> int64:\n                    b = Box()\n                    re"
-            "turn 0\n                "
+            + '                  raise RuntimeError("bad nested helper local field alias '
+            + 'method")\n\n                class Helper:\n                    leaf: Leaf'
+            + "\n\n                    def __init__(self):\n                        self."
+            + "leaf = Leaf()\n\n                class Box:\n                    def outer"
+            + "(self):\n                        h = Helper()\n                        lea"
+            + "f = h.leaf\n                        leaf.fail()\n\n                    def"
+            + " __del__(self):\n                        self.outer()\n\n                d"
+            + "ef main() -> int64:\n                    b = Box()\n                    re"
+            + "turn 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -259,7 +259,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing nested-helper local-constructor-field-alias method call did not p"
-                "roduce expected clean EH IR"
+                + "roduce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -267,8 +267,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested-helper local-constructor-field-alias exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested-helper local-constructor-field-alias exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.local_constructor_field_method_call_path = (
         state.tmp_path / "throwing_local_constructor_field_method_destructor.cy"

@@ -30,9 +30,9 @@ def run(state: CompilerGateState) -> object:
     state.raising_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def __del__(self):\n    "
-            '                    raise RuntimeError("bad destructor")\n\n              '
-            "  def main() -> int64:\n                    b = Box()\n                   "
-            " return 0\n                "
+            + '                    raise RuntimeError("bad destructor")\n\n              '
+            + "  def main() -> int64:\n                    b = Box()\n                   "
+            + " return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -73,11 +73,11 @@ def run(state: CompilerGateState) -> object:
     state.direct_user_exception_raise_path.write_text(
         textwrap.dedent(
             "\n                class MyError(Exception):\n                    code: int"
-            "64\n\n                    def __init__(self, code: int64):\n              "
-            "          self.code = code\n\n                class Box:\n                "
-            "    def __del__(self):\n                        raise MyError(7)\n\n      "
-            "          def main() -> int64:\n                    b = Box()\n           "
-            "         return 0\n                "
+            + "64\n\n                    def __init__(self, code: int64):\n              "
+            + "          self.code = code\n\n                class Box:\n                "
+            + "    def __del__(self):\n                        raise MyError(7)\n\n      "
+            + "          def main() -> int64:\n                    b = Box()\n           "
+            + "         return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -114,17 +114,17 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected direct user-exception raising destructor exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected direct user-exception raising destructor exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.throwing_call_path = state.tmp_path / "throwing_call_destructor.cy"
     state.throwing_call_path.write_text(
         textwrap.dedent(
             '\n                def fail():\n                    raise RuntimeError("bad'
-            ' destructor helper")\n\n                class Box:\n                    de'
-            "f __del__(self):\n                        fail()\n\n                def ma"
-            "in() -> int64:\n                    b = Box()\n                    return "
-            "0\n                "
+            + ' destructor helper")\n\n                class Box:\n                    de'
+            + "f __del__(self):\n                        fail()\n\n                def ma"
+            + "in() -> int64:\n                    b = Box()\n                    return "
+            + "0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -159,8 +159,8 @@ def run(state: CompilerGateState) -> object:
         state.errors.append(f"unexpected throwing destructor helper diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor helper exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor helper exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.user_exception_call_path = (
         state.tmp_path / "throwing_user_exception_destructor.cy"
@@ -168,12 +168,12 @@ def run(state: CompilerGateState) -> object:
     state.user_exception_call_path.write_text(
         textwrap.dedent(
             "\n                class MyError(Exception):\n                    code: int"
-            "64\n\n                    def __init__(self, code: int64):\n              "
-            "          self.code = code\n\n                def fail():\n               "
-            "     raise MyError(7)\n\n                class Box:\n                    d"
-            "ef __del__(self):\n                        fail()\n\n                def m"
-            "ain() -> int64:\n                    b = Box()\n                    return"
-            " 0\n                "
+            + "64\n\n                    def __init__(self, code: int64):\n              "
+            + "          self.code = code\n\n                def fail():\n               "
+            + "     raise MyError(7)\n\n                class Box:\n                    d"
+            + "ef __del__(self):\n                        fail()\n\n                def m"
+            + "ain() -> int64:\n                    b = Box()\n                    return"
+            + " 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -203,7 +203,7 @@ def run(state: CompilerGateState) -> object:
         if not state.checks["allows_user_exception_constructor_helper_call"]:
             state.errors.append(
                 "throwing destructor helper user-exception constructor did not produce "
-                "expected clean EH IR"
+                + "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -211,8 +211,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor helper user-exception exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor helper user-exception exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.staticmethod_call_path = (
         state.tmp_path / "throwing_staticmethod_destructor.cy"
@@ -220,11 +220,11 @@ def run(state: CompilerGateState) -> object:
     state.staticmethod_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    @staticmethod\n      "
-            '              def fail():\n                        raise RuntimeError("bad'
-            ' destructor staticmethod")\n\n                class Box:\n                '
-            "    def __del__(self):\n                        Helper.fail()\n\n         "
-            "       def main() -> int64:\n                    b = Box()\n              "
-            "      return 0\n                "
+            + '              def fail():\n                        raise RuntimeError("bad'
+            + ' destructor staticmethod")\n\n                class Box:\n                '
+            + "    def __del__(self):\n                        Helper.fail()\n\n         "
+            + "       def main() -> int64:\n                    b = Box()\n              "
+            + "      return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -268,8 +268,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor staticmethod exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor staticmethod exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_staticmethod_call_path = (
         state.tmp_path / "throwing_nested_staticmethod_destructor.cy"
@@ -277,12 +277,12 @@ def run(state: CompilerGateState) -> object:
     state.nested_staticmethod_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    @staticmethod\n      "
-            '              def fail():\n                        raise RuntimeError("bad'
-            ' nested destructor staticmethod")\n\n                def outer():\n       '
-            "             Helper.fail()\n\n                class Box:\n                "
-            "    def __del__(self):\n                        outer()\n\n               "
-            " def main() -> int64:\n                    b = Box()\n                    "
-            "return 0\n                "
+            + '              def fail():\n                        raise RuntimeError("bad'
+            + ' nested destructor staticmethod")\n\n                def outer():\n       '
+            + "             Helper.fail()\n\n                class Box:\n                "
+            + "    def __del__(self):\n                        outer()\n\n               "
+            + " def main() -> int64:\n                    b = Box()\n                    "
+            + "return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -333,17 +333,17 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested destructor staticmethod exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested destructor staticmethod exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.self_method_call_path = state.tmp_path / "throwing_self_method_destructor.cy"
     state.self_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def fail(self):\n       "
-            '                 raise RuntimeError("bad destructor self method")\n\n     '
-            "               def __del__(self):\n                        self.fail()\n\n"
-            "                def main() -> int64:\n                    b = Box()\n     "
-            "               return 0\n                "
+            + '                 raise RuntimeError("bad destructor self method")\n\n     '
+            + "               def __del__(self):\n                        self.fail()\n\n"
+            + "                def main() -> int64:\n                    b = Box()\n     "
+            + "               return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )

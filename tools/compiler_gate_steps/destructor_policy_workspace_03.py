@@ -65,7 +65,7 @@ def run(state: CompilerGateState) -> object:
         if not state.checks["allows_nested_self_ref_method_exception_propagating_call"]:
             state.errors.append(
                 "throwing nested destructor self-ref-method call did not produce "
-                "expected clean EH IR"
+                + "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -73,8 +73,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested destructor self-ref-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested destructor self-ref-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_self_cref_method_call_path = (
         state.tmp_path / "throwing_nested_self_cref_method_destructor.cy"
@@ -82,12 +82,12 @@ def run(state: CompilerGateState) -> object:
     state.nested_self_cref_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    @const\n                "
-            '    def fail(self):\n                        raise RuntimeError("bad destr'
-            'uctor nested self-cref method")\n\n                    def outer(self):\n '
-            "                       borrowed: cref[Box] = cref(self)\n                 "
-            "       borrowed.fail()\n\n                    def __del__(self):\n        "
-            "                self.outer()\n\n                def main() -> int64:\n    "
-            "                b = Box()\n                    return 0\n                "
+            + '    def fail(self):\n                        raise RuntimeError("bad destr'
+            + 'uctor nested self-cref method")\n\n                    def outer(self):\n '
+            + "                       borrowed: cref[Box] = cref(self)\n                 "
+            + "       borrowed.fail()\n\n                    def __del__(self):\n        "
+            + "                self.outer()\n\n                def main() -> int64:\n    "
+            + "                b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -126,7 +126,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing nested destructor self-cref-method call did not produce "
-                "expected clean EH IR"
+                + "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -134,8 +134,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested destructor self-cref-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested destructor self-cref-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.self_field_method_call_path = (
         state.tmp_path / "throwing_self_field_method_destructor.cy"
@@ -143,12 +143,12 @@ def run(state: CompilerGateState) -> object:
     state.self_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad destructor field method")\n\n '
-            "               class Box:\n                    helper: Helper\n\n         "
-            "           def __init__(self):\n                        self.helper = Help"
-            "er()\n\n                    def __del__(self):\n                        se"
-            "lf.helper.fail()\n\n                def main() -> int64:\n                "
-            "    b = Box()\n                    return 0\n                "
+            + '                    raise RuntimeError("bad destructor field method")\n\n '
+            + "               class Box:\n                    helper: Helper\n\n         "
+            + "           def __init__(self):\n                        self.helper = Help"
+            + "er()\n\n                    def __del__(self):\n                        se"
+            + "lf.helper.fail()\n\n                def main() -> int64:\n                "
+            + "    b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -192,8 +192,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor self-field-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor self-field-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_self_field_method_call_path = (
         state.tmp_path / "throwing_nested_self_field_method_destructor.cy"
@@ -201,14 +201,14 @@ def run(state: CompilerGateState) -> object:
     state.nested_self_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad destructor nested self-field m'
-            'ethod")\n\n                class Box:\n                    helper: Helper'
-            "\n\n                    def __init__(self):\n                        self."
-            "helper = Helper()\n\n                    def outer(self):\n               "
-            "         self.helper.fail()\n\n                    def __del__(self):\n   "
-            "                     self.outer()\n\n                def main() -> int64:"
-            "\n                    b = Box()\n                    return 0\n           "
-            "     "
+            + '                    raise RuntimeError("bad destructor nested self-field m'
+            + 'ethod")\n\n                class Box:\n                    helper: Helper'
+            + "\n\n                    def __init__(self):\n                        self."
+            + "helper = Helper()\n\n                    def outer(self):\n               "
+            + "         self.helper.fail()\n\n                    def __del__(self):\n   "
+            + "                     self.outer()\n\n                def main() -> int64:"
+            + "\n                    b = Box()\n                    return 0\n           "
+            + "     "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -247,7 +247,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing nested destructor self-field-method call did not produce "
-                "expected clean EH IR"
+                + "expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -255,8 +255,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested destructor self-field-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested destructor self-field-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.local_constructor_method_call_path = (
         state.tmp_path / "throwing_local_constructor_method_destructor.cy"
@@ -264,11 +264,11 @@ def run(state: CompilerGateState) -> object:
     state.local_constructor_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad destructor local method")\n\n '
-            "               class Box:\n                    def __del__(self):\n       "
-            "                 h = Helper()\n                        h.fail()\n\n       "
-            "         def main() -> int64:\n                    b = Box()\n            "
-            "        return 0\n                "
+            + '                    raise RuntimeError("bad destructor local method")\n\n '
+            + "               class Box:\n                    def __del__(self):\n       "
+            + "                 h = Helper()\n                        h.fail()\n\n       "
+            + "         def main() -> int64:\n                    b = Box()\n            "
+            + "        return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )

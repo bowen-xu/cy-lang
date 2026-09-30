@@ -25,8 +25,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal variant-list scope-exit executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal variant-list scope-exit executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_variant_list_rc = state.run_executable(
@@ -37,8 +37,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind variant-list scope-exit executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind variant-list scope-exit executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_variant_list_param_rc = state.run_executable(
@@ -50,8 +50,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal variant-list by-value parameter executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal variant-list by-value parameter executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_variant_list_param_rc = state.run_executable(
@@ -63,8 +63,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind variant-list by-value parameter executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind variant-list by-value parameter executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_param_rc = state.run_executable(
@@ -75,8 +75,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal by-value parameter executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal by-value parameter executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_param_rc = state.run_executable(
@@ -87,8 +87,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind by-value parameter executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind by-value parameter executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_global_rc = state.run_executable(
@@ -101,8 +101,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_fini_rc = state.run_executable(
@@ -116,8 +116,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_container_fini_rc = state.run_executable(
@@ -131,8 +131,8 @@ def run(state: CompilerGateState) -> object:
         ] = state.dep_container_fini_rc is not None and state.dep_container_fini_rc != 0
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global container fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global container fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_container_rollback_rc = state.run_executable(
@@ -149,8 +149,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global container rollback executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global container rollback executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_dict_list_fini_rc = state.run_executable(
@@ -164,8 +164,8 @@ def run(state: CompilerGateState) -> object:
         ] = state.dep_dict_list_fini_rc is not None and state.dep_dict_list_fini_rc != 0
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global dict-list fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global dict-list fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_dict_list_rollback_rc = state.run_executable(
@@ -182,8 +182,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global dict-list rollback executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global dict-list rollback executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_variant_list_fini_rc = state.run_executable(
@@ -200,8 +200,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global variant-list fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global variant-list fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_variant_list_rollback_rc = state.run_executable(
@@ -218,8 +218,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global variant-list rollback executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global variant-list rollback executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_array_list_fini_rc = state.run_executable(
@@ -236,8 +236,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global array-list fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global array-list fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_array_list_rollback_rc = state.run_executable(
@@ -254,8 +254,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global array-list rollback executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global array-list rollback executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_tuple_set_fini_rc = state.run_executable(
@@ -269,8 +269,8 @@ def run(state: CompilerGateState) -> object:
         ] = state.dep_tuple_set_fini_rc is not None and state.dep_tuple_set_fini_rc != 0
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global tuple-set fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global tuple-set fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_tuple_set_rollback_rc = state.run_executable(
@@ -287,8 +287,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global tuple-set rollback executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global tuple-set rollback executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_tuple_dict_list_fini_rc = state.run_executable(
@@ -305,8 +305,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global tuple-dict-list fini executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global tuple-dict-list fini executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_tuple_dict_list_rollback_rc = state.run_executable(
@@ -324,6 +324,6 @@ def run(state: CompilerGateState) -> object:
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "external lifecycle dependency module-global tuple-dict-list rollback "
-            f"executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            + "executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )

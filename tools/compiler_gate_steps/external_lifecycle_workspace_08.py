@@ -70,7 +70,7 @@ def run(state: CompilerGateState) -> object:
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "external lifecycle dependency module-global tuple-set lifecycle IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.tuple_set_rollback_ir, state.tuple_set_rollback_init_ir = (
@@ -115,7 +115,7 @@ def run(state: CompilerGateState) -> object:
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "external lifecycle dependency module-global tuple-set rollback IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         (
@@ -159,7 +159,7 @@ def run(state: CompilerGateState) -> object:
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "external lifecycle dependency module-global tuple-dict-list lifecycle "
-            f"IR failed: {type(exc).__name__}: {exc}"
+            + f"IR failed: {type(exc).__name__}: {exc}"
         )
     try:
         state.tuple_dict_list_rollback_ir, state.tuple_dict_list_rollback_init_ir = (
@@ -212,5 +212,5 @@ def run(state: CompilerGateState) -> object:
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "external lifecycle dependency module-global tuple-dict-list rollback "
-            f"IR failed: {type(exc).__name__}: {exc}"
+            + f"IR failed: {type(exc).__name__}: {exc}"
         )

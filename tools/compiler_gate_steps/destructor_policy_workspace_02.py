@@ -72,8 +72,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor self-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor self-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.self_ref_method_call_path = (
         state.tmp_path / "throwing_self_ref_method_destructor.cy"
@@ -81,11 +81,11 @@ def run(state: CompilerGateState) -> object:
     state.self_ref_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def fail(self):\n       "
-            '                 raise RuntimeError("bad destructor self-ref method")\n\n '
-            "                   def __del__(self):\n                        borrowed: r"
-            "ef[Box] = ref(self)\n                        alias = borrowed\n           "
-            "             alias.fail()\n\n                def main() -> int64:\n       "
-            "             b = Box()\n                    return 0\n                "
+            + '                 raise RuntimeError("bad destructor self-ref method")\n\n '
+            + "                   def __del__(self):\n                        borrowed: r"
+            + "ef[Box] = ref(self)\n                        alias = borrowed\n           "
+            + "             alias.fail()\n\n                def main() -> int64:\n       "
+            + "             b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -125,8 +125,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor self-ref-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor self-ref-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.branch_local_self_ref_alias_method_call_path = (
         state.tmp_path / "throwing_branch_local_self_ref_alias_method_destructor.cy"
@@ -134,13 +134,13 @@ def run(state: CompilerGateState) -> object:
     state.branch_local_self_ref_alias_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def fail(self):\n       "
-            '                 raise RuntimeError("bad destructor branch-local self-ref '
-            'method")\n\n                    def outer(self):\n                        '
-            "if 1 == 1:\n                            borrowed: ref[Box] = ref(self)\n  "
-            "                          borrowed.fail()\n\n                    def __del"
-            "__(self):\n                        self.outer()\n\n                def mai"
-            "n() -> int64:\n                    b = Box()\n                    return 0"
-            "\n                "
+            + '                 raise RuntimeError("bad destructor branch-local self-ref '
+            + 'method")\n\n                    def outer(self):\n                        '
+            + "if 1 == 1:\n                            borrowed: ref[Box] = ref(self)\n  "
+            + "                          borrowed.fail()\n\n                    def __del"
+            + "__(self):\n                        self.outer()\n\n                def mai"
+            + "n() -> int64:\n                    b = Box()\n                    return 0"
+            + "\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -176,7 +176,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing destructor branch-local self-ref alias method call did not "
-                "produce expected clean EH IR"
+                + "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -184,8 +184,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor branch-local self-ref exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor branch-local self-ref exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.self_cref_method_call_path = (
         state.tmp_path / "throwing_self_cref_method_destructor.cy"
@@ -193,12 +193,12 @@ def run(state: CompilerGateState) -> object:
     state.self_cref_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    @const\n                "
-            '    def fail(self):\n                        raise RuntimeError("bad destr'
-            'uctor self-cref method")\n\n                    def __del__(self):\n      '
-            "                  borrowed: cref[Box] = cref(self)\n                      "
-            "  alias = borrowed\n                        alias.fail()\n\n              "
-            "  def main() -> int64:\n                    b = Box()\n                   "
-            " return 0\n                "
+            + '    def fail(self):\n                        raise RuntimeError("bad destr'
+            + 'uctor self-cref method")\n\n                    def __del__(self):\n      '
+            + "                  borrowed: cref[Box] = cref(self)\n                      "
+            + "  alias = borrowed\n                        alias.fail()\n\n              "
+            + "  def main() -> int64:\n                    b = Box()\n                   "
+            + " return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -238,8 +238,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing destructor self-cref-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor self-cref-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_self_method_call_path = (
         state.tmp_path / "throwing_nested_self_method_destructor.cy"
@@ -247,11 +247,11 @@ def run(state: CompilerGateState) -> object:
     state.nested_self_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def fail(self):\n       "
-            '                 raise RuntimeError("bad destructor nested self method")\n'
-            "\n                    def outer(self):\n                        self.fail("
-            ")\n\n                    def __del__(self):\n                        self."
-            "outer()\n\n                def main() -> int64:\n                    b = B"
-            "ox()\n                    return 0\n                "
+            + '                 raise RuntimeError("bad destructor nested self method")\n'
+            + "\n                    def outer(self):\n                        self.fail("
+            + ")\n\n                    def __del__(self):\n                        self."
+            + "outer()\n\n                def main() -> int64:\n                    b = B"
+            + "ox()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -302,8 +302,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected throwing nested destructor self-method exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected throwing nested destructor self-method exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_self_ref_method_call_path = (
         state.tmp_path / "throwing_nested_self_ref_method_destructor.cy"
@@ -311,12 +311,12 @@ def run(state: CompilerGateState) -> object:
     state.nested_self_ref_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def fail(self):\n       "
-            '                 raise RuntimeError("bad destructor nested self-ref method'
-            '")\n\n                    def outer(self):\n                        borrow'
-            "ed: ref[Box] = ref(self)\n                        borrowed.fail()\n\n     "
-            "               def __del__(self):\n                        self.outer()\n"
-            "\n                def main() -> int64:\n                    b = Box()\n   "
-            "                 return 0\n                "
+            + '                 raise RuntimeError("bad destructor nested self-ref method'
+            + '")\n\n                    def outer(self):\n                        borrow'
+            + "ed: ref[Box] = ref(self)\n                        borrowed.fail()\n\n     "
+            + "               def __del__(self):\n                        self.outer()\n"
+            + "\n                def main() -> int64:\n                    b = Box()\n   "
+            + "                 return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )

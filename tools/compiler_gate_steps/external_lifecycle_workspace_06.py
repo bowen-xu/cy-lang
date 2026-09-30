@@ -64,8 +64,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal variant-list by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal variant-list by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_variant_list_param_ir, state.unwind_variant_list_consume_ir = (
@@ -104,8 +104,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind variant-list by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind variant-list by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_param_ir, state.normal_consume_ir = state.compile_externalized(
@@ -129,8 +129,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_param_ir, state.unwind_consume_ir = state.compile_externalized(
@@ -163,8 +163,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.dep_lifecycle_ir, state.dep_init_ir, state.dep_fini_ir = (
@@ -211,8 +211,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.rollback_ir, state.rollback_init_ir = (
@@ -254,8 +254,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global rollback IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global rollback IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.container_ir, state.container_init_ir, state.container_fini_ir = (
@@ -293,8 +293,8 @@ def run(state: CompilerGateState) -> object:
         ] = _llvm_ir_has_no_call_exc_flag(state.container_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global container lifecycle IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global container lifecycle IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.container_rollback_ir, state.container_rollback_init_ir = (
@@ -338,6 +338,6 @@ def run(state: CompilerGateState) -> object:
         ] = _llvm_ir_has_no_call_exc_flag(state.container_rollback_ir)
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global container rollback IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global container rollback IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )

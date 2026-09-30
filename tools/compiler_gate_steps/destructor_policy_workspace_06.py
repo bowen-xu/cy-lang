@@ -51,8 +51,8 @@ def run(state: CompilerGateState) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor for-target-shadowed-receiver exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected destructor for-target-shadowed-receiver exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.scoped_for_target_outer_receiver_path = (
         state.tmp_path / "scoped_for_target_outer_receiver_destructor.cy"
@@ -60,12 +60,12 @@ def run(state: CompilerGateState) -> object:
     state.scoped_for_target_outer_receiver_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad helper")\n\n                cl'
-            "ass Box:\n                    def __del__(self):\n                        "
-            "h = Helper()\n                        values: list[int64] = [1]\n         "
-            "               for h in values:\n                            pass\n       "
-            "                 h.fail()\n\n                def main() -> int64:\n       "
-            "             b = Box()\n                    return 0\n                "
+            + '                    raise RuntimeError("bad helper")\n\n                cl'
+            + "ass Box:\n                    def __del__(self):\n                        "
+            + "h = Helper()\n                        values: list[int64] = [1]\n         "
+            + "               for h in values:\n                            pass\n       "
+            + "                 h.fail()\n\n                def main() -> int64:\n       "
+            + "             b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -82,8 +82,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor scoped-for-target outer receiver exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected destructor scoped-for-target outer receiver exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.match_shadowed_receiver_path = (
         state.tmp_path / "match_shadowed_receiver_destructor.cy"
@@ -91,13 +91,13 @@ def run(state: CompilerGateState) -> object:
     state.match_shadowed_receiver_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad helper")\n\n                cl'
-            "ass Box:\n                    def fail(self):\n                        rai"
-            'se RuntimeError("bad shadowed receiver")\n\n                    def __del_'
-            "_(self):\n                        h = Helper()\n                        ma"
-            "tch (self,):\n                            case (Box as h,):\n             "
-            "                   h.fail()\n\n                def main() -> int64:\n     "
-            "               b = Box()\n                    return 0\n                "
+            + '                    raise RuntimeError("bad helper")\n\n                cl'
+            + "ass Box:\n                    def fail(self):\n                        rai"
+            + 'se RuntimeError("bad shadowed receiver")\n\n                    def __del_'
+            + "_(self):\n                        h = Helper()\n                        ma"
+            + "tch (self,):\n                            case (Box as h,):\n             "
+            + "                   h.fail()\n\n                def main() -> int64:\n     "
+            + "               b = Box()\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -120,8 +120,8 @@ def run(state: CompilerGateState) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor match-shadowed-receiver exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected destructor match-shadowed-receiver exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_match_shadowed_receiver_path = (
         state.tmp_path / "nested_helper_match_shadowed_receiver_destructor.cy"
@@ -129,15 +129,15 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_match_shadowed_receiver_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad helper")\n\n                cl'
-            "ass Box:\n                    def fail(self):\n                        rai"
-            'se RuntimeError("bad nested helper shadowed receiver")\n\n                '
-            "    def outer(self):\n                        h = Helper()\n              "
-            "          match (self,):\n                            case (Box as h,):\n "
-            "                               h.fail()\n\n                    def __del__"
-            "(self):\n                        self.outer()\n\n                def main("
-            ") -> int64:\n                    b = Box()\n                    return 0\n"
-            "                "
+            + '                    raise RuntimeError("bad helper")\n\n                cl'
+            + "ass Box:\n                    def fail(self):\n                        rai"
+            + 'se RuntimeError("bad nested helper shadowed receiver")\n\n                '
+            + "    def outer(self):\n                        h = Helper()\n              "
+            + "          match (self,):\n                            case (Box as h,):\n "
+            + "                               h.fail()\n\n                    def __del__"
+            + "(self):\n                        self.outer()\n\n                def main("
+            + ") -> int64:\n                    b = Box()\n                    return 0\n"
+            + "                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -162,8 +162,8 @@ def run(state: CompilerGateState) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor nested-helper match-shadowed-receiver exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected destructor nested-helper match-shadowed-receiver exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.local_constructor_alias_path = (
         state.tmp_path / "throwing_local_constructor_alias_destructor.cy"
@@ -171,12 +171,12 @@ def run(state: CompilerGateState) -> object:
     state.local_constructor_alias_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad destructor local alias")\n\n  '
-            "              class Box:\n                    def __del__(self):\n        "
-            "                h = Helper()\n                        first = h\n         "
-            "               second = first\n                        second.fail()\n\n  "
-            "              def main() -> int64:\n                    b = Box()\n       "
-            "             return 0\n                "
+            + '                    raise RuntimeError("bad destructor local alias")\n\n  '
+            + "              class Box:\n                    def __del__(self):\n        "
+            + "                h = Helper()\n                        first = h\n         "
+            + "               second = first\n                        second.fail()\n\n  "
+            + "              def main() -> int64:\n                    b = Box()\n       "
+            + "             return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -211,7 +211,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing destructor local-constructor alias method call did not "
-                "produce expected clean EH IR"
+                + "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -219,8 +219,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor local-constructor-alias exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected destructor local-constructor-alias exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_local_constructor_alias_path = (
         state.tmp_path / "throwing_nested_helper_local_constructor_alias_destructor.cy"
@@ -228,13 +228,13 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_local_constructor_alias_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
-            '                    raise RuntimeError("bad nested helper local alias")\n'
-            "\n                class Box:\n                    def outer(self):\n      "
-            "                  h = Helper()\n                        first = h\n       "
-            "                 second = first\n                        second.fail()\n\n"
-            "                    def __del__(self):\n                        self.outer"
-            "()\n\n                def main() -> int64:\n                    b = Box()"
-            "\n                    return 0\n                "
+            + '                    raise RuntimeError("bad nested helper local alias")\n'
+            + "\n                class Box:\n                    def outer(self):\n      "
+            + "                  h = Helper()\n                        first = h\n       "
+            + "                 second = first\n                        second.fail()\n\n"
+            + "                    def __del__(self):\n                        self.outer"
+            + "()\n\n                def main() -> int64:\n                    b = Box()"
+            + "\n                    return 0\n                "
         ).lstrip(),
         encoding="utf-8",
     )
@@ -275,7 +275,7 @@ def run(state: CompilerGateState) -> object:
         ]:
             state.errors.append(
                 "throwing nested-helper local-constructor alias method call did not "
-                "produce expected clean EH IR"
+                + "produce expected clean EH IR"
             )
     except compile_error_type() as exc:
         state.errors.append(
@@ -283,8 +283,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"unexpected destructor nested-helper local-constructor-alias exception: "
-            f"{type(exc).__name__}: {exc}"
+            "unexpected destructor nested-helper local-constructor-alias exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.hidden_helper_boundary_path = (
         state.tmp_path / "hidden_helper_boundary_destructor.cy"

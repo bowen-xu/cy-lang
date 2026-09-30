@@ -183,8 +183,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"array return value-boundary recursive ABI probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "array return value-boundary recursive ABI probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.return_copy_boundary_ok = False
     try:
@@ -275,23 +275,23 @@ def run(state: CompilerGateState) -> object:
                 == (
                     (
                         "tuple(list(tuple(tuple(callable(clean)))), "
-                        "dict_value(tuple(tuple(callable(clean)))), "
-                        ""
-                        ""
-                        "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
-                        "variant(tuple(callable(clean)), "
-                        ""
-                        "list(callable(clean))))"
+                        + "dict_value(tuple(tuple(callable(clean)))), "
+                        + ""
+                        + ""
+                        + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
+                        + "variant(tuple(callable(clean)), "
+                        + ""
+                        + "list(callable(clean))))"
                     ),
                     (
                         "tuple(list(tuple(tuple(callable(clean)))), "
-                        "dict_value(tuple(tuple(callable(clean)))), "
-                        ""
-                        ""
-                        "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
-                        "variant(tuple(callable(clean)), "
-                        ""
-                        "list(callable(clean))))"
+                        + "dict_value(tuple(tuple(callable(clean)))), "
+                        + ""
+                        + ""
+                        + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
+                        + "variant(tuple(callable(clean)), "
+                        + ""
+                        + "list(callable(clean))))"
                     ),
                 )
             )
@@ -305,8 +305,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"return copy value-boundary recursive ABI probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "return copy value-boundary recursive ABI probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.array_cleanup_ok = False
     try:

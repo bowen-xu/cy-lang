@@ -180,11 +180,11 @@ def run(state: _CallableStoragePrepareState) -> object:
     )
     recursive_container_abi_key = (
         "if callable_storage_abi is not None:\n"
-        "        abi_parts: list[str] = [callable_storage_abi.describe()]"
+        + "        abi_parts: list[str] = [callable_storage_abi.describe()]"
     )
     recursive_tuple_abi_key = (
         "if callable_storage_abi is not None:\n"
-        "            abi_parts = [callable_storage_abi.describe()]"
+        + "            abi_parts = [callable_storage_abi.describe()]"
     )
     state.cleanup_wrapper_key_prefers_recursive_abi = (
         recursive_container_abi_key in state.container_dtor_source

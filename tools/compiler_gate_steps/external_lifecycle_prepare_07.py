@@ -93,7 +93,7 @@ def run(state: CompilerGateState) -> object:
         in state.collect_external_origin_source
         and (
             "collect_type(typ.inner, origin_module=origin_module, "
-            "in_runtime_container=in_runtime_container)"
+            + "in_runtime_container=in_runtime_container)"
             in state.collect_external_origin_source
         )
         and (
@@ -123,7 +123,7 @@ def run(state: CompilerGateState) -> object:
     state.checks["external_dependency_value_type_origin_reaches_codegen_cleanup"] = (
         (
             "external_dependency_value_type_origins=tuple(sorted(self._external_depende"
-            "ncy_value_type_origins.items()))"
+            + "ncy_value_type_origins.items()))"
         )
         in state.lower_module_source
         and "self._external_dependency_value_type_origins = dict("

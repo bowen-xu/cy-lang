@@ -96,8 +96,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"array scope cleanup recursive ABI probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "array scope cleanup recursive ABI probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.dynamic_dispatch_array_param_ok = False
     try:
@@ -169,8 +169,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"dynamic dispatch array param recursive ABI probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "dynamic dispatch array param recursive ABI probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.constructor_result_seen_offset = len(state.seen_layout_variant_abis)
     state.layout_codegen._llvm_type_object_constructor_result_type(state.variant_type)

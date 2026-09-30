@@ -1675,3 +1675,8 @@ state contract、composition-root owner 解耦与 PRE-013 长门禁仍待处理�
 2026-10-01 external lifecycle workspace-01 message cleanup：workspace-01 的 26 处隐式异常消息拼接已显式化，未改变异常文本、
 gate 检查语义或 ABI 边界。Ruff/compileall 通过；剩余 BasedPyright 170 条均为共享 state 的 reportAny，state contract 与 PRE-013
 继续待处理。
+
+2026-10-01 compiler gate fixture string normalization batch：`tools/compiler_gate_steps/` 34 个阶段已显式化 1,286 处隐式
+字符串拼接并移除 143 个无占位符 `f` 前缀；未改变 dedent fixture、异常文本、gate token 或 ABI 探针边界。目录
+BasedPyright 0 errors、implicit-concat 0，Ruff/compileall 与 coding-standard strict `922/0` 通过；AST 字符串值比较无差异。
+剩余静态债务主要为共享 state `reportAny`，以及 composition-root/PRE-013 未完成项。

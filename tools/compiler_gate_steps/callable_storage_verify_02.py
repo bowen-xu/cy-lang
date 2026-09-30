@@ -245,8 +245,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"array read lowering recursive ABI probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "array read lowering recursive ABI probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.array_constructor_assignment_lowering_ok = False
     try:
@@ -343,7 +343,7 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"array constructor/assignment recursive ABI probe failed: "
-            f"{type(exc).__name__}: {exc}"
+            "array constructor/assignment recursive ABI probe failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.array_scope_cleanup_lowering_ok = False

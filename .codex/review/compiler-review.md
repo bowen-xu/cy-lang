@@ -1472,3 +1472,8 @@ strict `922/0`；其他 gate state contract 与 PRE-013 runtime gate 继续待�
 2026-10-01 PRE-002 external lifecycle workspace-01 message cleanup：将 workspace-01 的 26 处隐式异常消息拼接显式化，异常文本、
 gate 检查语义和 ABI 边界保持不变。Ruff/compileall 通过；BasedPyright 余下 170 条均为共享 `CompilerGateState` 的 reportAny，
 state Protocol 与 PRE-013 runtime gate 继续待办。
+
+2026-10-01 PRE-002 compiler gate fixture string normalization batch：对 `tools/compiler_gate_steps/` 34 个阶段批量显式化
+1,286 处隐式字符串拼接并清理 143 个无占位符 `f` 前缀；dedent fixture、异常文本、gate token、探针和 ABI 边界保持不变。
+目录 BasedPyright `0 errors / 6,889 warnings` 且 implicit-concat 为 0，Ruff/compileall 及 coding-standard strict `922/0`
+通过；AST dedent 字符串值比较无差异。剩余主要是共享 state `reportAny` 与 PRE-013 长门禁。

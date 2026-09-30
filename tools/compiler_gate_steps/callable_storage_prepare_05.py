@@ -141,8 +141,8 @@ def run(state: _CallableStoragePrepareState) -> object:
             "abs(hash("
             not in (
                 f"{state.codegen_calls_source}\n"
-                f"{state.codegen_container_utils_text}\n"
-                f"{state.codegen_container_cleanup_source}"
+                + f"{state.codegen_container_utils_text}\n"
+                + f"{state.codegen_container_cleanup_source}"
             )
         )
     )

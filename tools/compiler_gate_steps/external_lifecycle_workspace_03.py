@@ -42,8 +42,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle dependency module-global rollback executable failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle dependency module-global rollback executable failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_ir, state.normal_scope_ir = state.compile_externalized(
@@ -113,8 +113,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal dict-list IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal dict-list IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_dict_list_ir, state.unwind_dict_list_scope_ir = (
@@ -144,8 +144,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind dict-list IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind dict-list IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_dict_list_param_ir, state.normal_dict_list_consume_ir = (
@@ -175,8 +175,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal dict-list by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal dict-list by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_dict_list_param_ir, state.unwind_dict_list_consume_ir = (
@@ -215,8 +215,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind dict-list by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind dict-list by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_list_tuple_param_ir, state.normal_list_tuple_consume_ir = (
@@ -246,8 +246,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal list-tuple by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal list-tuple by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_list_tuple_param_ir, state.unwind_list_tuple_consume_ir = (
@@ -286,8 +286,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind list-tuple by-value parameter IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind list-tuple by-value parameter IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.normal_list_tuple_ir, state.normal_list_tuple_scope_ir = (
@@ -311,8 +311,8 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle normal list-tuple IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle normal list-tuple IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.unwind_list_tuple_ir, state.unwind_list_tuple_scope_ir = (
@@ -342,6 +342,6 @@ def run(state: CompilerGateState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            f"external lifecycle unwind list-tuple IR failed: "
-            f"{type(exc).__name__}: {exc}"
+            "external lifecycle unwind list-tuple IR failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
