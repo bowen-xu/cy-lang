@@ -35,7 +35,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_helper_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -71,7 +71,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_try_finally_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -108,7 +108,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_manual_del_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -146,7 +146,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_staticmethod_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -184,7 +184,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_nested_staticmethod_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -222,7 +222,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_nested_self_method_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -261,7 +261,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.hidden_self_field_method_boundary_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},

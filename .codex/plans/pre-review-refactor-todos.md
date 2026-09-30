@@ -2952,3 +2952,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 对 `tools/compiler_gate_steps/` 的 34 个 gate fixture/verify/workspace 阶段批量显式化 1,286 处隐式字符串拼接，并清理 143 个无占位符 `f` 前缀；仅改变 Python 源码拼接表达方式，不改变 dedent fixture、异常文本、gate token 或 ABI 探针语义。
 - 目录 BasedPyright `0 errors / 6,889 warnings`，`reportImplicitStringConcatenation=0`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过；新旧 AST 的所有 `textwrap.dedent` 字符串值比较无差异。
 - 剩余 6,771 条主要为共享 `CompilerGateState` 的 `reportAny`；state Protocol、其他 tools 类型边界、composition-root 和 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 compiler gate unused-result closure
+
+- 为 9 个 gate prepare/workspace 阶段的 46 个纯副作用调用补充 `_ =` 接收返回值，明确文件写入、编译探针和 fixture 准备调用的
+  意图；不改变调用顺序、异常传播或 gate 判定。
+- 目标目录 BasedPyright `0 errors / 6,843 warnings`，`reportUnusedCallResult=0`；Ruff、compileall、coding-standard strict
+  `922 modules / 0 findings` 通过。新增的 5 条长行已分行处理。
+- 其余告警主要为共享 `CompilerGateState` 的 `reportAny`；state Protocol、composition-root 和 PRE-013 长门禁仍未完成。

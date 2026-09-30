@@ -1477,3 +1477,7 @@ state Protocol 与 PRE-013 runtime gate 继续待办。
 1,286 处隐式字符串拼接并清理 143 个无占位符 `f` 前缀；dedent fixture、异常文本、gate token、探针和 ABI 边界保持不变。
 目录 BasedPyright `0 errors / 6,889 warnings` 且 implicit-concat 为 0，Ruff/compileall 及 coding-standard strict `922/0`
 通过；AST dedent 字符串值比较无差异。剩余主要是共享 state `reportAny` 与 PRE-013 长门禁。
+
+2026-10-01 PRE-002 compiler gate unused-result closure：为 9 个阶段的 46 个纯副作用调用补充 `_ =`，明确写文件、编译探针和
+fixture 准备调用的返回值被有意忽略；调用顺序、异常传播、gate 判定与 ABI 边界不变。目录 BasedPyright `0 errors / 6,843 warnings`、
+`reportUnusedCallResult=0`，Ruff/compileall 与 coding-standard strict `922/0` 通过。

@@ -33,7 +33,7 @@ def run(state: CompilerGateState) -> object:
     Returns:
         更新后的 gate 状态。"""
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.for_target_shadowed_receiver_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -70,7 +70,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.scoped_for_target_outer_receiver_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -102,7 +102,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.match_shadowed_receiver_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -142,7 +142,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.nested_helper_match_shadowed_receiver_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},

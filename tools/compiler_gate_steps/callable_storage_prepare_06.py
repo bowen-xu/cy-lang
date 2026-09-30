@@ -135,7 +135,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 check_type_object_static_return_narrowing 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
-        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
             str(path),
             search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
@@ -170,7 +170,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 check_vref_dynamic_return_narrowing 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
-        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
             str(path),
             search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
@@ -200,7 +200,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 check_variant_method_return_binding 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
-        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
             str(path),
             search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
@@ -234,7 +234,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 check_top_level_callable_return_immediate_call 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
-        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
             str(path),
             search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
@@ -279,7 +279,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 check_type_object_constructor_cref_array_callable_param 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
-        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
             str(path),
             search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],
@@ -317,7 +317,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 check_type_object_constructor_callable_param 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
-        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
         ir = compile_gate_file(
             str(path),
             search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)],

@@ -27,7 +27,7 @@ def run(state: CompilerGateState) -> object:
         更新后的 gate 状态。"""
     state.tmp_path = Path(state.tmp)
     state.raising_path = state.tmp_path / "raising_destructor.cy"
-    state.raising_path.write_text(
+    _ = state.raising_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def __del__(self):\n    "
             + '                    raise RuntimeError("bad destructor")\n\n              '
@@ -70,7 +70,7 @@ def run(state: CompilerGateState) -> object:
     state.direct_user_exception_raise_path = (
         state.tmp_path / "raising_user_exception_destructor.cy"
     )
-    state.direct_user_exception_raise_path.write_text(
+    _ = state.direct_user_exception_raise_path.write_text(
         textwrap.dedent(
             "\n                class MyError(Exception):\n                    code: int"
             + "64\n\n                    def __init__(self, code: int64):\n              "
@@ -118,7 +118,7 @@ def run(state: CompilerGateState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.throwing_call_path = state.tmp_path / "throwing_call_destructor.cy"
-    state.throwing_call_path.write_text(
+    _ = state.throwing_call_path.write_text(
         textwrap.dedent(
             '\n                def fail():\n                    raise RuntimeError("bad'
             + ' destructor helper")\n\n                class Box:\n                    de'
@@ -165,7 +165,7 @@ def run(state: CompilerGateState) -> object:
     state.user_exception_call_path = (
         state.tmp_path / "throwing_user_exception_destructor.cy"
     )
-    state.user_exception_call_path.write_text(
+    _ = state.user_exception_call_path.write_text(
         textwrap.dedent(
             "\n                class MyError(Exception):\n                    code: int"
             + "64\n\n                    def __init__(self, code: int64):\n              "
@@ -217,7 +217,7 @@ def run(state: CompilerGateState) -> object:
     state.staticmethod_call_path = (
         state.tmp_path / "throwing_staticmethod_destructor.cy"
     )
-    state.staticmethod_call_path.write_text(
+    _ = state.staticmethod_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    @staticmethod\n      "
             + '              def fail():\n                        raise RuntimeError("bad'
@@ -274,7 +274,7 @@ def run(state: CompilerGateState) -> object:
     state.nested_staticmethod_call_path = (
         state.tmp_path / "throwing_nested_staticmethod_destructor.cy"
     )
-    state.nested_staticmethod_call_path.write_text(
+    _ = state.nested_staticmethod_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    @staticmethod\n      "
             + '              def fail():\n                        raise RuntimeError("bad'
@@ -337,7 +337,7 @@ def run(state: CompilerGateState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.self_method_call_path = state.tmp_path / "throwing_self_method_destructor.cy"
-    state.self_method_call_path.write_text(
+    _ = state.self_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def fail(self):\n       "
             + '                 raise RuntimeError("bad destructor self method")\n\n     '

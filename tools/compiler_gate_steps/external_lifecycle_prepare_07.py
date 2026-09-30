@@ -140,9 +140,9 @@ def run(state: CompilerGateState) -> object:
     ) -> Path:
         """提供工具层的 write_case 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
-        (case_dir / "dep.cy").write_text(dependency, encoding="utf-8")
+        _ = (case_dir / "dep.cy").write_text(dependency, encoding="utf-8")
         path = case_dir / "case.cy"
-        path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding="utf-8")
         return path
 
     state.write_case = write_case

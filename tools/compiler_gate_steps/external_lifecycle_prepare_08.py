@@ -169,7 +169,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_source, encoding="utf-8")
+        _ = path.write_text(state.dependency_module_global_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -188,7 +188,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_rollback_source, encoding="utf-8")
+        _ = path.write_text(state.dependency_module_global_rollback_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -205,7 +205,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_container_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_container_fini_source, encoding="utf-8")
+        _ = path.write_text(state.dependency_module_global_container_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -228,7 +228,9 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_container_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_container_rollback_source, encoding="utf-8")
+        _ = path.write_text(
+            state.dependency_module_global_container_rollback_source, encoding="utf-8"
+        )
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -247,7 +249,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_dict_list_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_dict_list_fini_source, encoding="utf-8")
+        _ = path.write_text(state.dependency_module_global_dict_list_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -270,7 +272,9 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_dict_list_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_dict_list_rollback_source, encoding="utf-8")
+        _ = path.write_text(
+            state.dependency_module_global_dict_list_rollback_source, encoding="utf-8"
+        )
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -289,7 +293,9 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_variant_list_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_variant_list_fini_source, encoding="utf-8")
+        _ = path.write_text(
+            state.dependency_module_global_variant_list_fini_source, encoding="utf-8"
+        )
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -312,7 +318,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_variant_list_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(
+        _ = path.write_text(
             state.dependency_module_global_variant_list_rollback_source,
             encoding="utf-8",
         )
@@ -334,7 +340,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_array_list_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_array_list_fini_source, encoding="utf-8")
+        _ = path.write_text(state.dependency_module_global_array_list_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -357,7 +363,9 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_array_list_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_array_list_rollback_source, encoding="utf-8")
+        _ = path.write_text(
+            state.dependency_module_global_array_list_rollback_source, encoding="utf-8"
+        )
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -376,7 +384,7 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_tuple_set_lifecycle 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_tuple_set_fini_source, encoding="utf-8")
+        _ = path.write_text(state.dependency_module_global_tuple_set_fini_source, encoding="utf-8")
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],
@@ -399,7 +407,9 @@ def run(state: CompilerGateState) -> object:
         """提供工具层的 compile_dependency_module_global_tuple_set_rollback 操作。"""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
-        path.write_text(state.dependency_module_global_tuple_set_rollback_source, encoding="utf-8")
+        _ = path.write_text(
+            state.dependency_module_global_tuple_set_rollback_source, encoding="utf-8"
+        )
         ir = state.compile_file(
             str(path),
             search_paths=[str(case_dir), str(state.root)],

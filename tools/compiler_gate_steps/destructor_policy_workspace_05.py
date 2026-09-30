@@ -211,7 +211,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.self_alias_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
@@ -245,7 +245,7 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8",
     )
     try:
-        compile_gate_file(
+        _ = compile_gate_file(
             str(state.invalidated_self_ref_alias_path),
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
