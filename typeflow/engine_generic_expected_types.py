@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__ = ["GenericExpectedTypes"]
 
+from typing import Protocol
+
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -42,16 +44,116 @@ from typeflow.model import (
     VariantCons,
 )
 from typeflow.types import (
+    TypeAliasResolver,
+    TypeKey,
     TypeKind,
     parse_type,
 )
+
+
+class _GenericExpectedTypesHost(Protocol):
+    """generic expected-type binding 所需的最小宿主协作契约。"""
+
+    current_module: str | None = None
+    max_variant_members: int
+    type_resolver: TypeAliasResolver
+
+    def _function_param_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _annotation_contains_generic(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _bind_generic_annotation(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _effective_param_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _resolve_annotation(self, annotation: str | None) -> str | None: ...
+
+    def _check_type_visible(self, *args: object, **kwargs: object) -> None: ...
+
+    def _closed_type_literal_name(self, name: str) -> str: ...
+
+    def _type_of_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_isinstance_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_type_is_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _has_attr_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _field_access_with_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _index_access_with_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_binop(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_unaryop(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _refine_condition(
+        self, expr: Expr, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv]: ...
+
+    def _tuple_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _array_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _list_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _set_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _dict_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _check_int_index(self, *args: object, **kwargs: object) -> None: ...
+
+    def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
+
+    def _infer_variant_cons(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_unsafe_cast(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _binop_candidate_types(self, typ: TypeKey) -> tuple[TypeKey, ...]: ...
+
+    def _generic_expected_bindings_from_static_args(
+        self, *args: object, **kwargs: object
+    ) -> dict[str, TypeSet]: ...
+
+    def _bind_expected_generics_from_return_annotation(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
+
+    def _bind_expected_generic_from_static_expr(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
+
+    def _static_expected_binding_value_for_expr(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _static_expected_binding_value_for_boolop(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _static_expected_binding_value_has_operator_overload_risk(
+        self: _GenericExpectedTypesHost, value: AbstractValue
+    ) -> bool: ...
+
+    def _static_expected_binding_is_bool_value(
+        self, value: AbstractValue | None
+    ) -> bool: ...
 
 
 class GenericExpectedTypes:
     """从返回值和静态参数绑定 generic expected annotations。"""
 
     def _call_layout_expected_annotations(
-        self,
+        self: _GenericExpectedTypesHost,
         function: FunctionDef,
         params: tuple[FunctionParam, ...],
         positional_count: int,
@@ -98,7 +200,7 @@ class GenericExpectedTypes:
         return positional_expected, keyword_expected
 
     def _bind_expected_generics_from_return_annotation(
-        self,
+        self: _GenericExpectedTypesHost,
         function: FunctionDef,
         expected_return: str | None,
         bindings: dict[str, TypeSet],
@@ -112,7 +214,7 @@ class GenericExpectedTypes:
         type_params = set(function.type_params)
         previous_module = self.current_module
         if function.module is not None:
-            self.current_module = function.module
+            object.__setattr__(self, "current_module", function.module)
         try:
             if not self._annotation_contains_generic(function.return_annotation, type_params):
                 return
@@ -124,10 +226,10 @@ class GenericExpectedTypes:
         except (TypeFlowError, ValueError):
             return
         finally:
-            self.current_module = previous_module
+            object.__setattr__(self, "current_module", previous_module)
 
     def _generic_expected_bindings_from_static_args(
-        self,
+        self: _GenericExpectedTypesHost,
         function: FunctionDef,
         params: tuple[FunctionParam, ...],
         args: tuple[Expr, ...],
@@ -140,7 +242,7 @@ class GenericExpectedTypes:
         bindings: dict[str, TypeSet] = {}
         previous_module = self.current_module
         if function.module is not None:
-            self.current_module = function.module
+            object.__setattr__(self, "current_module", function.module)
         try:
             for param, arg_expr in zip(params, args, strict=False):
                 self._bind_expected_generic_from_static_expr(
@@ -154,11 +256,11 @@ class GenericExpectedTypes:
                         function, param, value_expr, env, type_params, bindings
                     )
         finally:
-            self.current_module = previous_module
+            object.__setattr__(self, "current_module", previous_module)
         return bindings
 
     def _bind_expected_generic_from_static_expr(
-        self,
+        self: _GenericExpectedTypesHost,
         function: FunctionDef,
         param: FunctionParam,
         expr: Expr,
@@ -183,7 +285,7 @@ class GenericExpectedTypes:
             return
 
     def _static_expected_binding_value_for_expr(
-        self, expr: Expr, env: TypeEnv
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         if isinstance(expr, BoolLiteral):
             return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
@@ -193,6 +295,8 @@ class GenericExpectedTypes:
             )
         if isinstance(expr, TypeLiteral):
             resolved = self._resolve_annotation(expr.type_name)
+            if resolved is None:
+                return None
             self._check_type_visible(parse_type(resolved))
             resolved = self._closed_type_literal_name(resolved)
             return AbstractValue.of_type(
@@ -283,7 +387,7 @@ class GenericExpectedTypes:
                 return None
         if isinstance(expr, ConditionalExpr):
             condition = self._static_expected_binding_value_for_expr(expr.condition, env)
-            if not self._static_expected_binding_is_bool_value(condition):
+            if condition is None or not self._static_expected_binding_is_bool_value(condition):
                 return None
             if condition.const_value is True:
                 true_env, _ = self._refine_condition(expr.condition, env)
@@ -388,7 +492,7 @@ class GenericExpectedTypes:
         return None
 
     def _static_expected_binding_value_has_operator_overload_risk(
-        self, value: AbstractValue
+        self: _GenericExpectedTypesHost, value: AbstractValue
     ) -> bool:
         return any(
             candidate.kind == TypeKind.CLASS
@@ -396,13 +500,15 @@ class GenericExpectedTypes:
             for candidate in self._binop_candidate_types(member)
         )
 
-    def _static_expected_binding_is_bool_value(self, value: AbstractValue | None) -> bool:
+    def _static_expected_binding_is_bool_value(
+        self: _GenericExpectedTypesHost, value: AbstractValue | None
+    ) -> bool:
         if value is None or value.type_set != TypeSet.of(parse_type("bool")):
             return False
         return value.const_value is UNKNOWN_CONST or isinstance(value.const_value, bool)
 
     def _static_expected_binding_value_for_boolop(
-        self, expr: BinOp, env: TypeEnv
+        self: _GenericExpectedTypesHost, expr: BinOp, env: TypeEnv
     ) -> AbstractValue | None:
         left = self._static_expected_binding_value_for_expr(expr.left, env)
         if not self._static_expected_binding_is_bool_value(left):
