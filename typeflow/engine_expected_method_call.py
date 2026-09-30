@@ -4,17 +4,23 @@ from __future__ import annotations
 
 __all__ = ["ExpectedMethodCallAnalysis"]
 
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef
 from typeflow.model import (
     Expr,
     MethodCall,
 )
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
     parse_type,
@@ -22,11 +28,80 @@ from typeflow.types import (
 )
 
 
+class _ExpectedMethodCallHost(Protocol):
+    """方法调用 expected-type 分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    current_module: str | None = None
+    type_resolver: TypeAliasResolver
+    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _method_call_surface_receiver: Callable[..., AbstractValue]
+    _method_expected_annotations: Callable[
+        ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
+    ]
+    _has_any_call_expected_annotation: Callable[..., bool]
+    _infer_call_parts_for_statement: Callable[
+        ...,
+        tuple[
+            list[AbstractValue],
+            tuple[Expr, ...],
+            tuple[tuple[str, AbstractValue], ...],
+            tuple[tuple[str, Expr], ...],
+            TypeEnv,
+        ],
+    ]
+    _infer_method_call_named: Callable[..., AbstractValue]
+    _has_cref_receiver: Callable[..., bool]
+    _infer_method_call_with_values: Callable[..., AbstractValue]
+    _apply_method_call_effects_named: Callable[..., TypeEnv]
+    _constructor_receiver_candidate_class_name: Callable[..., str | None]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _class_type_name_has_explicit_args: Callable[..., bool]
+    _lookup_method_layers: Callable[
+        [ClassDef, str], tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
+    _method_expects_receiver: Callable[..., bool]
+    _annotation_contains_generic: Callable[..., bool]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _resolve_import_alias_type: Callable[..., TypeKey]
+    _bind_generic_annotation: Callable[..., bool]
+    _check_class_type_arg_bounds: Callable[..., None]
+    _closed_class_value_name: Callable[..., str]
+    _canonical_class_value_name: Callable[..., str]
+    _projected_positional_arg_exprs: Callable[..., tuple[Expr, ...] | None]
+    _projected_call_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
+    _pop_receiver_expected_annotation: Callable[..., str | None]
+    _dict_value_method_receiver_expected_annotation: Callable[..., str | None]
+    _str_method_receiver_expected_annotation: Callable[..., str | None]
+    _class_defs: Callable[..., tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _method_return_annotation_accepts_expected: Callable[..., bool]
+    _expected_dict_entry_annotations: Callable[..., tuple[str, str] | None]
+    _expected_tuple_element_annotations: Callable[..., tuple[str, ...] | None]
+    _expected_container_element_annotation: Callable[..., str | None]
+    _expected_accepts_bool: Callable[..., bool]
+    _static_expected_binding_value_for_expr: Callable[..., AbstractValue | None]
+    _iter_element_storage_type: Callable[..., str]
+    _expected_accepts_type: Callable[..., bool]
+
+    _method_call_receiver_expected_annotation: Callable[..., str | None]
+    _builtin_method_receiver_expected_annotation: Callable[..., str | None]
+    _class_method_return_may_match_expected: Callable[..., bool]
+    _dict_fromkeys_receiver_expected_annotation: Callable[..., str | None]
+    _dict_view_receiver_expected_annotation: Callable[..., str | None]
+    _dict_popitem_receiver_expected_annotation: Callable[..., str | None]
+    _container_copy_receiver_expected_annotation: Callable[..., str | None]
+    _set_relation_receiver_expected_annotation: Callable[..., str | None]
+    _set_inplace_receiver_expected_annotation: Callable[..., str | None]
+    _set_result_receiver_expected_annotation: Callable[..., str | None]
+
+
 class ExpectedMethodCallAnalysis:
     """推导方法 receiver 与参数的期望类型。"""
 
     def _infer_method_call_for_statement_with_expected(
-        self,
+        self: _ExpectedMethodCallHost,
         expr: MethodCall,
         env: TypeEnv,
         expected_return: str,
@@ -93,7 +168,7 @@ class ExpectedMethodCallAnalysis:
         )
 
     def _method_call_receiver_expected_annotation(
-        self, expr: MethodCall, env: TypeEnv, expected: str
+        self: _ExpectedMethodCallHost, expr: MethodCall, env: TypeEnv, expected: str
     ) -> str | None:
         builtin_expected = self._builtin_method_receiver_expected_annotation(expr, env, expected)
         if builtin_expected is not None:
@@ -120,9 +195,9 @@ class ExpectedMethodCallAnalysis:
         type_params = set(class_def.type_params)
         previous_module = self.current_module
         if method.module is not None:
-            self.current_module = method.module
+            object.__setattr__(self, "current_module", method.module)
         elif class_def.module is not None:
-            self.current_module = class_def.module
+            object.__setattr__(self, "current_module", class_def.module)
         try:
             if not self._annotation_contains_generic(method.return_annotation, type_params):
                 return None
@@ -136,7 +211,7 @@ class ExpectedMethodCallAnalysis:
         except (TypeFlowError, ValueError):
             return None
         finally:
-            self.current_module = previous_module
+            object.__setattr__(self, "current_module", previous_module)
         storage_bindings = {
             name: bindings[name].to_storage_type()
             for name in class_def.type_params
@@ -157,7 +232,7 @@ class ExpectedMethodCallAnalysis:
         )
 
     def _builtin_method_receiver_expected_annotation(
-        self, expr: MethodCall, env: TypeEnv, expected: str
+        self: _ExpectedMethodCallHost, expr: MethodCall, env: TypeEnv, expected: str
     ) -> str | None:
         projected_args = self._projected_positional_arg_exprs(expr.args)
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
@@ -211,7 +286,9 @@ class ExpectedMethodCallAnalysis:
             return self._set_result_receiver_expected_annotation(expected)
         return None
 
-    def _class_method_return_may_match_expected(self, method_name: str, expected: str) -> bool:
+    def _class_method_return_may_match_expected(
+        self: _ExpectedMethodCallHost, method_name: str, expected: str
+    ) -> bool:
         for class_def in self._class_defs():
             type_params = set(class_def.type_params)
             for method in self._lookup_methods(class_def, method_name):
@@ -223,18 +300,18 @@ class ExpectedMethodCallAnalysis:
                     return True
                 previous_module = self.current_module
                 if method.module is not None:
-                    self.current_module = method.module
+                    object.__setattr__(self, "current_module", method.module)
                 elif class_def.module is not None:
-                    self.current_module = class_def.module
+                    object.__setattr__(self, "current_module", class_def.module)
                 try:
                     if self._method_return_annotation_accepts_expected(method, expected):
                         return True
                 finally:
-                    self.current_module = previous_module
+                    object.__setattr__(self, "current_module", previous_module)
         return False
 
     def _dict_view_receiver_expected_annotation(
-        self, method_name: str, expected: str
+        self: _ExpectedMethodCallHost, method_name: str, expected: str
     ) -> str | None:
         try:
             expected_type = parse_type(expected)
@@ -269,26 +346,32 @@ class ExpectedMethodCallAnalysis:
         value_expected = TypeSet.from_iterable(value_types).to_storage_type()
         return f"dict[{key_expected}, {value_expected}]"
 
-    def _dict_fromkeys_receiver_expected_annotation(self, expected: str) -> str | None:
+    def _dict_fromkeys_receiver_expected_annotation(
+        self: _ExpectedMethodCallHost, expected: str
+    ) -> str | None:
         if self._expected_dict_entry_annotations(expected) is None:
             return None
         return "type[dict]"
 
-    def _dict_popitem_receiver_expected_annotation(self, expected: str) -> str | None:
+    def _dict_popitem_receiver_expected_annotation(
+        self: _ExpectedMethodCallHost, expected: str
+    ) -> str | None:
         element_expected = self._expected_tuple_element_annotations(expected, 2)
         if element_expected is None:
             return None
         key_expected, value_expected = element_expected
         return f"dict[{key_expected}, {value_expected}]"
 
-    def _set_result_receiver_expected_annotation(self, expected: str) -> str | None:
+    def _set_result_receiver_expected_annotation(
+        self: _ExpectedMethodCallHost, expected: str
+    ) -> str | None:
         element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
         if element_expected is None:
             return None
         return f"set[{element_expected}]"
 
     def _set_relation_receiver_expected_annotation(
-        self,
+        self: _ExpectedMethodCallHost,
         expected: str,
         projected_args: tuple[Expr, ...],
         projected_kwargs: tuple[tuple[str, Expr], ...],
@@ -317,7 +400,7 @@ class ExpectedMethodCallAnalysis:
         return f"set[{element_storage}]"
 
     def _set_inplace_receiver_expected_annotation(
-        self,
+        self: _ExpectedMethodCallHost,
         expected: str,
         projected_args: tuple[Expr, ...],
         projected_kwargs: tuple[tuple[str, Expr], ...],
@@ -356,7 +439,9 @@ class ExpectedMethodCallAnalysis:
             return None
         return f"set[{element_types.to_storage_type()}]"
 
-    def _container_copy_receiver_expected_annotation(self, expected: str) -> str | None:
+    def _container_copy_receiver_expected_annotation(
+        self: _ExpectedMethodCallHost, expected: str
+    ) -> str | None:
         try:
             expected_type = parse_type(expected)
         except ValueError:
