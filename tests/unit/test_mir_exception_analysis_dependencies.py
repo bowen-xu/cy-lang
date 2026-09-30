@@ -43,6 +43,7 @@ _CATCH_SERVICES: Final[tuple[str, ...]] = (
 )
 _RECORD_IDENTITY_CALLS: Final[str] = "cyc.mir.exception_record_identity_calls"
 _RECORD_IDENTITY_FLOW: Final[str] = "cyc.mir.exception_record_identity_flow"
+_RECORD_USE_KIND: Final[str] = "cyc.mir.exception_record_use_kind"
 _CATCH_COORDINATOR: Final[str] = "cyc.mir.exception_catch_binding_analysis"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
@@ -97,15 +98,19 @@ _FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
         "exception_record_container_param_is_safe",
         "exception_record_container_view_call_target_is_safe",
         "exception_record_container_view_param_is_safe",
+        "expr_is_safe_exception_record_container_view",
+        "expr_is_safe_exception_record_container_view_call",
+        "expr_references_exception_record_container_only_as_safe_view",
+        "stmt_is_safe_exception_record_container_view_literal",
+    }
+)
+_USE_KIND_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
+    {
         "exception_record_param_use_kind",
         "expr_except_binding_use_kind",
         "expr_exception_record_param_use_kind",
         "expr_exception_record_view_call_target_use_kind",
         "expr_exception_record_view_call_use_kind",
-        "expr_is_safe_exception_record_container_view",
-        "expr_is_safe_exception_record_container_view_call",
-        "expr_references_exception_record_container_only_as_safe_view",
-        "stmt_is_safe_exception_record_container_view_literal",
     }
 )
 _IDENTITY_CALL_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
@@ -290,6 +295,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         flow_tree = _tree(_CATCH_SERVICES[1])
         identity_tree = _tree(_RECORD_IDENTITY_CALLS)
         identity_flow_tree = _tree(_RECORD_IDENTITY_FLOW)
+        use_kind_tree = _tree(_RECORD_USE_KIND)
         guard_tree = _tree(_CATCH_SERVICES[3])
         self.assertTrue(
             _FLOW_CLOSURE_METHODS.issubset(
@@ -304,6 +310,11 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertTrue(
             _IDENTITY_FLOW_CLOSURE_METHODS.issubset(
                 _class_method_names(identity_flow_tree, "ExceptionRecordIdentityFlowMixin")
+            )
+        )
+        self.assertTrue(
+            _USE_KIND_CLOSURE_METHODS.issubset(
+                _class_method_names(use_kind_tree, "ExceptionRecordUseKindMixin")
             )
         )
         self.assertTrue(

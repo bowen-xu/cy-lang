@@ -1315,6 +1315,13 @@ zero-cost EH 边界保持不变；相关 dependency/EH `164 passed / 38 subtests
 Ruff/compileall，coding-standard strict `920/0`，feature ownership/dependency audit（556 modules、2,091 edges、0 SCC）
 通过。record use-kind 核心、EH/cleanup 大模块、完整 composition-root 与最终 compiler/ABI/LLJIT/native 门禁仍待完成。
 
+2026-10-01 PRE-009 MIR exception-record use-kind closure：exception record 参数、表达式和调用目标的递归 use-kind
+判定已迁入 `exception_record_use_kind.py`；identity-call、identity-flow、use-kind、container-flow 四个职责闭包由
+显式 mixin/collaborator 组合，`ExceptionRecordFlowAnalyzer` facade 降至 179 行，仅负责装配和兼容委派。visiting guard、
+dynamic payload fail-closed、payload ownership、cleanup、zero-cost EH 与 MIR/LLVM ABI 保持不变；相关 dependency/EH
+`164 passed / 38 subtests`，模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `921/0`，feature ownership/
+dependency audit（557 modules、2,097 edges、0 SCC）通过。EH/cleanup、三大 composition-root 完整迁移和 PRE-013 最终长门禁仍待完成。
+
 2026-10-01 PRE-009 MIR exception-record container-flow closure：container-view safe-use、literal/container alias 与
 参数递归安全判定已迁入 `cyc/mir/exception_record_container_flow.py`；`ExceptionRecordFlowAnalyzer` 通过显式
 collaborator 保留主 record-use 闭包与兼容入口，未改变 exception-record identity、payload ownership、cleanup 或

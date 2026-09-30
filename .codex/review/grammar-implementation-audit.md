@@ -1552,6 +1552,12 @@ redefine 与 view-only 判定已迁入 `cyc/mir/exception_record_identity_flow.p
 audit（556 modules、2,091 edges、0 SCC）通过。剩余 identity/use-kind 核心、EH/cleanup 大模块、composition-root 完整
 迁移和 PRE-013 最终 compiler/ABI/LLJIT/native 验证继续待办。
 
+2026-10-01 MIR exception-record use-kind closure：exception record 参数、表达式与调用目标递归 use-kind 判定已迁入
+`cyc/mir/exception_record_use_kind.py`；identity-call、identity-flow、use-kind、container-flow 通过显式职责模块组合，
+原 facade 降至 179 行。未修改 ANTLR/grammar、生成 registry、MIR/LLVM ABI、payload ownership、zero-cost EH 或 `lljit/`；
+相关 dependency/EH `164 passed / 38 subtests`，coding-standard `921/0`，feature ownership/dependency audit（557 modules、
+2,097 edges、0 SCC）通过。EH/cleanup 大模块、composition-root 完整迁移和 PRE-013 最终 compiler/ABI/LLJIT/native 验证继续待办。
+
 2026-10-01 MIR exception-record container-flow closure：container-view safe-use、literal/container alias 与参数递归
 安全判定已独立到 `exception_record_container_flow.py`，原 analyzer 仅以显式 collaborator 保留 record-use 核心与
 兼容委派入口；payload-borrow mixin 改用静态字段契约，移除 `pyright:` 行级抑制。未修改 ANTLR/grammar、MIR/LLVM ABI、

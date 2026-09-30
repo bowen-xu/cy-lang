@@ -357,7 +357,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 
 优先复核的算法/协调模块：
 
-- [ ] `cyc/mir/exception_record_flow_analyzer.py`（1,055 → 434；identity-call、container-flow 与 identity-flow 已拆出，record use-kind 核心仍待收敛）
+- [x] `cyc/mir/exception_record_flow_analyzer.py`（1,055 → 179；identity-call、identity-flow、use-kind 与 container-flow 已按职责闭包拆出，facade 仅负责协作对象装配和兼容委派）
 - [x] `cyc/codegen/ir_backend_provider.py`（833 → 271；type/module、narrow provider 与 builder family 已拆出，facade 仅保留聚合 contract/manifest）
 - [ ] `cyc/mir/cleanup_contract.py`（766）
 - [x] `cyc/mir/match_control_flow.py`（619 → 298；case binding/storage 已迁出）
@@ -382,7 +382,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 
 | 处置 | 模块 | 证据/理由 |
 |---|---|---|
-| 拆分增量 | `cyc/mir/exception_record_flow_analyzer.py`（1,055 → 434） | identity-call、container-view 安全与 identity-preserving statement flow 已迁入独立模块；剩余 record use-kind 核心仍按闭包拆分。 |
+| 拆分完成 | `cyc/mir/exception_record_flow_analyzer.py`（1,055 → 179） | identity-call、identity-preserving flow、use-kind 与 container-view 安全分别由职责模块拥有；原文件仅保留显式 collaborator 装配和兼容委派入口。 |
 | 拆分完成 | `cyc/codegen/ir_backend_provider.py`（833 → 271） | type/module、cache/constant/EH 与 builder control-flow/memory/arithmetic contract 已迁入职责模块；原 facade 仅保留兼容聚合、`IRBackendProvider` 与 migration manifest。 |
 | 拆分增量 | `cyc/mir/match_control_flow.py`（619 → 298） | case binding、narrowed subject、tuple/class/variant storage materialization 已迁入 `match_binding_lowering.py`；facade 仅保留 dispatch/condition 与 scope orchestration。 |
 | 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
@@ -2809,3 +2809,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   dependency audit（556 modules、2,091 edges、0 SCC）通过。
 - 剩余：record use-kind 核心、EH/cleanup 大模块、三大 composition-root 完整 session/collaborator、PRE-010/PRE-011 和
   PRE-013 最终 compiler/ABI/LLJIT/native 长门禁；这些继续保留为后续收口项。
+
+### 2026-10-01 PRE-009 MIR exception-record use-kind closure
+
+- 将 `cyc/mir/exception_record_flow_analyzer.py` 中 exception record 参数、表达式和调用目标的递归 use-kind 判定迁入
+  `cyc/mir/exception_record_use_kind.py`；identity-call、identity-flow、container-flow 与 use-kind 四个闭包通过显式
+  mixin/collaborator 组合，facade 不再承载算法实现。
+- 原 analyzer 当前降至 179 行；保持 visiting guard、fail-closed dynamic payload 判定、payload ownership、cleanup、
+  zero-cost EH 和 MIR/LLVM ABI 行为不变，未修改 HIR grammar、生成文件或 `lljit/` 子模块。
+- 验证：MIR exception dependency/EH 精准回归 `164 passed / 38 subtests`；新模块与 facade compileall、Ruff、BasedPyright
+  `0 errors / 0 warnings`；Python coding-standard strict `921 modules / 0 findings`；feature ownership 与 compiler dependency
+  audit（557 modules、2,097 edges、0 SCC）通过。
+- 剩余：EH/cleanup 大模块、三大 composition-root 完整 session/collaborator、PRE-010/PRE-011 其他候选和 PRE-013 最终
+  compiler/ABI/LLJIT/native 长门禁。
