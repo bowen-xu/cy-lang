@@ -19,6 +19,7 @@
   "feature_patterns": {
     "module": [
       "cyc/hir/modules.py",
+      "cyc/hir/module_load_*.py",
       "cyc/hir/builder.py",
       "cyc/hir/builder_*.py"
     ],

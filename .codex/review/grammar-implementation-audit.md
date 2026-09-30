@@ -1441,3 +1441,9 @@ branch/loop/cleanup 编排职责。MirLowerer root BasedPyright `0/0`，range `2
 `cyc/hir/builder_statements.py` 提取至 `cyc/hir/builder_match_statements.py`，通过窄 visitor contract 读取
 ANTLR context；模式节点、绑定顺序与 guard 语义保持不变。新模块 `0 errors / 0 warnings`，scope match `130 passed`，
 coding-standard `891/0`，原 builder 降至 421 行；其他 HIR builder 职责与最终门禁继续列为未完成。
+
+2026-10-01 HIR module loading setup/post-analysis closure：HIR 模块加载已按真实职责拆出 builtin/入口/来源/签名设置、
+TypeFlow bootstrap/报告闭包/全局初始化后分析和独立错误类型；`load_semantic_hir`、`inject_builtins`、递归 import、cache
+key 与语义阶段顺序保持不变。`modules.py` 由 647 行降至 455 行；四个模块 BasedPyright `0/0`、Ruff/compileall、
+coding-standard `894/0`、module/import `7 passed`、TypeFlow bridge `39 passed`，feature ownership passed。typed load
+session、cache/import graph 生命周期仍是后续拆分项，不能把本批次记录解释为全部 HIR module loader 已完成。

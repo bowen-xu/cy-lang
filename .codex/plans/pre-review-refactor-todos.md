@@ -359,7 +359,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `cyc/mir/cleanup_contract.py`（766）
 - [ ] `cyc/mir/match_control_flow.py`（741）
 - [x] `cyc/codegen/callable_storage_meta.py`（693）
-- [ ] `cyc/hir/modules.py`（642）
+- [ ] `cyc/hir/modules.py`（647 → 455，设置/后分析已拆出；typed load session 仍待完成）
 - [ ] `cyc/mir/dict_views.py`（619）
 - [ ] `cyc/hir/builder_expressions.py`（619）
 - [ ] `cyc/mir/lifetimes.py`（612）
@@ -383,7 +383,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/codegen/ir_backend_provider.py`（833） | provider 生命周期、缓存键、module/build surface 混合；应按 provider contract、cache、link surface 拆分。 |
 | 拆分 | `cyc/mir/match_control_flow.py`（739） | match 编排、case binding、narrowing 与 variant ABI 混合；保留递归 pattern helper，拆出 orchestration。 |
 | 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
-| 拆分 | `cyc/hir/modules.py`（642） | module loading、identity、cache 和 import graph 生命周期混合；应拆出 typed load session。 |
+| 拆分增量 | `cyc/hir/modules.py`（647 → 455） | 已拆出 builtin/入口/签名初始化与 TypeFlow/全局初始化后分析；typed load session、cache 和 import graph 生命周期仍待独立收口。 |
 | 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
 | 拆分 | `cyc/hir/builder_expressions.py`（619） | CST expression construction 与错误定位/节点归一化混合；按 grammar expression family 拆分。 |
 | 拆分增量 | `cyc/hir/builder_statements.py`（612 → 421） | match/case grammar construction 已迁入 `builder_match_statements.py` 并由显式 visitor contract 驱动；statement declaration/control/exception 编排仍保留在原 builder。 |
@@ -2511,3 +2511,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：新模块 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、coding-standard strict `891 modules / 0 findings`；
   scope match 精准回归 `130 passed / 109 deselected`，feature ownership audit `passed`。
 - 这是 HIR builder 的职责拆分增量；声明/control/exception statement 构造、其他大模块和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-01 PRE-009 HIR module loading setup/post-analysis closure
+
+- 将 `cyc/hir/modules.py` 的 builtin 注入、入口声明、来源标记、签名预声明和 TypeFlow/全局初始化后分析分别迁入
+  `module_load_setup.py`、`module_load_post_analysis.py` 与 `module_load_errors.py`；保留 `inject_builtins`、
+  `ModuleLoadError`、`load_semantic_hir` 和递归 import 的公共兼容入口。模块加载、缓存 key、import 选择、语义分析顺序和
+  全局初始化错误语义均保持不变。
+- 验证：四个 HIR 模块 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、coding-standard strict
+  `894 modules / 0 findings`；module-name/import-cycle 精准回归 `7 passed`，TypeFlow bridge `39 passed`，feature
+  ownership audit `passed`。
+- `modules.py` 降至 455 行，但 typed load session、cache/import graph 生命周期和其他大模块仍未宣称完成；PRE-010
+  长函数、PRE-011 动态访问边界及 PRE-013 全量编译器/ABI/LLJIT/native 门禁继续保留。

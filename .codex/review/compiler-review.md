@@ -1215,3 +1215,10 @@ static-while `3 passed`、MIR EH `143 passed`，coding-standard `890/0`。该模
 `builder_match_statements.py`，由 `MatchStatementBuilderHost` 提供显式 visitor/block/literal/type contract；ANTLR
 optional accessor 只在新模块内收口，HIR 节点、模式绑定和 guard 行为保持不变。新模块 BasedPyright `0/0`，scope
 match `130 passed / 109 deselected`，coding-standard `891/0`；原 builder 降至 421 行，其他 builder/最终门禁仍待处理。
+
+2026-10-01 HIR module loading setup/post-analysis closure：`modules.py` 的 builtin/入口/来源/签名初始化迁入
+`module_load_setup.py`，TypeFlow bootstrap、报告模块闭包和全局初始化循环检查迁入 `module_load_post_analysis.py`，错误类型
+独立于编排根；`inject_builtins`、`ModuleLoadError` 与递归 import 公共入口保持兼容。模块加载顺序、cache key、import 选择、
+语义分析和初始化循环诊断不变。`modules.py` 647→455 行；目标 BasedPyright `0/0`、Ruff/compileall、coding-standard
+`894/0`、module/import 精准 `7 passed`、TypeFlow bridge `39 passed`、feature ownership audit passed。typed load session
+及 cache/import graph 完整拆分、其他大模块和 PRE-013 最终门禁仍列为未完成。
