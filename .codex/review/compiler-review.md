@@ -849,3 +849,10 @@ fact 的字符串边界；保持 index dispatch、容器常量、引用读取、
 BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
+2026-09-30 完成 PRE-002 type-object builtins host contract：type-object constructor、str overload、class dispatch、
+len metadata 与 iterator static facts 模块改用显式宿主协作协议；保持 primitive/class construction、interface dispatch、
+静态容器长度、iterator child facts 与 summary ownership 语义。目标 BasedPyright `0 errors / 64 warnings`、
+Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 与 coding-standard strict `876 modules / 0 findings`
+通过；TypeFlow 全目录静态快照降至 `1716 errors / 10134 warnings`。adapter、tools 其余静态债务、composition-root、
+长函数和 PRE-013 最终门禁仍待完成。
