@@ -1506,3 +1506,9 @@ MIR EH + exception integration `425 passed / 35 subtests`。剩余非本批次�
 Ruff/compileall，coding-standard strict `905/0`，feature ownership passed；payload integration `6 passed / 13 subtests`、
 codegen EH `23 passed / 38 subtests`、MIR EH + exception integration `425 passed / 35 subtests`。剩余 alias/container flow、
 其他异常语法单元、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 MIR try body/catch analysis closure：try body/catch 的 zero-cost EH shape 扫描已独立到
+`exception_try_body_catch_analysis.py`，主 facade 继续负责 special-form 选择和 context orchestration。未修改 ANTLR
+生成物、HIR grammar、MIR/LLVM ABI、payload ownership 或 cleanup/unwind 边界。两个模块 BasedPyright `0/0`、Ruff/compileall，
+coding-standard strict `906/0`，feature ownership passed，MIR EH + exception integration `425 passed / 35 subtests`。
+剩余 payload alias/container flow、其他异常语法单元、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。

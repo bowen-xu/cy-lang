@@ -1286,3 +1286,10 @@ record/container flow、payload solver、大模块、composition-root 完整解�
 Ruff/compileall，coding-standard strict `905/0`，feature ownership passed；payload integration `6 passed / 13 subtests`、
 codegen EH `23 passed / 38 subtests`、MIR EH + exception integration `425 passed / 35 subtests`。剩余 alias/container flow、
 EH 大模块、composition-root 完整解耦与最终 ABI/LLJIT/native 门禁仍待处理。
+
+2026-10-01 PRE-009/PRE-010 MIR try body/catch analysis closure：try body nested scan、cleanup/thrown-name 汇总和
+catch clause fast-path 判定已拆至 `cyc/mir/exception_try_body_catch_analysis.py`，shape facade 保留 special-form 与
+context orchestration。zero-cost EH handler matching、payload narrowing、callable ownership、cleanup effect 和 unwind
+行为保持不变。新模块与 facade BasedPyright `0/0`、Ruff/compileall，coding-standard strict `906/0`，feature ownership
+passed；MIR EH + exception integration `425 passed / 35 subtests`。剩余 payload alias/container flow、EH 大模块、
+composition-root 完整解耦与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

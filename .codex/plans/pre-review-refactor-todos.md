@@ -2630,3 +2630,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   codegen EH `23 passed / 38 subtests`，MIR EH + exception integration `425 passed / 35 subtests`。
 - 原 solver 由 733 行降至 543 行；剩余 payload alias/container flow、其他 EH 大模块、三大 composition-root 完整
   session/collaborator 解耦、PRE-010 长函数和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009/PRE-010 MIR try body/catch analysis closure
+
+- 将 `cyc/mir/exception_try_shape_analysis.py` 中 try body 的 nested-statement/cleanup 扫描、thrown-name 汇总和
+  catch clause fast-path 判定迁入 `cyc/mir/exception_try_body_catch_analysis.py`；shape facade 保留 special-form
+  选择、context 初始化与总 orchestration。保持 zero-cost EH handler 匹配、payload narrowing、callable ownership、
+  cleanup effect 和 unwind 行为不变。
+- 验证：两个模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `906 modules / 0 findings`；feature ownership audit passed；MIR EH + exception integration `425 passed / 35 subtests`。
+- 原 shape facade 由 363 行降至 161 行；其余 payload alias/container flow、EH 大模块、PRE-010 长函数、三大
+  composition-root 完整 session/collaborator 解耦和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
