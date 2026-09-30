@@ -224,11 +224,23 @@ class MirLowerer(
 
         return self._module_session.class_fields
 
+    @_class_fields.setter
+    def _class_fields(self, value: dict[str, dict[str, int]]) -> None:
+        """兼容旧测试与 fragment 的显式 class-field 注入。"""
+
+        self._module_session.class_fields = value
+
     @property
     def _class_methods(self) -> dict[str, set[str]]:
         """返回 class method 名称的模块索引。"""
 
         return self._module_session.class_methods
+
+    @_class_methods.setter
+    def _class_methods(self, value: dict[str, set[str]]) -> None:
+        """兼容旧测试与 fragment 的显式 class-method 注入。"""
+
+        self._module_session.class_methods = value
 
     def capture_function_execution_state(self) -> FunctionExecutionState:
         """返回完整函数执行状态快照。"""

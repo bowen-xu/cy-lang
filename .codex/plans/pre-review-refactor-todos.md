@@ -3214,3 +3214,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 return call zero-cost、nested try、loop target clean proof、显式 exception ABI 与 zero-cost EH 语义不变；主函数由 241 行降至 179 行。
 - 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
 - 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
+
+### 2026-10-01 PRE-002 MIR builtin-call host contract closure
+
+- 为 `cyc/mir/call_builtins.py` 补齐显式 `FunctionLoweringHost` 能力边界，覆盖 built-in lowering、sequence protocol、list/tuple/array/hash/dict-view
+  iterator storage、iterator ownership flag、lvalue materialization 与 callable-storage metadata；同时为 `MirLowerer` 的 class field/method
+  session view 恢复显式 setter，保持既有测试 fixture 的注入兼容性。
+- 不改变 built-in dispatch、iterator ownership、zero-cost EH 或 callable-storage ABI 行为；目标文件 BasedPyright `0 errors / 0 warnings`、Ruff、
+  compileall 通过，sequence iterator + callable-storage 精准回归 `264 passed / 3 subtests`。
+- 该批次只关闭一个 MIR host-contract 与兼容性缺口；其余 TypeFlow/tools 类型库存、三大 composition-root 完整 owner migration 和 PRE-013
+  全量 compiler/ABI/LLJIT/native 门禁仍未完成。

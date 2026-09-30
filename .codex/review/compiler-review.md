@@ -1665,3 +1665,8 @@ TypeFlow bootstrap 与 profiler 依赖，保持 `load_semantic_hir()` 公共签�
 2026-10-01 syntax-unit plan baseline refresh：将模块依赖快照更新为 `561 modules / 2111 edges / 0 SCC`，coding-standard 更新为
 `925 modules / 0 findings`，并登记 TypeInferrer session、MIR catch-body、MirLowerer declaration session 与 HIR module-load context
 四个后续结构批次；完整 composition-root migration 与 PRE-013 仍保持未完成。
+
+2026-10-01 PRE-002 MIR builtin-call host contract closure：为 `call_builtins.py` 补齐 built-in、sequence protocol、各 iterator storage、ownership
+flag、lvalue materialization 与 callable-storage metadata 的 `FunctionLoweringHost` 静态能力声明；为 `MirLowerer` class field/method session view
+恢复兼容 setter。BasedPyright/Ruff/compileall 目标门禁通过，sequence iterator + callable-storage 精准回归 `264 passed / 3 subtests`；行为、zero-cost
+EH 与 callable-storage ABI 保持不变。该批次不代表三大 composition-root 完整 owner migration 或 PRE-013 全量门禁完成。

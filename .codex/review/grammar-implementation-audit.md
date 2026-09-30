@@ -1859,3 +1859,8 @@ composition-root 完整迁移与 PRE-013 全量验证仍未完成。
 2026-10-01 syntax-unit plan baseline refresh：模块依赖与规范快照已同步为 `561/2111/0 SCC`、`925/0 findings`；计划执行记录新增
 TypeInferrer module session、MIR zero-cost catch body、MirLowerer declaration session 和 HIR module-load context 批次。生成代码与
 `lljit/` 仍未修改，完整 composition-root 与 PRE-013 继续列为未完成。
+
+2026-10-01 PRE-002 MIR builtin-call host contract closure：`call_builtins.py` 现通过显式 `FunctionLoweringHost` contract 消费 lowering、iterator、
+ownership 与 callable-storage 能力，`MirLowerer` class field/method session view 保留兼容 setter；目标 BasedPyright/Ruff/compileall 通过，sequence
+iterator + callable-storage `264 passed / 3 subtests`。未修改生成代码或 `lljit/`；TypeFlow/tools 类型库存、三大 composition-root 完整迁移及 PRE-013
+全量 compiler/ABI/LLJIT/native 验证仍未完成。

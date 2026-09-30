@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
@@ -18,6 +20,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["BuiltinCallLoweringMixin"]
@@ -27,7 +30,7 @@ class BuiltinCallLoweringMixin:
     """Lower built-in free functions with MIR-level special forms."""
 
     def _lower_builtin_call_expr(
-        self,
+        self: FunctionLoweringHost,
         expr: HirCall,
         callee_name: str,
     ) -> tuple[MirVar, HirType | None] | None:
@@ -41,7 +44,9 @@ class BuiltinCallLoweringMixin:
             return self._lower_dealloc_call(expr)
         return None
 
-    def _lower_alloc_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
+    def _lower_alloc_call(
+        self: FunctionLoweringHost, expr: HirCall
+    ) -> tuple[MirVar, HirType | None]:
         count_var, _ = self._lower_expr(expr.args[1])
         v = self._current_func.new_var("raw_alloc")
         v.type = expr.resolved_type
@@ -55,7 +60,9 @@ class BuiltinCallLoweringMixin:
         )
         return v, expr.resolved_type
 
-    def _lower_dealloc_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
+    def _lower_dealloc_call(
+        self: FunctionLoweringHost, expr: HirCall
+    ) -> tuple[MirVar, HirType | None]:
         ptr_var, _ = self._lower_expr(expr.args[0])
         self._current_block.instructions.append(
             MirInstr(
@@ -67,7 +74,9 @@ class BuiltinCallLoweringMixin:
         v.type = expr.resolved_type
         return v, expr.resolved_type
 
-    def _lower_len_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
+    def _lower_len_call(
+        self: FunctionLoweringHost, expr: HirCall
+    ) -> tuple[MirVar, HirType | None]:
         v = self._current_func.new_var("list_len")
         v.type = expr.resolved_type
         arg_type = self._canonical_type(expr.args[0].resolved_type)
@@ -156,7 +165,9 @@ class BuiltinCallLoweringMixin:
         )
         return v, expr.resolved_type
 
-    def _lower_iter_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
+    def _lower_iter_call(
+        self: FunctionLoweringHost, expr: HirCall
+    ) -> tuple[MirVar, HirType | None]:
         iter_method = (
             expr.resolved_func if isinstance(expr.resolved_func, HirFunction) else None
         )
@@ -190,13 +201,14 @@ class BuiltinCallLoweringMixin:
         return v, expr.resolved_type
 
     def _lower_list_iter_call(
-        self,
+        self: FunctionLoweringHost,
         expr: HirCall,
         obj_var: MirVar,
         owns_source: bool = False,
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("list_iter")
-        iterator_var.type = self._list_iterator_storage_type(expr.resolved_type)
+        iterator_type = cast(HirType, expr.resolved_type)
+        iterator_var.type = self._list_iterator_storage_type(iterator_type)
         self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(
             MirInstr(
@@ -205,7 +217,7 @@ class BuiltinCallLoweringMixin:
             )
         )
 
-        list_slot = self._list_iterator_list_slot(iterator_var, expr.resolved_type)
+        list_slot = self._list_iterator_list_slot(iterator_var, iterator_type)
         self._copy_callable_storage_abi(list_slot, obj_var)
         self._current_block.instructions.append(
             MirInstr(
@@ -215,7 +227,7 @@ class BuiltinCallLoweringMixin:
             )
         )
 
-        index_slot = self._list_iterator_index_slot(iterator_var, expr.resolved_type)
+        index_slot = self._list_iterator_index_slot(iterator_var, iterator_type)
         zero = self._zero_value(
             self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
         )
@@ -227,17 +239,18 @@ class BuiltinCallLoweringMixin:
             )
         )
         self._store_iterator_owned_flag(
-            self._list_iterator_owned_slot(iterator_var, expr.resolved_type),
+            self._list_iterator_owned_slot(iterator_var, iterator_type),
             owns_source,
         )
         return iterator_var, expr.resolved_type
 
     def _lower_tuple_iter_call(
-        self,
+        self: FunctionLoweringHost,
         expr: HirCall,
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("tuple_iter")
-        iterator_var.type = self._tuple_iterator_storage_type(expr.resolved_type)
+        iterator_type = cast(HirType, expr.resolved_type)
+        iterator_var.type = self._tuple_iterator_storage_type(iterator_type)
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.ALLOCA,
@@ -252,12 +265,12 @@ class BuiltinCallLoweringMixin:
             tuple_var, _ = self._lower_expr(tuple_expr)
             tuple_var = self._materialize_iterator_rvalue_source(
                 tuple_var,
-                self._tuple_iterator_tuple_type(expr.resolved_type),
+                self._tuple_iterator_tuple_type(iterator_type),
                 "tuple_iter_source",
             )
 
         self._copy_callable_storage_abi(iterator_var, tuple_var)
-        tuple_slot = self._tuple_iterator_tuple_slot(iterator_var, expr.resolved_type)
+        tuple_slot = self._tuple_iterator_tuple_slot(iterator_var, iterator_type)
         self._copy_callable_storage_abi(tuple_slot, tuple_var)
         self._current_block.instructions.append(
             MirInstr(
@@ -281,7 +294,7 @@ class BuiltinCallLoweringMixin:
         return iterator_var, expr.resolved_type
 
     def _list_iterator_storage_type(
-        self,
+        self: FunctionLoweringHost,
         iterator_type: HirType,
     ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name="list.iterator.storage")
@@ -291,11 +304,12 @@ class BuiltinCallLoweringMixin:
         return storage_type
 
     def _lower_array_iter_call(
-        self,
+        self: FunctionLoweringHost,
         expr: HirCall,
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("array_iter")
-        iterator_var.type = self._array_iterator_storage_type(expr.resolved_type)
+        iterator_type = cast(HirType, expr.resolved_type)
+        iterator_var.type = self._array_iterator_storage_type(iterator_type)
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.ALLOCA,
@@ -312,15 +326,15 @@ class BuiltinCallLoweringMixin:
             array_var, _ = self._lower_expr(array_expr)
             array_var = self._materialize_iterator_rvalue_source(
                 array_var,
-                self._array_iterator_array_type(expr.resolved_type),
+                self._array_iterator_array_type(iterator_type),
                 "array_iter_source",
             )
-        array_type = self._array_iterator_array_type(expr.resolved_type)
+        array_type = self._array_iterator_array_type(iterator_type)
         self._apply_array_iterator_source_callable_storage_abi(
             iterator_var, array_var, array_type
         )
 
-        array_slot = self._array_iterator_array_slot(iterator_var, expr.resolved_type)
+        array_slot = self._array_iterator_array_slot(iterator_var, iterator_type)
         self._apply_array_iterator_source_callable_storage_abi(
             array_slot, array_var, array_type
         )
@@ -345,7 +359,9 @@ class BuiltinCallLoweringMixin:
         )
         return iterator_var, expr.resolved_type
 
-    def _is_ref_array_iterator_source_expr(self, expr: HirExpression) -> bool:
+    def _is_ref_array_iterator_source_expr(
+        self: FunctionLoweringHost, expr: HirExpression
+    ) -> bool:
         if not isinstance(expr, HirCall) or expr.args or expr.kwargs:
             return False
         callee_type = self._canonical_type(expr.callee.resolved_type)
@@ -355,12 +371,12 @@ class BuiltinCallLoweringMixin:
         )
 
     def _apply_array_iterator_source_callable_storage_abi(
-        self,
+        self: FunctionLoweringHost,
         target: MirVar,
         source: MirVar,
         array_type: HirArrayType,
     ) -> None:
-        source_type = self._canonical_type(source.type)
+        source_type = self._canonical_type(cast(HirType | None, source.type))
         ref_inner_abi = source.ref_inner_callable_storage_abi
         callable_storage_abi = (
             ref_inner_abi
@@ -379,7 +395,7 @@ class BuiltinCallLoweringMixin:
         )
 
     def _array_iterator_storage_type(
-        self,
+        self: FunctionLoweringHost,
         iterator_type: HirType,
     ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name="array.iterator.storage")
@@ -387,12 +403,12 @@ class BuiltinCallLoweringMixin:
             iterator_type
         )
         storage_type.iterator_metadata.array_size = (
-            iterator_type.iterator_metadata.array_size
+            cast(HirUnresolvedType, iterator_type).iterator_metadata.array_size
         )
         return storage_type
 
     def _materialize_iterator_rvalue_source(
-        self,
+        self: FunctionLoweringHost,
         value_var: MirVar,
         source_type: HirType,
         name: str,
@@ -414,7 +430,9 @@ class BuiltinCallLoweringMixin:
         )
         return slot
 
-    def _is_pointer_like_mir_var(self, value_var: MirVar) -> bool:
+    def _is_pointer_like_mir_var(
+        self: FunctionLoweringHost, value_var: MirVar
+    ) -> bool:
         return (
             value_var.is_address_value
             or isinstance(value_var.type, HirRefType)
@@ -422,13 +440,14 @@ class BuiltinCallLoweringMixin:
         )
 
     def _lower_hash_iter_call(
-        self,
+        self: FunctionLoweringHost,
         expr: HirCall,
         obj_var: MirVar,
         owns_source: bool = False,
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("hash_iter")
-        iterator_var.type = self._hash_iterator_storage_type(expr.resolved_type)
+        iterator_type = cast(HirUnresolvedType, expr.resolved_type)
+        iterator_var.type = self._hash_iterator_storage_type(iterator_type)
         self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(
             MirInstr(
@@ -437,9 +456,9 @@ class BuiltinCallLoweringMixin:
             )
         )
 
-        spec = self._hash_iterator_spec(expr.resolved_type)
+        spec = self._hash_iterator_spec(iterator_type)
         collection_slot = self._hash_iterator_collection_slot(
-            iterator_var, expr.resolved_type, spec
+            iterator_var, iterator_type, spec
         )
         self._copy_callable_storage_abi(collection_slot, obj_var)
         self._current_block.instructions.append(
@@ -468,7 +487,7 @@ class BuiltinCallLoweringMixin:
         return iterator_var, expr.resolved_type
 
     def _hash_iterator_storage_type(
-        self,
+        self: FunctionLoweringHost,
         iterator_type: HirUnresolvedType,
     ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
@@ -484,13 +503,14 @@ class BuiltinCallLoweringMixin:
         return storage_type
 
     def _lower_dict_view_iter_call(
-        self,
+        self: FunctionLoweringHost,
         expr: HirCall,
         obj_var: MirVar,
         owns_source: bool = False,
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("dict_view_iter")
-        iterator_var.type = self._dict_view_iterator_storage_type(expr.resolved_type)
+        iterator_type = cast(HirType, expr.resolved_type)
+        iterator_var.type = self._dict_view_iterator_storage_type(iterator_type)
         self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(
             MirInstr(
@@ -526,10 +546,14 @@ class BuiltinCallLoweringMixin:
         )
         return iterator_var, expr.resolved_type
 
-    def _iterator_source_is_owned(self, source: HirExpression) -> bool:
+    def _iterator_source_is_owned(
+        self: FunctionLoweringHost, source: HirExpression
+    ) -> bool:
         return not self._is_lowerable_lvalue_expr(source)
 
-    def _store_iterator_owned_flag(self, owned_slot: MirVar, owns_source: bool) -> None:
+    def _store_iterator_owned_flag(
+        self: FunctionLoweringHost, owned_slot: MirVar, owns_source: bool
+    ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         flag = self._current_func.new_var("iter_owned")
         flag.type = int64_type
