@@ -1525,3 +1525,9 @@ integration `425 passed / 35 subtests`。其他异常语法单元、composition-
 grammar、MIR/LLVM ABI、native provider surface 或 cache identity。三个模块 BasedPyright `0/0`、Ruff/compileall，
 coding-standard strict `909/0`，feature ownership passed，IR factory/native provider structure `14 passed / 32 subtests`。
 builder/constant/EH contract、其他 codegen 大模块、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 codegen IR backend narrow contract closure：cache-key、constant 与 zero-cost EH contract 已拆至三个独立
+模块，原 `ir_backend_provider.py` 保持兼容 facade。未修改 ANTLR 生成物、HIR grammar、MIR/LLVM ABI、native provider
+surface 或 cache identity。四个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `912/0`，feature
+ownership passed，IR factory/native provider structure `14 passed / 32 subtests`。builder contract、其他 codegen 大模块、
+composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。

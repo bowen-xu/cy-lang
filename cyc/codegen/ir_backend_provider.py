@@ -6,6 +6,9 @@ from collections.abc import Sequence
 from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 
+from cyc.codegen.ir_backend_cache_key_provider import IRBackendCacheKeyProvider
+from cyc.codegen.ir_backend_constant_provider import IRBackendConstantProvider
+from cyc.codegen.ir_backend_eh_provider import IRBackendEHProvider
 from cyc.codegen.ir_backend_module_provider import IRBackendModuleProvider
 from cyc.codegen.ir_backend_type_provider import IRBackendTypeProvider
 
@@ -20,16 +23,6 @@ __all__: list[str] = [
     "IRBackendProvider",
     "IRBackendTypeProvider",
 ]
-
-
-@runtime_checkable
-class IRBackendCacheKeyProvider(Protocol):
-    """声明 provider 用于编译缓存隔离的稳定身份能力。"""
-
-    def cache_key(self) -> str:
-        """返回影响编译缓存身份的稳定 provider 标识。"""
-
-        ...
 
 
 @runtime_checkable
@@ -423,36 +416,6 @@ class IRBackendBuilderProvider(Protocol):
         name: str = "",
     ) -> object:
         """生成 GEP。"""
-
-        ...
-
-
-@runtime_checkable
-class IRBackendConstantProvider(Protocol):
-    """声明 constant 与 constant-expression 构造能力。"""
-
-    def bitcast_value(self, value: object, target_type: object) -> object:
-        """创建 constant bitcast。"""
-
-        ...
-
-    def gep_value(self, value: object, indices: Sequence[object]) -> object:
-        """创建 constant GEP。"""
-
-        ...
-
-    def constant(self, typ: object, value: object) -> object:
-        """创建 backend constant。"""
-
-        ...
-
-
-@runtime_checkable
-class IRBackendEHProvider(Protocol):
-    """声明 zero-cost EH 专用 IR 构造能力。"""
-
-    def catch_clause(self, value: object) -> object:
-        """创建 landingpad catch clause。"""
 
         ...
 
