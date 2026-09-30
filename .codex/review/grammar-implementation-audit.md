@@ -1698,7 +1698,7 @@ iterator/payload/union extraction 局部类型已收窄；gate steps 为 `58 fil
 该批次未触碰生成代码或 `lljit/`，也未改变 zero-cost EH、payload ownership、cleanup 或 native ABI 边界；verify 共享 collaborator 的动态
 `reportAny`、composition-root 迁移和 PRE-013 仍列为未完成。
 
-2026-10-01 PRE-010 MIR projected callable metadata closure：`expression_projected_metadata.py` 的 188 行混合 metadata 应用逻辑已拆为
+2026-10-01 PRE-010 MIR projected callable metadata closure：`expression_projected_metadata.py` 的 185 行混合 metadata 应用逻辑已拆为
 ref/cref、list/dict/set、tuple 三个职责方法；基础 ABI 写入与调用顺序保留，新增 host stub 协作声明。目标 BasedPyright/Ruff/compileall
 通过；callable-storage ABI `202 passed / 3 subtests`，MIR EH `143 passed`。未修改生成代码或 `lljit/`，其余 PRE-010、composition-root
 session/collaborator 与 PRE-013 全量门禁继续列为未完成。

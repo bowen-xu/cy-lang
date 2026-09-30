@@ -2971,7 +2971,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。
 - 保持 projected metadata 的优先级、ref-inner/tuple-inner 字段写入、set/list 特殊处理、payload ownership 与 MIR ABI 行为不变；通过 host stub 显式登记新增协作边界。
-- 原长函数约 188 行，降至 20 行；目标模块与 host stub BasedPyright/Ruff/compileall 通过；`tests/unit/test_callable_storage_abi.py` 为 `202 passed / 3 subtests`，`tests/unit/test_mir_eh.py` 为 `143 passed`。
+- 原长函数 185 行，降至 20 行；目标模块与 host stub BasedPyright/Ruff/compileall 通过；`tests/unit/test_callable_storage_abi.py` 为 `202 passed / 3 subtests`，`tests/unit/test_mir_eh.py` 为 `143 passed`。
 - 其余 PRE-010 长函数、三大 composition-root 完整 session/collaborator 迁移和 PRE-013 全量门禁仍未完成。
 
 ### 2026-10-01 PRE-002 callable-storage prepare/verify payload typing batch
