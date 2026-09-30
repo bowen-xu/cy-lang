@@ -1679,3 +1679,7 @@ BasedPyright/Ruff/compileall 通过，container + class-assign integration `153 
 2026-10-01 PRE-002/PRE-010 MIR dict-view membership context closure：将 `dict_view_membership.py` 的宽 `dict[str, object]` block 状态收窄为命名
 `_DictViewMembershipBlocks`，并登记 membership scan、dict-view key/value、tuple element 与 block-step host contract。目标
 BasedPyright/Ruff/compileall 通过，dict-view/membership 精准回归 `49 passed`；不改变扫描、cleanup 或 ABI 顺序。
+
+2026-10-01 post-MIR host-contract type snapshot：三个 MIR host-contract 批次后，`basedpyright cyc` 在排除 ANTLR/generated parser 后为
+`3298 errors / 9094 warnings`（此前 `4618 / 14428`）。该下降证明局部 fragment contract 收窄有效，但开放式 mixin 级联仍存在，不能宣称
+PRE-002 全仓类型门禁或 PRE-013 完成。

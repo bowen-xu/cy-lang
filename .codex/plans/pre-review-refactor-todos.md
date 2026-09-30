@@ -3241,3 +3241,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 dict.values/items membership 的扫描顺序、短路分支、cleanup 与 ABI 行为；目标 BasedPyright/Ruff/compileall `0/0`，dict-view/membership
   精准回归 `49 passed`。
 - 该批次只收窄一个 MIR feature fragment 的状态边界；剩余 TypeFlow/tools、三大 composition-root 完整 migration 与 PRE-013 全量门禁仍未完成。
+
+### 2026-10-01 post-MIR host-contract type snapshot
+
+- 三个 MIR host-contract 批次后重新采样 `basedpyright cyc`：排除 ANTLR/generated parser 后为 `3298 errors / 9094 warnings`；此前对应快照为
+  `4618 errors / 14428 warnings`。该下降来自 `call_builtins.py`、`variables.py` 与 `dict_view_membership.py` 的显式 host/context 收窄。
+- 该快照仍包含开放式 mixin 级联诊断，不能替代手写 compiler 全量 0/0 证明；PRE-002 全仓类型收口与 PRE-013 继续未完成。

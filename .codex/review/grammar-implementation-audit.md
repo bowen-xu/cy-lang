@@ -1872,3 +1872,6 @@ callable metadata、cleanup owner 与 callable-storage 协作能力；目标 Bas
 2026-10-01 PRE-002/PRE-010 MIR dict-view membership context closure：`dict_view_membership.py` 现使用命名 block context 和显式 host contract，
 不再以 `dict[str, object]` 传递控制流状态；目标 BasedPyright/Ruff/compileall 通过，dict-view/membership `49 passed`。未修改生成代码或 `lljit/`，
 其余 composition-root、TypeFlow/tools 与 PRE-013 全量门禁仍待处理。
+
+2026-10-01 post-MIR host-contract type snapshot：排除 ANTLR/generated parser 后 `basedpyright cyc` 为 `3298 errors / 9094 warnings`，较三个
+MIR host-contract 批次前的 `4618 / 14428` 下降；该结果仍属于局部 contract 证据，不替代全仓 0/0 类型门禁。生成代码与 `lljit/` 仍未修改。
