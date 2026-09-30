@@ -4,7 +4,8 @@ from __future__ import annotations
 
 __all__ = ["BuiltinCalls"]
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from typing import Protocol
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -33,11 +34,60 @@ from typeflow.types import (
     type_members_from_storage_type,
 )
 
+_ExpectedAnnotations = tuple[
+    tuple[str | None, ...] | None, dict[str, str | None] | None
+] | None
+
+
+class _BuiltinCallsHost(Protocol):
+    """builtin 与 constructor expected-type 推导所需的最小宿主协作契约。"""
+
+    _qualified_class_name: Callable[..., str]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _type_set_assignable_to: Callable[..., bool]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _annotation_contains_generic: Callable[..., bool]
+    _resolve_annotation: Callable[..., str | None]
+    _annotation_members: Callable[..., tuple[TypeKey, ...]]
+    _direct_primitive_constructor_type: Callable[..., TypeKey | None]
+    _expected_accepts_type: Callable[..., bool]
+    _projected_positional_arg_exprs: Callable[..., tuple[Expr, ...] | None]
+    _projected_call_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
+    _call_layout_expected_annotations_from_param_map: Callable[..., _ExpectedAnnotations]
+    _class_defs: Callable[..., tuple[ClassDef, ...]]
+    _is_soft_interface_class: Callable[..., bool]
+    _str_argument_expected_annotation: Callable[..., str | None]
+    _expected_accepts_bool: Callable[..., bool]
+    _static_expected_binding_value_for_expr: Callable[..., AbstractValue | None]
+    _iterable_source_expected_annotation: Callable[..., str]
+    _expected_dict_entry_annotations: Callable[..., tuple[str, str] | None]
+    _container_constructor_source_expected_annotation: Callable[..., str | None]
+    _numeric_primitive_expected_candidates: Callable[..., tuple[TypeKey, ...]]
+    _bool_overload_class_expected_candidates: Callable[..., tuple[TypeKey, ...]]
+    _type_candidates_expected_annotation: Callable[..., str | None]
+    _integer_primitive_expected_candidates: Callable[..., tuple[TypeKey, ...]]
+
+    _class_has_str_method: Callable[..., bool]
+    _method_return_annotation_accepts_expected: Callable[..., bool]
+    _direct_primitive_constructor_call_expected_annotations: Callable[..., object]
+    _direct_primitive_constructor_arg_expected_annotation: Callable[..., str | None]
+    _type_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _type_call_subject_expected_annotation: Callable[..., str | None]
+    _fixed_builtin_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _print_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _hasattr_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _fixed_builtin_param_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _callable_param_expected_annotations_from_expr: Callable[..., tuple[str, ...] | None]
+    _callable_expected_annotation: Callable[..., str]
+    _dict_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _dict_constructor_source_expected_annotation: Callable[..., str]
+    _container_constructor_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+
 
 class BuiltinCalls:
     """推导 primitive、type、print、dict 和 container constructor calls。"""
 
-    def _class_has_str_method(self, class_def: ClassDef) -> bool:
+    def _class_has_str_method(self: _BuiltinCallsHost, class_def: ClassDef) -> bool:
         receiver = AbstractValue.of_type(
             self._qualified_class_name(class_def),
             origin=f"{class_def.name} str receiver",
@@ -52,7 +102,7 @@ class BuiltinCalls:
         return False
 
     def _method_return_annotation_accepts_expected(
-        self, method: FunctionDef, expected_return: str
+        self: _BuiltinCallsHost, method: FunctionDef, expected_return: str
     ) -> bool:
         if method.return_annotation is None:
             return False
@@ -77,7 +127,7 @@ class BuiltinCalls:
             return False
 
     def _direct_primitive_constructor_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -100,7 +150,9 @@ class BuiltinCalls:
             {"value": value_expected},
         )
 
-    def _direct_primitive_constructor_arg_expected_annotation(self, typ: TypeKey) -> str | None:
+    def _direct_primitive_constructor_arg_expected_annotation(
+        self: _BuiltinCallsHost, typ: TypeKey
+    ) -> str | None:
         if typ == parse_type("bool"):
             candidates = [
                 *self._numeric_primitive_expected_candidates(),
@@ -113,7 +165,9 @@ class BuiltinCalls:
             )
         return None
 
-    def _bool_overload_class_expected_candidates(self) -> tuple[TypeKey, ...]:
+    def _bool_overload_class_expected_candidates(
+        self: _BuiltinCallsHost,
+    ) -> tuple[TypeKey, ...]:
         candidates: list[TypeKey] = []
         for class_def in self._class_defs():
             if self._is_soft_interface_class(class_def):
@@ -130,7 +184,7 @@ class BuiltinCalls:
         return tuple(candidates)
 
     def _type_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -148,7 +202,9 @@ class BuiltinCalls:
             {"obj": subject_expected},
         )
 
-    def _type_call_subject_expected_annotation(self, expected_return: str) -> str | None:
+    def _type_call_subject_expected_annotation(
+        self: _BuiltinCallsHost, expected_return: str
+    ) -> str | None:
         try:
             expected_type = parse_type(expected_return)
         except ValueError:
@@ -167,20 +223,26 @@ class BuiltinCalls:
             subject_candidates.extend(type_members_from_storage_type(candidate.args[0]))
         return TypeSet.from_iterable(subject_candidates).to_storage_type()
 
-    def _numeric_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
+    def _numeric_primitive_expected_candidates(
+        self: _BuiltinCallsHost,
+    ) -> tuple[TypeKey, ...]:
         return tuple(sorted((*INTEGER_LIKE_PRIMITIVES, *FLOAT_PRIMITIVES)))
 
-    def _integer_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
+    def _integer_primitive_expected_candidates(
+        self: _BuiltinCallsHost,
+    ) -> tuple[TypeKey, ...]:
         return tuple(sorted(INTEGER_PRIMITIVES))
 
-    def _type_candidates_expected_annotation(self, candidates: Iterable[TypeKey]) -> str | None:
+    def _type_candidates_expected_annotation(
+        self: _BuiltinCallsHost, candidates: Iterable[TypeKey]
+    ) -> str | None:
         candidates = tuple(candidates)
         if not candidates:
             return None
         return TypeSet.from_iterable(candidates).to_storage_type()
 
     def _fixed_builtin_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -224,7 +286,7 @@ class BuiltinCalls:
         return None
 
     def _print_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -247,7 +309,7 @@ class BuiltinCalls:
         return positional_expected, keyword_expected
 
     def _hasattr_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -261,7 +323,7 @@ class BuiltinCalls:
         )
 
     def _fixed_builtin_param_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         param_names: tuple[str, ...],
         param_expected: dict[str, str | None],
@@ -286,7 +348,7 @@ class BuiltinCalls:
         return positional_expected, keyword_expected
 
     def _callable_param_expected_annotations_from_expr(
-        self,
+        self: _BuiltinCallsHost,
         expr: Expr,
         env: TypeEnv,
         arity: int,
@@ -308,11 +370,13 @@ class BuiltinCalls:
             return None
         return tuple(param.annotation or "unknown" for param in params)
 
-    def _callable_expected_annotation(self, params: tuple[str, ...], return_annotation: str) -> str:
+    def _callable_expected_annotation(
+        self: _BuiltinCallsHost, params: tuple[str, ...], return_annotation: str
+    ) -> str:
         return f"callable[[{', '.join(params)}], {return_annotation}]"
 
     def _dict_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         env: TypeEnv,
         expected_return: str,
@@ -359,7 +423,7 @@ class BuiltinCalls:
         return positional_expected, keyword_expected
 
     def _dict_constructor_source_expected_annotation(
-        self,
+        self: _BuiltinCallsHost,
         source_expr: Expr,
         env: TypeEnv,
         key_expected: str,
@@ -384,7 +448,7 @@ class BuiltinCalls:
         return self._iterable_source_expected_annotation(source_expr, pair_expected)
 
     def _container_constructor_call_expected_annotations(
-        self,
+        self: _BuiltinCallsHost,
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
@@ -407,6 +471,10 @@ class BuiltinCalls:
         )
         if source_expected is None:
             return None
-        positional_expected = tuple(source_expected for _ in projected_args)
-        keyword_expected = {name: source_expected for name in keyword_map}
+        positional_expected: tuple[str | None, ...] = tuple(
+            source_expected for _ in projected_args
+        )
+        keyword_expected: dict[str, str | None] = {
+            name: source_expected for name in keyword_map
+        }
         return positional_expected, keyword_expected
