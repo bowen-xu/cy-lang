@@ -1942,6 +1942,17 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 symbol resolution host contract
+
+- 为 `typeflow/engine_symbol_resolution.py` 建立显式宿主协作契约，覆盖函数/模块查找、import alias、type alias、
+  annotation visibility、vref/interface bounds 与 inheritance validation；收紧 wildcard import 与 current-module
+  状态边界，不改变符号可见性、别名解析、generic class closure 或模块依赖语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 71 warnings`；完整 TypeFlow `2129 passed /
+  383 subtests`；全目录 TypeFlow 静态快照降至 `1578 errors / 9924 warnings`；coding-standard strict
+  `876 modules / 0 findings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
+  门禁仍未完成。
+
 ### 2026-09-30 PRE-002 type-object builtins host contract
 
 - 为 `typeflow/engine_type_object_builtins.py` 建立显式宿主协作契约，覆盖 type-object constructor、str overload、
