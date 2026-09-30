@@ -26,6 +26,52 @@ class _ResolvedTypeNodeLike(Protocol):
     resolved_type: object
 
 
+class _NamedHirTypeLike(Protocol):
+    name: str
+
+
+class _InnerHirTypeLike(Protocol):
+    inner: object
+
+
+class _FunctionHirTypeLike(Protocol):
+    params: tuple[object, ...]
+    return_type: object | None
+
+
+class _DictHirTypeLike(Protocol):
+    key: object
+    value: object
+
+
+class _ArrayHirTypeLike(Protocol):
+    inner: object
+    size: object
+
+
+class _ElementsHirTypeLike(Protocol):
+    elements: tuple[object, ...]
+
+
+class _MembersHirTypeLike(Protocol):
+    members: tuple[object, ...]
+
+
+class _AssociatedTypeRefLike(Protocol):
+    protocol_name: str
+    name: str
+
+
+class _ConstrainedProtocolTypeLike(Protocol):
+    name: str
+    associated_types: Mapping[str, object]
+
+
+class _GenericClassTypeLike(Protocol):
+    name: str
+    type_args: tuple[object, ...]
+
+
 __all__: list[str] = [
     "DifferentialCategory",
     "DifferentialEntry",
@@ -249,22 +295,23 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         primitive = cast(_PrimitiveHirTypeLike, typ).kind.name.lower()
         return "NoneType" if primitive in {"nonetype", "void"} else primitive
     if kind == "HirUnresolvedType":
-        return typ.name
+        return cast(_NamedHirTypeLike, typ).name
     if kind == "HirRefType":
-        return f"ref[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"ref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirCrefType":
-        return f"cref[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"cref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirUrefType":
         return "uref"
     if kind == "HirVrefType":
-        return f"vref[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"vref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirConstType":
-        return hir_type_to_typeflow_type(typ.inner)
+        return hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)
     if kind == "HirTypeObjectType":
-        return f"type[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"type[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirFuncType":
-        params = ", ".join(hir_type_to_typeflow_type(param) for param in typ.params)
-        return_type = typ.return_type
+        function_type = cast(_FunctionHirTypeLike, typ)
+        params = ", ".join(hir_type_to_typeflow_type(param) for param in function_type.params)
+        return_type = function_type.return_type
         result_type = (
             hir_type_to_typeflow_type(return_type)
             if return_type is not None
@@ -272,37 +319,45 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         )
         return f"callable[[{params}], {result_type}]"
     if kind == "HirListType":
-        return f"list[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"list[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirIListType":
-        return f"ilist[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"ilist[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirDictType":
-        return f"dict[{hir_type_to_typeflow_type(typ.key)}, {hir_type_to_typeflow_type(typ.value)}]"
+        dict_type = cast(_DictHirTypeLike, typ)
+        return f"dict[{hir_type_to_typeflow_type(dict_type.key)}, {hir_type_to_typeflow_type(dict_type.value)}]"
     if kind == "HirSetType":
-        return f"set[{hir_type_to_typeflow_type(typ.inner)}]"
+        return f"set[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirArrayType":
-        return f"array[{hir_type_to_typeflow_type(typ.inner)}, {_hir_array_size(typ.size)}]"
+        array_type = cast(_ArrayHirTypeLike, typ)
+        return f"array[{hir_type_to_typeflow_type(array_type.inner)}, {_hir_array_size(array_type.size)}]"
     if kind == "HirTupleType":
-        return f"tuple[{', '.join(hir_type_to_typeflow_type(element) for element in typ.elements)}]"
+        elements = cast(_ElementsHirTypeLike, typ).elements
+        return f"tuple[{', '.join(hir_type_to_typeflow_type(element) for element in elements)}]"
     if kind == "HirVariantType":
-        return f"variant[{', '.join(hir_type_to_typeflow_type(member) for member in typ.members)}]"
+        members = cast(_MembersHirTypeLike, typ).members
+        return f"variant[{', '.join(hir_type_to_typeflow_type(member) for member in members)}]"
     if kind == "HirUnionType":
-        return " | ".join(hir_type_to_typeflow_type(member) for member in typ.members)
+        members = cast(_MembersHirTypeLike, typ).members
+        return " | ".join(hir_type_to_typeflow_type(member) for member in members)
     if kind == "HirAssociatedTypeRef":
-        return f"{typ.protocol_name}.{typ.name}"
+        associated = cast(_AssociatedTypeRefLike, typ)
+        return f"{associated.protocol_name}.{associated.name}"
     if kind == "HirConstrainedProtocolType":
-        associated_types = typ.associated_types
+        constrained = cast(_ConstrainedProtocolTypeLike, typ)
+        associated_types = constrained.associated_types
         if not associated_types:
-            return typ.name
+            return constrained.name
         bindings = ", ".join(
             f"{name}={hir_type_to_typeflow_type(value)}"
             for name, value in sorted(associated_types.items())
         )
-        return f"{typ.name}[{bindings}]"
+        return f"{constrained.name}[{bindings}]"
     if kind == "HirGenericClassType":
-        type_args = typ.type_args
+        generic = cast(_GenericClassTypeLike, typ)
+        type_args = generic.type_args
         if not type_args:
-            return typ.name
-        return f"{typ.name}[{', '.join(hir_type_to_typeflow_type(arg) for arg in type_args)}]"
+            return generic.name
+        return f"{generic.name}[{', '.join(hir_type_to_typeflow_type(arg) for arg in type_args)}]"
     raise ValueError(f"unsupported HIR type object: {typ!r}")
 
 
@@ -425,8 +480,10 @@ def _top_level_members(typ: TypeKey) -> tuple[bool, frozenset[TypeKey]]:
 
 
 def _hir_array_size(size: object) -> int | str | None:
-    if size is None or size == "...":
+    if size is None:
         return size
+    if size == "...":
+        return "..."
     if isinstance(size, int):
         return size
     if type(size).__name__ == "HirLiteral":
