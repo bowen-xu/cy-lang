@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from cyc.hir.modules import ModuleLoadError
+from tools.json_contracts import int_value, object_map
 from tools.typeflow_report_analysis import analyze_path_to_jsonable_with_timeout
 from tools.typeflow_report_core import (
     expand_cy_paths,
@@ -282,13 +283,14 @@ def main(argv: list[str] | None = None) -> int:
             if args.strict:
                 raise
             report_json = failure_to_jsonable(abs_path, exc)
-        counts = report_json["counts"]
+        counts = object_map(report_json.get("counts"))
         report_json["failure_allowed"] = failure_is_allowed_load_failure(
             report_json, allowed_load_failure_paths
         )
-        saw_bug = saw_bug or counts[DifferentialCategory.BUG.value] > 0
+        saw_bug = saw_bug or int_value(counts.get(DifferentialCategory.BUG.value)) > 0
         saw_failure = saw_failure or (
-            report_json["failure_count"] > 0 and not report_json["failure_allowed"]
+            int_value(report_json.get("failure_count")) > 0
+            and report_json.get("failure_allowed") is not True
         )
         saw_annotation_suggestion = (
             saw_annotation_suggestion or has_non_unchanged_annotation_suggestion(report_json)
@@ -296,9 +298,9 @@ def main(argv: list[str] | None = None) -> int:
         saw_enforcement_violation = saw_enforcement_violation or has_enforcement_violation(
             report_json
         )
-        saw_diagnostic = saw_diagnostic or int(report_json.get("diagnostic_count", 0)) > 0
+        saw_diagnostic = saw_diagnostic or int_value(report_json.get("diagnostic_count")) > 0
         saw_lowering_issue = (
-            saw_lowering_issue or int(report_json.get("lowering_issue_count", 0)) > 0
+            saw_lowering_issue or int_value(report_json.get("lowering_issue_count")) > 0
         )
         saw_annotation_apply_validation_failure = (
             saw_annotation_apply_validation_failure

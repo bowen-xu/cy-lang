@@ -1182,6 +1182,10 @@ zero-cost EH、payload ownership、cleanup 顺序或 LLJIT/native ABI。compiler
 `0 errors / 754 warnings`，精准测试 `63 passed / 57 subtests`。剩余 warnings、TypeFlow/tools、长函数和 PRE-013
 全量门禁仍未完成。
 
+2026-09-30 TypeFlow report JSON contract batch：新增共享 JSON object/array/int 收窄模块，统一 report CLI/core/summary
+与 gate runtime 的容器边界；worker payload、失败报告、summary 聚合与文本渲染行为保持不变。目标 BasedPyright `0 errors`、
+Ruff/compileall 通过，相关测试 `38 passed / 129 deselected`；tools 全目录剩余 71 条静态 errors，继续分批处理。
+
 2026-09-30 tools gate JSON contract batch：新增统一 `object_map` 收窄 JSON object，并修复 compiler gate blockers、
 combine、evidence、Fibonacci schema、TypeFlow report worker queue 与 MIR/HIR visitor 的静态契约；不改变 gate 判定、
 timeout、错误传播或审计语义。相关目标 BasedPyright `0 errors`，Ruff/compileall 与 gate 精准回归 `31 passed / 20

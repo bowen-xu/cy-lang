@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from tools.json_contracts import int_value, object_items, object_map
 from typeflow import DifferentialCategory, SemanticHIRBatchReport
 
 __all__: list[str] = [
@@ -58,14 +59,15 @@ def print_jsonable_text_report(report: dict[str, object]) -> None:
     """打印 JSON-compatible report 的文本摘要。"""
     suffix = " allowed-load-failure" if report.get("failure_allowed") else ""
     print(f"{report['path']}: ok={report['ok_count']} failures={report['failure_count']}{suffix}")
-    counts = report.get("counts", {})
+    counts = object_map(report.get("counts"))
     print(
         "  "
         + " ".join(
             f"{category.value}={counts.get(category.value, 0)}" for category in DifferentialCategory
         )
     )
-    for entry in report.get("entries", ()):
+    for entry_value in object_items(report.get("entries")):
+        entry = object_map(entry_value)
         if entry["category"] == DifferentialCategory.SAME.value:
             continue
         print(
@@ -73,7 +75,8 @@ def print_jsonable_text_report(report: dict[str, object]) -> None:
             f"{entry['label']}: {entry['category']} "
             f"current={entry['current_type']} typeflow={entry['typeflow_type']}"
         )
-    for failure in report.get("failures", ()):
+    for failure_value in object_items(report.get("failures")):
+        failure = object_map(failure_value)
         print(f"  {failure['label']}: {failure['error_type']}: {failure['message']}")
 
 
@@ -117,8 +120,8 @@ def enforcement_counts(decisions: Iterable[object]) -> dict[str, int]:
 
 def has_non_unchanged_annotation_suggestion(report: dict[str, object]) -> bool:
     """判断 report 是否包含需要改变当前标注的 suggestion。"""
-    for suggestion in report.get("annotation_suggestions", ()):
-        if isinstance(suggestion, dict) and suggestion.get("action") != "unchanged":
+    for suggestion in object_items(report.get("annotation_suggestions")):
+        if object_map(suggestion).get("action") != "unchanged":
             return True
     return False
 
@@ -182,17 +185,21 @@ def new_summary_report() -> dict[str, object]:
 
 def add_to_summary_report(summary: dict[str, object], report: dict[str, object]) -> None:
     """将单路径 report 合并到汇总结构。"""
-    summary["path_count"] = int(summary["path_count"]) + 1
-    summary["ok_count"] = int(summary["ok_count"]) + int(report.get("ok_count", 0))
-    summary["failure_count"] = int(summary["failure_count"]) + int(report.get("failure_count", 0))
-    summary["diagnostic_count"] = int(summary["diagnostic_count"]) + int(
-        report.get("diagnostic_count", 0)
+    summary["path_count"] = int_value(summary["path_count"]) + 1
+    summary["ok_count"] = int_value(summary["ok_count"]) + int_value(report.get("ok_count"))
+    summary["failure_count"] = int_value(summary["failure_count"]) + int_value(
+        report.get("failure_count")
     )
-    summary["lowering_issue_count"] = int(summary["lowering_issue_count"]) + int(
-        report.get("lowering_issue_count", 0)
+    summary["diagnostic_count"] = int_value(summary["diagnostic_count"]) + int_value(
+        report.get("diagnostic_count")
+    )
+    summary["lowering_issue_count"] = int_value(summary["lowering_issue_count"]) + int_value(
+        report.get("lowering_issue_count")
     )
     if report.get("failure_allowed"):
-        summary["allowed_load_failure_count"] = int(summary["allowed_load_failure_count"]) + 1
+        summary["allowed_load_failure_count"] = (
+            int_value(summary["allowed_load_failure_count"]) + 1
+        )
     summary_counts = summary["counts"]
     if not isinstance(summary_counts, dict):
         raise TypeError("summary counts must be a dict")
@@ -260,23 +267,25 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
             "suggestions must be lists"
         )
     path = str(report.get("path", ""))
-    for entry in report.get("entries", ()):
+    for entry_value in object_items(report.get("entries")):
+        entry = object_map(entry_value)
         if not isinstance(entry, dict) or entry.get("category") == DifferentialCategory.SAME.value:
             pass
         else:
             entries.append({"path": path, **entry})
         label = str(entry.get("label", ""))
-        for diagnostic in entry.get("diagnostics", ()):
+        for diagnostic in object_items(entry.get("diagnostics")):
             diagnostics.append({"path": path, "label": label, "message": diagnostic})
-        for issue in entry.get("lowering_issues", ()):
-            if not isinstance(issue, dict):
-                continue
+        for issue_value in object_items(entry.get("lowering_issues")):
+            issue = object_map(issue_value)
             lowering_issues.append({"path": path, "label": label, **issue})
-    for failure in report.get("failures", ()):
+    for failure_value in object_items(report.get("failures")):
+        failure = object_map(failure_value)
         if not isinstance(failure, dict):
             continue
         failures.append({"path": path, **failure})
-    for suggestion in report.get("annotation_suggestions", ()):
+    for suggestion_value in object_items(report.get("annotation_suggestions")):
+        suggestion = object_map(suggestion_value)
         if not isinstance(suggestion, dict) or suggestion.get("action") == "unchanged":
             continue
         suggestions.append({"path": path, **suggestion})
@@ -400,7 +409,8 @@ def print_summary_report(summary: dict[str, object]) -> None:
                 f"after_{status}={counts.get(status, 0)}" for status in _ENFORCEMENT_STATUSES
             )
         )
-    for entry in summary.get("entries", ()):
+    for entry_value in object_items(summary.get("entries")):
+        entry = object_map(entry_value)
         if not isinstance(entry, dict):
             continue
         print(
@@ -408,21 +418,25 @@ def print_summary_report(summary: dict[str, object]) -> None:
             f"{entry['path']} {entry['label']}: {entry['category']} "
             f"current={entry['current_type']} typeflow={entry['typeflow_type']}"
         )
-    for failure in summary.get("failures", ()):
+    for failure_value in object_items(summary.get("failures")):
+        failure = object_map(failure_value)
         if not isinstance(failure, dict):
             continue
         print(
             f"  {failure['path']} {failure['label']}: {failure['error_type']}: {failure['message']}"
         )
-    for diagnostic in summary.get("diagnostics", ()):
+    for diagnostic_value in object_items(summary.get("diagnostics")):
+        diagnostic = object_map(diagnostic_value)
         if not isinstance(diagnostic, dict):
             continue
         print(f"  diagnostic {diagnostic['path']} {diagnostic['label']}: {diagnostic['message']}")
-    for issue in summary.get("lowering_issues", ()):
+    for issue_value in object_items(summary.get("lowering_issues")):
+        issue = object_map(issue_value)
         if not isinstance(issue, dict):
             continue
         print(f"  lowering {issue['path']} {issue['label']} {issue['subject']}: {issue['message']}")
-    for suggestion in summary.get("annotation_suggestions", ()):
+    for suggestion_value in object_items(summary.get("annotation_suggestions")):
+        suggestion = object_map(suggestion_value)
         if not isinstance(suggestion, dict):
             continue
         print(

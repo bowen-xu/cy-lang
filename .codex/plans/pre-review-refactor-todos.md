@@ -2459,3 +2459,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：相关 BasedPyright `0 errors`；Ruff、compileall、全仓 coding-standard `888 modules / 0 findings`；
   compiler gate 精准回归 `31 passed / 20 subtests`。tools 全目录静态错误由 `135` 降至 `99`，剩余集中在 LLJIT
   producer/status/report 工具及少量 schema，继续按独立批次处理。
+
+### 2026-09-30 PRE-013 TypeFlow report JSON contract batch
+
+- 新增 `tools/json_contracts.py`，统一 TypeFlow report CLI/core/summary 与 compiler gate 的 JSON object/array/int
+  收窄；worker payload、失败报告、summary 聚合与文本渲染均改为显式容器边界，不改变报告字段、退出码或超时语义。
+- 验证：目标 BasedPyright `0 errors`；TypeFlow report 相关测试 `38 passed / 129 deselected`；Ruff、compileall 通过。
+  tools 全目录静态错误由 `99` 降至 `71`，剩余主要集中在 LLJIT producer/status 与少量 gate schema。

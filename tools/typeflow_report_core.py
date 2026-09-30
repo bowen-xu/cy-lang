@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.hir import nodes as hir
 from cyc.hir.modules import load_semantic_hir
+from tools.json_contracts import object_items, object_map
 from tools.typeflow_report_summary import (
     annotation_suggestion_counts,
     enforcement_counts,
@@ -105,7 +106,7 @@ def load_semantic_hir_for_report(path: str, *, search_paths: Iterable[str]) -> o
         compiled=compiled,
         include_entry_declarations=True,
     )
-    modules: list[object] = []
+    modules: list[hir.HirModule] = []
     seen: set[str] = set()
     for item in (module, *compiled.values()):
         if not isinstance(item, hir.HirModule):
@@ -320,9 +321,9 @@ def failure_is_allowed_load_failure(
     path = os.path.abspath(str(report["path"]))
     if path not in allowed_paths:
         return False
-    failures = report.get("failures", ())
+    failures = object_items(report.get("failures"))
     return bool(failures) and all(
-        failure.get("label") == "<load>" for failure in failures
+        object_map(failure).get("label") == "<load>" for failure in failures
     )
 
 
