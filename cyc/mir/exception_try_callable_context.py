@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.nodes import (
     HirAssign,
     HirFor,
     HirFunction,
     HirFuncType,
-    HirIf,
-    HirMatch,
     HirNameRef,
     HirStatement,
     HirTry,
     HirVarDecl,
-    HirWhile,
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext, TryCallableContext
 from cyc.mir.exception_flow_host import ExceptionFlowHost
+from cyc.mir.exception_try_callable_path import find_try_callable_context_in_body
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirFunction
 
@@ -428,133 +428,13 @@ class ExceptionTryCallableContextMixin:
         current_function: HirFunction | None,
     ) -> TryCallableContext | None:
         """沿控制流结构查找目标 try，并返回进入目标前的路径状态。"""
-
-        for statement in body:
-            if statement is target:
-                return context
-            if isinstance(statement, HirIf):
-                found = self._find_try_callable_context_in_body(
-                    statement.then_body,
-                    target,
-                    context.copy(),
-                    current_function,
-                )
-                if found is not None:
-                    return found
-                for _, elif_body in statement.elif_clauses:
-                    found = self._find_try_callable_context_in_body(
-                        elif_body,
-                        target,
-                        context.copy(),
-                        current_function,
-                    )
-                    if found is not None:
-                        return found
-                if statement.else_body:
-                    found = self._find_try_callable_context_in_body(
-                        statement.else_body,
-                        target,
-                        context.copy(),
-                        current_function,
-                    )
-                    if found is not None:
-                        return found
-                self._update_try_callable_context_for_stmt(
-                    statement,
-                    context,
-                    current_function,
-                )
-                continue
-            if isinstance(statement, HirMatch):
-                for case in statement.cases:
-                    found = self._find_try_callable_context_in_body(
-                        case.body,
-                        target,
-                        context.copy(),
-                        current_function,
-                    )
-                    if found is not None:
-                        return found
-                self._update_try_callable_context_for_stmt(
-                    statement,
-                    context,
-                    current_function,
-                )
-                continue
-            if isinstance(statement, HirFor):
-                loop_context = context.copy()
-                self._update_try_callable_context_for_stmt(
-                    statement,
-                    loop_context,
-                    current_function,
-                )
-                found = self._find_try_callable_context_in_body(
-                    statement.body,
-                    target,
-                    loop_context,
-                    current_function,
-                )
-                if found is not None:
-                    return found
-                self._update_try_callable_context_for_stmt(
-                    statement,
-                    context,
-                    current_function,
-                )
-                continue
-            if isinstance(statement, HirWhile):
-                found = self._find_try_callable_context_in_body(
-                    statement.body,
-                    target,
-                    context.copy(),
-                    current_function,
-                )
-                if found is not None:
-                    return found
-                self._update_try_callable_context_for_stmt(
-                    statement,
-                    context,
-                    current_function,
-                )
-                continue
-            if isinstance(statement, HirTry):
-                found = self._find_try_callable_context_in_body(
-                    statement.body,
-                    target,
-                    context.copy(),
-                    current_function,
-                )
-                if found is not None:
-                    return found
-                for _, _, except_body in statement.except_clauses:
-                    found = self._find_try_callable_context_in_body(
-                        except_body,
-                        target,
-                        context.copy(),
-                        current_function,
-                    )
-                    if found is not None:
-                        return found
-                found = self._find_try_callable_context_in_body(
-                    statement.finally_body,
-                    target,
-                    context.copy(),
-                    current_function,
-                )
-                if found is not None:
-                    return found
-                self._update_try_callable_context_for_stmt(
-                    statement,
-                    context,
-                    current_function,
-                )
-                continue
-            self._update_try_callable_context_for_stmt(
-                statement,
-                context,
-                current_function,
-            )
-        return None
+        return find_try_callable_context_in_body(
+            self,
+            body,
+            target,
+            context,
+            current_function,
+        )
 
     def _clean_callable_context_before_try(
         self: FunctionLoweringHost,
@@ -592,7 +472,8 @@ class ExceptionTryCallableContextMixin:
         )
         if hir_function is None:
             return context.as_support_kwargs()
-        found = self._find_try_callable_context_in_body(
+        found = find_try_callable_context_in_body(
+            cast(ExceptionFlowHost, cast(object, self)),
             hir_function.body,
             target,
             context,

@@ -388,7 +388,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/hir/builder_expressions.py`（619） | CST expression construction 与错误定位/节点归一化混合；按 grammar expression family 拆分。 |
 | 拆分增量 | `cyc/hir/builder_statements.py`（612 → 421） | match/case grammar construction 已迁入 `builder_match_statements.py` 并由显式 visitor contract 驱动；statement declaration/control/exception 编排仍保留在原 builder。 |
 | 拆分 | `cyc/mir/lifetimes.py`（612） | ownership registration、copy/destroy 和 scope transition 混合；按 lifecycle contract 拆分。 |
-| 拆分 | `cyc/mir/exception_try_callable_context.py`（601） | try path callable context 建立、复制和分支合并混合；按 context model/merge helper 拆分。 |
+| 拆分增量 | `cyc/mir/exception_try_callable_context.py`（601 → 479） | 递归 try-path 状态搜索已迁入独立路径分析函数；context 建立、storage 更新和结果适配仍由原 mixin 拥有。 |
 | 拆分完成 | `cyc/mir/control_flow.py`（601 → 490） | 静态条件、`isinstance` 类型关系、range 常量方向与预声明去重迁入独立静态分析模块；branch/loop lowering 与 cleanup edge 作为同一控制流编排职责保留。 |
 | 拆分 | `cyc/mir/tuples.py`（608） | tuple construction、projection、copy/destroy 与 callable metadata 混合；按 tuple ABI/lifecycle 拆分。 |
 | 拆分 | `cyc/hir/semantic_analysis/calls.py`（601） | overload candidate、module call、kwargs 和 class method resolution 混合；按 call family 拆分。 |
@@ -2523,6 +2523,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   ownership audit `passed`。
 - `modules.py` 降至 455 行，但 typed load session、cache/import graph 生命周期和其他大模块仍未宣称完成；PRE-010
   长函数、PRE-011 动态访问边界及 PRE-013 全量编译器/ABI/LLJIT/native 门禁继续保留。
+
+### 2026-10-01 PRE-009 exception try callable path closure
+
+- 将 `exception_try_callable_context.py` 中按 if/match/for/while/try 分支复制路径状态的递归搜索迁入
+  `cyc/mir/exception_try_callable_path.py`；原 mixin 保留 storage 事实更新、context 初始化和兼容入口。分支副本、循环
+  回退、finally/except 扫描顺序及 callable storage ownership 语义保持不变。
+- 验证：两个模块 BasedPyright `0 errors / 0 warnings`，Ruff、compileall；MIR EH 与 exception integration 合计
+  `425 passed / 35 subtests`。
+- 原模块由 601 行降至 479 行；PRE-009 其余大模块、PRE-010 其余长函数、composition-root 完整 session/collaborator
+  和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-10-01 最终收口快照
 

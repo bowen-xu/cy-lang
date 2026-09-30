@@ -1448,6 +1448,11 @@ key 与语义阶段顺序保持不变。`modules.py` 由 647 行降至 455 行�
 coding-standard `894/0`、module/import `7 passed`、TypeFlow bridge `39 passed`，feature ownership passed。typed load
 session、cache/import graph 生命周期仍是后续拆分项，不能把本批次记录解释为全部 HIR module loader 已完成。
 
+2026-10-01 exception try callable path closure：try 前 callable storage 的递归路径搜索已独立为
+`cyc/mir/exception_try_callable_path.py`，只消费异常 flow host 的语句更新 contract；if/match/loop/try 的路径复制与
+回退语义保持不变。原模块 601→479 行，两个模块 BasedPyright `0/0`，MIR EH/exception integration `425 passed /
+35 subtests`；其余异常大模块与最终长门禁继续列为待办。
+
 2026-10-01 最终收口快照：当前分支工作树干净，`compileall`（cyc/typeflow/tools）、TypeFlow/tools BasedPyright
 error-level、coding-standard strict `894/0` 与 feature ownership audit 均通过；HIR module/import、match、MIR EH 与
 exception integration 精准证据保持有效。剩余完整 composition-root/session 解耦、长函数/动态访问边界及 PRE-013 最终

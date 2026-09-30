@@ -1223,6 +1223,12 @@ match `130 passed / 109 deselected`，coding-standard `891/0`；原 builder 降�
 `894/0`、module/import 精准 `7 passed`、TypeFlow bridge `39 passed`、feature ownership audit passed。typed load session
 及 cache/import graph 完整拆分、其他大模块和 PRE-013 最终门禁仍列为未完成。
 
+2026-10-01 exception try callable path closure：`exception_try_callable_context.py` 的 if/match/loop/try 路径状态递归
+搜索已提取到 `exception_try_callable_path.py`，通过 `ExceptionFlowHost` 读取语句级 storage 更新能力；context 初始化、
+callable storage 事实更新、分支副本和异常清理语义保持不变。原模块 601→479 行；目标 BasedPyright `0/0`、Ruff、
+compileall 通过，MIR EH + exception integration `425 passed / 35 subtests`。其他大模块、完整 composition-root 和最终
+ABI/LLJIT/native 门禁仍待处理。
+
 2026-10-01 最终收口快照：Goal 分支工作树干净；`compileall cyc typeflow tools`、TypeFlow/tools BasedPyright error-level、
 Python coding-standard strict `894/0` 与 compiler feature ownership audit 全部通过。已有 MIR EH `143 passed`、exception
 integration `282 passed / 35 subtests`、HIR match `130 passed`、module/import `7 passed`、TypeFlow bridge `39 passed` 证据
