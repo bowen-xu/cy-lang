@@ -91,6 +91,14 @@ class ExceptionFinallyHost(
         visiting: set[int],
         context: TryCallableContext,
     ) -> bool: ...
+    def _try_body_statement_supports_zero_cost_fast_path(
+        self,
+        statement: HirStatement,
+        *,
+        current_func: HirFunction,
+        visiting: set[int],
+        context: TryCallableContext,
+    ) -> bool: ...
     def _preallocate_variant_union_locals(self, statement: HirTry) -> None: ...
     def _lower_zero_cost_try(
         self,

@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirRaise,
     HirReturn,
+    HirStatement,
     HirTry,
     HirVarDecl,
 )
@@ -34,20 +35,6 @@ class ExceptionTryBodyCatchAnalysisMixin:
         """验证 try body 的 nested statement、cleanup 和 callable 边界。"""
 
         support_kwargs = context.as_mutable_support_kwargs()
-        clean_callable_names = context.clean_callable_names
-        clean_callable_list_names = context.clean_callable_list_names
-        clean_callable_dict_names = context.clean_callable_dict_names
-        clean_callable_set_names = context.clean_callable_set_names
-        clean_callable_tuple_names = context.clean_callable_tuple_names
-        clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
-        clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
-        clean_callable_tuple_iterator_names = (
-            context.clean_callable_tuple_iterator_names
-        )
-        clean_callable_dict_view_iterator_names = (
-            context.clean_callable_dict_view_iterator_names
-        )
-        legacy_callable_boundary_names = context.legacy_callable_boundary_names
         # 未知 thrown type 仍可使用 zero-cost EH：runtime landing pad 会按实际 type id 匹配
         # handler，并把未匹配异常继续 resume。它只影响静态 payload narrowing。
         for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
@@ -58,89 +45,86 @@ class ExceptionTryBodyCatchAnalysisMixin:
         ):
             if nested is stmt:
                 continue
-            if isinstance(nested, HirRaise):
-                if not self._raise_supports_zero_cost_fast_path(
-                    nested,
-                    visiting=visiting,
-                    current_func=current_func,
-                    **support_kwargs,
-                ):
-                    return False
-                continue
-            if isinstance(nested, HirReturn):
-                if self._statement_dynamic_call_effect_summary(
-                    nested,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                    allow_clean_vref_dispatch=True,
-                ).dynamic_call_boundary:
-                    return False
-                continue
-            if isinstance(nested, HirTry):
-                if not self._nested_try_can_be_lowered_in_zero_cost_try_body(
-                    nested,
-                    current_func,
-                    visiting,
-                    **support_kwargs,
-                ):
-                    return False
-                continue
-            if isinstance(nested, (HirBreak, HirContinue)):
-                continue
-            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+            if not self._try_body_statement_supports_zero_cost_fast_path(
                 nested,
-                current_func,
+                current_func=current_func,
+                visiting=visiting,
+                context=context,
+            ):
+                return False
+        return True
+
+    def _try_body_statement_supports_zero_cost_fast_path(
+        self: ExceptionFinallyHost,
+        nested: HirStatement,
+        *,
+        current_func: HirFunction,
+        visiting: set[int],
+        context: TryCallableContext,
+    ) -> bool:
+        """验证单个 try-body 语句并推进当前 callable 证明上下文。"""
+
+        support_kwargs = context.as_mutable_support_kwargs()
+        if isinstance(nested, HirRaise):
+            return self._raise_supports_zero_cost_fast_path(
+                nested,
+                visiting=visiting,
+                current_func=current_func,
                 **support_kwargs,
-            ):
-                return False
-            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(
-                nested
-            ):
-                return False
-            nested_effect = self._statement_cleanup_effect_summary(
+            )
+        if isinstance(nested, HirReturn):
+            return not self._statement_dynamic_call_effect_summary(
+                nested,
+                **support_kwargs,
+                allow_clean_vref_dispatch=True,
+            ).dynamic_call_boundary
+        if isinstance(nested, HirTry):
+            return self._nested_try_can_be_lowered_in_zero_cost_try_body(
                 nested,
                 current_func,
                 visiting,
+                **support_kwargs,
             )
-            if CleanupEffect.TEMPORARY in nested_effect.cleanup_effects:
-                return False
-            if self._statement_dynamic_call_effect_summary(
-                nested,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
-                allow_clean_vref_dispatch=True,
-            ).dynamic_call_boundary:
-                return False
-            self._update_clean_callable_context_from_stmt(
-                nested,
-                clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            )
-            self._update_legacy_callable_boundary_context_from_stmt(
-                nested, support_kwargs["legacy_callable_boundary_names"]
-            )
+        if isinstance(nested, (HirBreak, HirContinue)):
+            return True
+        if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+            nested,
+            current_func,
+            **support_kwargs,
+        ):
+            return False
+        if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(
+            nested
+        ):
+            return False
+        nested_effect = self._statement_cleanup_effect_summary(
+            nested,
+            current_func,
+            visiting,
+        )
+        if CleanupEffect.TEMPORARY in nested_effect.cleanup_effects:
+            return False
+        if self._statement_dynamic_call_effect_summary(
+            nested,
+            **support_kwargs,
+            allow_clean_vref_dispatch=True,
+        ).dynamic_call_boundary:
+            return False
+        self._update_clean_callable_context_from_stmt(
+            nested,
+            context.clean_callable_names,
+            clean_callable_list_names=context.clean_callable_list_names,
+            clean_callable_dict_names=context.clean_callable_dict_names,
+            clean_callable_set_names=context.clean_callable_set_names,
+            clean_callable_tuple_names=context.clean_callable_tuple_names,
+            clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+            clean_callable_dict_view_iterator_names=context.clean_callable_dict_view_iterator_names,
+        )
+        self._update_legacy_callable_boundary_context_from_stmt(
+            nested,
+            context.legacy_callable_boundary_names,
+        )
         return True
 
     def _try_body_thrown_names(

@@ -2974,6 +2974,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 原长函数由 241 行降至 177 行；目标模块/host stub BasedPyright、Ruff、compileall 通过，`tests/unit/test_mir_eh.py` 为 `143 passed`，coding-standard strict `922 modules / 0 findings`。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 MIR try-body statement closure
+
+- 将 `cyc/mir/exception_try_body_catch_analysis.py::_try_body_supports_zero_cost_fast_path` 的单语句 raise/return/nested-try/decl/del/cleanup/dynamic-call 判定与 callable context 推进抽为 `_try_body_statement_supports_zero_cost_fast_path`；主方法仅保留结构遍历和 fail-closed 汇总。
+- 通过 `ExceptionFinallyHost` 显式登记新增协作边界；保持 nested try 裁剪、raise/return 判定、cleanup effect、callable proof 与 zero-cost EH 语义不变。
+- 主函数由 107 行降至 29 行，协作方法 72 行；目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，exception integration `282 passed / 35 subtests`，coding-standard strict `922 modules / 0 findings`。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。
