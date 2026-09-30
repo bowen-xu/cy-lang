@@ -1399,3 +1399,8 @@ ABI/LLJIT/native 门禁仍未完成。
 composition root 不再直接继承其 Protocol；function fragments 的显式 host contract、function ABI 和 terminator
 行为保持不变。结构测试 `6 passed / 7 subtests`，LLVM root 静态错误由 40 降至 35；其余 Vref/cleanup protocol
 冲突、numeric/objects/inline_builtins、TypeFlow/tools、长函数与 PRE-013 门禁仍未完成。
+
+2026-09-30 vref/root adapter 收口：vref lowering fragments 的 capability 通过独立 `VrefCodegenHost` 声明，组合根
+使用 runtime-empty marker，并在 extern/function/EH/value/vref dispatcher 调用处显式适配窄 host view。该批次未改动
+语法生成物、vref table ABI、payload ownership、zero-cost EH 或 native IR 边界；vref `0 errors / 88 warnings`，LLVM
+root 仍保留 25 个签名冲突，作为后续 composition-root 待办。

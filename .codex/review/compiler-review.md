@@ -1169,3 +1169,8 @@ session/collaborator 解耦、长函数拆分及 PRE-013 全量 compile/test、A
 不改变 MRO、function ABI 或 terminator 行为。function structure `6 passed / 7 subtests`，LLVM root BasedPyright
 错误由 40 降至 35。Vref/cleanup host protocol 冲突、numeric/objects/inline_builtins、TypeFlow/tools、长函数和
 PRE-013 最终门禁仍未完成。
+
+2026-09-30 完成 vref/root adapter 收口：`VrefCodegenMixin` 使用 runtime-empty root marker，fragment capability
+通过 `VrefCodegenHost` 显式声明；`llvm_gen.py` 对 extern/function/EH/value/vref dispatcher 调用在 composition
+root 边界显式收窄。vref 模块 BasedPyright `0 errors / 88 warnings`，Ruff/compileall 通过；LLVM root 仍有 25 个
+多重继承签名冲突，未宣称 composition-root 全量完成或 PRE-013 门禁通过。

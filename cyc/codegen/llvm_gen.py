@@ -19,7 +19,10 @@ from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.containers import ContainerCodegenMixin
 from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.eh import EHCodegenMixin
+from cyc.codegen.eh_codegen_host import EHCodegenHost
 from cyc.codegen.externs import ExternDeclCodegenMixin
+from cyc.codegen.externs_host import ExternDeclCodegenHost
+from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.codegen.functions import FunctionCodegenMixin
 from cyc.codegen.global_codegen_host import GlobalCodegenHost
 from cyc.codegen.globals import GlobalCodegenMixin
@@ -31,9 +34,10 @@ from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.codegen.numeric import NumericCodegenMixin
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
 from cyc.codegen.types import LLVMTypeCodegenMixin
+from cyc.codegen.value_codegen_host import ValueCodegenHost
 from cyc.codegen.variant import VariantCodegenMixin
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
-from cyc.codegen.vref import VrefCodegenMixin
+from cyc.codegen.vref import VrefCodegenHost, VrefCodegenMixin
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.nodes import HirClass, HirProtocol, HirType
@@ -144,7 +148,7 @@ class LLVMCodeGen(
 
         # 第三步：按依赖顺序创建 runtime aggregate，并在类型闭合后声明 extern symbols。
         self._initialize_runtime_abi_types()
-        self._declare_externs()
+        cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
 
     def _set_codegen_builder(self, builder: object | None) -> None:
         """切换当前 IR builder，并由 codegen session 维护状态所有权。"""
@@ -272,7 +276,7 @@ class LLVMCodeGen(
         for func in mir.functions:
             if func.is_external_declaration:
                 continue
-            self._generate_function(func)
+            cast(FunctionCodegenHost, cast(object, self))._generate_function(func)
 
         # 第三步：函数体收集完 descriptor 后，再生成 module-level ABI 索引与 manifest。
         self._emit_module_abi_indexes()
@@ -293,8 +297,8 @@ class LLVMCodeGen(
             mir.global_vars
         )
         for func in mir.functions:
-            self._declare_function(func)
-        self._declare_eh_personalities(mir.functions)
+            cast(FunctionCodegenHost, cast(object, self))._declare_function(func)
+        cast(EHCodegenHost, cast(object, self))._declare_eh_personalities(mir.functions)
         # 每个 feature fragment 通过自己的窄 host view 消费 composition root。
         cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(mir)
 
@@ -309,7 +313,9 @@ class LLVMCodeGen(
     def generate_ir(self, mir: MirModule) -> str:
         """生成包含 EH metadata 的 LLVM IR 文本。"""
         _ = self.generate(mir)
-        return self._llvm_ir_with_personalities(mir.functions)
+        return cast(EHCodegenHost, cast(object, self))._llvm_ir_with_personalities(
+            mir.functions
+        )
 
     def set_hir_classes(self, classes: list[HirClass]) -> None:
         """设置 type layout 与 class ABI 生成所需的 HIR 类。"""
@@ -420,10 +426,10 @@ class LLVMCodeGen(
             exception_object = (
                 self._get_operand(instr.lhs) if instr.lhs is not None else None
             )
-            self._emit_throw(exception_object)
+            cast(EHCodegenHost, cast(object, self))._emit_throw(exception_object)
 
         elif instr.opcode == Opcode.BITCAST:
-            value = self._get_operand(instr.lhs)
+            value = cast(ValueCodegenHost, cast(object, self))._get_operand(instr.lhs)
             if instr.rhs is None:
                 raise TypeError("BITCAST requires a target type operand")
             target_hir_type = instr.rhs.value
@@ -433,11 +439,15 @@ class LLVMCodeGen(
             result = self._coerce_value_to_type(
                 value,
                 target_type,
-                target_unsigned=self._is_unsigned_type(target_hir_type),
+                target_unsigned=cast(
+                    FunctionCodegenHost, cast(object, self)
+                )._is_unsigned_type(target_hir_type),
             )
             if instr.dest is None:
                 raise TypeError("BITCAST requires a destination")
-            _ = self._bind_mir_var(instr.dest, result)
+            _ = cast(FunctionCodegenHost, cast(object, self))._bind_mir_var(
+                instr.dest, result
+            )
 
         elif instr.opcode == Opcode.STR_LEN:
             cast(CallCodegenHost, cast(object, self))._emit_str_len(instr)
@@ -459,7 +469,7 @@ class LLVMCodeGen(
 
         elif (
             cast(CallCodegenHost, cast(object, self))._emit_call_instr(instr)
-            or self._emit_vref_instr(instr)
+            or cast(VrefCodegenHost, cast(object, self))._emit_vref_instr(instr)
         ):
             pass
 

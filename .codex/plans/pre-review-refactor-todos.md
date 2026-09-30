@@ -2431,3 +2431,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：function structure `6 passed / 7 subtests`；LLVM root BasedPyright 错误由 40 降至 35。
 - Vref/cleanup host protocol 冲突、numeric/objects/inline_builtins 静态库存、TypeFlow/tools、长函数及 PRE-013
   最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 vref/root adapter 收口
+
+- `VrefCodegenMixin` 增加静态 fragment host contract 与 runtime-empty root marker；vref fragment 的 self capability
+  继续由窄协议声明，避免 vref Protocol 直接进入 `LLVMCodeGen` 多重继承。
+- `llvm_gen.py` 对 extern/function/EH/value/vref dispatcher 调用统一使用显式 host view；不改变 vref table、payload
+  ownership、zero-cost EH 或 native IR ABI。
+- 验证：vref 模块 BasedPyright `0 errors / 88 warnings`，Ruff/compileall 通过；LLVM root 当前仍有 25 个既有
+  多重继承签名冲突，numeric/objects/inline_builtins 静态库存及 PRE-013 最终门禁仍未完成。

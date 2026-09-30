@@ -22,13 +22,15 @@ from cyc.vref_abi import abi_identity_hash
 
 if TYPE_CHECKING:
 
-    class _VrefCodegenHostBase(
+    class _VrefCodegenHost(
         VrefTableCodegenHost,
         Protocol,
     ):
         """声明 vref 指令分片消费的组合 codegen 能力。"""
 
         _int1: object
+
+        def _emit_vref_instr(self, instr: MirInstr) -> bool: ...
 
         def _and_(
             self, left: object, right: object, *, name: str = ""
@@ -64,10 +66,59 @@ if TYPE_CHECKING:
             actual_name: str | None,
             target_name: str | None,
         ) -> int: ...
+
+        def _emit_vref_construct(self, instr: MirInstr) -> None: ...
+        def _emit_type_object_owned_result_vref(self, instr: MirInstr) -> None: ...
+        def _emit_vref_call(self, instr: MirInstr) -> None: ...
+        def _emit_vref_type_check(
+            self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        ) -> None: ...
+        def _emit_vref_extract_type_id(
+            self, instr: MirInstr, vref_value: object
+        ) -> None: ...
+        def _emit_vref_extract_raw_object(
+            self, instr: MirInstr, vref_value: object
+        ) -> None: ...
+        def _emit_vref_method_ptr(
+            self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        ) -> None: ...
+        def _emit_vref_extract_object(
+            self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        ) -> None: ...
+        def _vref_type_id_match(
+            self, actual_type_id: object, expected_type_ids: object
+        ) -> object: ...
+        def _vtable_pointer_for_target_and_type_id(
+            self, target_name: str, actual_type_id: object
+        ) -> object: ...
+        def _populate_vref_witness_lookup_candidates(self, target_name: str) -> None: ...
+        def _adjust_class_pointer_by_type_id(
+            self,
+            obj_ptr: object,
+            actual_type_id: object,
+            target_name: str,
+        ) -> object: ...
+        def _emit_vref_dynamic_call(
+            self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        ) -> None: ...
+        def _vref_table_slots(
+            self, vtable_ptr: object, *, clean: bool, name: str
+        ) -> object: ...
+        def _vref_table_type_id(self, vtable: object, *, name: str) -> object: ...
+
+    class _VrefCodegenHostBase:
+        """静态 root 不直接继承 vref capability Protocol。"""
+
 else:
+    _VrefCodegenHost = object
     _VrefCodegenHostBase = object
 
-__all__: list[str] = ["VrefCodegenMixin"]
+if TYPE_CHECKING:
+    VrefCodegenHost = _VrefCodegenHost
+else:
+    VrefCodegenHost = object
+
+__all__: list[str] = ["VrefCodegenHost", "VrefCodegenMixin"]
 
 
 def _metadata_hir_type(meta: dict[str, object], key: str) -> HirType | None:
@@ -96,7 +147,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
 ):
     """Lower MIR vref construction, dynamic calls, and unsafe casts."""
 
-    def _emit_vref_instr(self, instr: MirInstr) -> bool:
+    def _emit_vref_instr(self: _VrefCodegenHost, instr: MirInstr) -> bool:
         if instr.opcode == Opcode.VREF_CONSTRUCT:
             self._emit_vref_construct(instr)
             return True
@@ -108,7 +159,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
             return True
         return False
 
-    def _emit_vref_construct(self, instr: MirInstr) -> None:
+    def _emit_vref_construct(self: _VrefCodegenHost, instr: MirInstr) -> None:
         destination = mir_instruction_dest(instr)
         obj = self._get_operand(instr.lhs)
         meta = (
@@ -129,7 +180,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         value = self._insert_value(value, vtable, 1, name=destination.name.strip("%"))
         self._bind_mir_var(destination, value)
 
-    def _emit_type_object_owned_result_vref(self, instr: MirInstr) -> None:
+    def _emit_type_object_owned_result_vref(self: _VrefCodegenHost, instr: MirInstr) -> None:
         destination = mir_instruction_dest(instr)
         owned_result = self._get_operand(instr.lhs)
         meta = (
@@ -164,7 +215,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         )
         self._bind_mir_var(destination, value)
 
-    def _emit_vref_call(self, instr: MirInstr) -> None:
+    def _emit_vref_call(self: _VrefCodegenHost, instr: MirInstr) -> None:
         vref_value = self._get_operand(instr.lhs)
         meta = (
             instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
@@ -188,7 +239,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         self._emit_vref_dynamic_call(instr, vref_value, meta)
 
     def _emit_vref_type_check(
-        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name="vref_match_obj")
@@ -223,7 +274,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         result.add_incoming(is_match, load_block)
         self._bind_mir_var(destination, result)
 
-    def _emit_vref_extract_type_id(self, instr: MirInstr, vref_value: object) -> None:
+    def _emit_vref_extract_type_id(self: _VrefCodegenHost, instr: MirInstr, vref_value: object) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name="vref_type_obj")
         vtable_ptr = self._extract_value(vref_value, 1, name="vref_type_table")
@@ -236,7 +287,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         self._bind_mir_var(destination, actual_type_id)
 
     def _emit_vref_extract_raw_object(
-        self, instr: MirInstr, vref_value: object
+        self: _VrefCodegenHost, instr: MirInstr, vref_value: object
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name=destination.name.strip("%"))
@@ -248,7 +299,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         )
 
     def _emit_vref_method_ptr(
-        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         method = meta.get("method")
         clean_abi = meta.get("vref_abi") == "clean"
@@ -280,7 +331,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         self._bind_mir_var(destination, fn)
 
     def _emit_vref_extract_object(
-        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name=destination.name.strip("%"))
@@ -313,7 +364,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         )
 
     def _vref_type_id_match(
-        self, actual_type_id: object, expected_type_ids: object
+        self: _VrefCodegenHost, actual_type_id: object, expected_type_ids: object
     ) -> object:
         if not isinstance(expected_type_ids, (list, tuple)):
             raise TypeError("vref expected type ids must be a sequence")
@@ -337,7 +388,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         return result
 
     def _vtable_pointer_for_target_and_type_id(
-        self, target_name: str, actual_type_id: object
+        self: _VrefCodegenHost, target_name: str, actual_type_id: object
     ) -> object:
         self._populate_vref_witness_lookup_candidates(target_name)
         vtable_ptr_type = self._ptr_to(self._vtable_type)
@@ -416,7 +467,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         self._position_at_end(done_block)
         return self._load(result_slot, name=f"owned_result_vref_{target_name}_table")
 
-    def _populate_vref_witness_lookup_candidates(self, target_name: str) -> None:
+    def _populate_vref_witness_lookup_candidates(self: _VrefCodegenHost, target_name: str) -> None:
         for actual_name in sorted(self._hir_class_map):
             try:
                 self._vtable_pointer(target_name, actual_name)
@@ -424,7 +475,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
                 continue
 
     def _adjust_class_pointer_by_type_id(
-        self,
+        self: _VrefCodegenHost,
         ptr: VrefIRValueLike,
         actual_type_id: object,
         target_name: str | None,
@@ -455,7 +506,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
         return result
 
     def _emit_vref_dynamic_call(
-        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         method = meta.get("method")
         call_args = _vref_call_arguments(meta)
@@ -522,7 +573,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
             self._mark_unsigned(result, required_mir_var_hir_type(destination))
 
     def _vref_table_slots(
-        self, vtable_ptr: object, *, clean: bool, name: str
+        self: _VrefCodegenHost, vtable_ptr: object, *, clean: bool, name: str
     ) -> object:
         vtable_ptr = self._bitcast(
             vtable_ptr, self._ptr_to(self._vtable_type), name=f"{name}_table_ptr"
@@ -533,5 +584,5 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实�
             slots, self._ptr_to(self._vfn_ptr_type), name=f"{name}_ptr"
         )
 
-    def _vref_table_type_id(self, vtable: object, *, name: str) -> object:
+    def _vref_table_type_id(self: _VrefCodegenHost, vtable: object, *, name: str) -> object:
         return self._extract_value(vtable, 3, name=name)

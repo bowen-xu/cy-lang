@@ -22,6 +22,8 @@ class ExternDeclCodegenHost(Protocol):
     _type_object_result_layout_descriptor_type: object
     _void: object
 
+    def _declare_externs(self) -> None: ...
+
     def _create_function(
         self,
         name: str,
