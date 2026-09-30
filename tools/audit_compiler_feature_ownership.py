@@ -7,6 +7,7 @@ import ast
 import fnmatch
 import json
 import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
@@ -65,6 +66,14 @@ class _ModuleOwner:
     stage: str
     feature: str
     role: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Arguments:
+    """保存 ownership audit 的类型化 CLI 参数。"""
+
+    root: Path
+    as_json: bool
 
 
 def audit_compiler_feature_ownership(
@@ -253,20 +262,31 @@ def _import_target(node: ast.AST) -> tuple[str, int] | None:
     return None
 
 
-def main(argv: list[str] | None = None) -> int:
-    """运行 ownership/import-policy 审计并输出 JSON。"""
+def _parse_args(argv: Sequence[str] | None) -> _Arguments:
+    """解析并收窄 ownership audit 的 CLI 参数。"""
 
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("--root", type=Path, default=_ROOT)
     _ = parser.add_argument("--json", action="store_true")
-    parsed = parser.parse_args(argv)
-    root = cast(Path, parsed.root)
+    values = cast(Mapping[str, object], vars(parser.parse_args(argv)))
+    root = values.get("root")
+    as_json = values.get("json")
+    if not isinstance(root, Path) or not isinstance(as_json, bool):
+        raise TypeError("feature ownership audit arguments have invalid types")
+    return _Arguments(root=root, as_json=as_json)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """运行 ownership/import-policy 审计并输出 JSON。"""
+
+    args = _parse_args(argv)
+    root = args.root
     findings = audit_compiler_feature_ownership(root.resolve())
     payload = {
         "passed": not findings,
         "findings": [finding.as_json() for finding in findings],
     }
-    if cast(bool, parsed.json):
+    if args.as_json:
         print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
     else:
         print("Compiler feature ownership audit: " + ("passed" if not findings else "failed"))

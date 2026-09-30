@@ -2851,3 +2851,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   suppression。
 - 验证：目标模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall；`test_cyc_adhoc_audit.py` `6 passed`；
   coding-standard strict 继续为 `921 modules / 0 findings`。tools 其余 reader/gate payload 类型库存继续列为待办。
+
+### 2026-10-01 PRE-002 compiler feature-ownership CLI contract batch
+
+- 为 `tools/audit_compiler_feature_ownership.py` 的 argparse namespace 增加 `_Arguments` 类型化边界和 `_parse_args()`，
+  明确 `Path`/`bool` 输入；保留 manifest 解析、ownership violation 分类、JSON 输出及 fail-closed 退出码。
+- 验证：目标脚本 BasedPyright `0 errors / 0 warnings`、Ruff、compileall；`test_compiler_feature_ownership.py` `2 passed`；
+  coding-standard strict 继续为 `921 modules / 0 findings`。

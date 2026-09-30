@@ -1315,6 +1315,10 @@ MRO。adapter runtime-MRO 结构测试已加入，HIR 适配、导入解析、Ty
 批次前减少 205 条 warning；目标模块 Ruff/compileall、coding-standard `921/0` 通过。其余 engine/context warning、tools
 类型边界、composition-root 完整迁移和 PRE-013 最终门禁仍待完成。
 
+2026-10-01 PRE-002 compiler feature-ownership CLI contract batch：`audit_compiler_feature_ownership.py` 增加 `_Arguments`
+和 `_parse_args()`，将 CLI namespace 收窄为 `Path`/`bool`，保留 manifest、violation 分类、JSON 输出和退出码行为。目标
+BasedPyright `0/0`、Ruff/compileall，`test_compiler_feature_ownership.py` `2 passed`，coding-standard `921/0` 通过。
+
 2026-10-01 PRE-002 tools ad-hoc audit CLI contract batch：`audit_cyc_adhoc_contracts.py` 已将 argparse namespace 和
 JSON baseline 输入收窄为显式 `Path`、`bool` 与 `Mapping[str, object]`，保持 baseline fail-closed 校验及 CLI 兼容。目标
 BasedPyright `0/0`、Ruff/compileall，`test_cyc_adhoc_audit.py` `6 passed`；tools 其余 Any/unknown 类型与最终长门禁仍待完成。

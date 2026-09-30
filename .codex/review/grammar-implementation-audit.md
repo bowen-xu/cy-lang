@@ -1550,6 +1550,10 @@ ABI/LLJIT/native 验证继续列入待办。
 Ruff/compileall，`test_mir_hir_write_structure.py` `2 passed`，coding-standard `921/0` 通过；tools 余下 Any/unknown
 库存继续列为待办。
 
+2026-10-01 compiler feature-ownership CLI contract batch：ownership 审计脚本新增类型化参数解析边界，未改变 manifest、
+import-policy violation 或 JSON/退出码契约。目标 BasedPyright `0/0`、Ruff/compileall，`test_compiler_feature_ownership.py`
+`2 passed`，coding-standard `921/0` 通过。
+
 2026-10-01 tools ad-hoc audit CLI contract batch：`audit_cyc_adhoc_contracts.py` 的 CLI 参数和 JSON baseline 已通过
 `Path`、`bool`、`Mapping[str, object]` 显式边界建模；baseline 规则、输出格式和 fail-closed 行为未变。目标 BasedPyright
 `0/0`、Ruff/compileall，`test_cyc_adhoc_audit.py` `6 passed`；tools 其余类型库存继续待处理。
