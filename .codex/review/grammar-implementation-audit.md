@@ -1684,3 +1684,7 @@ BasedPyright 0 errors、implicit-concat 0，Ruff/compileall 与 coding-standard 
 2026-10-01 compiler gate unused-result closure：9 个阶段的 46 个纯副作用调用已显式使用 `_ =` 接收返回值；未改变文件写入、
 编译探针、异常传播或 gate 判定语义。目录 BasedPyright 0 errors、unused-result 0，Ruff/compileall 与 coding-standard strict
 `922/0` 通过；剩余主要为共享 state `reportAny` 和 PRE-013 未完成项。
+
+2026-10-01 external lifecycle prepare-07 state contract：prepare-07 已通过专用 `_ExternalLifecyclePrepareState` Protocol 收窄
+fixture 写入、可执行探针、externalized 编译和 IR 检查回调；未改变 gate/IR/ABI 语义。目标 BasedPyright/Ruff/compileall 0/0，
+coding-standard strict `922/0`；其余 gate state contract、composition-root 与 PRE-013 仍待处理。

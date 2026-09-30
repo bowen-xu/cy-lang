@@ -4,14 +4,106 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _WriteCase(Protocol):
+    """描述 external lifecycle fixture 写入能力。"""
+
+    def __call__(self, case_dir: Path, source: str, *, dependency: str = "") -> Path: ...
+
+
+class _RunExecutable(Protocol):
+    """描述 external lifecycle 可执行文件探针能力。"""
+
+    def __call__(
+        self,
+        case_dir: Path,
+        source: str,
+        *,
+        dependency: str = "",
+        allow_stderr: bool = False,
+    ) -> int | None: ...
+
+
+class _CompileFile(Protocol):
+    """描述 external lifecycle 的窄编译入口。"""
+
+    def __call__(
+        self,
+        filepath: str,
+        *,
+        search_paths: list[str],
+        compiled: dict[str, object],
+        opt_level: str | int | None = 0,
+        externalize_imported_dependencies: bool = False,
+    ) -> str: ...
+
+
+class _IrChecks(Protocol):
+    """描述两段 IR 检查回调。"""
+
+    def __call__(self, ir: str, scope_ir: str, target: dict[str, bool]) -> None: ...
+
+
+class _ParameterIrChecks(Protocol):
+    """描述带 consume/main 函数的 IR 检查回调。"""
+
+    def __call__(
+        self, ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
+    ) -> None: ...
+
+
+class _CompileExternalized(Protocol):
+    """描述 externalized 模块编译回调。"""
+
+    def __call__(
+        self, case_dir: Path, source: str, function_name: str = "scope"
+    ) -> tuple[str, str]: ...
+
+
+class _ExternalLifecyclePrepareState(Protocol):
+    """声明 external lifecycle prepare-07 阶段使用的窄 state 能力。"""
+
+    root: Path
+    checks: dict[str, bool]
+    errors: list[str]
+    dependency_source: str
+    collect_external_origin_source: str
+    type_support_source: str
+    variant_member_support_source: str
+    runtime_container_element_source: str
+    lower_module_source: str
+    generate_source: str
+    class_dtor_source: str
+    external_dtor_source: str
+    compile_file: _CompileFile
+    write_case: _WriteCase
+    run_executable: _RunExecutable
+    compile_externalized: _CompileExternalized
+    fill_common_ir_checks: _IrChecks
+    fill_dict_list_ir_checks: _IrChecks
+    fill_dict_list_parameter_ir_checks: _ParameterIrChecks
+    fill_list_tuple_parameter_ir_checks: _ParameterIrChecks
+    fill_list_tuple_ir_checks: _IrChecks
+    fill_dict_variant_list_ir_checks: _IrChecks
+    fill_dict_variant_list_parameter_ir_checks: _ParameterIrChecks
+    fill_tuple_set_ir_checks: _IrChecks
+    fill_tuple_set_parameter_ir_checks: _ParameterIrChecks
+    dependency_module_global_variant_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_array_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_array_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_set_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_set_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_dict_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_dict_list_rollback_ir_checks: dict[str, bool]
+
+
+def run(state: _ExternalLifecyclePrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:

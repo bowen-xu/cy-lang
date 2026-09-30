@@ -2960,3 +2960,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标目录 BasedPyright `0 errors / 6,843 warnings`，`reportUnusedCallResult=0`；Ruff、compileall、coding-standard strict
   `922 modules / 0 findings` 通过。新增的 5 条长行已分行处理。
 - 其余告警主要为共享 `CompilerGateState` 的 `reportAny`；state Protocol、composition-root 和 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 external lifecycle prepare-07 state contract
+
+- 为 `external_lifecycle_prepare_07.py` 增加阶段专用 `_ExternalLifecyclePrepareState` Protocol，并为 fixture 写入、可执行探针、externalized 编译和 8 组 IR 检查回调声明窄签名；保留所有 source/check/error 字段和回调安装顺序。
+- 目标模块 BasedPyright 从 40 条告警降至 `0 errors / 0 warnings`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过。未改变 gate fixture、zero-cost EH IR 检查或 ABI 探针语义。
+- 其余 workspace/verify state contract、composition-root 和 PRE-013 长门禁仍未完成。

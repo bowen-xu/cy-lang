@@ -1481,3 +1481,7 @@ state Protocol 与 PRE-013 runtime gate 继续待办。
 2026-10-01 PRE-002 compiler gate unused-result closure：为 9 个阶段的 46 个纯副作用调用补充 `_ =`，明确写文件、编译探针和
 fixture 准备调用的返回值被有意忽略；调用顺序、异常传播、gate 判定与 ABI 边界不变。目录 BasedPyright `0 errors / 6,843 warnings`、
 `reportUnusedCallResult=0`，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
+2026-10-01 PRE-002 external lifecycle prepare-07 state contract：为 prepare-07 增加阶段专用 state Protocol，显式声明 fixture 写入、
+可执行探针、externalized 编译和 8 组 IR 检查回调；回调安装顺序、source/check/error 字段、zero-cost EH 检查和 ABI 探针保持不变。
+目标模块 BasedPyright 从 40 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
