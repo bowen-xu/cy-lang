@@ -25,6 +25,7 @@ __all__: list[str] = [
     "mir_instruction_lhs",
     "mir_operand_string",
     "mir_var_hir_type",
+    "required_mir_var_hir_type",
     "static_call_payload",
 ]
 
@@ -98,3 +99,12 @@ def mir_var_hir_type(variable: MirVar) -> HirType | None:
     """返回 MIR variable 携带的 HIR type metadata。"""
 
     return cast(HirType | None, cast(object, variable.type))
+
+
+def required_mir_var_hir_type(variable: MirVar) -> HirType:
+    """返回 vref ABI boundary 要求存在的 MIR HIR type。"""
+
+    value = mir_var_hir_type(variable)
+    if value is None:
+        raise TypeError(f"MIR variable {variable.name!r} requires HIR type metadata")
+    return value

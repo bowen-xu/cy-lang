@@ -10,7 +10,7 @@ from cyc.codegen.container_runtime_contracts import (
 )
 from cyc.codegen.vref_table_codegen_contracts import (
     mir_instruction_dest,
-    mir_var_hir_type,
+    required_mir_var_hir_type,
 )
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
@@ -505,7 +505,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # å®žä¾
             )
             arg = self._retain_value_for_container_boundary(
                 arg,
-                mir_var_hir_type(arg_var),
+                required_mir_var_hir_type(arg_var),
                 arg_var,
                 callable_storage_abi=callable_storage_abi,
                 clean_callable=clean_callable_param,
@@ -519,7 +519,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # å®žä¾
             destination = mir_instruction_dest(instr)
             result = self._call(fn, args, name=destination.name.strip("%"))
             self._bind_mir_var(destination, result)
-            self._mark_unsigned(result, mir_var_hir_type(destination))
+            self._mark_unsigned(result, required_mir_var_hir_type(destination))
 
     def _vref_table_slots(
         self, vtable_ptr: object, *, clean: bool, name: str

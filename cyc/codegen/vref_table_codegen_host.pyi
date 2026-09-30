@@ -229,7 +229,7 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     def _retain_value_for_container_boundary(
         self,
         value: VrefTableIRValueLike,
-        hir_type: HirType | None,
+        hir_type: HirType,
         source_var: MirVar,
         *,
         callable_storage_abi: CallableStorageAbi | None,

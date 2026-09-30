@@ -7,7 +7,7 @@ from cyc.codegen.vref_table_codegen_contracts import (
     dispatch_payload,
     mir_instruction_dest,
     mir_instruction_lhs,
-    mir_var_hir_type,
+    required_mir_var_hir_type,
     static_call_payload,
 )
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
@@ -348,7 +348,7 @@ class VrefTableCodegenStaticDispatchMixin:
                 return value
             return self._retain_value_for_container_boundary(
                 value,
-                mir_var_hir_type(argument),
+                required_mir_var_hir_type(argument),
                 argument,
                 callable_storage_abi=callable_storage_abi,
                 clean_callable=clean_callable,
