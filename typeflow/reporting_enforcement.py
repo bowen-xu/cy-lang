@@ -11,7 +11,8 @@ from typeflow.classes import ClassDef
 from typeflow.differential import DifferentialCategory
 from typeflow.functions import FunctionDef
 from typeflow.incremental import TypeFlowIncrementalSession
-from typeflow.reporting import (
+from typeflow.reporting_hir_contract import HIRAnnotationTargetContract
+from typeflow.reporting_models import (
     SemanticHIRAnnotationSuggestion,
     SemanticHIRBatchFailure,
     SemanticHIRBatchReport,
@@ -19,7 +20,6 @@ from typeflow.reporting import (
     SemanticHIREnforcementPlan,
     SemanticHIRFunctionReport,
 )
-from typeflow.reporting_hir_contract import HIRAnnotationTargetContract
 from typeflow.types import TypeKind
 
 from .reporting_hir_selection import (

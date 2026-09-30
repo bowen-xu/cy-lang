@@ -18,10 +18,6 @@ from typeflow.functions import FunctionDef
 from typeflow.incremental import TypeFlowIncrementalSession
 from typeflow.model import For, If, Match, Stmt, Try, While
 from typeflow.model import Return as TypeFlowReturn
-from typeflow.reporting import (
-    SemanticHIRFunctionReport,
-    SemanticHIRTypeRelation,
-)
 from typeflow.reporting_hir_contract import (
     HIRAdapterContract,
     HIRFunctionContract,
@@ -29,6 +25,8 @@ from typeflow.reporting_hir_contract import (
     HIRReturnContract,
     has_resolved_type,
 )
+from typeflow.reporting_models import SemanticHIRFunctionReport
+from typeflow.reporting_type_relation import SemanticHIRTypeRelation
 from typeflow.types import TypeKey, TypeKind, parse_type
 
 from .reporting_hir_selection import (

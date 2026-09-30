@@ -5,15 +5,17 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
-from typing import TypeVar
+from typing import Protocol, TypeVar, cast
 
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine
+from typeflow.engine_api import TypeFlowEngineAPI, TypeFlowEngineFactory
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import (
     FunctionDef,
     FunctionKey,
+    FunctionParam,
     FunctionSummary,
     ModuleDef,
     ModuleSummary,
@@ -35,6 +37,28 @@ __all__: list[str] = ["TypeFlowIncrementalSession"]
 
 _MapKey = TypeVar("_MapKey")
 _MapValue = TypeVar("_MapValue")
+
+
+class _IncrementalEngineAPI(TypeFlowEngineAPI, Protocol):
+    """增量摘要重放所需的内部引擎能力。"""
+
+    functions: dict[str, list[FunctionDef]]
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    def _solve_function_summary(
+        self,
+        function: FunctionDef,
+        key: FunctionKey,
+        args: list[AbstractValue],
+        *,
+        base_env: TypeEnv | None = None,
+    ) -> AbstractValue: ...
+
+    def _specialize_function(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionDef: ...
+
+    def _param_signature_item(self, param: FunctionParam) -> str | None: ...
 
 
 class TypeFlowIncrementalSession:
@@ -248,15 +272,19 @@ class TypeFlowIncrementalSession:
             revisions=self._reachable_revisions(module_name),
         )
 
-    def _new_engine(self, *, seed_modules: Iterable[str] = ()) -> TypeFlowEngine:
-        engine = TypeFlowEngine(
-            functions=self._functions,
-            modules=tuple(self._modules.values()),
-            classes=self._classes,
-            interfaces=self._interfaces,
-            type_aliases=self._type_aliases,
-            policy=self._policy,
-            max_summary_iterations=self._max_summary_iterations,
+    def _new_engine(self, *, seed_modules: Iterable[str] = ()) -> _IncrementalEngineAPI:
+        engine_factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
+        engine = cast(
+            _IncrementalEngineAPI,
+            engine_factory(
+                functions=self._functions,
+                modules=tuple(self._modules.values()),
+                classes=self._classes,
+                interfaces=self._interfaces,
+                type_aliases=self._type_aliases,
+                policy=self._policy,
+                max_summary_iterations=self._max_summary_iterations,
+            ),
         )
         for module_name in sorted(seed_modules):
             cached = self._summary_cache.get(module_name)
@@ -367,7 +395,7 @@ class TypeFlowIncrementalSession:
 
     def _module_summary_from_engine(
         self,
-        engine: TypeFlowEngine,
+        engine: _IncrementalEngineAPI,
         module_name: str,
         *,
         previous: ModuleSummary | None = None,
@@ -378,7 +406,7 @@ class TypeFlowIncrementalSession:
 
     def _replay_previous_function_summaries(
         self,
-        engine: TypeFlowEngine,
+        engine: _IncrementalEngineAPI,
         module_name: str,
         previous: ModuleSummary,
     ) -> None:
@@ -400,7 +428,7 @@ class TypeFlowIncrementalSession:
 
     def _function_for_summary_key(
         self,
-        engine: TypeFlowEngine,
+        engine: _IncrementalEngineAPI,
         module_name: str,
         key: FunctionKey,
         args: list[AbstractValue],
@@ -423,7 +451,7 @@ class TypeFlowIncrementalSession:
         return None
 
     def _function_param_signature(
-        self, engine: TypeFlowEngine, function: FunctionDef
+        self, engine: _IncrementalEngineAPI, function: FunctionDef
     ) -> tuple[str | None, ...]:
         return tuple(engine._param_signature_item(param) for param in function.params)
 

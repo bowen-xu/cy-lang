@@ -11,6 +11,7 @@ __all__: list[str] = []
 from typeflow.classes import ClassDef
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine, TypeFlowResult
+from typeflow.engine_api import TypeFlowEngineAPI, TypeFlowEngineFactory
 from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.incremental import TypeFlowIncrementalSession
 from typeflow.model import Stmt
@@ -346,7 +347,8 @@ def analyze_semantic_hir_function_with_typeflow(
             initial_env=initial_env,
         ).result
     modules = semantic_hir_report_modules(module)
-    engine = TypeFlowEngine(
+    engine_factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
+    engine: TypeFlowEngineAPI = engine_factory(
         modules=tuple(typed_adapter.adapt_module(item) for item in modules),
         classes=(
             *tuple(builtin_classes),

@@ -10,6 +10,7 @@ __all__ = ["run_fixture"]
 
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.engine import TypeFlowEngine, TypeFlowError
+from typeflow.engine_api import TypeFlowEngineAPI, TypeFlowEngineFactory
 from typeflow.fixture_models import FixtureOutcome
 from typeflow.functions import FunctionDef, ModuleDef
 
@@ -191,7 +192,8 @@ from .fixture_writes import (
 
 def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
     """运行一个声明式 TypeFlow fixture 并返回分析结果。"""
-    engine = TypeFlowEngine(
+    engine_factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
+    engine: TypeFlowEngineAPI = engine_factory(
         functions=tuple(
             _function(item) for item in _records(spec.get("functions", ()))
         ),
