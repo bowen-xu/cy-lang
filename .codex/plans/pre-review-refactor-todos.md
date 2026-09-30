@@ -3002,6 +3002,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 compileall、Ruff 通过；operator/tuple integration `64 passed`，coding-standard strict `922 modules / 0 findings`。开放式 mixin BasedPyright 诊断与基线一致，未新增 suppression。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 HIR return expression closure
+
+- 将 `cyc/hir/semantic_analysis/statements.py::_infer_stmt` 中 return value 的 storage expression inference 与 variant boxing 抽为 `_infer_return_expression`；return type constraint、closed ABI、protocol coercion、escape 和 numeric checks 仍由 statement orchestration 负责。
+- 保持 list/dict/set storage inference、variant boxing 条件、bare-return tracking 与 return error 顺序不变。
+- 目标模块 compileall、Ruff 通过；cref integration `30 passed`；scope-overloader 中 3 个 const-eval 断言在反向基线复现（`3 failed / 109 deselected`），确认与本批无关；coding-standard strict `922 modules / 0 findings`。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。

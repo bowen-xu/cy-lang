@@ -1717,6 +1717,11 @@ composition-root 与 PRE-013 继续待办。
 `64 passed`，coding-standard strict `922/0`，fragment BasedPyright 诊断与基线一致，未修改生成代码或 `lljit/`。其余 PRE-010/PRE-011、
 composition-root 与 PRE-013 继续待办。
 
+2026-10-01 PRE-010 HIR return expression closure：`statements.py` 将 return value 的 storage inference/variant boxing 从 `_infer_stmt` 中隔离，
+保持 return constraint、closed ABI、protocol/escape checks；compileall/Ruff 通过，cref integration `30 passed`，scope-overloader 的 3 个
+const-eval 断言在反向基线复现，coding-standard strict `922/0`，未修改生成代码或 `lljit/`。其余 PRE-010/PRE-011、composition-root 与
+PRE-013 继续待办。
+
 2026-10-01 callable-storage prepare/verify payload typing batch：prepare-03/04 的 raw-check 字典和 violation 列表、verify-01/04/08 的
 iterator/payload/union extraction 局部类型已收窄；gate steps 为 `58 files / 0 errors / 5,042 warnings`，目标文件 Ruff/compileall 通过。
 该批次未触碰生成代码或 `lljit/`，也未改变 zero-cost EH、payload ownership、cleanup 或 native ABI 边界；verify 共享 collaborator 的动态

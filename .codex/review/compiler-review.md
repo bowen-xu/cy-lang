@@ -1572,6 +1572,12 @@ array/tuple/dict-view coercion、membership metadata 和错误边界保持不变
 passed`，coding-standard strict `922/0`；开放式 mixin BasedPyright 诊断与基线一致。其余 PRE-010/PRE-011、composition-root
 session/collaborator 和 PRE-013 全量门禁仍未完成。
 
+2026-10-01 PRE-010 HIR return expression closure：将 return value 的 storage expression inference 与 variant boxing 抽为独立协作方法，
+statement 总控继续负责 return constraint、closed ABI、protocol coercion、escape 与 numeric checks；list/dict/set storage、variant boxing 和
+bare-return tracking 顺序保持不变。目标模块 compileall/Ruff 通过，cref integration `30 passed`；scope-overloader 的 3 个 const-eval
+断言在反向基线复现（`3 failed / 109 deselected`），未归因于本批；coding-standard strict `922/0`。其余 PRE-010/PRE-011、composition-root
+session/collaborator 和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：将 finally body 扫描中的循环 target clean-context 更新、return-call
 zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
 context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余

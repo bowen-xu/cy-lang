@@ -74,19 +74,7 @@ class StatementInferenceMixin:
                     else None
                 )
                 return_hint_type = self._current_return_type or return_constraint
-                if return_hint_type and isinstance(
-                    stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)
-                ):
-                    stmt.value = self._infer_storage_expr(stmt.value, return_hint_type)
-                else:
-                    self._infer_expr(stmt.value)
-                if (
-                    return_hint_type
-                    and self._is_variant_target(return_hint_type)
-                    and not isinstance(stmt.value, HirVariantConsExpr)
-                    and not self._current_return_closed_abi
-                ):
-                    stmt.value = self._box_variant_expr(return_hint_type, stmt.value)
+                self._infer_return_expression(stmt, return_hint_type)
                 if (
                     self._infer_current_return_type
                     and self._current_return_type is None
@@ -229,6 +217,29 @@ class StatementInferenceMixin:
             pass
         elif isinstance(stmt, HirFunction):
             self._infer_function(stmt)
+
+    def _infer_return_expression(
+        self,
+        stmt: HirReturn,
+        return_hint_type: HirType | None,
+    ) -> None:
+        """Infer a return expression and apply storage/variant normalization."""
+
+        if stmt.value is None:
+            return
+        if return_hint_type and isinstance(
+            stmt.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)
+        ):
+            stmt.value = self._infer_storage_expr(stmt.value, return_hint_type)
+        else:
+            self._infer_expr(stmt.value)
+        if (
+            return_hint_type
+            and self._is_variant_target(return_hint_type)
+            and not isinstance(stmt.value, HirVariantConsExpr)
+            and not self._current_return_closed_abi
+        ):
+            stmt.value = self._box_variant_expr(return_hint_type, stmt.value)
 
     def _check_vref_return_does_not_escape_local(self, expr: HirExpression) -> None:
         if not isinstance(self._resolve_type(expr.resolved_type), HirVrefType):
