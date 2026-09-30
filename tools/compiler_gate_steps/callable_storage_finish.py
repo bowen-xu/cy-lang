@@ -2,12 +2,78 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from typing import Protocol
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStorageFinishState(Protocol):
+    """声明 callable-storage finish 阶段的检查结果能力。"""
+
+    checks: dict[str, bool]
+    errors: list[str]
+    representative_shapes: dict[str, str]
+    exception_scanner_context_omissions: list[str]
+    recursive_child_accessor_external_violations: list[str]
+
+    type_object_static_return_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_not_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_match_binding_ir_checks: dict[str, bool]
+    type_object_static_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_constructor_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_tuple_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_list_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_dict_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_container_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_container_callable_param_ir_checks: dict[str, bool]
+    vref_dynamic_return_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_return_not_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_return_match_binding_ir_checks: dict[str, bool]
+    vref_dynamic_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_return_isinstance_ir_checks: dict[str, bool]
+    variant_method_return_match_binding_ir_checks: dict[str, bool]
+    variant_method_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+
+
+def run(state: _CallableStorageFinishState) -> object:
     """执行当前 gate 阶段。
 
     Args:

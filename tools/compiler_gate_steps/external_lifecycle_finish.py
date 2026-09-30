@@ -2,12 +2,67 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from typing import Protocol
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _ExternalLifecycleFinishState(Protocol):
+    """声明 external lifecycle finish 阶段的检查结果能力。"""
+
+    checks: dict[str, bool]
+    errors: list[str]
+    normal_ir_checks: dict[str, bool]
+    unwind_ir_checks: dict[str, bool]
+    normal_dict_list_ir_checks: dict[str, bool]
+    unwind_dict_list_ir_checks: dict[str, bool]
+    normal_dict_list_parameter_ir_checks: dict[str, bool]
+    unwind_dict_list_parameter_ir_checks: dict[str, bool]
+    normal_list_tuple_ir_checks: dict[str, bool]
+    unwind_list_tuple_ir_checks: dict[str, bool]
+    normal_list_tuple_parameter_ir_checks: dict[str, bool]
+    unwind_list_tuple_parameter_ir_checks: dict[str, bool]
+    normal_dict_variant_list_ir_checks: dict[str, bool]
+    unwind_dict_variant_list_ir_checks: dict[str, bool]
+    normal_dict_variant_list_parameter_ir_checks: dict[str, bool]
+    unwind_dict_variant_list_parameter_ir_checks: dict[str, bool]
+    normal_tuple_set_ir_checks: dict[str, bool]
+    unwind_tuple_set_ir_checks: dict[str, bool]
+    normal_tuple_set_parameter_ir_checks: dict[str, bool]
+    unwind_tuple_set_parameter_ir_checks: dict[str, bool]
+    normal_tuple_dict_list_ir_checks: dict[str, bool]
+    unwind_tuple_dict_list_ir_checks: dict[str, bool]
+    normal_tuple_dict_list_parameter_ir_checks: dict[str, bool]
+    unwind_tuple_dict_list_parameter_ir_checks: dict[str, bool]
+    normal_array_ir_checks: dict[str, bool]
+    unwind_array_ir_checks: dict[str, bool]
+    normal_array_parameter_ir_checks: dict[str, bool]
+    unwind_array_parameter_ir_checks: dict[str, bool]
+    normal_variant_parameter_ir_checks: dict[str, bool]
+    unwind_variant_parameter_ir_checks: dict[str, bool]
+    normal_variant_list_ir_checks: dict[str, bool]
+    unwind_variant_list_ir_checks: dict[str, bool]
+    normal_variant_list_parameter_ir_checks: dict[str, bool]
+    unwind_variant_list_parameter_ir_checks: dict[str, bool]
+    normal_parameter_ir_checks: dict[str, bool]
+    unwind_parameter_ir_checks: dict[str, bool]
+    dependency_module_global_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_container_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_container_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_dict_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_dict_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_variant_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_variant_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_array_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_array_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_set_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_set_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_dict_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_tuple_dict_list_rollback_ir_checks: dict[str, bool]
+
+
+def run(state: _ExternalLifecycleFinishState) -> object:
     """执行当前 gate 阶段。
 
     Args:
