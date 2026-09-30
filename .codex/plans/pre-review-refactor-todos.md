@@ -1931,6 +1931,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 收口范围冻结与剩余项记录
+
+- 本轮已提交的核心重构批次保持在可审查范围：TypeFlow engine host contracts、reporting type-relation ownership、
+  vref codegen/HIR metadata boundary 均已完成，并通过各自的窄静态检查与精准测试。
+- 按“尽快收口”要求，次要库存暂不继续扩张处理，明确保留以下未完成项：`tools/compiler_gate_steps/` 的动态
+  `SimpleNamespace` gate state 类型化、numeric/adapter 等零散 codegen fragments、composition-root session/collaborator
+  完整迁移、40 个大模块及 PRE-010 长函数拆分、PRE-011 动态访问边界，以及 PRE-013 全量 BasedPyright、ABI、LLJIT/native
+  回归。该列表是待办而非完成声明。
+- 未修改生成 ANTLR、registry/Unicode 产物或 `lljit/` 子模块；当前提交仅包含已验证的实现和审计记录。
+
 ### 2026-09-30 PRE-004 vref codegen contract closure
 
 - 为 `cyc/codegen/vref.py` 建立显式组合 host contract，补齐 vref 指令所需的 IR、trap、phi、unsigned 和 class-pointer

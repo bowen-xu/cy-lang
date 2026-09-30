@@ -1313,3 +1313,8 @@ fragments，不能宣称全仓静态或最终 ABI/LLJIT/native 门禁完成。
 metadata、动态调用参数和 runtime-empty wrapper host 均有窄边界；不改变 vref ABI、ownership、类型检查或动态 dispatch。
 目标 compileall、Ruff、BasedPyright `0 errors / 75 warnings`、compiler coding-standard `519 modules / 0 findings` 通过；
 vref 单元/结构/集成测试 `234 passed / 42 subtests`。tools gate、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 收口范围冻结：已完成并提交的语法单元边界重构集中在 TypeFlow host contracts、reporting ownership 和 vref
+HIR metadata/codegen contract。剩余工具 gate 动态状态、numeric/adapter fragments、composition-root 解耦、大模块/长函数、
+PRE-011 动态访问以及 PRE-013 全量 ABI/LLJIT/native 验证均已登记为未完成项；因此本审计不宣称满足全仓静态或最终门禁，
+同时确认未修改 ANTLR/registry 等生成产物和 `lljit/` 子模块。

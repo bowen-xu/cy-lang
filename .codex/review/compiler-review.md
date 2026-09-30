@@ -1080,3 +1080,8 @@ PRE-013 ABI/LLJIT/native 门禁仍未完成。
 2026-09-30 vref 批次后手写 Python BasedPyright 重新采样（排除 ANTLR）：`883 files / 11639 errors / 27945 warnings`，
 相较此前 `11840 errors / 28248 warnings` 减少 201/303；剩余主要来自 tools compiler-gate 分片与 numeric codegen，
 全仓类型门禁、composition-root 完整迁移和 PRE-013 ABI/LLJIT/native 验证仍未完成。
+
+2026-09-30 收口范围冻结：已完成并提交的核心 TypeFlow host contracts、reporting ownership 与 vref HIR metadata/codegen
+ boundary 均有窄验证。为尽快交付，`tools/compiler_gate_steps/` 动态 state、numeric/adapter fragments、composition-root
+ session/collaborator 完整迁移、大模块/长函数拆分、PRE-011 动态访问边界和 PRE-013 全量 ABI/LLJIT/native 门禁保留为
+ 明确未完成待办；本轮不将这些库存误报为已解决，也未触碰生成代码或 `lljit/` 子模块。
