@@ -876,6 +876,12 @@ callable/type-object invoke、参数展开与 callable storage fallback；TypeLi
 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1285 errors / 9486 warnings`。static operators 数值
 常量契约、adapter/tools 其余库存、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 declared-effects host contract：`engine_declared_effects.py` 改用显式宿主协作协议，覆盖
+声明式 return/field/index/global effect metadata 解析、字段路径识别与参数索引映射；补齐 Return 无值分支，保持
+effect ownership、字段路径和外部 summary 语义。目标 BasedPyright `0 errors / 50 warnings`、compileall/Ruff 通过，
+完整 TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1256 errors / 9456 warnings`。static operators 数值
+常量契约、adapter/tools 其余库存、composition-root、长函数和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 class patterns host contract：tuple/class pattern、typeof equality/identity、field/index/deref
 refinement 与 type-object target narrowing 模块改用显式宿主协作协议；保持模式匹配、环境分支收窄、静态 index
 facts 与 ref/lvalue ownership 语义。目标 BasedPyright `0 errors / 56 warnings`、Ruff/compileall、完整 TypeFlow

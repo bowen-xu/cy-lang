@@ -1969,6 +1969,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - static operators 的数值常量比较仍需独立的精确常量类型契约；adapter、tools 其余库存、composition-root、长
   函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
+### 2026-09-30 PRE-002 declared-effects host contract
+
+- 为 `typeflow/engine_declared_effects.py` 建立显式宿主协作协议，覆盖声明式 return/field/index/global effect metadata
+  解析、字段路径识别与参数索引映射；补齐 Return 无值分支，保持 effect ownership、字段路径和外部 summary 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 50 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照降至 `1256 errors / 9456 warnings`。
+- static operators 数值常量契约、adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终门禁仍未完成。
+
 ### 2026-09-30 PRE-002 lvalue cleanup host contract
 
 - 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、
