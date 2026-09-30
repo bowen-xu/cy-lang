@@ -5,11 +5,13 @@ from __future__ import annotations
 __all__ = ["BoolReductionEffects"]
 
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
     LazyIteratorEffect,
     TypeEnv,
+    TypeSet,
 )
 from typeflow.model import (
     Expr,
@@ -17,11 +19,105 @@ from typeflow.model import (
 )
 
 
+class _BoolReductionEffectsHost(Protocol):
+    """bool-reduction effect 应用所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _can_rewrite_static_iterator_cursor(self, value: AbstractValue) -> bool: ...
+
+    def _static_iter_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _static_iter_prefix_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _lazy_iterator_static_bool_reduction_plans(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[int, bool], ...]: ...
+
+    def _replace_iter_prefix_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
+
+    def _values_local_ref_targets(
+        self, values: tuple[AbstractValue, ...]
+    ) -> frozenset[str]: ...
+
+    def _values_contained_object_ids(
+        self, values: tuple[AbstractValue, ...]
+    ) -> frozenset[str]: ...
+
+    def _assign_static_iterator_expr(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_bool_like_value_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _dunder_backed_builtin_value_may_raise_stop_iteration(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+
+    def _apply_lazy_iterator_static_consumption_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_all_arg_group_batches(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]: ...
+
+    def _apply_lazy_iterator_static_prefix_stop_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_effect_batch(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_effect_after_pending_groups(
+        self, effect: LazyIteratorEffect
+    ) -> LazyIteratorEffect: ...
+
+    def _iter_element_type_set(self, value: AbstractValue) -> TypeSet: ...
+
+    def _advance_lazy_iterator_effects(
+        self, effects: tuple[LazyIteratorEffect, ...]
+    ) -> tuple[LazyIteratorEffect, ...]: ...
+
+    def _apply_bool_like_value_sequence_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_bool_like_value_prefix_stop_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_static_bool_reduction_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _advance_lazy_iterator_effects_by_count(
+        self, *args: object, **kwargs: object
+    ) -> tuple[LazyIteratorEffect, ...]: ...
+
+
 class BoolReductionEffects:
     """处理 static/lazy iterator bool-reduction cursor effects。"""
 
     def _apply_static_iterator_bool_reduction_cursor_effects(
-        self,
+        self: _BoolReductionEffectsHost,
         name: str,
         iterator_expr: Expr,
         iterator: AbstractValue,
@@ -65,7 +161,7 @@ class BoolReductionEffects:
         return branch if branch.reachable else env
 
     def _apply_static_bool_reduction_entry_effects(
-        self,
+        self: _BoolReductionEffectsHost,
         name: str,
         entries: tuple[AbstractValue, ...],
         env: TypeEnv,
@@ -84,7 +180,7 @@ class BoolReductionEffects:
         return branch if branch.reachable else env
 
     def _apply_bool_like_value_sequence_effects(
-        self,
+        self: _BoolReductionEffectsHost,
         values: tuple[AbstractValue, ...],
         env: TypeEnv,
     ) -> TypeEnv:
@@ -99,7 +195,7 @@ class BoolReductionEffects:
         return current
 
     def _apply_bool_like_value_prefix_stop_effects(
-        self,
+        self: _BoolReductionEffectsHost,
         values: tuple[AbstractValue, ...],
         env: TypeEnv,
     ) -> TypeEnv:
@@ -126,7 +222,7 @@ class BoolReductionEffects:
         return branch
 
     def _apply_lazy_iterator_effects(
-        self,
+        self: _BoolReductionEffectsHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,
@@ -154,7 +250,7 @@ class BoolReductionEffects:
         return current if current.reachable else env
 
     def _apply_lazy_iterator_bool_reduction_effects(
-        self,
+        self: _BoolReductionEffectsHost,
         name: str,
         iterator_expr: Expr,
         iterator: AbstractValue,
@@ -192,7 +288,7 @@ class BoolReductionEffects:
         return current if current.reachable else env
 
     def _apply_lazy_iterator_static_bool_reduction_effect(
-        self,
+        self: _BoolReductionEffectsHost,
         name: str,
         iterator_expr: Expr,
         iterator: AbstractValue,
@@ -298,7 +394,7 @@ class BoolReductionEffects:
         return branch
 
     def _advance_lazy_iterator_effects_by_count(
-        self,
+        self: _BoolReductionEffectsHost,
         effects: tuple[LazyIteratorEffect, ...],
         count: int,
     ) -> tuple[LazyIteratorEffect, ...]:
