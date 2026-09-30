@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import (
     compiler_gate_probe_errors,
 )
@@ -20,12 +24,58 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _ExternalLifecycleWorkspaceState(Protocol):
+    """声明 external lifecycle workspace-07 阶段的 state 能力。"""
+
+    tmp_path: Path
+    checks: dict[str, bool]
+    errors: list[str]
+    compile_dependency_module_global_dict_list_lifecycle: Callable[
+        [Path], tuple[str, str, str]
+    ]
+    compile_dependency_module_global_dict_list_rollback: Callable[
+        [Path], tuple[str, str]
+    ]
+    compile_dependency_module_global_variant_list_lifecycle: Callable[
+        [Path], tuple[str, str, str]
+    ]
+    compile_dependency_module_global_variant_list_rollback: Callable[
+        [Path], tuple[str, str]
+    ]
+    compile_dependency_module_global_array_list_lifecycle: Callable[
+        [Path], tuple[str, str, str]
+    ]
+    compile_dependency_module_global_array_list_rollback: Callable[
+        [Path], tuple[str, str]
+    ]
+    dependency_module_global_dict_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_dict_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_variant_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_variant_list_rollback_ir_checks: dict[str, bool]
+    dependency_module_global_array_list_lifecycle_ir_checks: dict[str, bool]
+    dependency_module_global_array_list_rollback_ir_checks: dict[str, bool]
+    dict_list_ir: str
+    dict_list_init_ir: str
+    dict_list_fini_ir: str
+    dict_list_rollback_ir: str
+    dict_list_rollback_init_ir: str
+    variant_list_ir: str
+    variant_list_init_ir: str
+    variant_list_fini_ir: str
+    variant_list_rollback_ir: str
+    variant_list_rollback_init_ir: str
+    array_list_ir: str
+    array_list_init_ir: str
+    array_list_fini_ir: str
+    array_list_rollback_ir: str
+    array_list_rollback_init_ir: str
+
+
+def run(state: _ExternalLifecycleWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:

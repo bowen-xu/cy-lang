@@ -1493,3 +1493,7 @@ source、探针回调、返回码、checks 和 errors 能力；18 组 executable
 2026-10-01 PRE-002 external lifecycle workspace-08 state contract：为 workspace-08 声明专用 state Protocol，收窄 4 个 module-global
 compile callback、4 组 IR 检查字典与 IR 文本字段；tuple/set/dict/list lifecycle/rollback 探针顺序、zero-cost EH 检查和 ABI 边界不变。
 目标模块 BasedPyright 从 124 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
+2026-10-01 PRE-002 external lifecycle workspace-07 state contract：为 workspace-07 收窄 6 个 module-global lifecycle/rollback 编译回调、
+6 组 IR 检查字典和 15 个 IR 文本字段；dict/variant/array 探针顺序、异常传播、zero-cost EH 检查和 ABI 边界保持不变。目标模块
+BasedPyright 从 191 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
