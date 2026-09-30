@@ -1158,3 +1158,8 @@ symbol、primitive type mapping、memory/container/EH extern declaration 的 LLV
 收窄为显式 host boundary；不改变外部符号、函数签名或 native ABI。目标 BasedPyright `0 errors / 39 warnings`、
 Ruff、compileall 通过。numeric/objects/inline_builtins、LLVM composition-root 签名冲突、长函数和 PRE-013 最终
 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 收口快照：compiler coding-standard strict 为 `522 modules / 0 findings`；codegen BasedPyright 全目录为
+`383 errors / 1275 warnings`，剩余错误集中于 `numeric.py`、`objects.py`、`inline_builtins.py` 与 `llvm_gen.py`。
+本轮不再对这四个高耦合库存做大范围行为改造；TypeFlow/tools 静态债务、三大 composition-root 完整
+session/collaborator 解耦、长函数拆分及 PRE-013 全量 compile/test、ABI、LLJIT/native 验证仍未完成。
