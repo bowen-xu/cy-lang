@@ -8,7 +8,16 @@ from cyc.codegen.eh_codegen_contracts import (
     EHIRSwitchLike,
     EHIRValueLike,
 )
-from cyc.hir.nodes import HirFuncType, HirType
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import (
     MirCatchDispatchTerminator,
     MirCaughtExceptionField,
@@ -16,7 +25,7 @@ from cyc.mir.eh import (
     MirRethrowTerminator,
     MirThrowTerminator,
 )
-from cyc.mir.ir import MirOperand, MirVar
+from cyc.mir.ir import MirFunction, MirOperand, MirVar
 
 __all__: list[str] = ["EHCodegenHost"]
 
@@ -24,10 +33,13 @@ class EHCodegenHost(Protocol):
     """声明 EH fragments 从 composite codegen 消费的 provider 与 ABI 能力。"""
 
     _block_cache: dict[str, object]
+    _builder: object
     _extra_personality_functions: dict[str, str]
+    _func_cache: dict[str, object]
     _int32: object
     _int8: object
     _int64: object
+    _mir_function_cache: dict[str, MirFunction]
     _native_personality_functions: set[str]
     _str_type: object
 
@@ -66,6 +78,9 @@ class EHCodegenHost(Protocol):
     ) -> EHIRValueLike: ...
     def _current_function(self) -> EHIRValueLike: ...
     def _eh_typeinfo_pointer(self, type_name: str) -> object: ...
+    def _eh_landingpad_type(self) -> object: ...
+    def _eh_typeinfo_symbol(self, type_name: str) -> str: ...
+    def _declare_eh_personality(self, name: str) -> EHIRValueLike: ...
     def _emit_begin_catch(
         self,
         landing_pad_value: EHIRValueLike,
@@ -128,6 +143,7 @@ class EHCodegenHost(Protocol):
     ) -> object: ...
     def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
     def _function_return_type(self, function: object) -> object: ...
+    def _function_value_type(self, callee: EHIRValueLike) -> object: ...
     def _function_set_personality(
         self,
         function: object,
@@ -148,6 +164,12 @@ class EHCodegenHost(Protocol):
         *,
         target_type: object | None = ...,
     ) -> EHIRValueLike: ...
+    def _call_arg_mixes_legacy_callable_value_with_clean_param(
+        self,
+        arg: MirVar,
+        target_type: object | None,
+    ) -> bool: ...
+    def _callable_value_uses_clean_abi(self, value: MirVar | None) -> bool: ...
     def _get_operand(self, operand: MirOperand) -> EHIRValueLike: ...
     def _global_variable(self, name: str, typ: object) -> EHIRValueLike: ...
     def _insert_value(
@@ -189,6 +211,62 @@ class EHCodegenHost(Protocol):
         self,
         terminator: MirInvokeTerminator,
     ) -> tuple[EHIRValueLike, object, list[EHIRValueLike]]: ...
+    def _retain_list_for_value_boundary(
+        self,
+        list_ptr: EHIRValueLike,
+        list_type: HirListType,
+        source_var: MirVar | None = None,
+    ) -> EHIRValueLike: ...
+    def _retain_dict_for_value_boundary(
+        self,
+        dict_pointer: EHIRValueLike,
+        dict_type: HirDictType,
+        source_var: MirVar | None = None,
+    ) -> EHIRValueLike: ...
+    def _retain_set_for_value_boundary(
+        self,
+        set_pointer: EHIRValueLike,
+        set_type: HirSetType,
+        source_var: MirVar | None = None,
+    ) -> EHIRValueLike: ...
+    def _retain_array_for_value_boundary(
+        self,
+        value: EHIRValueLike,
+        array_type: HirArrayType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> EHIRValueLike: ...
+    def _retain_tuple_for_value_boundary(
+        self,
+        tuple_value: EHIRValueLike,
+        tuple_type: HirTupleType,
+        source_var: MirVar | None = None,
+    ) -> EHIRValueLike: ...
+    def _retain_variant_for_value_boundary(
+        self,
+        variant_value: EHIRValueLike,
+        variant_type: HirType,
+        source_var: MirVar | None = None,
+    ) -> EHIRValueLike: ...
+    def _emit_invoke_terminator(self, terminator: MirInvokeTerminator) -> None: ...
+    def _invoke_callable_type(
+        self, terminator: MirInvokeTerminator
+    ) -> HirFuncType | None: ...
+    def _invoke_mir_function(
+        self, terminator: MirInvokeTerminator
+    ) -> MirFunction | None: ...
+    def _invoke_argument_hir_type(
+        self,
+        index: int,
+        *,
+        leading_count: int,
+        callable_type: HirFuncType | None,
+        callee_mir_function: MirFunction | None,
+    ) -> HirType | None: ...
+    def _erased_exception_pointer(
+        self, exception_object: EHIRValueLike | None
+    ) -> EHIRValueLike: ...
     def _resume(
         self,
         value: object,

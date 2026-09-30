@@ -42,8 +42,6 @@ __all__: list[str] = ["VrefTableCodegenTypeObjectTablesMixin"]
 class VrefTableCodegenTypeObjectTablesMixin:
     """生成 type-object table globals 与 constructor helper。"""
 
-    _builder: object
-
     def _emit_type_object_dispatch_tables(
         self: VrefTableCodegenHost, mir: MirModule
     ) -> None:
@@ -226,7 +224,8 @@ class VrefTableCodegenTypeObjectTablesMixin:
 
         saved_builder = self._builder
         entry_block = self._append_basic_block(helper, "entry")
-        self._builder = self._ir_builder_at(entry_block)
+        builder = self._ir_builder_at(entry_block)
+        self._builder = builder  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
         tag_ptr, data_ptr, result_index, *constructor_args = self._function_args(helper)
         self._store(result_index, tag_ptr)
         obj_slot = self._alloca(struct_type, name="type_object_ctor_box_obj")

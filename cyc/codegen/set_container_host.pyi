@@ -71,6 +71,21 @@ class SetContainerHost(ContainerRuntimeHost, Protocol):
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> bool: ...
+    def _emit_set_new(
+        self, instr: MirInstr, metadata: SetContainerMetadata
+    ) -> None: ...
+    def _emit_set_copy(
+        self, instr: MirInstr, metadata: SetContainerMetadata
+    ) -> None: ...
+    def _emit_set_add_instruction(
+        self, instr: MirInstr, metadata: SetContainerMetadata
+    ) -> None: ...
+    def _emit_set_element_address(
+        self, instr: MirInstr, metadata: SetContainerMetadata
+    ) -> None: ...
+    def _emit_set_membership_mutation(
+        self, instr: MirInstr, metadata: SetContainerMetadata
+    ) -> None: ...
     def _retain_set_for_value_boundary(
         self,
         set_pointer: ContainerIRValueLike,
@@ -93,6 +108,12 @@ class SetContainerHost(ContainerRuntimeHost, Protocol):
         | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _retain_element_for_set(
+        self,
+        value: ContainerIRValueLike,
+        value_var: MirVar | None,
+        metadata: SetContainerMetadata,
     ) -> ContainerIRValueLike: ...
     def _emit_set_copy_value(
         self,

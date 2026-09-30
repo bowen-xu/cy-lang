@@ -1145,3 +1145,10 @@ index/membership dispatch、value retain 与 value destructor 的静态协作声
 dict metadata、payload ownership、cleanup 顺序或 runtime ABI。目标 BasedPyright `0 errors / 6 warnings`、Ruff、
 compileall 与 dict structure `6 passed / 8 subtests` 通过。numeric/objects/externs/inline_builtins 大模块、其余
 EH/vref 静态库存、composition-root 完整迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+2026-09-30 完成 PRE-004 EH/set/vref table host contract completion：补齐 `EHCodegenHost` 的 invoke/throw/rethrow、
+personality、callable retain 与 function-cache 协作声明，补齐 `SetContainerHost` dispatch/element-retain 及
+`VrefTableCodegenHost` type-object、vtable、manifest、witness-index provider 声明；保持 zero-cost EH、set ownership、
+vref table ABI 与 native IR 生成。相关 7 个模块 BasedPyright `0 errors`，Ruff/compileall 通过，structure tests
+`18 passed / 28 subtests`。numeric/objects/externs/inline_builtins、LLVM composition-root 签名冲突、长函数和 PRE-013
+最终 ABI/LLJIT/native 门禁仍未完成。

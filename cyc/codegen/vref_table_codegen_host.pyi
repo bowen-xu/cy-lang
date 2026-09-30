@@ -37,18 +37,18 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     _int64: object
     _module_name: str
     _type_object_constructor_entry_type: object
-    _type_object_constructor_table_descriptors: dict[str, object]
+    _type_object_constructor_table_descriptors: dict[str, VrefTableIRValueLike]
     _type_object_dispatch_table_descriptor_type: object
     _type_object_owned_result_type: object
     _type_object_result_layout_descriptor_type: object
-    _type_object_result_layout_descriptors: dict[str, object]
+    _type_object_result_layout_descriptors: dict[str, VrefTableIRValueLike]
     _type_object_static_witness_entry_type: object
-    _type_object_static_witness_table_descriptors: dict[str, object]
+    _type_object_static_witness_table_descriptors: dict[str, VrefTableIRValueLike]
     _interface_abi_module_manifest_type: object
     _vfn_ptr_type: object
     _void: object
     _vref_witness_descriptor_type: object
-    _vref_witness_descriptors: dict[str, object]
+    _vref_witness_descriptors: dict[str, VrefTableIRValueLike]
     _vref_witness_lookup_entries: dict[tuple[int, int], object]
     _vref_witness_lookup_entry_type: object
     _vtable_type: object
@@ -125,6 +125,33 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     def _emit_vref_witness_lookup_index(self) -> None: ...
     def _emit_vref_witness_descriptor_index(self) -> None: ...
     def _emit_interface_abi_module_manifest(self) -> None: ...
+    def _emit_vtable_handle(
+        self,
+        *,
+        target_key_hash: int,
+        actual_type_id: int,
+        slot_count: int,
+        slots_ptr: VrefTableIRValueLike,
+        clean_slots_ptr: VrefTableIRValueLike,
+    ) -> VrefTableIRValueLike: ...
+    def _emit_vtable_descriptor(
+        self,
+        *,
+        vtable_name: str,
+        target_name: str,
+        actual_name: str,
+        slot_count: int,
+        slots_ptr: VrefTableIRValueLike,
+        clean_slots_ptr: VrefTableIRValueLike,
+        vtable_handle: VrefTableIRValueLike,
+    ) -> VrefTableIRValueLike: ...
+    def _ensure_vref_witness_lookup_globals(
+        self,
+    ) -> tuple[VrefTableIRValueLike, VrefTableIRValueLike]: ...
+    def _emit_interface_abi_manifest_index(
+        self, manifest: VrefTableIRValueLike
+    ) -> None: ...
+    def _global_as_i8_ptr(self, symbol: str) -> VrefTableIRValueLike: ...
     def _emit_type_object_table_dispatch(self, instr: MirInstr) -> None: ...
     def _emit_type_object_static_call(self, instr: MirInstr) -> None: ...
     def _emit_type_object_constructor_call(self, instr: MirInstr) -> None: ...
@@ -196,6 +223,27 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     def _emit_type_object_result_layout(
         self, class_name: str
     ) -> VrefTableIRValueLike | None: ...
+    def _emit_type_object_result_drop_helper(
+        self, *, module_name: str, class_name: str
+    ) -> VrefTableIRFunctionLike: ...
+    def _emit_type_object_dispatch_table_globals(
+        self,
+        *,
+        symbol: str,
+        abi_version: int,
+        target_key: str,
+        member_key: str | None,
+        entry_type: object,
+        entries: Sequence[VrefTableIRValueLike],
+    ) -> VrefTableIRValueLike: ...
+    def _emit_type_object_dispatch_table_index(
+        self,
+        *,
+        descriptors: dict[str, VrefTableIRValueLike],
+        index_symbol: str,
+        count_symbol: str,
+        linkage: str,
+    ) -> None: ...
     def _emit_type_object_result_layout_index(
         self,
         *,

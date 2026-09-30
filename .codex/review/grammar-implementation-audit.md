@@ -1348,6 +1348,12 @@ ownership、cleanup 顺序与 runtime ABI 保持不变。目标 BasedPyright `0 
 dict structure `6 passed / 8 subtests` 通过。其余 codegen 大模块、EH/vref 静态库存、composition-root 完整迁移及
 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 EH/set/vref table host contract completion：EH invoke/throw/personality、set dispatch/element retain、
+以及 vref type-object/vtable/manifest/witness index fragments 均补齐显式 host provider；不改变 zero-cost EH、set
+ownership、vref table ABI 或 native IR。相关 7 个模块 BasedPyright `0 errors`，Ruff/compileall 与 structure tests
+`18 passed / 28 subtests` 通过。numeric/objects/externs/inline_builtins、composition-root 签名统一、长函数及
+PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 global declaration host contract：`globals.py` 通过独立 `global_codegen_host` 声明 global cache、
 callable-storage ABI、tuple layout 与 initializer/linkage provider，LLVM composition root 仅在调用边界适配；global
 初始化、读取与 ABI 保持不变。目标 BasedPyright `0 errors / 0 warnings`，Ruff/compileall、compiler coding-standard
