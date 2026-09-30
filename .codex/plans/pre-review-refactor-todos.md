@@ -2865,3 +2865,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `0 errors / 0 warnings`；计划表已将旧的初始错误数替换为当前快照。
 - 该证据只覆盖直接文件静态类型，不等同于完整 semantic/lowering/codegen session owner 迁移；三大 root 的完整
   collaborator/state 解耦仍保留在 PRE-004 待办。
+
+### 2026-10-01 收口门禁复核与剩余项记录
+
+- 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。
+- 当前工作树干净。轻量收口门禁通过：`compileall cyc typeflow tools`、Python coding-standard strict `921 modules / 0 findings`、
+  feature ownership `findings=[]`、compiler dependency `557 modules / 2,097 edges / 0 SCC`。
+- 已改工具、TypeFlow adapter 与 ownership 结构窄测合计 `178 passed`。未运行全量 compiler/integration、ABI、LLJIT/native 长门禁，
+  因此 PRE-013 仍未完成。
+- 仍保留为真实未完成项：三大 composition-root 的完整 session/collaborator owner 迁移、约 20 个职责闭包大模块、PRE-010 长函数、
+  PRE-011 动态访问/宽异常边界，以及 PRE-013 全量验证。生成代码与 `lljit/` 子模块不计入人工规范债务。

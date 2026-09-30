@@ -1628,3 +1628,8 @@ vref emitter。未修改 ANTLR/grammar、MIR/LLVM ABI、zero-cost EH、payload o
 BasedPyright `0/0`、Ruff/compileall，IR factory/native provider/interface ABI `55 passed / 57 subtests`，codegen EH
 `4 passed / 850 deselected`，feature ownership passed。完整 LLVM session、numeric/objects/inline builtins 和最终
 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 收口复核：工作树干净；`compileall cyc typeflow tools`、Python coding-standard strict `921/0`、feature ownership
+audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
+本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、
+PRE-010/PRE-011 与 PRE-013 仍是明确未完成项。生成代码和 `lljit/` 子模块继续排除。

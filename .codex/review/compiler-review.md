@@ -1421,3 +1421,9 @@ compiler/ABI/LLJIT/native 门禁仍待完成。
 2026-10-01 PRE-004 composition-root direct typing snapshot refresh：重新运行 `type_inference.py`、`lower.py` 与
 `llvm_gen.py` 的直接 BasedPyright 检查，三者均为 `0 errors / 0 warnings`；该结果仅更新静态快照，不把完整
 semantic/lowering/codegen session owner 解耦误报为完成。
+
+2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
+`compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
+`557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、
+ABI、LLJIT/native 长门禁误报为通过，三大 composition-root 完整 session/collaborator、剩余大模块、PRE-010/PRE-011 和 PRE-013
+继续列为未完成。
