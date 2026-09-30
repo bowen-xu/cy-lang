@@ -2,12 +2,116 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from collections.abc import Callable, Sequence
+from typing import Protocol
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirCrefType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirPrimitiveType,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirVariantType,
+    PrimitiveKind,
+)
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStoragePrepareState(Protocol):
+    """声明 callable-storage prepare-05 阶段的 state 能力。"""
+
+    method_source: Callable[[str, str], str]
+    implementation_method_source: Callable[[str, str], str]
+    codegen_calls_source: str
+    codegen_container_utils_text: str
+    codegen_container_cleanup_source: str
+    closure_lifecycle_suffix_source: str
+    codegen_callable_storage_meta_text: str
+    codegen_types_source: str
+    codegen_variant_text: str
+    codegen_container_set_text: str
+    codegen_container_dict_text: str
+    codegen_container_list_text: str
+    recursive_child_accessor_external_violations: Sequence[object]
+    HirArrayType: type[HirArrayType]
+    HirCrefType: type[HirCrefType]
+    HirDictType: type[HirDictType]
+    HirFuncType: type[HirFuncType]
+    HirListType: type[HirListType]
+    HirPrimitiveType: type[HirPrimitiveType]
+    HirRefType: type[HirRefType]
+    HirSetType: type[HirSetType]
+    HirTupleType: type[HirTupleType]
+    HirVariantType: type[HirVariantType]
+    PrimitiveKind: type[PrimitiveKind]
+    codegen_helper_symbols_use_stable_abi_hash: bool
+    codegen_ref_array_child_metadata_uses_shared_helpers: bool
+    variant_member_value_type_methods: tuple[str, ...]
+    codegen_variant_member_value_type_uses_shared_helper: bool
+    codegen_owned_cleanup_uses_metadata_helper: bool
+    set_container_instr_source: str
+    codegen_set_element_type_uses_shared_helper: bool
+    dict_container_instr_source: str
+    codegen_dict_value_type_uses_shared_helper: bool
+    list_container_instr_source: str
+    codegen_list_element_type_uses_shared_helper: bool
+    tuple_projection_direct_patterns: tuple[str, ...]
+    int64_type: HirPrimitiveType
+    callable_int: HirFuncType
+    deep_type: HirDictType
+    list_tuple_type: HirListType
+    set_tuple_type: HirSetType
+    dict_tuple_type: HirDictType
+    dict_dict_type: HirDictType
+    ref_dict_dict_type: HirRefType
+    cref_dict_dict_type: HirCrefType
+    list_ref_dict_dict_type: HirListType
+    dict_cref_dict_dict_type: HirDictType
+    tuple_ref_dict_dict_type: HirTupleType
+    array_ref_dict_dict_type: HirArrayType
+    ref_tuple_type: HirRefType
+    ref_nested_variant_type: HirRefType
+    variant_type: HirVariantType
+    lifecycle_variant_type: HirVariantType
+    ref_variant_type: HirRefType
+    tuple_variant_type: HirTupleType
+    array_callable_type: HirArrayType
+    array_tuple_type: HirArrayType
+    set_array_type: HirSetType
+    tuple_value_type: HirTupleType
+    errors: list[str]
+    type_object_static_return_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_not_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_match_binding_ir_checks: dict[str, bool]
+    vref_dynamic_return_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_return_not_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_return_match_binding_ir_checks: dict[str, bool]
+    variant_method_return_isinstance_ir_checks: dict[str, bool]
+    variant_method_return_match_binding_ir_checks: dict[str, bool]
+    type_object_static_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_constructor_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_array_callable_param_ir_checks: dict[str, bool]
+
+
+def run(state: _CallableStoragePrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:

@@ -1440,6 +1440,11 @@ BasedPyright 0/0，test_typeflow_gate 19 passed，全仓 coding-standard 922/0�
 container cleanup structure `8 passed / 18 subtests` 通过，coding-standard `922/0`。完整 compiler runtime optimization
 gate 无输出后中止，未作为通过证据；其他 gate phase state contract 和 PRE-013 继续待办。
 
+2026-10-01 PRE-002 callable-storage gate HIR fixture contract：为 callable_storage_prepare_05.py 增加阶段专用 Protocol，
+显式建模 HIR 类型构造器、源码探针、递归 callable-storage fixture 与 IR 检查结果字典；gate token、fixture 形状和 ABI 判定
+保持不变。目标 BasedPyright 从 146 warnings 降至 0/0，Ruff/compileall、container cleanup structure `8 passed / 18 subtests`
+及 coding-standard `922/0` 通过；其余 verify/workspace state contract 与 PRE-013 完整 runtime gate 继续待办。
+
 2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
 `compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、

@@ -2895,6 +2895,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 完整 compiler runtime optimization gate 本轮无输出后中止，未作为通过证据；其他 gate phase 的 state contract 与 PRE-013
   长门禁继续列为未完成。
 
+### 2026-10-01 PRE-002 callable-storage gate HIR fixture contract
+
+- 为 tools/compiler_gate_steps/callable_storage_prepare_05.py 增加阶段专用 _CallableStoragePrepareState Protocol，显式建模
+  HIR 类型构造器、源码探针、递归 callable-storage fixture 和 IR 检查结果字典；不改变 gate token、fixture 形状或 ABI 判定。
+- 目标模块 BasedPyright 从 146 warnings 降至 0 errors / 0 warnings，Ruff、compileall、container cleanup structure
+  `8 passed / 18 subtests` 及 coding-standard strict `922 modules / 0 findings` 通过。
+- 其余 verify/workspace gate phase 的动态 state contract 和 PRE-013 完整 runtime gate 继续列为未完成。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。
