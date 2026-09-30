@@ -1654,6 +1654,10 @@ optimization gate 因无输出中止，不作为通过证据；其余 gate state
 已声明最小 state Protocol；gate token、检查条件、状态写入和 ABI 边界保持不变。两个模块 BasedPyright/Ruff/compileall 0/0，
 coding-standard 922/0；其余 gate state contract 与 PRE-013 runtime gate 继续待办。
 
+2026-10-01 external lifecycle fixture string cleanup：prepare-03/04 的 29 处隐式源码字符串拼接已显式化，未改变 dedent 输入、
+样例语义、gate 状态字段或 ABI 检查边界；两个阶段 BasedPyright/Ruff/compileall 0/0，coding-standard 922/0。其他 external
+lifecycle state contract 和 PRE-013 runtime gate 继续待办。
+
 2026-10-01 收口复核：工作树干净；`compileall cyc typeflow tools`、Python coding-standard strict `921/0`、feature ownership
 audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
 本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、

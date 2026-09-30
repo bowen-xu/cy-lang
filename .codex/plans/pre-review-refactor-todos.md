@@ -2911,6 +2911,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `922 modules / 0 findings`。
 - 其余 compiler gate verify/workspace 阶段的动态 state 类型库存和 PRE-013 完整 runtime gate 继续待办。
 
+### 2026-10-01 PRE-002 external lifecycle fixture string cleanup
+
+- 将 external_lifecycle_prepare_03/04 中 29 处隐式源码字符串拼接改为显式拼接，保持 textwrap.dedent 输入字节内容、样例语义和
+  gate 状态字段完全不变。
+- 两个阶段 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，全仓 coding-standard strict 保持 `922 modules / 0 findings`。
+- 其他 external lifecycle workspace/verify 阶段的动态 state 类型库存和 PRE-013 完整 runtime gate 继续列为未完成。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。
