@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
+from typing import Protocol
+
+from cyc.hir.nodes import HirMatchCase
+
 __all__: list[str] = ["CyHIRAdapterPart07"]
 
 from typeflow.adapters.cy_hir_context import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.adapters.metadata import optional_attribute
+from typeflow.functions import FunctionParam
 from typeflow.model import (
+    AssignmentTarget,
     Break,
     Continue,
     Del,
     ExceptHandler,
+    Expr,
     ExprStmt,
     For,
     GlobalDecl,
@@ -31,10 +39,50 @@ from typeflow.model import (
 )
 
 
+class _CyHIRAdapterPart07Host(Protocol):
+    """声明第 7 分片依赖的协作面，避免把组合根当作隐式类型。"""
+
+    _local_function_scopes: list[frozenset[str]]
+
+    def _adapt_return_field_writes_from_raw(self, raw: object) -> dict[str, object]: ...
+
+    def _compile_time_alias_kind(self, node: object) -> str | None: ...
+
+    def _adapt_assignment(self, target: object, value: object) -> Stmt: ...
+
+    def _adapt_if(self, node: object) -> Stmt: ...
+
+    def _adapt_for_target(self, target: object) -> AssignmentTarget: ...
+
+    def _adapt_exception_type(self, node: object | None) -> str | None: ...
+
+    def _push_alias_scope(self, nodes: Sequence[object]) -> None: ...
+
+    def _pop_alias_scope(self) -> None: ...
+
+    def adapt_expr(self, node: object) -> Expr: ...
+
+    def adapt_type(self, node: object | None) -> str | None: ...
+
+    def adapt_param(self, node: object) -> FunctionParam: ...
+
+    def adapt_stmts(self, nodes: Sequence[object]) -> list[Stmt]: ...
+
+    def adapt_stmt(self, node: object) -> Stmt: ...
+
+    def _adapt_local_function_expr(self, node: object) -> LocalFunctionExpr: ...
+
+    def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None: ...
+
+    def _adapt_match_case(self, case: HirMatchCase) -> MatchCase: ...
+
+    def _adapt_match_pattern(self, case: HirMatchCase) -> MatchPattern: ...
+
+
 class CyHIRAdapterPart07:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_return_field_spec(self, item: object) -> object:
+    def _adapt_return_field_spec(self: _CyHIRAdapterPart07Host, item: object) -> object:
         if isinstance(item, dict):
             result = dict(item)
             for key in ("fields", "field_writes", "return_field_writes"):
@@ -48,7 +96,7 @@ class CyHIRAdapterPart07:
         return str(item)
 
     def _adapt_global_writes(
-        self,
+        self: _CyHIRAdapterPart07Host,
         node: object,
         private_name: str = "_typeflow_global_writes",
         public_name: str = "global_writes",
@@ -61,27 +109,37 @@ class CyHIRAdapterPart07:
         if isinstance(raw, dict):
             return {str(name): str(annotation) for name, annotation in raw.items()}
         writes: dict[str, str] = {}
+        if not isinstance(raw, Iterable):
+            raise UnsupportedHIRNode(node)
         for item in raw:
             if isinstance(item, dict):
                 name = item.get("name")
                 annotation = item.get("annotation", item.get("type"))
             else:
-                name, annotation = item
+                if not isinstance(item, Iterable):
+                    raise UnsupportedHIRNode(node)
+                pair = tuple(item)
+                if len(pair) != 2:
+                    raise UnsupportedHIRNode(node)
+                name, annotation = pair
             if name is None or annotation is None:
                 raise UnsupportedHIRNode(node)
             writes[str(name)] = str(annotation)
         return writes
 
-    def _adapt_param_index(self, node: object, param: object) -> int:
+    def _adapt_param_index(self: _CyHIRAdapterPart07Host, node: object, param: object) -> int:
         if isinstance(param, int):
             return param
         if isinstance(param, str):
-            for index, hir_param in enumerate(optional_attribute(node, "params", ())):
+            params = optional_attribute(node, "params", ())
+            if not isinstance(params, Iterable):
+                raise UnsupportedHIRNode(node)
+            for index, hir_param in enumerate(params):
                 if optional_attribute(hir_param, "name", None) == param:
                     return index
         raise UnsupportedHIRNode(node)
 
-    def adapt_stmt(self, node: object) -> Stmt:
+    def adapt_stmt(self: _CyHIRAdapterPart07Host, node: object) -> Stmt:
         """提供 TypeFlow 的 adapt_stmt 操作。"""
         if isinstance(node, cy.HirTypeAlias):
             return ExprStmt(Literal(None))
@@ -148,7 +206,9 @@ class CyHIRAdapterPart07:
             return Pass()
         raise UnsupportedHIRNode(node)
 
-    def _adapt_match_case(self, case: object) -> MatchCase:
+    def _adapt_match_case(
+        self: _CyHIRAdapterPart07Host, case: HirMatchCase
+    ) -> MatchCase:
         guard = self.adapt_expr(case.guard) if case.guard is not None else None
         if case.kind == "type":
             return MatchCase(
@@ -185,7 +245,9 @@ class CyHIRAdapterPart07:
             return MatchCase(self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name)
         raise UnsupportedHIRNode(case)
 
-    def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None:
+    def _adapt_except_binding_annotation(
+        self: _CyHIRAdapterPart07Host, node: object, index: int
+    ) -> str | None:
         if not isinstance(node, cy.HirTry):
             return None
         decls = node.except_decls
@@ -197,7 +259,9 @@ class CyHIRAdapterPart07:
         annotation = decl.type_annotation or decl.resolved_type
         return self.adapt_type(annotation)
 
-    def _adapt_match_pattern(self, case: object) -> MatchPattern:
+    def _adapt_match_pattern(
+        self: _CyHIRAdapterPart07Host, case: HirMatchCase
+    ) -> MatchPattern:
         if optional_attribute(case, "guard", None) is not None:
             raise UnsupportedHIRNode(case)
         if optional_attribute(case, "is_rest", False):
@@ -248,7 +312,7 @@ class CyHIRAdapterPart07:
             )
         raise UnsupportedHIRNode(case)
 
-    def adapt_stmts(self, nodes: list[object]) -> list[Stmt]:
+    def adapt_stmts(self: _CyHIRAdapterPart07Host, nodes: Sequence[object]) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_stmts 操作。"""
         local_functions = frozenset(node.name for node in nodes if isinstance(node, cy.HirFunction))
         self._local_function_scopes.append(local_functions)
@@ -259,7 +323,9 @@ class CyHIRAdapterPart07:
             self._pop_alias_scope()
             self._local_function_scopes.pop()
 
-    def _adapt_local_function_expr(self, node: object) -> LocalFunctionExpr:
+    def _adapt_local_function_expr(
+        self: _CyHIRAdapterPart07Host, node: object
+    ) -> LocalFunctionExpr:
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)
         return LocalFunctionExpr(
