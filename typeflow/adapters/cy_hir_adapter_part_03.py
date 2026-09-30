@@ -3,6 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
 
 __all__: list[str] = ["CyHIRAdapterPart03"]
 
@@ -18,7 +26,7 @@ class CyHIRAdapterPart03:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _constructor_field_value_type(
-        self,
+        self: _CyHIRAdapterHost,
         value: object,
         param_types: dict[str, str | None],
     ) -> str | None:
@@ -38,13 +46,14 @@ class CyHIRAdapterPart03:
             return self._generic_class_name(value.class_name, value.type_args)
         return None
 
-    def _method_source_name(self, node: object) -> str:
+    def _method_source_name(self: _CyHIRAdapterHost, node: object) -> str:
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)
-        return optional_attribute(node, "source_name", None) or node.name
+        source_name = optional_attribute(node, "source_name", None)
+        return source_name if isinstance(source_name, str) else node.name
 
     def adapt_protocol(
-        self, node: object, *, module: str | None = None
+        self: _CyHIRAdapterHost, node: object, *, module: str | None = None
     ) -> InterfaceDef:
         """提供 TypeFlow 的 adapt_protocol 操作。"""
         if not isinstance(node, cy.HirProtocol):
@@ -66,14 +75,16 @@ class CyHIRAdapterPart03:
                     module=module,
                     type_params=tuple(param.name for param in method.generic_params),
                     type_param_bounds={
-                        param.name: self.adapt_type(param.constraint)
+                        param.name: bound
                         for param in method.generic_params
                         if param.constraint is not None
+                        if (bound := self.adapt_type(param.constraint)) is not None
                     },
                     type_param_defaults={
-                        param.name: self.adapt_type(param.default)
+                        param.name: default
                         for param in method.generic_params
                         if param.default is not None
+                        if (default := self.adapt_type(param.default)) is not None
                     },
                     generic_bindings=self._adapt_generic_bindings(method),
                     declared_effects=self._adapt_declared_effects(method),
@@ -241,7 +252,11 @@ class CyHIRAdapterPart03:
             )
             for method in node.all_methods or node.methods
         )
-        bases = tuple(self.adapt_type(base) for base in node.base_types)
+        bases = tuple(
+            name
+            for name in (self.adapt_type(base) for base in node.base_types)
+            if name is not None
+        )
         return InterfaceDef(
             node.name,
             methods=methods,
@@ -251,7 +266,7 @@ class CyHIRAdapterPart03:
         )
 
     def _qualify_owner_associated_type_function_annotations(
-        self,
+        self: _CyHIRAdapterHost,
         function: FunctionDef,
         owner_ref: str,
         associated_names: set[str],
@@ -279,7 +294,7 @@ class CyHIRAdapterPart03:
         )
 
     def _qualify_owner_associated_type_annotation(
-        self,
+        self: _CyHIRAdapterHost,
         annotation: str | None,
         owner_ref: str,
         associated_names: set[str],
@@ -299,7 +314,7 @@ class CyHIRAdapterPart03:
         )
 
     def _qualify_owner_associated_type_key(
-        self,
+        self: _CyHIRAdapterHost,
         typ: TypeKey,
         owner_ref: str,
         associated_names: set[str],
@@ -320,7 +335,7 @@ class CyHIRAdapterPart03:
             module=typ.module,
         )
 
-    def adapt_param(self, node: object) -> FunctionParam:
+    def adapt_param(self: _CyHIRAdapterHost, node: object) -> FunctionParam:
         """提供 TypeFlow 的 adapt_param 操作。"""
         if not isinstance(node, cy.HirParam):
             raise UnsupportedHIRNode(node)

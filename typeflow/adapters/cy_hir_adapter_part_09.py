@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Protocol, cast
+
+from cyc.hir.nodes import HirCall, HirNameRef
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
 __all__: list[str] = ["CyHIRAdapterPart09"]
 
 from typeflow.adapters.cy_hir_context import cy
@@ -23,10 +34,14 @@ from typeflow.model import (
 )
 
 
+class _InnerTypeLike(Protocol):
+    inner: object
+
+
 class CyHIRAdapterPart09:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_call(self, node: object) -> Expr:
+    def _adapt_call(self: _CyHIRAdapterHost, node: HirCall) -> Expr:
         args = self._adapt_call_args_for_call(node)
         kwargs = self._adapt_call_kwargs(node.kwargs)
         kwarg_unpacks = self._adapt_kwarg_unpacks(node.kw_unpack_args)
@@ -77,7 +92,7 @@ class CyHIRAdapterPart09:
             return Deref(self.adapt_expr(node.callee))
         raise UnsupportedHIRNode(node)
 
-    def _module_attr_call_name(self, node: object) -> str | None:
+    def _module_attr_call_name(self: _CyHIRAdapterHost, node: object) -> str | None:
         if not isinstance(node, cy.HirAttr):
             return None
         obj = optional_attribute(node, "obj")
@@ -86,7 +101,7 @@ class CyHIRAdapterPart09:
             return f"{resolved.name}.{node.name}"
         return None
 
-    def _call_function_name(self, node: object) -> str:
+    def _call_function_name(self: _CyHIRAdapterHost, node: HirNameRef) -> str:
         resolved = optional_attribute(node, "resolved_def")
         if isinstance(resolved, cy.HirFunction):
             imported_name = self._imported_dependency_function_name(resolved)
@@ -95,7 +110,7 @@ class CyHIRAdapterPart09:
             return resolved.name
         return node.name
 
-    def _resolved_call_function_name(self, node: object) -> str | None:
+    def _resolved_call_function_name(self: _CyHIRAdapterHost, node: object) -> str | None:
         if not isinstance(node, cy.HirCall) or not isinstance(node.callee, cy.HirNameRef):
             return None
         if not isinstance(optional_attribute(node.callee, "resolved_def"), cy.HirFunction):
@@ -108,7 +123,7 @@ class CyHIRAdapterPart09:
             return imported_name
         return resolved.name
 
-    def _imported_dependency_function_name(self, function: object) -> str | None:
+    def _imported_dependency_function_name(self: _CyHIRAdapterHost, function: object) -> str | None:
         if not isinstance(function, cy.HirFunction):
             return None
         if not function.provenance.imported_dependency:
@@ -125,7 +140,7 @@ class CyHIRAdapterPart09:
             return f"{module_name}.{actual_name[len(module_prefix) :]}"
         return f"{module_name}.{source_name}"
 
-    def _type_object_name_ref_target(self, node: object) -> str | None:
+    def _type_object_name_ref_target(self: _CyHIRAdapterHost, node: object) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         resolved = optional_attribute(node, "resolved_def")
@@ -139,13 +154,13 @@ class CyHIRAdapterPart09:
             return self.adapt_type(resolved_type.inner)
         return None
 
-    def _ref_expr_target_type(self, node: object, ref_type: type[object]) -> str | None:
+    def _ref_expr_target_type(self: _CyHIRAdapterHost, node: object, ref_type: type[object]) -> str | None:
         resolved_type = optional_attribute(node, "resolved_type")
         if isinstance(resolved_type, ref_type):
-            return self.adapt_type(resolved_type.inner)
+            return self.adapt_type(cast(_InnerTypeLike, resolved_type).inner)
         return None
 
-    def _is_ref_like_load_call(self, node: object) -> bool:
+    def _is_ref_like_load_call(self: _CyHIRAdapterHost, node: object) -> bool:
         if not isinstance(node, cy.HirCall) or node.args or node.kwargs or node.kw_unpack_args:
             return False
         return isinstance(
@@ -153,7 +168,7 @@ class CyHIRAdapterPart09:
             (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
         )
 
-    def _is_callable_value_name(self, node: object) -> bool:
+    def _is_callable_value_name(self: _CyHIRAdapterHost, node: object) -> bool:
         if not isinstance(node, cy.HirNameRef):
             return False
         if self._is_local_function_name(node):
@@ -169,12 +184,12 @@ class CyHIRAdapterPart09:
             return isinstance(optional_attribute(node, "resolved_type"), cy.HirFuncType)
         return False
 
-    def _is_local_function_name(self, node: object) -> bool:
+    def _is_local_function_name(self: _CyHIRAdapterHost, node: object) -> bool:
         return isinstance(node, cy.HirNameRef) and any(
             node.name in scope for scope in self._local_function_scopes
         )
 
-    def _is_captured_function_alias_call(self, node: object) -> bool:
+    def _is_captured_function_alias_call(self: _CyHIRAdapterHost, node: object) -> bool:
         if not isinstance(node, cy.HirNameRef):
             return False
         resolved = optional_attribute(node, "resolved_def")
@@ -184,7 +199,7 @@ class CyHIRAdapterPart09:
             and node.name != resolved.name
         )
 
-    def _function_value_expr(self, node: object) -> LocalFunctionExpr | None:
+    def _function_value_expr(self: _CyHIRAdapterHost, node: object) -> LocalFunctionExpr | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         target = node.resolved_def
@@ -194,7 +209,7 @@ class CyHIRAdapterPart09:
             return None
         return self._adapt_local_function_expr(target)
 
-    def _class_alias_name(self, node: object) -> str | None:
+    def _class_alias_name(self: _CyHIRAdapterHost, node: object) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         target = node.resolved_def
@@ -208,7 +223,7 @@ class CyHIRAdapterPart09:
                 return alias
         return None
 
-    def _compile_time_alias_kind(self, node: object) -> str | None:
+    def _compile_time_alias_kind(self: _CyHIRAdapterHost, node: object) -> str | None:
         if not isinstance(node, cy.HirVarDecl):
             return None
         if node.class_alias_target is not None:
@@ -217,14 +232,14 @@ class CyHIRAdapterPart09:
             return "type"
         return None
 
-    def _is_runtime_metadata_global(self, node: object) -> bool:
+    def _is_runtime_metadata_global(self: _CyHIRAdapterHost, node: object) -> bool:
         if not isinstance(node, cy.HirVarDecl):
             return False
         if node.name != "__name__":
             return False
         return isinstance(node.initializer, cy.HirLiteral) and node.initializer.kind == "str"
 
-    def _push_alias_scope(self, nodes: list[object]) -> None:
+    def _push_alias_scope(self: _CyHIRAdapterHost, nodes: Sequence[object]) -> None:
         class_aliases: dict[str, str] = {}
         type_aliases: dict[str, str] = {}
         self._class_alias_scopes.append(class_aliases)
@@ -242,11 +257,11 @@ class CyHIRAdapterPart09:
             if type_alias is not None:
                 type_aliases[node.name] = type_alias
 
-    def _pop_alias_scope(self) -> None:
+    def _pop_alias_scope(self: _CyHIRAdapterHost) -> None:
         self._type_alias_scopes.pop()
         self._class_alias_scopes.pop()
 
-    def _type_alias_target(self, node: object) -> str | None:
+    def _type_alias_target(self: _CyHIRAdapterHost, node: object) -> str | None:
         if not isinstance(node, cy.HirVarDecl):
             return None
         alias = node.type_alias_target
@@ -254,7 +269,7 @@ class CyHIRAdapterPart09:
             return None
         return self.adapt_type(alias.target_type) or "unknown"
 
-    def _resolve_local_type_name(self, name: str) -> str:
+    def _resolve_local_type_name(self: _CyHIRAdapterHost, name: str) -> str:
         for scope in reversed(self._type_alias_scopes):
             target = scope.get(name)
             if target is not None:
@@ -265,7 +280,9 @@ class CyHIRAdapterPart09:
                 return target
         return name
 
-    def _adapt_call_args(self, args: list[object]) -> tuple[Expr, ...]:
+    def _adapt_call_args(
+        self: _CyHIRAdapterHost, args: Sequence[object]
+    ) -> tuple[Expr, ...]:
         adapted: list[Expr] = []
         for arg in args:
             if isinstance(arg, cy.HirStarArg):

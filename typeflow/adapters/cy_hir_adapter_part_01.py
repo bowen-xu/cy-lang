@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
+
+
 __all__: list[str] = ["CyHIRAdapterPart01"]
 
 from typeflow.adapters.cy_hir_context import (
@@ -9,7 +20,7 @@ from typeflow.adapters.cy_hir_context import (
     cy,
 )
 from typeflow.adapters.hir import UnsupportedHIRNode
-from typeflow.adapters.metadata import optional_attribute
+from typeflow.adapters.metadata import metadata_sequence, optional_attribute
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.functions import ModuleDef
 from typeflow.model import Stmt
@@ -18,14 +29,14 @@ from typeflow.model import Stmt
 class CyHIRAdapterPart01:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def __init__(self) -> None:
+    def __init__(self: _CyHIRAdapterHost) -> None:
         if cy is None:
             raise RuntimeError("cyc.hir.nodes is not importable") from IMPORT_ERROR
         self._local_function_scopes: list[frozenset[str]] = []
         self._class_alias_scopes: list[dict[str, str]] = []
         self._type_alias_scopes: list[dict[str, str]] = []
 
-    def adapt_module_body(self, nodes: object) -> list[Stmt]:
+    def adapt_module_body(self: _CyHIRAdapterHost, nodes: object) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_module_body 操作。"""
         if isinstance(nodes, cy.HirModule):
             nodes = nodes.body or nodes.declarations
@@ -51,7 +62,7 @@ class CyHIRAdapterPart01:
         finally:
             self._pop_alias_scope()
 
-    def adapt_module(self, node: object) -> ModuleDef:
+    def adapt_module(self: _CyHIRAdapterHost, node: object) -> ModuleDef:
         """提供 TypeFlow 的 adapt_module 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
@@ -83,7 +94,10 @@ class CyHIRAdapterPart01:
             for item in body:
                 alias = self._type_alias_target(item)
                 if alias is not None:
-                    type_aliases[item.name] = alias
+                    name = optional_attribute(item, "name")
+                    if not isinstance(name, str):
+                        raise UnsupportedHIRNode(item)
+                    type_aliases[name] = alias
             return ModuleDef(
                 node.name,
                 functions=functions,
@@ -97,10 +111,15 @@ class CyHIRAdapterPart01:
         finally:
             self._pop_alias_scope()
 
-    def _module_function_items(self, node: object, body: list[object]) -> tuple[object, ...]:
+    def _module_function_items(
+        self: _CyHIRAdapterHost, node: object, body: Sequence[object]
+    ) -> tuple[object, ...]:
         result: list[object] = []
         seen: set[str] = set()
-        for item in (*body, *optional_attribute(node, "declarations", ())):
+        declarations = metadata_sequence(
+            optional_attribute(node, "declarations", ()), node
+        )
+        for item in (*body, *declarations):
             if not isinstance(item, cy.HirFunction):
                 continue
             if optional_attribute(item, "captured_vars", ()):
@@ -113,7 +132,7 @@ class CyHIRAdapterPart01:
             result.append(item)
         return tuple(result)
 
-    def _adapt_import_modules(self, body: list[object]) -> tuple[str, ...]:
+    def _adapt_import_modules(self: _CyHIRAdapterHost, body: Sequence[object]) -> tuple[str, ...]:
         modules: list[str] = []
         seen: set[str] = set()
         for item in body:
@@ -121,14 +140,15 @@ class CyHIRAdapterPart01:
             if isinstance(item, cy.HirImport):
                 module_name = item.module
             elif isinstance(item, cy.HirResolvedImport):
-                module_name = optional_attribute(item.imported_module, "name", None)
+                imported_name = optional_attribute(item.imported_module, "name", None)
+                module_name = imported_name if isinstance(imported_name, str) else None
             if module_name is None or module_name in seen:
                 continue
             seen.add(module_name)
             modules.append(module_name)
         return tuple(modules)
 
-    def _adapt_import_aliases(self, body: list[object]) -> dict[str, str]:
+    def _adapt_import_aliases(self: _CyHIRAdapterHost, body: Sequence[object]) -> dict[str, str]:
         aliases: dict[str, str] = {}
         for item in body:
             if not isinstance(item, cy.HirImport):
@@ -141,7 +161,7 @@ class CyHIRAdapterPart01:
                     aliases[local_name] = item.module
         return aliases
 
-    def _adapt_import_symbols(self, body: list[object]) -> dict[str, str]:
+    def _adapt_import_symbols(self: _CyHIRAdapterHost, body: Sequence[object]) -> dict[str, str]:
         symbols: dict[str, str] = {}
         for item in body:
             if isinstance(item, cy.HirResolvedImport):
@@ -159,7 +179,7 @@ class CyHIRAdapterPart01:
                     symbols[local_name] = f"{item.module}.{name}"
         return symbols
 
-    def adapt_classes(self, node: object) -> tuple[ClassDef, ...]:
+    def adapt_classes(self: _CyHIRAdapterHost, node: object) -> tuple[ClassDef, ...]:
         """提供 TypeFlow 的 adapt_classes 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
@@ -170,7 +190,7 @@ class CyHIRAdapterPart01:
             if isinstance(item, cy.HirClass)
         )
 
-    def adapt_protocols(self, node: object) -> tuple[InterfaceDef, ...]:
+    def adapt_protocols(self: _CyHIRAdapterHost, node: object) -> tuple[InterfaceDef, ...]:
         """提供 TypeFlow 的 adapt_protocols 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
@@ -181,13 +201,14 @@ class CyHIRAdapterPart01:
             if isinstance(item, cy.HirProtocol)
         )
 
-    def _module_class_protocol_items(self, node: object) -> tuple[object, ...]:
+    def _module_class_protocol_items(self: _CyHIRAdapterHost, node: object) -> tuple[object, ...]:
         items: list[object] = []
         seen: set[int] = set()
-        for item in (
-            *optional_attribute(node, "body", ()),
-            *optional_attribute(node, "declarations", ()),
-        ):
+        body = metadata_sequence(optional_attribute(node, "body", ()), node)
+        declarations = metadata_sequence(
+            optional_attribute(node, "declarations", ()), node
+        )
+        for item in (*body, *declarations):
             if not isinstance(item, (cy.HirClass, cy.HirProtocol)):
                 continue
             marker = id(item)

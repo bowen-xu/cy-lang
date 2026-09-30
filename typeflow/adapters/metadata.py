@@ -2,9 +2,51 @@
 
 from __future__ import annotations
 
-from typing import cast
+from collections.abc import Iterable
+from typing import Literal, cast, overload
 
-__all__: list[str] = ["optional_attribute"]
+from typeflow.adapters.hir import UnsupportedHIRNode
+
+__all__: list[str] = ["metadata_sequence", "metadata_tuple", "optional_attribute"]
+
+
+def metadata_sequence(value: object, owner: object) -> tuple[object, ...]:
+    """Validate and materialize one external metadata sequence."""
+
+    if isinstance(value, str) or not isinstance(value, Iterable):
+        raise UnsupportedHIRNode(owner)
+    return tuple(value)
+
+
+@overload
+def metadata_tuple(value: object, size: Literal[2], owner: object) -> tuple[object, object]: ...
+
+
+@overload
+def metadata_tuple(
+    value: object, size: Literal[3], owner: object
+) -> tuple[object, object, object]: ...
+
+
+@overload
+def metadata_tuple(
+    value: object, size: Literal[4], owner: object
+) -> tuple[object, object, object, object]: ...
+
+
+@overload
+def metadata_tuple(
+    value: object, size: Literal[5], owner: object
+) -> tuple[object, object, object, object, object]: ...
+
+
+def metadata_tuple(value: object, size: int, owner: object) -> tuple[object, ...]:
+    """Validate one fixed-width external metadata tuple."""
+
+    items = metadata_sequence(value, owner)
+    if len(items) != size:
+        raise UnsupportedHIRNode(owner)
+    return items
 
 
 def optional_attribute(node: object, name: str, default: object | None = None) -> object | None:

@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
 __all__: list[str] = ["CyHIRAdapterPart05"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
-from typeflow.adapters.metadata import optional_attribute
+from typeflow.adapters.metadata import (
+    metadata_sequence,
+    metadata_tuple,
+    optional_attribute,
+)
 
 
 class CyHIRAdapterPart05:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_return_param_index_param_field(
-        self, node: object
+        self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, int, tuple[str, ...]] | None:
         raw = optional_attribute(node, "_typeflow_return_param_index_param_field")
         if raw is None:
@@ -29,7 +41,7 @@ class CyHIRAdapterPart05:
             )
             path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
         else:
-            param, index_param, path = raw
+            param, index_param, path = metadata_tuple(raw, 3, node)
         if param is None or index_param is None or path is None:
             raise UnsupportedHIRNode(node)
         return (
@@ -39,7 +51,7 @@ class CyHIRAdapterPart05:
         )
 
     def _adapt_return_param_index_field(
-        self, node: object
+        self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, object, tuple[str, ...]] | None:
         raw = optional_attribute(node, "_typeflow_return_param_index_field")
         if raw is None:
@@ -53,7 +65,7 @@ class CyHIRAdapterPart05:
             index = raw.get("index")
             path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
         else:
-            param, index, path = raw
+            param, index, path = metadata_tuple(raw, 3, node)
         if param is None or path is None:
             raise UnsupportedHIRNode(node)
         marker = (
@@ -67,7 +79,7 @@ class CyHIRAdapterPart05:
             self._adapt_field_path(path),
         )
 
-    def _adapt_return_deref_param(self, node: object) -> int | None:
+    def _adapt_return_deref_param(self: _CyHIRAdapterHost, node: object) -> int | None:
         raw = optional_attribute(node, "_typeflow_return_deref_param")
         if raw is None:
             raw = optional_attribute(node, "return_deref_param")
@@ -76,7 +88,7 @@ class CyHIRAdapterPart05:
         return self._adapt_param_index(node, raw)
 
     def _adapt_param_field_writes(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         private_name: str,
         public_name: str,
@@ -95,7 +107,7 @@ class CyHIRAdapterPart05:
                     param, field = str(key).split(".", 1)
                 items.append((param, field, annotation))
         else:
-            items = raw
+            items = metadata_sequence(raw, node)
         writes: dict[tuple[int, str], str] = {}
         for item in items:
             if isinstance(item, dict):
@@ -103,14 +115,14 @@ class CyHIRAdapterPart05:
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, field, annotation = item
+                param, field, annotation = metadata_tuple(item, 3, node)
             if param is None or field is None or annotation is None:
                 raise UnsupportedHIRNode(node)
             writes[(self._adapt_param_index(node, param), str(field))] = str(annotation)
         return writes
 
     def _adapt_param_index_writes(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         private_name: str,
         public_name: str,
@@ -130,7 +142,7 @@ class CyHIRAdapterPart05:
                     index = self._compact_index_marker(index.removesuffix("]"))
                 items.append((param, index, annotation))
         else:
-            items = raw
+            items = metadata_sequence(raw, node)
         writes: dict[tuple[int, object], str] = {}
         for item in items:
             if isinstance(item, dict):
@@ -138,7 +150,7 @@ class CyHIRAdapterPart05:
                 index = self._effect_index_marker(item.get("index"))
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, index, annotation = item
+                param, index, annotation = metadata_tuple(item, 3, node)
                 index = self._effect_index_marker(index)
             if param is None or annotation is None:
                 raise UnsupportedHIRNode(node)
@@ -146,7 +158,7 @@ class CyHIRAdapterPart05:
         return writes
 
     def _adapt_param_field_index_writes(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         private_name: str,
         public_name: str,
@@ -162,7 +174,7 @@ class CyHIRAdapterPart05:
                 for key, annotation in raw.items()
             ]
         else:
-            items = raw
+            items = metadata_sequence(raw, node)
         writes: dict[tuple[int, tuple[str, ...], object], str] = {}
         for item in items:
             if isinstance(item, dict):
@@ -174,7 +186,7 @@ class CyHIRAdapterPart05:
                 index = self._effect_index_marker(item.get("index"))
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, path, index, annotation = item
+                param, path, index, annotation = metadata_tuple(item, 4, node)
                 index = self._effect_index_marker(index)
             if param is None or path is None or annotation is None:
                 raise UnsupportedHIRNode(node)
@@ -188,7 +200,7 @@ class CyHIRAdapterPart05:
         return writes
 
     def _adapt_param_index_field_writes(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         private_name: str,
         public_name: str,
@@ -204,7 +216,7 @@ class CyHIRAdapterPart05:
                 for key, annotation in raw.items()
             ]
         else:
-            items = raw
+            items = metadata_sequence(raw, node)
         writes: dict[tuple[int, object, tuple[str, ...]], str] = {}
         for item in items:
             if isinstance(item, dict):
@@ -216,7 +228,7 @@ class CyHIRAdapterPart05:
                 )
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, index, path, annotation = item
+                param, index, path, annotation = metadata_tuple(item, 4, node)
                 index = self._effect_index_marker(index)
             if param is None or path is None or annotation is None:
                 raise UnsupportedHIRNode(node)
@@ -230,7 +242,7 @@ class CyHIRAdapterPart05:
         return writes
 
     def _adapt_param_field_index_field_writes(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         private_name: str,
         public_name: str,
@@ -246,7 +258,7 @@ class CyHIRAdapterPart05:
                 for key, annotation in raw.items()
             ]
         else:
-            items = raw
+            items = metadata_sequence(raw, node)
         writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str] = {}
         for item in items:
             if isinstance(item, dict):
@@ -265,7 +277,9 @@ class CyHIRAdapterPart05:
                 )
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, container_path, index, field_path, annotation = item
+                param, container_path, index, field_path, annotation = metadata_tuple(
+                    item, 5, node
+                )
                 index = self._effect_index_marker(index)
             if param is None or container_path is None or field_path is None or annotation is None:
                 raise UnsupportedHIRNode(node)
@@ -279,16 +293,19 @@ class CyHIRAdapterPart05:
             ] = str(annotation)
         return writes
 
-    def _adapt_param_deletes(self, node: object) -> frozenset[int]:
+    def _adapt_param_deletes(self: _CyHIRAdapterHost, node: object) -> frozenset[int]:
         raw = optional_attribute(node, "_typeflow_maybe_param_deletes")
         if raw is None:
             raw = optional_attribute(node, "maybe_param_deletes")
         if raw is None:
             return frozenset()
-        return frozenset(self._adapt_param_index(node, item) for item in raw)
+        return frozenset(
+            self._adapt_param_index(node, item)
+            for item in metadata_sequence(raw, node)
+        )
 
     def _adapt_param_field_deletes(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         *,
         maybe: bool = False,
@@ -315,7 +332,7 @@ class CyHIRAdapterPart05:
                     item.get("fields", item.get("field_path", item.get("field"))),
                 )
             else:
-                param, path = item
+                param, path = metadata_tuple(item, 2, node)
             if param is None or path is None:
                 raise UnsupportedHIRNode(node)
             deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path)))

@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING
+
+from cyc.hir.nodes import HirCall
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
 __all__: list[str] = ["CyHIRAdapterPart10"]
 
 from typeflow.adapters.cy_hir_context import cy
@@ -13,7 +24,7 @@ from typeflow.model import Expr, KwStarArg, StarArg
 class CyHIRAdapterPart10:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_call_args_for_call(self, node: object) -> tuple[Expr, ...]:
+    def _adapt_call_args_for_call(self: _CyHIRAdapterHost, node: HirCall) -> tuple[Expr, ...]:
         unpack_temps = tuple(node.unpack_temporaries)
         if not unpack_temps:
             return self._adapt_call_args(node.args)
@@ -51,7 +62,7 @@ class CyHIRAdapterPart10:
             index = end
         return tuple(adapted)
 
-    def _call_unpack_temp_index(self, node: object) -> tuple[str | None, int | None]:
+    def _call_unpack_temp_index(self: _CyHIRAdapterHost, node: object) -> tuple[str | None, int | None]:
         if not isinstance(node, cy.HirSubscript):
             return None, None
         obj = node.obj
@@ -65,7 +76,9 @@ class CyHIRAdapterPart10:
             return None, None
         return obj.name, int(index.value)
 
-    def _adapt_call_kwargs(self, kwargs: dict[str, object]) -> tuple[tuple[str, Expr], ...]:
+    def _adapt_call_kwargs(
+        self: _CyHIRAdapterHost, kwargs: Mapping[str, object]
+    ) -> tuple[tuple[str, Expr], ...]:
         adapted: list[tuple[str, Expr]] = []
         seen: set[str] = set()
         for name, value in kwargs.items():
@@ -75,26 +88,32 @@ class CyHIRAdapterPart10:
             adapted.append((name, self.adapt_expr(value)))
         return tuple(adapted)
 
-    def _adapt_kwarg_unpacks(self, kw_unpack_args: list[object]) -> tuple[KwStarArg, ...]:
+    def _adapt_kwarg_unpacks(
+        self: _CyHIRAdapterHost, kw_unpack_args: Sequence[object]
+    ) -> tuple[KwStarArg, ...]:
         adapted: list[KwStarArg] = []
         for kw_unpack in kw_unpack_args:
             value = kw_unpack.value if isinstance(kw_unpack, cy.HirKwStarArg) else kw_unpack
             adapted.append(KwStarArg(self.adapt_expr(value)))
         return tuple(adapted)
 
-    def _generic_class_name(self, name: str, type_args: list[object]) -> str:
+    def _generic_class_name(
+        self: _CyHIRAdapterHost, name: str, type_args: Sequence[object]
+    ) -> str:
         if not type_args:
             return name
         return f"{name}[{', '.join(self._adapt_type_name(arg) for arg in type_args)}]"
 
-    def _adapt_binop_name(self, op: str) -> str:
+    def _adapt_binop_name(self: _CyHIRAdapterHost, op: str) -> str:
         if op == "notin":
             return "not in"
         return op
 
-    def _array_size(self, size: object) -> int | str | None:
-        if size is None or size == "...":
+    def _array_size(self: _CyHIRAdapterHost, size: object) -> int | str | None:
+        if size is None:
             return size
+        if size == "...":
+            return "..."
         if isinstance(size, int):
             return size
         if isinstance(size, cy.HirLiteral) and isinstance(size.value, int):

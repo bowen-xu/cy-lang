@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from cyc.hir.nodes import HirIf
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
 __all__: list[str] = ["CyHIRAdapterPart08"]
 
 from typeflow.adapters.cy_hir_context import (
@@ -52,7 +62,7 @@ from typeflow.model import (
 class CyHIRAdapterPart08:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def adapt_expr(self, node: object) -> Expr:
+    def adapt_expr(self: _CyHIRAdapterHost, node: object) -> Expr:
         """提供 TypeFlow 的 adapt_expr 操作。"""
         if (
             isinstance(node, cy.HirGenericClassTypeObjectExpr)
@@ -64,7 +74,11 @@ class CyHIRAdapterPart08:
             if call_fallback is not None:
                 return self.adapt_expr(call_fallback)
         if isinstance(node, cy.HirLiteral):
-            return BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
+            if node.kind == "bool":
+                if not isinstance(node.value, bool):
+                    raise UnsupportedHIRNode(node)
+                return BoolLiteral(node.value)
+            return Literal(node.value)
         if isinstance(node, cy.HirNameRef):
             function_value = self._function_value_expr(node)
             if function_value is not None:
@@ -163,7 +177,7 @@ class CyHIRAdapterPart08:
                     self._adapt_kwarg_unpacks(node.kw_unpack_args),
                 )
             new_object = NewObject(
-                self.adapt_type(node.target_type),
+                self.adapt_type(node.target_type) or "unknown",
                 self._adapt_call_args(node.args),
                 self._adapt_call_kwargs(node.kwargs),
                 self._adapt_kwarg_unpacks(node.kw_unpack_args),
@@ -186,7 +200,9 @@ class CyHIRAdapterPart08:
                 self._adapt_kwarg_unpacks(node.kw_unpack_args),
             )
         if isinstance(node, cy.HirIsinstance):
-            return IsInstance(self.adapt_expr(node.expr), self.adapt_type(node.type))
+            return IsInstance(
+                self.adapt_expr(node.expr), self.adapt_type(node.type) or "unknown"
+            )
         if isinstance(node, cy.HirHasattr):
             return HasAttr(self.adapt_expr(node.obj), node.name)
         if isinstance(node, cy.HirTypeExpr):
@@ -203,7 +219,7 @@ class CyHIRAdapterPart08:
             return Name(node.name)
         raise UnsupportedHIRNode(node)
 
-    def adapt_type(self, node: object | None) -> str | None:
+    def adapt_type(self: _CyHIRAdapterHost, node: object | None) -> str | None:
         """提供 TypeFlow 的 adapt_type 操作。"""
         if node is None:
             return None
@@ -261,13 +277,13 @@ class CyHIRAdapterPart08:
             return f"{node.name}[{bindings}]"
         raise UnsupportedHIRNode(node)
 
-    def _adapt_type_name(self, node: object | None, fallback: str = "unknown") -> str:
+    def _adapt_type_name(self: _CyHIRAdapterHost, node: object | None, fallback: str = "unknown") -> str:
         return self.adapt_type(node) or fallback
 
-    def _adapt_exception_type(self, node: object | None) -> str | None:
+    def _adapt_exception_type(self: _CyHIRAdapterHost, node: object | None) -> str | None:
         return self.adapt_type(node)
 
-    def _adapt_array_new_expr(self, node: object) -> Expr | None:
+    def _adapt_array_new_expr(self: _CyHIRAdapterHost, node: object) -> ArrayLiteral | None:
         if not isinstance(node, cy.HirNewExpr) or not isinstance(node.target_type, cy.HirArrayType):
             return None
         elements: tuple[Expr, ...] = ()
@@ -281,7 +297,7 @@ class CyHIRAdapterPart08:
             self._array_size(node.target_type.size),
         )
 
-    def _new_expr_ref_kind(self, node: object) -> str | None:
+    def _new_expr_ref_kind(self: _CyHIRAdapterHost, node: object) -> str | None:
         resolved_type = optional_attribute(node, "resolved_type", None)
         if isinstance(resolved_type, cy.HirRefType):
             return "ref"
@@ -291,7 +307,7 @@ class CyHIRAdapterPart08:
             return "vref"
         return None
 
-    def _adapt_assignment(self, target: object, value: object) -> Stmt:
+    def _adapt_assignment(self: _CyHIRAdapterHost, target: object, value: object) -> Stmt:
         if isinstance(target, cy.HirNameRef):
             return Assign(target.name, self.adapt_expr(value))
         if isinstance(target, cy.HirAttr):
@@ -308,12 +324,12 @@ class CyHIRAdapterPart08:
             return TupleAssign(self._adapt_destructure_targets(target), self.adapt_expr(value))
         raise UnsupportedHIRNode(target)
 
-    def _adapt_destructure_targets(self, target: object) -> tuple[Expr, ...]:
+    def _adapt_destructure_targets(self: _CyHIRAdapterHost, target: object) -> tuple[Expr, ...]:
         if not isinstance(target, (cy.HirTupleLiteral, cy.HirListLiteral)):
             raise UnsupportedHIRNode(target)
         return tuple(self.adapt_expr(element) for element in target.elements)
 
-    def _adapt_for_target(self, target: object) -> AssignmentTarget:
+    def _adapt_for_target(self: _CyHIRAdapterHost, target: object) -> AssignmentTarget:
         if isinstance(target, str):
             return target
         if isinstance(target, cy.HirNameRef):
@@ -328,7 +344,7 @@ class CyHIRAdapterPart08:
             return tuple(self._adapt_for_target(element) for element in target.elements)
         raise UnsupportedHIRNode(target)
 
-    def _adapt_call_lvalue_ref(self, target: object) -> Expr:
+    def _adapt_call_lvalue_ref(self: _CyHIRAdapterHost, target: object) -> Expr:
         if (
             not isinstance(target, cy.HirCall)
             or target.args
@@ -340,8 +356,10 @@ class CyHIRAdapterPart08:
             raise UnsupportedHIRNode(target)
         return self.adapt_expr(target.callee)
 
-    def _adapt_if(self, node: object) -> If:
-        else_body = self.adapt_stmts(node.else_body or [])
+    def _adapt_if(self: _CyHIRAdapterHost, node: object) -> If:
+        if not isinstance(node, HirIf):
+            raise UnsupportedHIRNode(node)
+        else_body: list[Stmt] = self.adapt_stmts(node.else_body or [])
         for cond, body in reversed(node.elif_clauses):
             else_body = [If(self.adapt_expr(cond), self.adapt_stmts(body), else_body)]
         return If(self.adapt_expr(node.cond), self.adapt_stmts(node.then_body), else_body)

@@ -2,6 +2,18 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from cyc.hir.nodes import HirClass
+
+if TYPE_CHECKING:
+    from typeflow.adapters.cy_hir_contract import (
+        CyHIRAdapterContract as _CyHIRAdapterHost,
+    )
+else:
+    _CyHIRAdapterHost = object
+
+
 __all__: list[str] = ["CyHIRAdapterPart02"]
 
 from typeflow.adapters.cy_hir_context import cy
@@ -15,7 +27,7 @@ class CyHIRAdapterPart02:
     """保留原协作类方法契约的内部实现分片。"""
 
     def adapt_function(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         *,
         module: str | None = None,
@@ -36,14 +48,16 @@ class CyHIRAdapterPart02:
             module=module,
             type_params=tuple(param.name for param in node.generic_params),
             type_param_bounds={
-                param.name: self.adapt_type(param.constraint)
+                param.name: bound
                 for param in node.generic_params
                 if param.constraint is not None
+                if (bound := self.adapt_type(param.constraint)) is not None
             },
             type_param_defaults={
-                param.name: self.adapt_type(param.default)
+                param.name: default
                 for param in node.generic_params
                 if param.default is not None
+                if (default := self.adapt_type(param.default)) is not None
             },
             generic_bindings=self._adapt_generic_bindings(node),
             declared_effects=self._adapt_declared_effects(node),
@@ -196,7 +210,7 @@ class CyHIRAdapterPart02:
         )
 
     def _adapt_method_params(
-        self,
+        self: _CyHIRAdapterHost,
         node: object,
         params: tuple[FunctionParam, ...],
         owner_class: str,
@@ -205,7 +219,7 @@ class CyHIRAdapterPart02:
             return params
         return (FunctionParam("self", owner_class, params[0].default), *params[1:])
 
-    def adapt_class(self, node: object, *, module: str | None = None) -> ClassDef:
+    def adapt_class(self: _CyHIRAdapterHost, node: object, *, module: str | None = None) -> ClassDef:
         """提供 TypeFlow 的 adapt_class 操作。"""
         if not isinstance(node, cy.HirClass):
             raise UnsupportedHIRNode(node)
@@ -245,12 +259,17 @@ class CyHIRAdapterPart02:
             known_fields.add(name)
         fields.extend(self._constructor_field_defs(node, known_fields))
         bases = tuple(
-            self.adapt_type(base)
+            base_name
             for base in (
                 node.base_types or ([node.base_type] if node.base_type else [])
             )
+            if (base_name := self.adapt_type(base)) is not None
         )
-        implements = tuple(self.adapt_type(base) for base in node.protocol_impls)
+        implements = tuple(
+            name
+            for name in (self.adapt_type(base) for base in node.protocol_impls)
+            if name is not None
+        )
         return ClassDef(
             node.name,
             fields=tuple(fields),
@@ -258,24 +277,24 @@ class CyHIRAdapterPart02:
             bases=bases,
             implements=implements,
             associated_types=associated_types,
-            type_params=tuple(
-                param.name for param in optional_attribute(node, "generic_params", ())
-            ),
+            type_params=tuple(param.name for param in node.generic_params),
             type_param_bounds={
-                param.name: self.adapt_type(param.constraint)
-                for param in optional_attribute(node, "generic_params", ())
+                param.name: bound
+                for param in node.generic_params
                 if param.constraint is not None
+                if (bound := self.adapt_type(param.constraint)) is not None
             },
             type_param_defaults={
-                param.name: self.adapt_type(param.default)
-                for param in optional_attribute(node, "generic_params", ())
+                param.name: default
+                for param in node.generic_params
                 if param.default is not None
+                if (default := self.adapt_type(param.default)) is not None
             },
             module=module,
         )
 
     def _constructor_field_defs(
-        self, node: object, known_fields: set[str]
+        self: _CyHIRAdapterHost, node: HirClass, known_fields: set[str]
     ) -> tuple[FieldDef, ...]:
         fields: list[FieldDef] = []
         for member in node.members:
@@ -297,7 +316,7 @@ class CyHIRAdapterPart02:
         return tuple(fields)
 
     def _constructor_field_def_from_stmt(
-        self,
+        self: _CyHIRAdapterHost,
         stmt: object,
         param_types: dict[str, str | None],
         known_fields: set[str],
