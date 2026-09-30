@@ -1485,3 +1485,7 @@ fixture 准备调用的返回值被有意忽略；调用顺序、异常传播、
 2026-10-01 PRE-002 external lifecycle prepare-07 state contract：为 prepare-07 增加阶段专用 state Protocol，显式声明 fixture 写入、
 可执行探针、externalized 编译和 8 组 IR 检查回调；回调安装顺序、source/check/error 字段、zero-cost EH 检查和 ABI 探针保持不变。
 目标模块 BasedPyright 从 40 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
+2026-10-01 PRE-002 external lifecycle workspace-02 state contract：为 workspace-02 增加专用 state Protocol，显式声明 fixture
+source、探针回调、返回码、checks 和 errors 能力；18 组 executable probe 的顺序、stderr 边界、异常传播、检查条件与 ABI 语义不变。
+目标模块 BasedPyright 从 167 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。

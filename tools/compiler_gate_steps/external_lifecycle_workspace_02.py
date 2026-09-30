@@ -2,13 +2,91 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _RunExecutable(Protocol):
+    """描述 external lifecycle workspace 的可执行探针能力。"""
+
+    def __call__(
+        self,
+        case_dir: Path,
+        source: str,
+        *,
+        dependency: str = "",
+        allow_stderr: bool = False,
+    ) -> int | None: ...
+
+
+class _ExternalLifecycleWorkspaceState(Protocol):
+    """声明 external lifecycle workspace-02 阶段的 state 能力。"""
+
+    tmp_path: Path
+    checks: dict[str, bool]
+    errors: list[str]
+    run_executable: _RunExecutable
+    normal_variant_list_source: str
+    unwind_variant_list_source: str
+    normal_variant_list_parameter_source: str
+    unwind_variant_list_parameter_source: str
+    normal_parameter_source: str
+    unwind_parameter_source: str
+    dependency_module_global_source: str
+    dependency_module_global_executable_source: str
+    dependency_module_global_throwing_fini_source: str
+    dependency_module_global_fini_executable_source: str
+    dependency_module_global_container_fini_source: str
+    dependency_module_global_container_fini_executable_source: str
+    dependency_module_global_container_rollback_source: str
+    dependency_module_global_container_rollback_executable_source: str
+    dependency_module_global_dict_list_fini_source: str
+    dependency_module_global_dict_list_fini_executable_source: str
+    dependency_module_global_dict_list_rollback_source: str
+    dependency_module_global_dict_list_rollback_executable_source: str
+    dependency_module_global_variant_list_fini_source: str
+    dependency_module_global_variant_list_fini_executable_source: str
+    dependency_module_global_variant_list_rollback_source: str
+    dependency_module_global_variant_list_rollback_executable_source: str
+    dependency_module_global_array_list_fini_source: str
+    dependency_module_global_array_list_fini_executable_source: str
+    dependency_module_global_array_list_rollback_source: str
+    dependency_module_global_array_list_rollback_executable_source: str
+    dependency_module_global_tuple_set_fini_source: str
+    dependency_module_global_tuple_set_fini_executable_source: str
+    dependency_module_global_tuple_set_rollback_source: str
+    dependency_module_global_tuple_set_rollback_executable_source: str
+    dependency_module_global_tuple_dict_list_fini_source: str
+    dependency_module_global_tuple_dict_list_fini_executable_source: str
+    dependency_module_global_tuple_dict_list_rollback_source: str
+    dependency_module_global_tuple_dict_list_rollback_executable_source: str
+    normal_variant_list_rc: int | None
+    unwind_variant_list_rc: int | None
+    normal_variant_list_param_rc: int | None
+    unwind_variant_list_param_rc: int | None
+    normal_param_rc: int | None
+    unwind_param_rc: int | None
+    dep_global_rc: int | None
+    dep_fini_rc: int | None
+    dep_container_fini_rc: int | None
+    dep_container_rollback_rc: int | None
+    dep_dict_list_fini_rc: int | None
+    dep_dict_list_rollback_rc: int | None
+    dep_variant_list_fini_rc: int | None
+    dep_variant_list_rollback_rc: int | None
+    dep_array_list_fini_rc: int | None
+    dep_array_list_rollback_rc: int | None
+    dep_tuple_set_fini_rc: int | None
+    dep_tuple_set_rollback_rc: int | None
+    dep_tuple_dict_list_fini_rc: int | None
+    dep_tuple_dict_list_rollback_rc: int | None
+
+
+def run(state: _ExternalLifecycleWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
