@@ -20,10 +20,12 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     MirBuildStrValueInstr,
     MirCatchLandingSequence,
     MirRethrowTerminator,
+    MirTryCatchLayout,
     build_try_catch_layout,
 )
 from cyc.mir.exception_abi import exception_object_slots
@@ -113,8 +115,28 @@ class ExceptionTryCatchLoweringMixin:
             )
         self.replace_cleanup_entries(list(outer_cleanup_vars))
 
+        self._lower_zero_cost_catch_bodies(
+            stmt,
+            layout,
+            outer_cleanup_vars,
+            transferred_cleanup_names,
+            thrown_names,
+        )
+
+        self.activate_mir_block(layout.after_block)
+        self.replace_cleanup_entries(list(outer_cleanup_vars))
+
+    def _lower_zero_cost_catch_bodies(
+        self: ExceptionLoweringHost,
+        stmt: HirTry,
+        layout: MirTryCatchLayout,
+        outer_cleanup_vars: list[CleanupEntry],
+        transferred_cleanup_names: set[str],
+        thrown_names: set[str] | None,
+    ) -> None:
+        """按 catch 子句安装 binding、body lowering 与消费 cleanup。"""
+
         except_decls = stmt.except_decls
-        old_bindings: list[tuple[str, MirVar | None]] = []
         for index, (catch_block, (caught_name, as_name, body)) in enumerate(
             zip(layout.catch_blocks, stmt.except_clauses)
         ):
@@ -137,8 +159,8 @@ class ExceptionTryCatchLoweringMixin:
                 layout.landing_sequence,
                 name_prefix=f"zero_try_{index}",
             )
+            old_binding = self._var_map.get(as_name) if as_name else None
             if as_name:
-                old_bindings.append((as_name, self._var_map.get(as_name)))
                 self._bind_zero_cost_exception_record_as_name(
                     as_name,
                     except_decl,
@@ -166,10 +188,10 @@ class ExceptionTryCatchLoweringMixin:
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
             try:
                 self._enter_scope()
-                for s in body:
+                for body_stmt in body:
                     if not _block_is_open(self._current_block):
                         break
-                    self._lower_stmt(s)
+                    self._lower_stmt(body_stmt)
                 self._leave_scope()
             finally:
                 _ = self._except_exception_type_stack.pop()
@@ -188,15 +210,11 @@ class ExceptionTryCatchLoweringMixin:
                     lhs=MirOperand(kind="const", value=layout.after_block.label),
                 )
             if as_name:
-                name, old_binding = old_bindings.pop()
                 if old_binding is None:
-                    _ = self._var_map.pop(name, None)
+                    _ = self._var_map.pop(as_name, None)
                 else:
-                    self._var_map[name] = old_binding
+                    self._var_map[as_name] = old_binding
             self.replace_cleanup_entries(list(outer_cleanup_vars))
-
-        self.activate_mir_block(layout.after_block)
-        self.replace_cleanup_entries(list(outer_cleanup_vars))
 
     def _zero_cost_try_layout_name_prefix(
         self: ExceptionLoweringHost, mf: MirFunction, catch_names: tuple[str, ...]

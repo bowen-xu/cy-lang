@@ -24,6 +24,7 @@ from cyc.mir.eh import (
     MirCatchLandingSequence,
     MirEHRegion,
     MirLandingPad,
+    MirTryCatchLayout,
 )
 from cyc.mir.exception_abi import (
     ExceptionBindingSlotsRegistry,
@@ -152,6 +153,14 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         summary: ExceptionEffectSummary,
     ) -> set[str] | None: ...
     def _lower_stmt(self, statement: HirStatement) -> None: ...
+    def _lower_zero_cost_catch_bodies(
+        self,
+        statement: HirTry,
+        layout: MirTryCatchLayout,
+        outer_cleanup_vars: list[CleanupEntry],
+        transferred_cleanup_names: set[str],
+        thrown_names: set[str] | None,
+    ) -> None: ...
     def _mir_function_uses_zero_cost_exception_abi(
         self,
         function: MirFunction,

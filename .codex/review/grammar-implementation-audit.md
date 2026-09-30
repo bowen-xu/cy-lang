@@ -1833,3 +1833,8 @@ source 与 IR 状态；未改变参数 cleanup/resume、异常或 ABI 语义。�
  BasedPyright 仍有 `4603 errors / 28114 warnings`，`tests/unit` 仅完成 `4556` 项收集，长测中止且无全量通过证据。TypeInferrer/session
  已有局部 `0/0` 目标门禁，但 MirLowerer/LLVMCodeGen 完整 owner migration、剩余长函数和 PRE-013 全量验证仍列为未完成；生成代码与
  `lljit/` 仍未修改。
+
+2026-10-01 PRE-010 MIR zero-cost try catch-body closure：catch clause 的 binding、body lowering、消费 cleanup 和旧 binding 恢复已从
+ try 总控中隔离，保留 unmatched rethrow、outer cleanup 与 after-block 的生命周期编排；目标模块 BasedPyright/Ruff/compileall 通过，
+ MIR EH 与 exception integration `425 passed / 35 subtests`。未修改生成代码或 `lljit/`；剩余特殊长函数、composition-root 完整迁移和
+ PRE-013 全量门禁继续列为未完成。

@@ -1639,3 +1639,8 @@ session/collaborator 迁移仍未完成。
  audit `0 findings`，compiler dependency `560 modules / 2108 edges / 0 SCC`。coding-standard strict 为 `924/0`，TypeInferrer/session
  目标文件 BasedPyright 为 `0/0`。全仓 BasedPyright 仍为 `4603 errors / 28114 warnings`；`tests/unit` 收集 `4556` 项，本轮长测因无输出
  中止，未作为全量通过证据。PRE-013 全量 compiler/ABI/LLJIT/native 门禁与三大 composition-root 完整迁移继续保持未完成状态。
+
+2026-10-01 PRE-010 MIR zero-cost try catch-body closure：将 zero-cost try 的 catch binding、body lowering、消费 cleanup 与旧 binding
+ 恢复抽为独立协作方法；总控保留 layout、unmatched rethrow、outer cleanup 生命周期和 after-block 编排。payload ownership、catch
+ cleanup、显式 exception ABI 与 zero-cost EH 顺序保持不变；目标模块 BasedPyright `0/0`，compileall/Ruff 通过，MIR EH 与 exception
+ integration `425 passed / 35 subtests`。剩余特殊长函数、composition-root 完整 owner migration 与 PRE-013 全量门禁仍未完成。

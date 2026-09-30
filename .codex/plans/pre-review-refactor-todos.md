@@ -3150,6 +3150,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 全仓 BasedPyright 仍为 `4603 errors / 28114 warnings`（包含开放式 mixin 级联诊断）；`tests/unit` 收集 `4556` 项，本轮无输出长测中止，未作为全量通过证据。
 - 因此 PRE-013 仍未完成；不得把局部门禁绿灯误报为全量完成。
 
+### 2026-10-01 PRE-010 MIR zero-cost try catch-body closure
+
+- 将 `exception_try_catch_lowering.py` 中 catch clause 的 binding 安装、catch body lowering、消费 cleanup 与旧 binding 恢复抽为
+  `_lower_zero_cost_catch_bodies`；try layout、unmatched rethrow、outer cleanup 恢复和 after-block 编排仍由总控负责。
+- 保持 payload ownership、catch cleanup、bare/rethrow、zero-cost EH region 与显式 exception ABI 顺序不变；目标模块
+  BasedPyright `0 errors / 0 warnings`，compileall/Ruff 通过，MIR EH 与 exception integration `425 passed / 35 subtests`。
+- 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration 与 PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
+
 ### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
 
 - 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。
