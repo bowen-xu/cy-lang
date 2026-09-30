@@ -1931,6 +1931,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 static membership host contract
+
+- 为 `typeflow/engine_static_membership.py` 建立显式宿主协作契约，覆盖 tuple/list/set/dict/iterator 的静态
+  membership、动态 key marker、类型重叠和常量结果分析；不改变未知值三态结果、容器事实或 key/value ownership。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 60 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照为 `811 errors / 8937 warnings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-002 slice values host contract
 
 - 为 `typeflow/engine_slice_values.py` 建立显式宿主协作契约，覆盖 sequence protocol effects、slice result/access、
