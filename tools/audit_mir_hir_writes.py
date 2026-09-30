@@ -52,13 +52,18 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
                     self.module_path = module_path
                     self.function_stack: list[str] = []
 
-                def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-                    """提供工具层的 visit_FunctionDef 操作。"""
+                def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
                     self.function_stack.append(node.name)
                     self.generic_visit(node)
                     self.function_stack.pop()
 
-                visit_AsyncFunctionDef = visit_FunctionDef
+                def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+                    """访问同步函数并记录其语义字段写入。"""
+                    self._visit_function(node)
+
+                def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+                    """访问异步函数并记录其语义字段写入。"""
+                    self._visit_function(node)
 
                 def visit_Assign(self, node: ast.Assign) -> None:
                     """提供工具层的 visit_Assign 操作。"""

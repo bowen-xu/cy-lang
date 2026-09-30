@@ -23,13 +23,21 @@ def validate(summary: dict[str, object]) -> str | None:
 
     Returns:
         错误信息；校验通过时返回 None。"""
-    cpp_error = validate_fibonacci_timing_section(summary.get("cpp"), "cpp")
+    cpp = summary.get("cpp")
+    cy = summary.get("cy")
+    cpp_error = validate_fibonacci_timing_section(cpp, "cpp")
     if cpp_error is not None:
         return cpp_error
-    cy_error = validate_fibonacci_timing_section(summary.get("cy"), "cy")
+    cy_error = validate_fibonacci_timing_section(cy, "cy")
     if cy_error is not None:
         return cy_error
-    if len(summary["cpp"]["samples"]) != len(summary["cy"]["samples"]):
+    if not isinstance(cpp, dict) or not isinstance(cy, dict):
+        return "fibonacci summary JSON is missing timing sections"
+    cpp_samples = cpp.get("samples")
+    cy_samples = cy.get("samples")
+    if not isinstance(cpp_samples, list) or not isinstance(cy_samples, list):
+        return "fibonacci summary JSON timing sections must contain sample arrays"
+    if len(cpp_samples) != len(cy_samples):
         return "fibonacci summary JSON C++ and Cy sample counts must match"
     ratio = summary.get("ratio")
     if not isinstance(ratio, dict) or not isinstance(ratio.get("passed"), bool):
@@ -46,7 +54,11 @@ def validate(summary: dict[str, object]) -> str | None:
     violation = ratio.get("violation")
     if violation is not None and (not isinstance(violation, str)):
         return "fibonacci summary JSON ratio.violation must be null or a string"
-    expected_ratio = summary["cy"]["best_seconds"] / summary["cpp"]["best_seconds"]
+    cpp_best = cpp.get("best_seconds")
+    cy_best = cy.get("best_seconds")
+    if not is_positive_finite_number(cpp_best) or not is_positive_finite_number(cy_best):
+        return "fibonacci summary JSON timing sections must contain positive best_seconds"
+    expected_ratio = cy_best / cpp_best
     if not math.isclose(float(ratio_value), expected_ratio, rel_tol=1e-09, abs_tol=1e-12):
         return "fibonacci summary JSON ratio does not match Cy/C++ best_seconds"
     if ratio.get("passed") is True and violation is not None:

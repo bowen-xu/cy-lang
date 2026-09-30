@@ -6,7 +6,7 @@ from tools.compiler_gate_policy import (
     DESTRUCTOR_POLICY_COMPLETION_MATRIX,
     PAYLOAD_OWNERSHIP_COMPLETION_MATRIX,
 )
-from tools.compiler_gate_schema_runtime import failing_strict_true_checks
+from tools.compiler_gate_schema_runtime import failing_strict_true_checks, object_map
 
 __all__: list[str] = [
     "callable_storage_stage_evidence",
@@ -17,7 +17,9 @@ __all__: list[str] = [
 
 
 def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object]:
-    checks = (summary or {}).get("checks")
+    summary_map = object_map(summary)
+    checks_value = summary_map.get("checks")
+    checks = object_map(checks_value) if isinstance(checks_value, dict) else None
     failing_checks = (
         sorted(name for name, value in checks.items() if value is not True)
         if isinstance(checks, dict)
@@ -25,7 +27,7 @@ def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object
     )
     return {
         "guard_present": bool(summary),
-        "guard_passed": (summary or {}).get("passed") is True,
+        "guard_passed": summary_map.get("passed") is True,
         "check_count": len(checks) if isinstance(checks, dict) else 0,
         "failing_checks": failing_checks,
         "checks_all_true": isinstance(checks, dict) and bool(checks) and not failing_checks,
@@ -36,9 +38,10 @@ def payload_guard_stage_evidence(
     exception_summary: dict[str, object] | None,
 ) -> dict[str, object]:
     """整理异常 payload ownership guard 的分阶段证据。"""
-    guard = (exception_summary or {}).get("user_exception_payload_escape_guard") or {}
+    guard = object_map(object_map(exception_summary).get("user_exception_payload_escape_guard"))
     evidence = _guard_check_evidence(guard)
-    checks = guard.get("checks") if isinstance(guard, dict) else None
+    checks_value = guard.get("checks")
+    checks = object_map(checks_value) if isinstance(checks_value, dict) else None
     if isinstance(checks, dict):
         categorized_checks = {
             check_name
@@ -64,7 +67,7 @@ def payload_guard_stage_evidence(
         evidence["matrix_complete"] = (
             not evidence["matrix_missing_checks"]
             and not evidence["matrix_uncategorized_checks"]
-            and all(category["passed"] for category in matrix.values())
+            and all(object_map(category).get("passed") is True for category in matrix.values())
         )
     else:
         evidence["completion_matrix"] = {}
@@ -78,7 +81,9 @@ def payload_guard_stage_evidence(
 def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
     """整理 destructor policy gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
-    checks = (summary or {}).get("checks")
+    summary_map = object_map(summary)
+    checks_value = summary_map.get("checks")
+    checks = object_map(checks_value) if isinstance(checks_value, dict) else None
     if isinstance(checks, dict):
         categorized_checks = {
             check_name
@@ -104,7 +109,7 @@ def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[
         evidence["matrix_complete"] = (
             not evidence["matrix_missing_checks"]
             and not evidence["matrix_uncategorized_checks"]
-            and all(category["passed"] for category in matrix.values())
+            and all(object_map(category).get("passed") is True for category in matrix.values())
         )
     else:
         evidence["completion_matrix"] = {}
@@ -243,7 +248,7 @@ def callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[s
         evidence["completion_matrix"] = matrix
         evidence["matrix_uncategorized_checks"] = sorted(uncategorized)
         evidence["matrix_complete"] = not evidence["matrix_uncategorized_checks"] and all(
-            category["passed"] for category in matrix.values()
+            object_map(category).get("passed") is True for category in matrix.values()
         )
     else:
         evidence["completion_matrix"] = {}
@@ -266,7 +271,8 @@ def external_lifecycle_stage_evidence(
         "module_global_rollback": [],
     }
     uncategorized_fields: list[str] = []
-    for field, value in (summary or {}).items():
+    summary_map = object_map(summary)
+    for field, value in summary_map.items():
         if field in {"passed", "checks", "errors"} or not isinstance(value, dict):
             continue
         if field.startswith("normal_") and field.endswith("_scope_exit_ir"):
@@ -288,10 +294,11 @@ def external_lifecycle_stage_evidence(
         failing_fields = []
         nested_check_count = 0
         for field in sorted(fields):
-            nested = (summary or {}).get(field)
-            if not isinstance(nested, dict):
+            nested_value = summary_map.get(field)
+            if not isinstance(nested_value, dict):
                 failing_fields.append(field)
                 continue
+            nested = object_map(nested_value)
             nested_check_count += len(nested)
             if failing_strict_true_checks(nested):
                 failing_fields.append(field)
@@ -304,6 +311,6 @@ def external_lifecycle_stage_evidence(
     evidence["completion_matrix"] = matrix
     evidence["matrix_uncategorized_fields"] = sorted(uncategorized_fields)
     evidence["matrix_complete"] = not evidence["matrix_uncategorized_fields"] and all(
-        category["passed"] for category in matrix.values()
+        object_map(category).get("passed") is True for category in matrix.values()
     )
     return evidence

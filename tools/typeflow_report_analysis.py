@@ -6,6 +6,7 @@ import multiprocessing
 import queue
 from collections.abc import Iterable
 from multiprocessing.process import BaseProcess
+from multiprocessing.queues import Queue
 
 from tools.typeflow_report_core import (
     ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS,
@@ -31,6 +32,8 @@ __all__: list[str] = [
     "analyze_path_to_jsonable_with_timeout",
     "terminate_worker_process",
 ]
+
+type ReportWorkerPayload = dict[str, object] | str
 
 
 def analyze_path_to_jsonable(
@@ -108,7 +111,7 @@ def analyze_path_to_jsonable(
 
 
 def _analyze_path_worker(
-    out: multiprocessing.Queue,
+    out: Queue[ReportWorkerPayload],
     path: str,
     search_paths: tuple[str, ...],
     functions: tuple[str, ...] | None,
@@ -150,7 +153,7 @@ def _analyze_path_worker(
         out.put(failure_to_jsonable(path, exc))
 
 
-def _close_worker_queue(out: multiprocessing.Queue) -> None:
+def _close_worker_queue(out: Queue[ReportWorkerPayload]) -> None:
     try:
         out.close()
         out.join_thread()
@@ -210,7 +213,7 @@ def analyze_path_to_jsonable_with_timeout(
     if timeout <= 0:
         return timeout_to_jsonable(path, timeout)
     ctx = multiprocessing.get_context("spawn")
-    out = ctx.Queue()
+    out: Queue[ReportWorkerPayload] = ctx.Queue()
     proc = ctx.Process(
         target=_analyze_path_worker,
         args=(
@@ -235,7 +238,15 @@ def analyze_path_to_jsonable_with_timeout(
         _close_worker_queue(out)
         return timeout_to_jsonable(path, timeout)
     try:
-        return out.get_nowait()
+        payload = out.get_nowait()
+        if isinstance(payload, dict):
+            return payload
+        return failure_record_to_jsonable(
+            path,
+            label="<worker>",
+            error_type="RuntimeError",
+            message=payload,
+        )
     except queue.Empty:
         return failure_record_to_jsonable(
             path,

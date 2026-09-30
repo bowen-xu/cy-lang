@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from tools.compiler_gate_evidence import (
     callable_storage_stage_evidence,
     destructor_policy_stage_evidence,
@@ -12,18 +14,19 @@ from tools.compiler_gate_policy import (
     REMAINING_MAINLINE_TRACKS,
     REMAINING_TRACK_COMPLETION_BLOCKERS,
 )
-from tools.compiler_gate_schema_runtime import GateCommandResult
+from tools.compiler_gate_schema_runtime import GateCommandResult, object_map
 
 __all__: list[str] = ["build_remaining_track_evidence"]
 
 
 def _stage_evidence_is_green(evidence: dict[str, object]) -> bool:
+    check_count = evidence.get("check_count")
     return (
         evidence.get("guard_present") is True
         and evidence.get("guard_passed") is True
         and evidence.get("checks_all_true") is True
-        and isinstance(evidence.get("check_count"), int)
-        and evidence["check_count"] > 0
+        and isinstance(check_count, int)
+        and check_count > 0
         and evidence.get("failing_checks") == []
     )
 
@@ -37,7 +40,8 @@ def _matrix_category_passed(evidence: dict[str, object], *categories: str) -> di
             "categories_passed": False,
         }
     category_status = {
-        category: bool((matrix.get(category) or {}).get("passed")) for category in categories
+        category: object_map(matrix.get(category)).get("passed") is True
+        for category in categories
     }
     return {
         "matrix_present": True,
@@ -63,11 +67,12 @@ def _blocker_stage_evidence(
             "check_count": track_evidence.get("check_count", 0),
         }
     if blocker_id == "legacy_storage_diagnostic_boundaries":
-        cy_totals = ((exception_summary or {}).get("cy_sources") or {}).get("totals") or {}
-        adapter_inventory = (exception_summary or {}).get("legacy_callable_adapter_inventory") or {}
-        boundary_policy = (exception_summary or {}).get(
-            "legacy_exception_abi_boundary_policy"
-        ) or {}
+        exception_map = object_map(exception_summary)
+        cy_totals = object_map(object_map(exception_map.get("cy_sources")).get("totals"))
+        adapter_inventory = object_map(exception_map.get("legacy_callable_adapter_inventory"))
+        boundary_policy = object_map(
+            exception_map.get("legacy_exception_abi_boundary_policy")
+        )
         return {
             "legacy_callable_storage_targets": cy_totals.get("legacy_callable_storage_targets"),
             "legacy_callable_adapter_inventory_total": adapter_inventory.get("total"),
@@ -133,7 +138,7 @@ def _blocker_status(blocker_id: str, blocker_evidence: dict[str, object]) -> str
     } and (
         blocker_evidence.get("matrix_complete") is True
         and isinstance(blocker_evidence.get("check_count"), int)
-        and blocker_evidence.get("check_count") > 0
+        and cast(int, blocker_evidence.get("check_count")) > 0
     ):
         return "stage_closed"
     if (
@@ -155,7 +160,7 @@ def _blocker_status(blocker_id: str, blocker_evidence: dict[str, object]) -> str
         blocker_evidence.get("matrix_complete") is True
         and blocker_evidence.get("checks_all_true") is True
         and isinstance(blocker_evidence.get("check_count"), int)
-        and blocker_evidence.get("check_count") > 0
+        and cast(int, blocker_evidence.get("check_count")) > 0
     ):
         return "stage_closed"
     return "open"
@@ -193,20 +198,13 @@ def build_remaining_track_evidence(
 ) -> list[dict[str, object]]:
     """构建各条主线的剩余完成证据与阻塞项。"""
     payload_evidence = payload_guard_stage_evidence(exception_summary)
-    callable_summary = (
-        result_by_name.get("callable_storage_abi").summary
-        if "callable_storage_abi" in result_by_name
-        else None
-    )
-    destructor_summary = (
-        result_by_name.get("destructor_policy").summary
-        if "destructor_policy" in result_by_name
-        else None
-    )
+    callable_result = result_by_name.get("callable_storage_abi")
+    destructor_result = result_by_name.get("destructor_policy")
+    external_lifecycle_result = result_by_name.get("external_lifecycle")
+    callable_summary = callable_result.summary if callable_result is not None else None
+    destructor_summary = destructor_result.summary if destructor_result is not None else None
     external_lifecycle_summary = (
-        result_by_name.get("external_lifecycle").summary
-        if "external_lifecycle" in result_by_name
-        else None
+        external_lifecycle_result.summary if external_lifecycle_result is not None else None
     )
     callable_evidence = callable_storage_stage_evidence(callable_summary)
     destructor_evidence = destructor_policy_stage_evidence(destructor_summary)
@@ -273,17 +271,18 @@ def build_remaining_track_evidence(
         stage_passed = bool(spec["stage_evidence_passed"])
         completion_blocker_details = []
         for blocker in REMAINING_TRACK_COMPLETION_BLOCKERS[track_name]:
-            blocker_detail = dict(blocker)
+            blocker_detail: dict[str, object] = dict(blocker)
+            blocker_id = cast(str, blocker_detail["id"])
             blocker_evidence = _blocker_stage_evidence(
                 track_name=track_name,
-                blocker_id=blocker_detail["id"],
-                track_evidence=spec["evidence"],
+                blocker_id=blocker_id,
+                track_evidence=cast(dict[str, object], spec["evidence"]),
                 exception_summary=exception_summary,
             )
-            blocker_detail["status"] = _blocker_status(blocker_detail["id"], blocker_evidence)
+            blocker_detail["status"] = _blocker_status(blocker_id, blocker_evidence)
             blocker_detail["stage_evidence"] = _blocker_stage_evidence_label(
-                blocker_id=blocker_detail["id"],
-                track_evidence=spec["evidence"],
+                blocker_id=blocker_id,
+                track_evidence=cast(dict[str, object], spec["evidence"]),
                 blocker_evidence=blocker_evidence,
             )
             blocker_detail["evidence"] = blocker_evidence

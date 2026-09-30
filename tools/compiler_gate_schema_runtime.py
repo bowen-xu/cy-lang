@@ -10,7 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypeGuard
+from typing import TypeGuard, cast
 
 __all__: list[str] = [
     "GateCommandResult",
@@ -18,11 +18,19 @@ __all__: list[str] = [
     "build_fibonacci_command",
     "failing_strict_true_checks",
     "is_positive_finite_number",
+    "object_map",
     "summary_schema_error",
     "validate_fibonacci_ir_guard",
     "validate_fibonacci_o0_inline_body_guard",
     "validate_fibonacci_timing_section",
 ]
+
+
+def object_map(value: object) -> dict[str, object]:
+    """将 JSON object 收窄为字符串键的映射。"""
+    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
+        return {}
+    return cast(dict[str, object], value)
 
 
 _COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {

@@ -1410,3 +1410,7 @@ variant 的静态签名与 IR provider 对齐，`LLVMCodeGen` 通过 `ABC` 作�
 语义、zero-cost EH、payload ownership 或 native ABI。compiler coding-standard `525 modules / 0 findings`，codegen
 BasedPyright `0 errors / 754 warnings`，Ruff/compileall 通过，相关精准测试 `63 passed / 57 subtests`。warnings 与
 TypeFlow/tools、长函数、PRE-013 最终 ABI/LLJIT/native 验证继续列为待办。
+
+2026-09-30 tools 静态边界复核：gate JSON、Fibonacci schema、TypeFlow report worker 与 MIR/HIR visitor 已统一显式
+类型边界；行为、错误传播和 gate 证据结构保持不变。相关精准测试 `31 passed / 20 subtests`，全仓 coding-standard
+`888 modules / 0 findings`；tools 剩余 99 条静态错误、LLJIT/native 门禁和长函数仍列为未完成。

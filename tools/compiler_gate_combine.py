@@ -12,6 +12,7 @@ from tools.compiler_gate_policy import (
 )
 from tools.compiler_gate_schema_runtime import (
     GateCommandResult,
+    object_map,
     summary_schema_error,
     validate_fibonacci_ir_guard,
     validate_fibonacci_o0_inline_body_guard,
@@ -38,38 +39,30 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         result.name: result.passed and schema_errors[result.name] is None for result in results
     }
     passed = not missing_commands and not duplicate_commands and all(command_passed.values())
-    exception_summary = (
-        result_by_name.get("exception_abi").summary if "exception_abi" in result_by_name else None
-    )
-    fibonacci_summary = (
-        result_by_name.get("fibonacci").summary if "fibonacci" in result_by_name else None
-    )
-    primitive_summary = (
-        result_by_name.get("primitive_support").summary
-        if "primitive_support" in result_by_name
-        else None
-    )
-    destructor_summary = (
-        result_by_name.get("destructor_policy").summary
-        if "destructor_policy" in result_by_name
-        else None
-    )
+    exception_result = result_by_name.get("exception_abi")
+    fibonacci_result = result_by_name.get("fibonacci")
+    primitive_result = result_by_name.get("primitive_support")
+    destructor_result = result_by_name.get("destructor_policy")
+    external_lifecycle_result = result_by_name.get("external_lifecycle")
+    callable_storage_result = result_by_name.get("callable_storage_abi")
+    exception_summary = exception_result.summary if exception_result is not None else None
+    fibonacci_summary = fibonacci_result.summary if fibonacci_result is not None else None
+    primitive_summary = primitive_result.summary if primitive_result is not None else None
+    destructor_summary = destructor_result.summary if destructor_result is not None else None
     external_lifecycle_summary = (
-        result_by_name.get("external_lifecycle").summary
-        if "external_lifecycle" in result_by_name
-        else None
+        external_lifecycle_result.summary if external_lifecycle_result is not None else None
     )
     callable_storage_summary = (
-        result_by_name.get("callable_storage_abi").summary
-        if "callable_storage_abi" in result_by_name
-        else None
+        callable_storage_result.summary if callable_storage_result is not None else None
     )
-    compiler_source = (exception_summary or {}).get("compiler_source") or {}
-    legacy_api_usage = (exception_summary or {}).get("legacy_exception_abi_api_usage") or {}
-    cy_totals = ((exception_summary or {}).get("cy_sources") or {}).get("totals") or {}
-    source_budget_violations = (exception_summary or {}).get("source_residual_budget_violations")
-    fibonacci_ratio = (fibonacci_summary or {}).get("ratio") or {}
-    fibonacci_guards = (fibonacci_summary or {}).get("guards") or {}
+    exception_map = object_map(exception_summary)
+    compiler_source = object_map(exception_map.get("compiler_source"))
+    legacy_api_usage = object_map(exception_map.get("legacy_exception_abi_api_usage"))
+    cy_totals = object_map(object_map(exception_map.get("cy_sources")).get("totals"))
+    source_budget_violations = exception_map.get("source_residual_budget_violations")
+    fibonacci_map = object_map(fibonacci_summary)
+    fibonacci_ratio = object_map(fibonacci_map.get("ratio"))
+    fibonacci_guards = object_map(fibonacci_map.get("guards"))
     exception_compiler_source_clean = (
         command_passed.get("exception_abi", False)
         and compiler_source.get("total") == 0

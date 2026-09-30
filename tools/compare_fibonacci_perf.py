@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -348,7 +349,7 @@ def fibonacci_hot_path_violations(
         violations.append("fibonacci hot path still contains invoke")
     if not checks["has_no_throw_object_construction"]:
         violations.append("fibonacci hot path contains inlined throw object construction")
-    residual_symbols = checks["inline_primitive_residual_symbols"]
+    residual_symbols = cast(list[str], checks["inline_primitive_residual_symbols"])
     if residual_symbols:
         preview = ", ".join(residual_symbols[:8])
         more = "" if len(residual_symbols) <= 8 else f", ... ({len(residual_symbols)} total)"

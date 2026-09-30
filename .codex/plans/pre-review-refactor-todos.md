@@ -2450,3 +2450,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   Ruff、compileall 通过；operator/heap/IR-factory/call structure 精准测试 `63 passed / 57 subtests`。
 - warnings 为既有静态库存；TypeFlow/tools、完整 session/collaborator 拆分、长函数及 PRE-013 全量编译器、ABI、
   LLJIT/native 门禁仍记录为未完成，不在本批次宣称完成。
+
+### 2026-09-30 PRE-013 tools gate JSON contract batch
+
+- 新增 `object_map` 作为 gate JSON object 的统一类型收窄边界，收紧 compiler gate blockers/combine/evidence、
+  Fibonacci schema、TypeFlow report worker queue 与 MIR/HIR AST visitor 的静态契约；不改变 gate 判定、错误传播、
+  子进程超时或审计结果语义。
+- 验证：相关 BasedPyright `0 errors`；Ruff、compileall、全仓 coding-standard `888 modules / 0 findings`；
+  compiler gate 精准回归 `31 passed / 20 subtests`。tools 全目录静态错误由 `135` 降至 `99`，剩余集中在 LLJIT
+  producer/status/report 工具及少量 schema，继续按独立批次处理。
