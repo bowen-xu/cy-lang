@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["LvalueCleanup"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     DELETED_CONST,
@@ -36,11 +38,62 @@ from typeflow.types import (
 )
 
 
+class _LvalueCleanupHost(Protocol):
+    """lvalue cleanup、delete、escape 和 for binding 所需的宿主协作契约。"""
+
+    max_variant_members: int
+    _field_assignment_storage_type: Callable[..., str]
+    _check_assignable: Callable[..., None]
+    _lvalue_owner_value_from_target: Callable[..., AbstractValue | None]
+    _check_index_assignable: Callable[..., None]
+    _updated_container_local_ref_targets: Callable[..., frozenset[str]]
+    _updated_container_contained_object_ids: Callable[..., frozenset[str]]
+    _update_static_index_fact: Callable[..., TypeEnv]
+    _lookup_value_field_path: Callable[..., AbstractValue | None]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _mark_param_child_delete_fact: Callable[..., TypeEnv]
+    _record_param_child_delete: Callable[..., None]
+    _mark_region_deleted: Callable[..., TypeEnv]
+    infer_expr: Callable[..., AbstractValue]
+    _record_param_escape: Callable[..., None]
+    _escape_value: Callable[..., TypeEnv]
+    _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _assign_value_to_target: Callable[..., TypeEnv]
+    _advance_static_iterator_expr_by_one: Callable[..., TypeEnv]
+    _iter_element_type_set: Callable[..., TypeSet]
+    _iter_element_storage_type: Callable[..., str]
+    _tuple_assignment_values: Callable[..., tuple[AbstractValue, ...]]
+    _type_may_carry_local_ref_target: Callable[..., bool]
+
+    _assign_value_field: Callable[..., TypeEnv]
+    _assign_value_index_lvalue_target: Callable[..., TypeEnv]
+    _clear_value_index_lvalue_target: Callable[..., TypeEnv]
+    _indexed_receiver_value_after_assignment: Callable[..., AbstractValue]
+    _assign_lvalue_owner_value: Callable[..., TypeEnv]
+    _assign_value_field_path: Callable[..., TypeEnv]
+    _delete: Callable[..., TypeEnv]
+    _mark_lvalue_slot_deleted: Callable[..., TypeEnv]
+    _deleted_slot_value: Callable[..., AbstractValue]
+    _check_deletable_ref: Callable[..., None]
+    _escape: Callable[..., TypeEnv]
+    _escape_with_value: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _expr_stmt: Callable[..., TypeEnv]
+    _bind_for_iter: Callable[..., TypeEnv]
+    _iter_element_value: Callable[..., AbstractValue]
+    _iter_element_local_ref_targets: Callable[..., frozenset[str]]
+    _iter_element_contained_object_ids: Callable[..., frozenset[str]]
+    _iter_tuple_target_values: Callable[..., tuple[AbstractValue, ...] | None]
+    _tuple_target_element_sets: Callable[..., tuple[TypeSet, ...]]
+    _tuple_target_element_values: Callable[..., tuple[AbstractValue, ...]]
+    _distribute_tuple_local_ref_targets: Callable[..., tuple[AbstractValue, ...]]
+    _distribute_tuple_contained_object_ids: Callable[..., tuple[AbstractValue, ...]]
+
+
 class LvalueCleanup:
     """处理删除、escape、for binding 和 lvalue 生命周期事实。"""
 
     def _assign_value_field(
-        self,
+        self: _LvalueCleanupHost,
         receiver_value: AbstractValue,
         field_name: str,
         value: AbstractValue,
@@ -66,7 +119,7 @@ class LvalueCleanup:
         return env.with_value_field(receiver_value, field_name, stored)
 
     def _assign_value_index_lvalue_target(
-        self,
+        self: _LvalueCleanupHost,
         owner: object,
         index: AbstractValue,
         value: AbstractValue,
@@ -82,7 +135,7 @@ class LvalueCleanup:
         return self._assign_lvalue_owner_value(owner, updated_receiver, env)
 
     def _clear_value_index_lvalue_target(
-        self, owner: object, value: AbstractValue, env: TypeEnv
+        self: _LvalueCleanupHost, owner: object, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         receiver = self._lvalue_owner_value_from_target(owner, env)
         if receiver is None:
@@ -100,7 +153,7 @@ class LvalueCleanup:
         return self._assign_lvalue_owner_value(owner, updated_receiver, env)
 
     def _indexed_receiver_value_after_assignment(
-        self,
+        self: _LvalueCleanupHost,
         receiver: AbstractValue,
         index: AbstractValue,
         value: AbstractValue,
@@ -120,7 +173,7 @@ class LvalueCleanup:
         return updated.value if updated is not None else receiver
 
     def _assign_lvalue_owner_value(
-        self, owner: object, value: AbstractValue, env: TypeEnv
+        self: _LvalueCleanupHost, owner: object, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         if isinstance(owner, tuple) and owner:
             kind = owner[0]
@@ -149,7 +202,7 @@ class LvalueCleanup:
         raise TypeFlowError("reference target is not statically known")
 
     def _assign_value_field_path(
-        self,
+        self: _LvalueCleanupHost,
         receiver: AbstractValue,
         field_path: tuple[str, ...],
         value: AbstractValue,
@@ -164,7 +217,7 @@ class LvalueCleanup:
             return env
         return self._assign_value_field(owner, field_path[-1], value, env)
 
-    def _delete(self, stmt: Del, env: TypeEnv) -> TypeEnv:
+    def _delete(self: _LvalueCleanupHost, stmt: Del, env: TypeEnv) -> TypeEnv:
         if isinstance(stmt.target, Name):
             binding = env.lookup(stmt.target.name)
             if binding is None or not binding.initialized:
@@ -185,7 +238,7 @@ class LvalueCleanup:
         return current
 
     def _mark_lvalue_slot_deleted(
-        self, target: Expr, value: AbstractValue, env: TypeEnv
+        self: _LvalueCleanupHost, target: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         deleted = self._deleted_slot_value(value)
         if isinstance(target, FieldAccess):
@@ -199,7 +252,9 @@ class LvalueCleanup:
             )
         return env
 
-    def _deleted_slot_value(self, value: AbstractValue) -> AbstractValue:
+    def _deleted_slot_value(
+        self: _LvalueCleanupHost, value: AbstractValue
+    ) -> AbstractValue:
         return replace(
             value,
             const_value=DELETED_CONST,
@@ -211,7 +266,10 @@ class LvalueCleanup:
         )
 
     def _check_deletable_ref(
-        self, value: AbstractValue, *, allow_owned_class_or_array: bool = False
+        self: _LvalueCleanupHost,
+        value: AbstractValue,
+        *,
+        allow_owned_class_or_array: bool = False,
     ) -> None:
         if value.type_set.is_top:
             return
@@ -234,11 +292,13 @@ class LvalueCleanup:
                 + ", ".join(str(item) for item in sorted(invalid))
             )
 
-    def _escape(self, stmt: Escape, env: TypeEnv) -> TypeEnv:
+    def _escape(self: _LvalueCleanupHost, stmt: Escape, env: TypeEnv) -> TypeEnv:
         _, current = self._escape_with_value(stmt, env)
         return current
 
-    def _escape_with_value(self, stmt: Escape, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+    def _escape_with_value(
+        self: _LvalueCleanupHost, stmt: Escape, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
         value, current = self._infer_expr_for_statement(stmt.value, env)
         if isinstance(stmt.value, Name):
             self._record_param_escape(stmt.value.name)
@@ -249,11 +309,13 @@ class LvalueCleanup:
                 self._record_param_escape(root_name)
         return value, self._escape_value(value, current)
 
-    def _expr_stmt(self, stmt: ExprStmt, env: TypeEnv) -> TypeEnv:
+    def _expr_stmt(self: _LvalueCleanupHost, stmt: ExprStmt, env: TypeEnv) -> TypeEnv:
         _, next_env = self._infer_expr_for_statement(stmt.expr, env)
         return next_env
 
-    def _bind_for_iter(self, stmt: ForIterBinding, env: TypeEnv) -> TypeEnv:
+    def _bind_for_iter(
+        self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv
+    ) -> TypeEnv:
         iterable, env = self._infer_expr_for_statement(stmt.iterable, env)
         entries = self._static_iterable_entries(iterable)
         if entries == ():
@@ -283,7 +345,9 @@ class LvalueCleanup:
             )
         return self._advance_static_iterator_expr_by_one(stmt.iterable, iterable, current)
 
-    def _iter_element_value(self, iterable: AbstractValue, *, origin: str) -> AbstractValue:
+    def _iter_element_value(
+        self: _LvalueCleanupHost, iterable: AbstractValue, *, origin: str
+    ) -> AbstractValue:
         entries = self._static_iterable_entries(iterable)
         if entries:
             result = AbstractValue.bottom()
@@ -300,7 +364,9 @@ class LvalueCleanup:
             origin=origin,
         )
 
-    def _iter_element_local_ref_targets(self, iterable: AbstractValue) -> frozenset[str]:
+    def _iter_element_local_ref_targets(
+        self: _LvalueCleanupHost, iterable: AbstractValue
+    ) -> frozenset[str]:
         if not iterable.local_ref_targets:
             return frozenset()
         for typ in iterable.type_set.members:
@@ -316,7 +382,9 @@ class LvalueCleanup:
                 return iterable.local_ref_targets
         return frozenset()
 
-    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]:
+    def _iter_element_contained_object_ids(
+        self: _LvalueCleanupHost, iterable: AbstractValue
+    ) -> frozenset[str]:
         if not iterable.contained_object_ids:
             return frozenset()
         for typ in iterable.type_set.members:
@@ -333,7 +401,7 @@ class LvalueCleanup:
         return frozenset()
 
     def _iter_tuple_target_values(
-        self, iterable: AbstractValue, arity: int
+        self: _LvalueCleanupHost, iterable: AbstractValue, arity: int
     ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_iterable_entries(iterable)
         if not entries:
@@ -351,7 +419,11 @@ class LvalueCleanup:
         return tuple(values)
 
     def _tuple_target_element_sets(
-        self, element_set: TypeSet, arity: int, *, context: str = "for"
+        self: _LvalueCleanupHost,
+        element_set: TypeSet,
+        arity: int,
+        *,
+        context: str = "for",
     ) -> tuple[TypeSet, ...]:
         if element_set.is_top:
             return tuple(TypeSet.top() for _ in range(arity))
@@ -375,7 +447,7 @@ class LvalueCleanup:
         return tuple(result)
 
     def _tuple_target_element_values(
-        self,
+        self: _LvalueCleanupHost,
         element_value: AbstractValue,
         arity: int,
         *,
@@ -391,7 +463,7 @@ class LvalueCleanup:
         return self._distribute_tuple_contained_object_ids(element_value, values)
 
     def _distribute_tuple_local_ref_targets(
-        self,
+        self: _LvalueCleanupHost,
         element_value: AbstractValue,
         values: list[AbstractValue],
     ) -> tuple[AbstractValue, ...]:
@@ -411,7 +483,7 @@ class LvalueCleanup:
         return tuple(values)
 
     def _distribute_tuple_contained_object_ids(
-        self,
+        self: _LvalueCleanupHost,
         element_value: AbstractValue,
         values: list[AbstractValue],
     ) -> tuple[AbstractValue, ...]:
