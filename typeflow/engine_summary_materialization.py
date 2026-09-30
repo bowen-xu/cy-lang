@@ -83,7 +83,9 @@ class _SummaryMaterializationHost(Protocol):
 
     def _direct_return_deref_param(self, function: FunctionDef) -> int | None: ...
 
-    def _materialize_summary_return_for_call(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _materialize_summary_return_for_call(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _summary_static_index_value(self, value: object) -> AbstractValue: ...
 
@@ -97,7 +99,9 @@ class _SummaryMaterializationHost(Protocol):
         self, receiver: AbstractValue, env: TypeEnv
     ) -> TypeEnv: ...
 
-    def _maybe_update_unknown_index_static_facts(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _maybe_update_unknown_index_static_facts(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
 
 class SummaryMaterialization:
@@ -112,7 +116,9 @@ class SummaryMaterialization:
         while isinstance(current, FieldAccess):
             fields.append(current.field_name)
             current = current.receiver
-        if not isinstance(current, IndexAccess) or not isinstance(current.index, Literal):
+        if not isinstance(current, IndexAccess) or not isinstance(
+            current.index, Literal
+        ):
             return None, (), None, ()
         root, container_path = self._field_access_path(current.receiver)
         if root is None or not container_path:
@@ -241,9 +247,13 @@ class SummaryMaterialization:
         fallback_value: AbstractValue | None = None,
     ) -> AbstractValue:
         if summary.return_param_field_index_field is not None and env is not None:
-            index, container_path, index_value, field_path = summary.return_param_field_index_field
+            index, container_path, index_value, field_path = (
+                summary.return_param_field_index_field
+            )
             if index < len(args):
-                container_value = self._lookup_value_field_path(args[index], container_path, env)
+                container_value = self._lookup_value_field_path(
+                    args[index], container_path, env
+                )
                 if container_value is not None:
                     owner_value = self._index_access_with_values(
                         IndexAccess(Literal(None), Literal(index_value)),
@@ -251,7 +261,9 @@ class SummaryMaterialization:
                         self._summary_effect_index_value(summary, index_value, args),
                         env,
                     )
-                    field_value = self._lookup_value_field_path(owner_value, field_path, env)
+                    field_value = self._lookup_value_field_path(
+                        owner_value, field_path, env
+                    )
                     if field_value is not None:
                         return field_value
         if summary.return_param_field_index_param_field is not None and env is not None:
@@ -259,7 +271,9 @@ class SummaryMaterialization:
                 summary.return_param_field_index_param_field
             )
             if index < len(args) and index_param < len(args):
-                container_value = self._lookup_value_field_path(args[index], container_path, env)
+                container_value = self._lookup_value_field_path(
+                    args[index], container_path, env
+                )
                 if container_value is not None:
                     owner_value = self._index_access_with_values(
                         IndexAccess(Literal(None), Literal(None)),
@@ -267,13 +281,17 @@ class SummaryMaterialization:
                         args[index_param],
                         env,
                     )
-                    field_value = self._lookup_value_field_path(owner_value, field_path, env)
+                    field_value = self._lookup_value_field_path(
+                        owner_value, field_path, env
+                    )
                     if field_value is not None:
                         return field_value
         if summary.return_param_field_index_param is not None and env is not None:
             index, field_path, index_param = summary.return_param_field_index_param
             if index < len(args) and index_param < len(args):
-                owner_value = self._lookup_value_field_path(args[index], field_path, env)
+                owner_value = self._lookup_value_field_path(
+                    args[index], field_path, env
+                )
                 if owner_value is not None:
                     return self._index_access_with_values(
                         IndexAccess(Literal(None), Literal(None)),
@@ -290,7 +308,9 @@ class SummaryMaterialization:
                     self._summary_effect_index_value(summary, index_value, args),
                     env,
                 )
-                field_value = self._lookup_value_field_path(owner_value, field_path, env)
+                field_value = self._lookup_value_field_path(
+                    owner_value, field_path, env
+                )
                 if field_value is not None:
                     return field_value
         if summary.return_param_index_param_field is not None and env is not None:
@@ -302,13 +322,17 @@ class SummaryMaterialization:
                     args[index_param],
                     env,
                 )
-                field_value = self._lookup_value_field_path(owner_value, field_path, env)
+                field_value = self._lookup_value_field_path(
+                    owner_value, field_path, env
+                )
                 if field_value is not None:
                     return field_value
         if summary.return_param_field_index is not None and env is not None:
             index, field_path, index_value = summary.return_param_field_index
             if index < len(args):
-                owner_value = self._lookup_value_field_path(args[index], field_path, env)
+                owner_value = self._lookup_value_field_path(
+                    args[index], field_path, env
+                )
                 if owner_value is not None:
                     return self._index_access_with_values(
                         IndexAccess(Literal(None), Literal(index_value)),
@@ -319,14 +343,18 @@ class SummaryMaterialization:
         if summary.return_param_field_path is not None and env is not None:
             index, field_path = summary.return_param_field_path
             if index < len(args):
-                field_value = self._lookup_value_field_path(args[index], field_path, env)
+                field_value = self._lookup_value_field_path(
+                    args[index], field_path, env
+                )
                 if field_value is not None:
                     return field_value
         if summary.return_param_field is not None and env is not None:
             index, field_name = summary.return_param_field
             if index < len(args):
                 storage_type = self._field_storage_type(args[index], field_name)
-                field_value = self._lookup_value_field(args[index], field_name, env, storage_type)
+                field_value = self._lookup_value_field(
+                    args[index], field_name, env, storage_type
+                )
                 if field_value is not None:
                     return field_value
         if summary.return_param_contained_field is not None and env is not None:
@@ -386,11 +414,17 @@ class SummaryMaterialization:
         self: _SummaryMaterializationHost, value: object
     ) -> AbstractValue:
         if isinstance(value, bool):
-            return AbstractValue.of_type("bool", const_value=value, origin="summary return index")
+            return AbstractValue.of_type(
+                "bool", const_value=value, origin="summary return index"
+            )
         if isinstance(value, int):
-            return AbstractValue.of_type("int64", const_value=value, origin="summary return index")
+            return AbstractValue.of_type(
+                "int64", const_value=value, origin="summary return index"
+            )
         if isinstance(value, str):
-            return AbstractValue.of_type("str", const_value=value, origin="summary return index")
+            return AbstractValue.of_type(
+                "str", const_value=value, origin="summary return index"
+            )
         if value is None:
             return AbstractValue.of_type(
                 "NoneType", const_value=None, origin="summary return index"
@@ -438,7 +472,8 @@ class SummaryMaterialization:
         entries = self._static_list_entries(receiver)
         if entries is not None:
             updated = tuple(
-                entry.join(value, max_members=self.max_variant_members) for entry in entries
+                entry.join(value, max_members=self.max_variant_members)
+                for entry in entries
             )
             return self._replace_static_container_facts(
                 receiver_expr, receiver, updated, env, extra_values=(value,)
@@ -446,7 +481,8 @@ class SummaryMaterialization:
         prefix_entries = self._static_list_prefix_entries(receiver)
         if prefix_entries is not None:
             updated = tuple(
-                entry.join(value, max_members=self.max_variant_members) for entry in prefix_entries
+                entry.join(value, max_members=self.max_variant_members)
+                for entry in prefix_entries
             )
             return self._replace_static_container_facts(
                 receiver_expr,
@@ -458,7 +494,8 @@ class SummaryMaterialization:
         tuple_entries = self._static_tuple_entries(receiver)
         if tuple_entries is not None:
             updated = tuple(
-                entry.join(value, max_members=self.max_variant_members) for entry in tuple_entries
+                entry.join(value, max_members=self.max_variant_members)
+                for entry in tuple_entries
             )
             return self._replace_static_container_facts(
                 receiver_expr,

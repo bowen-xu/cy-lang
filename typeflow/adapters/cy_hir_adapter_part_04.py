@@ -24,7 +24,9 @@ from typeflow.functions import EffectSet
 class CyHIRAdapterPart04:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_declared_effects(self: _CyHIRAdapterHost, node: object) -> EffectSet | None:
+    def _adapt_declared_effects(
+        self: _CyHIRAdapterHost, node: object
+    ) -> EffectSet | None:
         raw = (
             optional_attribute(node, "_typeflow_declared_effects")
             or optional_attribute(node, "_typeflow_effects")
@@ -48,7 +50,9 @@ class CyHIRAdapterPart04:
         if isinstance(raw, dict):
             raises_stop_iteration = bool(raw.get("raises_stop_iteration", False))
         else:
-            raises_stop_iteration = bool(optional_attribute(raw, "raises_stop_iteration"))
+            raises_stop_iteration = bool(
+                optional_attribute(raw, "raises_stop_iteration")
+            )
         return EffectSet(
             mutates_params=values("mutates_params"),
             escapes_params=values("escapes_params"),
@@ -57,7 +61,9 @@ class CyHIRAdapterPart04:
             raises_stop_iteration=raises_stop_iteration,
         )
 
-    def _adapt_generic_bindings(self: _CyHIRAdapterHost, node: object) -> dict[str, str]:
+    def _adapt_generic_bindings(
+        self: _CyHIRAdapterHost, node: object
+    ) -> dict[str, str]:
         raw = optional_attribute(node, "_typeflow_generic_bindings")
         if raw is None:
             raw = optional_attribute(node, "generic_bindings")
@@ -80,10 +86,12 @@ class CyHIRAdapterPart04:
             bindings[str(name)] = self._adapt_type_name(annotation)
         return bindings
 
-    def _adapt_return_param_field(self: _CyHIRAdapterHost, node: object) -> tuple[int, str] | None:
-        raw = optional_attribute(node, "_typeflow_return_param_field") or optional_attribute(
-            node, "return_param_field"
-        )
+    def _adapt_return_param_field(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[int, str] | None:
+        raw = optional_attribute(
+            node, "_typeflow_return_param_field"
+        ) or optional_attribute(node, "return_param_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -97,7 +105,9 @@ class CyHIRAdapterPart04:
             raise UnsupportedHIRNode(node)
         return self._adapt_param_index(node, param), str(field)
 
-    def _adapt_return_param_field_path(self: _CyHIRAdapterHost, node: object) -> tuple[int, tuple[str, ...]] | None:
+    def _adapt_return_param_field_path(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[int, tuple[str, ...]] | None:
         raw = optional_attribute(node, "_typeflow_return_param_field_path")
         if raw is None:
             raw = optional_attribute(node, "return_param_field_path")
@@ -107,7 +117,9 @@ class CyHIRAdapterPart04:
             param, path = self._delete_param_field(raw)
         elif isinstance(raw, dict):
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
         else:
             param, path = metadata_tuple(raw, 2, node)
         if param is None or path is None:
@@ -131,7 +143,9 @@ class CyHIRAdapterPart04:
             param, path, index = self._delete_param_field_index(raw)
         elif isinstance(raw, dict):
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index = raw.get("index")
         else:
             param, path, index = metadata_tuple(raw, 3, node)
@@ -160,7 +174,9 @@ class CyHIRAdapterPart04:
             param, path, index_param = self._delete_param_field_index_param(raw)
         elif isinstance(raw, dict):
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index_param = raw.get(
                 "index_param",
                 raw.get("index_param_name", raw.get("index_param_index")),
@@ -185,10 +201,14 @@ class CyHIRAdapterPart04:
         if raw is None:
             return None
         if isinstance(raw, str):
-            param, path, index_param, field_path = self._delete_param_field_index_param_field(raw)
+            param, path, index_param, field_path = (
+                self._delete_param_field_index_param_field(raw)
+            )
         elif isinstance(raw, dict):
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index_param = raw.get(
                 "index_param",
                 raw.get("index_param_name", raw.get("index_param_index")),
@@ -224,7 +244,9 @@ class CyHIRAdapterPart04:
             param, path, index, field_path = self._delete_param_field_index_field(raw)
         elif isinstance(raw, dict):
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index = raw.get("index")
             field_path = raw.get(
                 "result_path",
@@ -248,7 +270,9 @@ class CyHIRAdapterPart04:
             self._adapt_field_path(field_path),
         )
 
-    def _adapt_return_param_contained_field(self: _CyHIRAdapterHost, node: object) -> tuple[int, str] | None:
+    def _adapt_return_param_contained_field(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[int, str] | None:
         raw = optional_attribute(node, "_typeflow_return_param_contained_field")
         if raw is None:
             raw = optional_attribute(node, "return_param_contained_field")
@@ -273,7 +297,9 @@ class CyHIRAdapterPart04:
             return None
         return self._adapt_param_index(node, raw)
 
-    def _adapt_return_param_contained(self: _CyHIRAdapterHost, node: object) -> int | None:
+    def _adapt_return_param_contained(
+        self: _CyHIRAdapterHost, node: object
+    ) -> int | None:
         raw = optional_attribute(node, "_typeflow_return_param_contained")
         if raw is None:
             raw = optional_attribute(node, "return_param_contained")
@@ -281,7 +307,9 @@ class CyHIRAdapterPart04:
             return None
         return self._adapt_param_index(node, raw)
 
-    def _adapt_return_param_index(self: _CyHIRAdapterHost, node: object) -> tuple[int, object] | None:
+    def _adapt_return_param_index(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[int, object] | None:
         raw = optional_attribute(node, "_typeflow_return_param_index")
         if raw is None:
             raw = optional_attribute(node, "return_param_index")
@@ -303,7 +331,9 @@ class CyHIRAdapterPart04:
         )
         return self._adapt_param_index(node, param), marker
 
-    def _adapt_return_param_index_param(self: _CyHIRAdapterHost, node: object) -> tuple[int, int] | None:
+    def _adapt_return_param_index_param(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[int, int] | None:
         raw = optional_attribute(node, "_typeflow_return_param_index_param")
         if raw is None:
             raw = optional_attribute(node, "return_param_index_param")
@@ -321,4 +351,6 @@ class CyHIRAdapterPart04:
             param, index_param = metadata_tuple(raw, 2, node)
         if param is None or index_param is None:
             raise UnsupportedHIRNode(node)
-        return self._adapt_param_index(node, param), self._adapt_param_index(node, index_param)
+        return self._adapt_param_index(node, param), self._adapt_param_index(
+            node, index_param
+        )

@@ -51,11 +51,18 @@ class CyHIRAdapterPart09:
             class_name = self._class_alias_name(node.callee)
             if class_name is not None:
                 return NewObject(class_name, args, kwargs, kwarg_unpacks)
-            if node.callee.name == "type" and len(args) == 1 and not kwargs and not kwarg_unpacks:
+            if (
+                node.callee.name == "type"
+                and len(args) == 1
+                and not kwargs
+                and not kwarg_unpacks
+            ):
                 return TypeOf(args[0])
             type_object_name = self._type_object_name_ref_target(node.callee)
             if type_object_name is not None:
-                return Invoke(TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks)
+                return Invoke(
+                    TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks
+                )
             if self._is_captured_function_alias_call(node.callee):
                 return Invoke(Name(node.callee.name), args, kwargs, kwarg_unpacks)
             if self._is_local_function_name(node.callee):
@@ -65,12 +72,16 @@ class CyHIRAdapterPart09:
                 return Call(resolved_call_name, args, kwargs, kwarg_unpacks)
             if self._is_callable_value_name(node.callee):
                 return Invoke(Name(node.callee.name), args, kwargs, kwarg_unpacks)
-            return Call(self._call_function_name(node.callee), args, kwargs, kwarg_unpacks)
+            return Call(
+                self._call_function_name(node.callee), args, kwargs, kwarg_unpacks
+            )
         if isinstance(node.callee, cy.HirAttr):
             module_call_name = self._module_attr_call_name(node.callee)
             if module_call_name is not None:
                 return Call(module_call_name, args, kwargs, kwarg_unpacks)
-            if isinstance(optional_attribute(node.callee, "resolved_type"), cy.HirFuncType):
+            if isinstance(
+                optional_attribute(node.callee, "resolved_type"), cy.HirFuncType
+            ):
                 return Invoke(
                     FieldAccess(self.adapt_expr(node.callee.obj), node.callee.name),
                     args,
@@ -110,10 +121,16 @@ class CyHIRAdapterPart09:
             return resolved.name
         return node.name
 
-    def _resolved_call_function_name(self: _CyHIRAdapterHost, node: object) -> str | None:
-        if not isinstance(node, cy.HirCall) or not isinstance(node.callee, cy.HirNameRef):
+    def _resolved_call_function_name(
+        self: _CyHIRAdapterHost, node: object
+    ) -> str | None:
+        if not isinstance(node, cy.HirCall) or not isinstance(
+            node.callee, cy.HirNameRef
+        ):
             return None
-        if not isinstance(optional_attribute(node.callee, "resolved_def"), cy.HirFunction):
+        if not isinstance(
+            optional_attribute(node.callee, "resolved_def"), cy.HirFunction
+        ):
             return None
         resolved = optional_attribute(node, "resolved_func")
         if not isinstance(resolved, cy.HirFunction):
@@ -123,7 +140,9 @@ class CyHIRAdapterPart09:
             return imported_name
         return resolved.name
 
-    def _imported_dependency_function_name(self: _CyHIRAdapterHost, function: object) -> str | None:
+    def _imported_dependency_function_name(
+        self: _CyHIRAdapterHost, function: object
+    ) -> str | None:
         if not isinstance(function, cy.HirFunction):
             return None
         if not function.provenance.imported_dependency:
@@ -140,7 +159,9 @@ class CyHIRAdapterPart09:
             return f"{module_name}.{actual_name[len(module_prefix) :]}"
         return f"{module_name}.{source_name}"
 
-    def _type_object_name_ref_target(self: _CyHIRAdapterHost, node: object) -> str | None:
+    def _type_object_name_ref_target(
+        self: _CyHIRAdapterHost, node: object
+    ) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         resolved = optional_attribute(node, "resolved_def")
@@ -154,14 +175,21 @@ class CyHIRAdapterPart09:
             return self.adapt_type(resolved_type.inner)
         return None
 
-    def _ref_expr_target_type(self: _CyHIRAdapterHost, node: object, ref_type: type[object]) -> str | None:
+    def _ref_expr_target_type(
+        self: _CyHIRAdapterHost, node: object, ref_type: type[object]
+    ) -> str | None:
         resolved_type = optional_attribute(node, "resolved_type")
         if isinstance(resolved_type, ref_type):
             return self.adapt_type(cast(_InnerTypeLike, resolved_type).inner)
         return None
 
     def _is_ref_like_load_call(self: _CyHIRAdapterHost, node: object) -> bool:
-        if not isinstance(node, cy.HirCall) or node.args or node.kwargs or node.kw_unpack_args:
+        if (
+            not isinstance(node, cy.HirCall)
+            or node.args
+            or node.kwargs
+            or node.kw_unpack_args
+        ):
             return False
         return isinstance(
             optional_attribute(node.callee, "resolved_type"),
@@ -199,7 +227,9 @@ class CyHIRAdapterPart09:
             and node.name != resolved.name
         )
 
-    def _function_value_expr(self: _CyHIRAdapterHost, node: object) -> LocalFunctionExpr | None:
+    def _function_value_expr(
+        self: _CyHIRAdapterHost, node: object
+    ) -> LocalFunctionExpr | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         target = node.resolved_def
@@ -237,7 +267,10 @@ class CyHIRAdapterPart09:
             return False
         if node.name != "__name__":
             return False
-        return isinstance(node.initializer, cy.HirLiteral) and node.initializer.kind == "str"
+        return (
+            isinstance(node.initializer, cy.HirLiteral)
+            and node.initializer.kind == "str"
+        )
 
     def _push_alias_scope(self: _CyHIRAdapterHost, nodes: Sequence[object]) -> None:
         class_aliases: dict[str, str] = {}
@@ -252,7 +285,9 @@ class CyHIRAdapterPart09:
                 continue
             class_alias = node.class_alias_target
             if isinstance(class_alias, cy.HirClass):
-                class_aliases[node.name] = self._resolve_local_type_name(class_alias.name)
+                class_aliases[node.name] = self._resolve_local_type_name(
+                    class_alias.name
+                )
             type_alias = self._type_alias_target(node)
             if type_alias is not None:
                 type_aliases[node.name] = type_alias

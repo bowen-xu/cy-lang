@@ -80,9 +80,7 @@ class CyHIRAdapterPart02:
                 node
             ),
             declared_return_param_field_index_param_field=(
-                self._adapt_return_param_field_index_param_field(
-                    node
-                )
+                self._adapt_return_param_field_index_param_field(node)
             ),
             declared_return_param_field_index_field=self._adapt_return_param_field_index_field(
                 node
@@ -219,7 +217,9 @@ class CyHIRAdapterPart02:
             return params
         return (FunctionParam("self", owner_class, params[0].default), *params[1:])
 
-    def adapt_class(self: _CyHIRAdapterHost, node: object, *, module: str | None = None) -> ClassDef:
+    def adapt_class(
+        self: _CyHIRAdapterHost, node: object, *, module: str | None = None
+    ) -> ClassDef:
         """提供 TypeFlow 的 adapt_class 操作。"""
         if not isinstance(node, cy.HirClass):
             raise UnsupportedHIRNode(node)

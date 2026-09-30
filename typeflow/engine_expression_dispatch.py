@@ -56,27 +56,42 @@ from typeflow.types import parse_type
 class _ExpressionDispatchHost(Protocol):
     """表达式分派所需的最小宿主协作契约。"""
 
-    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
+        """推导表达式的抽象值。"""
+
+        ...
 
     def _infer_list_literal(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _infer_array_literal(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_array_literal(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_set_literal(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _infer_tuple_literal(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_tuple_literal(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_dict_literal(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _infer_tuple_pattern_match(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_tuple_pattern_match(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _infer_class_pattern_match(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_class_pattern_match(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _infer_literal_pattern_match(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_literal_pattern_match(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_lambda(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _infer_local_function(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_local_function(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_call_args_and_exprs(
         self, *args: object, **kwargs: object
@@ -90,11 +105,17 @@ class _ExpressionDispatchHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[tuple[str, Expr], ...]: ...
 
-    def _infer_new_object_with_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_new_object_with_values(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _infer_placement_new(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_placement_new(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _infer_placement_array(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_placement_array(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_field_access(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
@@ -110,9 +131,13 @@ class _ExpressionDispatchHost(Protocol):
 
     def _infer_deref(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _static_function_value(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+    def _static_function_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
 
-    def _reject_deallocated_region_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _reject_deallocated_region_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_type_of(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
@@ -130,19 +155,27 @@ class _ExpressionDispatchHost(Protocol):
 
     def _infer_has_attr(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _infer_isinstance_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_isinstance_expr(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _infer_short_circuit_boolop(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_short_circuit_boolop(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _read_cref_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _read_ref_like_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _read_ref_like_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_binop(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
     def _infer_unaryop(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _infer_conditional_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_conditional_expr(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_call_named(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
@@ -150,12 +183,16 @@ class _ExpressionDispatchHost(Protocol):
 class ExpressionDispatch:
     """分派通用表达式推导入口。"""
 
-    def infer_expr(self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv) -> AbstractValue:
+    def infer_expr(
+        self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue:
         """提供 TypeFlow 的 infer_expr 操作。"""
         if not env.reachable:
             return AbstractValue.bottom()
         if isinstance(expr, BoolLiteral):
-            return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
+            return AbstractValue.of_type(
+                "bool", const_value=expr.value, origin=str(expr)
+            )
         if isinstance(expr, ListLiteral):
             return self._infer_list_literal(expr, env)
         if isinstance(expr, ArrayLiteral):
@@ -182,7 +219,9 @@ class ExpressionDispatch:
             )
         if isinstance(expr, NewObject):
             args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
-            kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
+            kwargs = tuple(
+                (name, self.infer_expr(value, env)) for name, value in expr.kwargs
+            )
             kwarg_exprs = tuple(expr.kwargs)
             kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
             kwarg_exprs = (
@@ -218,10 +257,14 @@ class ExpressionDispatch:
                     return function_value
                 raise TypeFlowError(f"name '{expr.name}' is not definitely initialized")
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {expr.name} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {expr.name} has already been deleted"
+                )
             if binding.moved:
                 raise TypeFlowError(f"binding '{expr.name}' has been moved")
-            return self._reject_deallocated_region_value(binding.value, env, f"name '{expr.name}'")
+            return self._reject_deallocated_region_value(
+                binding.value, env, f"name '{expr.name}'"
+            )
         if isinstance(expr, Move):
             raise TypeFlowError("move expression requires statement context")
         if isinstance(expr, TypeOf):
@@ -246,7 +289,9 @@ class ExpressionDispatch:
         if isinstance(expr, HasAttr):
             return self._infer_has_attr(expr, env)
         if isinstance(expr, IsInstance):
-            return self._infer_isinstance_expr(expr, self.infer_expr(expr.expr, env), env)
+            return self._infer_isinstance_expr(
+                expr, self.infer_expr(expr.expr, env), env
+            )
         if isinstance(expr, BinOp):
             if expr.op in {"and", "or"}:
                 return self._infer_short_circuit_boolop(expr, env)
@@ -265,7 +310,9 @@ class ExpressionDispatch:
             return self._infer_conditional_expr(expr, env)
         if isinstance(expr, Call):
             args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
-            kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
+            kwargs = tuple(
+                (name, self.infer_expr(value, env)) for name, value in expr.kwargs
+            )
             kwarg_exprs = tuple(expr.kwargs)
             kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
             kwarg_exprs = (

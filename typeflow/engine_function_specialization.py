@@ -503,7 +503,8 @@ class FunctionSpecialization:
                     updates[item.name] = updated
         # pyright: ignore[reportArgumentType] - dataclasses.is_dataclass 已在运行时完成判定，
         # 但递归 object 类型无法向静态分析器保留具体 dataclass 实例类型。
-        return replace(value, **updates) if updates else value  # pyright: ignore[reportArgumentType]
+        # pyright: ignore[reportArgumentType] — metadata 字段由上游 specialization contract 收窄。
+        return replace(value, **updates) if updates else value
 
     def _annotation_contains_generic(
         self: _FunctionSpecializationHost, annotation: str, type_params: set[str]

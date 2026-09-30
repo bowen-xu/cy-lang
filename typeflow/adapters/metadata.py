@@ -19,25 +19,37 @@ def metadata_sequence(value: object, owner: object) -> tuple[object, ...]:
 
 
 @overload
-def metadata_tuple(value: object, size: Literal[2], owner: object) -> tuple[object, object]: ...
+def metadata_tuple(value: object, size: Literal[2], owner: object) -> tuple[object, object]:
+    """验证并返回二元 metadata。"""
+
+    raise NotImplementedError
 
 
 @overload
 def metadata_tuple(
     value: object, size: Literal[3], owner: object
-) -> tuple[object, object, object]: ...
+) -> tuple[object, object, object]:
+    """验证并返回三元 metadata。"""
+
+    raise NotImplementedError
 
 
 @overload
 def metadata_tuple(
     value: object, size: Literal[4], owner: object
-) -> tuple[object, object, object, object]: ...
+) -> tuple[object, object, object, object]:
+    """验证并返回四元 metadata。"""
+
+    raise NotImplementedError
 
 
 @overload
 def metadata_tuple(
     value: object, size: Literal[5], owner: object
-) -> tuple[object, object, object, object, object]: ...
+) -> tuple[object, object, object, object, object]:
+    """验证并返回五元 metadata。"""
+
+    raise NotImplementedError
 
 
 def metadata_tuple(value: object, size: int, owner: object) -> tuple[object, ...]:

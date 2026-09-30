@@ -310,7 +310,9 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         return f"type[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirFuncType":
         function_type = cast(_FunctionHirTypeLike, typ)
-        params = ", ".join(hir_type_to_typeflow_type(param) for param in function_type.params)
+        params = ", ".join(
+            hir_type_to_typeflow_type(param) for param in function_type.params
+        )
         return_type = function_type.return_type
         result_type = (
             hir_type_to_typeflow_type(return_type)
@@ -324,12 +326,15 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         return f"ilist[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirDictType":
         dict_type = cast(_DictHirTypeLike, typ)
-        return f"dict[{hir_type_to_typeflow_type(dict_type.key)}, {hir_type_to_typeflow_type(dict_type.value)}]"
+        key_type = hir_type_to_typeflow_type(dict_type.key)
+        value_type = hir_type_to_typeflow_type(dict_type.value)
+        return f"dict[{key_type}, {value_type}]"
     if kind == "HirSetType":
         return f"set[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirArrayType":
         array_type = cast(_ArrayHirTypeLike, typ)
-        return f"array[{hir_type_to_typeflow_type(array_type.inner)}, {_hir_array_size(array_type.size)}]"
+        element_type = hir_type_to_typeflow_type(array_type.inner)
+        return f"array[{element_type}, {_hir_array_size(array_type.size)}]"
     if kind == "HirTupleType":
         elements = cast(_ElementsHirTypeLike, typ).elements
         return f"tuple[{', '.join(hir_type_to_typeflow_type(element) for element in elements)}]"

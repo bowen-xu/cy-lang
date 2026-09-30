@@ -53,14 +53,18 @@ class _AssignmentExpectedTypesHost(Protocol):
     _binop_candidate_types: Callable[[TypeKey], tuple[TypeKey, ...]]
     _binop_result_type: Callable[[str, TypeKey, TypeKey], str | None]
     _resolve_annotation: Callable[[str | None], str | None]
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _check_assignable: Callable[..., None]
     _coerce_value_for_declared_storage: Callable[..., AbstractValue]
     _tuple_target_element_sets: Callable[..., tuple[TypeSet, ...]]
     _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _tuple_runtime_const: Callable[[AbstractValue], object]
-    _distribute_tuple_local_ref_targets: Callable[..., list[AbstractValue] | tuple[AbstractValue, ...]]
+    _distribute_tuple_local_ref_targets: Callable[
+        ..., list[AbstractValue] | tuple[AbstractValue, ...]
+    ]
     _distribute_tuple_contained_object_ids: Callable[..., tuple[AbstractValue, ...]]
     _assign_field_value_with_receiver: Callable[..., TypeEnv]
     _assign_index_value_with_values: Callable[..., TypeEnv]
@@ -71,29 +75,39 @@ class _AssignmentExpectedTypesHost(Protocol):
     _record_param_consume: Callable[[str], None]
     _field_storage_type: Callable[..., str]
 
-    def _ref_of_target_expected_annotation(self, expected: str, ref_kind: str) -> str | None: ...
+    def _ref_of_target_expected_annotation(
+        self, expected: str, ref_kind: str
+    ) -> str | None: ...
 
     def _typeof_subject_expected_annotation(self, expected: str) -> str | None: ...
 
-    def _unary_operand_expected_annotation(self, op: str, expected: str) -> str | None: ...
+    def _unary_operand_expected_annotation(
+        self, op: str, expected: str
+    ) -> str | None: ...
 
     def _binop_operand_expected_annotation(
         self, *args: object, **kwargs: object
     ) -> str | None: ...
 
-    def _variant_cons_value_expected_annotation(self, expr: VariantCons) -> str | None: ...
+    def _variant_cons_value_expected_annotation(
+        self, expr: VariantCons
+    ) -> str | None: ...
 
     def _bind_exception(self, stmt: ExceptionBind, env: TypeEnv) -> TypeEnv: ...
 
     def _assign(self, name: str, expr: Expr, env: TypeEnv) -> TypeEnv: ...
 
-    def _assignment_expected_annotation(self, name: str, env: TypeEnv) -> str | None: ...
+    def _assignment_expected_annotation(
+        self, name: str, env: TypeEnv
+    ) -> str | None: ...
 
     def _assign_value_to_name(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
     def _assign_tuple(self, stmt: TupleAssign, env: TypeEnv) -> TypeEnv: ...
 
-    def _tuple_assignment_expected_annotation(self, *args: object, **kwargs: object) -> str | None: ...
+    def _tuple_assignment_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
 
     def _assignment_target_expected_annotation(
         self, target: AssignmentTarget, env: TypeEnv
@@ -107,9 +121,13 @@ class _AssignmentExpectedTypesHost(Protocol):
 
     def _assign_value_to_target(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
-    def _match_non_exhaustive(self, stmt: MatchNonExhaustive, env: TypeEnv) -> TypeEnv: ...
+    def _match_non_exhaustive(
+        self, stmt: MatchNonExhaustive, env: TypeEnv
+    ) -> TypeEnv: ...
 
-    def _explicit_expr_storage_type(self, expr: Expr, value: AbstractValue) -> str | None: ...
+    def _explicit_expr_storage_type(
+        self, expr: Expr, value: AbstractValue
+    ) -> str | None: ...
 
     def _expr_has_explicit_storage(self, expr: Expr) -> bool: ...
 
@@ -126,7 +144,6 @@ class _AssignmentExpectedTypesHost(Protocol):
     def _field_assignment_expected_annotation(
         self, receiver_value: AbstractValue, field_name: str
     ) -> str | None: ...
-
 
 
 class AssignmentExpectedTypes:
@@ -258,10 +275,14 @@ class AssignmentExpectedTypes:
                                 if known_side == "left"
                                 else (operand_type, known_type)
                             )
-                            resolved = self._binop_result_type(op, left_type, right_type)
+                            resolved = self._binop_result_type(
+                                op, left_type, right_type
+                            )
                             if resolved is None:
                                 continue
-                            if expected_candidate in type_members_from_storage_type(resolved):
+                            if expected_candidate in type_members_from_storage_type(
+                                resolved
+                            ):
                                 operand_types.add(operand_type)
         if not operand_types:
             return None
@@ -281,10 +302,14 @@ class AssignmentExpectedTypes:
             return None
         if expr.selected_index is None:
             return variant_type
-        source_order_members = variant_members_in_source_order(expr.variant_type) or storage.args
+        source_order_members = (
+            variant_members_in_source_order(expr.variant_type) or storage.args
+        )
         if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
             return None
-        selected = self._resolve_annotation(str(source_order_members[expr.selected_index]))
+        selected = self._resolve_annotation(
+            str(source_order_members[expr.selected_index])
+        )
         return selected or str(source_order_members[expr.selected_index])
 
     def _bind_exception(
@@ -342,8 +367,14 @@ class AssignmentExpectedTypes:
         existing = env.lookup(name)
         if existing is None or existing.declared_type is None:
             return None
-        assigning_global = existing.scope == "global" and name in env.global_declarations
-        if existing.scope == "global" and not assigning_global and self._active_summaries:
+        assigning_global = (
+            existing.scope == "global" and name in env.global_declarations
+        )
+        if (
+            existing.scope == "global"
+            and not assigning_global
+            and self._active_summaries
+        ):
             return None
         return existing.declared_type
 
@@ -357,7 +388,9 @@ class AssignmentExpectedTypes:
     ) -> TypeEnv:
         existing = env.lookup(name)
         assigning_global = (
-            existing is not None and existing.scope == "global" and name in env.global_declarations
+            existing is not None
+            and existing.scope == "global"
+            and name in env.global_declarations
         )
         existing_for_assignment = (
             existing
@@ -380,10 +413,13 @@ class AssignmentExpectedTypes:
                 existing_for_assignment.declared_type, value
             )
             storage_type = (
-                existing_for_assignment.storage_type or existing_for_assignment.declared_type
+                existing_for_assignment.storage_type
+                or existing_for_assignment.declared_type
             )
         else:
-            storage_type = storage_hint or value.storage_type or value.type_set.to_storage_type()
+            storage_type = (
+                storage_hint or value.storage_type or value.type_set.to_storage_type()
+            )
         return env.assign(
             name,
             value,
@@ -448,13 +484,19 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, value: AbstractValue, arity: int
     ) -> tuple[AbstractValue, ...]:
         if value.type_set.is_top:
-            return tuple(AbstractValue.unknown(origin="tuple destructure") for _ in range(arity))
-        element_sets = self._tuple_target_element_sets(value.type_set, arity, context="assignment")
+            return tuple(
+                AbstractValue.unknown(origin="tuple destructure") for _ in range(arity)
+            )
+        element_sets = self._tuple_target_element_sets(
+            value.type_set, arity, context="assignment"
+        )
         values: list[AbstractValue] = []
         static_items = self._static_tuple_entries(value)
         const_tuple = self._tuple_runtime_const(value)
         const_items = (
-            const_tuple if isinstance(const_tuple, tuple) and len(const_tuple) == arity else None
+            const_tuple
+            if isinstance(const_tuple, tuple) and len(const_tuple) == arity
+            else None
         )
         for index, element_set in enumerate(element_sets):
             if static_items is not None and len(static_items) == arity:
@@ -484,12 +526,16 @@ class AssignmentExpectedTypes:
         if isinstance(target, Name):
             return self._assign_value_to_name(target.name, value, env)
         if isinstance(target, FieldAccess):
-            receiver_value, current = self._infer_expr_for_statement(target.receiver, env)
+            receiver_value, current = self._infer_expr_for_statement(
+                target.receiver, env
+            )
             return self._assign_field_value_with_receiver(
                 target.receiver, receiver_value, target.field_name, value, current
             )
         if isinstance(target, IndexAccess):
-            receiver_value, current = self._infer_expr_for_statement(target.receiver, env)
+            receiver_value, current = self._infer_expr_for_statement(
+                target.receiver, env
+            )
             index_value, current = self._infer_expr_for_statement(target.index, current)
             return self._assign_index_value_with_values(
                 target.receiver,
@@ -551,20 +597,28 @@ class AssignmentExpectedTypes:
             raise TypeFlowError("move currently requires a named binding")
         binding = env.lookup(expr.target.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{expr.target.name}' is not definitely initialized")
+            raise TypeFlowError(
+                f"name '{expr.target.name}' is not definitely initialized"
+            )
         if binding.deleted:
-            raise TypeFlowError(f"ref variable {expr.target.name} has already been deleted")
+            raise TypeFlowError(
+                f"ref variable {expr.target.name} has already been deleted"
+            )
         if binding.moved:
             raise TypeFlowError(f"binding '{expr.target.name}' has been moved")
         if not binding.value.object_ids:
-            raise TypeFlowError(f"move requires heap-owned binding '{expr.target.name}'")
+            raise TypeFlowError(
+                f"move requires heap-owned binding '{expr.target.name}'"
+            )
         borrowers = env.live_ref_borrowers_for(expr.target.name)
         if borrowers:
             raise TypeFlowError(
                 f"cannot move binding '{expr.target.name}' while "
                 f"borrowed by {', '.join(sorted(borrowers))}"
             )
-        callable_borrowers = self._live_callable_capture_borrowers_for(expr.target.name, env)
+        callable_borrowers = self._live_callable_capture_borrowers_for(
+            expr.target.name, env
+        )
         if callable_borrowers:
             raise TypeFlowError(
                 f"cannot move binding '{expr.target.name}' while "
@@ -572,7 +626,9 @@ class AssignmentExpectedTypes:
             )
         unique_ids = env.unique_owned_object_ids(expr.target.name)
         if binding.value.object_ids - unique_ids:
-            raise TypeFlowError(f"cannot move non-unique or escaped binding '{expr.target.name}'")
+            raise TypeFlowError(
+                f"cannot move non-unique or escaped binding '{expr.target.name}'"
+            )
         self._record_param_consume(expr.target.name)
         return binding.value, env.mark_moved(expr.target.name)
 
@@ -602,7 +658,9 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, stmt: FieldAssign, env: TypeEnv
     ) -> TypeEnv:
         receiver_value, env = self._infer_expr_for_statement(stmt.receiver, env)
-        expected = self._field_assignment_expected_annotation(receiver_value, stmt.field_name)
+        expected = self._field_assignment_expected_annotation(
+            receiver_value, stmt.field_name
+        )
         value, env = (
             self._infer_expr_for_statement_with_expected(stmt.value, env, expected)
             if expected is not None

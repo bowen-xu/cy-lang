@@ -23,7 +23,10 @@ class _NamedDefinition(Protocol):
     """reporting 类型索引所需的名称属性。"""
 
     @property
-    def name(self) -> str: ...
+    def name(self) -> str:
+        """提供用于 reporting 索引的名称。"""
+
+        ...
 
 
 _NamedDefinitionT = TypeVar("_NamedDefinitionT", bound=_NamedDefinition)

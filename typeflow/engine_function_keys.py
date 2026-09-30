@@ -93,7 +93,9 @@ class _FunctionKeyAnalysisHost(Protocol):
         self, function: FunctionDef, args: list[AbstractValue]
     ) -> tuple[str, ...]: ...
 
-    def _preserve_param_const(self, param: FunctionParam, arg: AbstractValue) -> bool: ...
+    def _preserve_param_const(
+        self, param: FunctionParam, arg: AbstractValue
+    ) -> bool: ...
 
     def _is_static_scalar_param_const(self, value: object) -> bool: ...
 
@@ -109,17 +111,29 @@ class _FunctionKeyAnalysisHost(Protocol):
 
     def _static_const_signature(self, value: object) -> str: ...
 
-    def _record_generic_specialization(self, *args: object, **kwargs: object) -> None: ...
+    def _record_generic_specialization(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
 
-    def _narrow_or_bind_args_for_params(self, *args: object, **kwargs: object) -> list[AbstractValue] | None: ...
+    def _narrow_or_bind_args_for_params(
+        self, *args: object, **kwargs: object
+    ) -> list[AbstractValue] | None: ...
 
-    def _autobind_cref_param_arg(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+    def _autobind_cref_param_arg(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
 
-    def _cref_param_target_annotation(self, function: FunctionDef, annotation: str) -> object: ...
+    def _cref_param_target_annotation(
+        self, function: FunctionDef, annotation: str
+    ) -> object: ...
 
-    def _narrow_args_for_params(self, *args: object, **kwargs: object) -> list[AbstractValue] | None: ...
+    def _narrow_args_for_params(
+        self, *args: object, **kwargs: object
+    ) -> list[AbstractValue] | None: ...
 
-    def _narrow_args_for_params_in_current_module(self, *args: object, **kwargs: object) -> list[AbstractValue] | None: ...
+    def _narrow_args_for_params_in_current_module(
+        self, *args: object, **kwargs: object
+    ) -> list[AbstractValue] | None: ...
 
 
 class FunctionKeyAnalysis:
@@ -334,9 +348,7 @@ class FunctionKeyAnalysis:
             for member in arg.type_set.members
         )
 
-    def _static_const_signature(
-        self: _FunctionKeyAnalysisHost, value: object
-    ) -> str:
+    def _static_const_signature(self: _FunctionKeyAnalysisHost, value: object) -> str:
         if value is UNKNOWN_CONST:
             return ""
         if isinstance(value, AbstractValue):

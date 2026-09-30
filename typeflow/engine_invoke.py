@@ -32,7 +32,10 @@ class _InvokeAnalysisHost(Protocol):
     policy: TypeFlowPolicy
     _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
 
-    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue: ...
+    def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
+        """推导调用表达式的抽象值。"""
+
+        ...
 
     def _infer_call_args_and_exprs(
         self, args: tuple[Expr, ...], env: TypeEnv

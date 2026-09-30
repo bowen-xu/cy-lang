@@ -24,18 +24,30 @@ class TypeFlowEngineAPI(Protocol):
         statements: list[Stmt],
         *,
         initial_env: TypeEnv | None = None,
-    ) -> TypeFlowResult: ...
+    ) -> TypeFlowResult:
+        """分析一个模块并返回 TypeFlow 结果。"""
+
+        ...
 
     def analyze_cfg(
         self,
         statements: list[Stmt],
         *,
         initial_env: TypeEnv | None = None,
-    ) -> TypeFlowResult: ...
+    ) -> TypeFlowResult:
+        """分析一组语句并返回 TypeFlow 结果。"""
 
-    def module_summary(self, module_name: str) -> ModuleSummary: ...
+        ...
 
-    def seed_module_summary(self, summary: ModuleSummary) -> None: ...
+    def module_summary(self, module_name: str) -> ModuleSummary:
+        """读取模块摘要。"""
+
+        ...
+
+    def seed_module_summary(self, summary: ModuleSummary) -> None:
+        """向引擎注入已缓存的模块摘要。"""
+
+        ...
 
 
 class TypeFlowEngineFactory(Protocol):
