@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["SequenceAssignment"]
 
 from typeflow.classes import ClassDef
@@ -15,6 +18,7 @@ from typeflow.domain import (
 from typeflow.functions import (
     FunctionDef,
     FunctionKey,
+    FunctionSummary,
 )
 from typeflow.model import (
     Deref,
@@ -24,13 +28,82 @@ from typeflow.model import (
     Literal,
     Name,
 )
+from typeflow.policy import TypeFlowPolicy
+
+
+class _SequenceAssignmentHost(Protocol):
+    """sequence assignment 与 mapped summary 写回所需的最小宿主契约。"""
+
+    policy: TypeFlowPolicy
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    _is_builtin_indexable_type: Callable[[object], bool]
+    _is_ref_like_type: Callable[[object], bool]
+    _read_ref_like_value: Callable[..., AbstractValue]
+    _value_may_support_index_access: Callable[..., bool]
+    _dispatch_classes_for_type: Callable[[object], tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _prepare_method_call: Callable[
+        ...,
+        tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None,
+    ]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _apply_prepared_protocol_method_effects: Callable[..., TypeEnv]
+    _arg_storage_signature: Callable[[list[AbstractValue]], tuple[str, ...]]
+    _solve_prepared_method_summary: Callable[..., AbstractValue]
+    _materialize_summary_return: Callable[..., AbstractValue]
+    _writable_ref_value_type_set: Callable[..., TypeSet | None]
+    _assign_known_ref_value: Callable[..., TypeEnv]
+    _assign_field_value: Callable[..., TypeEnv]
+    _assign_index_value: Callable[..., TypeEnv]
+    infer_expr: Callable[..., AbstractValue]
+    _clear_static_container_facts: Callable[..., TypeEnv]
+    _check_assignable: Callable[..., None]
+    _assign_ref_value: Callable[..., TypeEnv]
+
+    def _sequence_setitem_may_raise_stop_iteration(
+        self: _SequenceAssignmentHost,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        value: AbstractValue,
+        env: TypeEnv | None,
+    ) -> bool: ...
+
+    def _assign_sequence_getitem_ref_return(
+        self: _SequenceAssignmentHost,
+        class_def: ClassDef,
+        method: FunctionDef,
+        call_args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...],
+        value: AbstractValue,
+        env: TypeEnv,
+        *,
+        materialization_site: str,
+    ) -> TypeEnv: ...
+
+    def _mapped_summary_lvalue_owner_expr(
+        self: _SequenceAssignmentHost, owner: object, param_exprs: dict[str, Expr]
+    ) -> Expr | None: ...
+
+    def _apply_sequence_setitem_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+
+    def _assign_mapped_summary_lvalue_target(self, *args: object, **kwargs: object) -> TypeEnv: ...
+
+    def _mapped_summary_dynamic_index_value(
+        self, marker: object, param_values: dict[str, AbstractValue]
+    ) -> AbstractValue | None: ...
+
+    def _assign_lvalue_expr_value(
+        self, target: Expr, value: AbstractValue, env: TypeEnv
+    ) -> TypeEnv: ...
 
 
 class SequenceAssignment:
     """处理 sequence get/set item、mapped summary 和 lvalue 写入。"""
 
     def _sequence_setitem_may_raise_stop_iteration(
-        self,
+        self: _SequenceAssignmentHost,
         receiver: AbstractValue,
         index: AbstractValue,
         value: AbstractValue,
@@ -97,7 +170,7 @@ class SequenceAssignment:
         return env is None and not saw_applicable
 
     def _apply_sequence_setitem_effects(
-        self,
+        self: _SequenceAssignmentHost,
         receiver_expr: Expr,
         receiver: AbstractValue,
         index_expr: Expr,
@@ -197,7 +270,7 @@ class SequenceAssignment:
         return current
 
     def _assign_sequence_getitem_ref_return(
-        self,
+        self: _SequenceAssignmentHost,
         class_def: ClassDef,
         method: FunctionDef,
         call_args: list[AbstractValue],
@@ -256,7 +329,7 @@ class SequenceAssignment:
         return self._assign_known_ref_value(ref_value, None, value, current)
 
     def _assign_mapped_summary_lvalue_target(
-        self,
+        self: _SequenceAssignmentHost,
         target: tuple[object, ...],
         param_exprs: dict[str, Expr],
         param_values: dict[str, AbstractValue],
@@ -306,7 +379,7 @@ class SequenceAssignment:
         return env
 
     def _mapped_summary_dynamic_index_value(
-        self,
+        self: _SequenceAssignmentHost,
         marker: object,
         param_values: dict[str, AbstractValue],
     ) -> AbstractValue | None:
@@ -332,7 +405,7 @@ class SequenceAssignment:
         return None
 
     def _mapped_summary_lvalue_owner_expr(
-        self, owner: object, param_exprs: dict[str, Expr]
+        self: _SequenceAssignmentHost, owner: object, param_exprs: dict[str, Expr]
     ) -> Expr | None:
         if isinstance(owner, str):
             return param_exprs.get(owner)
@@ -348,7 +421,7 @@ class SequenceAssignment:
         return None
 
     def _assign_lvalue_expr_value(
-        self, target: Expr, value: AbstractValue, env: TypeEnv
+        self: _SequenceAssignmentHost, target: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         if isinstance(target, Name):
             existing = env.lookup(target.name)
