@@ -781,6 +781,13 @@ hash summary、literal matching 和 ownership 语义。目标 BasedPyright `0 er
 静态快照降至 `2656 errors / 11466 warnings`。StopIteration carrier、adapter/tools/composition-root 及最终
 ABI/LLJIT/native 门禁仍待处理。
 
+2026-10-01 PRE-009 MIR tuple subscript closure：tuple 的静态/动态值下标、动态 index block dispatch、动态 lvalue
+address 以及 callable-storage projection 已迁入 `cyc/mir/tuple_subscripts.py`；`tuple_contract.py` 以窄 Protocol
+明确 fragment 与 MirLowerer 的查询/IR 能力边界，`tuples.py` 继续负责比较与 tuple element address 基础 helper。
+不改变 tuple trap、variant coercion、ref/lvalue ownership、callable-storage ABI 或 MIR block 顺序。三个模块
+BasedPyright `0/0`、Ruff/compileall、coding-standard `899/0`、feature ownership passed，tuple integration `59 passed`。
+其余大模块、composition-root 完整 session/collaborator 与 PRE-013 最终 ABI/LLJIT/native 门禁仍待处理。
+
 2026-10-01 HIR expression constructor/reference closure：`builder_expressions.py` 的 constructor/type-query 与
 reference/cast grammar family 已分别迁入 `builder_constructor_expressions.py`、`builder_reference_expressions.py`，主
 builder 继续负责 trailer、argument、assignment 和基础运算折叠；HIR 节点与错误语义保持不变。原模块 619→477 行，

@@ -2554,3 +2554,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   全量 compiler/integration、容器/vref/EH、ABI 与 LLJIT/native 长门禁，不在本轮宣称通过。
 - 明确保留待人工 review 后或下一批处理：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 解耦、剩余大模块
   和 PRE-010 长函数、PRE-011 动态访问/宽异常边界，以及上述最终长门禁；生成代码、`lljit/` 子模块不计入。
+
+### 2026-10-01 PRE-009 MIR tuple subscript closure
+
+- 将 `cyc/mir/tuples.py` 的静态/动态 tuple subscript、lvalue address dispatch、callable-storage metadata projection
+  迁入 `cyc/mir/tuple_subscripts.py`，并以 `tuple_contract.py` 声明共享的窄 lowering host contract；tuple comparison
+  仍由原模块负责。保持 tuple index trap、variant coercion、ref/lvalue ownership、callable-storage ABI 与原 MIR block
+  顺序不变。
+- 验证：三个模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall、Python coding-standard strict `899 modules /
+  0 findings`、feature ownership audit passed；完整 tuple integration `59 passed`。
+- 原 `tuples.py` 由 612 行降至 351 行；其余大模块、三大 composition-root 完整 session/collaborator、PRE-010 长函数和
+  PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。

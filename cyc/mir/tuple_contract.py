@@ -1,0 +1,139 @@
+"""Static host contract shared by tuple lowering fragments."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Protocol
+
+from cyc.hir.nodes import HirExpression, HirTupleType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
+from cyc.mir.ir import MirBasicBlock, MirVar
+
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
+else:
+
+    class LoweringHost(Protocol):
+        """运行时不实例化的静态宿主占位。"""
+
+__all__: list[str] = ["TupleLoweringHost"]
+
+
+class TupleLoweringHost(LoweringHost, Protocol):
+    """声明 tuple comparison/subscript lowering 所需的额外查询能力。"""
+
+    def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool: ...
+
+    def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar: ...
+
+    def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None: ...
+
+    def _types_match(self, left: HirType, right: HirType) -> bool: ...
+
+    def _callable_storage_has_child_coverage(
+        self, abi: CallableStorageAbi, kind: str, count: int
+    ) -> bool: ...
+
+    def _tuple_child_callable_storage_abi(
+        self, abi: CallableStorageAbi, index: int
+    ) -> CallableStorageAbi | None: ...
+
+    def _coerce_tuple_iter_value(
+        self, value: MirVar, value_type: HirType, target_type: HirType | None
+    ) -> MirVar: ...
+
+    def _project_tuple_element_callable_metadata(
+        self,
+        tuple_ptr: MirVar,
+        index: int,
+        tuple_callable_storage_abi: CallableStorageAbi | None,
+    ) -> CallableStorageMetadata: ...
+
+    def _apply_projected_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        metadata: Mapping[str, object],
+    ) -> None: ...
+
+    def _and_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar: ...
+
+    def _or_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar: ...
+
+    def _not_bool_var(
+        self, value: MirVar, result_type: HirType | None, name: str
+    ) -> MirVar: ...
+
+    def _const_bool_var(self, value: bool, name: str) -> MirVar: ...
+
+    def _tuple_elem_addr(
+        self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
+    ) -> MirVar: ...
+
+    def _homogeneous_tuple_lvalue_type(
+        self, tuple_type: HirTupleType
+    ) -> HirType | None: ...
+
+    def _lower_static_tuple_subscript_value(
+        self, expr: object, tuple_type: HirTupleType, index: int
+    ) -> tuple[MirVar, HirType | None]: ...
+
+    def _lower_dynamic_tuple_subscript_value(
+        self, expr: object, tuple_type: HirTupleType
+    ) -> tuple[MirVar, HirType | None]: ...
+
+    def _tuple_subscript_source_addr(self, expr: object) -> MirVar: ...
+
+    def _dynamic_tuple_subscript_callable_storage_abi(
+        self, tuple_ptr: MirVar, tuple_type: HirTupleType, result_type: HirType | None
+    ) -> CallableStorageAbi | None: ...
+
+    def _project_dynamic_tuple_subscript_metadata(
+        self, callable_storage_abi: CallableStorageAbi | None
+    ) -> CallableStorageMetadata: ...
+
+    def _emit_tuple_index_dispatch(
+        self, index_var: MirVar, cases: list[MirBasicBlock], trap_block: MirBasicBlock
+    ) -> None: ...
+
+    def _lower_empty_tuple_comparison(self, expr: object) -> tuple[MirVar, HirType | None]: ...
+
+    def _lower_tuple_comparison_expr(
+        self, expr: object
+    ) -> tuple[MirVar, HirType | None]: ...
+
+    def _lower_tuple_operand_addr(self, expr: HirExpression) -> MirVar: ...
+
+    def _lower_tuple_all_equal(
+        self,
+        left_ptr: MirVar,
+        right_ptr: MirVar,
+        left_type: HirTupleType,
+        right_type: HirTupleType,
+    ) -> MirVar: ...
+
+    def _lower_tuple_less_than(
+        self,
+        left_ptr: MirVar,
+        right_ptr: MirVar,
+        left_type: HirTupleType,
+        right_type: HirTupleType,
+    ) -> MirVar: ...
+
+    def _lower_tuple_elem_comparison(
+        self,
+        left_ptr: MirVar,
+        right_ptr: MirVar,
+        left_elem_type: HirType,
+        right_elem_type: HirType,
+        index: int,
+        opcode: object,
+        name: str,
+    ) -> MirVar: ...
+
+    def _load_tuple_equality_elem(
+        self, addr: MirVar, typ: HirType, name: str
+    ) -> MirVar: ...
+
+    _current_block: MirBasicBlock

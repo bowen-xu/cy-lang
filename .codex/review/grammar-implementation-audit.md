@@ -1462,3 +1462,9 @@ feature ownership passed；trailer/argument/assignment 与其他 grammar family 
 error-level、coding-standard strict `894/0` 与 feature ownership audit 均通过；HIR module/import、match、MIR EH 与
 exception integration 精准证据保持有效。剩余完整 composition-root/session 解耦、长函数/动态访问边界及 PRE-013 最终
 compiler、ABI、LLJIT/native 长门禁明确保留，不将其误报为语法实现已完成。
+
+2026-10-01 MIR tuple subscript closure：tuple 静态/动态下标与动态 lvalue address dispatch 已从 `tuples.py` 拆出为
+`tuple_subscripts.py`，共享 lowering capability 记录于 `tuple_contract.py`；tuple compare、index trap、variant
+coercion 和 callable-storage metadata 语义保持不变。原模块 612→351 行，三个模块 BasedPyright `0/0`、Ruff/compileall、
+coding-standard `899/0`，tuple integration `59 passed`，feature ownership passed。剩余大模块与最终 ABI/LLJIT/native
+门禁仍列为未完成。
