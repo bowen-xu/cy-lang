@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 statement transfer host contract
+
+- 为 `typeflow/engine_statement_transfer.py` 建立显式宿主协作契约，覆盖 exception edge/payload/handler refinement、
+  module/global declaration、invoke/return transfer 与 expected annotation；保持 zero-cost EH 的 handler 顺序、
+  payload ownership、声明 storage 与 cleanup 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 60 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照为 `518 errors / 8573 warnings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-002 summary materialization host contract
 
 - 为 `typeflow/engine_summary_materialization.py` 建立显式宿主协作契约，覆盖 summary return 的 field/index/deref/

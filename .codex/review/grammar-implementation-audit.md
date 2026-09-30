@@ -1198,6 +1198,12 @@ compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；
 feature ownership audit `0 findings` 与 ownership 单测 `2 passed`。tools 编号分片/类型库存、adapter 动态边界、
 composition-root、长函数及全量 ABI/LLJIT/native 回归仍待处理。
 
+2026-09-30 完成 PRE-002 statement transfer host contract：`typeflow/engine_statement_transfer.py` 建立显式宿主协作
+协议，明确 exception edge/payload/handler refinement、module/global declaration、invoke/return transfer 与 expected
+annotation 边界；保持 zero-cost EH handler 顺序、payload ownership、声明 storage 与 cleanup 语义。目标 BasedPyright
+`0 errors / 60 warnings`、compileall/Ruff、TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照为 `518 errors /
+8573 warnings`。adapter、tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门禁仍待处理。
+
 2026-09-30 完成 PRE-002 summary materialization host contract：`typeflow/engine_summary_materialization.py` 建立显式
 宿主协作协议，明确 summary return 的 field/index/deref/contained materialization、static container fact 更新与路径
 识别边界；补齐无值 `Return` 的安全分支，保持 summary ownership、field/index facts、deletion 与 cleanup 语义。目标
