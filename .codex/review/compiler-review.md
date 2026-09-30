@@ -1494,6 +1494,10 @@ source、探针回调、返回码、checks 和 errors 能力；18 组 executable
 parameter IR 检查回调、检查字典、source/IR 字段和错误状态；variant/list/container cleanup、zero-cost EH 检查顺序与 ABI 边界不变。
 目标模块 BasedPyright 从 227 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
 
+2026-10-01 PRE-002 external lifecycle workspace-05 state contract：为 workspace-05 收窄 externalized 编译、5 组 IR 检查回调、10 组
+检查字典、source/IR 字段；tuple/dict/list/variant/array 参数 cleanup、resume、异常检查顺序与 ABI 边界保持不变。目标模块
+BasedPyright 从 233 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
 2026-10-01 PRE-002 external lifecycle workspace-08 state contract：为 workspace-08 声明专用 state Protocol，收窄 4 个 module-global
 compile callback、4 组 IR 检查字典与 IR 文本字段；tuple/set/dict/list lifecycle/rollback 探针顺序、zero-cost EH 检查和 ABI 边界不变。
 目标模块 BasedPyright 从 124 条告警降至 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。

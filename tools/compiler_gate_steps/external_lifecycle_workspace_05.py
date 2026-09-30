@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import (
     compiler_gate_probe_errors,
 )
@@ -17,12 +20,94 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CompileExternalized(Protocol):
+    """描述 externalized 模块编译回调。"""
+
+    def __call__(
+        self, case_dir: Path, source: str, function_name: str = "scope"
+    ) -> tuple[str, str]: ...
+
+
+class _IrChecks(Protocol):
+    """描述两段 IR 检查回调。"""
+
+    def __call__(self, ir: str, scope_ir: str, target: dict[str, bool]) -> None: ...
+
+
+class _ParameterIrChecks(Protocol):
+    """描述带 consume/main 函数的 IR 检查回调。"""
+
+    def __call__(
+        self, ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
+    ) -> None: ...
+
+
+class _ExternalLifecycleWorkspaceState(Protocol):
+    """声明 external lifecycle workspace-05 阶段的 state 能力。"""
+
+    tmp_path: Path
+    checks: dict[str, bool]
+    errors: list[str]
+    compile_externalized: _CompileExternalized
+    fill_array_ir_checks: _IrChecks
+    fill_array_parameter_ir_checks: _ParameterIrChecks
+    fill_tuple_dict_list_parameter_ir_checks: _ParameterIrChecks
+    fill_variant_list_ir_checks: _IrChecks
+    fill_variant_parameter_ir_checks: _ParameterIrChecks
+    normal_array_source: str
+    unwind_array_source: str
+    normal_array_parameter_source: str
+    unwind_array_parameter_source: str
+    normal_tuple_dict_list_parameter_source: str
+    unwind_tuple_dict_list_parameter_source: str
+    normal_variant_list_source: str
+    unwind_variant_list_source: str
+    normal_variant_parameter_source: str
+    unwind_variant_parameter_source: str
+    normal_array_ir_checks: dict[str, bool]
+    unwind_array_ir_checks: dict[str, bool]
+    normal_array_parameter_ir_checks: dict[str, bool]
+    unwind_array_parameter_ir_checks: dict[str, bool]
+    normal_tuple_dict_list_parameter_ir_checks: dict[str, bool]
+    unwind_tuple_dict_list_parameter_ir_checks: dict[str, bool]
+    normal_variant_list_ir_checks: dict[str, bool]
+    unwind_variant_list_ir_checks: dict[str, bool]
+    normal_variant_parameter_ir_checks: dict[str, bool]
+    unwind_variant_parameter_ir_checks: dict[str, bool]
+
+    normal_array_ir: str
+    normal_array_scope_ir: str
+    normal_array_param_ir: str
+    normal_array_consume_ir: str
+    normal_array_main_ir: str
+    unwind_array_ir: str
+    unwind_array_scope_ir: str
+    unwind_array_param_ir: str
+    unwind_array_consume_ir: str
+    unwind_array_main_ir: str
+    normal_tuple_dict_list_param_ir: str
+    normal_tuple_dict_list_consume_ir: str
+    normal_tuple_dict_list_main_ir: str
+    unwind_tuple_dict_list_param_ir: str
+    unwind_tuple_dict_list_consume_ir: str
+    unwind_tuple_dict_list_main_ir: str
+    normal_variant_list_ir: str
+    normal_variant_list_scope_ir: str
+    normal_variant_main_ir: str
+    normal_variant_param_ir: str
+    normal_variant_consume_ir: str
+    unwind_variant_list_ir: str
+    unwind_variant_list_scope_ir: str
+    unwind_variant_param_ir: str
+    unwind_variant_consume_ir: str
+    unwind_variant_main_ir: str
+
+
+def run(state: _ExternalLifecycleWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
