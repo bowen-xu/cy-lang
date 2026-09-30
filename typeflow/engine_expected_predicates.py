@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__ = ["ExpectedPredicateAnalysis"]
 
+from typing import Protocol
+
 from typeflow.domain import (
     AbstractValue,
     TypeEnv,
@@ -30,11 +32,107 @@ from typeflow.types import (
 )
 
 
+class _ExpectedPredicateHost(Protocol):
+    """谓词期望推导所需的最小宿主协作契约。"""
+
+    def _static_expected_binding_value_for_expr(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _expected_container_element_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _expected_tuple_element_annotations(
+        self, *args: object, **kwargs: object
+    ) -> tuple[str, ...] | None: ...
+
+    def _binop_operand_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _infer_expr_for_statement_with_expected(
+        self, *args: object, **kwargs: object
+    ) -> tuple[AbstractValue, TypeEnv]: ...
+
+    def _infer_expr_for_statement(
+        self, *args: object, **kwargs: object
+    ) -> tuple[AbstractValue, TypeEnv]: ...
+
+    def _read_cref_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _read_ref_like_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _infer_binop(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _apply_binop_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+
+    def _literal_pattern_match_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _isinstance_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _infer_isinstance_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _type_is_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _infer_type_is_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _type_of_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _type_object_target_type_set(
+        self, *args: object, **kwargs: object
+    ) -> TypeSet | None: ...
+
+    def _infer_match_pattern_literals_for_statement(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _tuple_pattern_match_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _class_pattern_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _class_pattern_match_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+
+    def _type_set_assignable_to(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _match_pattern_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _pop_dict_key_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _expected_accepts_bool(self, expected: str) -> bool: ...
+
+    def _expected_accepts_type(self, expected: str, typ: str) -> bool: ...
+
+    def _literal_pattern_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _tuple_pattern_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+    def _typeof_subject_expr(self, expr: Expr) -> Expr | None: ...
+
+    def _typeof_comparison_subject_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
+
+
 class ExpectedPredicateAnalysis:
     """推导谓词、比较和模式匹配的期望类型。"""
 
     def _pop_receiver_expected_annotation(
-        self,
+        self: _ExpectedPredicateHost,
         expected: str,
         projected_args: tuple[Expr, ...],
         projected_kwargs: tuple[tuple[str, Expr], ...],
@@ -72,7 +170,7 @@ class ExpectedPredicateAnalysis:
         return None
 
     def _pop_dict_key_expected_annotation(
-        self,
+        self: _ExpectedPredicateHost,
         projected_args: tuple[Expr, ...],
         projected_kwargs: tuple[tuple[str, Expr], ...],
         env: TypeEnv,
@@ -91,7 +189,7 @@ class ExpectedPredicateAnalysis:
         return key_value.type_set.to_storage_type()
 
     def _dict_value_method_receiver_expected_annotation(
-        self,
+        self: _ExpectedPredicateHost,
         expected: str,
         projected_args: tuple[Expr, ...],
         projected_kwargs: tuple[tuple[str, Expr], ...],
@@ -117,7 +215,7 @@ class ExpectedPredicateAnalysis:
         return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
 
     def _str_method_receiver_expected_annotation(
-        self, method_name: str, expected: str
+        self: _ExpectedPredicateHost, method_name: str, expected: str
     ) -> str | None:
         if method_name in {
             "startswith",
@@ -166,7 +264,7 @@ class ExpectedPredicateAnalysis:
         return None
 
     def _has_any_call_expected_annotation(
-        self,
+        self: _ExpectedPredicateHost,
         positional_expected: tuple[str | None, ...] | None,
         keyword_expected: dict[str, str | None] | None,
     ) -> bool:
@@ -175,7 +273,7 @@ class ExpectedPredicateAnalysis:
         )
 
     def _infer_binop_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: BinOp,
         env: TypeEnv,
         expected: str,
@@ -220,7 +318,7 @@ class ExpectedPredicateAnalysis:
         return value, current
 
     def _infer_literal_pattern_match_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: LiteralPatternMatch,
         env: TypeEnv,
         expected: str,
@@ -237,7 +335,7 @@ class ExpectedPredicateAnalysis:
         return self._literal_pattern_match_value(subject, literal), current
 
     def _infer_isinstance_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: IsInstance,
         env: TypeEnv,
         expected: str,
@@ -253,7 +351,7 @@ class ExpectedPredicateAnalysis:
         return self._infer_isinstance_expr(expr, subject, current), current
 
     def _infer_type_is_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: TypeIs,
         env: TypeEnv,
         expected: str,
@@ -269,7 +367,7 @@ class ExpectedPredicateAnalysis:
         return self._infer_type_is_expr(expr, subject, current), current
 
     def _infer_typeof_comparison_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: BinOp,
         env: TypeEnv,
         expected: str,
@@ -313,7 +411,9 @@ class ExpectedPredicateAnalysis:
         )
         return value, current
 
-    def _typeof_subject_expr(self, expr: Expr) -> Expr | None:
+    def _typeof_subject_expr(
+        self: _ExpectedPredicateHost, expr: Expr
+    ) -> Expr | None:
         if isinstance(expr, TypeOf):
             return expr.expr
         if (
@@ -327,7 +427,7 @@ class ExpectedPredicateAnalysis:
         return None
 
     def _typeof_comparison_subject_expected_annotation(
-        self, type_expr: Expr, env: TypeEnv
+        self: _ExpectedPredicateHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
         type_value = self._static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
@@ -343,7 +443,7 @@ class ExpectedPredicateAnalysis:
         return target.to_storage_type()
 
     def _infer_tuple_pattern_match_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: TuplePatternMatch,
         env: TypeEnv,
         expected: str,
@@ -360,7 +460,7 @@ class ExpectedPredicateAnalysis:
         return self._tuple_pattern_match_value(subject, expr.elements), current
 
     def _infer_class_pattern_match_for_statement_with_expected(
-        self,
+        self: _ExpectedPredicateHost,
         expr: ClassPatternMatch,
         env: TypeEnv,
         expected: str,
@@ -378,20 +478,22 @@ class ExpectedPredicateAnalysis:
             expr.subject, subject, expr.pattern, current
         ), current
 
-    def _expected_accepts_bool(self, expected: str) -> bool:
+    def _expected_accepts_bool(self: _ExpectedPredicateHost, expected: str) -> bool:
         try:
             return self._type_set_assignable_to(TypeSet.of("bool"), expected)
         except (TypeFlowError, ValueError):
             return False
 
-    def _expected_accepts_type(self, expected: str, typ: str) -> bool:
+    def _expected_accepts_type(
+        self: _ExpectedPredicateHost, expected: str, typ: str
+    ) -> bool:
         try:
             return self._type_set_assignable_to(TypeSet.of(typ), expected)
         except (TypeFlowError, ValueError):
             return False
 
     def _literal_pattern_subject_expected_annotation(
-        self, literal_expr: Expr, env: TypeEnv
+        self: _ExpectedPredicateHost, literal_expr: Expr, env: TypeEnv
     ) -> str | None:
         literal = self._static_expected_binding_value_for_expr(literal_expr, env)
         if literal is None or literal.type_set.is_top or literal.type_set.is_bottom:
@@ -399,7 +501,7 @@ class ExpectedPredicateAnalysis:
         return literal.type_set.to_storage_type()
 
     def _tuple_pattern_subject_expected_annotation(
-        self,
+        self: _ExpectedPredicateHost,
         elements: tuple[MatchPattern, ...],
         env: TypeEnv,
     ) -> str | None:
