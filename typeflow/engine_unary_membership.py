@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["UnaryMembership"]
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
@@ -15,18 +19,69 @@ from typeflow.engine_helpers import (
     unary_operator_method_name,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary
 from typeflow.model import Expr
+from typeflow.policy import TypeFlowPolicy
 from typeflow.types import (
     TypeKey,
     TypeKind,
 )
 
 
+class _UnaryMembershipHost(Protocol):
+    """unary/membership effect 分析所需的最小宿主协作契约。"""
+
+    policy: TypeFlowPolicy
+    max_variant_members: int
+    _summaries: dict[FunctionKey, FunctionSummary]
+
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _binop_candidate_types: Callable[[TypeKey], tuple[TypeKey, ...]]
+    _primitive_supports_unary_operator: Callable[[TypeKey, str], bool]
+    _read_cref_value: Callable[..., AbstractValue]
+    _primitive_is_numeric: Callable[[TypeKey], bool]
+    _operator_methods_may_raise_stop_iteration: Callable[..., bool]
+    _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
+    _lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]]
+    _narrow_args_for_params: Callable[..., list[AbstractValue] | None]
+    _specialize_function: Callable[..., FunctionDef]
+    _record_generic_specialization: Callable[..., None]
+    _method_specialization_owner: Callable[..., str]
+    _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
+    _method_key: Callable[..., FunctionKey]
+    _solve_method_summary: Callable[..., AbstractValue]
+    _apply_summary_effects: Callable[..., TypeEnv]
+    _membership_item_type_set: Callable[..., TypeSet | None]
+    _check_hashable_value: Callable[[AbstractValue, str], None]
+    _static_membership_result: Callable[..., bool | None]
+    _type_sets_may_overlap: Callable[[TypeSet, TypeSet], bool]
+    _type_object_target_type_set_if_known: Callable[[AbstractValue], TypeSet | None]
+
+    def _apply_class_operator_method_effects(
+        self,
+        method_names: tuple[str | None, ...],
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        argument_expr: Expr | None,
+        argument: AbstractValue | None,
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv | None: ...
+
+    def _dunder_backed_builtin_method_name(self, name: str) -> str | None: ...
+
+    def _dunder_backed_builtin_needs_method(self, name: str, typ: TypeKey) -> bool: ...
+
+    def _membership_hash_context(self, container_type: TypeKey) -> str | None: ...
+
+
 class UnaryMembership:
     """处理 unary、dunder-backed builtin 和 membership operator effects。"""
 
     def _apply_unaryop_effects(
-        self,
+        self: _UnaryMembershipHost,
         op: str,
         operand_expr: Expr,
         operand: AbstractValue,
@@ -71,7 +126,7 @@ class UnaryMembership:
         return current if matched else env
 
     def _apply_dunder_backed_builtin_call_effects(
-        self,
+        self: _UnaryMembershipHost,
         name: str,
         arg_exprs: tuple[Expr, ...],
         args: list[AbstractValue],
@@ -112,7 +167,9 @@ class UnaryMembership:
                     matched = True
         return current if matched else env
 
-    def _dunder_backed_builtin_method_name(self, name: str) -> str | None:
+    def _dunder_backed_builtin_method_name(
+        self: _UnaryMembershipHost, name: str
+    ) -> str | None:
         return {
             "abs": "__abs__",
             "bool": "__bool__",
@@ -122,7 +179,9 @@ class UnaryMembership:
             "ascii": "__repr__",
         }.get(name)
 
-    def _dunder_backed_builtin_needs_method(self, name: str, typ: TypeKey) -> bool:
+    def _dunder_backed_builtin_needs_method(
+        self: _UnaryMembershipHost, name: str, typ: TypeKey
+    ) -> bool:
         if name == "abs":
             return not self._primitive_is_numeric(typ)
         if name == "bool":
@@ -136,7 +195,7 @@ class UnaryMembership:
         return False
 
     def _dunder_backed_builtin_value_may_raise_stop_iteration(
-        self,
+        self: _UnaryMembershipHost,
         name: str,
         value: AbstractValue,
         env: TypeEnv | None,
@@ -157,7 +216,7 @@ class UnaryMembership:
         return False
 
     def _apply_class_operator_method_effects(
-        self,
+        self: _UnaryMembershipHost,
         method_names: tuple[str | None, ...],
         receiver_expr: Expr,
         receiver: AbstractValue,
@@ -203,7 +262,7 @@ class UnaryMembership:
                     key = self._method_key(class_def, specialized, narrowed)
                     summary = self._summaries.get(key)
                     if summary is None:
-                        self._solve_method_summary(
+                        _ = self._solve_method_summary(
                             class_def, specialized, narrowed[0], narrowed[1:]
                         )
                         summary = self._summaries.get(key)
@@ -221,7 +280,7 @@ class UnaryMembership:
         return current if matched else None
 
     def _infer_membership_op(
-        self, op: str, item: AbstractValue, container: AbstractValue
+        self: _UnaryMembershipHost, op: str, item: AbstractValue, container: AbstractValue
     ) -> AbstractValue:
         if item.type_set.is_top or container.type_set.is_top:
             return AbstractValue.unknown(origin=f"membership {op}")
@@ -282,7 +341,9 @@ class UnaryMembership:
             )
         return AbstractValue.of_type("bool", origin=f"membership {op}")
 
-    def _membership_hash_context(self, container_type: TypeKey) -> str | None:
+    def _membership_hash_context(
+        self: _UnaryMembershipHost, container_type: TypeKey
+    ) -> str | None:
         if container_type.kind == TypeKind.SET:
             return "set element"
         if container_type.kind in {TypeKind.DICT, TypeKind.DICT_KEYS}:
