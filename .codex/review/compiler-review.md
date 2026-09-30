@@ -1589,6 +1589,12 @@ storage/escape 校验集中于 `_validate_return_value`；通用 dispatch 仅保
 scope-overloader `109 passed`，3 个 const-eval 失败在反向基线复现；coding-standard strict `922/0`。其余 PRE-010/PRE-011、composition-root
 session/collaborator 和 PRE-013 全量门禁仍未完成。
 
+2026-10-01 PRE-010 HIR subscript family closure：将 subscript 的 list/array/set/dict/tuple/variant 与 resolved-getitem 分支抽为独立
+协作方法，主方法保留 operand inference、narrowing、cref/ref、slice 和 index-shape 编排；dict key/kwargs、bounds、fail-closed 与 sequence
+metadata 语义保持不变。`_infer_subscript_expr` 由 124 行降至 57 行；compileall/Ruff、container+tuple integration `186 passed`、
+coding-standard strict `922/0` 通过，开放式 mixin BasedPyright 与基线一致。其余 PRE-010/PRE-011、composition-root session/collaborator
+和 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：将 finally body 扫描中的循环 target clean-context 更新、return-call
 zero-cost 判定抽为窄协作方法，主扫描保留 statement walker 与 fail-closed 分支顺序；zero-cost EH、nested try、cleanup 和 clean callable
 context 语义不变。目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，coding-standard strict `922/0`；其余

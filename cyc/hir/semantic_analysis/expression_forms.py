@@ -430,6 +430,16 @@ class ExpressionFormInferenceMixin:
             raise self._type_error_cls(
                 f"Slice subscript is not supported for {obj_type}"
             )
+        self._infer_subscript_container(expr, obj_type, idx)
+
+    def _infer_subscript_container(
+        self,
+        expr: HirSubscript,
+        obj_type: HirType | None,
+        idx: HirExpression,
+    ) -> None:
+        """Infer list/array/set/dict/tuple and resolved getitem subscripts."""
+
         if isinstance(obj_type, HirListType):
             expr.resolved_type = obj_type.inner
         elif isinstance(obj_type, HirArrayType):

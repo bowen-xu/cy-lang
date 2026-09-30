@@ -3023,6 +3023,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `_infer_stmt` 由 166 行降至 29 行；目标 compileall、Ruff 通过，HIR structure `17 passed / 41 subtests`，scope-overloader `109 passed / 3 个反向基线 const-eval failures`，coding-standard strict `922 modules / 0 findings`。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 HIR subscript family closure
+
+- 将 `cyc/hir/semantic_analysis/expression_forms.py::_infer_subscript_expr` 的 list/array/set/dict/tuple/variant 与 resolved-getitem 分支抽为 `_infer_subscript_container`；主方法保留 operand inference、narrowing、cref/ref、slice 与 index-shape 编排。
+- 保持 dict key coercion/kwargs 限制、array/tuple bounds、set/variant fail-closed 和 sequence protocol metadata 语义不变。
+- `_infer_subscript_expr` 由 124 行降至 57 行，协作方法 76 行；compileall/Ruff 通过，container+tuple integration `186 passed`，coding-standard strict `922 modules / 0 findings`。开放式 mixin BasedPyright 诊断与基线一致。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。
