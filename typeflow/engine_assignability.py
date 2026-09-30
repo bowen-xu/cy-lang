@@ -5,7 +5,9 @@ from __future__ import annotations
 __all__ = ["Assignability"]
 
 from dataclasses import replace
+from typing import Protocol
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
     TypeSet,
@@ -13,17 +15,114 @@ from typeflow.domain import (
 from typeflow.engine_model import TypeFlowError
 from typeflow.type_key_analysis import type_key_contains
 from typeflow.types import (
+    TypeAliasResolver,
     TypeKey,
     TypeKind,
     parse_type,
 )
 
 
+class _AssignabilityHost(Protocol):
+    """generic binding/assignability 所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    type_resolver: TypeAliasResolver
+    current_module: str | None
+
+    def _callable_generic_name(self, typ: TypeKey) -> str | None: ...
+
+    def _type_assignable_to(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
+
+    def _lookup_class_by_name(self, name: str) -> ClassDef | None: ...
+
+    def _canonical_class_value_name(self, name: str, class_def: ClassDef) -> str: ...
+
+    def _class_type_arg_bindings(
+        self, name: str, class_def: ClassDef
+    ) -> dict[str, str]: ...
+
+    def _closed_class_value_name(
+        self, name: str, class_def: ClassDef, bindings: dict[str, str]
+    ) -> str: ...
+
+    def _check_storage_hashability(self, expected: str) -> None: ...
+
+    def _empty_container_assignable_to(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
+
+    def _coerce_numeric_value_to_declared_primitive(
+        self, expected_members: tuple[TypeKey, ...], actual: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
+
+    def _owned_value_assignable_to_ref(
+        self, expected: str, actual: AbstractValue
+    ) -> bool: ...
+
+    def _callable_value_assignable_to_expected(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
+
+    def _type_set_assignable_to(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _static_iterable_entries(
+        self, actual: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
+
+    def _iter_element_value_from_storage(
+        self, actual: AbstractValue, context: str
+    ) -> AbstractValue: ...
+
+    def _coerce_type_object_to_declared_storage(
+        self, expected: str, actual: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _coerce_ilist_list_storage(
+        self, expected: str, actual: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _callable_signature_members(
+        self, actual: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
+
+    def _ref_type_storage_upcastable(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool: ...
+
+    def _generic_actual_members(self, actual: TypeSet) -> tuple[TypeKey, ...]: ...
+
+    def _bind_generic_member(self, *args: object, **kwargs: object) -> bool: ...
+
+    def _generic_name_for_type(
+        self: _AssignabilityHost, typ: TypeKey, type_params: set[str] | None = None
+    ) -> str | None: ...
+
+    def _substitute_type_key(
+        self, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey: ...
+
+    def _coerce_ref_like_storage_upcast(
+        self: _AssignabilityHost, actual: AbstractValue, expected: str
+    ) -> AbstractValue | None: ...
+
+    def _substitute_annotation(
+        self, annotation: str | None, bindings: dict[str, str]
+    ) -> str | None: ...
+
+    def _value_assignable_to_storage(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
+
+
 class Assignability:
     """处理泛型绑定、storage assignability 和值强制转换。"""
 
     def _bind_generic_annotation(
-        self,
+        self: _AssignabilityHost,
         pattern: TypeKey,
         actual: TypeSet,
         type_params: set[str],
@@ -60,7 +159,9 @@ class Assignability:
             invariant_bindings.update(merged_invariant_bindings)
         return True
 
-    def _generic_actual_members(self, actual: TypeSet) -> tuple[TypeKey, ...]:
+    def _generic_actual_members(
+        self: _AssignabilityHost, actual: TypeSet
+    ) -> tuple[TypeKey, ...]:
         members: list[TypeKey] = []
         for member in actual.members:
             if member.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -70,7 +171,7 @@ class Assignability:
         return tuple(members)
 
     def _bind_generic_member(
-        self,
+        self: _AssignabilityHost,
         pattern: TypeKey,
         actual: TypeKey,
         type_params: set[str],
@@ -144,7 +245,7 @@ class Assignability:
         return self._type_assignable_to(actual, pattern)
 
     def _generic_name_for_type(
-        self, typ: TypeKey, type_params: set[str] | None = None
+        self: _AssignabilityHost, typ: TypeKey, type_params: set[str] | None = None
     ) -> str | None:
         if typ.kind != TypeKind.CLASS or not typ.name:
             return None
@@ -153,7 +254,7 @@ class Assignability:
         return self._callable_generic_name(typ)
 
     def _substitute_annotation(
-        self, annotation: str | None, bindings: dict[str, str]
+        self: _AssignabilityHost, annotation: str | None, bindings: dict[str, str]
     ) -> str | None:
         if annotation is None:
             return None
@@ -166,7 +267,9 @@ class Assignability:
             )
         )
 
-    def _substitute_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey:
+    def _substitute_type_key(
+        self: _AssignabilityHost, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey:
         generic_name = self._generic_name_for_type(typ, set(bindings))
         if generic_name is not None:
             return parse_type(bindings[generic_name])
@@ -192,7 +295,9 @@ class Assignability:
             module=typ.module,
         )
 
-    def _check_assignable(self, expected: str, actual: AbstractValue) -> None:
+    def _check_assignable(
+        self: _AssignabilityHost, expected: str, actual: AbstractValue
+    ) -> None:
         self._check_storage_hashability(expected)
         if actual.type_set.is_top:
             return
@@ -216,7 +321,9 @@ class Assignability:
         ):
             raise TypeFlowError(f"cannot assign {actual.type_set.to_storage_type()} to {expected}")
 
-    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool:
+    def _value_assignable_to_storage(
+        self: _AssignabilityHost, actual: AbstractValue, expected: str
+    ) -> bool:
         if actual.type_set.is_top:
             return True
         if self._empty_container_assignable_to(actual, expected):
@@ -237,7 +344,7 @@ class Assignability:
         return self._type_set_assignable_to(actual.type_set, expected)
 
     def _iterable_value_assignable_to_storage(
-        self, actual: AbstractValue, expected_element: str
+        self: _AssignabilityHost, actual: AbstractValue, expected_element: str
     ) -> bool:
         entries = self._static_iterable_entries(actual)
         if entries is not None:
@@ -250,7 +357,7 @@ class Assignability:
         return self._value_assignable_to_storage(element_value, expected_element)
 
     def _coerce_value_for_declared_storage(
-        self, expected: str, actual: AbstractValue
+        self: _AssignabilityHost, expected: str, actual: AbstractValue
     ) -> AbstractValue:
         if self._empty_container_assignable_to(actual, expected):
             coerced = AbstractValue.from_type_set(
@@ -372,7 +479,7 @@ class Assignability:
         )
 
     def _coerce_ref_like_storage_upcast(
-        self, actual: AbstractValue, expected: str
+        self: _AssignabilityHost, actual: AbstractValue, expected: str
     ) -> AbstractValue | None:
         expected_members = self._annotation_members(expected)
         if len(expected_members) != 1:
