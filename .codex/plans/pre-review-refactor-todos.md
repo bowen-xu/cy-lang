@@ -2596,3 +2596,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   0 findings`、feature ownership audit passed；MIR EH + exception integration `425 passed / 35 subtests`。
 - 原 `exception_catch_body_analysis.py` 由 524 行降至 380 行；其余 EH 大模块、composition-root 完整
   session/collaborator、PRE-010 长函数和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 MIR match variant subset closure
+
+- 将 `cyc/mir/match_control_flow.py` 中 variant subset binding 的 tag dispatch、unwrap/rebox 与 merge case 发射迁入
+  `cyc/mir/match_variant_subset.py`；主 match facade 保留 case dispatch、narrowing、pattern binding 和 scope restoration。
+  保持 variant member selection、trap path、callable metadata、ownership 与 MIR block/terminator 顺序不变。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall、Python coding-standard strict `903 modules /
+  0 findings`、feature ownership audit passed；match 精准回归 `132 passed / 109 deselected`。
+- 原 `match_control_flow.py` 由 775 行降至 619 行；其余 match binding/condition 大职责、EH 大模块、composition-root
+  完整 session/collaborator、PRE-010 长函数和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。

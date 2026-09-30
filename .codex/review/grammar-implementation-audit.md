@@ -1486,3 +1486,9 @@ EH cleanup、大模块及最终 ABI/LLJIT/native 门禁继续列为未完成。
 和 zero-cost EH fast-path 语义保持不变。原模块 524→380 行，新模块 BasedPyright `0/0`、Ruff/compileall、coding-standard
 `902/0`，MIR EH + exception integration `425 passed / 35 subtests`，feature ownership passed。剩余 EH 大模块及最终
 ABI/LLJIT/native 门禁继续列为未完成。
+
+2026-10-01 MIR match variant subset closure：variant subset binding 的 tag dispatch、unwrap/rebox 和 merge case 已拆至
+`match_variant_subset.py`，主 `match_control_flow.py` 保留 case dispatch、narrowing、pattern binding 与 scope restoration；
+variant selection、ownership、callable metadata、trap 和 MIR block 语义保持不变。原模块 775→619 行，新模块 BasedPyright
+`0/0`、Ruff/compileall、coding-standard `903/0`，match 精准回归 `132 passed`，feature ownership passed。剩余 match
+binding/condition、大型 EH 及最终 ABI/LLJIT/native 门禁继续列为未完成。
