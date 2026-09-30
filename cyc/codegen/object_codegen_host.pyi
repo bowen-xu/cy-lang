@@ -1,0 +1,78 @@
+"""声明 object/array lifecycle fragments 消费的静态宿主能力。"""
+
+from typing import Protocol
+
+from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.container_runtime_host import ContainerRuntimeHost
+from cyc.hir.nodes import HirArrayType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.ir import MirOperand, MirVar
+
+__all__: list[str] = ["ObjectLifecycleCodegenHost"]
+
+
+class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
+    """声明 class object 与 fixed-array lifetime lowering 所需的协作能力。"""
+
+    _class_types: dict[str, object]
+    _func_cache: dict[str, object]
+
+    def _bind_mir_var(
+        self, variable: MirVar, value: object
+    ) -> ContainerIRValueLike: ...
+    def _get_global(self, name: str) -> ContainerIRValueLike: ...
+    def _get_operand(self, operand: MirOperand | None) -> ContainerIRValueLike: ...
+
+    def _array_element_needs_cleanup(self, array_type: HirArrayType) -> bool: ...
+    def _array_static_size(self, hir_type: HirArrayType) -> int: ...
+    def _emit_array_element_dtors(
+        self,
+        array_ptr: object,
+        array_type: HirArrayType,
+        meta: dict[str, object],
+    ) -> None: ...
+    def _emit_array_element_dtors_prefix(
+        self,
+        array_ptr: object,
+        hir_type: HirArrayType,
+        constructed_count: int,
+        metadata: OwnedArrayDestructorMetadata | None = None,
+    ) -> None: ...
+    def _emit_default_array_element_ctors(
+        self,
+        array_ptr: object,
+        array_type: HirArrayType,
+        meta: dict[str, object],
+    ) -> None: ...
+    def _emit_dealloc(self, ptr: object, name: str) -> None: ...
+    def _initialize_array_storage(
+        self,
+        array_ptr: object,
+        array_type: HirArrayType,
+        meta: dict[str, object],
+    ) -> None: ...
+    def _llvm_array_storage_type(
+        self,
+        hir_type: HirArrayType,
+        metadata: OwnedArrayDestructorMetadata,
+    ) -> object: ...
+    def _object_lifecycle_arg_value(
+        self, arg_var: MirVar
+    ) -> ContainerIRValueLike: ...
+    def _retain_value_for_container_boundary(
+        self,
+        value: ContainerIRValueLike,
+        hir_type: HirType,
+        source_var: object,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _trap_if_null(self, value: object, label: str) -> None: ...
+    def _emit_owned_value_cleanup_from_ptr(
+        self,
+        ptr: object,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> None: ...
