@@ -1331,9 +1331,9 @@ container cleanup 与 IR builder 能力，recursive callable-storage metadata �
 相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
 ABI/LLJIT/native 门禁仍未完成。
 
-2026-09-30 完成 container dispatcher host contract：`containers.py` 以最小组合 Protocol 声明 list/dict/set
-dispatcher 的 opcode 集合和 `CONTAINER_FREE` 能力；metadata projection、容器操作顺序与 runtime ABI 保持不变。
-目标 BasedPyright `0 errors / 6 warnings`，Ruff/compileall 与 container/backend audit 精准测试 `22 passed / 26 subtests`
+2026-09-30 完成 container dispatcher host contract：`containers.py` 在 dispatcher 边界显式收窄为既有
+list/dict/set/cleanup host contracts，并复用 cleanup operand/metadata 解析；metadata projection、操作顺序与 runtime
+ABI 保持不变。目标 BasedPyright `0 errors / 3 warnings`，Ruff/compileall 与精准测试 `22 passed / 26 subtests`
 通过。numeric/objects/externs 大模块及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
 2026-09-30 完成 vref wrapper and array-retain boundaries：wrapper builder 的组合根字段、cache function value 调用

@@ -2354,8 +2354,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 ### 2026-09-30 PRE-004 container dispatcher host contract
 
-- 为 `containers.py` 增加跨 list/dict/set dispatcher 的最小组合 Protocol，明确 opcode 集合与 `CONTAINER_FREE`
-  分派能力；不改变 metadata projection、容器操作顺序或 runtime ABI。
-- 验证：目标 BasedPyright `0 errors / 6 warnings`，Ruff/compileall 通过；container 结构与 backend audit 精准测试
+- `containers.py` 在 dispatcher 边界显式收窄为既有 list/dict/set/cleanup host contracts，并统一复用 cleanup
+  operand/metadata 解析；不改变 metadata projection、容器操作顺序或 runtime ABI。
+- 验证：目标 BasedPyright `0 errors / 3 warnings`，Ruff/compileall 通过；container 结构与 backend audit 精准测试
   `22 passed / 26 subtests`。
 - numeric/objects/externs 等大模块及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
