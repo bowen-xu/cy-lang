@@ -1545,6 +1545,13 @@ builder 其余 arithmetic/memory contract、其他 codegen 大模块、compositi
 passed，IR factory/native provider structure `14 passed / 32 subtests`；剩余 cleanup contract、composition-root 与最终
 ABI/LLJIT/native 验证继续列入待办。
 
+2026-10-01 MIR exception-record identity-flow closure：identity-preserving statement/branch/match flow、tracked-name
+redefine 与 view-only 判定已迁入 `cyc/mir/exception_record_identity_flow.py`；主 analyzer 保留 record use-kind 核心，
+显式 mixin 组合保持单向职责边界。未修改 ANTLR/grammar、生成 registry、MIR/LLVM ABI、payload ownership、zero-cost EH
+或 `lljit/`；相关 dependency/EH `164 passed / 38 subtests`，coding-standard `920/0`，feature ownership/dependency
+audit（556 modules、2,091 edges、0 SCC）通过。剩余 identity/use-kind 核心、EH/cleanup 大模块、composition-root 完整
+迁移和 PRE-013 最终 compiler/ABI/LLJIT/native 验证继续待办。
+
 2026-10-01 MIR exception-record container-flow closure：container-view safe-use、literal/container alias 与参数递归
 安全判定已独立到 `exception_record_container_flow.py`，原 analyzer 仅以显式 collaborator 保留 record-use 核心与
 兼容委派入口；payload-borrow mixin 改用静态字段契约，移除 `pyright:` 行级抑制。未修改 ANTLR/grammar、MIR/LLVM ABI、

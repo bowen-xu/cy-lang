@@ -42,6 +42,7 @@ _CATCH_SERVICES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_payload_guard_analyzer",
 )
 _RECORD_IDENTITY_CALLS: Final[str] = "cyc.mir.exception_record_identity_calls"
+_RECORD_IDENTITY_FLOW: Final[str] = "cyc.mir.exception_record_identity_flow"
 _CATCH_COORDINATOR: Final[str] = "cyc.mir.exception_catch_binding_analysis"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
@@ -101,21 +102,10 @@ _FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
         "expr_exception_record_param_use_kind",
         "expr_exception_record_view_call_target_use_kind",
         "expr_exception_record_view_call_use_kind",
-        "expr_is_exception_record_identity_view_condition",
-        "expr_is_exception_record_view_expr",
         "expr_is_safe_exception_record_container_view",
         "expr_is_safe_exception_record_container_view_call",
         "expr_references_exception_record_container_only_as_safe_view",
-        "if_exception_record_identity_flow",
-        "match_exception_record_identity_flow",
-        "return_value_is_exception_record_identity",
-        "statements_exception_record_identity_flow",
-        "statements_return_exception_record_identity",
-        "stmt_exception_record_identity_flow",
-        "stmt_is_exception_record_identity_view_only",
-        "stmt_is_exception_record_view_reraise",
         "stmt_is_safe_exception_record_container_view_literal",
-        "stmt_redefines_name",
     }
 )
 _IDENTITY_CALL_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
@@ -125,6 +115,21 @@ _IDENTITY_CALL_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
         "exception_record_identity_call_source_name",
         "exception_record_identity_call_target_source_name",
         "function_is_exception_record_identity_return",
+    }
+)
+_IDENTITY_FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
+    {
+        "expr_is_exception_record_identity_view_condition",
+        "expr_is_exception_record_view_expr",
+        "if_exception_record_identity_flow",
+        "match_exception_record_identity_flow",
+        "return_value_is_exception_record_identity",
+        "statements_exception_record_identity_flow",
+        "statements_return_exception_record_identity",
+        "stmt_exception_record_identity_flow",
+        "stmt_is_exception_record_identity_view_only",
+        "stmt_is_exception_record_view_reraise",
+        "stmt_redefines_name",
     }
 )
 _GUARD_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
@@ -284,6 +289,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
 
         flow_tree = _tree(_CATCH_SERVICES[1])
         identity_tree = _tree(_RECORD_IDENTITY_CALLS)
+        identity_flow_tree = _tree(_RECORD_IDENTITY_FLOW)
         guard_tree = _tree(_CATCH_SERVICES[3])
         self.assertTrue(
             _FLOW_CLOSURE_METHODS.issubset(
@@ -293,6 +299,11 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertTrue(
             _IDENTITY_CALL_CLOSURE_METHODS.issubset(
                 _class_method_names(identity_tree, "ExceptionRecordIdentityCallsMixin")
+            )
+        )
+        self.assertTrue(
+            _IDENTITY_FLOW_CLOSURE_METHODS.issubset(
+                _class_method_names(identity_flow_tree, "ExceptionRecordIdentityFlowMixin")
             )
         )
         self.assertTrue(

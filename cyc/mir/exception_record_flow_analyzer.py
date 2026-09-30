@@ -9,20 +9,12 @@ from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirExpression,
-    HirExprStmt,
     HirFunction,
-    HirGlobal,
-    HirIf,
-    HirMatch,
     HirNameRef,
     HirNode,
-    HirNonlocal,
     HirParam,
-    HirPass,
     HirRaise,
-    HirReturn,
     HirStatement,
-    HirTypeAlias,
     HirVarDecl,
 )
 from cyc.hir.traversal import direct_hir_children
@@ -36,12 +28,16 @@ from cyc.mir.exception_record_container_flow import (
     ExceptionRecordContainerFlowAnalyzer,
 )
 from cyc.mir.exception_record_identity_calls import ExceptionRecordIdentityCallsMixin
+from cyc.mir.exception_record_identity_flow import ExceptionRecordIdentityFlowMixin
 
 __all__: list[str] = ["ExceptionRecordFlowAnalyzer"]
 
 
 @dataclass(slots=True)
-class ExceptionRecordFlowAnalyzer(ExceptionRecordIdentityCallsMixin):
+class ExceptionRecordFlowAnalyzer(
+    ExceptionRecordIdentityFlowMixin,
+    ExceptionRecordIdentityCallsMixin,
+):
     """封装必须共享递归状态的 exception record flow 闭包。"""
 
     host: ExceptionAnalysisHost
@@ -58,253 +54,6 @@ class ExceptionRecordFlowAnalyzer(ExceptionRecordIdentityCallsMixin):
             record_expr_use_kind=self.expr_exception_record_param_use_kind,
             stmt_redefines_name=self.stmt_redefines_name,
         )
-
-    def stmt_is_exception_record_view_reraise(
-        self,
-        stmt: HirStatement,
-        record_names: set[str],
-        container_names: set[str] | None = None,
-    ) -> bool:
-        """执行 exception record flow 分析“stmt_is_exception_record_view_reraise”。"""
-        return isinstance(stmt, HirRaise) and self.expr_is_exception_record_view_expr(
-            stmt.expr, record_names, container_names
-        )
-
-    def expr_is_exception_record_view_expr(
-        self,
-        expr: HirExpression | None,
-        record_names: set[str],
-        container_names: set[str] | None = None,
-    ) -> bool:
-        """执行 exception record flow 分析“expr_is_exception_record_view_expr”。"""
-        if self.queries.expr_is_exception_record_name(expr, record_names):
-            return True
-        source_name = self.exception_record_identity_call_source_name(expr)
-        if source_name in record_names:
-            return True
-        return bool(container_names) and any(
-            self.queries.expr_is_exception_record_container_literal_index_path(
-                expr, container_name
-            )
-            for container_name in container_names
-        )
-
-    def statements_return_exception_record_identity(
-        self,
-        body: list[HirStatement],
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> bool:
-        """执行 exception record flow 分析“statements_return_exception_record_identity”。"""
-        all_return, _ = self.statements_exception_record_identity_flow(
-            body, record_names, visiting=visiting
-        )
-        return all_return
-
-    def statements_exception_record_identity_flow(
-        self,
-        body: list[HirStatement],
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> tuple[bool, set[str] | None]:
-        """执行 exception record flow 分析“statements_exception_record_identity_flow”。"""
-        current_names = set(record_names)
-        for stmt in body:
-            all_return, fallthrough_names = self.stmt_exception_record_identity_flow(
-                stmt, current_names, visiting=visiting
-            )
-            if all_return and fallthrough_names is None:
-                return (True, None)
-            if fallthrough_names is None:
-                return (False, None)
-            current_names = fallthrough_names
-        return (False, current_names)
-
-    def stmt_exception_record_identity_flow(
-        self,
-        stmt: HirStatement,
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> tuple[bool, set[str] | None]:
-        """执行 exception record flow 分析“stmt_exception_record_identity_flow”。"""
-        alias_name, source_name = self.except_binding_alias_pair(stmt)
-        if alias_name is not None and source_name in record_names:
-            updated_names = set(record_names)
-            updated_names.add(alias_name)
-            return (False, updated_names)
-        if isinstance(stmt, HirReturn):
-            if self.return_value_is_exception_record_identity(
-                stmt.value, record_names, visiting=visiting
-            ):
-                return (True, None)
-            return (False, None)
-        if isinstance(stmt, HirIf):
-            return self.if_exception_record_identity_flow(
-                stmt, record_names, visiting=visiting
-            )
-        if isinstance(stmt, HirMatch):
-            return self.match_exception_record_identity_flow(
-                stmt, record_names, visiting=visiting
-            )
-        if self.stmt_is_exception_record_identity_view_only(
-            stmt, record_names, visiting
-        ):
-            return (False, set(record_names))
-        return (False, None)
-
-    def stmt_is_exception_record_identity_view_only(
-        self,
-        stmt: HirStatement,
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> bool:
-        """执行 exception record flow 分析“stmt_is_exception_record_identity_view_only”。"""
-        if isinstance(
-            stmt, (HirTypeAlias, HirFunction, HirPass, HirGlobal, HirNonlocal)
-        ):
-            return True
-        if not isinstance(stmt, (HirVarDecl, HirAssign, HirExprStmt)):
-            return False
-        for name in record_names:
-            if self.stmt_redefines_name(stmt, name):
-                return False
-        for expr in self.host._stmt_expressions(stmt):
-            use_kind = self.expr_exception_record_param_use_kind(
-                record_names, expr, visiting=visiting
-            )
-            if use_kind not in {
-                ExceptBindingUseKind.UNUSED,
-                ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
-            }:
-                return False
-        return True
-
-    def return_value_is_exception_record_identity(
-        self,
-        value: HirExpression | None,
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> bool:
-        """执行 exception record flow 分析“return_value_is_exception_record_identity”。"""
-        if isinstance(value, HirNameRef):
-            return value.name in record_names
-        source_name = self.exception_record_identity_call_source_name(
-            value, visiting=visiting
-        )
-        return source_name in record_names
-
-    def if_exception_record_identity_flow(
-        self, stmt: HirIf, record_names: set[str], visiting: set[RecordIdentityVisitKey]
-    ) -> tuple[bool, set[str] | None]:
-        """执行 exception record flow 分析“if_exception_record_identity_flow”。"""
-        if not self.expr_is_exception_record_identity_view_condition(
-            stmt.cond, record_names, visiting
-        ):
-            return (False, None)
-        branch_flows = [
-            self.statements_exception_record_identity_flow(
-                stmt.then_body, record_names, visiting=visiting
-            )
-        ]
-        for cond, body in stmt.elif_clauses:
-            if not self.expr_is_exception_record_identity_view_condition(
-                cond, record_names, visiting
-            ):
-                return (False, None)
-            branch_flows.append(
-                self.statements_exception_record_identity_flow(
-                    body, record_names, visiting=visiting
-                )
-            )
-        branch_flows.append(
-            self.statements_exception_record_identity_flow(
-                stmt.else_body or [], record_names, visiting=visiting
-            )
-        )
-        return self.queries.merge_exception_record_identity_branch_flows(branch_flows)
-
-    def match_exception_record_identity_flow(
-        self,
-        stmt: HirMatch,
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> tuple[bool, set[str] | None]:
-        """执行 exception record flow 分析“match_exception_record_identity_flow”。"""
-        if not self.expr_is_exception_record_identity_view_condition(
-            stmt.subject, record_names, visiting
-        ):
-            return (False, None)
-        if any(case.bind_name is not None for case in stmt.cases):
-            return (False, None)
-        for case in stmt.cases:
-            if case.guard is not None and (
-                not self.expr_is_exception_record_identity_view_condition(
-                    case.guard, record_names, visiting
-                )
-            ):
-                return (False, None)
-        has_guard = any(case.guard is not None for case in stmt.cases)
-        has_wildcard = any(case.kind == "wildcard" for case in stmt.cases)
-        has_unguarded_wildcard = any(
-            case.kind == "wildcard" and case.guard is None for case in stmt.cases
-        )
-        can_fallthrough_without_case = (
-            has_guard
-            and (not has_unguarded_wildcard)
-            or (
-                not has_guard
-                and (not has_wildcard)
-                and (
-                    not self.host._zero_cost_match_has_exhaustive_bool_literal_cases(
-                        stmt
-                    )
-                )
-            )
-        )
-        branch_flows: list[tuple[bool, set[str] | None]] = []
-        for case in stmt.cases:
-            if case.kind not in {"wildcard", "literal"}:
-                return (False, None)
-            branch_flows.append(
-                self.statements_exception_record_identity_flow(
-                    case.body, record_names, visiting=visiting
-                )
-            )
-        if can_fallthrough_without_case:
-            branch_flows.append((False, set(record_names)))
-        if not branch_flows:
-            return (False, None)
-        return self.queries.merge_exception_record_identity_branch_flows(branch_flows)
-
-    def expr_is_exception_record_identity_view_condition(
-        self,
-        expr: HirExpression | None,
-        record_names: set[str],
-        visiting: set[RecordIdentityVisitKey],
-    ) -> bool:
-        """执行 exception record flow 分析“expr_is_exception_record_identity_view_condition”。"""
-        use_kind = self.expr_exception_record_param_use_kind(
-            record_names, expr, visiting=visiting
-        )
-        return use_kind in {
-            ExceptBindingUseKind.UNUSED,
-            ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
-        }
-
-    def stmt_redefines_name(self, stmt: HirStatement, name: str) -> bool:
-        """执行 exception record flow 分析“stmt_redefines_name”。"""
-        if isinstance(stmt, HirVarDecl) and stmt.name == name:
-            return True
-        if isinstance(stmt, HirAssign):
-            target = stmt.target
-            if isinstance(target, HirNameRef) and target.name == name:
-                return True
-            if (
-                self.expr_except_binding_use_kind(name, target)
-                is not ExceptBindingUseKind.UNUSED
-            ):
-                return True
-        return False
 
     def expr_except_binding_use_kind(
         self,

@@ -1308,6 +1308,13 @@ cache identity 与 LLVM ABI 边界保持不变。三个模块 BasedPyright `0/0`
 feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。builder contract、cleanup contract、
 composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-10-01 PRE-009 MIR exception-record identity-flow closure：identity-preserving statement/branch/match flow、tracked
+name redefine 与 view-only 判定已独立到 `exception_record_identity_flow.py`；`ExceptionRecordFlowAnalyzer` 仅保留
+record use-kind 核心并通过显式 mixin 组合。递归 visiting、exception-record identity、payload ownership、cleanup 和
+zero-cost EH 边界保持不变；相关 dependency/EH `164 passed / 38 subtests`，新模块与 analyzer BasedPyright `0/0`、
+Ruff/compileall，coding-standard strict `920/0`，feature ownership/dependency audit（556 modules、2,091 edges、0 SCC）
+通过。record use-kind 核心、EH/cleanup 大模块、完整 composition-root 与最终 compiler/ABI/LLJIT/native 门禁仍待完成。
+
 2026-10-01 PRE-009 MIR exception-record container-flow closure：container-view safe-use、literal/container alias 与
 参数递归安全判定已迁入 `cyc/mir/exception_record_container_flow.py`；`ExceptionRecordFlowAnalyzer` 通过显式
 collaborator 保留主 record-use 闭包与兼容入口，未改变 exception-record identity、payload ownership、cleanup 或
