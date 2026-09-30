@@ -365,7 +365,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `cyc/mir/lifetimes.py`（612）
 - [ ] `cyc/hir/builder_statements.py`（612）
 - [ ] `cyc/mir/tuples.py`（608）
-- [ ] `cyc/mir/control_flow.py`（601）
+- [x] `cyc/mir/control_flow.py`（601，已降至 490）
 - [ ] `cyc/hir/semantic_analysis/calls.py`（601）
 - [ ] `cyc/mir/exception_try_callable_context.py`（600）
 
@@ -389,7 +389,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/hir/builder_statements.py`（612） | statement construction、scope marker 和 recovery 混合；按 declaration/control/exception 拆分。 |
 | 拆分 | `cyc/mir/lifetimes.py`（612） | ownership registration、copy/destroy 和 scope transition 混合；按 lifecycle contract 拆分。 |
 | 拆分 | `cyc/mir/exception_try_callable_context.py`（601） | try path callable context 建立、复制和分支合并混合；按 context model/merge helper 拆分。 |
-| 拆分 | `cyc/mir/control_flow.py`（601） | branch/loop/match 共享编排与 cleanup edge 混合；后续保留 CFG contract，拆 feature orchestration。 |
+| 拆分完成 | `cyc/mir/control_flow.py`（601 → 490） | 静态条件、`isinstance` 类型关系、range 常量方向与预声明去重迁入独立静态分析模块；branch/loop lowering 与 cleanup edge 作为同一控制流编排职责保留。 |
 | 拆分 | `cyc/mir/tuples.py`（608） | tuple construction、projection、copy/destroy 与 callable metadata 混合；按 tuple ABI/lifecycle 拆分。 |
 | 拆分 | `cyc/hir/semantic_analysis/calls.py`（601） | overload candidate、module call、kwargs 和 class method resolution 混合；按 call family 拆分。 |
 | 拆分 | `cyc/mir/list_index_loops.py`（597） | 具体 index-loop 函数已拆分，但 list metadata 与 loop lowering 仍在同一 feature family；暂保留为 cohesive family，继续观察闭包边界。 |
@@ -2490,3 +2490,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   feature ownership audit `passed`。
 - 这是超大 MIR 控制流职责拆分的增量，不宣称 `control_flow.py` 全量拆分或 PRE-009/PRE-010 完成；其余大模块、三大
   composition-root session/collaborator、最终 PRE-013 全量/ABI/LLJIT/native 门禁仍在待办。
+
+### 2026-10-01 PRE-009 MIR control-flow threshold closure
+
+- 将 range 步长正/负/零判断与 variant-union 预声明去重改为静态分析模块的无状态函数；
+  `expression_scalar_operators.py`、`range_loops.py` 不再通过 composition-root 私有方法取得这些查询。
+  `control_flow.py` 从 525 行降至 490 行，保留 branch/loop lowering 与 cleanup edge 这一实际控制流编排职责。
+- 验证：MirLowerer composition root BasedPyright `0 errors / 0 warnings`，Ruff、compileall、coding-standard strict
+  `890 modules / 0 findings`；range 精准回归 `2 passed`、scope static-while `3 passed`、MIR EH `143 passed`，
+  feature ownership audit `passed`。
+- 据此关闭 PRE-009 中 `control_flow.py` 的超长模块复核项；PRE-009 其他模块、PRE-010 其余长方法及完整
+  composition-root/session 和 PRE-013 最终门禁不受影响。

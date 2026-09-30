@@ -13,6 +13,10 @@ from cyc.hir.nodes import (
     HirType,
     HirUnresolvedType,
 )
+from cyc.mir.control_flow_static_conditions import (
+    is_negative_constant,
+    is_positive_constant,
+)
 from cyc.mir.expression_helper_host import ExpressionHelperHost
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import (
@@ -84,7 +88,7 @@ class ExpressionScalarOperatorMixin:
         step_expr: HirExpression | None,
     ) -> MirVar:
         function = self._current_func
-        if step_expr is None or self._is_positive_constant(step_expr):
+        if step_expr is None or is_positive_constant(step_expr):
             result = function.new_var("cmp")
             self._current_block.instructions.append(
                 MirInstr(
@@ -95,7 +99,7 @@ class ExpressionScalarOperatorMixin:
                 )
             )
             return result
-        if self._is_negative_constant(step_expr):
+        if is_negative_constant(step_expr):
             result = function.new_var("cmp")
             self._current_block.instructions.append(
                 MirInstr(

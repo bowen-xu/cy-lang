@@ -1204,3 +1204,9 @@ class-interface 查询已迁入独立 `control_flow_static_conditions.py`，通�
 zero-cost EH、payload ownership 或 ABI。新模块 BasedPyright `0/0`，coding-standard `890/0`，MIR EH `143 passed`、
 exception integration `282 passed / 35 subtests`、scope 精准 `3 passed`；其余大模块与完整 composition-root session
 迁移继续列为待办。
+
+2026-10-01 MIR control-flow threshold closure：range 步长常量方向与 variant-union 预声明去重已改为静态分析
+模块的无状态函数，scalar/range lowering 不再依赖 composition-root 私有查询。`control_flow.py` 现为 490 行，
+只保留 branch/loop lowering 与 cleanup edge 编排；MirLowerer root BasedPyright `0/0`，range `2 passed`、scope
+static-while `3 passed`、MIR EH `143 passed`，coding-standard `890/0`。该模块的 PRE-009 复核项关闭，其他大模块
+与最终门禁仍未完成。

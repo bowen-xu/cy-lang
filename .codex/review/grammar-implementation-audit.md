@@ -1431,3 +1431,8 @@ ANTLR/生成文件、HIR/MIR 语义、zero-cost EH、payload ownership 或 LLJIT
 HIR 语义、MIR 指令、zero-cost EH、payload ownership 与 native ABI 均未改变。新模块 `0 errors / 0 warnings`，
 MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、scope 精准 `3 passed`。该批次仅完成真实
 职责闭包的一部分，剩余大模块、composition-root 全量迁移和最终门禁继续保留。
+
+2026-10-01 MIR control-flow threshold closure：range 常量方向和 variant-union 预声明去重已迁为无状态查询，
+scalar/range lowering 不再经由 composition-root 私有方法取值；`control_flow.py` 降至 490 行并保留真正的
+branch/loop/cleanup 编排职责。MirLowerer root BasedPyright `0/0`，range `2 passed`、scope `3 passed`、MIR EH
+`143 passed`，未修改 HIR 语义、MIR opcode、zero-cost EH、payload ownership 或 native ABI。

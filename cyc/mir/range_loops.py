@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFor, HirPrimitiveType, PrimitiveKind
+from cyc.mir.control_flow_static_conditions import is_zero_constant
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 __all__: list[str] = ["RangeLoopLoweringMixin"]
@@ -29,7 +30,7 @@ class RangeLoopLoweringMixin:
             end_val, _ = self._lower_expr(end_expr)
             if len(args) >= 3:
                 step_val, _ = self._lower_expr(args[2])
-                if self._is_zero_constant(args[2]):
+                if is_zero_constant(args[2]):
                     raise ValueError("range() step must not be zero")
             else:
                 step_val = self._make_const_1(mf)

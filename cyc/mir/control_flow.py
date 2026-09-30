@@ -11,7 +11,6 @@ from cyc.hir.nodes import (
     HirExpression,
     HirIf,
     HirIsinstance,
-    HirLiteral,
     HirStatement,
     HirType,
     HirUnaryOp,
@@ -21,6 +20,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.control_flow_static_conditions import (
     ControlFlowStaticConditionHost,
+    predeclared_variant_union_decls,
     static_condition_bool,
     static_isinstance_bool,
     static_type_matches_isinstance,
@@ -357,7 +357,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         return static_type_matches_isinstance(host, subject_type, target_type)
 
     def _preallocate_variant_union_locals(self, stmt: HirStatement) -> None:
-        for decl in self._predeclared_variant_union_decls(stmt):
+        for decl in predeclared_variant_union_decls(stmt):
             if not isinstance(decl, HirVarDecl) or decl.name in self._var_map:
                 continue
             decl_type = decl.resolved_type or decl.type_annotation
@@ -370,19 +370,6 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             )
             self._var_map[decl.name] = alloc_var
             self._register_owned_variant(decl.name, decl_type)
-
-    def _predeclared_variant_union_decls(
-        self,
-        stmt: HirStatement,
-    ) -> list[HirVarDecl]:
-        decls: list[HirVarDecl] = []
-        seen: set[int] = set()
-        for decl in stmt.predeclared_variant_union_decls:
-            if id(decl) in seen:
-                continue
-            seen.add(id(decl))
-            decls.append(decl)
-        return decls
 
     def _preallocate_type_object_union_locals(self, stmt: HirStatement) -> None:
         self._preallocate_variant_union_locals(stmt)
@@ -501,25 +488,3 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind="const", value=info["continue"])
             )
-
-    def _is_negative_constant(self, expr: HirExpression) -> bool:
-        """Check if an expression is a compile-time negative constant."""
-        if isinstance(expr, HirLiteral):
-            return isinstance(expr.value, (int, float)) and expr.value < 0
-        if isinstance(expr, HirUnaryOp) and expr.op == "-":
-            return self._is_positive_constant(expr.operand)
-        return False
-
-    def _is_zero_constant(self, expr: HirExpression) -> bool:
-        if isinstance(expr, HirLiteral):
-            return expr.value == 0
-        if isinstance(expr, HirUnaryOp) and expr.op in ("+", "-"):
-            return self._is_zero_constant(expr.operand)
-        return False
-
-    def _is_positive_constant(self, expr: HirExpression) -> bool:
-        if isinstance(expr, HirLiteral):
-            return isinstance(expr.value, (int, float)) and expr.value > 0
-        if isinstance(expr, HirUnaryOp) and expr.op == "+":
-            return self._is_positive_constant(expr.operand)
-        return False

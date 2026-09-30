@@ -10,11 +10,14 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirExpression,
     HirIsinstance,
+    HirLiteral,
     HirPrimitiveType,
     HirRefType,
+    HirStatement,
     HirType,
     HirUnaryOp,
     HirUnresolvedType,
+    HirVarDecl,
     HirVrefType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
@@ -22,6 +25,10 @@ from cyc.mir.ir import MirVar
 
 __all__: list[str] = [
     "ControlFlowStaticConditionHost",
+    "is_negative_constant",
+    "is_positive_constant",
+    "is_zero_constant",
+    "predeclared_variant_union_decls",
     "static_condition_bool",
     "static_isinstance_bool",
     "static_type_matches_isinstance",
@@ -189,3 +196,47 @@ def _is_dynamic_subject_type(typ: HirType) -> bool:
     """判断 ``isinstance`` subject 是否仍需运行时判定。"""
 
     return isinstance(typ, HirVrefType) or is_variant_family_type(typ)
+
+
+def is_negative_constant(expr: HirExpression) -> bool:
+    """判断表达式是否为编译期负数常量。"""
+
+    if isinstance(expr, HirLiteral):
+        return isinstance(expr.value, (int, float)) and expr.value < 0
+    if isinstance(expr, HirUnaryOp) and expr.op == "-":
+        return is_positive_constant(expr.operand)
+    return False
+
+
+def is_zero_constant(expr: HirExpression) -> bool:
+    """判断表达式是否为编译期零常量。"""
+
+    if isinstance(expr, HirLiteral):
+        return expr.value == 0
+    if isinstance(expr, HirUnaryOp) and expr.op in ("+", "-"):
+        return is_zero_constant(expr.operand)
+    return False
+
+
+def is_positive_constant(expr: HirExpression) -> bool:
+    """判断表达式是否为编译期正数常量。"""
+
+    if isinstance(expr, HirLiteral):
+        return isinstance(expr.value, (int, float)) and expr.value > 0
+    if isinstance(expr, HirUnaryOp) and expr.op == "+":
+        return is_positive_constant(expr.operand)
+    return False
+
+
+def predeclared_variant_union_decls(stmt: HirStatement) -> list[HirVarDecl]:
+    """按声明顺序返回去重后的 variant-union 预声明。"""
+
+    declarations: list[HirVarDecl] = []
+    seen: set[int] = set()
+    for declaration in stmt.predeclared_variant_union_decls:
+        marker = id(declaration)
+        if marker in seen:
+            continue
+        seen.add(marker)
+        declarations.append(declaration)
+    return declarations
