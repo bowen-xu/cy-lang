@@ -850,6 +850,12 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 field values host contract：`typeflow/engine_field_values.py` 改用显式宿主协作协议，覆盖
+module/class field、contained field、module namespace 与 method-call surface value 推导；保持 deleted/moved/deallocated
+checks、field facts、method overload 与 ownership 语义。目标 BasedPyright `0 errors / 38 warnings`、Ruff/compileall、
+TypeFlow `2129 passed / 383 subtests` 通过；全目录 TypeFlow 静态快照为 `743 errors / 8842 warnings`。adapter、tools
+其余静态债务、composition-root、长函数与全量 ABI/LLJIT/native 回归仍待处理。
+
 2026-09-30 完成 PRE-002 static membership effects host contract：`typeflow/engine_static_membership_effects.py` 改用
 显式宿主协作协议，覆盖 lazy iterator static membership/bool reduction consumption、pending/stop batches 与 iterator
 metadata 写回；保持 StopIteration、lazy cursor、payload ownership 与 cleanup 语义。目标 BasedPyright
