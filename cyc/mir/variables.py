@@ -33,55 +33,7 @@ class VariableLoweringMixin:
 
     def _lower_var_decl(self, decl: HirVarDecl) -> None:
         mf = self._current_func
-        if decl.is_redefinition:
-            if decl.initializer:
-                alloc = self._var_map.get(decl.name)
-                if alloc is None:
-                    target = decl.redefined_target
-                    if isinstance(target, HirVarDecl) and target.is_global:
-                        alloc = self._module_global_for_decl(target)
-                if alloc:
-                    if self._emit_class_assign_for_decl(decl, alloc):
-                        self._invalidate_match_narrowing_for_var_redefinition(
-                            decl, alloc
-                        )
-                        return
-                    alloc_type = self._canonical_type(mir_hir_type(alloc))
-                    if (
-                        isinstance(alloc_type, HirFuncType)
-                        and alloc.callable_abi != "clean"
-                    ):
-                        val, _ = self._lower_expr_with_callable_abi_context(
-                            decl.initializer,
-                            expected_type=alloc_type,
-                            allow_clean_callable=False,
-                        )
-                    else:
-                        val, _ = self._lower_expr(decl.initializer)
-                    val = self._reject_clean_callable_to_legacy_slot_if_needed(
-                        alloc,
-                        val,
-                        decl.initializer,
-                        force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
-                    )
-                    target_initialized_flag = None
-                    if not decl.is_variant_union_initial_write:
-                        target_initialized_flag = (
-                            self._emit_registered_cleanup_before_store(decl.name)
-                        )
-                    self._sync_assignment_callable_storage_metadata(alloc, val)
-                    self._current_block.instructions.append(
-                        MirInstr(
-                            opcode=Opcode.STORE,
-                            lhs=MirOperand(kind="var", value=val),
-                            rhs=MirOperand(kind="var", value=alloc),
-                        )
-                    )
-                    self._mark_cleanup_owner_reinitialized(decl.name)
-                    self._store_class_cleanup_initialized_flag(
-                        target_initialized_flag, True
-                    )
-                    self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
+        if self._lower_var_redefinition(decl):
             return
 
         # Check if constructor call
@@ -276,6 +228,56 @@ class VariableLoweringMixin:
             self._register_owned_type_object_result(decl.name, decl_type)
             if struct_hint and not self._is_ref_like_type(decl_type):
                 self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
+
+    def _lower_var_redefinition(self, decl: HirVarDecl) -> bool:
+        """Lower an initialized variable redefinition and report whether it was handled."""
+
+        if not decl.is_redefinition:
+            return False
+        if not decl.initializer:
+            return True
+        alloc = self._var_map.get(decl.name)
+        if alloc is None:
+            target = decl.redefined_target
+            if isinstance(target, HirVarDecl) and target.is_global:
+                alloc = self._module_global_for_decl(target)
+        if alloc is None:
+            return True
+        if self._emit_class_assign_for_decl(decl, alloc):
+            self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
+            return True
+        alloc_type = self._canonical_type(mir_hir_type(alloc))
+        if isinstance(alloc_type, HirFuncType) and alloc.callable_abi != "clean":
+            val, _ = self._lower_expr_with_callable_abi_context(
+                decl.initializer,
+                expected_type=alloc_type,
+                allow_clean_callable=False,
+            )
+        else:
+            val, _ = self._lower_expr(decl.initializer)
+        val = self._reject_clean_callable_to_legacy_slot_if_needed(
+            alloc,
+            val,
+            decl.initializer,
+            force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
+        )
+        target_initialized_flag = None
+        if not decl.is_variant_union_initial_write:
+            target_initialized_flag = self._emit_registered_cleanup_before_store(
+                decl.name
+            )
+        self._sync_assignment_callable_storage_metadata(alloc, val)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=val),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
+        self._mark_cleanup_owner_reinitialized(decl.name)
+        self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
+        self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
+        return True
 
     def _callable_decl_has_later_legacy_redefinition(
         self,

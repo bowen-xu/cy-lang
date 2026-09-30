@@ -2981,6 +2981,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 主函数由 107 行降至 29 行，协作方法 72 行；目标模块/host stub BasedPyright、Ruff、compileall 通过，MIR EH `143 passed`，exception integration `282 passed / 35 subtests`，coding-standard strict `922 modules / 0 findings`。
 - 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-01 PRE-010 MIR variable redefinition closure
+
+- 将 `cyc/mir/variables.py::_lower_var_decl` 中 initialized redefinition 的目标解析、class assignment、callable ABI 判定、cleanup-before-store 和 metadata 同步抽为 `_lower_var_redefinition`；普通声明路径不再与重定义写回分支交错。
+- 保持 global redefinition、variant-union 初次写入、legacy callable slot、cleanup owner reinitialization、match narrowing invalidation 与 MIR STORE 顺序不变。
+- 目标模块 compileall、Ruff 通过；callable-storage ABI `202 passed / 3 subtests`，container integration `127 passed`，coding-standard strict `922 modules / 0 findings`。变量 fragment 的 BasedPyright 开放式 mixin 诊断与基线一致，未新增 suppression。
+- 其余 PRE-010/PRE-011、三大 composition-root 完整 session/collaborator owner 迁移和 PRE-013 全量门禁仍未完成。
+
 ### 2026-10-01 PRE-010 MIR projected callable metadata closure
 
 - 将 `cyc/mir/expression_projected_metadata.py::_apply_projected_callable_storage_metadata` 的混合职责拆为 ref/cref、list/dict/set、tuple 三个窄协作方法；facade 仅保留 canonical type、基础 callable ABI 写入和顺序编排。

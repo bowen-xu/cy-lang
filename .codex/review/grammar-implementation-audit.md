@@ -1702,6 +1702,11 @@ zero-cost EH、cleanup、nested try 和 callable context 边界保持不变，�
 `282 passed / 35 subtests`，未修改生成代码或 `lljit/`。zero-cost EH、cleanup、nested try 与 payload/callable 边界保持不变，其余
 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。
 
+2026-10-01 PRE-010 MIR variable redefinition closure：`variables.py` 将 initialized redefinition lowering 从普通声明总控中隔离，保持
+global/variant/callable cleanup、STORE 顺序和 match narrowing 行为；compileall/Ruff 通过，callable-storage ABI `202 passed / 3 subtests`、
+container integration `127 passed`，coding-standard strict `922/0`，fragment BasedPyright 诊断与基线一致，未修改生成代码或 `lljit/`。
+其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。
+
 2026-10-01 callable-storage prepare/verify payload typing batch：prepare-03/04 的 raw-check 字典和 violation 列表、verify-01/04/08 的
 iterator/payload/union extraction 局部类型已收窄；gate steps 为 `58 files / 0 errors / 5,042 warnings`，目标文件 Ruff/compileall 通过。
 该批次未触碰生成代码或 `lljit/`，也未改变 zero-cost EH、payload ownership、cleanup 或 native ABI 边界；verify 共享 collaborator 的动态
