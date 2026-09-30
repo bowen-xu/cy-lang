@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__ = ["LazyIteratorEffects"]
 
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
@@ -14,11 +15,49 @@ from typeflow.domain import (
 from typeflow.model import Expr
 
 
+class _LazyIteratorEffectsHost(Protocol):
+    """lazy iterator effect 应用所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+
+    def _apply_lazy_iterator_effect_batch(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_next_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _lazy_iterator_all_arg_group_batches(
+        self, *args: object, **kwargs: object
+    ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]: ...
+
+    def _lazy_iterator_effect_after_pending_groups(
+        self, effect: LazyIteratorEffect
+    ) -> LazyIteratorEffect: ...
+
+    def _lazy_iterator_current_arg_groups(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[tuple[AbstractValue, ...], ...]: ...
+
+    def _lazy_iterator_current_arg_group_batch(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[tuple[AbstractValue, ...], ...]: ...
+
+    def _lazy_iterator_remaining_arg_group_batches(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]: ...
+
+
 class LazyIteratorEffects:
     """应用 lazy iterator pending/current/remaining group effects。"""
 
     def _apply_lazy_iterator_next_effect(
-        self,
+        self: _LazyIteratorEffectsHost,
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
@@ -135,7 +174,7 @@ class LazyIteratorEffects:
         return branch if branch.reachable else env
 
     def _lazy_iterator_effect_after_pending_groups(
-        self, effect: LazyIteratorEffect
+        self: _LazyIteratorEffectsHost, effect: LazyIteratorEffect
     ) -> LazyIteratorEffect:
         if not effect.pending_arg_groups:
             return effect
@@ -147,18 +186,18 @@ class LazyIteratorEffects:
         )
 
     def _lazy_iterator_current_arg_groups(
-        self, effect: LazyIteratorEffect
+        self: _LazyIteratorEffectsHost, effect: LazyIteratorEffect
     ) -> tuple[tuple[AbstractValue, ...], ...]:
         return effect.arg_groups
 
     def _lazy_iterator_current_arg_group_batch(
-        self,
+        self: _LazyIteratorEffectsHost,
         effect: LazyIteratorEffect,
     ) -> tuple[tuple[AbstractValue, ...], ...]:
         return effect.arg_group_batches[0] if effect.arg_group_batches else ()
 
     def _lazy_iterator_remaining_arg_group_batches(
-        self,
+        self: _LazyIteratorEffectsHost,
         effect: LazyIteratorEffect,
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
         if effect.arg_group_batches:
@@ -168,7 +207,7 @@ class LazyIteratorEffects:
         return ()
 
     def _apply_lazy_iterator_remaining_success_effects(
-        self,
+        self: _LazyIteratorEffectsHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,
@@ -208,7 +247,7 @@ class LazyIteratorEffects:
         return branch
 
     def _apply_lazy_iterator_current_success_effects(
-        self,
+        self: _LazyIteratorEffectsHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,
@@ -249,7 +288,7 @@ class LazyIteratorEffects:
         return branch
 
     def _apply_lazy_iterator_after_first_stop_effects(
-        self,
+        self: _LazyIteratorEffectsHost,
         iterator_expr: Expr,
         iterator: AbstractValue,
         env: TypeEnv,

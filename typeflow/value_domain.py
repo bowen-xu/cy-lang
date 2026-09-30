@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typeflow.abstract_value import AbstractValue
+    from typeflow.model import Expr
 
 __all__: list[str] = [
     "DELETED_CONST",
@@ -33,11 +38,11 @@ class LazyIteratorEffect:
 
     kind: str
     callback: object
-    args: tuple[object, ...] = ()
-    arg_exprs: tuple[object, ...] = ()
-    arg_groups: tuple[tuple[object, ...], ...] = ()
-    arg_group_batches: tuple[tuple[tuple[object, ...], ...], ...] = ()
-    pending_arg_groups: tuple[tuple[object, ...], ...] = ()
-    stop_arg_groups: tuple[tuple[object, ...], ...] = ()
-    source_values: tuple[object, ...] = ()
-    source_exprs: tuple[object, ...] = ()
+    args: tuple[AbstractValue, ...] = ()
+    arg_exprs: tuple[Expr, ...] = ()
+    arg_groups: tuple[tuple[AbstractValue, ...], ...] = ()
+    arg_group_batches: tuple[tuple[tuple[AbstractValue, ...], ...], ...] = ()
+    pending_arg_groups: tuple[tuple[AbstractValue, ...], ...] = ()
+    stop_arg_groups: tuple[tuple[AbstractValue, ...], ...] = ()
+    source_values: tuple[AbstractValue, ...] = ()
+    source_exprs: tuple[Expr, ...] = ()
