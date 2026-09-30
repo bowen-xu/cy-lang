@@ -248,6 +248,24 @@ class ExpressionHelperHost:
         value_ref_inner_callable_abi: str | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None: ...
+    def _apply_projected_ref_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        metadata: CallableStorageMetadata,
+    ) -> None: ...
+    def _apply_projected_collection_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        metadata: CallableStorageMetadata,
+    ) -> None: ...
+    def _apply_projected_tuple_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        metadata: CallableStorageMetadata,
+    ) -> None: ...
     def _apply_projected_callable_storage_metadata(
         self,
         target: MirVar,

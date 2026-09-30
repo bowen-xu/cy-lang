@@ -1531,3 +1531,9 @@ callable-storage verify 的共享 codegen/MIR state `reportAny`，全仓静态�
 verify-01/04/08 的 iterator/payload/union extraction 记录集合收窄局部类型，保持 probe 顺序、cleanup payload、所有权和 ABI 判定不变。
 gate steps BasedPyright 从 `5,086` 降至 `5,042` warnings，仍为 0 errors；目标文件 Ruff/compileall 通过。剩余主要是 verify 阶段共享
 codegen/MIR collaborator 的 `reportAny`，composition-root 完整迁移和 PRE-013 仍未完成。
+
+2026-10-01 PRE-010 MIR projected callable metadata closure：将 `expression_projected_metadata.py` 的 projected callable metadata
+应用逻辑拆为 ref/cref、list/dict/set、tuple 三个窄协作方法，facade 仅保留基础 ABI 写入与顺序编排；metadata 优先级、ref-inner/
+tuple-inner 字段、set/list 特殊处理、payload ownership 和 MIR ABI 行为保持不变。目标模块/host stub BasedPyright、Ruff、compileall
+通过；callable-storage ABI `202 passed / 3 subtests`，MIR EH `143 passed`。其余 PRE-010、composition-root session/collaborator 与
+PRE-013 全量门禁仍未完成。
