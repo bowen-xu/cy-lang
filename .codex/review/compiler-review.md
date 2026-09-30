@@ -850,6 +850,12 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 slice values host contract：`typeflow/engine_slice_values.py` 改用显式宿主协作协议，覆盖
+sequence protocol effects、slice result/access、static list/tuple prefix facts 与 ref/contained-object metadata；
+保持切片边界、容器 ownership、StopIteration 与 summary cleanup 语义。目标 BasedPyright `0 errors / 50 warnings`、
+Ruff/compileall、TypeFlow `2129 passed / 383 subtests` 通过；全目录 TypeFlow 静态快照为 `844 errors / 8977 warnings`。
+adapter、tools 其余静态债务、composition-root、长函数与全量 ABI/LLJIT/native 回归仍待处理。
+
 2026-09-30 完成 PRE-002 sequence assignment host contract：`typeflow/engine_sequence_assignment.py` 改用显式宿主
 协作协议，覆盖 sequence `__setitem__`/`__getitem__` dispatch、prepared method summary、mapped lvalue target 与
 ref return 写回；保持 lvalue ownership、静态 container facts、StopIteration 与 cleanup 语义。目标 BasedPyright
