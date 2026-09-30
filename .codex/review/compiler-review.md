@@ -850,6 +850,13 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 iterator/unpack host contract：iterator cursor/StopIteration、star/kwstar unpack、静态
+tuple/list/dict entries、lvalue 写回与 lazy iterator effects 模块改用显式宿主协作协议，并收紧 current-module、
+storage type 与 keyword unpack 返回类型边界；保持 iterator ownership、参数展开、cleanup 与异常语义。目标
+BasedPyright `0 errors / 57 warnings`、Ruff/compileall、完整 TypeFlow `2129 passed / 383 subtests` 通过；TypeFlow
+全目录静态快照降至 `1408 errors / 9663 warnings`。adapter、tools 其余静态债务、composition-root、长函数和
+PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 class patterns host contract：tuple/class pattern、typeof equality/identity、field/index/deref
 refinement 与 type-object target narrowing 模块改用显式宿主协作协议；保持模式匹配、环境分支收窄、静态 index
 facts 与 ref/lvalue ownership 语义。目标 BasedPyright `0 errors / 56 warnings`、Ruff/compileall、完整 TypeFlow

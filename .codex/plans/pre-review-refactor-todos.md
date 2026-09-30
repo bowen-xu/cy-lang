@@ -1931,6 +1931,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 iterator/unpack host contract
+
+- 为 `typeflow/engine_iterator_and_unpack.py` 建立显式宿主协作协议，覆盖 iterator cursor/StopIteration、star/kwstar
+  unpack、静态 tuple/list/dict entries、lvalue 写回与 lazy iterator effects；同时收紧 current-module、storage type
+  与 keyword unpack 返回类型边界，不改变 iterator ownership、参数展开、cleanup 或异常语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 57 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照降至 `1408 errors / 9663 warnings`。
+- adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native 门禁
+  仍未完成。
+
 ### 2026-09-30 PRE-002 lvalue cleanup host contract
 
 - 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、
