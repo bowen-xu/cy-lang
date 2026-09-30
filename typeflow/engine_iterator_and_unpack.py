@@ -4,7 +4,9 @@ from __future__ import annotations
 
 __all__ = ["IteratorAndUnpack"]
 
+from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
@@ -41,11 +43,69 @@ from typeflow.types import (
 )
 
 
+class _IteratorAndUnpackHost(Protocol):
+    """iterator cursor 与 star/kwstar 展开所需的最小宿主协作契约。"""
+
+    current_module: str | None = None
+    max_variant_members: int
+    max_static_iter_entries: int
+    _substitute_annotation: Callable[..., str | None]
+    _resolve_annotation: Callable[..., str | None]
+    _infer_lvalue_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv, str | None, object]]
+    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _dynamic_tuple_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_tuple_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_entries_within_limit: Callable[..., bool]
+    _tuple_runtime_const: Callable[..., object]
+    _static_list_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _normalize_builtin_call_expr_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
+    infer_expr: Callable[..., AbstractValue]
+    _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _values_local_ref_targets: Callable[..., frozenset[str]]
+    _values_contained_object_ids: Callable[..., frozenset[str]]
+    _static_iter_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _replace_iter_prefix_value: Callable[..., AbstractValue]
+    _static_iter_len_value: Callable[..., int | None]
+    _assign_field_value: Callable[..., TypeEnv]
+    _assign_ref_value: Callable[..., TypeEnv]
+    _assign_index_value: Callable[..., TypeEnv]
+    _normalize_builtin_call_kwargs: Callable[..., list[AbstractValue] | None]
+    _expand_kwstar_arg: Callable[..., tuple[tuple[str, AbstractValue], ...]]
+    _dict_literal_from_values: Callable[..., AbstractValue]
+
+    _function_param_expected_annotation: Callable[..., str | None]
+    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
+    _expand_star_arg: Callable[..., list[AbstractValue]]
+    _declared_star_arg_tuple_members: Callable[..., tuple[TypeKey, ...] | None]
+    _static_star_arg_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _advance_static_next_iterator: Callable[..., TypeEnv]
+    _exhaust_static_iterator_expr: Callable[..., TypeEnv]
+    _is_saved_iterator_value: Callable[..., bool]
+    _advance_static_iterator_expr_by_one: Callable[..., TypeEnv]
+    _can_rewrite_static_iterator_cursor: Callable[..., bool]
+    _assign_static_iterator_expr: Callable[..., TypeEnv]
+    _can_assign_static_iterator_expr: Callable[..., bool]
+    _next_call_is_definitely_exhausted: Callable[..., bool]
+    _advance_lazy_iterator_effects: Callable[..., TypeEnv]
+    _infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]]
+    _kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]]
+    _infer_kwarg_unpack_for_statement: Callable[
+        ...,
+        tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv],
+    ]
+    _infer_static_kwarg_unpack_literal_for_statement: Callable[
+        ...,
+        tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv],
+    ]
+    _kwstar_literal_value_exprs: Callable[..., dict[str, Expr]]
+
+
 class IteratorAndUnpack:
     """处理静态 iterator cursor、star/kwstar 展开和 lazy effects。"""
 
     def _function_param_expected_annotation(
-        self,
+        self: _IteratorAndUnpackHost,
         function: FunctionDef,
         param: FunctionParam,
         generic_bindings: dict[str, TypeSet] | None = None,
@@ -54,7 +114,7 @@ class IteratorAndUnpack:
             return None
         previous_module = self.current_module
         if function.module is not None:
-            self.current_module = function.module
+            object.__setattr__(self, "current_module", function.module)
         try:
             annotation = param.annotation
             if generic_bindings:
@@ -64,10 +124,10 @@ class IteratorAndUnpack:
                 annotation = self._substitute_annotation(annotation, storage_bindings) or annotation
             return self._resolve_annotation(annotation)
         finally:
-            self.current_module = previous_module
+            object.__setattr__(self, "current_module", previous_module)
 
     def _infer_call_kwarg_for_statement(
-        self,
+        self: _IteratorAndUnpackHost,
         name: str,
         value_expr: Expr,
         env: TypeEnv,
@@ -84,7 +144,9 @@ class IteratorAndUnpack:
         )
         return name, value, value_expr, env
 
-    def _expand_star_arg(self, value: AbstractValue) -> list[AbstractValue]:
+    def _expand_star_arg(
+        self: _IteratorAndUnpackHost, value: AbstractValue
+    ) -> list[AbstractValue]:
         if value.type_set.is_top:
             raise TypeFlowError("dynamic *args requires a statically known tuple/list value")
         static_entries = self._static_star_arg_entries(value)
@@ -125,21 +187,27 @@ class IteratorAndUnpack:
             for arg_set in args
         ]
 
-    def _declared_star_arg_tuple_members(self, value: AbstractValue) -> tuple[TypeKey, ...] | None:
+    def _declared_star_arg_tuple_members(
+        self: _IteratorAndUnpackHost, value: AbstractValue
+    ) -> tuple[TypeKey, ...] | None:
         current_storage = (
             value.type_set.to_storage_type()
             if not value.type_set.is_top and not value.type_set.is_bottom
             else None
         )
-        if value.storage_type in {None, "unknown"} or value.storage_type == current_storage:
+        storage_type = value.storage_type
+        if storage_type in {None, "unknown"} or storage_type == current_storage:
             return None
-        members = type_members_from_storage_type(value.storage_type)
+        assert storage_type is not None
+        members = type_members_from_storage_type(storage_type)
         tuple_members = tuple(member for member in members if member.kind == TypeKind.TUPLE)
         if len(tuple_members) != len(members):
             raise TypeFlowError(f"*args expects tuple value, got {value.storage_type}")
         return tuple_members
 
-    def _static_star_arg_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+    def _static_star_arg_entries(
+        self: _IteratorAndUnpackHost, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None:
         if value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
@@ -163,7 +231,7 @@ class IteratorAndUnpack:
         return None
 
     def _advance_static_next_iterator(
-        self,
+        self: _IteratorAndUnpackHost,
         expr: Call,
         env: TypeEnv,
         positional_exprs: tuple[Expr, ...],
@@ -189,7 +257,7 @@ class IteratorAndUnpack:
         return self._advance_static_iterator_expr_by_one(iterator_expr, iterator_value, env)
 
     def _exhaust_static_iterator_expr(
-        self,
+        self: _IteratorAndUnpackHost,
         iterator_expr: Expr,
         iterator_value: AbstractValue,
         env: TypeEnv,
@@ -205,13 +273,15 @@ class IteratorAndUnpack:
         )
         return self._assign_static_iterator_expr(iterator_expr, exhausted, env)
 
-    def _is_saved_iterator_value(self, iterator_value: AbstractValue) -> bool:
+    def _is_saved_iterator_value(
+        self: _IteratorAndUnpackHost, iterator_value: AbstractValue
+    ) -> bool:
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
             return False
         return all(member.kind == TypeKind.ITER for member in iterator_value.type_set.members)
 
     def _advance_static_iterator_expr_by_one(
-        self,
+        self: _IteratorAndUnpackHost,
         iterator_expr: Expr,
         iterator_value: AbstractValue,
         env: TypeEnv,
@@ -261,7 +331,9 @@ class IteratorAndUnpack:
         )
         return self._assign_static_iterator_expr(iterator_expr, advanced, env)
 
-    def _can_rewrite_static_iterator_cursor(self, iterator_value: AbstractValue) -> bool:
+    def _can_rewrite_static_iterator_cursor(
+        self: _IteratorAndUnpackHost, iterator_value: AbstractValue
+    ) -> bool:
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
             return False
         if any(member.kind != TypeKind.ITER for member in iterator_value.type_set.members):
@@ -274,7 +346,7 @@ class IteratorAndUnpack:
         )
 
     def _assign_static_iterator_expr(
-        self,
+        self: _IteratorAndUnpackHost,
         iterator_expr: Expr,
         value: AbstractValue,
         env: TypeEnv,
@@ -300,11 +372,13 @@ class IteratorAndUnpack:
             return self._assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
         return env
 
-    def _can_assign_static_iterator_expr(self, iterator_expr: Expr) -> bool:
+    def _can_assign_static_iterator_expr(
+        self: _IteratorAndUnpackHost, iterator_expr: Expr
+    ) -> bool:
         return isinstance(iterator_expr, (Name, FieldAccess, IndexAccess, Deref))
 
     def _next_call_is_definitely_exhausted(
-        self,
+        self: _IteratorAndUnpackHost,
         expr: Call,
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
@@ -320,7 +394,7 @@ class IteratorAndUnpack:
         )
 
     def _advance_lazy_iterator_effects(
-        self,
+        self: _IteratorAndUnpackHost,
         effects: tuple[LazyIteratorEffect, ...],
     ) -> tuple[LazyIteratorEffect, ...]:
         advanced: list[LazyIteratorEffect] = []
@@ -339,7 +413,9 @@ class IteratorAndUnpack:
         return tuple(advanced)
 
     def _infer_kwarg_unpacks(
-        self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv
+        self: _IteratorAndUnpackHost,
+        kwarg_unpacks: tuple[Expr, ...],
+        env: TypeEnv,
     ) -> tuple[tuple[str, AbstractValue], ...]:
         kwargs: list[tuple[str, AbstractValue]] = []
         for kwarg_unpack in kwarg_unpacks:
@@ -347,7 +423,9 @@ class IteratorAndUnpack:
         return tuple(kwargs)
 
     def _kwarg_unpack_exprs(
-        self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv
+        self: _IteratorAndUnpackHost,
+        kwarg_unpacks: tuple[Expr, ...],
+        env: TypeEnv,
     ) -> tuple[tuple[str, Expr], ...]:
         exprs: list[tuple[str, Expr]] = []
         for kwarg_unpack in kwarg_unpacks:
@@ -359,7 +437,7 @@ class IteratorAndUnpack:
         return tuple(exprs)
 
     def _infer_kwarg_unpack_for_statement(
-        self,
+        self: _IteratorAndUnpackHost,
         kwarg_unpack: Expr,
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
@@ -373,13 +451,13 @@ class IteratorAndUnpack:
         expanded = self._expand_kwstar_arg(value)
         literal_exprs = self._kwstar_literal_value_exprs(source_expr)
         return (
-            expanded,
+            list(expanded),
             [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded],
             env,
         )
 
     def _infer_static_kwarg_unpack_literal_for_statement(
-        self,
+        self: _IteratorAndUnpackHost,
         source_expr: DictLiteral,
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
@@ -412,12 +490,14 @@ class IteratorAndUnpack:
         value = self._dict_literal_from_values(source_expr, entries, env=current)
         expanded = self._expand_kwstar_arg(value)
         return (
-            expanded,
+            list(expanded),
             [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded],
             current,
         )
 
-    def _kwstar_literal_value_exprs(self, source_expr: Expr) -> dict[str, Expr]:
+    def _kwstar_literal_value_exprs(
+        self: _IteratorAndUnpackHost, source_expr: Expr
+    ) -> dict[str, Expr]:
         if not isinstance(source_expr, DictLiteral):
             return {}
         result: dict[str, Expr] = {}
