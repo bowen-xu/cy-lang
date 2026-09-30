@@ -869,6 +869,12 @@ BasedPyright `0 errors / 57 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 全目录静态快照降至 `1408 errors / 9663 warnings`。adapter、tools 其余静态债务、composition-root、长函数和
 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 static operators constant contract：`engine_static_operators.py` 建立显式宿主协作协议，并
+将跨类型静态比较收窄到明确的 numeric/string 常量分支；保持 unary/binary overload、tuple ordering、equality 和
+division/error 语义。目标 BasedPyright `0 errors / 42 warnings`、compileall/Ruff 通过，完整 TypeFlow `2129 passed /
+383 subtests`；全目录静态快照降至 `962 errors / 9131 warnings`。adapter/tools 其余库存、composition-root、长函数
+和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 expression/predicate/invoke host contracts：`engine_expression_dispatch.py`、
 `engine_expected_predicates.py` 与 `engine_invoke.py` 改用显式宿主协作协议，覆盖表达式分派、谓词期望推导、
 callable/type-object invoke、参数展开与 callable storage fallback；TypeLiteral 未解析注解改为明确 TypeFlowError。

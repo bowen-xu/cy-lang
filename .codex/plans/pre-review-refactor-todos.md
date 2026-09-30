@@ -2003,6 +2003,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   TypeFlow `2129 passed / 383 subtests`；全目录静态快照降至 `1008 errors / 9193 warnings`。
 - static operators 数值常量契约、adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终门禁仍未完成。
 
+### 2026-09-30 PRE-002 static operators constant contract
+
+- 为 `typeflow/engine_static_operators.py` 建立显式宿主协作协议，并将跨类型静态比较收窄到明确的 numeric/string
+  常量分支；保持 unary/binary overload、tuple ordering、equality 和 division/error 语义。
+- 验证：目标 compileall、Ruff、BasedPyright `0 errors / 42 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
+  全目录 TypeFlow 静态快照降至 `962 errors / 9131 warnings`。
+- adapter/tools 其余库存、composition-root、长函数拆分及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 ### 2026-09-30 PRE-002 lvalue cleanup host contract
 
 - 为 `typeflow/engine_lvalue_cleanup.py` 建立显式宿主协作契约，覆盖 field/index lvalue 写回、delete/escape、

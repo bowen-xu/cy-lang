@@ -1180,6 +1180,12 @@ unresolved 分支，保持泛型绑定、容器/ref ownership 与调用布局。
 `1008 errors / 9193 warnings`。static operators 数值常量契约、adapter/tools 其余库存、composition-root、长函数和
 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 static operators constant contract：`engine_static_operators.py` 建立显式宿主协作协议，并
+将跨类型静态比较收窄到明确的 numeric/string 常量分支；保持 unary/binary overload、tuple ordering、equality 和
+division/error 语义。目标 BasedPyright `0 errors / 42 warnings`、compileall/Ruff 通过，完整 TypeFlow `2129 passed /
+383 subtests`；全目录静态快照降至 `962 errors / 9131 warnings`。adapter/tools 其余库存、composition-root、长函数
+和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 declared-effects host contract：`engine_declared_effects.py` 改用显式宿主协作协议，覆盖
 声明式 return/field/index/global effect metadata 解析、字段路径识别与参数索引映射；补齐 Return 无值分支，保持
 effect ownership、字段路径和外部 summary 语义。目标 BasedPyright `0 errors / 50 warnings`、compileall/Ruff 通过，
