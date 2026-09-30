@@ -850,6 +850,12 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-013 hand-written Ruff closure：修复 `cyc/_main_dependencies.py` 与
+`typeflow/engine_reference_values.py` 的导入排序；生成的 `cyc/grounding/primitive_types.py` 按约束未直接修改。
+compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；coding-standard strict `876 modules / 0 findings`、
+feature ownership audit `0 findings` 与 ownership 单测 `2 passed`。tools 编号分片/类型库存、adapter 动态边界、
+composition-root、长函数及全量 ABI/LLJIT/native 回归仍待完成。
+
 2026-09-30 完成 PRE-002 tools compiler-gate CLI payload contract：为 gate summary payload 增加显式映射收窄，
 消除动态 `object` 访问和静态循环导入告警；保持 CLI 参数、summary 输出、失败回传与 gate 执行顺序不变。目标
 BasedPyright `0 errors / 44 warnings`、compileall、Ruff 与全仓 coding-standard strict `876 modules / 0 findings`

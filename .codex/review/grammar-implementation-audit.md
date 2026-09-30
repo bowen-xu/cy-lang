@@ -1151,3 +1151,9 @@ storage type 与 keyword unpack 返回类型边界；保持 iterator ownership�
 BasedPyright `0 errors / 57 warnings`、Ruff/compileall、coding-standard strict `876 modules / 0 findings` 与
 TypeFlow `2129 passed / 383 subtests` 通过；全目录静态快照降至 `1408 errors / 9663 warnings`。adapter、tools
 其余静态债务、composition-root、长函数和 PRE-013 最终 ABI/LLJIT/native 门禁仍待处理。
+
+2026-09-30 完成 PRE-013 hand-written Ruff closure：修复 `cyc/_main_dependencies.py` 与
+`typeflow/engine_reference_values.py` 的导入排序；生成的 `cyc/grounding/primitive_types.py` 按约束未直接修改。
+compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；coding-standard strict `876 modules / 0 findings`、
+feature ownership audit `0 findings` 与 ownership 单测 `2 passed`。tools 编号分片/类型库存、adapter 动态边界、
+composition-root、长函数及全量 ABI/LLJIT/native 回归仍待处理。

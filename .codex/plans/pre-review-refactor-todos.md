@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-013 hand-written Ruff closure
+
+- 修复 `cyc/_main_dependencies.py` 与 `typeflow/engine_reference_values.py` 的导入排序；生成的
+  `cyc/grounding/primitive_types.py` 只记录为生成源，不直接修改。
+- 最终快速门禁：compileall 通过；排除 ANTLR 与生成 primitive registry 后 Ruff 通过；coding-standard strict
+  `876 modules / 0 findings`；feature ownership audit `0 findings`；ownership 单测 `2 passed`。
+- 仍保留：tools 编号分片与大批 BasedPyright 类型债务、adapter 动态边界、composition-root 完整迁移、长函数
+  拆分，以及 PRE-013 全量 BasedPyright / ABI / LLJIT/native 回归。
+
 ### 2026-09-30 PRE-002 tools compiler-gate CLI payload contract
 
 - 为 `tools/compiler_gate_cli.py` 增加显式 gate payload 映射收窄，消除动态 `object` 访问和静态循环导入告警；保持
