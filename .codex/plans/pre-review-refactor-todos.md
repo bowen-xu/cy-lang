@@ -1949,6 +1949,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tools/` 与其编号分片、reader/prepare/verify 长职责继续保留独立待办；生成代码、ANTLR、primitive registry、
   Unicode 数据和 `lljit/` 子模块不计入本轮人工改造范围。
 
+### 2026-09-30 PRE-002 engine API/reporting contract
+
+- 新增 `typeflow/engine_api.py`，以 `TypeFlowEngineAPI`/`TypeFlowEngineFactory` 隔离公开分析入口；fixture、
+  incremental session 和 HIR reporting 不再把具体 `TypeFlowEngine` mixin MRO 当作调用方类型。
+- 将 reporting 结果模型提取到 `reporting_models.py`，并建立独立 `reporting_type_relation.py` 关系实现，减少
+  facade 与职责分片的循环导入；保持报告对象、函数模块身份和 TypeFlow 行为兼容。
+- 验证：Ruff、compileall、TypeFlow 相关测试 `2163 passed / 587 subtests`；全量 TypeFlow BasedPyright 快照
+  降至 `2 errors / 7951 warnings`。剩余 2 条为 `abstract_value` 与 value-domain/operations 的真实导入环，
+  未用 suppression 掩盖，继续作为独立结构债务处理。
+
 ### 2026-09-30 PRE-002 statement transfer host contract
 
 - 为 `typeflow/engine_statement_transfer.py` 建立显式宿主协作契约，覆盖 exception edge/payload/handler refinement、

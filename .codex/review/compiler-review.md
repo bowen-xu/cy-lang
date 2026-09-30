@@ -856,6 +856,13 @@ adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最
 TypeFlow `2129 passed / 383 subtests`；提交 `b25da5d0`。全目录 TypeFlow 静态快照为 `21 errors / 8004 warnings`，
 剩余为 composition-root 协议 self 绑定、reporting 导入环与少量 object 边界，记录为后续结构债务。
 
+2026-09-30 完成 PRE-002 engine API/reporting contract：新增 `typeflow/engine_api.py` 的
+`TypeFlowEngineAPI`/`TypeFlowEngineFactory`，将 fixture、incremental session 和 HIR reporting 与具体
+TypeFlow mixin MRO 解耦；reporting 结果模型迁入 `reporting_models.py`，类型关系实现迁入
+`reporting_type_relation.py`，收窄 facade 与职责分片的导入边界。Ruff、compileall 与相关 TypeFlow 测试
+`2163 passed / 587 subtests` 通过；全目录 BasedPyright 降至 `2 errors / 7951 warnings`，仅剩
+`abstract_value`/value-domain/operations 导入环，未以 suppression 掩盖。
+
 2026-09-30 完成 PRE-002 statement transfer host contract：`typeflow/engine_statement_transfer.py` 改用显式宿主协作
 协议，覆盖 exception edge/payload/handler refinement、module/global declaration、invoke/return transfer 与 expected
 annotation；保持 zero-cost EH handler 顺序、payload ownership、声明 storage 与 cleanup 语义。目标 BasedPyright

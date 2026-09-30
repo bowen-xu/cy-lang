@@ -1254,6 +1254,12 @@ tools 其余库存、composition-root、长函数和最终 ABI/LLJIT/native 门�
 TypeFlow `2129 passed / 383 subtests` 通过，提交 `b25da5d0`。全目录 TypeFlow 静态快照为 `21 errors / 8004 warnings`；
 composition-root 协议 self 绑定、reporting 导入环、tools/长函数和最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-09-30 完成 PRE-002 engine API/reporting contract：新增 `typeflow/engine_api.py` 窄入口契约，fixture、
+incremental session 和 HIR reporting 改为消费公开分析 API；reporting 结果模型与类型关系实现分别拆到
+`reporting_models.py`、`reporting_type_relation.py`，不改变语义 HIR 报告或 TypeFlow 行为。相关测试
+`2163 passed / 587 subtests`、Ruff、compileall 通过；全目录 BasedPyright 当前 `2 errors / 7951 warnings`，
+剩余仅为 `abstract_value` 与 value-domain/operations 的导入环，仍记录为未完成结构债务。
+
 2026-09-30 完成 PRE-002 static membership host contract：`typeflow/engine_static_membership.py` 建立显式宿主协作协议，
 明确 tuple/list/set/dict/iterator 静态 membership、动态 key marker、类型重叠与常量结果边界；保持未知值三态结果、
 容器事实与 key/value ownership。目标 BasedPyright `0 errors / 60 warnings`、compileall/Ruff、TypeFlow
