@@ -2641,3 +2641,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `906 modules / 0 findings`；feature ownership audit passed；MIR EH + exception integration `425 passed / 35 subtests`。
 - 原 shape facade 由 363 行降至 161 行；其余 payload alias/container flow、EH 大模块、PRE-010 长函数、三大
   composition-root 完整 session/collaborator 解耦和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 MIR payload-borrow alias-flow closure
+
+- 将 `cyc/mir/exception_payload_borrow_solver.py` 的局部 payload ref/container alias 传播迁入
+  `cyc/mir/exception_payload_borrow_aliases.py`；solver 仅保留 escape/store/call/mutation 与递归只读判断，返回
+  分析继续由 `exception_payload_borrow_returns.py` 拥有。保持 alias rebinding、container mutation、recursive visiting
+  guard、payload ownership 和 zero-cost EH fail-closed 语义不变。
+- 验证：三个 payload 模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `907 modules / 0 findings`；feature ownership audit passed；payload integration `6 passed / 13 subtests`、codegen EH
+  `23 passed / 38 subtests`、MIR EH + exception integration `425 passed / 35 subtests`。
+- 原 solver 由 543 行降至 428 行；剩余其他 EH 大模块、PRE-010 长函数、三大 composition-root 完整
+  session/collaborator 解耦和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。

@@ -1293,3 +1293,10 @@ context orchestration。zero-cost EH handler matching、payload narrowing、call
 行为保持不变。新模块与 facade BasedPyright `0/0`、Ruff/compileall，coding-standard strict `906/0`，feature ownership
 passed；MIR EH + exception integration `425 passed / 35 subtests`。剩余 payload alias/container flow、EH 大模块、
 composition-root 完整解耦与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+2026-10-01 PRE-009 MIR payload-borrow alias-flow closure：局部 payload ref/container alias 传播已拆至
+`cyc/mir/exception_payload_borrow_aliases.py`；solver 保留 escape/store/call/mutation 与递归只读判断，返回闭包继续
+由 `exception_payload_borrow_returns.py` 拥有。alias rebinding、container mutation、recursive guard、payload ownership
+和 zero-cost EH fail-closed 语义保持不变。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict
+`907/0`，feature ownership passed；payload integration `6 passed / 13 subtests`、codegen EH `23 passed / 38 subtests`、
+MIR EH + exception integration `425 passed / 35 subtests`。其他 EH 大模块、composition-root 完整解耦与最终门禁仍待处理。

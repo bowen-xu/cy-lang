@@ -1512,3 +1512,10 @@ codegen EH `23 passed / 38 subtests`、MIR EH + exception integration `425 passe
 生成物、HIR grammar、MIR/LLVM ABI、payload ownership 或 cleanup/unwind 边界。两个模块 BasedPyright `0/0`、Ruff/compileall，
 coding-standard strict `906/0`，feature ownership passed，MIR EH + exception integration `425 passed / 35 subtests`。
 剩余 payload alias/container flow、其他异常语法单元、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 MIR payload-borrow alias-flow closure：payload ref/container alias rebinding、mutation 与 borrowed-container
+传播已独立到 `exception_payload_borrow_aliases.py`；主 solver 继续负责 escape/store/call/mutation，返回判定由
+`exception_payload_borrow_returns.py` 负责。未修改 ANTLR 生成物、HIR grammar、MIR/LLVM ABI、payload ownership 或
+zero-cost EH cleanup 边界。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `907/0`，feature
+ownership passed；payload integration `6 passed / 13 subtests`、codegen EH `23 passed / 38 subtests`、MIR EH + exception
+integration `425 passed / 35 subtests`。其他异常语法单元、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
