@@ -2967,6 +2967,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 BasedPyright 从 40 条告警降至 `0 errors / 0 warnings`；Ruff、compileall、全仓 coding-standard strict `922 modules / 0 findings` 通过。未改变 gate fixture、zero-cost EH IR 检查或 ABI 探针语义。
 - 其余 workspace/verify state contract、composition-root 和 PRE-013 长门禁仍未完成。
 
+### 2026-10-01 PRE-002 callable-storage prepare/verify payload typing batch
+
+- 在 `callable_storage_prepare_03.py`、`callable_storage_prepare_04.py` 中为 gate 内部 raw-check 字典和 violation 列表增加局部精确类型，避免动态 `SimpleNamespace` 属性把集合元素扩散为 `Unknown`。
+- 在 `callable_storage_verify_01.py`、`callable_storage_verify_04.py`、`callable_storage_verify_08.py` 中收窄 iterator/payload/union extraction 的 `dict`、ABI 描述和记录列表边界；不改变 probe 顺序、cleanup payload、所有权或 ABI 判定。
+- `tools/compiler_gate_steps` BasedPyright 快照由 `58 files / 0 errors / 5,086 warnings` 降至 `58 files / 0 errors / 5,042 warnings`；本批目标文件 Ruff、compileall 通过。剩余主要为 verify 阶段共享 codegen/MIR 动态 collaborator 的 `reportAny`，不等同于全仓完成。
+
 ### 2026-10-01 tools gate static snapshot after state-contract batches
 
 - `tools/compiler_gate_steps/` 当前 BasedPyright：`58 files / 0 errors / 5,086 warnings`；Ruff、compileall、coding-standard strict

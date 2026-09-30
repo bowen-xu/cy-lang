@@ -1526,3 +1526,8 @@ Ruff/compileall 与 coding-standard strict `922/0` 通过。
 2026-10-01 tools gate static snapshot：state-contract、fixture normalization 和 finish-result 批次后，`tools/compiler_gate_steps/`
 BasedPyright 为 `58 files / 0 errors / 5,086 warnings`；Ruff/compileall 与 coding-standard strict `922/0` 通过。剩余主要是
 callable-storage verify 的共享 codegen/MIR state `reportAny`，全仓静态类型、composition-root 完整迁移和 PRE-013 仍未完成。
+
+2026-10-01 PRE-002 callable-storage prepare/verify payload typing batch：为 prepare-03/04 的 raw-check 字典、violation 列表及
+verify-01/04/08 的 iterator/payload/union extraction 记录集合收窄局部类型，保持 probe 顺序、cleanup payload、所有权和 ABI 判定不变。
+gate steps BasedPyright 从 `5,086` 降至 `5,042` warnings，仍为 0 errors；目标文件 Ruff/compileall 通过。剩余主要是 verify 阶段共享
+codegen/MIR collaborator 的 `reportAny`，composition-root 完整迁移和 PRE-013 仍未完成。

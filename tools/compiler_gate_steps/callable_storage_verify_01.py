@@ -37,7 +37,8 @@ def _describe_storage_abi(value: object) -> str | None:
 
 def run(state: CompilerGateState) -> object:
     """运行 callable storage ABI 组合探针并将证据写回 gate state。"""
-    state.representative_shapes = {}
+    representative_shapes: dict[str, str] = {}
+    state.representative_shapes = representative_shapes
     state.abis = {
         "deep": state.clean_callable_storage_abi_for_type(state.deep_type),
         "array_callable": state.clean_callable_storage_abi_for_type(
@@ -93,7 +94,7 @@ def run(state: CompilerGateState) -> object:
         if abi is None:
             state.errors.append(f"{abi_name} callable storage ABI was not inferred")
         else:
-            state.representative_shapes[abi_name] = abi.describe()
+            representative_shapes[abi_name] = abi.describe()
     state.ref_literal_storage_abi_matches_recursive_model = False
     state.projected_child_ref_inner_storage_metadata_is_applied = False
     state.projected_tuple_array_ref_inner_storage_metadata_is_applied = False
@@ -262,14 +263,15 @@ def run(state: CompilerGateState) -> object:
             for instr in state.cleanup_block.instructions
             if instr.opcode == state.Opcode.ITERATOR_FREE
         )
-        state.iterator_meta = (
+        iterator_meta: dict[str, object] = (
             state.iterator_free.rhs.value if state.iterator_free.rhs is not None else {}
         )
-        state.iterator_abi = state.iterator_meta.get("callable_storage_abi")
+        state.iterator_meta = iterator_meta
+        state.iterator_abi = iterator_meta.get("callable_storage_abi")
         state.iterator_cleanup_payload_consumes_container_metadata = (
             state.iterator_abi is not None
-            and state.iterator_abi.describe() == "list(callable(clean))"
-            and (state.iterator_meta.get("elem_callable_abi") == "clean")
+            and _describe_storage_abi(state.iterator_abi) == "list(callable(clean))"
+            and (iterator_meta.get("elem_callable_abi") == "clean")
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -304,7 +306,7 @@ def run(state: CompilerGateState) -> object:
         abi is not None and abi.has_clean_callable()
         for abi in state.abis.values()
         if abi is not None
-    ) and len(state.representative_shapes) == len(state.abis)
+    ) and len(representative_shapes) == len(state.abis)
     state.seen_layout_variant_abis = []
     state.seen_layout_variant_member_abis = []
     state.seen_variant_member_value_abis = []
@@ -313,7 +315,8 @@ def run(state: CompilerGateState) -> object:
     state.seen_container_cleanup_abis = []
     state.seen_container_retain_abis = []
     state.seen_tuple_copy_abis = []
-    state.seen_array_layout_abis = []
+    seen_array_layout_abis: list[object] = []
+    state.seen_array_layout_abis = seen_array_layout_abis
     state.seen_array_retain_abis = []
     state.seen_array_cleanup_abis = []
     state.seen_vref_dynamic_return_bindings = []
@@ -477,7 +480,7 @@ def run(state: CompilerGateState) -> object:
 
     state.RecordingCodeGen = RecordingCodeGen
     state.layout_codegen = state.RecordingCodeGen("callable_storage_abi_gate_layout")
-    state.container_array_value_type_seen_offset = len(state.seen_array_layout_abis)
+    state.container_array_value_type_seen_offset = len(seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         state.layout_codegen._llvm_list_elem_type(
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
@@ -488,6 +491,6 @@ def run(state: CompilerGateState) -> object:
         state.layout_codegen._llvm_set_elem_type(
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
-    state.container_array_value_type_abis = state.seen_array_layout_abis[
+    state.container_array_value_type_abis = seen_array_layout_abis[
         state.container_array_value_type_seen_offset :
     ]

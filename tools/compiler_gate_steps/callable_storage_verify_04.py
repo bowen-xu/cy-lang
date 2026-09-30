@@ -2,10 +2,29 @@
 
 from __future__ import annotations
 
+from typing import Protocol, cast
+
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
+
+
+class _DescribedValue(Protocol):
+    """声明 gate 探针需要的稳定 ABI 描述接口。"""
+
+    def describe(self) -> str:
+        """返回稳定的 ABI 描述。"""
+
+        ...
+
+
+def _describe_storage_abi(value: object) -> str | None:
+    """读取可选 ABI 描述，避免将动态 payload 扩散为 Any。"""
+
+    if value is None:
+        return None
+    return cast(_DescribedValue, value).describe()
 
 
 def run(state: CompilerGateState) -> object:
@@ -213,16 +232,16 @@ def run(state: CompilerGateState) -> object:
                 for instr in block.instructions
                 if instr.opcode == opcode
             )
-            payload = (
-                copy_instr.rhs.value
+            payload: dict[str, object] = (
+                cast(dict[str, object], copy_instr.rhs.value)
                 if copy_instr.rhs and isinstance(copy_instr.rhs.value, dict)
                 else {}
             )
             payload_abi = payload.get("callable_storage_abi")
             dest_abi = copy_instr.dest.callable_storage_abi
             return (
-                payload_abi.describe() if payload_abi is not None else None,
-                dest_abi.describe() if dest_abi is not None else None,
+                _describe_storage_abi(payload_abi),
+                _describe_storage_abi(dest_abi),
             )
 
         state.return_copy_results = {

@@ -254,10 +254,11 @@ def run(state: CompilerGateState) -> object:
         "cyc/codegen/container_cleanup.py",
         "cyc/codegen/callable_storage_meta.py",
     )
-    state.variant_family_value_boundary_raw_checks = {}
+    variant_family_value_boundary_raw_checks: dict[str, bool] = {}
+    state.variant_family_value_boundary_raw_checks = variant_family_value_boundary_raw_checks
     for source_name in state.variant_family_value_boundary_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
-        state.variant_family_value_boundary_raw_checks[source_name] = (
+        variant_family_value_boundary_raw_checks[source_name] = (
             "(HirVariantType, HirUnionType)" in source_text
             or "(HirUnionType, HirVariantType)" in source_text
         )
@@ -269,10 +270,11 @@ def run(state: CompilerGateState) -> object:
         "cyc/mir/function_params.py",
         "cyc/mir/lvalues.py",
     )
-    state.variant_family_mir_ownership_raw_checks = {}
+    variant_family_mir_ownership_raw_checks: dict[str, bool] = {}
+    state.variant_family_mir_ownership_raw_checks = variant_family_mir_ownership_raw_checks
     for source_name in state.variant_family_mir_ownership_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
-        state.variant_family_mir_ownership_raw_checks[source_name] = (
+        variant_family_mir_ownership_raw_checks[source_name] = (
             "(HirVariantType, HirUnionType)" in source_text
             or "(HirUnionType, HirVariantType)" in source_text
             or "isinstance(param_type, HirVariantType)" in source_text
@@ -306,10 +308,11 @@ def run(state: CompilerGateState) -> object:
         "cyc/mir/lvalues.py",
         "cyc/mir/expression_constructors.py",
     )
-    state.array_element_metadata_raw_checks = {}
+    array_element_metadata_raw_checks: dict[str, bool] = {}
+    state.array_element_metadata_raw_checks = array_element_metadata_raw_checks
     for source_name in state.array_element_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
-        state.array_element_metadata_raw_checks[source_name] = (
+        array_element_metadata_raw_checks[source_name] = (
             "_callable_storage_child_abi(array" in source_text
             or "elem_metadata = project_callable_storage_fields_for_abi" in source_text
         )

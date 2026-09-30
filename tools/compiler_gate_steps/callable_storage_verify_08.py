@@ -120,7 +120,8 @@ def run(state: CompilerGateState) -> object:
     finally:
         state.thunk_codegen.set_llvm_type_probe(state.original_thunk_llvm_type)
     state.union_type = state.HirUnionType(members=list(state.variant_type.members))
-    state.union_extract_abis = []
+    union_extract_abis: list[str | None] = []
+    state.union_extract_abis = union_extract_abis
 
     class UnionExtractRecordingCodeGen(state.LLVMCodeGen):
         """记录 union extract 使用的递归 callable storage ABI。"""
@@ -129,7 +130,7 @@ def run(state: CompilerGateState) -> object:
             self, hir_type: object, callable_storage_abi: object
         ) -> object:
             if repr(hir_type) == repr(state.variant_type.members[0]):
-                state.union_extract_abis.append(
+                union_extract_abis.append(
                     _describe_storage_abi(callable_storage_abi)
                 )
             return super()._llvm_type_for_callable_storage_abi(
@@ -159,7 +160,7 @@ def run(state: CompilerGateState) -> object:
             ),
             None,
         )
-        state.union_extract_abis.clear()
+        union_extract_abis.clear()
         state.union_codegen._extract_callable_union_arg(
             state.union_value, state.variant_type.members[0]
         )
