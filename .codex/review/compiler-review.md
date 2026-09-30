@@ -1091,3 +1091,9 @@ session/collaborator 完整迁移、大模块/长函数拆分、PRE-011 动态�
 BasedPyright `0 errors`、coding-standard `882 modules / 0 findings` 通过；gate 单测 `92 passed / 745 subtests`，
 另有 3 个既有 callable-storage source-guard 布尔证据失败（`errors=[]`）。全仓手写 BasedPyright（排除 ANTLR）降至
 `884 files / 4628 errors / 27854 warnings`，剩余库存集中于 numeric、HIR/MIR fragments，PRE-013 仍未完成。
+
+2026-09-30 完成 PRE-004 container slice cleanup host contract：`container_slice_cleanup.py` 以显式组合协议声明
+container cleanup、slice bound 与 IR builder 能力，recursive callable-storage 投影在 MIR/codegen metadata 边界做
+窄类型收口；保持替换区间析构顺序、正反向/扩展切片、ownership 与 LLVM ABI。目标 compileall、Ruff、BasedPyright
+`0 errors / 12 warnings`，相关 callable-storage/container integration `13 passed`。其余 composition-root、长函数、
+全仓静态告警和 PRE-013 ABI/LLJIT/native 门禁仍按待办保留。

@@ -1324,3 +1324,9 @@ PRE-011 动态访问以及 PRE-013 全量 ABI/LLJIT/native 验证均已登记为
 BasedPyright `0 errors`、coding-standard `882 modules / 0 findings` 通过；gate 单测 `92 passed / 745 subtests`，
 3 个既有 callable-storage source-guard 布尔证据失败已单独记录。全仓手写静态仍为 `884 files / 4628 errors / 27854 warnings`，
 不宣称 PRE-013 或 composition-root 全量完成。
+
+2026-09-30 完成 container slice cleanup host contract：list slice replacement cleanup 以显式组合协议声明
+container cleanup 与 IR builder 能力，recursive callable-storage metadata 在 codegen 边界窄化；正向、反向及扩展
+切片的析构顺序、ownership 和 LLVM ABI 均保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 12 warnings`，
+相关 callable-storage/container integration `13 passed`。全仓静态告警、composition-root、长函数及 PRE-013
+ABI/LLJIT/native 门禁仍未完成。

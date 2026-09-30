@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-004 container slice cleanup host contract
+
+- 为 `cyc/codegen/container_slice_cleanup.py` 建立显式组合 host contract，覆盖 slice bounds、IR 常量/比较/选择与
+  container cleanup provider；recursive callable-storage 投影仅在已验证的 MIR/codegen metadata 边界做窄类型收口。
+- 保持 list slice replacement、反向/扩展切片、析构顺序、cleanup ownership 与 LLVM ABI；目标 compileall、Ruff、
+  BasedPyright `0 errors / 12 warnings`，相关 callable-storage 与 container integration `13 passed`。
+- 全仓剩余静态告警、composition-root session/collaborator、长函数拆分和 PRE-013 最终 ABI/LLJIT/native 门禁继续
+  作为未完成项保留，不在本批扩大范围。
+
 ### 2026-09-30 PRE-002 compiler gate state contract
 
 - 新增 `tools/compiler_gate_state.py` 的 `CompilerGateState`，将 57 个 `compiler_gate_steps` 分片及

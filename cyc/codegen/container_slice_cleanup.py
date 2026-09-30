@@ -2,15 +2,64 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast
+
 from cyc.codegen.callable_storage_meta import projected_list_element_fields
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike, ir_value_type
 from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
+if TYPE_CHECKING:
+
+    class _ContainerSliceCleanupHost(ContainerCleanupHost, Protocol):
+        """声明 list slice cleanup 所需的额外 provider 能力。"""
+
+        _int1: object
+        _int64: object
+        _int8: object
+
+        def _add(
+            self, left: object, right: object, *, name: str = ""
+        ) -> ContainerIRValueLike: ...
+
+        def _and_(
+            self, left: object, right: object, *, name: str = ""
+        ) -> ContainerIRValueLike: ...
+
+        def _const(self, typ: object, value: object) -> ContainerIRValueLike: ...
+
+        def _const_i1(self, value: bool | int) -> ContainerIRValueLike: ...
+
+        def _icmp_signed(
+            self,
+            operator: str,
+            left: object,
+            right: object,
+            *,
+            name: str = "",
+        ) -> ContainerIRValueLike: ...
+
+        def _select(
+            self,
+            condition: object,
+            true_value: object,
+            false_value: object,
+            *,
+            name: str = "",
+        ) -> ContainerIRValueLike: ...
+
+
+else:
+    _ContainerSliceCleanupHost = object
+
 __all__: list[str] = ["ContainerSliceCleanupCodegenMixin"]
 
 
-class ContainerSliceCleanupCodegenMixin:
+# LLVMCodeGen 会在运行时装配完整 host；这里仅声明静态协作契约。
+class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
+    _ContainerSliceCleanupHost,
+):
     """Emit destructor loops for list slice replacement."""
 
     def _emit_list_slice_replaced_dtors(
@@ -46,48 +95,81 @@ class ContainerSliceCleanupCodegenMixin:
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         projected = projected_list_element_fields(callable_storage_abi)
-        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
+        elem_callable_abi = (
+            cast(str | None, projected.get("elem_callable_abi")) or elem_callable_abi
+        )
         elem_list_elem_callable_abi = (
-            projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+            cast(str | None, projected.get("elem_list_elem_callable_abi"))
+            or elem_list_elem_callable_abi
         )
         elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_callable_abis")
+            cast(
+                tuple[str | None, ...] | None,
+                projected.get("elem_tuple_elem_callable_abis"),
+            )
             or elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_tuple_elem_list_elem_callable_abis")
+            cast(
+                tuple[str | None, ...] | None,
+                projected.get("elem_tuple_elem_list_elem_callable_abis"),
+            )
             or elem_tuple_elem_list_elem_callable_abis
         )
         elem_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_tuple_elem_callable_abis")
+            cast(
+                tuple[tuple[str | None, ...] | None, ...] | None,
+                projected.get("elem_tuple_elem_tuple_elem_callable_abis"),
+            )
             or elem_tuple_elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_tuple_elem_dict_value_callable_abis")
+            cast(
+                tuple[str | None, ...] | None,
+                projected.get("elem_tuple_elem_dict_value_callable_abis"),
+            )
             or elem_tuple_elem_dict_value_callable_abis
         )
         elem_dict_value_callable_abi = (
-            projected.get("elem_dict_value_callable_abi")
+            cast(
+                str | None,
+                projected.get("elem_dict_value_callable_abi"),
+            )
             or elem_dict_value_callable_abi
         )
         elem_dict_value_list_elem_callable_abi = (
-            projected.get("elem_dict_value_list_elem_callable_abi")
+            cast(
+                str | None,
+                projected.get("elem_dict_value_list_elem_callable_abi"),
+            )
             or elem_dict_value_list_elem_callable_abi
         )
         elem_dict_value_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_callable_abis")
+            cast(
+                tuple[str | None, ...] | None,
+                projected.get("elem_dict_value_tuple_elem_callable_abis"),
+            )
             or elem_dict_value_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            cast(
+                tuple[str | None, ...] | None,
+                projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis"),
+            )
             or elem_dict_value_tuple_elem_list_elem_callable_abis
         )
         elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            cast(
+                tuple[tuple[str | None, ...] | None, ...] | None,
+                projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
+            )
             or elem_dict_value_tuple_elem_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            cast(
+                tuple[str | None, ...] | None,
+                projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis"),
+            )
             or elem_dict_value_tuple_elem_dict_value_callable_abis
         )
         dtor = self._cleanup_fn_for_type(
@@ -268,9 +350,9 @@ class ContainerSliceCleanupCodegenMixin:
     def _slice_presence_flag(self, value: object, name: str) -> ContainerIRValueLike:
         if isinstance(value, bool):
             return self._const_i1(value)
-        value_type = ir_value_type(value)
+        value_type = ir_value_type(cast(ContainerIRValueLike, value))
         if value_type == self._int1:
-            return value
+            return cast(ContainerIRValueLike, value)
         return self._icmp_unsigned("!=", value, self._const(value_type, 0), name=name)
 
     def _clamp_slice_bound(
