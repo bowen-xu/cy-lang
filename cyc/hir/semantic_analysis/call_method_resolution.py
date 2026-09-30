@@ -377,8 +377,7 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
         ):
             return False
 
-        original_classes = self._classes
-        self._classes: dict[str, HirClass] = witness_classes
+        original_classes = self._replace_class_bindings(witness_classes)
         try:
             requirement = self._select_interface_type_object_static_requirement(
                 expr, target_type, target_cls
@@ -408,7 +407,7 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
                     continue
                 cases.append((actual_type, actual_method))
         finally:
-            self._classes = original_classes
+            _ = self._replace_class_bindings(original_classes)
 
         if not cases:
             raise self._type_error_cls(

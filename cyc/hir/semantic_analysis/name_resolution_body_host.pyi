@@ -17,10 +17,8 @@ __all__: list[str] = ["BodyNameResolutionMixinBase"]
 class BodyNameResolutionMixinBase:
     """声明职责模块消费的宿主能力，不提供运行时实现。"""
 
-    _classes: dict[str, HirClass]
     _current_function: HirFunction | None
     _current_scope: HirScope
-    _protocols: dict[str, HirProtocol]
 
     def _check_implicit_local_write_after_outer_read(self, name: str) -> None: ...
     def _collect_captures(self, func: HirFunction) -> None: ...

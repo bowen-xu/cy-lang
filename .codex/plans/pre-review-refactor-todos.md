@@ -3153,8 +3153,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-10-01 PRE-004 TypeInferrer module-session ownership increment
 
 - 新增 `TypeInferenceModuleSession`，集中拥有当前模块、class/protocol/type-alias 索引、alias resolving 状态、module-assigned 集合和 grounding 空间；`TypeInferrer` 通过显式属性边界兼容现有 feature mixin 调用。
-- `infer()` 的模块 reset 与 `configure_module_bindings()` 已改为调用 session API；不改变声明顺序、类型别名解析、协议检查或单态化追加行为。
-- 验证：目标 compileall/Ruff 通过；HIR structure `17 passed / 41 subtests`；scope-overloader `126 passed / 3 个已知 baseline const-eval 失败`；全仓 coding-standard strict `922 modules / 0 findings`。
+- `infer()` 的模块 reset 与 `configure_module_bindings()` 已改为调用 session API；新增 semantic host/Cref host 的属性契约与受控 class-binding replacement，消除 root 直接字段遮蔽；不改变声明顺序、类型别名解析、协议检查或单态化追加行为。
+- 验证：目标 BasedPyright `0 errors / 0 warnings`、compileall/Ruff 通过；HIR structure `17 passed / 41 subtests`；scope-overloader `126 passed / 3 个已知 baseline const-eval 失败`；全仓 coding-standard strict `924 modules / 0 findings`。
 - 这是 composition-root 的增量 owner 迁移，不宣称 TypeInferrer 完整 session/collaborator 解耦；MirLowerer、LLVMCodeGen、剩余 PRE-010/PRE-011 与 PRE-013 仍未完成。
 
 ### 2026-10-01 PRE-010 MIR finally-loop exit analysis closure

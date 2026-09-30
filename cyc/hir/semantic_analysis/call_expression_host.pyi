@@ -1,6 +1,5 @@
 """声明调用表达式推导职责依赖的静态宿主能力。"""
 
-from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirCall,
@@ -12,7 +11,6 @@ from cyc.hir.nodes import (
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirGenericParam,
-    HirModule,
     HirNewExpr,
     HirNode,
     HirParam,
@@ -36,13 +34,10 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
     _allow_builtin_exception_constructor_call: bool
     _allow_destructor_exception_constructor_call: bool
     _assigned: set[str]
-    _classes: dict[str, HirClass]
     _current_generic_params: list[HirGenericParam]
     _destructor_local_constructor_receivers: set[str]
     _destructor_self_ref_receivers: set[str]
     _generic_class_instances: dict[GenericClassInstanceKey, HirClass]
-    _grounding: GroundingSpace
-    _module: HirModule | None
     _mono_instances: list[HirFunction]
     _type_error_cls: type[Exception]
     _unpack_temp_counter: int

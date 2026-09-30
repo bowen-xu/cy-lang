@@ -1631,6 +1631,6 @@ PRE-010/PRE-011、composition-root owner migration 与 PRE-013 全量门禁仍�
 
 2026-10-01 PRE-004 TypeInferrer module-session ownership increment：新增 `TypeInferenceModuleSession` 集中拥有当前模块与 binding
 索引，`infer()`/`configure_module_bindings()` 改为显式 session API；现有 mixin 私有访问通过明确属性边界兼容，声明顺序、alias/protocol
-检查和 monomorphized append 行为保持不变。HIR structure `17 passed / 41 subtests`，scope-overloader `126 passed`，3 个 const-eval
-失败在既有 baseline 复现，compileall/Ruff 与 coding-standard strict `922/0` 通过。完整 TypeInferrer/MirLowerer/LLVMCodeGen
+检查和 monomorphized append 行为保持不变；同时将 semantic/Cref host 的共享属性契约显式化，并用受控 replacement 取代 mixin 直接写入。目标 BasedPyright `0 errors / 0 warnings`；HIR structure `17 passed / 41 subtests`，scope-overloader
+`126 passed`，3 个 const-eval 失败在既有 baseline 复现，compileall/Ruff 与 coding-standard strict `924/0` 通过。完整 TypeInferrer/MirLowerer/LLVMCodeGen
 session/collaborator 迁移仍未完成。

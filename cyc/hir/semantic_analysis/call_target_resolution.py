@@ -248,8 +248,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
         ):
             return None
 
-        original_classes = self._classes
-        self._classes: dict[str, HirClass] = witness_classes
+        original_classes = self._replace_class_bindings(witness_classes)
         try:
             expected_type_object = HirTypeObjectType(inner=target_type)
             result_members: list[HirType] = []
@@ -298,7 +297,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
                     )
                 )
         finally:
-            self._classes = original_classes
+            _ = self._replace_class_bindings(original_classes)
 
         if not pending_cases:
             raise self._type_error_cls(

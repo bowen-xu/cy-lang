@@ -22,11 +22,7 @@ type ArraySize = int | str | HirNode | None
 class TypeCheckMixinBase(SemanticInferenceHostBase):
     """声明类型检查职责消费的宿主能力，不提供运行时实现。"""
 
-    _class_aliases: dict[str, HirClass]
-    _classes: dict[str, HirClass]
     _mono_instances: list[HirFunction]
-    _resolving_type_aliases: set[str]
-    _type_aliases: dict[str, HirType]
     _type_error_cls: type[Exception]
 
     def _callable_duck_instance(

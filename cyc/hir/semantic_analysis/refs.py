@@ -24,11 +24,12 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
+from cyc.hir.semantic_analysis.cref_host import CrefTypeSupportHost
 
 __all__: list[str] = ["CrefTypeSupportMixin"]
 
 
-class CrefTypeSupportMixin:
+class CrefTypeSupportMixin(CrefTypeSupportHost):
     """Shared ``cref[T]`` helpers for semantic analysis.
 
     The mixin expects the host class to provide ``_infer_expr``,
@@ -39,7 +40,6 @@ class CrefTypeSupportMixin:
     _resolve_type: Callable[[HirType | None], HirType | None]
     _is_none_type: Callable[[HirType], bool]
     _type_error_cls: type[Exception] = TypeError
-    _classes: dict[str, HirClass]
 
     def _value_type(self, typ: HirType | None) -> HirType | None:
         typ = self._resolve_type(typ)

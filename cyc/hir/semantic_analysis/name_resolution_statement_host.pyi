@@ -30,7 +30,6 @@ type _TypeObjectBranches = list[_TypeObjectWrites]
 class StatementNameResolutionMixinBase:
     """声明 statement 职责消费的宿主能力，不提供运行时实现。"""
 
-    _classes: dict[str, HirClass]
     _current_function: HirFunction | None
     _current_scope: HirScope
     _module_scope: HirScope

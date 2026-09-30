@@ -28,10 +28,8 @@ __all__: list[str] = ["ProtocolInferenceMixinBase"]
 class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
     """声明协议推导职责消费的宿主能力，不提供运行时实现。"""
 
-    _classes: dict[str, HirClass]
     _inferred_protocols: set[int]
     _inferring_protocols: set[int]
-    _protocols: dict[str, HirProtocol]
     _type_error_cls: type[Exception]
 
     def _add_protocol_associated_type(

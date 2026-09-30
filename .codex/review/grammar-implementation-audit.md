@@ -1710,9 +1710,10 @@ ownership、zero-cost EH 与 fail-closed `None` 语义。MIR EH `143 passed`、e
 通过；其余 PRE-010/PRE-011、composition-root session/collaborator 与 PRE-013 最终门禁仍未完成。
 
 2026-10-01 PRE-004 TypeInferrer module-session ownership increment：`TypeInferenceModuleSession` 现在拥有模块、class/protocol/type-alias
-索引、resolving 集合、module-assigned 与 grounding；root 仅提供显式兼容属性，未改变 HIR 声明/协议/单态化顺序。目标 compileall/Ruff 和
-HIR structure `17 passed / 41 subtests` 通过，scope-overloader `126 passed`，3 个 const-eval 失败经反向 baseline 复现；coding-standard
-strict `922/0`。该增量不等同于三大 composition-root 完整解耦，MirLowerer/LLVMCodeGen 与 PRE-013 仍未完成。
+索引、resolving 集合、module-assigned 与 grounding；root 仅提供显式兼容属性，并以 semantic/Cref host 契约与受控 class-binding replacement
+隔离 mixin 写入，未改变 HIR 声明/协议/单态化顺序。目标 BasedPyright `0 errors / 0 warnings`、compileall/Ruff 和 HIR structure `17 passed / 41 subtests`
+通过，scope-overloader `126 passed`，3 个 const-eval 失败经反向 baseline 复现；coding-standard strict `924/0`。该增量不等同于三大
+composition-root 完整解耦，MirLowerer/LLVMCodeGen 与 PRE-013 仍未完成。
 
 2026-10-01 PRE-010 MIR body-unwind analysis closure：将 body 扫描中的 for-loop clean-callable 传播与语句后 alias/container/callable 状态
 迁移到窄协作方法；主体只保留异常集合累计、顺序扫描和不可 fallthrough 截断，函数由 236 行降至 127 行。set/list/dict/tuple iterator

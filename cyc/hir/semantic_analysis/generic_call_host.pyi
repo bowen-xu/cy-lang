@@ -15,7 +15,6 @@ __all__: list[str] = ["GenericCallInferenceMixinBase"]
 class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
     """声明泛型调用职责消费的宿主状态与协作能力。"""
 
-    _classes: dict[str, HirClass]
     _current_class: HirClass | None
     _mono_instances: list[HirFunction]
     _type_error_cls: type[Exception]

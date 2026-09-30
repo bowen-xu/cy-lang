@@ -1,8 +1,8 @@
 """HIR type inference and type checking."""
 
-from typing import ClassVar
+from typing import ClassVar, override
 
-from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
     HirClass,
@@ -99,6 +99,7 @@ class TypeInferrer(
     }
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
+    _module_session: TypeInferenceModuleSession
 
     def __init__(self) -> None:
         self._module_session = TypeInferenceModuleSession()
@@ -118,17 +119,9 @@ class TypeInferrer(
         self._current_return_closed_abi: bool = False
         self._infer_current_return_type: bool = False
         self._infer_current_return_none_seen: bool = False
-        self._classes: dict[str, HirClass] = {}
-        self._class_aliases: dict[str, HirClass] = {}
-        self._type_aliases: dict[str, HirType] = {}
-        self._resolving_type_aliases: set[str] = set()
-        self._grounding: GroundingSpace = grounding_for_module(None)
-        self._module: HirModule | None = None
-        self._module_assigned: set[str] = set()
         self._current_class: HirClass | None = None
         self._current_function: HirFunction | None = None
         self._const_method_self: bool = False
-        self._protocols: dict[str, HirProtocol] = {}
         self._current_generic_params: list[HirGenericParam] = []
         self._inferred_functions: set[int] = set()
         self._inferring_functions: set[int] = set()
@@ -140,7 +133,9 @@ class TypeInferrer(
         self._match_narrowing_stack: list[dict[str, HirType]] = []
         self._unpack_temp_counter: int = 0
 
+    # 属性实现静态 host 的可写字段契约，避免 session owner 被 MRO 字段遮蔽。
     @property
+    @override
     def _module(self) -> HirModule | None:
         """返回当前模块。"""
 
@@ -151,6 +146,7 @@ class TypeInferrer(
         self._module_session.module = value
 
     @property
+    @override
     def _classes(self) -> dict[str, HirClass]:
         """返回当前模块的类索引。"""
 
@@ -160,7 +156,18 @@ class TypeInferrer(
     def _classes(self, value: dict[str, HirClass]) -> None:
         self._module_session.classes = value
 
+    @override
+    def _replace_class_bindings(
+        self, classes: dict[str, HirClass]
+    ) -> dict[str, HirClass]:
+        """替换当前类索引并返回旧值，用于受控的 witness lookup。"""
+
+        original = self._module_session.classes
+        self._module_session.classes = classes
+        return original
+
     @property
+    @override
     def _class_aliases(self) -> dict[str, HirClass]:
         """返回当前模块的类别名索引。"""
 
@@ -171,6 +178,7 @@ class TypeInferrer(
         self._module_session.class_aliases = value
 
     @property
+    @override
     def _type_aliases(self) -> dict[str, HirType]:
         """返回当前模块的类型别名索引。"""
 
@@ -181,6 +189,7 @@ class TypeInferrer(
         self._module_session.type_aliases = value
 
     @property
+    @override
     def _protocols(self) -> dict[str, HirProtocol]:
         """返回当前模块的协议索引。"""
 
@@ -191,6 +200,7 @@ class TypeInferrer(
         self._module_session.protocols = value
 
     @property
+    @override
     def _resolving_type_aliases(self) -> set[str]:
         """返回正在解析的类型别名集合。"""
 
@@ -201,6 +211,7 @@ class TypeInferrer(
         self._module_session.resolving_type_aliases = value
 
     @property
+    @override
     def _module_assigned(self) -> set[str]:
         """返回模块级确定赋值名称集合。"""
 
@@ -211,6 +222,7 @@ class TypeInferrer(
         self._module_session.module_assigned = value
 
     @property
+    @override
     def _grounding(self) -> GroundingSpace:
         """返回当前模块的 grounding 空间。"""
 
