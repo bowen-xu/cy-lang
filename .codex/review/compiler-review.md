@@ -1118,3 +1118,8 @@ container cleanup、slice bound 与 IR builder 能力，recursive callable-stora
 codegen 创建的 function value 在调用边界显式收窄，并修正 direct array retain 的 callable-storage ABI 参数 contract；
 保持 wrapper、array ownership 与 ABI。vref wrapper structure `8 passed / 16 subtests`，目标 BasedPyright 错误清零，
 Ruff、compileall 与 compiler coding-standard `519 modules / 0 findings` 通过。大模块静态库存和 PRE-013 最终门禁仍未完成。
+
+2026-09-30 完成 PRE-004 container dispatcher host contract：`containers.py` 增加跨 list/dict/set dispatcher 的最小
+组合 Protocol，明确 opcode 集合与 `CONTAINER_FREE` 分派能力；不改变 metadata projection、容器顺序或 runtime ABI。
+目标 BasedPyright `0 errors / 6 warnings`，Ruff/compileall 通过；container/backend audit 精准测试 `22 passed / 26 subtests`。
+numeric/objects/externs 大模块和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

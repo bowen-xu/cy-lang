@@ -2351,3 +2351,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：vref wrapper structure `8 passed / 16 subtests`，目标 BasedPyright 错误清零，Ruff、compileall 与 compiler
   coding-standard `519 modules / 0 findings` 通过。
 - numeric/objects/externs 等大模块、EH/containers 其余静态库存与 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 container dispatcher host contract
+
+- 为 `containers.py` 增加跨 list/dict/set dispatcher 的最小组合 Protocol，明确 opcode 集合与 `CONTAINER_FREE`
+  分派能力；不改变 metadata projection、容器操作顺序或 runtime ABI。
+- 验证：目标 BasedPyright `0 errors / 6 warnings`，Ruff/compileall 通过；container 结构与 backend audit 精准测试
+  `22 passed / 26 subtests`。
+- numeric/objects/externs 等大模块及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
