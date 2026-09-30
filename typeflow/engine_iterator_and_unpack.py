@@ -51,7 +51,9 @@ class _IteratorAndUnpackHost(Protocol):
     max_static_iter_entries: int
     _substitute_annotation: Callable[..., str | None]
     _resolve_annotation: Callable[..., str | None]
-    _infer_lvalue_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv, str | None, object]]
+    _infer_lvalue_expr_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv, str | None, object]
+    ]
     _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _dynamic_tuple_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]

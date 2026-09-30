@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Mapping
+from importlib import import_module
 from pathlib import Path
+from typing import cast
 
 from tools.compiler_gate_policy import (
     DEFAULT_CY_GLOBS,
@@ -14,6 +17,12 @@ from tools.compiler_gate_policy import (
 )
 
 __all__: list[str] = []
+
+
+def _mapping(value: object) -> Mapping[str, object]:
+    """将 gate payload 收窄为可安全读取的字符串键映射。"""
+
+    return value if isinstance(value, Mapping) else {}
 
 
 def main() -> int:
@@ -62,7 +71,9 @@ def main() -> int:
         raise SystemExit("--max-ratio must be positive")
 
     root = args.root.resolve()
-    from tools.compiler_runtime_optimization_gate import run_gate
+    run_gate = import_module(
+        "tools.compiler_runtime_optimization_gate"
+    ).run_gate
 
     summary = run_gate(
         root=root,
@@ -81,12 +92,12 @@ def main() -> int:
             json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
 
-    exception_totals = (
-        (summary.get("exception_abi") or {}).get("cy_sources", {}).get("totals", {})
+    exception_totals = _mapping(
+        _mapping(_mapping(summary.get("exception_abi")).get("cy_sources")).get("totals")
     )
-    fibonacci_ratio = (
-        (summary.get("fibonacci") or {}).get("ratio", {}).get("cy_best_over_cpp_best")
-    )
+    fibonacci_ratio = _mapping(
+        _mapping(summary.get("fibonacci")).get("ratio")
+    ).get("cy_best_over_cpp_best")
     print(
         f"Compiler/runtime optimization gate: {'passed' if summary['passed'] else 'failed'}"
     )
@@ -101,17 +112,19 @@ def main() -> int:
         )
     if isinstance(fibonacci_ratio, (int, float)):
         print(f"Fibonacci Cy/C++ best ratio: {fibonacci_ratio:.3f}x")
-    primitive_support = summary.get("primitive_support") or {}
+    primitive_support = _mapping(summary.get("primitive_support"))
     primitive_count = primitive_support.get("inline_primitive_symbol_count")
     if isinstance(primitive_count, int):
         print(f"Inline primitive registry: symbols={primitive_count}")
-    external_lifecycle = summary.get("external_lifecycle") or {}
+    external_lifecycle = _mapping(summary.get("external_lifecycle"))
     if "passed" in external_lifecycle:
         print(
             "External lifecycle cleanup: "
             f"{'passed' if external_lifecycle.get('passed') else 'failed'}"
         )
-    for name, command in summary["commands"].items():
+    commands = _mapping(summary.get("commands"))
+    for name, command_value in commands.items():
+        command = _mapping(command_value)
         if not command["passed"]:
             print(
                 f"{name} failed with returncode={command['returncode']}",
@@ -120,5 +133,5 @@ def main() -> int:
             if command["error"]:
                 print(command["error"], file=sys.stderr)
             if command["stderr"]:
-                print(command["stderr"].rstrip(), file=sys.stderr)
-    return 0 if summary["passed"] else 1
+                print(str(command["stderr"]).rstrip(), file=sys.stderr)
+    return 0 if cast(bool, summary.get("passed", False)) else 1
