@@ -2653,3 +2653,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `23 passed / 38 subtests`、MIR EH + exception integration `425 passed / 35 subtests`。
 - 原 solver 由 543 行降至 428 行；剩余其他 EH 大模块、PRE-010 长函数、三大 composition-root 完整
   session/collaborator 解耦和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 codegen IR backend type/module contract closure
+
+- 将 `cyc/codegen/ir_backend_provider.py` 中 type construction 与 module/function/global contract 迁入
+  `ir_backend_type_provider.py`、`ir_backend_module_provider.py`；原 facade 继续 re-export 兼容名称，并保留
+  builder/constant/EH/cache 聚合 contract 与 migration manifest。保持 `IRBackendProvider` runtime protocol、native
+  provider surface、cache identity 和 LLVM ABI 边界不变。
+- 验证：三个模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `909 modules / 0 findings`；feature ownership audit passed；IR factory/native provider structure `14 passed / 32 subtests`。
+- facade 由 833 行降至 687 行；builder contract、cleanup contract、三大 composition-root、PRE-010 长函数和
+  PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。

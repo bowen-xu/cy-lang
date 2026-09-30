@@ -1519,3 +1519,9 @@ coding-standard strict `906/0`，feature ownership passed，MIR EH + exception i
 zero-cost EH cleanup 边界。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `907/0`，feature
 ownership passed；payload integration `6 passed / 13 subtests`、codegen EH `23 passed / 38 subtests`、MIR EH + exception
 integration `425 passed / 35 subtests`。其他异常语法单元、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 codegen IR backend type/module contract closure：IR backend 的 type 与 module/function/global 能力已拆为
+`ir_backend_type_provider.py`、`ir_backend_module_provider.py`，原 facade 保持兼容 re-export；未修改 ANTLR 生成物、HIR
+grammar、MIR/LLVM ABI、native provider surface 或 cache identity。三个模块 BasedPyright `0/0`、Ruff/compileall，
+coding-standard strict `909/0`，feature ownership passed，IR factory/native provider structure `14 passed / 32 subtests`。
+builder/constant/EH contract、其他 codegen 大模块、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。

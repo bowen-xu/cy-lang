@@ -6,6 +6,9 @@ from collections.abc import Sequence
 from types import MappingProxyType
 from typing import Protocol, runtime_checkable
 
+from cyc.codegen.ir_backend_module_provider import IRBackendModuleProvider
+from cyc.codegen.ir_backend_type_provider import IRBackendTypeProvider
+
 __all__: list[str] = [
     "IR_BACKEND_PROVIDER_MIGRATION_GROUPS",
     "IR_BACKEND_PROVIDER_MIGRATION_TARGETS",
@@ -25,155 +28,6 @@ class IRBackendCacheKeyProvider(Protocol):
 
     def cache_key(self) -> str:
         """返回影响编译缓存身份的稳定 provider 标识。"""
-
-        ...
-
-
-@runtime_checkable
-class IRBackendTypeProvider(Protocol):
-    """声明 producer 的类型构造与类型形状查询能力。"""
-
-    def is_backend_instance(self, value: object, class_name: str) -> bool:
-        """判断 opaque handle 是否属于指定 backend 类别。"""
-
-        ...
-
-    def int_type(self, bits: int) -> object:
-        """创建整数类型。"""
-
-        ...
-
-    def float_type(self) -> object:
-        """创建单精度浮点类型。"""
-
-        ...
-
-    def double_type(self) -> object:
-        """创建双精度浮点类型。"""
-
-        ...
-
-    def void_type(self) -> object:
-        """创建 void 类型。"""
-
-        ...
-
-    def pointer_type(self, typ: object) -> object:
-        """创建 opaque pointer 类型。"""
-
-        ...
-
-    def array_type(self, element_type: object, count: int) -> object:
-        """创建固定长度 array 类型。"""
-
-        ...
-
-    def literal_struct_type(self, element_types: Sequence[object]) -> object:
-        """创建 literal struct 类型。"""
-
-        ...
-
-    def function_type(
-        self,
-        return_type: object,
-        argument_types: Sequence[object] = (),
-    ) -> object:
-        """创建非 variadic function 类型。"""
-
-        ...
-
-    def function_type_arg_types(self, function_type: object) -> tuple[object, ...]:
-        """返回 function type 的参数类型。"""
-
-        ...
-
-    def function_type_return_type(self, function_type: object) -> object:
-        """返回 function type 的返回类型。"""
-
-        ...
-
-
-@runtime_checkable
-class IRBackendModuleProvider(Protocol):
-    """声明 module、function、global 与 symbol metadata 能力。"""
-
-    def module(self, name: str) -> object:
-        """创建 module。"""
-
-        ...
-
-    def set_module_triple(self, module: object, triple: str) -> None:
-        """设置 module target triple。"""
-
-        ...
-
-    def module_ir(self, module: object) -> str:
-        """序列化 module IR。"""
-
-        ...
-
-    def get_global(self, module: object, name: str) -> object:
-        """返回必需的 global。"""
-
-        ...
-
-    def find_global(self, module: object, name: str) -> object | None:
-        """查找可选 global。"""
-
-        ...
-
-    def function(self, module: object, function_type: object, name: str) -> object:
-        """创建 function。"""
-
-        ...
-
-    def global_variable(self, module: object, typ: object, name: str) -> object:
-        """创建 global variable。"""
-
-        ...
-
-    def append_basic_block(self, function: object, name: str) -> object:
-        """向 function 追加 basic block。"""
-
-        ...
-
-    def function_args(self, function: object) -> tuple[object, ...]:
-        """返回 function arguments。"""
-
-        ...
-
-    def function_arg_types(self, function: object) -> tuple[object, ...]:
-        """返回 function 参数类型。"""
-
-        ...
-
-    def function_return_type(self, function: object) -> object:
-        """返回 function 返回类型。"""
-
-        ...
-
-    def function_set_personality(self, function: object, personality: object) -> bool:
-        """设置 function EH personality。"""
-
-        ...
-
-    def function_add_attribute(self, function: object, attribute: str) -> None:
-        """向 function 添加 attribute。"""
-
-        ...
-
-    def set_linkage(self, value: object, linkage: str) -> None:
-        """设置 global value linkage。"""
-
-        ...
-
-    def set_global_constant(self, global_value: object, is_constant: bool) -> None:
-        """设置 global constant 标记。"""
-
-        ...
-
-    def set_initializer(self, global_value: object, initializer: object) -> None:
-        """设置 global initializer。"""
 
         ...
 

@@ -1300,3 +1300,10 @@ composition-root 完整解耦与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完
 和 zero-cost EH fail-closed 语义保持不变。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict
 `907/0`，feature ownership passed；payload integration `6 passed / 13 subtests`、codegen EH `23 passed / 38 subtests`、
 MIR EH + exception integration `425 passed / 35 subtests`。其他 EH 大模块、composition-root 完整解耦与最终门禁仍待处理。
+
+2026-10-01 PRE-009 codegen IR backend type/module contract closure：type construction 与 module/function/global contract
+已独立到 `ir_backend_type_provider.py`、`ir_backend_module_provider.py`，`ir_backend_provider.py` 仅保留 facade、builder/
+constant/EH/cache 聚合和 migration manifest，并继续 re-export 原公开名称。runtime protocol、native provider surface、
+cache identity 与 LLVM ABI 边界保持不变。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `909/0`、
+feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。builder contract、cleanup contract、
+composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
