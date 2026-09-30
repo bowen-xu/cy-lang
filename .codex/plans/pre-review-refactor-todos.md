@@ -2359,3 +2359,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 BasedPyright `0 errors / 3 warnings`，Ruff/compileall 通过；container 结构与 backend audit 精准测试
   `22 passed / 26 subtests`。
 - numeric/objects/externs 等大模块及 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-09-30 PRE-004 global declaration host contract
+
+- 新增 `global_codegen_host` 静态 contract，明确 module global cache、callable-storage ABI、tuple layout、initializer
+  与 linkage provider；`globals.py` 不再依赖开放式 `self`，LLVM composition root 在调用边界显式适配。
+- 验证：目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、compiler coding-standard `520 modules / 0 findings`；
+  module global initializer/read 精准集成 `3 passed`。
+- 其余 codegen 大模块、全量 BasedPyright 与 PRE-013 ABI/LLJIT/native 门禁仍未完成。

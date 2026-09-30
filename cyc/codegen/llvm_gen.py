@@ -20,6 +20,7 @@ from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.eh import EHCodegenMixin
 from cyc.codegen.externs import ExternDeclCodegenMixin
 from cyc.codegen.functions import FunctionCodegenMixin
+from cyc.codegen.global_codegen_host import GlobalCodegenHost
 from cyc.codegen.globals import GlobalCodegenMixin
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.ir_backend_provider import IRBackendProvider
@@ -287,7 +288,9 @@ class LLVMCodeGen(
         # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
         for cls in self._hir_classes:
             self._declare_class_type(cls)
-        self._declare_global_vars(mir.global_vars)
+        cast(GlobalCodegenHost, cast(object, self))._declare_global_vars(
+            mir.global_vars
+        )
         for func in mir.functions:
             self._declare_function(func)
         self._declare_eh_personalities(mir.functions)

@@ -1,0 +1,46 @@
+"""声明 globals codegen fragments 消费的静态宿主能力。"""
+
+from typing import Protocol
+
+from cyc.hir.nodes import HirFuncType, HirTupleType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.ir import MirGlobalVar
+
+__all__: list[str] = ["GlobalCodegenHost"]
+
+
+class GlobalCodegenHost(Protocol):
+    """声明 module global declaration 所需的 provider 能力。"""
+
+    _global_var_cache: dict[str, object]
+    _var_cache: dict[str, object]
+
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> bool: ...
+    def _declare_global_var(self, global_var: MirGlobalVar) -> None: ...
+    def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None: ...
+    def _find_global(self, name: str) -> object | None: ...
+    def _global_variable(self, name: str, typ: object) -> object: ...
+    def _is_void_type(self, typ: object) -> bool: ...
+    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
+    def _llvm_tuple_type_for_abi(
+        self,
+        hir_type: HirTupleType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> object: ...
+    def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _llvm_type_for_callable_storage_abi(
+        self,
+        hir_type: HirType | None,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> object: ...
+    def _null(self, typ: object) -> object: ...
+    def _seed_function_globals(self) -> None: ...
+    def _set_initializer(self, value: object, initializer: object) -> None: ...
+    def _set_linkage(self, value: object, linkage: str) -> None: ...

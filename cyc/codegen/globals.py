@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
-from cyc.hir.nodes import HirFuncType, HirTupleType
+from cyc.codegen.global_codegen_host import GlobalCodegenHost
+from cyc.hir.nodes import HirFuncType, HirTupleType, HirType
 from cyc.mir.ir import MirGlobalVar
 
 __all__: list[str] = ["GlobalCodegenMixin"]
@@ -12,7 +15,13 @@ __all__: list[str] = ["GlobalCodegenMixin"]
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
 
-    def _declare_global_var(self, global_var: MirGlobalVar) -> None:
+    # 该缓存由声明阶段初始化，mixin 本身不拥有其生命周期。
+    _global_var_cache: dict[str, object]  # pyright: ignore[reportUninitializedInstanceVariable]
+
+    def _declare_global_var(
+        self: GlobalCodegenHost,
+        global_var: MirGlobalVar,
+    ) -> None:
         if global_var.symbol in self._var_cache:
             return
         name = global_var.symbol.lstrip("@")
@@ -30,7 +39,7 @@ class GlobalCodegenMixin:
             llvm_type = self._llvm_clean_callable_type(global_var.type)
         elif global_var.callable_storage_abi is not None:
             llvm_type = self._llvm_type_for_callable_storage_abi(
-                global_var.type,
+                cast(HirType | None, global_var.type),
                 global_var.callable_storage_abi,
             )
         elif isinstance(global_var.type, HirTupleType) and (
@@ -51,7 +60,7 @@ class GlobalCodegenMixin:
                 elem_callable_abis=global_var.tuple_elem_callable_abis,
             )
         else:
-            llvm_type = self._llvm_type(global_var.type)
+            llvm_type = self._llvm_type(cast(HirType | None, global_var.type))
         if self._is_void_type(llvm_type):
             raise TypeError(
                 f"Cannot declare global variable {global_var.name} with void type"
@@ -64,7 +73,12 @@ class GlobalCodegenMixin:
             self._set_initializer(storage, self._null(llvm_type))
         self._var_cache[global_var.symbol] = storage
 
-    def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None:
+    def _declare_global_vars(
+        self: GlobalCodegenHost,
+        global_vars: list[MirGlobalVar],
+    ) -> None:
+        """声明全部 module globals 并建立函数阶段缓存。"""
+
         self._global_var_cache = {}
         for global_var in global_vars:
             self._declare_global_var(global_var)
@@ -72,6 +86,6 @@ class GlobalCodegenMixin:
                 global_var.symbol
             ]
 
-    def _seed_function_globals(self) -> None:
+    def _seed_function_globals(self: GlobalCodegenHost) -> None:
         for name, value in self._global_var_cache.items():
             self._var_cache[name] = value
