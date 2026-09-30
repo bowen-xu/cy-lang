@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 __all__ = ["FieldValues"]
 
+from typeflow.classes import ClassDef
 from typeflow.domain import (
     DELETED_CONST,
     AbstractValue,
@@ -11,12 +15,89 @@ from typeflow.domain import (
     TypeSet,
 )
 from typeflow.engine_model import TypeFlowError
+from typeflow.functions import ModuleDef
 from typeflow.model import (
+    Expr,
     FieldAccess,
     MatchPattern,
     MethodCall,
     Name,
 )
+
+
+class _FieldValuesHost(Protocol):
+    """field/method value 分析所需的最小宿主协作契约。"""
+
+    max_variant_members: int
+    current_module: str | None
+    modules: dict[str, ModuleDef]
+    _reject_deallocated_region_value: Callable[..., AbstractValue]
+    infer_expr: Callable[..., AbstractValue]
+    _field_storage_type: Callable[..., str]
+    _slice_field_value: Callable[..., AbstractValue | None]
+    _annotation_members: Callable[[str], tuple[TypeKey, ...]]
+    _static_function_value: Callable[..., AbstractValue | None]
+    _lookup_class_by_name: Callable[..., ClassDef | None]
+    _canonical_class_value_name: Callable[[str, ClassDef], str]
+    _module_dependencies: Callable[..., tuple[str, ...]]
+    _single_container_element_storage: Callable[..., str | None]
+    _dict_receiver_key_value_types: Callable[..., tuple[TypeKey, TypeKey]]
+    _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
+    _infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]]
+    _kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]]
+    _method_call_surface_receiver: Callable[..., AbstractValue]
+    _infer_method_call_named: Callable[..., AbstractValue]
+    _infer_method_call_with_values: Callable[..., AbstractValue]
+    _has_cref_receiver: Callable[..., bool]
+
+    def _pattern_is_type_total(self, pattern: MatchPattern) -> bool: ...
+
+    def _infer_field_access(self, expr: FieldAccess, env: TypeEnv) -> AbstractValue: ...
+
+    def _field_access_with_value(
+        self, expr: FieldAccess, receiver_value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue: ...
+
+    def _module_namespace_attr_value(
+        self, receiver_name: str, field_name: str
+    ) -> AbstractValue | None: ...
+
+    def _module_namespace_import_name(self, receiver_name: str) -> str | None: ...
+
+    def _lookup_value_field(
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        env: TypeEnv,
+        storage_type: str,
+    ) -> AbstractValue | None: ...
+
+    def _reject_deleted_slot_value(self, value: AbstractValue, context: str) -> None: ...
+
+    def _lookup_value_field_path(
+        self,
+        receiver_value: AbstractValue,
+        field_path: tuple[str, ...],
+        env: TypeEnv,
+    ) -> AbstractValue | None: ...
+
+    def _contained_object_owner_value(
+        self, receiver_value: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _lookup_contained_value_field(
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        env: TypeEnv,
+        storage_type: str,
+    ) -> AbstractValue | None: ...
+
+    def _possible_value_field(
+        self, receiver_value: AbstractValue, field_name: str, env: TypeEnv
+    ) -> AbstractValue | None: ...
+
+    def _infer_method_call(self, expr: MethodCall, env: TypeEnv) -> AbstractValue: ...
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -27,7 +108,7 @@ from typeflow.types import (
 class FieldValues:
     """读取 module/class field、contained field 和 method values。"""
 
-    def _pattern_is_type_total(self, pattern: MatchPattern) -> bool:
+    def _pattern_is_type_total(self: _FieldValuesHost, pattern: MatchPattern) -> bool:
         if pattern.kind in {"wildcard", "type"}:
             return True
         if pattern.kind == "tuple":
@@ -38,7 +119,9 @@ class FieldValues:
             ) and all(self._pattern_is_type_total(element) for element in pattern.elements)
         return False
 
-    def _infer_field_access(self, expr: FieldAccess, env: TypeEnv) -> AbstractValue:
+    def _infer_field_access(
+        self: _FieldValuesHost, expr: FieldAccess, env: TypeEnv
+    ) -> AbstractValue:
         if isinstance(expr.receiver, Name):
             binding = env.lookup(expr.receiver.name)
             if binding is None or not binding.initialized:
@@ -60,7 +143,10 @@ class FieldValues:
         return self._field_access_with_value(expr, receiver_value, env)
 
     def _field_access_with_value(
-        self, expr: FieldAccess, receiver_value: AbstractValue, env: TypeEnv
+        self: _FieldValuesHost,
+        expr: FieldAccess,
+        receiver_value: AbstractValue,
+        env: TypeEnv,
     ) -> AbstractValue:
         if isinstance(expr.receiver, Name):
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
@@ -85,7 +171,7 @@ class FieldValues:
         return self._reject_deallocated_region_value(value, env, f"field {expr.field_name}")
 
     def _module_namespace_attr_value(
-        self, receiver_name: str, field_name: str
+        self: _FieldValuesHost, receiver_name: str, field_name: str
     ) -> AbstractValue | None:
         module_name = self._module_namespace_import_name(receiver_name)
         if module_name is None:
@@ -104,7 +190,9 @@ class FieldValues:
             origin=f"module type {qualified}",
         )
 
-    def _module_namespace_import_name(self, receiver_name: str) -> str | None:
+    def _module_namespace_import_name(
+        self: _FieldValuesHost, receiver_name: str
+    ) -> str | None:
         if self.current_module is None:
             return None
         current = self.modules.get(self.current_module)
@@ -118,7 +206,7 @@ class FieldValues:
         return None
 
     def _lookup_value_field(
-        self,
+        self: _FieldValuesHost,
         receiver_value: AbstractValue,
         field_name: str,
         env: TypeEnv,
@@ -145,12 +233,14 @@ class FieldValues:
             result = result.join(fallback, max_members=self.max_variant_members)
         return result
 
-    def _reject_deleted_slot_value(self, value: AbstractValue, context: str) -> None:
+    def _reject_deleted_slot_value(
+        self: _FieldValuesHost, value: AbstractValue, context: str
+    ) -> None:
         if value.const_value is DELETED_CONST:
             raise TypeFlowError(f"{context} has been deleted")
 
     def _lookup_value_field_path(
-        self,
+        self: _FieldValuesHost,
         receiver_value: AbstractValue,
         field_path: tuple[str, ...],
         env: TypeEnv,
@@ -171,7 +261,7 @@ class FieldValues:
         return current
 
     def _contained_field_storage_type(
-        self,
+        self: _FieldValuesHost,
         receiver_value: AbstractValue,
         field_name: str,
         *,
@@ -185,7 +275,9 @@ class FieldValues:
         except TypeFlowError:
             return fallback_storage or "unknown"
 
-    def _contained_object_owner_value(self, receiver_value: AbstractValue) -> AbstractValue | None:
+    def _contained_object_owner_value(
+        self: _FieldValuesHost, receiver_value: AbstractValue
+    ) -> AbstractValue | None:
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
             return None
         members: list[TypeKey] = []
@@ -213,7 +305,7 @@ class FieldValues:
         )
 
     def _lookup_contained_value_field(
-        self,
+        self: _FieldValuesHost,
         receiver_value: AbstractValue,
         field_name: str,
         env: TypeEnv,
@@ -245,7 +337,7 @@ class FieldValues:
         return result
 
     def _possible_value_field(
-        self,
+        self: _FieldValuesHost,
         receiver_value: AbstractValue,
         field_name: str,
         env: TypeEnv,
@@ -262,7 +354,9 @@ class FieldValues:
             return None
         return result
 
-    def _infer_method_call(self, expr: MethodCall, env: TypeEnv) -> AbstractValue:
+    def _infer_method_call(
+        self: _FieldValuesHost, expr: MethodCall, env: TypeEnv
+    ) -> AbstractValue:
         receiver_value = self.infer_expr(expr.receiver, env)
         args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
         kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
