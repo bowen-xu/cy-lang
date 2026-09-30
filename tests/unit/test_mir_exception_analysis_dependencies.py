@@ -41,6 +41,7 @@ _CATCH_SERVICES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_record_alias_queries",
     "cyc.mir.exception_payload_guard_analyzer",
 )
+_RECORD_IDENTITY_CALLS: Final[str] = "cyc.mir.exception_record_identity_calls"
 _CATCH_COORDINATOR: Final[str] = "cyc.mir.exception_catch_binding_analysis"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
@@ -92,13 +93,9 @@ _LEGACY_PATHS: Final[tuple[str, ...]] = (
 
 _FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
     {
-        "except_binding_alias_pair",
         "exception_record_container_param_is_safe",
         "exception_record_container_view_call_target_is_safe",
         "exception_record_container_view_param_is_safe",
-        "exception_record_identity_arg_source_name",
-        "exception_record_identity_call_source_name",
-        "exception_record_identity_call_target_source_name",
         "exception_record_param_use_kind",
         "expr_except_binding_use_kind",
         "expr_exception_record_param_use_kind",
@@ -109,7 +106,6 @@ _FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
         "expr_is_safe_exception_record_container_view",
         "expr_is_safe_exception_record_container_view_call",
         "expr_references_exception_record_container_only_as_safe_view",
-        "function_is_exception_record_identity_return",
         "if_exception_record_identity_flow",
         "match_exception_record_identity_flow",
         "return_value_is_exception_record_identity",
@@ -120,6 +116,15 @@ _FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
         "stmt_is_exception_record_view_reraise",
         "stmt_is_safe_exception_record_container_view_literal",
         "stmt_redefines_name",
+    }
+)
+_IDENTITY_CALL_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
+    {
+        "except_binding_alias_pair",
+        "exception_record_identity_arg_source_name",
+        "exception_record_identity_call_source_name",
+        "exception_record_identity_call_target_source_name",
+        "function_is_exception_record_identity_return",
     }
 )
 _GUARD_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
@@ -278,10 +283,16 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         """真实递归闭包不得再通过 stage host 在职责 mixin 间反向互调。"""
 
         flow_tree = _tree(_CATCH_SERVICES[1])
+        identity_tree = _tree(_RECORD_IDENTITY_CALLS)
         guard_tree = _tree(_CATCH_SERVICES[3])
         self.assertTrue(
             _FLOW_CLOSURE_METHODS.issubset(
                 _class_method_names(flow_tree, "ExceptionRecordFlowAnalyzer")
+            )
+        )
+        self.assertTrue(
+            _IDENTITY_CALL_CLOSURE_METHODS.issubset(
+                _class_method_names(identity_tree, "ExceptionRecordIdentityCallsMixin")
             )
         )
         self.assertTrue(

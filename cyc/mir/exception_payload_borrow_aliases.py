@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -25,15 +25,8 @@ class PayloadBorrowAliasAnalysisMixin:
 
     if TYPE_CHECKING:
 
-        @property
-        def queries(self) -> PayloadAliasQueryHost:
-            """返回 payload alias 查询宿主。"""
-            ...
-
-        @property
-        def state(self) -> PayloadAliasState:
-            """返回当前 payload borrow 递归状态。"""
-            ...
+        queries: PayloadAliasQueryHost = cast(PayloadAliasQueryHost, object())
+        state: PayloadAliasState = cast(PayloadAliasState, object())
 
         def _expr_is_direct_borrowed_payload_ref_container_return(
             self,

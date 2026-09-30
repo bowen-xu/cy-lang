@@ -34,8 +34,8 @@ class PayloadBorrowSolver(
     """求解 payload 借用、调用与返回之间的递归安全关系。"""
 
     # dataclass 注入实际查询宿主。
-    queries: PayloadAliasQueryHost  # pyright: ignore[reportIncompatibleMethodOverride]  # 字段覆盖
-    state: PayloadAliasState  # pyright: ignore[reportIncompatibleMethodOverride]  # 字段覆盖
+    queries: PayloadAliasQueryHost
+    state: PayloadAliasState
 
     def return_escapes_payload_ref(
         self,

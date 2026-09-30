@@ -1545,6 +1545,13 @@ builder 其余 arithmetic/memory contract、其他 codegen 大模块、compositi
 passed，IR factory/native provider structure `14 passed / 32 subtests`；剩余 cleanup contract、composition-root 与最终
 ABI/LLJIT/native 验证继续列入待办。
 
+2026-10-01 MIR exception-record container-flow closure：container-view safe-use、literal/container alias 与参数递归
+安全判定已独立到 `exception_record_container_flow.py`，原 analyzer 仅以显式 collaborator 保留 record-use 核心与
+兼容委派入口；payload-borrow mixin 改用静态字段契约，移除 `pyright:` 行级抑制。未修改 ANTLR/grammar、MIR/LLVM ABI、
+zero-cost EH、payload ownership 或 native provider 边界；相关 MIR dependency/EH `164 passed / 38 subtests`，
+coding-standard `919/0`、feature ownership passed。record identity/use-kind 核心、其他 EH/cleanup 大模块、composition-root
+与最终 compiler/ABI/LLJIT/native 验证继续待办。
+
 2026-10-01 PRE-013 full-suite probe：全量 `tests/unit` + `tests/integration` 尝试运行约两分钟无输出后中止；不作为
 通过证据。IR factory/native provider、MIR EH、exception integration、payload/codegen EH 的窄回归仍有明确通过记录，
 全量 compiler/ABI/LLJIT/native 验证继续列入待办。

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.nodes import (
@@ -24,10 +24,7 @@ class PayloadBorrowReturnAnalysisMixin:
 
     if TYPE_CHECKING:
 
-        @property
-        def queries(self) -> PayloadAliasQueryHost:
-            """返回 payload alias 查询宿主。"""
-            ...
+        queries: PayloadAliasQueryHost = cast(PayloadAliasQueryHost, object())
 
         def _function_uses_user_exception_payload_ref_param_read_only(
             self,
