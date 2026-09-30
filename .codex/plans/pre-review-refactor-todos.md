@@ -355,7 +355,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 优先复核的算法/协调模块：
 
 - [ ] `cyc/mir/exception_record_flow_analyzer.py`（1,055）
-- [ ] `cyc/codegen/ir_backend_provider.py`（833）
+- [x] `cyc/codegen/ir_backend_provider.py`（833 → 271；type/module、narrow provider 与 builder family 已拆出，facade 仅保留聚合 contract/manifest）
 - [ ] `cyc/mir/cleanup_contract.py`（766）
 - [ ] `cyc/mir/match_control_flow.py`（741）
 - [x] `cyc/codegen/callable_storage_meta.py`（693）
@@ -380,7 +380,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 处置 | 模块 | 证据/理由 |
 |---|---|---|
 | 拆分 | `cyc/mir/exception_record_flow_analyzer.py`（1,055） | record-flow 查询、payload alias 和 cleanup 判定有多个变化原因；后续按 query/ownership/cleanup 闭包拆分。 |
-| 拆分 | `cyc/codegen/ir_backend_provider.py`（833） | provider 生命周期、缓存键、module/build surface 混合；应按 provider contract、cache、link surface 拆分。 |
+| 拆分完成 | `cyc/codegen/ir_backend_provider.py`（833 → 271） | type/module、cache/constant/EH 与 builder control-flow/memory/arithmetic contract 已迁入职责模块；原 facade 仅保留兼容聚合、`IRBackendProvider` 与 migration manifest。 |
 | 拆分 | `cyc/mir/match_control_flow.py`（739） | match 编排、case binding、narrowing 与 variant ABI 混合；保留递归 pattern helper，拆出 orchestration。 |
 | 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
 | 拆分增量 | `cyc/hir/modules.py`（647 → 455） | 已拆出 builtin/入口/签名初始化与 TypeFlow/全局初始化后分析；typed load session、cache 和 import graph 生命周期仍待独立收口。 |
@@ -2684,3 +2684,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `913 modules / 0 findings`；feature ownership audit passed；IR factory/native provider structure `14 passed / 32 subtests`。
 - facade 由 650 行降至 551 行；builder 其余 arithmetic/memory contract、cleanup contract、composition-root、PRE-010
   长函数和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 codegen IR backend builder family closure
+
+- 将 `IRBackendBuilderProvider` 的 memory/aggregate/call 与 arithmetic/comparison/cast 能力分别迁入
+  `ir_backend_builder_memory.py`、`ir_backend_builder_arithmetic.py`；`ir_backend_provider.py` 仅保留兼容聚合
+  protocol、完整 provider contract 与 migration manifest。
+- 保持 builder method 名称、参数/返回契约、zero-cost EH 控制流边界、native provider surface 和 LLVM ABI 不变；
+  未修改生成文件、LLJIT 子模块或调用方 import 路径。
+- 验证：compileall、目标 Ruff、三个模块 BasedPyright `0 errors / 0 warnings`；Python coding-standard strict
+  `915 modules / 0 findings`；feature ownership audit passed；IR factory/native provider structure `14 passed / 32
+  subtests`；`git diff --check` 通过。
+- `ir_backend_provider.py` 由 833 行降至 271 行，PRE-009 该 facade 复核项关闭；cleanup contract、三大
+  composition-root、PRE-010 长函数和 PRE-013 最终 compiler/ABI/LLJIT/native 门禁仍未完成。

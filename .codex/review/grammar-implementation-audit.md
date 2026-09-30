@@ -1537,3 +1537,10 @@ composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
 MIR/LLVM ABI、native provider surface 或 zero-cost EH terminator 语义。两个模块 BasedPyright `0/0`、Ruff/compileall，
 coding-standard strict `913/0`，feature ownership passed，IR factory/native provider structure `14 passed / 32 subtests`。
 builder 其余 arithmetic/memory contract、其他 codegen 大模块、composition-root 与最终 ABI/LLJIT/native 验证继续列入待办。
+
+2026-10-01 codegen IR backend builder family closure：memory/aggregate/call 与 arithmetic/comparison/cast contract 已拆至
+`ir_backend_builder_memory.py`、`ir_backend_builder_arithmetic.py`，原 `ir_backend_provider.py` 仅保留兼容聚合 facade、
+完整 provider protocol 和 migration manifest。未修改 ANTLR 生成物、HIR grammar、MIR/LLVM ABI、native provider surface
+或 zero-cost EH 语义。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict `915/0`，feature ownership
+passed，IR factory/native provider structure `14 passed / 32 subtests`；剩余 cleanup contract、composition-root 与最终
+ABI/LLJIT/native 验证继续列入待办。

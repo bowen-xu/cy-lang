@@ -1315,6 +1315,13 @@ surface 与 LLVM ABI 边界保持不变。两个模块 BasedPyright `0/0`、Ruff
 feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。builder 其余 contract、cleanup
 contract、composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
 
+2026-10-01 PRE-009 codegen IR backend builder family closure：memory/aggregate/call 与 arithmetic/comparison/cast
+contract 已分别迁入 `ir_backend_builder_memory.py`、`ir_backend_builder_arithmetic.py`；`ir_backend_provider.py` 现仅
+保留兼容聚合 protocol、完整 provider contract 和 migration manifest。builder method、zero-cost EH 控制流、native
+provider surface 与 LLVM ABI 边界保持不变。三个模块 BasedPyright `0/0`、Ruff/compileall，coding-standard strict
+`915/0`、feature ownership passed；IR factory/native provider structure `14 passed / 32 subtests`。facade 由 833 行降至
+271 行；cleanup contract、composition-root、PRE-010 长函数与 PRE-013 最终 ABI/LLJIT/native 门禁仍待处理。
+
 2026-10-01 PRE-009 codegen IR backend narrow contract closure：cache-key、constant 与 zero-cost EH provider 已分别
 迁入 `ir_backend_cache_key_provider.py`、`ir_backend_constant_provider.py`、`ir_backend_eh_provider.py`；原 facade 继续
 re-export 兼容名称并保留 builder/aggregate contract 与 migration manifest。cache identity、constant construction、native
