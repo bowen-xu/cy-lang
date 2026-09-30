@@ -1342,6 +1342,12 @@ field ownership 与 ABI 保持不变。目标 BasedPyright `0 errors / 1 warning
 `521 modules / 0 findings` 与 class value/field assignment 精准集成 `26 passed` 通过。其余 codegen 大模块及 PRE-013
 最终门禁仍未完成。
 
+2026-09-30 完成 dict instruction dispatch host contract：`DictContainerHost` 以显式 stub 声明 dict dispatch、value
+retain 与 destructor 协作边界，使 dict fragment 不再依赖未声明的开放式 composition-root 成员；dict metadata、payload
+ownership、cleanup 顺序与 runtime ABI 保持不变。目标 BasedPyright `0 errors / 6 warnings`、Ruff、compileall 与
+dict structure `6 passed / 8 subtests` 通过。其余 codegen 大模块、EH/vref 静态库存、composition-root 完整迁移及
+PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
 2026-09-30 完成 global declaration host contract：`globals.py` 通过独立 `global_codegen_host` 声明 global cache、
 callable-storage ABI、tuple layout 与 initializer/linkage provider，LLVM composition root 仅在调用边界适配；global
 初始化、读取与 ABI 保持不变。目标 BasedPyright `0 errors / 0 warnings`，Ruff/compileall、compiler coding-standard

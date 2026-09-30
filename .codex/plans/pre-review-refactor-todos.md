@@ -2383,3 +2383,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：body/declaration BasedPyright 均 `0 errors`（body 7 warnings、declaration 0 warnings），Ruff、compileall、
   compiler coding-standard `521 modules / 0 findings`，function structure `6 passed / 7 subtests`。
 - 其余 codegen 大模块、composition-root provider 签名统一与 PRE-013 最终门禁仍未完成。
+
+### 2026-09-30 PRE-004 dict instruction dispatch host contract
+
+- 补齐 `DictContainerHost` 对 dict new/copy/set/lookup/index/membership dispatch、value retain 与 value destructor
+  的静态协作声明，使 `dict_container_instruction_dispatch.py` 的 composition-root 边界覆盖实际调用面；不改变
+  dict metadata、payload ownership、cleanup 顺序或 runtime ABI。
+- 验证：目标 BasedPyright `0 errors / 6 warnings`，Ruff、compileall 与 dict structure `6 passed / 8 subtests`
+  通过。
+- numeric/objects/externs/inline_builtins 大模块、其余 EH/vref 静态库存、composition-root 完整迁移和 PRE-013
+  最终 ABI/LLJIT/native 门禁仍未完成。

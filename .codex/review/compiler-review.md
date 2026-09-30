@@ -1139,3 +1139,9 @@ global cache、callable-storage ABI、tuple layout、initializer/linkage provide
 LLVM composition root 在调用边界显式适配。目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、compiler
 coding-standard `520 modules / 0 findings`，module global initializer/read 精准集成 `3 passed`。其余大模块和 PRE-013
 最终门禁仍未完成。
+
+2026-09-30 完成 PRE-004 dict instruction dispatch host contract：`DictContainerHost` 补齐 dict new/copy/set/lookup/
+index/membership dispatch、value retain 与 value destructor 的静态协作声明，覆盖实际 fragment 调用面；不改变
+dict metadata、payload ownership、cleanup 顺序或 runtime ABI。目标 BasedPyright `0 errors / 6 warnings`、Ruff、
+compileall 与 dict structure `6 passed / 8 subtests` 通过。numeric/objects/externs/inline_builtins 大模块、其余
+EH/vref 静态库存、composition-root 完整迁移和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

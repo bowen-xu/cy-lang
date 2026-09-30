@@ -80,6 +80,53 @@ class DictContainerHost(ContainerRuntimeHost, Protocol):
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> bool: ...
+    def _emit_dict_new(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _emit_dict_copy_instruction(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _emit_dict_set_instruction(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _emit_dict_lookup_address(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _emit_dict_index_address(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+        *,
+        is_key: bool,
+    ) -> None: ...
+    def _emit_dict_membership_mutation(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _retain_dict_value(
+        self,
+        value: ContainerIRValueLike,
+        value_type: HirType,
+        value_var: MirVar | None,
+        metadata: DictContainerMetadata,
+    ) -> ContainerIRValueLike: ...
+    def _emit_dict_value_destructor(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key_pointer: ContainerIRValueLike,
+        value_type: HirType,
+        name: str,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
     def _retain_dict_for_value_boundary(
         self,
         dict_pointer: ContainerIRValueLike,
