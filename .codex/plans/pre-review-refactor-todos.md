@@ -2769,3 +2769,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   rethrow 和 cleanup ownership 行为不变。
 - 验证：finally/lowering/unwind/record dependency 精准回归 `40 passed / 82 subtests`；相关模块 compileall、Ruff、
   BasedPyright `0 errors / 0 warnings`。其余 cleanup contract、其他 composition-root 与 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 当前收口快照
+
+- 本轮新增两批已提交：`3ba7d51d`（exception-record container flow 与 payload 静态宿主收口）和 `cefeefb7`
+  （finally cleanup 组合根收口）。工作树干净；全仓 compileall、Python coding-standard strict `919 modules / 0 findings`、
+  TypeFlow/tools BasedPyright `0 errors / 0 warnings`、feature ownership audit 与 compiler dependency audit（555 modules、
+  2,085 edges、0 SCC）均通过。
+- 当前仍明确未完成且已记录：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 解耦、约 20 个仍属真实职责
+  闭包的大模块、PRE-010 其余长函数、PRE-011 动态访问/宽异常边界，以及 PRE-013 全量 compiler/integration、容器/vref/EH、
+  ABI、LLJIT/native 长门禁。生成代码与 `lljit/` 子模块不计入人工规范债务。

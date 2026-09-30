@@ -1321,6 +1321,12 @@ EH/cleanup 大模块、composition-root 完整迁移和 PRE-013 compiler/ABI/LLJ
 lowering/unwind/record dependency 精准回归 `40 passed / 82 subtests`，相关模块 BasedPyright `0/0`、Ruff/compileall
 通过。cleanup contract、其他 composition-root 与 PRE-013 最终门禁仍待完成。
 
+2026-10-01 当前收口快照：本轮 `3ba7d51d` 与 `cefeefb7` 已提交，工作树干净。全仓 compileall、coding-standard strict
+`919/0`、TypeFlow/tools BasedPyright `0/0`、feature ownership audit 与 dependency audit（555 modules、2,085 edges、0 SCC）
+通过；MIR exception dependency/EH 精准回归累计 `40 passed / 82 subtests`（另有 record-flow 批次 `164 passed / 38 subtests`）。
+仍待人工 review 后继续的是真实职责闭包大模块、三大 composition-root 完整 session/collaborator、PRE-010/PRE-011 与最终
+compiler/ABI/LLJIT/native 长门禁，未将未执行长测误报为全绿。
+
 2026-10-01 PRE-009 codegen IR backend builder control-flow closure：builder 定位、block 状态与 branch/return/
 invoke/landingpad/resume/switch 能力已拆至 `ir_backend_builder_control_flow.py`；原 facade 保留兼容 re-export、
 memory/aggregate、arithmetic/cast 和完整 provider 聚合。zero-cost EH control-flow、terminator 状态、native provider
