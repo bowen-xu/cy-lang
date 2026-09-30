@@ -363,7 +363,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] `cyc/mir/dict_views.py`（619）
 - [ ] `cyc/hir/builder_expressions.py`（619）
 - [ ] `cyc/mir/lifetimes.py`（612）
-- [ ] `cyc/hir/builder_statements.py`（612）
+- [x] `cyc/hir/builder_statements.py`（612，已降至 421）
 - [ ] `cyc/mir/tuples.py`（608）
 - [x] `cyc/mir/control_flow.py`（601，已降至 490）
 - [ ] `cyc/hir/semantic_analysis/calls.py`（601）
@@ -386,7 +386,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/hir/modules.py`（642） | module loading、identity、cache 和 import graph 生命周期混合；应拆出 typed load session。 |
 | 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
 | 拆分 | `cyc/hir/builder_expressions.py`（619） | CST expression construction 与错误定位/节点归一化混合；按 grammar expression family 拆分。 |
-| 拆分 | `cyc/hir/builder_statements.py`（612） | statement construction、scope marker 和 recovery 混合；按 declaration/control/exception 拆分。 |
+| 拆分增量 | `cyc/hir/builder_statements.py`（612 → 421） | match/case grammar construction 已迁入 `builder_match_statements.py` 并由显式 visitor contract 驱动；statement declaration/control/exception 编排仍保留在原 builder。 |
 | 拆分 | `cyc/mir/lifetimes.py`（612） | ownership registration、copy/destroy 和 scope transition 混合；按 lifecycle contract 拆分。 |
 | 拆分 | `cyc/mir/exception_try_callable_context.py`（601） | try path callable context 建立、复制和分支合并混合；按 context model/merge helper 拆分。 |
 | 拆分完成 | `cyc/mir/control_flow.py`（601 → 490） | 静态条件、`isinstance` 类型关系、range 常量方向与预声明去重迁入独立静态分析模块；branch/loop lowering 与 cleanup edge 作为同一控制流编排职责保留。 |
@@ -2501,3 +2501,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   feature ownership audit `passed`。
 - 据此关闭 PRE-009 中 `control_flow.py` 的超长模块复核项；PRE-009 其他模块、PRE-010 其余长方法及完整
   composition-root/session 和 PRE-013 最终门禁不受影响。
+
+### 2026-10-01 PRE-009 HIR match builder closure
+
+- 将 `builder_statements.py` 中的 match/case、tuple pattern、class pattern 构造迁入独立
+  `cyc/hir/builder_match_statements.py`，以 `MatchStatementBuilderHost` 明确依赖 `visit`、block、literal 和 type
+  builder 能力；原 builder 仅保留语句 visitor dispatch。ANTLR accessor 的 optional/single-or-list 形态在新模块内
+  通过窄 helper 收口，不改变 HIR 节点形状、模式绑定、guard 或错误语义。
+- 验证：新模块 BasedPyright `0 errors / 0 warnings`，Ruff、compileall、coding-standard strict `891 modules / 0 findings`；
+  scope match 精准回归 `130 passed / 109 deselected`，feature ownership audit `passed`。
+- 这是 HIR builder 的职责拆分增量；声明/control/exception statement 构造、其他大模块和 PRE-013 最终门禁仍未完成。

@@ -1436,3 +1436,8 @@ MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、scope �
 scalar/range lowering 不再经由 composition-root 私有方法取值；`control_flow.py` 降至 490 行并保留真正的
 branch/loop/cleanup 编排职责。MirLowerer root BasedPyright `0/0`，range `2 passed`、scope `3 passed`、MIR EH
 `143 passed`，未修改 HIR 语义、MIR opcode、zero-cost EH、payload ownership 或 native ABI。
+
+2026-10-01 HIR match builder closure：match/case 及 tuple/class 嵌套模式构造已从
+`cyc/hir/builder_statements.py` 提取至 `cyc/hir/builder_match_statements.py`，通过窄 visitor contract 读取
+ANTLR context；模式节点、绑定顺序与 guard 语义保持不变。新模块 `0 errors / 0 warnings`，scope match `130 passed`，
+coding-standard `891/0`，原 builder 降至 421 行；其他 HIR builder 职责与最终门禁继续列为未完成。

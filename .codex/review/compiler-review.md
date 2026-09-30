@@ -1210,3 +1210,8 @@ exception integration `282 passed / 35 subtests`、scope 精准 `3 passed`；其
 只保留 branch/loop lowering 与 cleanup edge 编排；MirLowerer root BasedPyright `0/0`，range `2 passed`、scope
 static-while `3 passed`、MIR EH `143 passed`，coding-standard `890/0`。该模块的 PRE-009 复核项关闭，其他大模块
 与最终门禁仍未完成。
+
+2026-10-01 HIR match builder closure：`builder_statements.py` 的 match/case 与嵌套 tuple/class pattern 构造已迁入
+`builder_match_statements.py`，由 `MatchStatementBuilderHost` 提供显式 visitor/block/literal/type contract；ANTLR
+optional accessor 只在新模块内收口，HIR 节点、模式绑定和 guard 行为保持不变。新模块 BasedPyright `0/0`，scope
+match `130 passed / 109 deselected`，coding-standard `891/0`；原 builder 降至 421 行，其他 builder/最终门禁仍待处理。

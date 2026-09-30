@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.grammar.antlr.CyParser import CyParser
+from cyc.hir.builder_match_statements import (
+    MatchStatementBuilderHost,
+    build_match_case,
+    build_match_statement,
+)
 from cyc.hir.nodes import (
     HirBreak,
     HirConstType,
@@ -256,212 +263,14 @@ class StatementBuilderMixin:
     def visitMatch_stmt(self, ctx: CyParser.Match_stmtContext) -> HirMatch:
         """构造 match 主体及按源码顺序排列的 case。"""
 
-        cases = [self.visitCase_clause(case_ctx) for case_ctx in ctx.case_clause()]
-        return HirMatch(subject=self.visit(ctx.expr()), cases=cases)
+        host = cast(MatchStatementBuilderHost, cast(object, self))
+        return build_match_statement(host, ctx)
 
     def visitCase_clause(self, ctx: CyParser.Case_clauseContext) -> HirMatchCase:
         """构造一条 match case 及其嵌套模式。"""
 
-        pattern = ctx.match_pattern()
-        body = self._visit_block(ctx.block())
-        guard = self.visit(ctx.expr()) if ctx.expr() else None
-        bind_name = ctx.NAME().getText() if ctx.NAME() else None
-        if pattern.getText() == "_":
-            return HirMatchCase(
-                kind="wildcard", body=body, guard=guard, bind_name=bind_name
-            )
-        if pattern.tuple_match_pattern():
-            return HirMatchCase(
-                kind="tuple",
-                pattern_elements=self._build_tuple_match_pattern_elements(
-                    pattern.tuple_match_pattern()
-                ),
-                body=body,
-                guard=guard,
-                bind_name=bind_name,
-            )
-        if pattern.class_match_pattern():
-            class_pattern = pattern.class_match_pattern()
-            return HirMatchCase(
-                kind="class",
-                pattern_type=HirUnresolvedType(name=class_pattern.type_name.text),
-                pattern_fields=[
-                    self._build_class_match_pattern_field(field_ctx)
-                    for field_ctx in class_pattern.class_match_pattern_field()
-                ],
-                pattern_elements=[
-                    self._build_class_match_pattern_element(element_ctx)
-                    for element_ctx in class_pattern.class_match_pattern_element()
-                ],
-                body=body,
-                guard=guard,
-                bind_name=bind_name,
-            )
-        if pattern.literal():
-            return HirMatchCase(
-                kind="literal",
-                pattern_expr=self.visitLiteral(pattern.literal()),
-                body=body,
-                guard=guard,
-                bind_name=bind_name,
-            )
-        return HirMatchCase(
-            kind="type",
-            pattern_type=self._visit_type(pattern.type_expr()),
-            body=body,
-            guard=guard,
-            bind_name=bind_name,
-        )
-
-    def _build_tuple_match_pattern_element(
-        self,
-        ctx: CyParser.Tuple_match_pattern_elementContext,
-    ) -> HirMatchCase:
-        if ctx.getText().startswith("*"):
-            text = ctx.getText()
-            bind_name = None if text == "*_" else text[1:]
-            return HirMatchCase(
-                kind="wildcard", body=[], bind_name=bind_name, is_rest=True
-            )
-        bind_name = ctx.NAME().getText() if ctx.NAME() else None
-        if ctx.getText().startswith("_"):
-            return HirMatchCase(kind="wildcard", body=[], bind_name=bind_name)
-        if ctx.tuple_match_pattern():
-            return HirMatchCase(
-                kind="tuple",
-                pattern_elements=self._build_tuple_match_pattern_elements(
-                    ctx.tuple_match_pattern()
-                ),
-                body=[],
-                bind_name=bind_name,
-            )
-        if ctx.class_match_pattern():
-            class_pattern = ctx.class_match_pattern()
-            return self._build_class_match_pattern_case(
-                class_pattern, bind_name=bind_name
-            )
-        if ctx.literal():
-            return HirMatchCase(
-                kind="literal",
-                pattern_expr=self.visitLiteral(ctx.literal()),
-                body=[],
-                bind_name=bind_name,
-            )
-        return HirMatchCase(
-            kind="type",
-            pattern_type=self._visit_type(ctx.type_expr()),
-            body=[],
-            bind_name=bind_name,
-        )
-
-    def _build_tuple_match_pattern_elements(
-        self,
-        ctx: CyParser.Tuple_match_patternContext,
-    ) -> list[HirMatchCase]:
-        elements = [
-            self._build_tuple_match_pattern_element(element)
-            for element in ctx.tuple_match_pattern_element()
-        ]
-        if sum(1 for element in elements if element.is_rest) > 1:
-            raise SyntaxError("tuple match pattern can contain only one rest element")
-        return elements
-
-    def _build_class_match_pattern_case(
-        self,
-        class_pattern: CyParser.Class_match_patternContext,
-        *,
-        bind_name: str | None = None,
-        field_name: str | None = None,
-    ) -> HirMatchCase:
-        return HirMatchCase(
-            kind="class",
-            pattern_type=HirUnresolvedType(name=class_pattern.type_name.text),
-            pattern_fields=[
-                self._build_class_match_pattern_field(field_ctx)
-                for field_ctx in class_pattern.class_match_pattern_field()
-            ],
-            pattern_elements=[
-                self._build_class_match_pattern_element(element_ctx)
-                for element_ctx in class_pattern.class_match_pattern_element()
-            ],
-            body=[],
-            bind_name=bind_name,
-            field_name=field_name,
-        )
-
-    def _build_class_match_pattern_field(
-        self,
-        ctx: CyParser.Class_match_pattern_fieldContext,
-    ) -> HirMatchCase:
-        field_name = ctx.field_name.text
-        bind_name = ctx.bind_name.text if ctx.bind_name else None
-        if ctx.tuple_match_pattern():
-            return HirMatchCase(
-                kind="tuple",
-                pattern_elements=self._build_tuple_match_pattern_elements(
-                    ctx.tuple_match_pattern()
-                ),
-                body=[],
-                bind_name=bind_name,
-                field_name=field_name,
-            )
-        if ctx.class_match_pattern():
-            return self._build_class_match_pattern_case(
-                ctx.class_match_pattern(), bind_name=bind_name, field_name=field_name
-            )
-        if ctx.literal():
-            return HirMatchCase(
-                kind="literal",
-                pattern_expr=self.visitLiteral(ctx.literal()),
-                body=[],
-                bind_name=bind_name,
-                field_name=field_name,
-            )
-        if ctx.type_expr():
-            return HirMatchCase(
-                kind="type",
-                pattern_type=self._visit_type(ctx.type_expr()),
-                body=[],
-                bind_name=bind_name,
-                field_name=field_name,
-            )
-        return HirMatchCase(
-            kind="wildcard", body=[], bind_name=bind_name, field_name=field_name
-        )
-
-    def _build_class_match_pattern_element(
-        self,
-        ctx: CyParser.Class_match_pattern_elementContext,
-    ) -> HirMatchCase:
-        bind_name = ctx.bind_name.text if ctx.bind_name else None
-        if ctx.getText().startswith("_"):
-            return HirMatchCase(kind="wildcard", body=[], bind_name=bind_name)
-        if ctx.tuple_match_pattern():
-            return HirMatchCase(
-                kind="tuple",
-                pattern_elements=self._build_tuple_match_pattern_elements(
-                    ctx.tuple_match_pattern()
-                ),
-                body=[],
-                bind_name=bind_name,
-            )
-        if ctx.class_match_pattern():
-            return self._build_class_match_pattern_case(
-                ctx.class_match_pattern(), bind_name=bind_name
-            )
-        if ctx.literal():
-            return HirMatchCase(
-                kind="literal",
-                pattern_expr=self.visitLiteral(ctx.literal()),
-                body=[],
-                bind_name=bind_name,
-            )
-        return HirMatchCase(
-            kind="type",
-            pattern_type=self._visit_type(ctx.type_expr()),
-            body=[],
-            bind_name=bind_name,
-        )
+        host = cast(MatchStatementBuilderHost, cast(object, self))
+        return build_match_case(host, ctx)
 
     def visitWhile_stmt(self, ctx: CyParser.While_stmtContext) -> HirWhile:
         """构造 while 循环。"""
