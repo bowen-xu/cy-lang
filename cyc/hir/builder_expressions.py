@@ -6,28 +6,21 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 from cyc.grammar.antlr.CyParser import CyParser
+from cyc.hir.builder_constructor_expressions import ConstructorExpressionBuilderMixin
+from cyc.hir.builder_reference_expressions import ReferenceExpressionBuilderMixin
 from cyc.hir.nodes import (
-    HirArrayConsExpr,
     HirAssign,
     HirAttr,
     HirBinOp,
     HirCall,
-    HirCrefExpr,
     HirDictLiteral,
     HirExpression,
     HirFunction,
-    HirGenericClassConsExpr,
-    HirGenericClassTypeObjectExpr,
-    HirHasattr,
-    HirIsinstance,
     HirKwStarArg,
     HirListLiteral,
     HirLiteral,
     HirNameRef,
-    HirNewExpr,
     HirParam,
-    HirRefExpr,
-    HirRefType,
     HirReturn,
     HirSetLiteral,
     HirSetType,
@@ -36,12 +29,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
-    HirTypeExpr,
     HirUnaryOp,
-    HirUnsafeCastExpr,
-    HirVariantConsExpr,
-    HirVariantType,
-    HirVrefExpr,
 )
 
 __all__: list[str] = ["ExpressionBuilderMixin", "HirArgList"]
@@ -62,7 +50,10 @@ class HirArgList:
         yield self.kwargs
 
 
-class ExpressionBuilderMixin:
+class ExpressionBuilderMixin(
+    ConstructorExpressionBuilderMixin,
+    ReferenceExpressionBuilderMixin,
+):
     """Build HIR expression nodes from ANTLR expression contexts."""
 
     def visitExpr(self, ctx: CyParser.ExprContext) -> HirExpression | None:
@@ -255,35 +246,6 @@ class ExpressionBuilderMixin:
         expr.resolved_type = HirSetType(inner=self._visit_type(ctx.type_expr()))
         return expr
 
-    def visitRefExpr(self, ctx: CyParser.RefExprContext) -> HirRefExpr:
-        """构造可变引用表达式。"""
-
-        return HirRefExpr(target=self.visit(ctx.expr()))
-
-    def visitCrefExpr(self, ctx: CyParser.CrefExprContext) -> HirCrefExpr:
-        """构造只读引用表达式。"""
-
-        return HirCrefExpr(target=self.visit(ctx.expr()))
-
-    def visitVrefExpr(self, ctx: CyParser.VrefExprContext) -> HirVrefExpr:
-        """构造接口值引用表达式。"""
-
-        return HirVrefExpr(
-            target_type=self._visit_type(ctx.type_expr()),
-            target=self.visit(ctx.expr()),
-        )
-
-    def visitUnsafeCastExpr(
-        self,
-        ctx: CyParser.UnsafeCastExprContext,
-    ) -> HirUnsafeCastExpr:
-        """构造显式 unsafe 引用转换。"""
-
-        return HirUnsafeCastExpr(
-            target_type=HirRefType(inner=self._visit_type(ctx.type_expr())),
-            value=self.visit(ctx.expr()),
-        )
-
     def visitLambdaExpr(self, ctx: CyParser.LambdaExprContext) -> HirNameRef:
         """构造 lambda 并返回其合成函数名称引用。"""
 
@@ -320,124 +282,6 @@ class ExpressionBuilderMixin:
         """处理 grammar 中的 lambda 子规则。"""
 
         return self._visit_lambda(ctx)
-
-    def visitNewExpr(self, ctx: CyParser.NewExprContext) -> HirNewExpr:
-        """构造普通或 placement ``new`` 表达式。"""
-
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist
-        placement = self.visit(ctx.expr()) if ctx.expr() else None
-        return HirNewExpr(
-            target_type=self._visit_type(ctx.type_expr()),
-            args=args,
-            kwargs=kwargs,
-            kw_unpack_args=arglist.kw_unpack_args,
-            placement=placement,
-        )
-
-    def visitArrayConsExpr(
-        self,
-        ctx: CyParser.ArrayConsExprContext,
-    ) -> HirArrayConsExpr:
-        """构造固定长度数组值。"""
-
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist
-        self._reject_kw_unpack(arglist, "array constructor")
-        if kwargs:
-            raise NotImplementedError(
-                "array constructor keyword arguments are not supported"
-            )
-        elements = []
-        if len(args) == 1 and isinstance(args[0], HirListLiteral):
-            elements = args[0].elements
-        elif len(args) != 0:
-            raise NotImplementedError(
-                "array constructors currently require a single list literal argument"
-            )
-        size = "..."
-        if ctx.expr():
-            size = self.visit(ctx.expr())
-        return HirArrayConsExpr(
-            element_type=self._visit_type(ctx.type_expr()),
-            size=size,
-            elements=elements,
-            default_initialized=len(args) == 0,
-        )
-
-    def visitGenericClassConsExpr(
-        self,
-        ctx: CyParser.GenericClassConsExprContext,
-    ) -> HirGenericClassConsExpr:
-        """构造显式类型实参的泛型类调用。"""
-
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist
-        type_exprs = ctx.type_expr()
-        if not isinstance(type_exprs, list):
-            type_exprs = [type_exprs]
-        call = HirGenericClassConsExpr(
-            class_name=ctx.NAME().getText(),
-            type_args=[self._visit_type(t) for t in type_exprs],
-            args=args,
-            kwargs=kwargs,
-            kw_unpack_args=arglist.kw_unpack_args,
-        )
-        return call
-
-    def visitGenericClassTypeObjectExpr(
-        self,
-        ctx: CyParser.GenericClassTypeObjectExprContext,
-    ) -> HirGenericClassTypeObjectExpr:
-        """构造泛型类类型对象表达式。"""
-
-        type_exprs = ctx.type_expr()
-        if not isinstance(type_exprs, list):
-            type_exprs = [type_exprs]
-        return HirGenericClassTypeObjectExpr(
-            class_name=ctx.NAME().getText(),
-            type_args=[self._visit_type(t) for t in type_exprs],
-        )
-
-    def visitVariantConsExpr(
-        self,
-        ctx: CyParser.VariantConsExprContext,
-    ) -> HirVariantConsExpr:
-        """构造显式 variant 值。"""
-
-        type_exprs = ctx.type_expr()
-        if not isinstance(type_exprs, list):
-            type_exprs = [type_exprs]
-        return HirVariantConsExpr(
-            variant_type=HirVariantType(
-                members=[self._visit_type(t) for t in type_exprs]
-            ),
-            value=self.visit(ctx.expr()),
-        )
-
-    def visitIsinstanceExpr(
-        self,
-        ctx: CyParser.IsinstanceExprContext,
-    ) -> HirIsinstance:
-        """构造运行时类型检查表达式。"""
-
-        return HirIsinstance(
-            expr=self.visit(ctx.expr()),
-            type=self._visit_type(ctx.type_expr()),
-        )
-
-    def visitTypeExpr(self, ctx: CyParser.TypeExprContext) -> HirTypeExpr:
-        """构造运行时类型标识查询。"""
-
-        return HirTypeExpr(expr=self.visit(ctx.expr()))
-
-    def visitHasattrExpr(self, ctx: CyParser.HasattrExprContext) -> HirHasattr:
-        """构造运行时字段存在性查询。"""
-
-        s = ctx.STRING().getText()
-        if s.startswith(('"', "'")):
-            s = s[1:-1]
-        return HirHasattr(obj=self.visit(ctx.expr()), name=s)
 
     def visitSliceConsExpr(self, ctx: CyParser.SliceConsExprContext) -> HirSlice:
         """构造显式 ``slice(...)`` 值。"""

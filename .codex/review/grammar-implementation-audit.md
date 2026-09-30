@@ -1448,6 +1448,11 @@ key 与语义阶段顺序保持不变。`modules.py` 由 647 行降至 455 行�
 coding-standard `894/0`、module/import `7 passed`、TypeFlow bridge `39 passed`，feature ownership passed。typed load
 session、cache/import graph 生命周期仍是后续拆分项，不能把本批次记录解释为全部 HIR module loader 已完成。
 
+2026-10-01 HIR expression constructor/reference closure：new/array/generic/variant constructor、runtime type-query
+和 ref/cref/vref/unsafe-cast 的语法构造已从 `builder_expressions.py` 拆出；ANTLR 访问顺序、HIR 节点形状与错误行为
+保持不变。主模块 619→477 行，三个模块 Ruff/compileall/coding-standard `897/0`，scope/container `102 passed`，
+feature ownership passed；trailer/argument/assignment 与其他 grammar family 仍由后续批次处理。
+
 2026-10-01 exception try callable path closure：try 前 callable storage 的递归路径搜索已独立为
 `cyc/mir/exception_try_callable_path.py`，只消费异常 flow host 的语句更新 contract；if/match/loop/try 的路径复制与
 回退语义保持不变。原模块 601→479 行，两个模块 BasedPyright `0/0`，MIR EH/exception integration `425 passed /

@@ -385,7 +385,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | 已将纯 recursive ABI projection/child lookup 拆到 `callable_storage_projection.py`；原模块保留 MIR variable metadata binding。 |
 | 拆分增量 | `cyc/hir/modules.py`（647 → 455） | 已拆出 builtin/入口/签名初始化与 TypeFlow/全局初始化后分析；typed load session、cache 和 import graph 生命周期仍待独立收口。 |
 | 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
-| 拆分 | `cyc/hir/builder_expressions.py`（619） | CST expression construction 与错误定位/节点归一化混合；按 grammar expression family 拆分。 |
+| 拆分增量 | `cyc/hir/builder_expressions.py`（619 → 477） | constructor/type-query 与 reference/cast grammar family 已迁出；trailer/argument/assignment 与基础表达式折叠仍由原 builder 拥有。 |
 | 拆分增量 | `cyc/hir/builder_statements.py`（612 → 421） | match/case grammar construction 已迁入 `builder_match_statements.py` 并由显式 visitor contract 驱动；statement declaration/control/exception 编排仍保留在原 builder。 |
 | 拆分 | `cyc/mir/lifetimes.py`（612） | ownership registration、copy/destroy 和 scope transition 混合；按 lifecycle contract 拆分。 |
 | 拆分增量 | `cyc/mir/exception_try_callable_context.py`（601 → 479） | 递归 try-path 状态搜索已迁入独立路径分析函数；context 建立、storage 更新和结果适配仍由原 mixin 拥有。 |
@@ -2533,6 +2533,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `425 passed / 35 subtests`。
 - 原模块由 601 行降至 479 行；PRE-009 其余大模块、PRE-010 其余长函数、composition-root 完整 session/collaborator
   和 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-009 HIR expression constructor/reference closure
+
+- 将 `builder_expressions.py` 的 new、数组/泛型/variant constructor、`isinstance`/`type`/`hasattr` 查询迁入
+  `builder_constructor_expressions.py`，将 ref/cref/vref/unsafe-cast 迁入 `builder_reference_expressions.py`；主
+  expression builder 仍拥有 trailer、argument、assignment 和基础运算折叠。HIR 节点形状、ANTLR 访问顺序与错误语义保持不变。
+- 验证：三个模块 Ruff、compileall、coding-standard strict `897 modules / 0 findings`；scope/container 精准回归
+  `102 passed / 264 deselected`，feature ownership audit `passed`。
+- 原模块由 619 行降至 477 行；剩余 expression family、其他大模块、PRE-010 长函数、完整 composition-root 和
+  PRE-013 最终 ABI/LLJIT/native 门禁仍待处理。
 
 ### 2026-10-01 最终收口快照
 

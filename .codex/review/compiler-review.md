@@ -780,6 +780,12 @@ hash summary、literal matching 和 ownership 语义。目标 BasedPyright `0 er
 完整 TypeFlow `2129 passed / 383 subtests` 与 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow
 静态快照降至 `2656 errors / 11466 warnings`。StopIteration carrier、adapter/tools/composition-root 及最终
 ABI/LLJIT/native 门禁仍待处理。
+
+2026-10-01 HIR expression constructor/reference closure：`builder_expressions.py` 的 constructor/type-query 与
+reference/cast grammar family 已分别迁入 `builder_constructor_expressions.py`、`builder_reference_expressions.py`，主
+builder 继续负责 trailer、argument、assignment 和基础运算折叠；HIR 节点与错误语义保持不变。原模块 619→477 行，
+coding-standard `897/0`，Ruff/compileall、scope/container 精准回归 `102 passed / 264 deselected`、feature ownership
+audit passed。其余 expression family 与最终门禁仍待处理。
 2026-09-30 完成 PRE-002 allocation calls host contract：alloc/dealloc、slice、iterator protocol、named builtin
 call 与 keyword normalization 模块改用显式宿主协作协议，并收紧 slice 常量边界类型；保持 allocation generation、
 ownership facts、builtin dispatch 与 unknown-external policy 语义。目标 BasedPyright `0 errors / 60 warnings`、
