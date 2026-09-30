@@ -1624,6 +1624,11 @@ clean-context copy 抽为窄协作方法，主扫描由 240 行降至 192 行；
 边界保持不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；剩余 PRE-010/PRE-011、
 composition-root owner migration 与 PRE-013 全量门禁仍未完成。
 
+2026-10-01 PRE-010 MIR finally-loop leaf analysis closure：进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定与
+clean/legacy callable 状态更新抽为窄协作方法，主体由 192 行降至 147 行；class-value initializer unwind、call boundary、cleanup 与
+loop-exit fail-closed 语义保持不变。compileall/Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests` 通过；剩余
+PRE-010/PRE-011、composition-root owner migration 与 PRE-013 全量门禁仍未完成。
+
 2026-10-01 PRE-004 TypeInferrer module-session ownership increment：新增 `TypeInferenceModuleSession` 集中拥有当前模块与 binding
 索引，`infer()`/`configure_module_bindings()` 改为显式 session API；现有 mixin 私有访问通过明确属性边界兼容，声明顺序、alias/protocol
 检查和 monomorphized append 行为保持不变。HIR structure `17 passed / 41 subtests`，scope-overloader `126 passed`，3 个 const-eval

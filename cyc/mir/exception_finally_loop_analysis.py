@@ -46,6 +46,70 @@ class ExceptionFinallyLoopAnalysisMixin:
             **context.as_mutable_support_kwargs(),
         )
 
+    def _try_finally_loop_exit_leaf_supports_zero_cost(
+        self: ExceptionFinallyHost,
+        nested: HirStatement,
+        current_func: HirFunction | None,
+        visiting: set[int] | None,
+        context: TryCallableContext,
+    ) -> bool:
+        """检查不含控制流子体的 finally-loop 语句及其调用边界。"""
+        if isinstance(
+            nested, HirVarDecl
+        ) and not self._var_decl_supports_zero_cost_fast_path(
+            nested,
+            current_func,
+            **context.as_mutable_support_kwargs(),
+        ):
+            return False
+        if isinstance(
+            nested, HirDel
+        ) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+            return False
+        self._update_clean_callable_context_from_stmt(
+            nested,
+            context.clean_callable_names,
+            clean_callable_list_names=context.clean_callable_list_names,
+            clean_callable_dict_names=context.clean_callable_dict_names,
+            clean_callable_set_names=context.clean_callable_set_names,
+            clean_callable_tuple_names=context.clean_callable_tuple_names,
+            clean_callable_array_names=context.clean_callable_array_names,
+            clean_callable_list_iterator_names=context.clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=context.clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=context.clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=context.clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=context.clean_callable_dict_view_iterator_names,
+        )
+        self._update_legacy_callable_boundary_context_from_stmt(
+            nested,
+            context.legacy_callable_boundary_names,
+        )
+        if not self._stmt_contains_call_expr(nested):
+            return True
+        if (
+            isinstance(nested, HirVarDecl)
+            and self._local_exact_class_value_decl_supports_zero_cost_fast_path(
+                nested,
+                nested.type_annotation or nested.resolved_type,
+            )
+            and not self._local_exact_class_value_decl_initializer_may_unwind(
+                nested, visiting
+            )
+        ):
+            return True
+        return self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+            nested,
+            current_func=current_func,
+            clean_callable_names=context.clean_callable_names,
+            clean_callable_list_names=context.clean_callable_list_names,
+            clean_callable_dict_names=context.clean_callable_dict_names,
+            clean_callable_set_names=context.clean_callable_set_names,
+            clean_callable_tuple_names=context.clean_callable_tuple_names,
+            clean_callable_array_names=context.clean_callable_array_names,
+            clean_callable_array_iterator_names=context.clean_callable_array_iterator_names,
+            legacy_callable_boundary_names=context.legacy_callable_boundary_names,
+        )
+
     def _local_exact_class_value_decl_initializer_may_unwind(
         self: ExceptionFinallyHost,
         stmt: HirVarDecl,
@@ -203,11 +267,7 @@ class ExceptionFinallyLoopAnalysisMixin:
                 continue
             if isinstance(nested, (HirRaise, HirReturn, HirFor, HirWhile, HirFunction)):
                 return False, saw_loop_exit
-            if isinstance(
-                nested, HirVarDecl
-            ) and not self._var_decl_supports_zero_cost_fast_path(
-                nested,
-                current_func,
+            context = TryCallableContext(
                 clean_callable_names=clean_callable_names,
                 clean_callable_list_names=clean_callable_list_names,
                 clean_callable_dict_names=clean_callable_dict_names,
@@ -220,53 +280,12 @@ class ExceptionFinallyLoopAnalysisMixin:
                 clean_callable_array_iterator_names=clean_callable_array_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
-            ):
-                return False, saw_loop_exit
-            if isinstance(
-                nested, HirDel
-            ) and not self._del_stmt_supports_zero_cost_fast_path(nested):
-                return False, saw_loop_exit
-            self._update_clean_callable_context_from_stmt(
+            )
+            if not self._try_finally_loop_exit_leaf_supports_zero_cost(
                 nested,
-                clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_array_names=clean_callable_array_names,
-                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-            )
-            self._update_legacy_callable_boundary_context_from_stmt(
-                nested, legacy_callable_boundary_names
-            )
-            if self._stmt_contains_call_expr(nested):
-                if (
-                    isinstance(nested, HirVarDecl)
-                    and self._local_exact_class_value_decl_supports_zero_cost_fast_path(
-                        nested,
-                        nested.type_annotation or nested.resolved_type,
-                    )
-                    and not self._local_exact_class_value_decl_initializer_may_unwind(
-                        nested, visiting
-                    )
-                ):
-                    continue
-                if self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
-                    nested,
-                    current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                ):
-                    continue
+                current_func,
+                visiting,
+                context,
+            ):
                 return False, saw_loop_exit
         return True, saw_loop_exit

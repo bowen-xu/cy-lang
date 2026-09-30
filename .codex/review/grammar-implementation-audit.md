@@ -1725,6 +1725,11 @@ clean-context 复制迁入 `_try_finally_loop_exit_branch_supports_zero_cost`；
 fail-closed、nested try 与 zero-cost EH 语义不变。MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、compileall/Ruff
 通过；其余 PRE-010/PRE-011、composition-root session/collaborator 与 PRE-013 最终门禁仍未完成。
 
+2026-10-01 PRE-010 MIR finally-loop leaf analysis closure：`exception_finally_loop_analysis.py` 将 var/del/call leaf 处理与 clean/legacy
+callable 更新迁入 `_try_finally_loop_exit_leaf_supports_zero_cost`，主体由 192 行降至 147 行；显式 `TryCallableContext` copy、cleanup、
+initializer unwind 与 loop-exit fail-closed 语义保持不变。MIR EH `143 passed`、exception integration `282 passed / 35 subtests`、
+compileall/Ruff 通过；其余 PRE-010/PRE-011、composition-root session/collaborator 与 PRE-013 最终门禁仍未完成。
+
 2026-10-01 PRE-010 MIR finally-body cleanup analysis closure：`exception_finally_body_analysis.py` 的 finally 扫描函数由 241 行降至
 177 行，新增循环上下文与 return-call 协作契约；BasedPyright/Ruff/compileall 通过，MIR EH `143 passed`，未修改生成代码或 `lljit/`。
 zero-cost EH、cleanup、nested try 和 callable context 边界保持不变，其余 PRE-010/PRE-011、composition-root 与 PRE-013 继续待办。

@@ -3143,6 +3143,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
 - 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
 
+### 2026-10-01 PRE-010 MIR finally-loop leaf analysis closure
+
+- 进一步将 `exception_finally_loop_analysis.py` 的 var/del/call leaf 判定和 clean/legacy callable 状态更新抽为 `_try_finally_loop_exit_leaf_supports_zero_cost`；主体扫描由 192 行降至 147 行。
+- 保持 class-value initializer unwind 检查、direct/clean callable call boundary、cleanup 与 loop-exit fail-closed 语义不变；同批分支 context 继续使用显式 `TryCallableContext` copy。
+- 验证：compileall、Ruff、MIR EH `143 passed`、exception integration `282 passed / 35 subtests`。
+- 仍未完成：剩余 PRE-010/PRE-011 特殊长函数、三大 composition-root 完整 owner migration、PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
+
 ### 2026-10-01 PRE-004 TypeInferrer module-session ownership increment
 
 - 新增 `TypeInferenceModuleSession`，集中拥有当前模块、class/protocol/type-alias 索引、alias resolving 状态、module-assigned 集合和 grounding 空间；`TypeInferrer` 通过显式属性边界兼容现有 feature mixin 调用。
