@@ -274,7 +274,9 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # å®žä¾
         result.add_incoming(is_match, load_block)
         self._bind_mir_var(destination, result)
 
-    def _emit_vref_extract_type_id(self: _VrefCodegenHost, instr: MirInstr, vref_value: object) -> None:
+    def _emit_vref_extract_type_id(
+        self: _VrefCodegenHost, instr: MirInstr, vref_value: object
+    ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name="vref_type_obj")
         vtable_ptr = self._extract_value(vref_value, 1, name="vref_type_table")
