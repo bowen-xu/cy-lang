@@ -1931,6 +1931,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native
   门禁仍未完成。
 
+### 2026-09-30 PRE-002 tools compiler-gate CLI payload contract
+
+- 为 `tools/compiler_gate_cli.py` 增加显式 gate payload 映射收窄，消除动态 `object` 访问和静态循环导入告警；保持
+  CLI 参数、summary 输出、失败回传与 gate 执行顺序不变。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 44 warnings`；全仓 coding-standard strict `876 modules / 0 findings`；
+  ownership audit 通过。
+- tools 编号分片、reader/prepare/verify 长职责、adapter 动态类型债务、composition-root 迁移及 PRE-013 最终
+  ABI/LLJIT/native 门禁仍未完成，继续保留在待办中。
+
 ### 2026-09-30 PRE-002 iterator/unpack host contract
 
 - 为 `typeflow/engine_iterator_and_unpack.py` 建立显式宿主协作协议，覆盖 iterator cursor/StopIteration、star/kwstar

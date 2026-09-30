@@ -850,6 +850,12 @@ BasedPyright `0 errors / 95 warnings`、Ruff/compileall、完整 TypeFlow `2129 
 coding-standard strict `876 modules / 0 findings` 通过；TypeFlow 全目录静态快照降至 `1757 errors / 10212 warnings`。
 adapter、tools 其余静态债务、composition-root、长函数和 PRE-013 最终门禁仍待完成。
 
+2026-09-30 完成 PRE-002 tools compiler-gate CLI payload contract：为 gate summary payload 增加显式映射收窄，
+消除动态 `object` 访问和静态循环导入告警；保持 CLI 参数、summary 输出、失败回传与 gate 执行顺序不变。目标
+BasedPyright `0 errors / 44 warnings`、compileall、Ruff 与全仓 coding-standard strict `876 modules / 0 findings`
+通过；ownership audit 通过。tools 编号分片、reader/prepare/verify 长职责、adapter 动态类型债务、composition-root
+和 PRE-013 最终门禁仍待完成。
+
 2026-09-30 完成 PRE-002 iterator/unpack host contract：iterator cursor/StopIteration、star/kwstar unpack、静态
 tuple/list/dict entries、lvalue 写回与 lazy iterator effects 模块改用显式宿主协作协议，并收紧 current-module、
 storage type 与 keyword unpack 返回类型边界；保持 iterator ownership、参数展开、cleanup 与异常语义。目标
