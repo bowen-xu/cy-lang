@@ -7,6 +7,7 @@ from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRFunctionLike,
     VrefTableIRValueLike,
 )
+from cyc.codegen.vref_wrapper_codegen_host import VrefWrapperCodegenHost
 from cyc.hir.nodes import HirClass, HirFunction, HirProtocol, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import (
@@ -22,7 +23,7 @@ from cyc.mir.module_abi import MirCallableAbiMetadata
 
 __all__: list[str] = ["VrefTableCodegenHost"]
 
-class VrefTableCodegenHost(Protocol):
+class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     """声明 vref table fragments 从 composite codegen 消费的能力。"""
 
     _block_cache: dict[str, object]
