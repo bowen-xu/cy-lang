@@ -1658,6 +1658,11 @@ coding-standard 922/0；其余 gate state contract 与 PRE-013 runtime gate 继�
 样例语义、gate 状态字段或 ABI 检查边界；两个阶段 BasedPyright/Ruff/compileall 0/0，coding-standard 922/0。其他 external
 lifecycle state contract 和 PRE-013 runtime gate 继续待办。
 
+2026-10-01 external lifecycle compile probe contract：prepare-09 已声明窄 compile-file 与阶段 state Protocol，显式建模
+source/root/compile 入口和生命周期探针回调，并消费文件写入返回值；编译参数、IR 函数提取和 gate 状态字段保持不变。
+目标 BasedPyright/Ruff/compileall 0/0，coding-standard 922/0；其他 external lifecycle state contract 与 PRE-013 runtime gate
+继续待办。
+
 2026-10-01 收口复核：工作树干净；`compileall cyc typeflow tools`、Python coding-standard strict `921/0`、feature ownership
 audit、compiler dependency audit `557 modules / 2,097 edges / 0 SCC` 及已改工具/adapter/ownership 窄测 `178 passed` 均通过。
 本次未运行全量 compiler/integration、ABI、LLJIT/native 长门禁；三大 composition-root 完整 session/collaborator、剩余职责大模块、

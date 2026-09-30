@@ -2918,6 +2918,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 两个阶段 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，全仓 coding-standard strict 保持 `922 modules / 0 findings`。
 - 其他 external lifecycle workspace/verify 阶段的动态 state 类型库存和 PRE-013 完整 runtime gate 继续列为未完成。
 
+### 2026-10-01 PRE-002 external lifecycle compile probe contract
+
+- 为 external_lifecycle_prepare_09.py 增加窄 compile-file 与阶段 state Protocol，显式声明 source、root、编译入口和两个
+  生命周期探针回调；补齐文件写入返回值消费，不改变 probe 编译参数、IR 函数提取或 gate 状态字段。
+- 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，全仓 coding-standard strict 保持 `922 modules / 0 findings`。
+- 其他 external lifecycle workspace/verify state contract 与 PRE-013 完整 runtime gate 继续列为未完成。
+
 ### 2026-10-01 收口门禁复核与剩余项记录
 
 - 撤回未通过验证的 `TypeInferenceSession` 试验性改动；未将属性覆盖错误、未解释 suppression 或未验证行为带入工作树。

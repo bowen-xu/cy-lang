@@ -1454,6 +1454,11 @@ destructor_policy_prepare_02 增加最小阶段 state Protocol，明确 checks�
 已显式化，textwrap.dedent 输入、样例语义和 gate 状态字段保持不变。两个阶段 compileall/Ruff/BasedPyright 均为 0/0，
 coding-standard 922/0；其他 external lifecycle workspace/verify state contract 与 PRE-013 runtime gate 继续待办。
 
+2026-10-01 PRE-002 external lifecycle compile probe contract：external_lifecycle_prepare_09.py 增加窄 compile-file 与阶段
+state Protocol，显式声明 source/root/compile 入口和生命周期探针回调，并消费文件写入返回值；编译参数、IR 函数提取和 gate
+状态字段不变。目标模块 compileall/Ruff/BasedPyright 0/0，coding-standard 922/0；其他 external lifecycle state contract
+与 PRE-013 runtime gate 继续待办。
+
 2026-10-01 收口门禁复核：撤回未通过验证的 `TypeInferenceSession` 试验性改动，工作树保持干净。轻量门禁通过：全目录
 `compileall`、Python coding-standard strict `921 modules / 0 findings`、feature ownership `findings=[]`、compiler dependency
 `557 modules / 2,097 edges / 0 SCC`；已改 tools/TypeFlow adapter/ownership 结构窄测合计 `178 passed`。未将全量 compiler/integration、
