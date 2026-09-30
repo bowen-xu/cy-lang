@@ -1522,3 +1522,7 @@ Ruff/compileall 与 coding-standard strict `922/0` 通过。
 2026-10-01 PRE-002 callable-storage finish state contract：callable-storage finish 通过专用 Protocol 收窄 54 组 type-object/vref/variant
 检查字典、shape、scanner/accessor 列表和错误状态；输出结构、检查顺序与 fail-closed 判定不变。目标模块 BasedPyright 从 119 条告警降至
 0/0，Ruff/compileall 与 coding-standard strict `922/0` 通过。
+
+2026-10-01 tools gate static snapshot：state-contract、fixture normalization 和 finish-result 批次后，`tools/compiler_gate_steps/`
+BasedPyright 为 `58 files / 0 errors / 5,086 warnings`；Ruff/compileall 与 coding-standard strict `922/0` 通过。剩余主要是
+callable-storage verify 的共享 codegen/MIR state `reportAny`，全仓静态类型、composition-root 完整迁移和 PRE-013 仍未完成。

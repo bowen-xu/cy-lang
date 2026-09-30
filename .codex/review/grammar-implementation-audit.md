@@ -1701,6 +1701,10 @@ BasedPyright/Ruff/compileall 0/0，coding-standard strict `922/0`；其余 gate 
 shape 和 scanner omissions；未改变汇总键名、检查顺序或 fail-closed 语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
 `922/0`。
 
+2026-10-01 tools gate static snapshot：多批 state-contract/fixture/finish 重构后，gate steps 当前为 `58 files / 0 errors / 5,086 warnings`；
+Ruff/compileall 与 coding-standard strict `922/0` 通过。剩余主要是 callable-storage verify 共享 state `reportAny`，不等同于全仓或
+PRE-013 完成。
+
 2026-10-01 callable-storage finish state contract：callable-storage finish 已通过专用 Protocol 收窄 type-object/vref/variant 检查字典、
 shape、scanner/accessor 列表和错误状态；未改变输出结构或判定语义。目标 BasedPyright/Ruff/compileall 0/0，coding-standard strict
 `922/0`。
