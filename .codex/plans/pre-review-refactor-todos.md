@@ -2843,3 +2843,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   gate 只读取 HIR 语义写入并按登记表 fail-closed；不改变允许写入集合、输出结构或扫描范围。
 - 验证：目标模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall；`test_mir_hir_write_structure.py` `2 passed`；
   coding-standard strict `921 modules / 0 findings`。tools 其余 `Any`/unknown 类型库存仍未用 suppression 掩盖，继续分批处理。
+
+### 2026-10-01 PRE-002 tools ad-hoc audit CLI contract batch
+
+- 为 `tools/audit_cyc_adhoc_contracts.py` 的 argparse namespace 和 JSON baseline 输入建立显式 `Path`、`bool`、
+  `Mapping[str, object]` 边界；保留 baseline 校验、fail-closed violation 输出和 CLI 参数兼容，不引入宽 `Any` 或全文件
+  suppression。
+- 验证：目标模块 BasedPyright `0 errors / 0 warnings`、Ruff、compileall；`test_cyc_adhoc_audit.py` `6 passed`；
+  coding-standard strict 继续为 `921 modules / 0 findings`。tools 其余 reader/gate payload 类型库存继续列为待办。

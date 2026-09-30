@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -25,10 +26,10 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Audit Cy compiler ad hoc contracts without modifying sources.",
     )
-    parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE)
-    parser.add_argument("--no-baseline", action="store_true")
-    parser.add_argument("--json", action="store_true", dest="as_json")
+    _ = parser.add_argument("--root", type=Path, default=ROOT)
+    _ = parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE)
+    _ = parser.add_argument("--no-baseline", action="store_true")
+    _ = parser.add_argument("--json", action="store_true", dest="as_json")
     return parser
 
 
@@ -36,11 +37,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     """运行库存扫描，并在出现 baseline 增长时返回非零状态。"""
 
     args = _parser().parse_args(argv)
+    root = cast(Path, args.root)
+    baseline_path = cast(Path, args.baseline)
+    no_baseline = cast(bool, args.no_baseline)
+    as_json = cast(bool, args.as_json)
     baseline = None
-    if not args.no_baseline:
-        payload = json.loads(args.baseline.read_text(encoding="utf-8"))
+    if not no_baseline:
+        payload = cast(
+            Mapping[str, object],
+            json.loads(baseline_path.read_text(encoding="utf-8")),
+        )
         baseline = baseline_from_json(payload)
-    result = audit_cyc_adhoc_contracts(args.root.resolve(), baseline=baseline)
+    result = audit_cyc_adhoc_contracts(root.resolve(), baseline=baseline)
     report = {
         "passed": result.passed,
         "counts": result.rule_counts(),
@@ -49,7 +57,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "violations": list(result.violations),
         "findings": [finding.as_json() for finding in result.findings],
     }
-    if args.as_json:
+    if as_json:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
         print(f"Cy ad hoc contract audit: {'passed' if result.passed else 'failed'}")

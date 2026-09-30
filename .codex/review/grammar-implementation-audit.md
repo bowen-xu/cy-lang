@@ -1550,6 +1550,10 @@ ABI/LLJIT/native 验证继续列入待办。
 Ruff/compileall，`test_mir_hir_write_structure.py` `2 passed`，coding-standard `921/0` 通过；tools 余下 Any/unknown
 库存继续列为待办。
 
+2026-10-01 tools ad-hoc audit CLI contract batch：`audit_cyc_adhoc_contracts.py` 的 CLI 参数和 JSON baseline 已通过
+`Path`、`bool`、`Mapping[str, object]` 显式边界建模；baseline 规则、输出格式和 fail-closed 行为未变。目标 BasedPyright
+`0/0`、Ruff/compileall，`test_cyc_adhoc_audit.py` `6 passed`；tools 其余类型库存继续待处理。
+
 2026-10-01 TypeFlow HIR adapter static host contract batch：九个 adapter 分片静态继承统一 host contract，运行时别名仍为
 `object`；Part07 保持窄 marker，`CyHIRAdapter` 运行时 MRO 不包含 Protocol。新增 MRO 结构测试，TypeFlow unit
 `2,387 passed / 587 subtests`、adapter/bridge `206 passed`，全量 TypeFlow BasedPyright `0 errors / 7,735 warnings`，
