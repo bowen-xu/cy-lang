@@ -2186,3 +2186,6 @@ session/collaborator 与 PRE-013 行为、ABI、LLJIT/native 验证仍登记为�
 2026-10-01 PRE-002 HIR function-context host closure：函数上下文语法职责通过静态 `FunctionInferenceHost` 解耦函数体/模板/参数/返回 ABI 协作，
 运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall/feature ownership 通过，semantic scope/HIR `241 passed / 8 subtests`。手写 `cyc/`
 排除生成源后剩余 `2,238 errors / 7,267 warnings`；builder CST、三大 composition-root 完整迁移和最终 ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR inference-state traversal typing cleanup：推断缓存清理器改用 `Sequence[HirNode]` 协变遍历边界，覆盖各类 expression/
+statement 子列表而不改变递归顺序或清零字段；目标 BasedPyright/Ruff/compileall 通过，semantic scope/HIR `241 passed / 8 subtests`。HIR
+semantic package 错误由 332 降至 316，loops/variant/calls 及 composition-root、最终 ABI/LLJIT/native 验证仍未完成。

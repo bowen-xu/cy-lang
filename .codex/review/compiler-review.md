@@ -2014,3 +2014,6 @@ guard/base linearization 顺序。目标 BasedPyright/Ruff/compileall 通过，p
 `FunctionInferenceHost` 静态 contract 解耦；显式收窄默认值/返回 resolved type，保持协议 storage、闭包捕获与 finally 恢复顺序。目标
 BasedPyright/Ruff/compileall/feature ownership 通过，semantic scope/HIR 回归 `241 passed / 8 subtests`；排除生成源后的手写 `cyc/` 为
 `2,238 errors / 7,267 warnings`，其余 composition-root 与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 HIR inference-state traversal typing cleanup：`_clear_inference_state` 使用 `Sequence[HirNode]` 作为只读遍历边界，消除
+expression/statement/star-arg 子类列表的 invariant 级联诊断；递归清理行为不变。目标 BasedPyright/Ruff/compileall 通过，semantic scope/HIR
+回归 `241 passed / 8 subtests`；HIR semantic package 错误由 332 降至 316，loops/variant/calls 等宿主契约仍未完成。

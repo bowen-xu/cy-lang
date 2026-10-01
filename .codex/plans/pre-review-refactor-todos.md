@@ -3932,3 +3932,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标 BasedPyright `0 errors`（24 warnings）、Ruff/compileall/feature ownership 通过；semantic scope/HIR 相关回归 `241 passed / 8 subtests`。
   排除生成源后的手写 `cyc/` 类型库存降至 `2,238 errors / 7,267 warnings`；builder CST、MirLowerer/TypeInferrer/LLVMCodeGen 完整 composition-root
   迁移与 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 HIR inference-state traversal typing cleanup
+
+- 将 `_clear_inference_state` 的集合参数从不变的 `list[HirNode]` 收窄边界改为协变的 `Sequence[HirNode]`，统一覆盖 expression/statement/star-arg
+  子类列表；递归清理顺序与节点字段清零行为保持不变。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic scope/HIR 回归 `241 passed / 8 subtests`。
+  HIR semantic package 错误由 332 降至 316，剩余主要集中在 loops/variant/calls 等尚未完成的宿主契约批次。

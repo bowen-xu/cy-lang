@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirAssign,
@@ -48,8 +50,10 @@ __all__: list[str] = ["InferenceStateResetMixin"]
 class InferenceStateResetMixin:
     """Clear cached type/call inference fields before reinference."""
 
-    def _clear_inference_state(self, node: HirNode | list[HirNode] | None) -> None:
-        if isinstance(node, list):
+    def _clear_inference_state(
+        self, node: HirNode | Sequence[HirNode] | None
+    ) -> None:
+        if isinstance(node, Sequence) and not isinstance(node, (str, bytes)):
             for item in node:
                 self._clear_inference_state(item)
             return
