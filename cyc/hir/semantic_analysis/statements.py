@@ -1,5 +1,7 @@
 """Statement inference for HIR type analysis."""
 
+from typing import TYPE_CHECKING, cast, override
+
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
     HirArrayType,
@@ -45,10 +47,19 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.statement_host import StatementInferenceHost
+
+    _StatementInferenceHostBase = StatementInferenceHost
+else:
+
+    class _StatementInferenceHostBase:
+        pass
+
 __all__: list[str] = ["StatementInferenceMixin"]
 
 
-class StatementInferenceMixin:
+class StatementInferenceMixin(_StatementInferenceHostBase):
     """Infer statement-local types and validate statement constraints."""
 
     def _infer_stmt(self, stmt: HirStatement) -> None:
@@ -81,6 +92,7 @@ class StatementInferenceMixin:
         elif isinstance(stmt, HirFunction):
             self._infer_function(stmt)
 
+    @override
     def _infer_return_stmt(self, stmt: HirReturn) -> None:
         """Infer return value constraints, ABI coercions, and escape rules."""
 
@@ -104,22 +116,22 @@ class StatementInferenceMixin:
             self._infer_return_expression(stmt, return_hint_type)
             if self._infer_current_return_type and self._current_return_type is None:
                 if (
-                    self._is_none_type(stmt.value.resolved_type)
+                    self._is_none_type(cast(HirType, stmt.value.resolved_type))
                     and return_constraint is None
                 ):
-                    self._infer_current_return_none_seen = True
+                    self._infer_current_return_none_seen = True  # pyright: ignore[reportUnannotatedClassAttribute]  # state is owned by TypeInferrer.
                     return
                 if self._infer_current_return_none_seen:
                     raise self._type_error_cls(
                         "Cannot mix bare return and value return in an inferred-return function"
                     )
-                self._current_return_type = (
+                self._current_return_type = (  # pyright: ignore[reportUnannotatedClassAttribute]  # state is owned by TypeInferrer.
                     numeric_return_target
                     or storage_return_target
                     or stmt.value.resolved_type
                 )
             elif self._infer_current_return_type and self._is_none_type(
-                stmt.value.resolved_type
+                cast(HirType, stmt.value.resolved_type)
             ):
                 raise self._type_error_cls(
                     "Cannot mix bare return and value return in an inferred-return function"
@@ -163,7 +175,7 @@ class StatementInferenceMixin:
             return
         if return_constraint is not None:
             self._check_explicit_numeric_conversion_assignable(
-                return_constraint, stmt.value.resolved_type
+                return_constraint, cast(HirType, stmt.value.resolved_type)
             )
         current_function = self._current_function
         protocol_return = (
@@ -182,7 +194,8 @@ class StatementInferenceMixin:
             ):
                 closed_actual_type = stmt.value.value.resolved_type
             reason = self._closed_interface_value_mismatch(
-                self._current_return_type, closed_actual_type
+                cast(HirType, self._current_return_type),
+                cast(HirType, closed_actual_type),
             )
             if reason is not None:
                 if reason.startswith("by-value class interface parameters require"):
@@ -196,9 +209,9 @@ class StatementInferenceMixin:
                 )
                 source_label = self._interface_callable_label(current_function)
                 raise self._type_error_cls(
-                    f"{source_label} {source_name} return type has closed "
-                    f"ABI type {self._current_return_type}; "
-                    f"got {closed_actual_type}: {reason}"
+                    f"{source_label} {source_name} return type has closed ABI "
+                    + f"type {self._current_return_type}; got {closed_actual_type}: "
+                    + reason
                 )
             value_type = self._resolve_type(stmt.value.resolved_type)
             if isinstance(return_type, HirVariantType) and (
@@ -214,7 +227,7 @@ class StatementInferenceMixin:
             effective_return_type, stmt.value, context="return"
         )
         self._check_explicit_numeric_conversion_assignable(
-            effective_return_type, stmt.value.resolved_type
+            effective_return_type, cast(HirType, stmt.value.resolved_type)
         )
 
     def _infer_return_expression(
@@ -326,7 +339,10 @@ class StatementInferenceMixin:
             ):
                 value = self._box_variant_expr(target.resolved_type, value)
             self._check_function_value_runtime_escape(target.resolved_type, value)
-            self._check_assignable(target.resolved_type, value.resolved_type)
+            self._check_assignable(
+                target.resolved_type,
+                cast(HirType, value.resolved_type),
+            )
         self._assigned.add(target_expr.name)
         self._mark_ref_reassigned(target_expr.name)
         return value
@@ -341,7 +357,7 @@ class StatementInferenceMixin:
         if not isinstance(target, HirVarDecl) or target.resolved_type is None:
             return
         self._match_narrowing_stack.append(
-            {key: self._resolve_type(target.resolved_type)}
+            {key: cast(HirType, self._resolve_type(target.resolved_type))}
         )
 
     def _invalidate_match_narrowing_for_assignment_target(
@@ -377,8 +393,13 @@ class StatementInferenceMixin:
                     isinstance(existing_type, HirUnresolvedType)
                     and existing_type.name == "?"
                 ):
-                    self._check_assignable(existing_type, target_type)
-                    self._check_assignable(target_type, existing_type)
+                    assert existing_type is not None
+                    self._check_assignable(
+                        existing_type, target_type
+                    )
+                    self._check_assignable(
+                        target_type, existing_type
+                    )
                 target.resolved_type = target_type
         else:
             self._infer_expr(target.obj)
@@ -394,8 +415,10 @@ class StatementInferenceMixin:
                 target_type = self._resolve_type(target.resolved_type)
         if isinstance(target_type, HirUnresolvedType) and target_type.name == "?":
             return value
-        value = self._coerce_storage_value(value, target_type)
-        self._check_assignable(target_type, value.resolved_type)
+        value = self._coerce_storage_value(value, cast(HirType, target_type))
+        self._check_assignable(
+            cast(HirType, target_type), cast(HirType, value.resolved_type)
+        )
         return value
 
     def _class_for_attr_assignment_target(self, target: HirAttr) -> HirClass | None:
@@ -427,7 +450,7 @@ class StatementInferenceMixin:
             return
         if isinstance(target, HirAttr):
             self._infer_expr(target)
-            self._check_assignable(target.resolved_type, value_type)
+            self._check_assignable(cast(HirType, target.resolved_type), value_type)
             return
         if isinstance(target, HirCall):
             self._infer_expr(target.callee)
@@ -440,7 +463,7 @@ class StatementInferenceMixin:
             return
         if isinstance(target, HirSubscript):
             self._infer_expr(target)
-            self._check_assignable(target.resolved_type, value_type)
+            self._check_assignable(cast(HirType, target.resolved_type), value_type)
             return
         raise self._type_error_cls(
             f"Unsupported destructuring target: {type(target).__name__}"
@@ -473,7 +496,7 @@ class StatementInferenceMixin:
         if isinstance(target.index, HirSlice):
             self._infer_slice(target.index)
         obj_type = self._resolve_type(target.obj.resolved_type)
-        setitem = self._resolve_sequence_setitem(obj_type, target, value)
+        setitem = self._resolve_sequence_setitem(cast(HirType, obj_type), target, value)
         if setitem is not None:
             target.resolved_setitem = setitem
             target.resolved_type = value.resolved_type
@@ -506,8 +529,13 @@ class StatementInferenceMixin:
                 isinstance(existing_type, HirUnresolvedType)
                 and existing_type.name == "?"
             ):
-                self._check_assignable(existing_type, target_type)
-                self._check_assignable(target_type, existing_type)
+                assert existing_type is not None
+                self._check_assignable(
+                    existing_type, target_type
+                )
+                self._check_assignable(
+                    target_type, existing_type
+                )
             target.resolved_type = target_type
         if isinstance(target.index, HirSlice) or self._is_slice_type(
             self._resolve_type(target.index.resolved_type)
@@ -530,8 +558,12 @@ class StatementInferenceMixin:
         obj_type = self._resolve_type(target.obj.resolved_type)
         if isinstance(obj_type, HirDictType):
             target.index = self._coerce_storage_value(target.index, obj_type.key)
-        value = self._coerce_storage_value(value, target.resolved_type)
-        self._check_assignable(target.resolved_type, value.resolved_type)
+        value = self._coerce_storage_value(
+            value, cast(HirType, target.resolved_type)
+        )
+        self._check_assignable(
+            cast(HirType, target.resolved_type), cast(HirType, value.resolved_type)
+        )
         return value
 
     def _infer_del_stmt(self, stmt: HirDel) -> None:

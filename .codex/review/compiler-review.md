@@ -1975,3 +1975,6 @@ contract 覆盖 module-global、constructor/cleanup/destructor 与 zero-cost lan
 compileall 通过，MIR function/expression/EH 回归 `157 passed / 83 subtests`；全仓类型与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
 2026-10-01 收口库存快照：本轮 reflection/global 两个静态 contract 批次分别以 `cf6e4a8e`、`4c8ec7d7` 提交；`typeflow/` 与 `tools/` 为 BasedPyright
 `0 errors`（warnings 仍在），排除生成源后的手写 `cyc/` 尚有 `3,186 errors`，故 PRE-002 全仓类型门禁、composition-root 完整迁移与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 HIR statement-inference host closure：statement inference 通过运行时空的 `StatementInferenceHost` 消费 return/assignment/
+flow/variant/protocol 能力，`SemanticScopeView` 补齐 `lookup_local`。目标 BasedPyright/Ruff/compileall 通过，HIR structure `37 passed / 88 subtests`；
+手写 `cyc/` 类型快照降至 `3,037 errors`，其余 HIR expression/builder 与 MIR composition-root 债务仍未完成。

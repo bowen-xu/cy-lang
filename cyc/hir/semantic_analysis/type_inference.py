@@ -528,6 +528,7 @@ class TypeInferrer(
         elif isinstance(node, HirTypeAlias):
             pass
 
+    @override
     def _resolve_type_alias(self, alias: HirTypeAlias) -> None:
         resolve_type_alias(
             alias,

@@ -30,6 +30,11 @@ class SemanticScopeView[NodeT, FunctionT](ScopeOverloadView[FunctionT], Protocol
 
         ...
 
+    def lookup_local(self, name: str) -> NodeT | None:
+        """只查询当前作用域的名称绑定。"""
+
+        ...
+
     def define(self, name: str, node: NodeT) -> None:
         """在当前作用域绑定名称。"""
 

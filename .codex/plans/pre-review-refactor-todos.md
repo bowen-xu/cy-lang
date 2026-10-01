@@ -3842,3 +3842,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   HIR semantic/builder 与 `MirLowerer`/expression open-host contract，不能宣称全仓类型门禁完成。
 - coding-standard 严格审计仍为 `925 modules / 0 findings`；完整 unit/integration、ABI、LLJIT/native PRE-013 长门禁及 TypeInferrer/MirLowerer/
   LLVMCodeGen 完整 composition-root 迁移继续保留为未完成项。
+
+### 2026-10-01 PRE-002 HIR statement-inference host closure
+
+- 新增运行时为空的 `StatementInferenceHost` 静态契约，`StatementInferenceMixin` 按职责消费 return/assignment/flow/variant/protocol 能力；补齐
+  `SemanticScopeView.lookup_local` 正式作用域表面，未改变 TypeInferrer 的 state owner 或推断顺序。
+- 对 optional resolved type 使用显式 narrowing/cast，并保持 closed-ABI、variant boxing、slice assignment 与 ref lifetime 检查行为。
+- 目标 statements/type-inference BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过；HIR structure 精准回归 `37 passed / 88 subtests`。
+  手写 `cyc/` 全仓类型快照降至 `3,037 errors`，其余 HIR expression/builder 与 MIR composition-root 债务仍未完成。

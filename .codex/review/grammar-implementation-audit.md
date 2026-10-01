@@ -2150,3 +2150,6 @@ expression dependency/helper/structure `16 passed / 28 subtests`；全仓类型�
 2026-10-01 收口库存快照：reflection/global 静态宿主批次已提交（`cf6e4a8e`、`4c8ec7d7`），保持语法 lowering、zero-cost EH、payload ownership 与
 ABI 边界；`typeflow/`/`tools/` BasedPyright 为 `0 errors`，排除生成源后的手写 `cyc/` 仍有 `3,186 errors`。全量行为、ABI、LLJIT/native 与完整
 composition-root 迁移不计为完成。
+2026-10-01 PRE-002 HIR statement-inference host closure：statement 语法单元按静态 host contract 消费 return/assignment/flow/variant/protocol
+能力，补齐作用域 `lookup_local`，保持 TypeInferrer state ownership 与推断顺序。目标 BasedPyright/Ruff/compileall 通过，HIR structure `37 passed /
+88 subtests`；手写 `cyc/` 类型快照降至 `3,037 errors`，全量 HIR/MIR 与最终 ABI/LLJIT/native 验证仍未完成。
