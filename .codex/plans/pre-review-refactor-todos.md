@@ -3521,3 +3521,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   更新和 match-case 递归顺序。
 - 主入口降至 37 行，协作者均低于 60 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
 - 泛型 rewrite/monomorphize 回归 `15 passed / 37 subtests`；另有既有 GenericCall MRO 结构断言失败，已登记为 composition-root 基线问题。
+### 2026-10-01 PRE-010 HIR variadic-body traversal closure
+
+- 将 `generic_variadic_body_rewrite.py::_substitute_vararg_names` 按 simple statement、call/operator、reference/construction 和
+  control-flow 四类职责拆为协作者；保留 replacement clone、`HirKwStarArg` 类型保护、原地 AST 更新和 match/try 递归顺序。
+- 主入口降至 17 行，协作者均低于 75 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
+- GenericCall 功能用例 `15 passed / 37 subtests`；同一既有 GenericCall MRO 结构断言失败已单独登记。

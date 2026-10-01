@@ -1846,3 +1846,6 @@ nominal/primitive 和 equality/tuple 拆分；保留分支顺序、递归检查�
 2026-10-01 PRE-010 HIR generic-substitution traversal closure：泛型函数体 type-object substitution 已按 simple/expression/reference/
 collection/control 五类遍历协作者拆分；保留 metadata、generic name replacement、`**` 节点保护、AST 原地更新和 match-case 顺序。
 TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 既有结构断言失败单独登记。
+2026-10-01 PRE-010 HIR variadic-body traversal closure：variadic body name substitution 已按 simple/call/operator/reference/
+construction/control 协作者拆分；保留 replacement clone、`HirKwStarArg` 保护、原地 AST 更新和 match/try 递归顺序。TypeFlow
+`2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 基线失败单独登记。

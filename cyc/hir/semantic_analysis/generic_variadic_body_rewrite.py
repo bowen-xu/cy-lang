@@ -64,6 +64,22 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
     ) -> _TransformNodeT:
         if isinstance(node, HirNameRef) and node.name in replacements:
             return self._clone_vararg_replacement(replacements[node.name])
+        for handler in (
+            self._substitute_vararg_simple,
+            self._substitute_vararg_call_and_operator,
+            self._substitute_vararg_reference_and_construction,
+            self._substitute_vararg_control,
+        ):
+            result = handler(node, replacements)
+            if result is not None:
+                return result
+        return node
+
+    def _substitute_vararg_simple(
+        self,
+        node: _TransformNodeT,
+        replacements: dict[str, HirExpression],
+    ) -> _TransformNodeT | None:
         if isinstance(node, HirVarDecl):
             if node.initializer is not None:
                 node.initializer = self._substitute_vararg_names(
@@ -85,6 +101,13 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
         if isinstance(node, HirExprStmt):
             node.expr = self._substitute_vararg_names(node.expr, replacements)
             return node
+        return None
+
+    def _substitute_vararg_call_and_operator(
+        self,
+        node: _TransformNodeT,
+        replacements: dict[str, HirExpression],
+    ) -> _TransformNodeT | None:
         if isinstance(node, HirCall):
             node.callee = self._substitute_vararg_names(node.callee, replacements)
             node.args = [
@@ -120,11 +143,10 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
                 name: self._substitute_vararg_names(arg, replacements)
                 for name, arg in node.kwargs.items()
             }
-            rewritten_new_unpack_args: list[HirExpression] = []
-            for arg in node.kw_unpack_args:
-                rewritten_arg = self._substitute_vararg_names(arg, replacements)
-                rewritten_new_unpack_args.append(rewritten_arg)
-            node.kw_unpack_args = rewritten_new_unpack_args
+            node.kw_unpack_args = [
+                self._substitute_vararg_names(arg, replacements)
+                for arg in node.kw_unpack_args
+            ]
             return node
         if isinstance(node, HirAttr):
             node.obj = self._substitute_vararg_names(node.obj, replacements)
@@ -153,6 +175,13 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
             if node.step is not None:
                 node.step = self._substitute_vararg_names(node.step, replacements)
             return node
+        return None
+
+    def _substitute_vararg_reference_and_construction(
+        self,
+        node: _TransformNodeT,
+        replacements: dict[str, HirExpression],
+    ) -> _TransformNodeT | None:
         if isinstance(node, (HirRefExpr, HirCrefExpr)):
             node.target = self._substitute_vararg_names(node.target, replacements)
             return node
@@ -198,6 +227,13 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
                 for key, value in node.entries
             ]
             return node
+        return None
+
+    def _substitute_vararg_control(
+        self,
+        node: _TransformNodeT,
+        replacements: dict[str, HirExpression],
+    ) -> _TransformNodeT | None:
         if isinstance(node, HirIf):
             node.cond = self._substitute_vararg_names(node.cond, replacements)
             node.then_body = [
@@ -257,7 +293,7 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
                 for stmt in node.finally_body
             ]
             return node
-        return node
+        return None
 
     @override
     def _substitute_vararg_match_case(
