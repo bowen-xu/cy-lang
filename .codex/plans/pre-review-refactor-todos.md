@@ -3740,3 +3740,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `variant_codegen_owned_value_cleanup.py` 已显式引用公开 `variant_codegen_host` contract（仅在类型检查分支绑定，运行时保持空 host），修复职责
   分片缺少公开 host import 的结构门禁；未改变 owned-value cleanup、callable ABI 或 destructor 顺序。
 - Variant codegen structure 全集 `8 passed / 16 subtests`，Ruff/compileall 通过；该批不宣称 standalone mixin BasedPyright warning 库已清零。
+
+### 2026-10-01 结构门禁复核
+
+- codegen structure 全集 `61 passed / 108 subtests`；HIR semantic/core/generic-call structure `19 passed / 71 subtests`；MIR/HIR write structure `2
+  passed`；feature ownership `2 passed`。
+- 这些是结构与窄回归证据，不替代完整 `tests/unit`、LLVM integration、ABI、LLJIT/native PRE-013 长门禁；后者本轮因长时间无输出未计入通过。

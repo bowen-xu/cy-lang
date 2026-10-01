@@ -1937,3 +1937,5 @@ MIR/HIR write structure `145 passed`；current block、cleanup/EH 和 LLVMCodeGe
 2026-10-01 PRE-004 variant codegen host import closure：owned-value cleanup fragment 通过类型检查分支显式绑定公开
 `variant_codegen_host`，运行时仍保持空 host；variant structure `8 passed / 16 subtests`，未改变 cleanup/ABI 顺序。standalone mixin 的既有
 BasedPyright warnings 仍需后续 contract 批次处理。
+2026-10-01 结构门禁复核：codegen structure `61 passed / 108 subtests`，HIR semantic/core/generic-call `19 passed / 71 subtests`，MIR/HIR write
+structure `2 passed`，feature ownership `2 passed`；完整 unit/integration、ABI、LLJIT/native PRE-013 仍未通过本轮长测证明。
