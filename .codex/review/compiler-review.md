@@ -1778,3 +1778,8 @@ compileall/Ruff/BasedPyright 通过，模块无 100 行以上函数，TypeFlow �
 2026-10-01 PRE-010 TypeFlow summary direct-binding closure：summary global、maybe-global 与 captured binding materialization 已迁入
 独立协作者；scope shadowing、storage type、variant join、initialization/version 和 materialization-site 语义保持不变。目标
 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow summary delete-effects closure：summary binding phase 的 definite field/index deletes 与 maybe-deleted
+ownership facts 已分为独立协作者；field/index/container lookup、static index fallback、region deletion、maybe object IDs 和 original
+lookup environment 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，阶段方法低于 125 行，TypeFlow 单元全集
+`2129 passed / 383 subtests`。
