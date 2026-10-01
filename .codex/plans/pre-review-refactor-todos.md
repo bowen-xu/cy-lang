@@ -3426,3 +3426,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 positional method value 的单一 receiver-type builtin/custom/interface dispatch 抽为独立协作者；保留 readonly receiver blocked、
   invalid type reporting、interface slot fallback、generic specialization 和 summary value join 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow named method summary dispatch closure
+
+- 将 named method value 的 class-layer lookup、generic specialization、interface receiver narrowing 与 readonly summary materialization
+  抽为独立协作者；保留 builtin normalization、interface slot fallback、invalid type reporting 和 variant join 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

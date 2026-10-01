@@ -67,6 +67,9 @@ class _MethodValuesHost(Protocol):
     _infer_method_call_for_type: Callable[
         ..., tuple[AbstractValue, bool, bool]
     ]
+    _infer_named_custom_method_for_type: Callable[
+        ..., tuple[AbstractValue, bool, bool]
+    ]
 
 
 class MethodValues:
@@ -414,6 +417,50 @@ class MethodValues:
                 return interface_slot, [], False
             return AbstractValue.bottom(), [typ], False
 
+        result, readonly_blocked, dispatched = self._infer_named_custom_method_for_type(
+            expr,
+            receiver_value,
+            typ,
+            args,
+            kwargs,
+            env,
+            positional_exprs,
+            kwarg_exprs,
+            readonly_receiver=readonly_receiver,
+            call_site=call_site,
+            dispatch_classes=dispatch_classes,
+        )
+        if dispatched:
+            return result, [], readonly_blocked
+        interface_slot = self._infer_interface_slot_method_call(
+            typ,
+            expr.method_name,
+            args,
+            kwargs,
+            env,
+            positional_exprs,
+            kwarg_exprs,
+        )
+        if interface_slot is not None:
+            return interface_slot, [], readonly_blocked
+        return result, [typ], readonly_blocked
+
+    def _infer_named_custom_method_for_type(
+        self: _MethodValuesHost,
+        expr: MethodCall,
+        receiver_value: AbstractValue,
+        typ: TypeKey,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        positional_exprs: tuple[Expr, ...] | None,
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        *,
+        readonly_receiver: bool,
+        call_site: str | None,
+        dispatch_classes: tuple[ClassDef, ...],
+    ) -> tuple[AbstractValue, bool, bool]:
+        """推导 named method 的 class-layer summary value。"""
         result = AbstractValue.bottom()
         readonly_blocked = False
         dispatched = False
@@ -512,17 +559,4 @@ class MethodValues:
                         )
                 if layer_dispatched:
                     break
-        if dispatched:
-            return result, [], readonly_blocked
-        interface_slot = self._infer_interface_slot_method_call(
-            typ,
-            expr.method_name,
-            args,
-            kwargs,
-            env,
-            positional_exprs,
-            kwarg_exprs,
-        )
-        if interface_slot is not None:
-            return interface_slot, [], readonly_blocked
-        return result, [typ], readonly_blocked
+        return result, readonly_blocked, dispatched
