@@ -1849,3 +1849,6 @@ TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 e
 2026-10-01 PRE-010 HIR variadic-body traversal closure：variadic body name substitution 已按 simple/call/operator/reference/
 construction/control 协作者拆分；保留 replacement clone、`HirKwStarArg` 保护、原地 AST 更新和 match/try 递归顺序。TypeFlow
 `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 基线失败单独登记。
+2026-10-01 PRE-010 HIR keyword-argument rewrite traversal closure：`_substitute_kwargs_access_children` 已按 simple/call/operator/
+collection/special/control 协作者拆分；保留 direct kwargs replacement、runtime fallback、字符串 key 与 `HirKwStarArg` 边界。TypeFlow
+`2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 基线失败单独登记。

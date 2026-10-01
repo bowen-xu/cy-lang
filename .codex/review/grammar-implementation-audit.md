@@ -2035,3 +2035,6 @@ BasedPyright `0 errors / 0 warnings`；semantic host 结构断言的既有失败
 2026-10-01 PRE-010 HIR variadic-body traversal closure：variadic 名称替换递归入口已拆为简单语句、调用/运算、引用/构造和控制流协作者，
 保留 replacement、展开参数节点类型、原地更新及 match/try 边界。TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright
 `0 errors / 0 warnings`；GenericCall MRO 既有失败已记录。
+2026-10-01 PRE-010 HIR keyword-argument rewrite traversal closure：关键字参数重写递归入口已按语句、调用、运算、集合、泛型特殊节点和控制流
+拆分，保留 direct `kwargs[key]`、runtime fallback、字符串 key 校验及 match/try 边界。TypeFlow `2129 passed / 383 subtests`，
+compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 既有失败已记录。

@@ -3527,3 +3527,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   control-flow 四类职责拆为协作者；保留 replacement clone、`HirKwStarArg` 类型保护、原地 AST 更新和 match/try 递归顺序。
 - 主入口降至 17 行，协作者均低于 75 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
 - GenericCall 功能用例 `15 passed / 37 subtests`；同一既有 GenericCall MRO 结构断言失败已单独登记。
+### 2026-10-01 PRE-010 HIR keyword-argument rewrite traversal closure
+
+- 将 `generic_keyword_argument_rewrite.py::_substitute_kwargs_access_children` 按 simple statement、call、operator、collection、special
+  generic node 和 control-flow 六类职责拆为协作者；保留 direct `kwargs[key]` replacement 优先级、runtime fallback、字符串 key 校验、
+  `HirKwStarArg` 类型保护、原地 AST 更新和 match/try 递归顺序。
+- 主入口降至 19 行，协作者均低于 100 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
+- GenericCall 功能用例 `15 passed / 37 subtests`；既有 GenericCall MRO 结构断言失败继续单独登记。
