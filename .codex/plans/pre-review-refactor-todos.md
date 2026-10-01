@@ -4104,3 +4104,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors / 2 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；MIR assignment/EH 窄回归
   `148 passed`。MIR 全包由 `1,539` 降至 `1,503 errors`。callable-storage 全套仍有一个已由基线复现的 codegen property-setter 失败，已登记为
   独立遗留问题；其余 MIR、生成边界和最终 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR tuple-index loop host closure
+
+- 为 `TupleIndexLoopLoweringMixin` 建立 `_TupleIndexLoopHost`，显式声明 loop stack/binding/scope、tuple callable projection、variant coercion 与
+  lvalue 能力；enumerate source 显式收窄为 `HirCall`，目标类型在缺失 metadata 时回退到 tuple element type，保持静态展开和 target store 顺序。
+- 目标文件 BasedPyright `0 errors / 41 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，tuple integration `59 passed`；MIR
+  全包由 `1,503` 降至 `1,474 errors`。其余 iterator/loop feature、生成边界和最终 ABI/LLJIT/native 长门禁仍未完成。

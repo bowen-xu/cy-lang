@@ -2215,6 +2215,9 @@ narrowing、slice/tuple 与 sequence getitem capability；未改变 zero-cost EH
 2026-10-01 PRE-002 MIR callable-child projection host closure：callable child ABI projection 通过静态 `ExpressionHelperHost` boundary 收敛，覆盖
 container/tuple/variant metadata 递归 fallback；未改变 ownership 或生成 grammar。目标文件 BasedPyright `0 errors / 2 warnings`，MIR assignment/
 EH `148 passed`；MIR `1,539 -> 1,503 errors`。callable-storage codegen setter 失败已与基线一致，独立待办仍保留。
+2026-10-01 PRE-002 MIR tuple-index loop host closure：tuple 静态展开循环通过 `_TupleIndexLoopHost` 消费 loop/scope、callable projection、
+variant coercion 与 lvalue capability；未改变 grammar、展开顺序或 ownership。目标文件 BasedPyright `0 errors / 41 warnings`，tuple integration
+`59 passed`；MIR `1,503 -> 1,474 errors`，其余 iterator/loop 与最终 ABI/LLJIT/native 验证仍未完成。
 2026-10-01 PRE-002 HIR exception-effect boundary typing closure：异常 effect resolver protocol 与 analyzer 的只读遍历边界已完成，使用
 `Sequence`/`Mapping` 支持 statement body、keyword-unpack 与 optional expression 的协变传递；没有修改 grammar/generated source 或 EH 行为。
 目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，精准回归 `18 passed`；HIR `205 -> 191 errors`，全仓手写 `cyc/`

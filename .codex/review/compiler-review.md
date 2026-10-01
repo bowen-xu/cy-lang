@@ -2094,3 +2094,7 @@ branch/temp/cleanup 顺序和 ABI 保持不变。目标文件 BasedPyright `0 er
 统一递归 child ABI 与 list/dict/set/array/tuple/variant metadata fallback；运行时 ownership 与优先级不变。目标文件 BasedPyright `0 errors /
 2 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，MIR assignment/EH `148 passed`；MIR `1,539 -> 1,503 errors`。callable-
 storage 全套的 `_hir_class_map` setter 失败已在基线复现，作为独立遗留项，不归因于本批。
+2026-10-01 PRE-002 MIR tuple-index loop host closure：新增 `_TupleIndexLoopHost`，显式声明 loop binding/scope、tuple callable projection、
+variant coercion 与 lvalue capability；enumerate source 和缺失 target type 在窄边界收敛，静态展开、metadata 与 store 顺序不变。目标文件
+BasedPyright `0 errors / 41 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，tuple integration `59 passed`；MIR
+`1,503 -> 1,474 errors`。

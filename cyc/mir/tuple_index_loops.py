@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast
+
 from cyc.hir.nodes import (
+    HirCall,
     HirFor,
     HirPrimitiveType,
     HirTupleType,
@@ -14,7 +17,61 @@ from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
     project_callable_storage_fields_for_abi,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.cleanup_contract import CleanupLoopInfo
+    from cyc.mir.tuple_contract import TupleLoweringHost
+
+    class _TupleIndexLoopHost(TupleLoweringHost, Protocol):
+        """声明 tuple index loop 额外消费的循环宿主能力。"""
+
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _loop_info(
+            self, merge_label: str, continue_label: str
+        ) -> CleanupLoopInfo: ...
+
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+
+        def _enter_scope(self) -> None: ...
+
+        def _leave_scope(self) -> None: ...
+
+        def _variant_member_index(
+            self, variant_type: HirVariantType, value_type: HirType
+        ) -> int | None: ...
+
+        def _lower_tuple_static_loop(
+            self,
+            stmt: HirFor,
+            tuple_type: HirTupleType,
+            tuple_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+
+        def _tuple_loop_target_callable_storage_abi(
+            self,
+            tuple_var: MirVar,
+            tuple_type: HirTupleType,
+            target_type: HirType,
+            source: str,
+        ) -> CallableStorageAbi | None: ...
+
+        def _tuple_loop_element_callable_storage_abi(
+            self,
+            tuple_callable_storage_abi: CallableStorageAbi | None,
+            index: int,
+        ) -> CallableStorageAbi | None: ...
+
+else:
+
+    class _TupleIndexLoopHost:
+        """运行时不实例化的静态宿主占位。"""
 
 __all__: list[str] = ["TupleIndexLoopLoweringMixin"]
 
@@ -22,7 +79,11 @@ __all__: list[str] = ["TupleIndexLoopLoweringMixin"]
 class TupleIndexLoopLoweringMixin:
     """Lower tuple iteration by statically replaying the loop body."""
 
-    def _lower_for_tuple(self, stmt: HirFor, tuple_type: HirTupleType) -> None:
+    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_tuple(
+        self: _TupleIndexLoopHost, stmt: HirFor, tuple_type: HirTupleType
+    ) -> None:
         """Lower tuple iteration by statically unrolling the body."""
         if len(stmt.targets) != 1:
             raise TypeError("for over tuple expects one target")
@@ -35,6 +96,7 @@ class TupleIndexLoopLoweringMixin:
             if stmt.target_declarations
             else tuple_type.elements[0]
         )
+        value_type = value_type or tuple_type.elements[0]
         self._lower_tuple_static_loop(
             stmt,
             tuple_type,
@@ -43,11 +105,13 @@ class TupleIndexLoopLoweringMixin:
         )
 
     def _lower_for_enumerate_tuple(
-        self, stmt: HirFor, tuple_type: HirTupleType
+        self: _TupleIndexLoopHost, stmt: HirFor, tuple_type: HirTupleType
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(tuple) expects two targets")
-        tuple_var = self._lower_lvalue_addr(stmt.iterable.args[0])
+        tuple_var = self._lower_lvalue_addr(
+            cast(HirCall, stmt.iterable).args[0]
+        )
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         target_decls = stmt.target_declarations
         value_type = (
@@ -59,6 +123,7 @@ class TupleIndexLoopLoweringMixin:
                 else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             )
         )
+        value_type = value_type or tuple_type.elements[0]
         self._lower_tuple_static_loop(
             stmt,
             tuple_type,
@@ -70,7 +135,7 @@ class TupleIndexLoopLoweringMixin:
         )
 
     def _lower_tuple_static_loop(
-        self,
+        self: _TupleIndexLoopHost,
         stmt: HirFor,
         tuple_type: HirTupleType,
         tuple_var: MirVar,
@@ -177,7 +242,9 @@ class TupleIndexLoopLoweringMixin:
                         )
                     elif source == "value":
                         value_to_store = self._coerce_tuple_iter_value(
-                            elem_val, elem_type, target_allocs[target_name].type
+                            elem_val,
+                            elem_type,
+                            cast(HirType | None, target_allocs[target_name].type),
                         )
                         if value_to_store is elem_val:
                             self._copy_callable_storage_abi(
@@ -209,7 +276,7 @@ class TupleIndexLoopLoweringMixin:
         self._current_block = merge_block
 
     def _tuple_loop_target_callable_storage_abi(
-        self,
+        self: _TupleIndexLoopHost,
         tuple_var: MirVar,
         tuple_type: HirTupleType,
         target_type: HirType,
@@ -245,7 +312,7 @@ class TupleIndexLoopLoweringMixin:
         return first_child
 
     def _tuple_loop_element_callable_storage_abi(
-        self,
+        self: _TupleIndexLoopHost,
         tuple_callable_storage_abi: CallableStorageAbi | None,
         index: int,
     ) -> CallableStorageAbi | None:
@@ -257,11 +324,14 @@ class TupleIndexLoopLoweringMixin:
         return self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index)
 
     def _coerce_tuple_iter_value(
-        self, value_var: MirVar, value_type: HirType, target_type: HirType | None
+        self: _TupleIndexLoopHost,
+        value: MirVar,
+        value_type: HirType,
+        target_type: HirType | None,
     ) -> MirVar:
         target_type = self._canonical_type(target_type)
         if not isinstance(target_type, HirVariantType):
-            return value_var
+            return value
         selected_index = self._variant_member_index(target_type, value_type)
         if selected_index is None:
             raise TypeError(
@@ -273,17 +343,17 @@ class TupleIndexLoopLoweringMixin:
             MirInstr(
                 opcode=Opcode.VARIANT_NEW,
                 dest=variant_var,
-                lhs=MirOperand(kind="var", value=value_var),
+                lhs=MirOperand(kind="var", value=value),
                 rhs=MirOperand(
                     kind="const",
                     value={
                         "variant_type": target_type,
                         "selected_index": selected_index,
                         "value_type": value_type,
-                        "callable_storage_abi": value_var.callable_storage_abi,
-                        "tuple_elem_callable_abis": value_var.tuple_elem_callable_abis,
+                        "callable_storage_abi": value.callable_storage_abi,
+                        "tuple_elem_callable_abis": value.tuple_elem_callable_abis,
                         "tuple_elem_tuple_elem_callable_abis": (
-                            value_var.tuple_elem_tuple_elem_callable_abis
+                            value.tuple_elem_tuple_elem_callable_abis
                         ),
                     },
                 ),
