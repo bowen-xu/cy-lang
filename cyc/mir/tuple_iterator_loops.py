@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast
+
 from cyc.hir.nodes import (
+    HirCall,
+    HirExpression,
     HirFor,
     HirFuncType,
     HirPrimitiveType,
@@ -11,15 +15,107 @@ from cyc.hir.nodes import (
     HirType,
     PrimitiveKind,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.hir.type_nodes import HirIteratorTypeMetadata
+from cyc.mir.cleanup_contract import CleanupLoopInfo
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
 
 __all__: list[str] = ["TupleIteratorLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _TupleIteratorLoopHost(LoweringHost, Protocol):
+        """声明 tuple iterator fragment 消费的宿主能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
+        def _tuple_iterator_value_type(self, typ: HirType) -> HirType: ...
+        def _tuple_iterator_tuple_type(self, typ: HirType) -> HirTupleType: ...
+        def _tuple_iterator_tuple_slot(
+            self, iter_var: MirVar, iterator_type: HirType
+        ) -> MirVar: ...
+        def _tuple_iterator_index_slot(self, iter_var: MirVar) -> MirVar: ...
+        def _tuple_iterator_target_callable_abi(
+            self,
+            iter_var: MirVar,
+            tuple_type: HirTupleType,
+            target_type: HirType | None,
+        ) -> str | None: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None: ...
+        def _increment_int64_slot(self, slot: MirVar, name: str) -> None: ...
+        def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
+        def _tuple_elem_addr(
+            self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
+        ) -> MirVar: ...
+        def _coerce_tuple_iter_value(
+            self, value: MirVar, value_type: HirType, target_type: HirType | None
+        ) -> MirVar: ...
+        def _iterator_type_metadata(self, typ: HirType) -> HirIteratorTypeMetadata: ...
+        def _enter_scope(self) -> None: ...
+        def _leave_scope(self) -> None: ...
+        def _lower_stmt(self, statement: object) -> None: ...
+        def _lower_tuple_iterator_loop(
+            self,
+            stmt: HirFor,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _lower_tuple_iterator_cases(
+            self,
+            stmt: HirFor,
+            tuple_type: HirTupleType,
+            tuple_var: MirVar,
+            idx_val: MirVar,
+            idx_addr: MirVar,
+            loop_index_alloc: MirVar | None,
+            dispatch_blocks: list[MirBasicBlock],
+            trap_block: MirBasicBlock,
+            step_block: MirBasicBlock,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+        ) -> None: ...
+        def _lower_tuple_iterator_body(
+            self,
+            stmt: HirFor,
+            tuple_type: HirTupleType,
+            tuple_var: MirVar,
+            index: int,
+            elem_type: HirType,
+            idx_addr: MirVar,
+            loop_index_alloc: MirVar | None,
+            step_block: MirBasicBlock,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+        ) -> None: ...
+
+else:
+
+    class _TupleIteratorLoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class TupleIteratorLoweringMixin:
     """Lower loops over `iter(tuple[...])` state objects."""
 
-    def _lower_for_tuple_iterator(self, stmt: HirFor, iterator_type: HirType) -> None:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_tuple_iterator(
+        self: _TupleIteratorLoopHost, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         if len(stmt.targets) != 1:
             raise TypeError("for over tuple iterator expects one target")
         iter_var, _ = self._lower_expr(stmt.iterable)
@@ -37,10 +133,12 @@ class TupleIteratorLoweringMixin:
         )
 
     def _lower_for_enumerate_tuple_iterator(
-        self, stmt: HirFor, iterator_type: HirType
+        self: _TupleIteratorLoopHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(tuple iterator) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(tuple iterator) requires a call source")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_tuple_iterator_loop(
@@ -58,7 +156,7 @@ class TupleIteratorLoweringMixin:
         )
 
     def _lower_tuple_iterator_loop(
-        self,
+        self: _TupleIteratorLoopHost,
         stmt: HirFor,
         iterator_type: HirType,
         iter_var: MirVar,
@@ -198,7 +296,7 @@ class TupleIteratorLoweringMixin:
             self._restore_loop_target(target_name, old_binding)
 
     def _lower_tuple_iterator_cases(
-        self,
+        self: _TupleIteratorLoopHost,
         stmt: HirFor,
         tuple_type: HirTupleType,
         tuple_var: MirVar,
@@ -253,7 +351,7 @@ class TupleIteratorLoweringMixin:
             )
 
     def _lower_tuple_iterator_body(
-        self,
+        self: _TupleIteratorLoopHost,
         stmt: HirFor,
         tuple_type: HirTupleType,
         tuple_var: MirVar,
@@ -296,7 +394,9 @@ class TupleIteratorLoweringMixin:
         for target_name, _, source in target_specs:
             if source == "value":
                 value_to_store = self._coerce_tuple_iter_value(
-                    elem_val, elem_type, target_allocs[target_name].type
+                    elem_val,
+                    elem_type,
+                    cast(HirType | None, target_allocs[target_name].type),
                 )
                 if value_to_store is elem_val:
                     self._copy_callable_storage_abi(
@@ -321,7 +421,7 @@ class TupleIteratorLoweringMixin:
             )
 
     def _tuple_iterator_tuple_slot(
-        self, iter_var: MirVar, iterator_type: HirType
+        self: _TupleIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_tuple_slot")
         slot.type = HirRefType(inner=self._tuple_iterator_tuple_type(iterator_type))
@@ -336,7 +436,9 @@ class TupleIteratorLoweringMixin:
         )
         return slot
 
-    def _tuple_iterator_index_slot(self, iter_var: MirVar) -> MirVar:
+    def _tuple_iterator_index_slot(
+        self: _TupleIteratorLoopHost, iter_var: MirVar
+    ) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -349,7 +451,9 @@ class TupleIteratorLoweringMixin:
         )
         return slot
 
-    def _tuple_iterator_storage_type(self, iterator_type: HirType) -> HirType:
+    def _tuple_iterator_storage_type(
+        self: _TupleIteratorLoopHost, iterator_type: HirType
+    ) -> HirType:
         from cyc.hir.nodes import HirUnresolvedType
 
         storage_type = HirUnresolvedType(name="tuple.iterator.storage")
@@ -362,7 +466,7 @@ class TupleIteratorLoweringMixin:
         return storage_type
 
     def _tuple_iterator_target_callable_abi(
-        self,
+        self: _TupleIteratorLoopHost,
         iter_var: MirVar,
         tuple_type: HirTupleType,
         target_type: HirType | None,

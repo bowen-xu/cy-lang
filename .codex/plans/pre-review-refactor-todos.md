@@ -2215,6 +2215,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `ArrayIteratorLoopLoweringMixin` 通过窄 `_ArrayIteratorLoopHost` contract 解耦保存型数组迭代器的 state-slot、target binding、callable metadata、CFG 与 cleanup；`enumerate` source 在 fragment 边界显式收窄为 `HirCall`，不改变 iterator state 更新、ownership、zero-cost EH 或 ABI。
 - 目标文件 BasedPyright `0 errors / 60 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，iterator/EH `205 passed`，exception integration `282 passed / 35 subtests`。MIR 全包由 `1,147` 降至 `1,118 errors / 3,438 warnings`；其余 iterator/loop、composition-root 与最终 ABI/LLJIT/native 长门禁仍未完成。
 
+### 2026-10-02 PRE-002 MIR tuple-iterator loop host closure
+
+- `TupleIteratorLoweringMixin` 通过窄 `_TupleIteratorLoopHost` contract 解耦 tuple iterator 的 tuple-slot/index-slot、case dispatch、target binding、callable ABI 与 cleanup；`enumerate` source 在 fragment 边界显式收窄为 `HirCall`，不改变 tuple case 顺序、ownership、zero-cost EH 或 ABI。
+- 目标文件 BasedPyright `0 errors / 72 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，iterator/EH `205 passed`，exception integration `282 passed / 35 subtests`。MIR 全包由 `1,118` 降至 `1,085 errors / 3,328 warnings`；其余 iterator/loop、composition-root 与最终 ABI/LLJIT/native 长门禁仍未完成。
+
 ### 2026-09-30 PRE-002 expression/predicate/invoke host contracts
 
 - 为 `typeflow/engine_expression_dispatch.py`、`engine_expected_predicates.py` 与 `engine_invoke.py` 建立显式宿主
