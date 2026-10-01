@@ -1840,3 +1840,6 @@ compileall/Ruff/BasedPyright `0 errors / 0 warnings`，call-expression structure
 2026-10-01 PRE-010 HIR destructor-statement boundary closure：析构函数语句扫描已按 simple/branch/loop-match 三类职责拆分，保留
 receiver proof 更新、分支隔离、cleanup/fail-closed 判定和未知语句边界。目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`，
 call-expression structure + exception integration `292 passed / 77 subtests`。
+2026-10-01 PRE-010 HIR type-assignability dispatch closure：`_check_assignable` 已按 variant/union、wrapper/reference、collection/callable、
+nominal/primitive 和 equality/tuple 拆分；保留分支顺序、递归检查、array-size materialization、hashability 与诊断文案。TypeFlow
+`2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；另有既有 semantic-host 结构断言失败，未归因于本批次。

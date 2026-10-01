@@ -3507,3 +3507,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   三类协作者；保留 receiver proof 更新、for/match 分支隔离、cleanup/fail-closed 判定和 unknown statement 行为。
 - 所有协作者低于 100 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，call-expression structure + exception integration
   `292 passed / 77 subtests`。
+### 2026-10-01 PRE-010 HIR type-assignability dispatch closure
+
+- 将 `type_assignability.py::_check_assignable` 按 variant/union、wrapper/reference、collection/callable、nominal/primitive 和
+  equality/tuple 五类真实职责拆为协作者；保留原有分支顺序、递归 assignability、array-size materialization、hashability 检查与错误文案。
+- 主入口降至 13 行，协作者均低于 70 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
+- 相关类型结构回归 `20 passed / 19 subtests`，另有既有 `test_static_feature_hosts_do_not_redeclare_shared_methods` 结构断言失败，失败定位在
+  semantic host 共享方法基线，不归因于本次 type-assignability 改动。

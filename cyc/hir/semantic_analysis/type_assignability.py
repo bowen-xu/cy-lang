@@ -40,10 +40,23 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
         """验证推导类型满足声明类型的赋值约束。"""
         declared = self._resolve_type(declared)
         inferred = self._resolve_type(inferred)
+        for checker in (
+            self._check_variant_assignable,
+            self._check_wrapper_assignable,
+            self._check_collection_assignable,
+            self._check_nominal_assignable,
+            self._check_equal_or_tuple_assignable,
+        ):
+            if checker(declared, inferred):
+                return
+
+    def _check_variant_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> bool | None:
         if isinstance(declared, HirVariantType):
             if self._is_none_type(inferred):
                 if any(self._is_none_type(member) for member in declared.members):
-                    return
+                    return True
                 raise self._type_error_cls(f"Cannot assign None to {declared}")
             if isinstance(inferred, HirVariantType):
                 if len(declared.members) != len(inferred.members):
@@ -62,87 +75,97 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
                         raise self._type_error_cls(
                             f"Cannot assign {inferred} to {declared}"
                         )
-                return
+                return True
             if self._select_variant_member(declared, inferred) is not None:
-                return
+                return True
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirUnionType):
             for member in declared.members:
                 try:
                     self._check_assignable(member, inferred)
-                    return
+                    return True
                 except self._type_error_cls:
                     continue
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+        return None
+
+    def _check_wrapper_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> bool | None:
         if self._is_none_type(inferred):
             if self._is_none_type(declared) or isinstance(
                 declared, (HirRefType, HirUrefType, HirVrefType)
             ):
-                return
+                return True
             raise self._type_error_cls(f"Cannot assign None to {declared}")
         if isinstance(declared, HirConstType):
             self._check_assignable(declared.inner, inferred)
-            return
+            return True
         if isinstance(inferred, HirConstType):
             self._check_assignable(declared, inferred.inner)
-            return
+            return True
         if isinstance(declared, HirTypeObjectType):
             if isinstance(inferred, HirTypeObjectType):
                 if semantic_types_equal(
                     self._resolve_type(declared.inner),
                     self._resolve_type(inferred.inner),
                 ):
-                    return
+                    return True
                 if self._type_object_static_interface_assignable(
                     declared.inner, inferred.inner
                 ):
-                    return
+                    return True
                 self._check_assignable(declared.inner, inferred.inner)
-                return
+                return True
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirUrefType):
             if isinstance(inferred, (HirUrefType, HirRefType)):
-                return
+                return True
             raise self._type_error_cls(f"Cannot assign {inferred} to uref")
         if isinstance(declared, HirRefType):
             if isinstance(inferred, HirRefType):
                 self._check_assignable(declared.inner, inferred.inner)
-                return
+                return True
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirCrefType):
             if isinstance(inferred, HirCrefType):
                 self._check_assignable(declared.inner, inferred.inner)
-                return
+                return True
             self._check_assignable(declared.inner, inferred)
-            return
+            return True
         if isinstance(declared, HirVrefType):
             if isinstance(inferred, HirVrefType):
                 if semantic_types_equal(
                     self._resolve_type(declared.inner),
                     self._resolve_type(inferred.inner),
                 ):
-                    return
+                    return True
                 self._check_assignable(declared.inner, inferred.inner)
-                return
+                return True
             declared_inner = self._resolve_type(declared.inner)
             if (
                 self._is_protocol_type(declared_inner)
                 and isinstance(inferred, HirUnresolvedType)
                 and self._class_satisfies_protocol(inferred, declared_inner)
             ):
-                return
+                return True
             raise self._type_error_cls(
                 f"Cannot assign {inferred} to {declared}; construct it with "
                 + f"vref[{declared.inner}](...)"
             )
+        return None
+
+    def _check_collection_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> bool | None:
         if isinstance(declared, HirListType) and isinstance(inferred, HirListType):
             if (
                 isinstance(inferred.inner, HirUnresolvedType)
                 and inferred.inner.name == "?"
             ):
-                return
+                return True
             self._check_assignable(declared.inner, inferred.inner)
-            return
+            return True
         if isinstance(declared, HirIListType):
             if not isinstance(inferred, HirListType):
                 raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
@@ -150,25 +173,25 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
                 isinstance(inferred.inner, HirUnresolvedType)
                 and inferred.inner.name == "?"
             ):
-                return
+                return True
             self._check_assignable(declared.inner, inferred.inner)
-            return
+            return True
         if isinstance(declared, HirDictType) and isinstance(inferred, HirDictType):
             if isinstance(inferred.key, HirUnresolvedType) and inferred.key.name == "?":
-                return
+                return True
             self._check_hashable_runtime_type(declared.key, "dict key")
             self._check_assignable(declared.key, inferred.key)
             self._check_assignable(declared.value, inferred.value)
-            return
+            return True
         if isinstance(declared, HirSetType) and isinstance(inferred, HirSetType):
             if (
                 isinstance(inferred.inner, HirUnresolvedType)
                 and inferred.inner.name == "?"
             ):
-                return
+                return True
             self._check_hashable_runtime_type(declared.inner, "set element")
             self._check_assignable(declared.inner, inferred.inner)
-            return
+            return True
         if isinstance(declared, HirFuncType) and isinstance(inferred, HirFuncType):
             if len(declared.params) != len(inferred.params):
                 raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
@@ -181,7 +204,7 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
                 kind=PrimitiveKind.NONETYPE
             )
             self._check_assignable(declared_return, inferred_return)
-            return
+            return True
         if isinstance(declared, HirArrayType) and isinstance(inferred, HirArrayType):
             self._check_assignable(declared.inner, inferred.inner)
             declared_size = self._resolve_array_size(declared.size)
@@ -193,13 +216,18 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             ):
                 if declared_size == "..." and inferred_size != "...":
                     declared.size = inferred_size
-                return
+                return True
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+        return None
+
+    def _check_nominal_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> bool | None:
         if self._class_interface_target_has_surface(declared):
             if isinstance(
                 inferred, HirUnresolvedType
             ) and self._class_satisfies_class_interface(inferred, declared):
-                return
+                return True
             declared_name = self._class_interface_type_name(declared) or repr(declared)
             raise self._type_error_cls(
                 f"Cannot assign {inferred} to interface {declared_name}"
@@ -208,7 +236,7 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             if isinstance(
                 inferred, HirUnresolvedType
             ) and self._class_satisfies_protocol(inferred, declared):
-                return
+                return True
             protocol_name = (
                 declared.name
                 if isinstance(
@@ -224,7 +252,7 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             inferred, HirPrimitiveType
         ):
             if declared.kind == inferred.kind:
-                return
+                return True
             integer_kinds = {
                 PrimitiveKind.INT8,
                 PrimitiveKind.INT16,
@@ -237,11 +265,11 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             }
             float_kinds = {PrimitiveKind.FLOAT32, PrimitiveKind.FLOAT64}
             if declared.kind in integer_kinds and inferred.kind in integer_kinds:
-                return
+                return True
             if declared.kind in float_kinds and inferred.kind in float_kinds:
-                return
+                return True
             if declared.kind in float_kinds and inferred.kind in integer_kinds:
-                return
+                return True
             raise self._type_error_cls(
                 f"Cannot assign {self._kind_name(inferred)} to {self._kind_name(declared)}"
             )
@@ -250,19 +278,24 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             HirUnresolvedType,
         ):
             if declared.name == "slice" and inferred.name == "slice":
-                return
+                return True
             if declared.name == inferred.name or self._is_subclass(
                 inferred.name, declared.name
             ):
-                return
+                return True
             raise self._type_error_cls(
                 f"Cannot assign {inferred.name} to {declared.name}"
             )
+        return None
+
+    def _check_equal_or_tuple_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> bool:
         if semantic_types_equal(
             self._resolve_type(declared),
             self._resolve_type(inferred),
         ):
-            return
+            return True
         if isinstance(declared, HirTupleType) and isinstance(inferred, HirTupleType):
             if len(declared.elements) != len(inferred.elements):
                 raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
@@ -272,7 +305,7 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
                 strict=True,
             ):
                 self._check_assignable(declared_element, inferred_element)
-            return
+            return True
         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
 
     def _is_numeric_primitive_type(self, typ: HirType | None) -> bool:

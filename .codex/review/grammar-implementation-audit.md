@@ -2026,3 +2026,6 @@ compileall/Ruff/BasedPyright `0 errors / 0 warnings`。
 2026-10-01 PRE-010 HIR destructor-statement boundary closure：语句级析构异常边界检查已拆为简单语句、条件分支、循环/匹配协作者，
 保持 receiver invalidation、for/match proof 隔离及 unknown statement 保守判定；结构与异常 integration `292 passed / 77 subtests`，
 compileall/Ruff/BasedPyright `0 errors / 0 warnings`。
+2026-10-01 PRE-010 HIR type-assignability dispatch closure：类型可赋值性入口已拆为 variant/union、wrapper/reference、collection/callable、
+nominal/primitive、equality/tuple 协作者，递归类型约束和错误边界保持不变。TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/
+BasedPyright `0 errors / 0 warnings`；semantic host 结构断言的既有失败已单独登记。
