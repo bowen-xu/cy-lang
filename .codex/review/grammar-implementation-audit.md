@@ -1925,6 +1925,10 @@ fail-closed 清理已与 builtin-facts 总控解耦，保留 maybe-present、cal
 与 fail-closed 边界已与 builtin-facts 总控解耦，保留 tail metadata 和 extra value ownership。目标 compileall/Ruff/BasedPyright 通过，
 list-prefix/insert 精准回归 `5 passed`，TypeFlow 全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow method-effects receiver dispatch closure：builtin receiver-type effects 与用户方法 summary dispatch 已与入口
+解耦，保留 kwargs/interface/stop-iteration/sort callback、mutation facts 和 summary materialization 边界。目标 compileall/Ruff/BasedPyright
+通过，TypeFlow 全集 `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

@@ -1754,3 +1754,7 @@ compileall/Ruff/BasedPyright 通过，list mutation 精准回归 `75 passed`，T
 2026-10-01 PRE-010 TypeFlow static-list prefix insert closure：带未知尾部 list-prefix 的 `insert` 索引、storage coercion、正/负常量、
 动态 index 与 fail-closed 分支已迁入独立协作者；prefix tail metadata 和 extra value ownership 语义保持不变。目标 compileall/Ruff/BasedPyright
 通过，list-prefix/insert 精准回归 `5 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow method-effects receiver dispatch closure：builtin method effects 的单 receiver-type 分支与用户方法 summary
+dispatch 已迁入显式协作者；kwargs normalization、interface receiver substitution、stop-iteration、sort callback、mutation facts 和
+summary materialization 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

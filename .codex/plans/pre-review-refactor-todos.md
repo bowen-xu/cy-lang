@@ -3371,3 +3371,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   prefix tail metadata 和 extra value ownership 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list-prefix/insert 精准回归 `5 passed`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow method-effects receiver dispatch closure
+
+- 将 builtin method effects 的单 receiver-type 分支与用户方法 summary dispatch 抽为显式协作者；保留 kwargs normalization、interface
+  receiver substitution、stop-iteration、sort callback、mutation facts 和 summary materialization 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

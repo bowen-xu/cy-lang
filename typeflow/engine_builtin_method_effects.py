@@ -85,6 +85,8 @@ class _BuiltinMethodEffectsHost(Protocol):
     _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[
         ..., tuple[TypeEnv, TypeEnv]
     ]
+    _apply_named_builtin_type_effects: Callable[..., tuple[TypeEnv, bool]]
+    _apply_named_custom_type_effects: Callable[..., tuple[TypeEnv, bool]]
 
 
 class BuiltinMethodEffects:
@@ -167,253 +169,316 @@ class BuiltinMethodEffects:
             member_receiver = receiver.with_type_set(
                 TypeSet.of(typ), origin=f"builtin method effects {typ}"
             )
-            member_builtin_args = self._normalize_builtin_method_kwargs(
-                expr.method_name, member_receiver, args[1:], kwargs
+            branch, branch_matched = self._apply_named_builtin_type_effects(
+                expr,
+                positional_exprs,
+                kwarg_exprs,
+                member_receiver,
+                args[1:],
+                kwargs,
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
             )
-            if (
-                member_builtin_args is not None
-                and self._infer_builtin_method(
-                    expr.method_name, member_receiver, member_builtin_args
-                )
-                is not None
-            ):
-                member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
-                    expr.method_name,
-                    member_receiver,
-                    positional_exprs,
-                    kwarg_exprs,
-                )
-                member_arg_exprs = (
-                    tuple(member_builtin_arg_exprs)
-                    if member_builtin_arg_exprs is not None
-                    else positional_exprs
-                )
-                if self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
-                    if stop_iteration_only:
-                        if expr.method_name == "sort":
-                            key, reverse = self._list_sort_key_reverse_args(member_builtin_args)
-                            branch = TypeEnv.unreachable()
-                            prefix = env
-                            if reverse is not None:
-                                reverse_expr = self._arg_expr_for_value_slot(
-                                    member_builtin_args, member_arg_exprs, reverse
-                                )
-                                reverse_branch, prefix = (
-                                    self._apply_bool_like_stop_prefix_and_normal_effects(
-                                        reverse_expr,
-                                        reverse,
-                                        prefix,
-                                        call_site=f"{call_site}:reverse",
-                                    )
-                                )
-                                branch = branch.join(
-                                    reverse_branch, max_members=self.max_variant_members
-                                )
-                            if self._sort_key_callback_may_raise_stop_iteration(
-                                "list.sort", key, member_receiver, prefix
-                            ):
-                                branch = branch.join(
-                                    self._apply_sort_key_callback_effects(
-                                        "list.sort",
-                                        key,
-                                        member_receiver,
-                                        prefix,
-                                        call_site=call_site,
-                                        stop_iteration_only=True,
-                                    ),
-                                    max_members=self.max_variant_members,
-                                )
-                        else:
-                            branch = self._apply_builtin_method_iterable_consumption_effects(
-                                expr.method_name,
-                                member_arg_exprs,
-                                member_receiver,
-                                member_builtin_args,
-                                env,
-                                stop_iteration_only=True,
-                            )
-                        current = current.join(branch, max_members=self.max_variant_members)
-                        matched = True
-                        continue
-                    root_name = self._field_assignment_root_name(expr.receiver)
-                    if root_name is not None:
-                        self._record_param_mutation(root_name)
-                    branch = env
-                    if expr.method_name == "sort":
-                        _, reverse = self._list_sort_key_reverse_args(member_builtin_args)
-                        if reverse is not None:
-                            branch = self._apply_bool_like_value_effects(
-                                self._arg_expr_for_value_slot(
-                                    member_builtin_args, member_arg_exprs, reverse
-                                ),
-                                reverse,
-                                branch,
-                                call_site=f"{call_site}:reverse",
-                            )
-                    branch = branch.invalidate_value_fields(member_receiver)
-                    branch = self._apply_builtin_method_iterable_consumption_effects(
-                        expr.method_name,
-                        member_arg_exprs,
-                        member_receiver,
-                        member_builtin_args,
-                        branch,
-                    )
-                    if expr.method_name == "sort":
-                        key, _ = self._list_sort_key_reverse_args(member_builtin_args)
-                        branch = self._apply_sort_key_callback_effects(
-                            "list.sort",
-                            key,
-                            member_receiver,
-                            branch,
-                            call_site=call_site,
-                        )
-                    branch = self._clear_static_container_facts(
-                        expr.receiver,
-                        member_receiver,
-                        branch,
-                        extra_values=self._builtin_mutation_written_values(
-                            expr.method_name, member_builtin_args
-                        ),
-                    )
-                    branch = self._update_static_builtin_method_fact(
-                        expr,
-                        member_receiver,
-                        member_builtin_args,
-                        branch,
-                    )
-                else:
-                    branch = self._apply_builtin_readonly_method_effects(
-                        expr.method_name,
-                        expr.receiver,
-                        member_arg_exprs,
-                        member_receiver,
-                        member_builtin_args,
-                        env,
-                        stop_iteration_only=stop_iteration_only,
-                    )
+            if branch_matched:
                 current = current.join(branch, max_members=self.max_variant_members)
                 matched = True
                 continue
-            for class_def in self._dispatch_classes_for_type(typ):
-                for method_owner, methods in self._lookup_method_layers(
-                    class_def, expr.method_name
-                ):
-                    layer_matched = False
-                    for method in methods:
-                        method = self._substitute_method_for_receiver_type(
-                            method, typ, method_owner
+            custom_branch, custom_matched = self._apply_named_custom_type_effects(
+                typ,
+                expr,
+                positional_exprs,
+                kwarg_exprs,
+                receiver,
+                args[1:],
+                kwargs,
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
+            )
+            if custom_matched:
+                current = current.join(
+                    custom_branch, max_members=self.max_variant_members
+                )
+                matched = True
+        return current if matched else env
+
+    def _apply_named_custom_type_effects(
+        self: _BuiltinMethodEffectsHost,
+        typ: TypeKey,
+        expr: MethodCall,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> tuple[TypeEnv, bool]:
+        """应用单一 receiver type 的用户方法 summary effects。"""
+        current = TypeEnv.unreachable()
+        matched = False
+        for class_def in self._dispatch_classes_for_type(typ):
+            for method_owner, methods in self._lookup_method_layers(
+                class_def, expr.method_name
+            ):
+                layer_matched = False
+                for method in methods:
+                    method = self._substitute_method_for_receiver_type(
+                        method, typ, method_owner
+                    )
+                    if not self._method_expects_receiver(method):
+                        ordered = self._complete_call_args(
+                            method.params, args, kwargs, env
                         )
-                        if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(method.params, args[1:], kwargs, env)
-                            ordered_exprs = self._complete_call_exprs(
-                                method.params, positional_exprs, kwarg_exprs
-                            )
-                            if ordered is None or ordered_exprs is None:
-                                continue
-                            for narrowed_args in self._function_call_narrowed_candidates(
-                                method, ordered, ordered_exprs, env
-                            ):
-                                specialized = self._specialize_function(method, narrowed_args)
-                                self._record_generic_specialization(
-                                    method,
-                                    specialized,
-                                    narrowed_args,
-                                    owner_name=self._method_specialization_owner(
-                                        method_owner, method
-                                    ),
-                                )
-                                key = self._method_key(method_owner, specialized, narrowed_args)
-                                summary = self._summaries.get(key)
-                                if (
-                                    stop_iteration_only
-                                    and not self._function_may_raise_stop_iteration(specialized)
-                                ):
-                                    continue
-                                if summary is None:
-                                    self._solve_static_method_summary(
-                                        method_owner, specialized, narrowed_args
-                                    )
-                                    summary = self._summaries.get(key)
-                                if summary is not None:
-                                    branch = self._apply_summary_effects(
-                                        summary,
-                                        ordered_exprs,
-                                        narrowed_args,
-                                        env,
-                                        materialization_site=call_site,
-                                    )
-                                    current = current.join(
-                                        branch, max_members=self.max_variant_members
-                                    )
-                                    matched = True
-                                    layer_matched = True
+                        ordered_exprs = self._complete_call_exprs(
+                            method.params, positional_exprs, kwarg_exprs
+                        )
+                        if ordered is None or ordered_exprs is None:
                             continue
-                        ordered_tail = self._complete_call_args(
-                            method.params[1:], args[1:], kwargs, env
-                        )
-                        ordered_tail_exprs = self._complete_call_exprs(
-                            method.params[1:], positional_exprs, kwarg_exprs
-                        )
-                        if ordered_tail is None or ordered_tail_exprs is None:
-                            continue
-                        dispatch_receiver = receiver.with_type_set(
-                            TypeSet.of(typ), origin=f"method effects {typ}"
-                        )
-                        if self._is_interface_type(typ):
-                            dispatch_receiver = receiver.with_type_set(
-                                TypeSet.of(class_def.name),
-                                origin=f"interface method effects {typ}",
-                            )
-                        prepared_candidates = self._prepare_method_call_candidates(
-                            method,
-                            dispatch_receiver,
-                            ordered_tail,
-                            ordered_tail_exprs,
-                            env,
-                            class_def=method_owner,
-                        )
-                        for (
-                            specialized,
-                            narrowed_receiver,
-                            narrowed_tail,
-                        ) in prepared_candidates:
-                            call_args = [narrowed_receiver, *narrowed_tail]
-                            call_exprs = (expr.receiver, *ordered_tail_exprs)
-                            key = FunctionKey(
-                                name=f"{method_owner.name}.{specialized.name}",
-                                arg_storage_types=self._arg_storage_signature(call_args),
-                                module=specialized.module,
-                                param_signature=tuple(
-                                    param.annotation for param in specialized.params
+                        for narrowed_args in self._function_call_narrowed_candidates(
+                            method, ordered, ordered_exprs, env
+                        ):
+                            specialized = self._specialize_function(method, narrowed_args)
+                            self._record_generic_specialization(
+                                method,
+                                specialized,
+                                narrowed_args,
+                                owner_name=self._method_specialization_owner(
+                                    method_owner, method
                                 ),
                             )
+                            key = self._method_key(method_owner, specialized, narrowed_args)
                             summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(
-                                specialized
+                            if (
+                                stop_iteration_only
+                                and not self._function_may_raise_stop_iteration(specialized)
                             ):
                                 continue
                             if summary is None:
-                                self._solve_method_summary(
-                                    method_owner,
-                                    specialized,
-                                    narrowed_receiver,
-                                    narrowed_tail,
+                                self._solve_static_method_summary(
+                                    method_owner, specialized, narrowed_args
                                 )
                                 summary = self._summaries.get(key)
                             if summary is not None:
                                 branch = self._apply_summary_effects(
                                     summary,
-                                    call_exprs,
-                                    call_args,
+                                    ordered_exprs,
+                                    narrowed_args,
                                     env,
                                     materialization_site=call_site,
                                 )
-                                current = current.join(branch, max_members=self.max_variant_members)
+                                current = current.join(
+                                    branch, max_members=self.max_variant_members
+                                )
                                 matched = True
                                 layer_matched = True
-                    if layer_matched:
-                        break
-        return current if matched else env
+                        continue
+                    ordered_tail = self._complete_call_args(
+                        method.params[1:], args, kwargs, env
+                    )
+                    ordered_tail_exprs = self._complete_call_exprs(
+                        method.params[1:], positional_exprs, kwarg_exprs
+                    )
+                    if ordered_tail is None or ordered_tail_exprs is None:
+                        continue
+                    dispatch_receiver = receiver.with_type_set(
+                        TypeSet.of(typ), origin=f"method effects {typ}"
+                    )
+                    if self._is_interface_type(typ):
+                        dispatch_receiver = receiver.with_type_set(
+                            TypeSet.of(class_def.name),
+                            origin=f"interface method effects {typ}",
+                        )
+                    prepared_candidates = self._prepare_method_call_candidates(
+                        method,
+                        dispatch_receiver,
+                        ordered_tail,
+                        ordered_tail_exprs,
+                        env,
+                        class_def=method_owner,
+                    )
+                    for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
+                        call_args = [narrowed_receiver, *narrowed_tail]
+                        call_exprs = (expr.receiver, *ordered_tail_exprs)
+                        key = FunctionKey(
+                            name=f"{method_owner.name}.{specialized.name}",
+                            arg_storage_types=self._arg_storage_signature(call_args),
+                            module=specialized.module,
+                            param_signature=tuple(
+                                param.annotation for param in specialized.params
+                            ),
+                        )
+                        summary = self._summaries.get(key)
+                        if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                            specialized
+                        ):
+                            continue
+                        if summary is None:
+                            self._solve_method_summary(
+                                method_owner,
+                                specialized,
+                                narrowed_receiver,
+                                narrowed_tail,
+                            )
+                            summary = self._summaries.get(key)
+                        if summary is not None:
+                            branch = self._apply_summary_effects(
+                                summary,
+                                call_exprs,
+                                call_args,
+                                env,
+                                materialization_site=call_site,
+                            )
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
+                            matched = True
+                            layer_matched = True
+                if layer_matched:
+                    break
+        return current, matched
+
+    def _apply_named_builtin_type_effects(
+        self: _BuiltinMethodEffectsHost,
+        expr: MethodCall,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        member_receiver: AbstractValue,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> tuple[TypeEnv, bool]:
+        """应用单一 receiver type 的 builtin method effects。"""
+        member_builtin_args = self._normalize_builtin_method_kwargs(
+            expr.method_name, member_receiver, args, kwargs
+        )
+        if (
+            member_builtin_args is None
+            or self._infer_builtin_method(
+                expr.method_name, member_receiver, member_builtin_args
+            )
+            is None
+        ):
+            return TypeEnv.unreachable(), False
+        member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+            expr.method_name,
+            member_receiver,
+            positional_exprs,
+            kwarg_exprs,
+        )
+        member_arg_exprs = (
+            tuple(member_builtin_arg_exprs)
+            if member_builtin_arg_exprs is not None
+            else positional_exprs
+        )
+        if self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
+            if stop_iteration_only:
+                if expr.method_name == "sort":
+                    key, reverse = self._list_sort_key_reverse_args(member_builtin_args)
+                    branch = TypeEnv.unreachable()
+                    prefix = env
+                    if reverse is not None:
+                        reverse_expr = self._arg_expr_for_value_slot(
+                            member_builtin_args, member_arg_exprs, reverse
+                        )
+                        reverse_branch, prefix = (
+                            self._apply_bool_like_stop_prefix_and_normal_effects(
+                                reverse_expr,
+                                reverse,
+                                prefix,
+                                call_site=f"{call_site}:reverse",
+                            )
+                        )
+                        branch = branch.join(
+                            reverse_branch, max_members=self.max_variant_members
+                        )
+                    if self._sort_key_callback_may_raise_stop_iteration(
+                        "list.sort", key, member_receiver, prefix
+                    ):
+                        branch = branch.join(
+                            self._apply_sort_key_callback_effects(
+                                "list.sort",
+                                key,
+                                member_receiver,
+                                prefix,
+                                call_site=call_site,
+                                stop_iteration_only=True,
+                            ),
+                            max_members=self.max_variant_members,
+                        )
+                else:
+                    branch = self._apply_builtin_method_iterable_consumption_effects(
+                        expr.method_name,
+                        member_arg_exprs,
+                        member_receiver,
+                        member_builtin_args,
+                        env,
+                        stop_iteration_only=True,
+                    )
+                return branch, True
+            root_name = self._field_assignment_root_name(expr.receiver)
+            if root_name is not None:
+                self._record_param_mutation(root_name)
+            branch = env
+            if expr.method_name == "sort":
+                _, reverse = self._list_sort_key_reverse_args(member_builtin_args)
+                if reverse is not None:
+                    branch = self._apply_bool_like_value_effects(
+                        self._arg_expr_for_value_slot(
+                            member_builtin_args, member_arg_exprs, reverse
+                        ),
+                        reverse,
+                        branch,
+                        call_site=f"{call_site}:reverse",
+                    )
+            branch = branch.invalidate_value_fields(member_receiver)
+            branch = self._apply_builtin_method_iterable_consumption_effects(
+                expr.method_name,
+                member_arg_exprs,
+                member_receiver,
+                member_builtin_args,
+                branch,
+            )
+            if expr.method_name == "sort":
+                key, _ = self._list_sort_key_reverse_args(member_builtin_args)
+                branch = self._apply_sort_key_callback_effects(
+                    "list.sort",
+                    key,
+                    member_receiver,
+                    branch,
+                    call_site=call_site,
+                )
+            branch = self._clear_static_container_facts(
+                expr.receiver,
+                member_receiver,
+                branch,
+                extra_values=self._builtin_mutation_written_values(
+                    expr.method_name, member_builtin_args
+                ),
+            )
+            branch = self._update_static_builtin_method_fact(
+                expr,
+                member_receiver,
+                member_builtin_args,
+                branch,
+            )
+        else:
+            branch = self._apply_builtin_readonly_method_effects(
+                expr.method_name,
+                expr.receiver,
+                member_arg_exprs,
+                member_receiver,
+                member_builtin_args,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+        return branch, True
 
     def _builtin_method_mutates_receiver(
         self: _BuiltinMethodEffectsHost, name: str, receiver: AbstractValue
