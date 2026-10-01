@@ -1933,3 +1933,4 @@ LLVMCodeGen 完整 session/collaborator 与 PRE-013 ABI/LLJIT/native gate 仍未
 2026-10-01 PRE-004 MIR current-function ownership increment：`_current_func` 已纳入 `MirFunctionContextState`，并将 match-control-flow host 改为
 getter/setter contract，移除 exception context 的重复 concrete annotation；保持空函数视图与 snapshot/restore。BasedPyright `0/0`、Ruff、MIR EH +
 MIR/HIR write structure `145 passed`；current block、cleanup/EH 和 LLVMCodeGen 完整状态迁移仍未完成。
+本轮全量 `tests/unit` 与较宽 codegen integration 进程均因超过 2 分钟无输出而中止，未作为 PRE-013 通过证据；窄结构回归保持已记录结果。

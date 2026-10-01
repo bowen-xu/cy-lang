@@ -3731,3 +3731,6 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   exception context 的重复 concrete field annotation，保留未进入 lowering 时的空视图与 function snapshot/restore 语义。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；current block、cleanup/EH 与
   LLVMCodeGen 完整状态迁移仍未完成。
+
+> 说明：本轮尝试的全量 `tests/unit` 与较宽 codegen integration 长测均超过 2 分钟无输出后中止，未计入通过证据；最终 PRE-013 长测仍待独立
+> 门禁批次执行。
