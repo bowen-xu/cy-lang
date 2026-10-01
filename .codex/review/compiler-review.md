@@ -1852,3 +1852,6 @@ construction/control 协作者拆分；保留 replacement clone、`HirKwStarArg`
 2026-10-01 PRE-010 HIR keyword-argument rewrite traversal closure：`_substitute_kwargs_access_children` 已按 simple/call/operator/
 collection/special/control 协作者拆分；保留 direct kwargs replacement、runtime fallback、字符串 key 与 `HirKwStarArg` 边界。TypeFlow
 `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 基线失败单独登记。
+2026-10-01 PRE-004 GenericCall runtime-host MRO closure：GenericCall runtime host 已移除对 `SemanticInferenceHostBase` 的实际继承，
+静态 `.pyi` 显式声明 `_resolve_type` overload；职责组合 MRO 与静态 contract 分离。结构/rewrite/monomorphize `16 passed / 37 subtests`，
+TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright 通过；GenericCall MRO 基线失败关闭。

@@ -3534,3 +3534,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `HirKwStarArg` 类型保护、原地 AST 更新和 match/try 递归顺序。
 - 主入口降至 19 行，协作者均低于 100 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
 - GenericCall 功能用例 `15 passed / 37 subtests`；既有 GenericCall MRO 结构断言失败继续单独登记。
+### 2026-10-01 PRE-004 GenericCall runtime-host MRO closure
+
+- 移除 `generic_call_host.py` 运行时对 `SemanticInferenceHostBase` 的继承，使职责 host 保持真正空壳；在 `generic_call_host.pyi` 显式补齐
+  `_resolve_type` overload 静态契约，避免运行时 MRO 与静态能力边界混淆。
+- GenericCall module structure、rewrite、monomorphize 回归现为 `16 passed / 37 subtests`；目标 compileall、Ruff、BasedPyright 通过；TypeFlow
+  `2129 passed / 383 subtests`。此前记录的 GenericCall MRO 基线失败已关闭。

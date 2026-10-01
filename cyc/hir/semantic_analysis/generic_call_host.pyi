@@ -19,6 +19,11 @@ class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
     _mono_instances: list[HirFunction]
     _type_error_cls: type[Exception]
 
+    @overload
+    def _resolve_type(self, typ: HirType) -> HirType: ...
+    @overload
+    def _resolve_type(self, typ: None) -> None: ...
+
     def _class_interface_target_has_surface(self, interface_type: HirType) -> bool: ...
     def _clear_inference_state(
         self,

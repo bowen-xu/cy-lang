@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-from cyc.hir.semantic_analysis.semantic_inference_host import (
-    SemanticInferenceHostBase,
-)
-
 __all__: list[str] = ["GenericCallInferenceMixinBase"]
 
 
-class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
+class GenericCallInferenceMixinBase:
     """承载静态宿主契约；运行时不声明任何泛型调用方法。"""
