@@ -141,6 +141,7 @@ class _ExpressionInferenceHost(Protocol):
     _infer_collection_literal_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_binary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_unary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_field_or_index_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_raise_value_for_statement: Callable[..., TypeEnv]
     _infer_call_args: Callable[..., list[AbstractValue]]
     _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
@@ -184,25 +185,8 @@ class ExpressionInference:
             return self._infer_binary_for_statement(expr, env)
         if isinstance(expr, UnaryOp):
             return self._infer_unary_for_statement(expr, env)
-        if isinstance(expr, FieldAccess):
-            if isinstance(expr.receiver, Name):
-                binding = env.lookup(expr.receiver.name)
-                if binding is None or not binding.initialized:
-                    module_attr = self._module_namespace_attr_value(
-                        expr.receiver.name, expr.field_name
-                    )
-                    if module_attr is not None:
-                        return module_attr, env
-            receiver, current = self._infer_expr_for_statement(expr.receiver, env)
-            return self._field_access_with_value(expr, receiver, current), current
-        if isinstance(expr, IndexAccess):
-            receiver, current = self._infer_expr_for_statement(expr.receiver, env)
-            index, current = self._infer_expr_for_statement(expr.index, current)
-            value = self._index_access_with_values(expr, receiver, index, current)
-            current = self._apply_sequence_getitem_effects(
-                expr.receiver, receiver, expr.index, index, current
-            )
-            return self._reject_deallocated_region_value(value, current, "index access"), current
+        if isinstance(expr, (FieldAccess, IndexAccess)):
+            return self._infer_field_or_index_for_statement(expr, env)
         if isinstance(expr, SliceExpr):
             current = env
             for part_name, part in (
@@ -361,6 +345,32 @@ class ExpressionInference:
             call_site=f"unaryop:{id(expr)}",
         )
         return value, current
+
+    def _infer_field_or_index_for_statement(
+        self: _ExpressionInferenceHost,
+        expr: FieldAccess | IndexAccess,
+        env: TypeEnv,
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """推导 field/index access 及其 receiver/index effect。"""
+        if isinstance(expr, FieldAccess):
+            if isinstance(expr.receiver, Name):
+                binding = env.lookup(expr.receiver.name)
+                if binding is None or not binding.initialized:
+                    module_attr = self._module_namespace_attr_value(
+                        expr.receiver.name, expr.field_name
+                    )
+                    if module_attr is not None:
+                        return module_attr, env
+            receiver, current = self._infer_expr_for_statement(expr.receiver, env)
+            return self._field_access_with_value(expr, receiver, current), current
+
+        receiver, current = self._infer_expr_for_statement(expr.receiver, env)
+        index, current = self._infer_expr_for_statement(expr.index, current)
+        value = self._index_access_with_values(expr, receiver, index, current)
+        current = self._apply_sequence_getitem_effects(
+            expr.receiver, receiver, expr.index, index, current
+        )
+        return self._reject_deallocated_region_value(value, current, "index access"), current
 
     def _infer_call_for_statement(
         self: _ExpressionInferenceHost, expr: Call, env: TypeEnv

@@ -1714,3 +1714,7 @@ compileall/Ruff/BasedPyright 通过，literal/collection `53 passed`，TypeFlow 
 2026-10-01 PRE-010 TypeFlow operator-expression closure：binary/unary expression 的 operand inference、ref normalization、operator
 dispatch 与 effect application 已迁入独立方法；membership read、operator site key 与 effect 顺序不变。目标 compileall/Ruff/BasedPyright
 通过，operator 精准回归 `43 passed / 3 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow field/index access closure：field/index 的 module namespace fallback、receiver/index inference、getitem effect
+与 deallocated-region 检查已迁入独立 access 方法，expression root 只做 access dispatch。目标 compileall/Ruff/BasedPyright 通过，field/index
+精准回归 `403 passed / 105 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。

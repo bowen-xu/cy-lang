@@ -3301,3 +3301,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   expression root 只负责运算 grammar dispatch，保留 membership ref-like read 与 call-site metadata 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，operator 精准回归 `43 passed / 3 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow field/index access closure
+
+- 将 field/index access 的 module-namespace fallback、receiver/index inference、getitem effect 和 deallocated-region 检查抽为独立
+  grammar-family 方法；表达式总入口继续只做 access dispatch。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，field/index 精准回归 `403 passed / 105 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。
