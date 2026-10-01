@@ -3815,3 +3815,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   context update、raise/nested exception names、finally return branch/loop 与 catch payload fast-path；未引入运行时 host 继承。
 - 目标 BasedPyright、Ruff、compileall 通过；MIR EH + exception analysis/unwind/finally dependencies `176 passed / 61 subtests`，保持 zero-cost
   eligibility、payload borrow 和 cleanup 分析顺序。
+
+### 2026-10-01 PRE-002 MIR reflection static host closure
+
+- `cyc/mir/reflection.py` 改为 TYPE_CHECKING-only `ExpressionLoweringContext` host base，静态消费 reflection 所需的 type/class、exception-record 与
+  lvalue 能力；运行时 host 仍为空，不进入 `MirLowerer.__mro__`。
+- 补齐 expression host `.pyi` 的 protocol/type-id、variant-index、exception-record helper contract，并对三个 host override 加 `@override`；variant
+  tag 合并显式断言非空，保持 `isinstance`/`type`/`hasattr` 的 opcode 与顺序。
+- 目标 BasedPyright/Ruff/compileall 通过；expression dependency/helper/structure `16 passed / 28 subtests`。全仓类型债务、composition-root 完整迁移及
+  PRE-013 ABI/LLJIT/native 长门禁仍未完成。

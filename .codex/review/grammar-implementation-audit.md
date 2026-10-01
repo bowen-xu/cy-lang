@@ -2141,3 +2141,6 @@ compileall 通过，MIR EH + constructor/lowering capability `152 passed / 20 su
 completion 退出码与 linker details 顺序。目标 BasedPyright/Ruff 通过，status 回归 `9 passed`。
 2026-10-01 PRE-002 MIR exception host residual contract closure：异常语法单元的 unwind/finally/catch 协作者已在静态 contract 中显式登记，保持
 zero-cost EH、payload borrow 与 cleanup 分析边界。目标 BasedPyright/Ruff/compileall 通过，MIR EH/exception dependency `176 passed / 61 subtests`。
+2026-10-01 PRE-002 MIR reflection static host closure：reflection 语法单元的 `isinstance`/`type`/`hasattr` lowering 通过静态 host contract 消费
+type/class、variant-index、exception-record 与 lvalue 能力，运行时 host 仍为空且不改变 lowerer MRO。目标 BasedPyright/Ruff/compileall 通过，相关
+expression dependency/helper/structure `16 passed / 28 subtests`；全仓类型与最终 ABI/LLJIT/native 验证仍列为未完成。

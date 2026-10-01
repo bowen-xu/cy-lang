@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
     HirClass,
@@ -19,14 +21,23 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    _ExpressionLoweringHostBase = ExpressionLoweringContext
+else:
+
+    class _ExpressionLoweringHostBase:
+        pass
 
 __all__: list[str] = ["ReflectionLoweringMixin"]
 
 
-class ReflectionLoweringMixin:
+class ReflectionLoweringMixin(_ExpressionLoweringHostBase):
     """Lower ``isinstance``, ``type(...)``, and ``hasattr`` expressions."""
 
+    @override
     def _lower_isinstance_expr(self, expr: HirIsinstance) -> ExpressionLoweringResult:
         if expr.exception_reflection_kind == "except_exception":
             return self._lower_except_exception_isinstance_expr(expr)
@@ -92,7 +103,7 @@ class ReflectionLoweringMixin:
                 )
                 return v, None
 
-        self._lower_expr(expr.expr)
+        _ = self._lower_expr(expr.expr)
         result = 1 if self._type_matches(expr.expr.resolved_type, expr.type) else 0
         v = self._current_func.new_var("is_inst")
         self._current_block.instructions.append(
@@ -137,8 +148,10 @@ class ReflectionLoweringMixin:
                 )
             )
             result_var = combined
+        assert result_var is not None
         return result_var
 
+    @override
     def _lower_type_expr(self, expr: HirTypeExpr) -> ExpressionLoweringResult:
         if expr.exception_reflection_kind == "except_exception":
             return self._lower_except_exception_type_expr(expr)
@@ -205,7 +218,7 @@ class ReflectionLoweringMixin:
             )
             return type_id_var, None
 
-        self._lower_expr(expr.expr)
+        _ = self._lower_expr(expr.expr)
         type_id = self._runtime_type_id(expr.expr.resolved_type)
         v = self._current_func.new_var("type_id")
         self._current_block.instructions.append(
@@ -320,6 +333,7 @@ class ReflectionLoweringMixin:
         )
         return result
 
+    @override
     def _lower_hasattr_expr(self, expr: HirHasattr) -> ExpressionLoweringResult:
         expr_type = self._canonical_type(expr.obj.resolved_type)
         if isinstance(expr_type, HirVariantType):
@@ -345,7 +359,7 @@ class ReflectionLoweringMixin:
             )
             return v, None
 
-        self._lower_expr(expr.obj)
+        _ = self._lower_expr(expr.obj)
         result = 1 if self._type_has_member(expr.obj.resolved_type, expr.name) else 0
         v = self._current_func.new_var("hasattr")
         v.type = expr.resolved_type

@@ -1967,3 +1967,6 @@ CLI、常量求值或 zero-cost ABI 行为。
 2026-10-01 PRE-002 MIR exception host residual contract closure：unwind/finally/catch statement 的 context、exception-name、return/loop 与 payload
 fast-path collaborator 已补齐静态 host contract，运行时 MRO 不变。目标 BasedPyright/Ruff/compileall 通过，MIR EH + exception dependency `176
 passed / 61 subtests`，zero-cost/payload/cleanup 顺序保持。
+2026-10-01 PRE-002 MIR reflection static host closure：reflection 语法单元改为 TYPE_CHECKING-only `ExpressionLoweringContext` host base，静态
+contract 覆盖 type/class、variant-index、exception-record 与 lvalue helper；运行时空 host 不进入 `MirLowerer.__mro__`。目标 BasedPyright/Ruff/
+compileall 通过，expression dependency/helper/structure `16 passed / 28 subtests`；全仓类型、composition-root 与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
