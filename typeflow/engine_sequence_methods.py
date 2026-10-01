@@ -175,6 +175,10 @@ class _SequenceMethodsHost(Protocol):
         [str, AbstractValue, list[AbstractValue], TypeKey, MethodCall | None],
         AbstractValue | None,
     ]
+    _infer_sequence_search_for_type: Callable[
+        [str, AbstractValue, list[AbstractValue], TypeKey, MethodCall | None],
+        AbstractValue | None,
+    ]
     _infer_sequence_views: Callable[
         [str, AbstractValue, list[AbstractValue], MethodCall | None],
         AbstractValue | None,
@@ -274,187 +278,124 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         if name in {"index", "count"}:
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
-                if typ == parse_type("str"):
-                    result = result.join(
-                        self._infer_str_method(name, receiver, args, call_expr),
-                        max_members=self.max_variant_members,
-                    )
-                    continue
-                if typ == parse_type("range"):
-                    if len(args) != 1:
-                        raise TypeFlowError(f"range.{name} expects 1 argument")
-                    if not self._type_set_assignable_to(args[0].type_set, "int64"):
-                        raise TypeFlowError(
-                            f"range.{name} cannot accept "
-                            f"{args[0].type_set.to_storage_type()} for range value"
-                        )
-                    const_result = self._static_range_search_result(
-                        name, receiver, args[0]
-                    )
-                    if const_result is STATIC_SEARCH_MISSING:
-                        raise TypeFlowError(
-                            self._static_sequence_missing_search_message(
-                                "range", args[0]
-                            )
-                        )
-                    if const_result is not None:
-                        result = result.join(
-                            AbstractValue.of_type(
-                                "int64",
-                                const_value=const_result,
-                                origin=f"range.{name}",
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    else:
-                        result = result.join(
-                            AbstractValue.of_type("int64", origin=f"range.{name}"),
-                            max_members=self.max_variant_members,
-                        )
-                    continue
-                if typ.kind == TypeKind.TUPLE:
-                    if name == "count" and len(args) != 1:
-                        raise TypeFlowError("tuple.count expects 1 argument")
-                    if name == "index" and len(args) not in {1, 2, 3}:
-                        raise TypeFlowError("tuple.index expects 1 to 3 arguments")
-                    element_set = (
-                        TypeSet.from_iterable(typ.args)
-                        if typ.args
-                        else TypeSet.bottom()
-                    )
-                    if typ.args and not self._type_sets_may_overlap(
-                        args[0].type_set, element_set
-                    ):
-                        raise TypeFlowError(
-                            f"tuple.{name} cannot accept "
-                            f"{args[0].type_set.to_storage_type()} for tuple element "
-                            f"type {element_set.to_storage_type()}"
-                        )
-                    bounds: tuple[int, ...] | None = ()
-                    if name == "index" and len(args) > 1:
-                        self._check_optional_str_bounds(args[1:], "tuple.index")
-                        bounds = self._static_str_bounds(args[1:])
-                    const_result = (
-                        self._static_sequence_search_result(
-                            name,
-                            self._static_tuple_search_entries(receiver, typ),
-                            args[0],
-                            bounds or (),
-                        )
-                        if bounds is not None
-                        else None
-                    )
-                    if const_result is STATIC_SEARCH_MISSING:
-                        raise TypeFlowError(
-                            self._static_sequence_missing_search_message(
-                                "tuple", args[0]
-                            )
-                        )
-                    if const_result is not None:
-                        result = result.join(
-                            AbstractValue.of_type(
-                                "int64",
-                                const_value=const_result,
-                                origin=f"tuple.{name}",
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    else:
-                        result = result.join(
-                            AbstractValue.of_type("int64", origin=f"tuple.{name}"),
-                            max_members=self.max_variant_members,
-                        )
-                    continue
-                if typ.kind == TypeKind.ARRAY and typ.args:
-                    if name == "count" and len(args) != 1:
-                        raise TypeFlowError("array.count expects 1 argument")
-                    if name == "index" and len(args) not in {1, 2, 3}:
-                        raise TypeFlowError("array.index expects 1 to 3 arguments")
-                    element_type = str(typ.args[0])
-                    if not self._type_set_assignable_to(args[0].type_set, element_type):
-                        raise TypeFlowError(
-                            f"array.{name} cannot accept "
-                            f"{args[0].type_set.to_storage_type()} for array element "
-                            f"type {element_type}"
-                        )
-                    bounds: tuple[int, ...] | None = ()
-                    if name == "index" and len(args) > 1:
-                        self._check_optional_str_bounds(args[1:], "array.index")
-                        bounds = self._static_str_bounds(args[1:])
-                    const_result = (
-                        self._static_sequence_search_result(
-                            name,
-                            self._static_list_entries(receiver),
-                            args[0],
-                            bounds or (),
-                        )
-                        if bounds is not None
-                        else None
-                    )
-                    if const_result is STATIC_SEARCH_MISSING:
-                        raise TypeFlowError(
-                            self._static_sequence_missing_search_message(
-                                "array", args[0]
-                            )
-                        )
-                    if const_result is not None:
-                        result = result.join(
-                            AbstractValue.of_type(
-                                "int64",
-                                const_value=const_result,
-                                origin=f"array.{name}",
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    else:
-                        result = result.join(
-                            AbstractValue.of_type("int64", origin=f"array.{name}"),
-                            max_members=self.max_variant_members,
-                        )
-                    continue
-                if typ.kind not in {TypeKind.LIST, TypeKind.ILIST} or not typ.args:
-                    return None
-                if name == "count" and len(args) != 1:
-                    raise TypeFlowError("list.count expects 1 argument")
-                if name == "index" and len(args) not in {1, 2, 3}:
-                    raise TypeFlowError("list.index expects 1 to 3 arguments")
-                element_type = self._single_container_element_storage(
-                    receiver, typ.kind
-                ) or str(typ.args[0])
-                if not self._type_set_assignable_to(args[0].type_set, element_type):
-                    raise TypeFlowError(
-                        f"list.{name} cannot accept "
-                        f"{args[0].type_set.to_storage_type()} for list element "
-                        f"type {element_type}"
-                    )
-                bounds: tuple[int, ...] | None = ()
-                if name == "index" and len(args) > 1:
-                    self._check_optional_str_bounds(args[1:], "list.index")
-                    bounds = self._static_str_bounds(args[1:])
-                const_result = (
-                    self._static_list_search_result(
-                        name, receiver, args[0], bounds or ()
-                    )
-                    if bounds is not None
-                    else None
+                value = self._infer_sequence_search_for_type(
+                    name, receiver, args, typ, call_expr
                 )
-                if const_result is STATIC_SEARCH_MISSING:
-                    raise TypeFlowError(
-                        self._static_sequence_missing_search_message("list", args[0])
-                    )
-                if const_result is not None:
-                    result = result.join(
-                        AbstractValue.of_type(
-                            "int64", const_value=const_result, origin=f"list.{name}"
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-                else:
-                    result = result.join(
-                        AbstractValue.of_type("int64", origin=f"list.{name}"),
-                        max_members=self.max_variant_members,
-                    )
+                if value is None:
+                    return None
+                result = result.join(value, max_members=self.max_variant_members)
             return result
+
+    def _infer_sequence_search_for_type(
+        self: _SequenceMethodsHost,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        typ: TypeKey,
+        call_expr: MethodCall | None,
+    ) -> AbstractValue | None:
+        """推导单个 sequence 类型成员上的 ``index``/``count`` 结果。"""
+        if typ == parse_type("str"):
+            return self._infer_str_method(name, receiver, args, call_expr)
+        if typ == parse_type("range"):
+            if len(args) != 1:
+                raise TypeFlowError(f"range.{name} expects 1 argument")
+            if not self._type_set_assignable_to(args[0].type_set, "int64"):
+                raise TypeFlowError(
+                    f"range.{name} cannot accept "
+                    f"{args[0].type_set.to_storage_type()} for range value"
+                )
+            const_result = self._static_range_search_result(name, receiver, args[0])
+            if const_result is STATIC_SEARCH_MISSING:
+                raise TypeFlowError(
+                    self._static_sequence_missing_search_message("range", args[0])
+                )
+            if const_result is None:
+                return AbstractValue.of_type("int64", origin=f"range.{name}")
+            return AbstractValue.of_type(
+                "int64", const_value=const_result, origin=f"range.{name}"
+            )
+        if typ.kind == TypeKind.TUPLE:
+            if name == "count" and len(args) != 1:
+                raise TypeFlowError("tuple.count expects 1 argument")
+            if name == "index" and len(args) not in {1, 2, 3}:
+                raise TypeFlowError("tuple.index expects 1 to 3 arguments")
+            element_set = TypeSet.from_iterable(typ.args) if typ.args else TypeSet.bottom()
+            if typ.args and not self._type_sets_may_overlap(args[0].type_set, element_set):
+                raise TypeFlowError(
+                    f"tuple.{name} cannot accept "
+                    f"{args[0].type_set.to_storage_type()} for tuple element "
+                    f"type {element_set.to_storage_type()}"
+                )
+            bounds: tuple[int, ...] | None = ()
+            if name == "index" and len(args) > 1:
+                self._check_optional_str_bounds(args[1:], "tuple.index")
+                bounds = self._static_str_bounds(args[1:])
+            const_result = (
+                self._static_sequence_search_result(
+                    name,
+                    self._static_tuple_search_entries(receiver, typ),
+                    args[0],
+                    bounds or (),
+                )
+                if bounds is not None
+                else None
+            )
+            if const_result is STATIC_SEARCH_MISSING:
+                raise TypeFlowError(
+                    self._static_sequence_missing_search_message("tuple", args[0])
+                )
+            if const_result is None:
+                return AbstractValue.of_type("int64", origin=f"tuple.{name}")
+            return AbstractValue.of_type(
+                "int64", const_value=const_result, origin=f"tuple.{name}"
+            )
+        if typ.kind == TypeKind.ARRAY and typ.args:
+            family = "array"
+            element_type = str(typ.args[0])
+            entries = self._static_list_entries(receiver)
+        elif typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
+            family = "list"
+            element_type = self._single_container_element_storage(
+                receiver, typ.kind
+            ) or str(typ.args[0])
+            entries = None
+        else:
+            return None
+        if name == "count" and len(args) != 1:
+            raise TypeFlowError(f"{family}.count expects 1 argument")
+        if name == "index" and len(args) not in {1, 2, 3}:
+            raise TypeFlowError(f"{family}.index expects 1 to 3 arguments")
+        if not self._type_set_assignable_to(args[0].type_set, element_type):
+            raise TypeFlowError(
+                f"{family}.{name} cannot accept "
+                f"{args[0].type_set.to_storage_type()} for {family} element "
+                f"type {element_type}"
+            )
+        bounds: tuple[int, ...] | None = ()
+        if name == "index" and len(args) > 1:
+            self._check_optional_str_bounds(args[1:], f"{family}.index")
+            bounds = self._static_str_bounds(args[1:])
+        const_result = (
+            self._static_list_search_result(name, receiver, args[0], bounds or ())
+            if family == "list" and bounds is not None
+            else (
+                self._static_sequence_search_result(
+                    name, entries, args[0], bounds or ()
+                )
+                if bounds is not None
+                else None
+            )
+        )
+        if const_result is STATIC_SEARCH_MISSING:
+            raise TypeFlowError(
+                self._static_sequence_missing_search_message(family, args[0])
+            )
+        if const_result is None:
+            return AbstractValue.of_type("int64", origin=f"{family}.{name}")
+        return AbstractValue.of_type(
+            "int64", const_value=const_result, origin=f"{family}.{name}"
+        )
 
     def _infer_sequence_pop(
         self: _SequenceMethodsHost,

@@ -1888,3 +1888,7 @@ storage type 语义。compileall/Ruff/BasedPyright 通过，dict get/pop `9 pass
 2026-10-01 PRE-010 TypeFlow set-operation closure：set builtin 的单成员分析已与 union receiver orchestration 解耦，保留 mutation、
 relation、binary result metadata、const facts 和 hashability 的原有顺序与边界。目标 compileall/Ruff/BasedPyright 通过，set `82 passed /
 13 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow sequence-search closure：`index`/`count` 的单成员类型分析已从 sequence union orchestration 中分离，
+显式保留 str/range/tuple/array/list/ilist 的 bounds、静态 missing 和 unknown-const 边界。目标 compileall/Ruff/BasedPyright 通过，
+精准回归 `246 passed / 5 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。
