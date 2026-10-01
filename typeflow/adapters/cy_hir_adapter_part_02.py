@@ -37,7 +37,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         owner_class: str | None = None,
     ) -> FunctionDef:
         """提供 TypeFlow 的 adapt_function 操作。"""
-        if not isinstance(node, cy.HirFunction):
+        if not isinstance(node, (cy.HirFunction, cy.HirProtocolMethod)):
             raise UnsupportedHIRNode(node)
         params = tuple(self.adapt_param(param) for param in node.params)
         if owner_class is not None:

@@ -3438,3 +3438,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将静态 generic expected binding 的 conditional refinement、constant branch selection 与 variant join 抽为独立协作者；保留 bool-like
   guard、condition refinement、branch environment 和 unknown-constant join 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow protocol function-adapter closure
+
+- 删除 protocol method 中重复的完整 `FunctionDef` metadata 映射，统一复用 canonical `adapt_function`；显式允许 `HirProtocolMethod`
+  并固定 `external=False`，保留 associated-type qualification 与全部 declared effect/ownership metadata。
+- adapter 专项 `168 passed`，目标模块 compileall/Ruff/BasedPyright（0 errors）、TypeFlow 单元全集 `2129 passed / 383 subtests`；
+  `adapt_protocol` 已降至 40 行以内。

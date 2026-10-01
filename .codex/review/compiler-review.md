@@ -1799,3 +1799,8 @@ type reporting 和 variant join 语义保持不变。目标 compileall/Ruff/Base
 2026-10-01 PRE-010 TypeFlow generic expected conditional closure：静态 generic expected binding 的 conditional refinement、constant branch
 selection 与 variant join 已迁入独立协作者；bool-like guard、condition refinement、branch environment 和 unknown-constant join 语义保持
 不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow protocol function-adapter closure：protocol method 删除重复 `FunctionDef` metadata mapping，统一复用
+`adapt_function`；`HirProtocolMethod` 成为该 canonical mapper 的显式输入，并固定 protocol method `external=False`，associated-type
+qualification 与 declared effect/ownership metadata 保持不变。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，
+compileall/Ruff/BasedPyright 通过，`adapt_protocol` 低于 40 行。
