@@ -2112,3 +2112,5 @@ Root BasedPyright/Ruff/compileall 通过。LLVMCodeGen 其余状态 collaborator
 静态 contract 改为 property，保持空 lowering context、snapshot/restore 与 cleanup/EH 边界；BasedPyright/Ruff 通过，相关回归 `145 passed`。current
 block、LLVMCodeGen session 与最终 ABI/LLJIT/native 验证仍未完成。
 全量 unit/codegen 长测本轮超过 2 分钟无输出即中止，未误记为通过；仅窄结构与 MIR 回归结果计入当前审计。
+2026-10-01 PRE-004 variant codegen host import closure：owned-value cleanup 语法单元已显式绑定公开 host contract，保留运行时空 host 与
+cleanup/ABI 边界；variant structure `8 passed / 16 subtests`，standalone mixin warning 库与最终 ABI/LLJIT/native 验证仍未完成。

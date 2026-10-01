@@ -3734,3 +3734,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 > 说明：本轮尝试的全量 `tests/unit` 与较宽 codegen integration 长测均超过 2 分钟无输出后中止，未计入通过证据；最终 PRE-013 长测仍待独立
 > 门禁批次执行。
+
+### 2026-10-01 PRE-004 variant codegen host import closure
+
+- `variant_codegen_owned_value_cleanup.py` 已显式引用公开 `variant_codegen_host` contract（仅在类型检查分支绑定，运行时保持空 host），修复职责
+  分片缺少公开 host import 的结构门禁；未改变 owned-value cleanup、callable ABI 或 destructor 顺序。
+- Variant codegen structure 全集 `8 passed / 16 subtests`，Ruff/compileall 通过；该批不宣称 standalone mixin BasedPyright warning 库已清零。

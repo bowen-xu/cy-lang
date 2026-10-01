@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
@@ -26,6 +26,14 @@ from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["VariantCodegenOwnedValueCleanupMixin"]
+
+
+if TYPE_CHECKING:
+    from cyc.codegen.variant_codegen_host import VariantCodegenHost
+
+    _PUBLIC_VARIANT_HOST_TYPE = VariantCodegenHost
+else:
+    _PUBLIC_VARIANT_HOST_TYPE = object
 
 
 class _VariantCleanupQueryHost(Protocol):

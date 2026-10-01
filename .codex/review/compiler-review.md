@@ -1934,3 +1934,6 @@ LLVMCodeGen 完整 session/collaborator 与 PRE-013 ABI/LLJIT/native gate 仍未
 getter/setter contract，移除 exception context 的重复 concrete annotation；保持空函数视图与 snapshot/restore。BasedPyright `0/0`、Ruff、MIR EH +
 MIR/HIR write structure `145 passed`；current block、cleanup/EH 和 LLVMCodeGen 完整状态迁移仍未完成。
 本轮全量 `tests/unit` 与较宽 codegen integration 进程均因超过 2 分钟无输出而中止，未作为 PRE-013 通过证据；窄结构回归保持已记录结果。
+2026-10-01 PRE-004 variant codegen host import closure：owned-value cleanup fragment 通过类型检查分支显式绑定公开
+`variant_codegen_host`，运行时仍保持空 host；variant structure `8 passed / 16 subtests`，未改变 cleanup/ABI 顺序。standalone mixin 的既有
+BasedPyright warnings 仍需后续 contract 批次处理。
