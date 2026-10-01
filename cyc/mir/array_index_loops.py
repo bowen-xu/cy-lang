@@ -2,16 +2,86 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirArrayType, HirFor, HirPrimitiveType, HirType, PrimitiveKind
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from typing import TYPE_CHECKING, Protocol, cast
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirCall,
+    HirExpression,
+    HirFor,
+    HirPrimitiveType,
+    HirType,
+    PrimitiveKind,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupLoopInfo
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
 
 __all__: list[str] = ["ArrayIndexLoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _ArrayIndexLoopHost(LoweringHost, Protocol):
+        """声明 array index-loop fragment 消费的循环与 metadata 能力。"""
+
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar: ...
+
+        def _lower_array_index_loop(
+            self,
+            stmt: HirFor,
+            array_type: HirArrayType,
+            array_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _array_size(self, array_type: HirType | None) -> int: ...
+        def _apply_array_element_callable_storage_metadata(
+            self,
+            target: MirVar,
+            target_type: HirType | None,
+            array_var: MirVar | None,
+            array_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> CallableStorageAbi | None: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+
+else:
+
+    class _ArrayIndexLoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class ArrayIndexLoopLoweringMixin:
     """Lower array iteration to fixed-size index loops."""
 
-    def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType) -> None:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_array(
+        self: _ArrayIndexLoopHost, stmt: HirFor, array_type: HirArrayType
+    ) -> None:
         """Lower `for x in array[T, N]` to a fixed-size index loop."""
         array_var = self._lower_lvalue_addr(stmt.iterable)
         self._lower_array_index_loop(
@@ -26,12 +96,14 @@ class ArrayIndexLoopLoweringMixin:
         )
 
     def _lower_for_enumerate_array(
-        self,
+        self: _ArrayIndexLoopHost,
         stmt: HirFor,
         array_type: HirArrayType,
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(array) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(array) requires a call source")
         array_var = self._lower_lvalue_addr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_array_index_loop(
@@ -45,7 +117,7 @@ class ArrayIndexLoopLoweringMixin:
         )
 
     def _lower_array_index_loop(
-        self,
+        self: _ArrayIndexLoopHost,
         stmt: HirFor,
         array_type: HirArrayType,
         array_var: MirVar,

@@ -2216,6 +2216,7 @@ occupied-slot CFG 与 cleanup；未修改 ANTLR/generated source，enumerate sou
 ABI 保持不变。目标 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；iterator/EH `205 passed`，exception
 integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`，剩余 iterator/loop、composition-root、生成边界与最终 ABI/LLJIT/native
 验证仍列为未完成。
+2026-10-02 PRE-002 MIR array-index loop host closure：数组 index/enumerate 循环语法单元通过静态 `_ArrayIndexLoopHost` contract 解耦 target binding、固定长度 CFG、callable-storage metadata 与 cleanup；未修改 ANTLR/generated source，`enumerate` source 在边界收窄为 `HirCall`，遍历顺序、ownership、zero-cost EH 与 ABI 保持不变。目标 BasedPyright `0 errors`（18 warnings）、Ruff/compileall/coding-standard/feature ownership 通过；iterator/EH `205 passed`。MIR 全包由 `1,164` 降至 `1,147 errors / 3,519 warnings`，剩余 loop/composition-root、生成边界与最终 ABI/LLJIT/native 验证仍列为未完成。
 2026-10-01 PRE-002 MIR expression lowering host closure：unary/attribute、binary/operator-call 与 dispatch/value 三个语法单元通过静态
 `ExpressionLoweringContext` contract 解耦；未修改 ANTLR/generated source，运行时 MRO、value ownership、cleanup、zero-cost EH 与 ABI 保持不变。
 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；表达式/EH `157 passed / 10 subtests`，exception
