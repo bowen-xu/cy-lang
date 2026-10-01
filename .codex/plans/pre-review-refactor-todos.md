@@ -4273,3 +4273,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；attribute-call dependency、call-expression structure 与 MIR EH
   回归 `160 passed / 42 subtests`；MIR 当前快照为 `482 errors / 2,636 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native
   门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR scalar slot helper host closure
+
+- `scalar_slots.py` 的 primitive slot alloc/load/store helper 统一声明 `FunctionLoweringHost` 静态宿主，并补齐 `_store_var` contract；不改变 MIR
+  alloca/load/store 指令形状、primitive 类型、cleanup 或 ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；MIR EH/attribute dependency `150 passed`；MIR 当前快照为
+  `462 errors / 2,561 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。

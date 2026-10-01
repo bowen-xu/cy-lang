@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ScalarSlotLoweringMixin"]
@@ -11,7 +12,7 @@ __all__: list[str] = ["ScalarSlotLoweringMixin"]
 class ScalarSlotLoweringMixin:
     """Allocate, load, and store primitive scalar stack slots."""
 
-    def _alloc_int64(self, prefix: str) -> MirVar:
+    def _alloc_int64(self: FunctionLoweringHost, prefix: str) -> MirVar:
         slot = self._current_func.new_var(prefix)
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -19,7 +20,7 @@ class ScalarSlotLoweringMixin:
         )
         return slot
 
-    def _alloc_bool(self, prefix: str) -> MirVar:
+    def _alloc_bool(self: FunctionLoweringHost, prefix: str) -> MirVar:
         slot = self._current_func.new_var(prefix)
         slot.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         self._current_block.instructions.append(
@@ -27,7 +28,7 @@ class ScalarSlotLoweringMixin:
         )
         return slot
 
-    def _alloc_str(self, prefix: str) -> MirVar:
+    def _alloc_str(self: FunctionLoweringHost, prefix: str) -> MirVar:
         slot = self._current_func.new_var(prefix)
         slot.type = HirPrimitiveType(kind=PrimitiveKind.STR)
         self._current_block.instructions.append(
@@ -35,7 +36,7 @@ class ScalarSlotLoweringMixin:
         )
         return slot
 
-    def _load_int64(self, slot: MirVar, prefix: str) -> MirVar:
+    def _load_int64(self: FunctionLoweringHost, slot: MirVar, prefix: str) -> MirVar:
         value = self._current_func.new_var(prefix)
         value.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -47,7 +48,9 @@ class ScalarSlotLoweringMixin:
         )
         return value
 
-    def _store_int64(self, slot: MirVar, value: int, prefix: str) -> None:
+    def _store_int64(
+        self: FunctionLoweringHost, slot: MirVar, value: int, prefix: str
+    ) -> None:
         const_var = self._current_func.new_var(prefix)
         const_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -66,7 +69,7 @@ class ScalarSlotLoweringMixin:
             )
         )
 
-    def _store_var_int64(self, slot: MirVar, value: MirVar) -> None:
+    def _store_var_int64(self: FunctionLoweringHost, slot: MirVar, value: MirVar) -> None:
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -75,7 +78,7 @@ class ScalarSlotLoweringMixin:
             )
         )
 
-    def _load_str(self, slot: MirVar, prefix: str) -> MirVar:
+    def _load_str(self: FunctionLoweringHost, slot: MirVar, prefix: str) -> MirVar:
         value = self._current_func.new_var(prefix)
         value.type = HirPrimitiveType(kind=PrimitiveKind.STR)
         self._current_block.instructions.append(
@@ -87,7 +90,9 @@ class ScalarSlotLoweringMixin:
         )
         return value
 
-    def _store_empty_str(self, slot: MirVar, prefix: str) -> None:
+    def _store_empty_str(
+        self: FunctionLoweringHost, slot: MirVar, prefix: str
+    ) -> None:
         empty = self._current_func.new_var(prefix)
         empty.type = HirPrimitiveType(kind=PrimitiveKind.STR)
         self._current_block.instructions.append(
@@ -100,7 +105,7 @@ class ScalarSlotLoweringMixin:
         )
         self._store_var(slot, empty)
 
-    def _store_var(self, slot: MirVar, value: MirVar) -> None:
+    def _store_var(self: FunctionLoweringHost, slot: MirVar, value: MirVar) -> None:
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -109,7 +114,9 @@ class ScalarSlotLoweringMixin:
             )
         )
 
-    def _store_bool(self, slot: MirVar, value: int, prefix: str) -> None:
+    def _store_bool(
+        self: FunctionLoweringHost, slot: MirVar, value: int, prefix: str
+    ) -> None:
         const_var = self._current_func.new_var(prefix)
         const_var.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         self._current_block.instructions.append(
