@@ -1787,3 +1787,7 @@ lookup environment 语义保持不变。目标 compileall/Ruff/BasedPyright 通�
 2026-10-01 PRE-010 TypeFlow generic expected collection closure：静态 generic expected binding 的 tuple/array/list/set/dict literal
 materialization 已迁入独立协作者；recursive static evaluation、array validation、dict pairing 与 fail-closed TypeFlowError 语义保持不变。
 目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow method-value receiver dispatch closure：positional method value 的单一 receiver-type builtin/custom/interface
+dispatch 已迁入独立协作者；readonly receiver blocked、invalid type reporting、interface slot fallback、generic specialization 和
+summary value join 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

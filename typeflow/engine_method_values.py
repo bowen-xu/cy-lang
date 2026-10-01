@@ -64,6 +64,9 @@ class _MethodValuesHost(Protocol):
     _infer_named_method_for_type: Callable[
         ..., tuple[AbstractValue, list[TypeKey], bool]
     ]
+    _infer_method_call_for_type: Callable[
+        ..., tuple[AbstractValue, bool, bool]
+    ]
 
 
 class MethodValues:
@@ -104,151 +107,22 @@ class MethodValues:
         invalid: list[TypeKey] = []
         readonly_blocked = False
         for typ in self._method_receiver_dispatch_types(receiver_value):
-            member_receiver = receiver_value.with_type_set(
-                TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
-            )
-            member_builtin = self._infer_builtin_method(
-                expr.method_name, member_receiver, args, expr
-            )
-            if member_builtin is not None:
-                if readonly_receiver and self._builtin_method_mutates_receiver(
-                    expr.method_name, member_receiver
-                ):
-                    readonly_blocked = True
-                    continue
-                result = result.join(member_builtin, max_members=self.max_variant_members)
-                continue
-            if self._is_interface_type(typ) and not self._interface_type_has_method(
-                typ, expr.method_name
-            ):
-                invalid.append(typ)
-                continue
-            dispatch_classes = self._dispatch_classes_for_type(typ)
-            if not dispatch_classes:
-                interface_slot = self._infer_interface_slot_method_call(
+            member_result, member_invalid, member_readonly_blocked = (
+                self._infer_method_call_for_type(
                     typ,
-                    expr.method_name,
+                    expr,
+                    receiver_value,
                     args,
-                    (),
                     env,
                     arg_exprs,
-                    (),
+                    readonly_receiver=readonly_receiver,
+                    call_site=call_site,
                 )
-                if interface_slot is not None:
-                    result = result.join(interface_slot, max_members=self.max_variant_members)
-                    continue
-                invalid.append(typ)
-                continue
-            dispatched = False
-            for class_def in dispatch_classes:
-                for method_owner, methods in self._lookup_method_layers(
-                    class_def, expr.method_name
-                ):
-                    layer_dispatched = False
-                    for method in methods:
-                        method = self._substitute_method_for_receiver_type(
-                            method, typ, method_owner
-                        )
-                        if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(method.params, args, (), env)
-                            ordered_exprs = (
-                                self._complete_call_exprs(method.params, arg_exprs, ())
-                                if arg_exprs is not None
-                                else None
-                            )
-                            if ordered is None:
-                                continue
-                            for narrowed_args in self._function_call_narrowed_candidates(
-                                method, ordered, ordered_exprs, env
-                            ):
-                                specialized = self._specialize_function(method, narrowed_args)
-                                self._record_generic_specialization(
-                                    method,
-                                    specialized,
-                                    narrowed_args,
-                                    owner_name=self._method_specialization_owner(
-                                        method_owner, method
-                                    ),
-                                )
-                                summary_value = self._solve_static_method_summary(
-                                    method_owner,
-                                    specialized,
-                                    narrowed_args,
-                                    env=None if readonly_receiver else env,
-                                    materialization_site=call_site,
-                                )
-                                dispatched = True
-                                layer_dispatched = True
-                                result = result.join(
-                                    summary_value, max_members=self.max_variant_members
-                                )
-                            continue
-                        ordered = self._complete_call_args(method.params[1:], args, (), env)
-                        ordered_exprs = (
-                            self._complete_call_exprs(method.params[1:], arg_exprs, ())
-                            if arg_exprs is not None
-                            else None
-                        )
-                        if ordered is None:
-                            continue
-                        dispatch_receiver = receiver_value.with_type_set(
-                            TypeSet.of(typ), origin=f"method dispatch {typ}"
-                        )
-                        if self._is_interface_type(typ):
-                            dispatch_receiver = receiver_value.with_type_set(
-                                TypeSet.of(class_def.name),
-                                origin=f"interface dispatch {typ}",
-                            )
-                        prepared_candidates = self._prepare_method_call_candidates(
-                            method,
-                            dispatch_receiver,
-                            ordered,
-                            ordered_exprs,
-                            env,
-                            class_def=method_owner,
-                        )
-                        for (
-                            specialized,
-                            narrowed_receiver,
-                            narrowed_args,
-                        ) in prepared_candidates:
-                            summary_value = self._solve_method_summary(
-                                method_owner,
-                                specialized,
-                                narrowed_receiver,
-                                narrowed_args,
-                                env=None if readonly_receiver else env,
-                                materialization_site=call_site,
-                            )
-                            if self._readonly_receiver_method_mutates(
-                                readonly_receiver,
-                                method_owner,
-                                specialized,
-                                [narrowed_receiver, *narrowed_args],
-                            ):
-                                readonly_blocked = True
-                                continue
-                            dispatched = True
-                            layer_dispatched = True
-                            result = result.join(
-                                summary_value, max_members=self.max_variant_members
-                            )
-                    if layer_dispatched:
-                        break
-            if not dispatched:
-                interface_slot = self._infer_interface_slot_method_call(
-                    typ,
-                    expr.method_name,
-                    args,
-                    (),
-                    env,
-                    arg_exprs,
-                    (),
-                )
-                if interface_slot is not None:
-                    dispatched = True
-                    result = result.join(interface_slot, max_members=self.max_variant_members)
-                    continue
+            )
+            if member_readonly_blocked:
+                readonly_blocked = True
+            result = result.join(member_result, max_members=self.max_variant_members)
+            if member_invalid:
                 invalid.append(typ)
         if result.type_set.is_bottom and readonly_blocked:
             raise TypeFlowError(
@@ -260,6 +134,158 @@ class MethodValues:
                 f"for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         return result
+
+    def _infer_method_call_for_type(
+        self: _MethodValuesHost,
+        typ: TypeKey,
+        expr: MethodCall,
+        receiver_value: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        arg_exprs: tuple[Expr, ...] | None,
+        *,
+        readonly_receiver: bool,
+        call_site: str | None,
+    ) -> tuple[AbstractValue, bool, bool]:
+        """推导单一 receiver type 的 method value、invalid 与 readonly 状态。"""
+        result = AbstractValue.bottom()
+        member_receiver = receiver_value.with_type_set(
+            TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
+        )
+        member_builtin = self._infer_builtin_method(
+            expr.method_name, member_receiver, args, expr
+        )
+        if member_builtin is not None:
+            if readonly_receiver and self._builtin_method_mutates_receiver(
+                expr.method_name, member_receiver
+            ):
+                return result, False, True
+            return member_builtin, False, False
+        if self._is_interface_type(typ) and not self._interface_type_has_method(
+            typ, expr.method_name
+        ):
+            return result, True, False
+        dispatch_classes = self._dispatch_classes_for_type(typ)
+        if not dispatch_classes:
+            interface_slot = self._infer_interface_slot_method_call(
+                typ,
+                expr.method_name,
+                args,
+                (),
+                env,
+                arg_exprs,
+                (),
+            )
+            if interface_slot is not None:
+                return interface_slot, False, False
+            return result, True, False
+        dispatched = False
+        readonly_blocked = False
+        for class_def in dispatch_classes:
+            for method_owner, methods in self._lookup_method_layers(
+                class_def, expr.method_name
+            ):
+                layer_dispatched = False
+                for method in methods:
+                    method = self._substitute_method_for_receiver_type(
+                        method, typ, method_owner
+                    )
+                    if not self._method_expects_receiver(method):
+                        ordered = self._complete_call_args(method.params, args, (), env)
+                        ordered_exprs = (
+                            self._complete_call_exprs(method.params, arg_exprs, ())
+                            if arg_exprs is not None
+                            else None
+                        )
+                        if ordered is None:
+                            continue
+                        for narrowed_args in self._function_call_narrowed_candidates(
+                            method, ordered, ordered_exprs, env
+                        ):
+                            specialized = self._specialize_function(method, narrowed_args)
+                            self._record_generic_specialization(
+                                method,
+                                specialized,
+                                narrowed_args,
+                                owner_name=self._method_specialization_owner(
+                                    method_owner, method
+                                ),
+                            )
+                            summary_value = self._solve_static_method_summary(
+                                method_owner,
+                                specialized,
+                                narrowed_args,
+                                env=None if readonly_receiver else env,
+                                materialization_site=call_site,
+                            )
+                            dispatched = True
+                            layer_dispatched = True
+                            result = result.join(
+                                summary_value, max_members=self.max_variant_members
+                            )
+                        continue
+                    ordered = self._complete_call_args(method.params[1:], args, (), env)
+                    ordered_exprs = (
+                        self._complete_call_exprs(method.params[1:], arg_exprs, ())
+                        if arg_exprs is not None
+                        else None
+                    )
+                    if ordered is None:
+                        continue
+                    dispatch_receiver = receiver_value.with_type_set(
+                        TypeSet.of(typ), origin=f"method dispatch {typ}"
+                    )
+                    if self._is_interface_type(typ):
+                        dispatch_receiver = receiver_value.with_type_set(
+                            TypeSet.of(class_def.name),
+                            origin=f"interface dispatch {typ}",
+                        )
+                    prepared_candidates = self._prepare_method_call_candidates(
+                        method,
+                        dispatch_receiver,
+                        ordered,
+                        ordered_exprs,
+                        env,
+                        class_def=method_owner,
+                    )
+                    for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
+                        summary_value = self._solve_method_summary(
+                            method_owner,
+                            specialized,
+                            narrowed_receiver,
+                            narrowed_args,
+                            env=None if readonly_receiver else env,
+                            materialization_site=call_site,
+                        )
+                        if self._readonly_receiver_method_mutates(
+                            readonly_receiver,
+                            method_owner,
+                            specialized,
+                            [narrowed_receiver, *narrowed_args],
+                        ):
+                            readonly_blocked = True
+                            continue
+                        dispatched = True
+                        layer_dispatched = True
+                        result = result.join(
+                            summary_value, max_members=self.max_variant_members
+                        )
+                if layer_dispatched:
+                    break
+        if not dispatched:
+            interface_slot = self._infer_interface_slot_method_call(
+                typ,
+                expr.method_name,
+                args,
+                (),
+                env,
+                arg_exprs,
+                (),
+            )
+            if interface_slot is not None:
+                return interface_slot, False, readonly_blocked
+            return result, True, readonly_blocked
+        return result, False, readonly_blocked
 
     def _infer_method_call_named(
         self: _MethodValuesHost,
