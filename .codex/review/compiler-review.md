@@ -1889,3 +1889,6 @@ field-index-field facts 已由 `_SummaryDeleteState` 统一承载；effect infer
 2026-10-01 PRE-010 TypeFlow summary parameter-write closure：summary solver 的 global/captured、parameter path 与 contained-field
 definite/maybe write 聚合已由 `_SummaryWriteState` 持有，return-field 计算改用状态对象；ownership roots、effect env 与 convergence 顺序不变。
 主求解函数 255→155 行，BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`，compileall/Ruff 通过。
+2026-10-01 收口门禁快照：全量 compileall、git diff --check、compiler coding-standard `561 modules / 0 findings`、compiler dependency
+`561 modules / 2,121 edges / 0 SCC`、feature dependency 与 feature-ownership policy 通过；feature-ownership 单测 `2 passed`。仓库级
+Ruff 的剩余诊断仅来自 ANTLR/registry 等生成文件，未修改生成物；composition-root 完整迁移及最终 ABI/LLJIT/native gate 继续保留为未完成项。

@@ -2070,3 +2070,6 @@ compileall/Ruff 通过；composition-root 静态债务未扩大。
 2026-10-01 PRE-010 TypeFlow summary parameter-write closure：summary write facts 已按 global/captured、parameter path 与 contained-field
 收拢到类型化状态对象，保持 definite/maybe、ownership roots 和 convergence 边界。主求解函数 155 行，TypeFlow `2129 passed / 383 subtests`，
 BasedPyright `0 errors`。
+2026-10-01 收口门禁复核：syntax-unit feature ownership、feature dependency 与 compiler dependency 均无违规；compileall 和 diff check 通过。
+生成的 ANTLR/registry 文件仍按项目规则排除手写规范门禁，未将其 Ruff 诊断计入重构债务。composition-root session、剩余 tools 长函数及
+最终 ABI/LLJIT/native 验证仍明确列为未完成。

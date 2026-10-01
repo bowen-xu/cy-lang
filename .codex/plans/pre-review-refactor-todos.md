@@ -3612,3 +3612,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   拆为 `_lower_var_initializer`；保留 constructor/alias 分支、clean/legacy callable 边界、tuple metadata、copy/ownership 顺序和 cleanup 语义。
 - 主入口由 202 行降至 130 行，initializer 协作者 86 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR function/EH
   回归 `150 passed / 73 subtests`。
+
+### 2026-10-01 收口门禁快照
+
+- `python -m compileall -q cyc typeflow tools` 与 `git diff --check` 通过。
+- compiler coding-standard `561 modules / 0 findings`、compiler dependency `561 modules / 2,121 edges / 0 SCC`、feature dependency 和
+  feature-ownership policy 均通过；feature-ownership 单测 `2 passed`。
+- 直接对整个仓库运行 Ruff 会命中 ANTLR/registry 等生成文件；这些文件按约束不纳入手写 Python 规范债务，手写代码仍以
+  `audit_python_coding_standard.py` 的 compiler scope 结果为准。
+- PRE-004 的三个 composition root 完整 session/collaborator 迁移、PRE-009/010 剩余超长工具函数、PRE-011 动态/宽异常边界和
+  PRE-013 全量 ABI/LLJIT/native 长测仍保持未完成登记，不在本快照误报为完成。
