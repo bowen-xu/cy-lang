@@ -2083,5 +2083,7 @@ BasedPyright `0 errors`。
 静态 exception-analysis host 改用 getter/setter contract；MIR EH `143 passed`，未改变语法 lowering 行为。
 2026-10-01 PRE-004 MIR zero-cost eligibility state closure：zero-cost eligibility support set 已和 effect cache 收拢到显式 analysis
 state owner，保持 MIR/zero-cost EH 语义和 module-state snapshot 边界；MIR EH `143 passed`。
+2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement：finally/cleanup 状态的初始化边界已收拢到 exception state owner，
+未改变 try/finally lowering、cleanup rollback 或 payload ownership 行为；MIR EH `143 passed`。
 2026-10-01 PRE-004 HIR structure-gate correction：property accessor 与共享 semantic stub 的静态 contract 现在按真实职责验证，HIR 结构回归
 `23 passed / 61 subtests`；未改变语法节点或类型推导行为。

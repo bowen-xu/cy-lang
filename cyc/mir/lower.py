@@ -68,7 +68,6 @@ from cyc.mir.list_membership import ListMembershipLoweringMixin
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lower_aggregate_returns import AggregateReturnLoweringMixin
 from cyc.mir.lower_container_returns import ContainerReturnLoweringMixin
-from cyc.mir.lower_contract import FinallyFrame
 from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringMixin
 from cyc.mir.lower_statement_finally import StatementFinallyLoweringMixin
 from cyc.mir.lowering_capabilities import validate_mir_lowering_capabilities
@@ -130,6 +129,7 @@ class MirLowerer(
 
     _zero_cost_eh_region_stack: list[MirEHRegion]
     _analysis_state: MirLoweringAnalysisState
+    _cleanup_vars: list[CleanupEntry]
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         super().__init__()
@@ -173,7 +173,6 @@ class MirLowerer(
         )
         self._saved_internal_module_state: FunctionExecutionState | None = None
         self._vref_clean_callable_param_indices: dict[int, frozenset[int]] = {}
-        self._cleanup_vars: list[CleanupEntry] = []
         self._scope_stack: list[int] = []
         self._active_cleanup_range_context: CleanupRangeContext | None = None
         self._external_dependency_value_type_names: set[str] = set()
@@ -192,7 +191,6 @@ class MirLowerer(
         self._expected_clean_container_type_stack: list[HirType] = []
         self._expected_tuple_elem_callable_abis_stack: list[tuple[str | None, ...]] = []
         self._force_legacy_callable_value_stack: list[bool] = []
-        self._finally_stack: list[FinallyFrame] = []
         self._constructor_initialized_fields_stack: list[set[str]] = []
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，

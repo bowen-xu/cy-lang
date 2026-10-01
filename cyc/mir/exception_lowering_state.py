@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.nodes import HirType, HirVarDecl
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
@@ -15,6 +17,7 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionTryTransferFrame,
 )
 from cyc.mir.ir import MirBasicBlock
+from cyc.mir.lower_contract import FinallyFrame
 
 __all__: list[str] = ["ExceptionLoweringStateMixin"]
 
@@ -22,9 +25,13 @@ __all__: list[str] = ["ExceptionLoweringStateMixin"]
 class ExceptionLoweringStateMixin:
     """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
 
-    _zero_cost_eh_region_stack: list[MirEHRegion]
+    _current_block: MirBasicBlock
 
     def __init__(self) -> None:
+        self._current_block = cast(MirBasicBlock, cast(object, None))
+        self._cleanup_vars: list[CleanupEntry] = []
+        self._zero_cost_eh_region_stack: list[MirEHRegion] = []
+        self._finally_stack: list[FinallyFrame] = []
         self._emitting_zero_cost_cleanup_landing: bool = False
         self._reset_exception_lowering_state()
 
@@ -82,7 +89,8 @@ class ExceptionLoweringStateMixin:
         self._zero_cost_finally_pending_exception_stack: list[
             MirCatchLandingSequence | None
         ] = []
-        self._zero_cost_eh_region_stack: list[MirEHRegion] = []
+        self._zero_cost_eh_region_stack = []
+        self._finally_stack = []
         self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
         self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
         self._zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = []

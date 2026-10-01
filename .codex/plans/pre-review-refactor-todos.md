@@ -3656,6 +3656,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   支持集合；保留 `FunctionModuleState` 的快照/恢复 contract，未改变 eligibility 判定顺序。
 - BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，MIR EH `143 passed`。
 
+### 2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement
+
+- `_finally_stack` 与 cleanup entry 的初始生命周期已移入 `ExceptionLoweringStateMixin`；`MirLowerer` 保留静态 contract view，不再重复创建
+  exception/finally cleanup state。zero-cost EH、finally transfer 与 cleanup rollback 顺序保持不变。
+- BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，MIR EH `143 passed`。
+
 ### 2026-10-01 PRE-004 HIR structure-gate correction
 
 - 修正 semantic host 结构门禁，使 property getter/setter 不再被计为重复普通方法，并将 `_replace_class_bindings` 纳入共享 contract；GenericCall

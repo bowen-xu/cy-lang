@@ -1903,5 +1903,7 @@ contract 与阶段编排；同步收窄相关 `.pyi` getter/setter 边界。Base
 只保留 typed property contract；BasedPyright `0/0`、MIR EH `143 passed`，未改变分析或 zero-cost EH 行为。
 2026-10-01 PRE-004 MIR zero-cost eligibility state closure：`_zero_cost_support_stack` 与 effect-analysis cache 统一由
 `MirLoweringAnalysisState` 持有，快照/恢复顺序保持；BasedPyright `0/0`、MIR EH `143 passed`。
+2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement：finally frame stack 与 cleanup entry 初始状态由
+`ExceptionLoweringStateMixin` 统一初始化，lowerer 仅保留静态 contract view；BasedPyright `0/0`、MIR EH `143 passed`。
 2026-10-01 PRE-004 HIR structure-gate correction：结构测试改为识别 property contract 与共享 `_replace_class_bindings`，GenericCall MRO/继承 stub
 断言对齐真实层次；HIR semantic/flow/generic-call structure `23 passed / 61 subtests`。
