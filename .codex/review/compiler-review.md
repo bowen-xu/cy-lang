@@ -1830,3 +1830,7 @@ EH 全量不计为通过。
 2026-10-01 PRE-010 TypeFlow summary-return materialization closure：summary return materialization 已按复杂 field/index 链和直接
 field/index/deref/param 链分离；metadata priority、fallback/env、index resolution 与 ownership propagation 保持不变。主入口 24 行、
 协作者 81/61 行，compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
+2026-10-01 PRE-010 TypeFlow expression-adapter dispatch closure：`cy_hir_adapter_part_08.py::adapt_expr` 已按 fallback、基础表达式、
+reference/cast、construction 和 type-query 五类职责拆分；保留 fallback-first、递归 child adaptation、节点顺序和
+`UnsupportedHIRNode` fail-closed 行为。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff 通过，
+BasedPyright `errorCount=0`（仅既有 implicit-override warnings）。

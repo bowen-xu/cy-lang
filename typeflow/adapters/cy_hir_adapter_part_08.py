@@ -66,6 +66,19 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 
     def adapt_expr(self: _CyHIRAdapterHost, node: object) -> Expr:
         """提供 TypeFlow 的 adapt_expr 操作。"""
+        for handler in (
+            self._adapt_expr_fallback,
+            self._adapt_expr_basic,
+            self._adapt_expr_reference,
+            self._adapt_expr_construction,
+            self._adapt_expr_type_query,
+        ):
+            result = handler(node)
+            if result is not None:
+                return result
+        raise UnsupportedHIRNode(node)
+
+    def _adapt_expr_fallback(self: _CyHIRAdapterHost, node: object) -> Expr | None:
         if (
             isinstance(node, cy.HirGenericClassTypeObjectExpr)
             and node.subscript_fallback is not None
@@ -75,6 +88,9 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             call_fallback = node.call_metadata.fallback
             if call_fallback is not None:
                 return self.adapt_expr(call_fallback)
+        return None
+
+    def _adapt_expr_basic(self: _CyHIRAdapterHost, node: object) -> Expr | None:
         if isinstance(node, cy.HirLiteral):
             if node.kind == "bool":
                 if not isinstance(node.value, bool):
@@ -139,6 +155,11 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return FieldAccess(self.adapt_expr(node.obj), node.name)
         if isinstance(node, cy.HirCall):
             return self._adapt_call(node)
+        return None
+
+    def _adapt_expr_reference(
+        self: _CyHIRAdapterHost, node: object
+    ) -> Expr | None:
         if isinstance(node, cy.HirRefExpr):
             return RefOf(
                 self.adapt_expr(node.target),
@@ -162,6 +183,11 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 self.adapt_type(node.target_type) or "unknown",
                 self.adapt_expr(node.value),
             )
+        return None
+
+    def _adapt_expr_construction(
+        self: _CyHIRAdapterHost, node: object
+    ) -> Expr | None:
         if isinstance(node, cy.HirArrayConsExpr):
             return ArrayLiteral(
                 self.adapt_type(node.element_type) or "unknown",
@@ -216,6 +242,11 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 self._adapt_call_kwargs(node.kwargs),
                 self._adapt_kwarg_unpacks(node.kw_unpack_args),
             )
+        return None
+
+    def _adapt_expr_type_query(
+        self: _CyHIRAdapterHost, node: object
+    ) -> Expr | None:
         if isinstance(node, cy.HirIsinstance):
             return IsInstance(
                 self.adapt_expr(node.expr), self.adapt_type(node.type) or "unknown"
@@ -236,7 +267,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         if isinstance(node, cy.HirVarDecl):
             return Name(node.name)
-        raise UnsupportedHIRNode(node)
+        return None
 
     def adapt_type(self: _CyHIRAdapterHost, node: object | None) -> str | None:
         """提供 TypeFlow 的 adapt_type 操作。"""

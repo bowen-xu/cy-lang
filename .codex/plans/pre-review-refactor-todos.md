@@ -938,6 +938,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 完成 HIR/MIR/codegen feature ownership manifest 与 import-policy 审计的验证闭环；composition root 反向导入、具体 feature 跨边界导入、host 继承具体 mixin 和未分类模块当前均为 0 finding。
 - 验证：ownership audit `passed`；`tests/unit/test_compiler_feature_ownership.py` `2 passed`；目标 Ruff/compileall 通过。
+
+### 2026-10-01 PRE-010 TypeFlow expression-adapter dispatch closure
+
+- 将 `typeflow/adapters/cy_hir_adapter_part_08.py::adapt_expr` 按 fallback、basic expression、reference/cast、construction 和 type-query
+  五类真实职责拆为协作者；保留 fallback 优先级、HIR 节点分派顺序、递归 child adaptation 与 `UnsupportedHIRNode` fail-closed 边界。
+- 同步扩展 `CyHIRAdapterContract` 的最小协作面；未改变 HIR/TypeFlow 模型、公共适配器入口或 ABI。
+- 验证：目标 compileall、Ruff；adapter `168 passed`；TypeFlow `2129 passed / 383 subtests`；BasedPyright `errorCount=0`（仅既有
+  implicit-override warnings）。
 - 该门禁只证明 ownership/import 规则当前可审计，不等价于 TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 解耦；PRE-004 结构迁移仍保留在待办。
 
 ### 2026-09-29 PRE-010 try-body nested scan batch
