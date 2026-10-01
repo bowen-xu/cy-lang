@@ -3578,6 +3578,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `FunctionLoweringHost`。
 - 直接扫描 mixin 的既有 composition-host unknown-member 诊断未扩大，未添加 suppression。
 
+### 2026-10-01 PRE-010 MIR list-iterator loop closure
+
+- 将 `cyc/mir/list_iterator_loops.py::_lower_list_iterator_loop` 拆为 list-iterator condition CFG、target/callable metadata preparation 与
+  body lowering；保留 list slot/index slot、枚举索引、递归 callable-storage metadata、LIST_GET_ADDR payload、scope cleanup 和 step/merge 顺序。
+- 主入口由 291 行降至 95 行；目标 compileall、Ruff、compiler coding-standard strict `561 modules / 0 findings` 通过，MIR function/EH 回归
+  `150 passed / 73 subtests`。
+- BasedPyright 直接扫描仍有既有 mixin composition-host unknown-member 基线错误，未新增 suppression 或语义绕过。
+
 ### 2026-10-01 PRE-010 MIR variable-initializer closure
 
 - 将 `cyc/mir/variables.py::_lower_var_decl` 的 initializer lowering、callable ABI 选择后的值物化、STORE、ownership 注册和 class cleanup

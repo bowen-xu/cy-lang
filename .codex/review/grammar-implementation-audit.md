@@ -2057,3 +2057,6 @@ compileall/Ruff 通过；composition-root 静态债务未扩大。
 2026-10-01 PRE-010 MIR variable-initializer closure：变量声明语法单元已分离 initializer、ABI 物化、ownership 注册与 cleanup，保留
 constructor/alias、tuple metadata 和 clean/legacy callable 边界。主入口 130 行，BasedPyright `0 errors / 0 warnings`，MIR function/EH
 `150 passed / 73 subtests`，compileall/Ruff 通过。
+2026-10-01 PRE-010 MIR list-iterator loop closure：list iterator 语法单元已分离条件 CFG、目标绑定/metadata 和循环体 lowering，保留
+list/index slot、枚举值、LIST_GET_ADDR payload、cleanup 与 step/merge 边界。主入口 95 行，MIR function/EH `150 passed / 73 subtests`，
+compileall/Ruff 通过；composition-root 静态债务未扩大。

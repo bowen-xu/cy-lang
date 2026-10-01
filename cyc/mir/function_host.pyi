@@ -1514,6 +1514,38 @@ class FunctionLoweringHost(Protocol):
         self, stmt: HirVarDecl, clean_vref_list_iterator_names: set[str] | None = None
     ) -> bool: ...
     def _list_iterator_value_type(self, typ: HirType) -> HirType: ...
+    def _prepare_list_iterator_targets(
+        self,
+        *,
+        target_specs: list[tuple[str, HirType, str]],
+        elem_metadata: CallableStorageMetadata,
+    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
+    def _build_list_iterator_condition(
+        self,
+        *,
+        iterator_type: HirType,
+        iter_var: MirVar,
+        mf: MirFunction,
+        int64_type: HirType,
+        body_block: MirBasicBlock,
+        merge_block: MirBasicBlock,
+    ) -> tuple[MirVar, MirVar, MirVar]: ...
+    def _lower_list_iterator_body(
+        self,
+        *,
+        stmt: HirFor,
+        mf: MirFunction,
+        elem_type: HirType,
+        list_var: MirVar,
+        idx_addr: MirVar,
+        idx_val: MirVar,
+        loop_index_alloc: MirVar | None,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+        list_callable_storage_abi: CallableStorageAbi | None,
+        elem_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+    ) -> None: ...
     def _local_exact_class_value_decl_supports_zero_cost_fast_path(
         self, stmt: HirVarDecl, typ: HirType | None
     ) -> bool: ...

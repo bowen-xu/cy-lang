@@ -1874,3 +1874,6 @@ function/EH `150 passed / 73 subtests`，compileall/Ruff 通过；新增 helper 
 2026-10-01 PRE-010 MIR variable-initializer closure：变量声明的 initializer value materialization、callable ABI、STORE、ownership registration
 与 class cleanup 已抽为独立协作者；constructor/alias 分支与 tuple/callable metadata 保持不变。主入口 202→130 行，目标 BasedPyright
 `0 errors / 0 warnings`，MIR function/EH `150 passed / 73 subtests`，compileall/Ruff 通过。
+2026-10-01 PRE-010 MIR list-iterator loop closure：list iterator loop 总控已拆为 condition CFG、target/callable metadata preparation 与
+body lowering，保留 list/index slots、enumerate、nested callable metadata、LIST_GET_ADDR payload、scope cleanup 和 step/merge。主入口
+291→95 行，MIR function/EH `150 passed / 73 subtests`，compileall/Ruff/compiler coding-standard strict `561 modules / 0 findings` 通过。
