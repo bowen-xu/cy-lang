@@ -44,6 +44,16 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_list_indexed_mutation(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_entries: tuple[AbstractValue, ...],
+        list_element_type: str | None,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_list_prefix_fact(
         self,
         expr: MethodCall,
@@ -364,64 +374,12 @@ class BuiltinMethodFacts:
                     args,
                     env,
                 )
-            if expr.method_name == "insert" and len(args) == 2:
-                item = self._coerce_value_for_static_container_storage(
-                    args[1], list_element_type
+            if expr.method_name in {"insert", "pop"}:
+                handled = self._update_static_list_indexed_mutation(
+                    expr, receiver, list_entries, list_element_type, args, env
                 )
-                if not isinstance(args[0].const_value, int):
-                    if not list_entries and self._type_set_assignable_to(
-                        args[0].type_set, "int64"
-                    ):
-                        return self._replace_static_container_facts(
-                            expr.receiver, receiver, (item,), env
-                        )
-                    if self._type_set_assignable_to(args[0].type_set, "int64"):
-                        updated = self._dynamic_static_list_insert_entries(
-                            list_entries, item
-                        )
-                        return self._replace_static_container_facts(
-                            expr.receiver, receiver, updated, env
-                        )
-                    return self._clear_static_container_facts(
-                        expr.receiver, receiver, env, extra_values=(item,)
-                    )
-                position = self._normalize_list_insert_index(
-                    args[0].const_value, len(list_entries)
-                )
-                updated = list(list_entries)
-                updated.insert(position, item)
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, tuple(updated), env
-                )
-            if expr.method_name == "pop":
-                if not list_entries:
-                    return self._clear_static_container_facts(
-                        expr.receiver, receiver, env
-                    )
-                if not args:
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, tuple(list_entries[:-1]), env
-                    )
-                if len(args) == 1 and isinstance(args[0].const_value, int):
-                    position = args[0].const_value
-                    if position < 0:
-                        position += len(list_entries)
-                    if position < 0 or position >= len(list_entries):
-                        raise TypeFlowError(
-                            f"list index {args[0].const_value} is out of range"
-                        )
-                    updated = list(list_entries)
-                    updated.pop(position)
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, tuple(updated), env
-                    )
-                if len(args) == 1 and self._type_set_assignable_to(
-                    args[0].type_set, "int64"
-                ):
-                    updated = self._dynamic_static_list_pop_entries(list_entries)
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, updated, env
-                    )
+                if handled is not None:
+                    return handled
             if expr.method_name == "remove" and len(args) == 1:
                 updated = self._static_list_remove_entries(list_entries, args[0])
                 if updated is None:
@@ -466,6 +424,71 @@ class BuiltinMethodFacts:
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, (), env
                 )
+
+    def _update_static_list_indexed_mutation(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_entries: tuple[AbstractValue, ...],
+        list_element_type: str | None,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理静态 list 的 insert/pop 索引变更。"""
+        if expr.method_name == "insert" and len(args) == 2:
+            item = self._coerce_value_for_static_container_storage(
+                args[1], list_element_type
+            )
+            if not isinstance(args[0].const_value, int):
+                if not list_entries and self._type_set_assignable_to(
+                    args[0].type_set, "int64"
+                ):
+                    return self._replace_static_container_facts(
+                        expr.receiver, receiver, (item,), env
+                    )
+                if self._type_set_assignable_to(args[0].type_set, "int64"):
+                    updated = self._dynamic_static_list_insert_entries(
+                        list_entries, item
+                    )
+                    return self._replace_static_container_facts(
+                        expr.receiver, receiver, updated, env
+                    )
+                return self._clear_static_container_facts(
+                    expr.receiver, receiver, env, extra_values=(item,)
+                )
+            position = self._normalize_list_insert_index(
+                args[0].const_value, len(list_entries)
+            )
+            updated = list(list_entries)
+            updated.insert(position, item)
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, tuple(updated), env
+            )
+        if expr.method_name != "pop":
+            return None
+        if not list_entries:
+            return self._clear_static_container_facts(expr.receiver, receiver, env)
+        if not args:
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, tuple(list_entries[:-1]), env
+            )
+        if len(args) == 1 and isinstance(args[0].const_value, int):
+            position = args[0].const_value
+            if position < 0:
+                position += len(list_entries)
+            if position < 0 or position >= len(list_entries):
+                raise TypeFlowError(f"list index {args[0].const_value} is out of range")
+            updated = list(list_entries)
+            updated.pop(position)
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, tuple(updated), env
+            )
+        if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+            updated = self._dynamic_static_list_pop_entries(list_entries)
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, updated, env
+            )
+        return None
 
     def _update_static_list_entries_extend(
         self: _BuiltinMethodFactsHost,

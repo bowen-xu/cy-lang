@@ -3350,3 +3350,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   fail-closed 清理与静态 entry ownership 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，dict mutation 精准回归 `32 passed`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow static-list indexed mutation closure
+
+- 将静态 list 的 `insert`/`pop` 索引变更与空容器、动态 index、负索引和越界检查抽为独立协作者；保留 element storage coercion、
+  dynamic pop/insert facts 和错误边界。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list insert/pop 精准回归 `59 passed`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

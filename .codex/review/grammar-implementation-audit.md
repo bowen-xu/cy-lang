@@ -1913,6 +1913,10 @@ builtin-facts 总控解耦，保留 storage coercion、tail ownership metadata�
 builtin-facts 总控解耦，保留 dynamic-key disjoint、默认值、fail-closed 清理和 entry ownership 边界。目标 compileall/Ruff/BasedPyright
 通过，dict mutation 精准回归 `32 passed`，TypeFlow 全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow static-list indexed mutation closure：静态 list `insert`/`pop` 的索引、空容器、dynamic index、负索引和
+越界边界已与 builtin-facts 总控解耦，保留 storage coercion、dynamic facts 和错误语义。目标 compileall/Ruff/BasedPyright 通过，list
+insert/pop 精准回归 `59 passed`，TypeFlow 全集 `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。
