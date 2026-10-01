@@ -4369,3 +4369,4 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 继续统一 `expression/function/exception/constructor` host 的参数命名与 callable-storage helper 类型边界，MIR composition-root 快照由 `141` 降至 `118 errors`；未改变运行时 MRO、ownership、cleanup、zero-cost EH 或 ABI。
 - `compileall`、MIR Ruff 与 MIR EH/exception integration `425 passed / 35 subtests` 通过。剩余 118 条已归并为 property facade、metadata return type、hash/dict-view duplicate protocol 与少量可选类型契约，继续列为 deferred。
+- 随后清理 `exception_lowering_host.pyi` 的 iterator host 参数名冲突；全量 MIR 诊断仍为 `118 errors / 2,133 warnings`，且均集中在 `lower.py` 组合根，未引入行为回归。
