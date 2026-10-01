@@ -2023,3 +2023,6 @@ type-query 协作者；表达式节点映射、fallback 优先级、递归适配
 2026-10-01 PRE-010 HIR destructor-expression boundary closure：析构表达式的受限异常边界检查已从单一递归函数拆为 call/operator/collection/
 wrapped 四类语法表达式扫描，构造器、静态方法、实例方法及 unknown 节点的保守判定保持不变；结构与异常 integration `292 passed / 77 subtests`，
 compileall/Ruff/BasedPyright `0 errors / 0 warnings`。
+2026-10-01 PRE-010 HIR destructor-statement boundary closure：语句级析构异常边界检查已拆为简单语句、条件分支、循环/匹配协作者，
+保持 receiver invalidation、for/match proof 隔离及 unknown statement 保守判定；结构与异常 integration `292 passed / 77 subtests`，
+compileall/Ruff/BasedPyright `0 errors / 0 warnings`。

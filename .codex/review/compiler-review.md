@@ -1837,3 +1837,6 @@ BasedPyright `errorCount=0`（仅既有 implicit-override warnings）。
 2026-10-01 PRE-010 HIR destructor-expression boundary closure：受限析构异常边界扫描已按 call target、operator、collection 和 wrapped
 expression 协作者拆分；保留 constructor/static/instance target 判定、递归 visiting、cleanup-risk 与 fail-closed 语义。目标
 compileall/Ruff/BasedPyright `0 errors / 0 warnings`，call-expression structure + exception integration `292 passed / 77 subtests`。
+2026-10-01 PRE-010 HIR destructor-statement boundary closure：析构函数语句扫描已按 simple/branch/loop-match 三类职责拆分，保留
+receiver proof 更新、分支隔离、cleanup/fail-closed 判定和未知语句边界。目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`，
+call-expression structure + exception integration `292 passed / 77 subtests`。

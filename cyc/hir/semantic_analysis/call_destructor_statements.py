@@ -44,6 +44,26 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
         local_receivers: set[str],
         self_ref_receivers: set[str],
     ) -> bool:
+        for scanner in (
+            self._destructor_simple_stmt_uses_restricted_boundary,
+            self._destructor_branch_stmt_uses_restricted_boundary,
+            self._destructor_loop_match_stmt_uses_restricted_boundary,
+        ):
+            result = scanner(stmt, visiting, local_receivers, self_ref_receivers)
+            if result is not None:
+                return result
+        return not isinstance(
+            stmt,
+            (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal),
+        )
+
+    def _destructor_simple_stmt_uses_restricted_boundary(
+        self,
+        stmt: HirStatement,
+        visiting: set[int],
+        local_receivers: set[str],
+        self_ref_receivers: set[str],
+    ) -> bool | None:
         if isinstance(stmt, HirRaise):
             return self._destructor_raise_expr_uses_restricted_exception_boundary(
                 stmt.expr,
@@ -115,6 +135,15 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
                 local_receivers,
                 self_ref_receivers,
             )
+        return None
+
+    def _destructor_branch_stmt_uses_restricted_boundary(
+        self,
+        stmt: HirStatement,
+        visiting: set[int],
+        local_receivers: set[str],
+        self_ref_receivers: set[str],
+    ) -> bool | None:
         if isinstance(stmt, HirIf):
             if self._destructor_expr_uses_restricted_exception_boundary(
                 stmt.cond,
@@ -181,6 +210,15 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
                 self_ref_receivers,
             )
             return False
+        return None
+
+    def _destructor_loop_match_stmt_uses_restricted_boundary(
+        self,
+        stmt: HirStatement,
+        visiting: set[int],
+        local_receivers: set[str],
+        self_ref_receivers: set[str],
+    ) -> bool | None:
         if isinstance(stmt, HirFor):
             if self._destructor_expr_uses_restricted_exception_boundary(
                 stmt.iterable,
@@ -266,10 +304,7 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
                 assigned_names, local_receivers, self_ref_receivers
             )
             return False
-        return not isinstance(
-            stmt,
-            (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal),
-        )
+        return None
 
     def _destructor_invalidate_receiver_proofs(
         self,

@@ -3501,3 +3501,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   fail-closed `True` 边界。
 - 所有协作者已低于 100 行；目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`，call-expression structure + exception integration
   `292 passed / 77 subtests`。
+### 2026-10-01 PRE-010 HIR destructor-statement boundary closure
+
+- 将 `call_destructor_statements.py::_destructor_stmt_uses_restricted_exception_boundary` 按简单语句、分支语句、循环/匹配语句拆为
+  三类协作者；保留 receiver proof 更新、for/match 分支隔离、cleanup/fail-closed 判定和 unknown statement 行为。
+- 所有协作者低于 100 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，call-expression structure + exception integration
+  `292 passed / 77 subtests`。
