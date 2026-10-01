@@ -1,6 +1,9 @@
 """声明 lvalue lowering 从完整 MIR lowerer 消费的能力。"""
 
+from typing import Protocol
+
 from cyc.hir.nodes import (
+    HirExpression,
     HirFunction,
     HirSubscript,
     HirTupleType,
@@ -12,7 +15,7 @@ from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["LvalueLoweringHost"]
 
-class LvalueLoweringHost(ExpressionLoweringContext):
+class LvalueLoweringHost(ExpressionLoweringContext, Protocol):
     """为静态检查声明 lvalue lowering 的宿主状态与协作能力。"""
 
     def _emit_sequence_protocol_getitem_addr(
@@ -67,3 +70,12 @@ class LvalueLoweringHost(ExpressionLoweringContext):
         value_type: HirType | None,
         **metadata: object,
     ) -> None: ...
+    def _lower_slice_index_parts(
+        self, expression: HirExpression
+    ) -> dict[str, MirVar | bool]: ...
+    def _lower_slice_field(
+        self, expression: HirExpression, field_name: str
+    ) -> MirVar: ...
+    def _lower_slice_bool_field(
+        self, expression: HirExpression, field_name: str
+    ) -> MirVar: ...

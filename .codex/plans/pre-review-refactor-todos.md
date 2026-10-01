@@ -4286,5 +4286,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `expression_signature_metadata.py` 与 `expression_helper_host.pyi` 将 tuple/list/dict callable ABI signature projection、storage type hint 与 clean
   callable expression 判定纳入 `ExpressionHelperHost` Protocol；保持递归 metadata、callable ABI、ownership 与 native layout。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；callable-storage/MIR EH `341 passed / 3 subtests`，其中 4 个
- 既有 `_hir_class_map` property setter 基线失败；MIR 当前快照为 `430 errors / 2,557 warnings`。剩余 composition-root、特殊长函数、生成边界与最终
- ABI/LLJIT/native 门禁仍列为未完成。
+  既有 `_hir_class_map` property setter 基线失败；MIR 当前快照为 `430 errors / 2,557 warnings`。剩余 composition-root、特殊长函数、生成边界与最终
+  ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR lvalue host contract closure
+
+- `expression_host.pyi`/`lvalue_host.pyi` 提升为可组合 Protocol，并为 `lvalues.py` 补齐 slice index/field helper contract；不改变 lvalue 地址选择、
+  narrowing、temporary ownership、cleanup、MIR GEP/SLICE ABI 或 native boundary。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；lvalue/EH/attribute/callable 回归 `348 passed / 3 subtests`，
+  另有 4 个既有 `_hir_class_map` setter 基线失败；MIR 当前快照为 `425 errors / 2,545 warnings`。剩余 composition-root、特殊长函数、生成边界与最终
+  ABI/LLJIT/native 门禁仍列为未完成。

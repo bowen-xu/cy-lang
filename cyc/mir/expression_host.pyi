@@ -1,7 +1,7 @@
 """声明 expression fragments 消费的静态宿主能力。"""
 
 from collections.abc import Mapping
-from typing import overload
+from typing import Protocol, overload
 
 from cyc.grounding.grounded import GroundedFunction
 from cyc.grounding.grounding_space import GroundingSpace
@@ -37,7 +37,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ExpressionLoweringContext"]
 
-class ExpressionLoweringContext:
+class ExpressionLoweringContext(Protocol):
     """声明 expression fragments 从完整 MIR lowerer 消费的能力。"""
 
     _current_func: MirFunction
