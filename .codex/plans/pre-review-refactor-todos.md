@@ -4350,3 +4350,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff 通过；attribute/match/MIR EH `152 passed`；MIR 当前快照为 `210 errors / 2,175 warnings`。剩余错误主要集中在
   `lower.py` composition root（142）及少量 assignment/EH/iterator/expression contract；完整 session/collaborator 解耦、特殊长函数、生成边界与最终
   ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR exception host signature closure
+
+- 对齐 `exception_unwind_host.pyi` 与 `exception_lowering_host.pyi` 的继承契约：统一 `_complete_call_args`、exception class matching、payload binding、
+  alias/redefine 与 exception-record helper 的参数名称、可选性和默认值；仅修正静态协作边界，不改变 zero-cost EH、payload ownership 或 runtime ABI。
+- host contract 目标 BasedPyright `0 errors`；MIR 快照由 `210` 降至 `202 errors / 2,175 warnings`。剩余主要集中在 `lower.py` composition root（142）、
+  assignment orchestration、iterator/expression contracts；最终全量 gate 与长函数拆分仍未完成。

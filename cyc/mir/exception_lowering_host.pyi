@@ -314,7 +314,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     ) -> MirVar: ...
     def _complete_call_args(
         self,
-        func: HirFunction,
+        function: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
         *,

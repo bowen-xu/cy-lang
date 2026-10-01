@@ -181,7 +181,7 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool: ...
     def _complete_call_args(
         self,
-        function: HirFunction,
+        func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
         *,
@@ -270,7 +270,7 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
     def _exception_class_matches(
         self,
         raised_class: str,
-        caught_name: str,
+        caught_name: str | None,
     ) -> bool: ...
     def _call_is_known_no_unwind_clean_callable_iter(
         self,
@@ -719,29 +719,29 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
     def _zero_cost_payload_field_allowed_for_catch_binding(
         self,
         caught_name: str | None,
-        binding_name: str | None,
+        as_name: str | None,
         body: list[HirStatement],
         thrown_names: set[str] | None,
     ) -> bool: ...
     def _except_binding_alias_pair(
         self,
-        statement: HirStatement,
+        stmt: HirStatement,
     ) -> tuple[str | None, str | None]: ...
     def _stmt_redefines_name(
         self,
-        statement: HirStatement,
+        stmt: HirStatement,
         name: str,
     ) -> bool: ...
     def _expr_is_exception_record_container_aggregate_literal(
         self,
-        expression: HirExpression,
+        expr: HirExpression | None,
         record_names: set[str],
     ) -> bool: ...
     def _stmt_is_exception_record_view_reraise(
         self,
-        statement: HirRaise,
+        stmt: HirStatement,
         record_names: set[str],
-        container_names: set[str],
+        container_names: set[str] | None = None,
     ) -> bool: ...
     def _is_user_exception_object_raise(self, statement: HirRaise) -> bool: ...
     def _function_support_stmt_can_fallthrough(
