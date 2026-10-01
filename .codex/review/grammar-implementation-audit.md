@@ -2156,3 +2156,6 @@ composition-root 迁移不计为完成。
 2026-10-01 PRE-002 HIR expression-form host closure：ref/cref/vref、subscript、array/tuple/variant 与 collection expression 语法单元通过静态
 host contract 解耦，保持 TypeInferrer MRO、closed-interface、variant boxing 与 sequence protocol 边界。目标 BasedPyright/Ruff/compileall 通过，HIR
 structure `37 passed / 105 subtests`；builder/MIR composition-root 与最终 ABI/LLJIT/native 验证仍列为未完成。
+2026-10-01 PRE-002 HIR builder/generated-visitor boundary closure：builder 的手写 visitor 与 ANTLR 生成 visitor 通过静态最小 contract 分离，运行时
+dispatch 保持真实生成基类；token `getText` 经中性边界访问，未改生成文件。HIR core structure `7 passed / 26 subtests`，CST getter 剩余 37 条静态
+诊断及完整 builder/ANTLR 门禁仍未完成。

@@ -1981,3 +1981,6 @@ flow/variant/protocol 能力，`SemanticScopeView` 补齐 `lookup_local`。目�
 2026-10-01 PRE-002 HIR expression-form host closure：expression-form inference 通过运行时空的 `ExpressionFormInferenceHost` 消费 ref/cref/vref、
 subscript、array/tuple/variant 与 collection 能力；目标 BasedPyright/Ruff/compileall `0/0`，HIR structure `37 passed / 105 subtests`，保持
 TypeInferrer MRO、closed-interface/variant boxing 与 sequence protocol 行为。builder/MIR composition-root 与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 HIR builder/generated-visitor boundary closure：`HirBuilder` 类型检查分支改用最小静态 visitor contract，运行时仍保留真实
+ANTLR visitor；token 文本读取通过 `_TextNode` 边界隔离生成 stub。Ruff/compileall 与 HIR core structure `7 passed / 26 subtests` 通过，生成 CST
+getter 的 37 条剩余可空/窄类型诊断继续登记，未修改生成文件。

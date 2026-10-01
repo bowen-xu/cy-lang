@@ -3859,3 +3859,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   interface、variant boxing 或 array bounds 行为。
 - 目标 expression-forms/type-inference BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过；HIR structure `37 passed / 105 subtests`。
   手写 `cyc/` 全仓类型库存仍需重新快照，builder/MIR composition-root 与最终 PRE-013 门禁继续未完成。
+
+### 2026-10-01 PRE-002 HIR builder/generated-visitor boundary closure
+
+- `HirBuilder` 在类型检查分支使用运行时空的最小 `_CyVisitorBase`，避免 ANTLR 生成 visitor 的 `None` 返回 stub 与手写 visitor override 冲突；运行时仍
+  继承真实 `CyVisitorBase`，不改变 visitor dispatch。
+- 新增 `_TextNode`/`_text` 中性 token 文本边界，隔离生成 TerminalNode stub 的不完整 `getText` 表面；未修改任何生成文件。
+- builder Ruff/compileall 与 HIR core structure `7 passed / 26 subtests` 通过；排除生成源后该模块剩余 37 条 CST getter 可空/窄类型诊断，记录为后续
+  ANTLR boundary contract 批次，不宣称 builder 类型门禁完成。

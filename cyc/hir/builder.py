@@ -10,7 +10,7 @@ rules from ``Cy.g4`` into HIR declarations/expressions. Semantic meaning is
 completed later by ``NameResolver`` and ``TypeInferrer``.
 """
 
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from antlr4 import ParserRuleContext
 from antlr4.tree.Tree import TerminalNode
@@ -40,6 +40,18 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
+
+if TYPE_CHECKING:
+
+    class _CyVisitorBase:
+        """静态 visitor 最小表面，避免生成 visitor 的 None stub 污染 builder。"""
+
+        def visit(self, tree: ParserRuleContext) -> HirNode | None: ...
+
+        def visitChildren(self, node: ParserRuleContext) -> HirNode | None: ...
+
+else:
+    _CyVisitorBase = CyVisitorBase
 
 __all__: list[str] = ["HirBuilder"]
 
@@ -80,8 +92,21 @@ class _DecoratorContext(Protocol):
         ...
 
 
+class _TextNode(Protocol):
+    """声明 ANTLR token/tree 节点的文本读取能力。"""
+
+    def getText(self) -> str:
+        ...
+
+
+def _text(node: object) -> str:
+    """读取 ANTLR 节点文本，隔离生成 stub 的不完整类型表面。"""
+
+    return cast(_TextNode, node).getText()
+
+
 class HirBuilder(
-    ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin, CyVisitorBase
+    ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin, _CyVisitorBase
 ):
     """Visit parse tree and build HIR.
 
@@ -121,7 +146,7 @@ class HirBuilder(
 
     def _name_text(self, ctx: ParserRuleContext, index: int = 0) -> str:
         token = self._name(ctx, index)
-        return token.getText() if token else "?"
+        return _text(token) if token else "?"
 
     def _names(self, ctx: ParserRuleContext) -> list[TerminalNode]:
         """Get all NAME tokens."""
@@ -251,7 +276,7 @@ class HirBuilder(
     ) -> HirVarDecl:
         """构造模块顶层变量声明。"""
 
-        name = ctx.NAME().getText()
+        name = _text(ctx.NAME())
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
         init = self.visit(ctx.expr()) if ctx.expr() else None
         if init is None and type_ann is not None and ctx.LPAREN() is not None:
@@ -264,7 +289,7 @@ class HirBuilder(
     ) -> HirTypeAlias:
         """构造模块顶层类型别名声明。"""
 
-        name = ctx.NAME().getText()
+        name = _text(ctx.NAME())
         return HirTypeAlias(
             name=name, target_type=self._visit_type(ctx.type_alias_type_expr())
         )
@@ -290,7 +315,7 @@ class HirBuilder(
             else:
                 args, kwargs = [], {}
             decorators.append(
-                HirDecorator(d.decorator_name().getText(), args, kwargs, called=called)
+                HirDecorator(_text(d.decorator_name()), args, kwargs, called=called)
             )
         return decorators
 
@@ -300,12 +325,12 @@ class HirBuilder(
         decorators: list[str],
         decorator_calls: list[HirDecorator],
     ) -> HirImport:
-        module_path = ctx.dotted_name().getText()
+        module_path = _text(ctx.dotted_name())
         # import math (no from)
         if ctx.FROM() is None:
             names_raw = cast(_NameContext, ctx).NAME()
             alias = (
-                names_raw[1].getText()
+                _text(names_raw[1])
                 if isinstance(names_raw, list) and len(names_raw) > 1
                 else None
             )
@@ -318,7 +343,7 @@ class HirBuilder(
             )
         # from math import x, y or from math import *
         items_ctx = ctx.import_items()
-        if items_ctx and items_ctx.getText() == "*":
+        if items_ctx and _text(items_ctx) == "*":
             return HirImport(
                 module=module_path,
                 is_wildcard=True,
@@ -331,14 +356,14 @@ class HirBuilder(
             index = 0
             while index < len(children):
                 child = children[index]
-                text = child.getText()
+                text = _text(child)
                 if text == ",":
                     index += 1
                     continue
                 name = text
                 alias = None
-                if index + 2 < len(children) and children[index + 1].getText() == "as":
-                    alias = children[index + 2].getText()
+                if index + 2 < len(children) and _text(children[index + 1]) == "as":
+                    alias = _text(children[index + 2])
                     index += 3
                 else:
                     index += 1
@@ -370,7 +395,7 @@ class HirBuilder(
                 if ctype == "ParamContext":
                     params.append(self._visit_param(child))
                 elif ctype == "Pos_restContext":
-                    rest_name = child.NAME().getText()
+                    rest_name = _text(child.NAME())
                     type_ann = (
                         self._visit_type(child.type_expr())
                         if child.type_expr()
@@ -380,7 +405,7 @@ class HirBuilder(
                         HirParam(name=rest_name, type_annotation=type_ann, is_args=True)
                     )
                 elif ctype == "Kw_restContext":
-                    rest_name = child.NAME().getText()
+                    rest_name = _text(child.NAME())
                     type_ann = (
                         self._visit_type(child.type_expr())
                         if child.type_expr()
@@ -443,12 +468,12 @@ class HirBuilder(
     ) -> list[HirGenericParam]:
         result = []
         for gc in ctx.generic_param():
-            name = gc.NAME().getText()
+            name = _text(gc.NAME())
             constraint = None
             default = None
             types = gc.type_expr()
             if isinstance(types, list):
-                marker = gc.getChild(1).getText() if gc.getChildCount() > 1 else None
+                marker = _text(gc.getChild(1)) if gc.getChildCount() > 1 else None
                 if marker == ":" and len(types) >= 1:
                     constraint = self._visit_type(types[0])
                 if marker == ":" and len(types) >= 2:
@@ -461,7 +486,7 @@ class HirBuilder(
         return result
 
     def _visit_param(self, ctx: CyParser.ParamContext) -> HirParam:
-        name = ctx.NAME().getText() if ctx.NAME() else "self"
+        name = _text(ctx.NAME()) if ctx.NAME() else "self"
         type_ann = None
         default = None
         if ctx.type_expr():
@@ -492,7 +517,7 @@ class HirBuilder(
             return None
         type_expr = decl_ctx.type_expr()
         return HirAssociatedTypeDecl(
-            name=decl_ctx.NAME().getText(),
+            name=_text(decl_ctx.NAME()),
             type_annotation=self._visit_type(type_expr) if type_expr else None,
         )
 
