@@ -2121,3 +2121,5 @@ unit/integration 与 ABI/LLJIT/native 长门禁未计入通过。
 2026-10-01 PRE-004 LLVM module-state ownership increment：codegen 语法单元的 caches、ABI/vref/type-object descriptor、builder 与 global metadata
 已由 `CodegenModuleState` 持有，保持 runtime ABI 初始化与 function cache 生命周期；目标 BasedPyright/Ruff/compileall 通过，codegen structure `61 passed /
 108 subtests`。LLVMCodeGen 剩余 session 与最终 ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-010 list concat clone closure：list concat 语法单元的左右 clone loop 已共用单侧协作者，完整 callable-storage/nested container
+metadata 与左右顺序保持；主入口 112→26 行，BasedPyright/Ruff/compileall 通过，相关 codegen 回归 `77 passed / 124 subtests`。

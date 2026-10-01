@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import cast
 
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.list_container_contracts import (
     ListContainerMetadata,
     list_element_storage_abi,
@@ -285,6 +289,62 @@ def _emit_list_len(
     return True
 
 
+def _emit_list_concat_side(
+    host: ListContainerHost,
+    result: ContainerIRValueLike,
+    source: ContainerIRValueLike,
+    label: str,
+    get_fn: ContainerIRFunctionLike,
+    len_fn: ContainerIRFunctionLike,
+    meta: ListContainerMetadata,
+) -> None:
+    """Clone one source list into a concat result with its storage metadata."""
+
+    elem_type = required_element_type(meta)
+    elem_callable_clean = meta.get("elem_callable_abi") == "clean"
+    elem_storage_abi = list_element_storage_abi(meta.get("callable_storage_abi"))
+    llvm_elem_type = host._llvm_list_elem_type_from_meta(meta)
+    source_len = host._call(len_fn, [source], name=f"{label}_len")
+    host._emit_list_clone_loop(
+        result,
+        source,
+        source_len,
+        get_fn,
+        elem_type,
+        llvm_elem_type,
+        label,
+        callable_storage_abi=elem_storage_abi,
+        clean_callable=elem_callable_clean,
+        list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
+        tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
+        tuple_elem_list_elem_callable_abis=meta.get(
+            "elem_tuple_elem_list_elem_callable_abis"
+        ),
+        tuple_elem_tuple_elem_callable_abis=meta.get(
+            "elem_tuple_elem_tuple_elem_callable_abis"
+        ),
+        tuple_elem_dict_value_callable_abis=meta.get(
+            "elem_tuple_elem_dict_value_callable_abis"
+        ),
+        dict_value_callable_abi=meta.get("elem_dict_value_callable_abi"),
+        dict_value_list_elem_callable_abi=meta.get(
+            "elem_dict_value_list_elem_callable_abi"
+        ),
+        dict_value_tuple_elem_callable_abis=meta.get(
+            "elem_dict_value_tuple_elem_callable_abis"
+        ),
+        dict_value_tuple_elem_list_elem_callable_abis=meta.get(
+            "elem_dict_value_tuple_elem_list_elem_callable_abis"
+        ),
+        dict_value_tuple_elem_tuple_elem_callable_abis=meta.get(
+            "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
+        ),
+        dict_value_tuple_elem_dict_value_callable_abis=meta.get(
+            "elem_dict_value_tuple_elem_dict_value_callable_abis"
+        ),
+    )
+
+
 def _emit_list_concat(
     host: ListContainerHost,
     instr: MirInstr,
@@ -293,36 +353,6 @@ def _emit_list_concat(
     """Emit the LIST_CONCAT instruction family."""
 
     dest = required_destination(instr)
-    elem_type = required_element_type(meta)
-    elem_callable_clean = meta.get("elem_callable_abi") == "clean"
-    elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-    elem_tuple_elem_list_elem_callable_abis = meta.get(
-        "elem_tuple_elem_list_elem_callable_abis"
-    )
-    elem_tuple_elem_tuple_elem_callable_abis = meta.get(
-        "elem_tuple_elem_tuple_elem_callable_abis"
-    )
-    elem_tuple_elem_dict_value_callable_abis = meta.get(
-        "elem_tuple_elem_dict_value_callable_abis"
-    )
-    elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
-    elem_dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
-    elem_dict_value_list_elem_callable_abi = meta.get(
-        "elem_dict_value_list_elem_callable_abi"
-    )
-    elem_dict_value_tuple_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_callable_abis"
-    )
-    elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_list_elem_callable_abis"
-    )
-    elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
-    )
-    elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_dict_value_callable_abis"
-    )
-    elem_storage_abi = list_element_storage_abi(meta.get("callable_storage_abi"))
     llvm_elem_type = host._llvm_list_elem_type_from_meta(meta)
     create = host._get_global("cy_list_create")
     result = host._call(
@@ -336,64 +366,8 @@ def _emit_list_concat(
     len_fn = host._get_global("cy_list_len")
     left = host._get_operand(required_lhs(instr))
     right = host._get_operand(MirOperand(kind="var", value=meta.get("right")))
-    left_len = host._call(len_fn, [left], name="list_concat_left_len")
-    host._emit_list_clone_loop(
-        result,
-        left,
-        left_len,
-        get_fn,
-        elem_type,
-        llvm_elem_type,
-        "list_concat_left",
-        callable_storage_abi=elem_storage_abi,
-        clean_callable=elem_callable_clean,
-        list_elem_callable_abi=elem_list_elem_callable_abi,
-        tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-        tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
-        tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-        tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
-        dict_value_callable_abi=elem_dict_value_callable_abi,
-        dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
-        dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-        dict_value_tuple_elem_list_elem_callable_abis=(
-            elem_dict_value_tuple_elem_list_elem_callable_abis
-        ),
-        dict_value_tuple_elem_tuple_elem_callable_abis=(
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis
-        ),
-        dict_value_tuple_elem_dict_value_callable_abis=(
-            elem_dict_value_tuple_elem_dict_value_callable_abis
-        ),
-    )
-    right_len = host._call(len_fn, [right], name="list_concat_right_len")
-    host._emit_list_clone_loop(
-        result,
-        right,
-        right_len,
-        get_fn,
-        elem_type,
-        llvm_elem_type,
-        "list_concat_right",
-        callable_storage_abi=elem_storage_abi,
-        clean_callable=elem_callable_clean,
-        list_elem_callable_abi=elem_list_elem_callable_abi,
-        tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-        tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
-        tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-        tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
-        dict_value_callable_abi=elem_dict_value_callable_abi,
-        dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
-        dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-        dict_value_tuple_elem_list_elem_callable_abis=(
-            elem_dict_value_tuple_elem_list_elem_callable_abis
-        ),
-        dict_value_tuple_elem_tuple_elem_callable_abis=(
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis
-        ),
-        dict_value_tuple_elem_dict_value_callable_abis=(
-            elem_dict_value_tuple_elem_dict_value_callable_abis
-        ),
-    )
+    _emit_list_concat_side(host, result, left, "list_concat_left", get_fn, len_fn, meta)
+    _emit_list_concat_side(host, result, right, "list_concat_right", get_fn, len_fn, meta)
     _ = host._bind_mir_var(dest, result)
     host._bind_list_metadata_from_meta(dest, meta)
     return True

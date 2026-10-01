@@ -1944,3 +1944,6 @@ contract 与 TypeFlow/tools 级联诊断；coding-standard `925 modules / 0 find
 2026-10-01 PRE-004 LLVM module-state ownership increment：新增 `CodegenModuleState` 统一持有 generation caches、ABI/vref/type-object
 descriptors、builder 与 global metadata，root 仅保留 typed property；primitive/runtime ABI 初始化顺序和 function cache reset 保持。LLVMCodeGen
 目标 BasedPyright `0/0`、Ruff/compileall，全 codegen structure `61 passed / 108 subtests`；剩余 primitive/session 与 PRE-013 长门禁未完成。
+2026-10-01 PRE-010 list concat clone closure：左右 source list 的 clone loop 与完整 callable-storage metadata 投影已抽为单侧协作者，
+`_emit_list_concat` 112→26 行，协作者 54 行；左后右顺序、nested tuple/list/dict ABI 与目标 metadata binding 不变。BasedPyright `0/0`、
+Ruff/compileall，codegen value/structure `77 passed / 124 subtests`。

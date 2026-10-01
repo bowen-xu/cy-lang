@@ -3760,3 +3760,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   external dependency metadata、builder、global strings 与 unsigned-name facts；`LLVMCodeGen` 只保留 typed property 兼容现有 fragments。
 - 未改变 primitive/runtime ABI type 初始化顺序、MIR declaration 顺序或 function-body cache reset 语义。目标 compileall、Ruff、BasedPyright
   `0 errors / 0 warnings`，全 codegen structure `61 passed / 108 subtests`；LLVMCodeGen 其余 primitive type/session 与 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-010 list concat clone closure
+
+- 将 `_emit_list_concat` 的左右 list clone 重复逻辑抽为 `_emit_list_concat_side`；主入口由 112 行降至 26 行，协作者 54 行。
+- callable storage ABI、tuple/list/dict 嵌套 metadata、左后右 clone 顺序与目标 metadata binding 保持不变。目标 compileall、Ruff、BasedPyright
+  `0 errors / 0 warnings`，codegen value/structure 回归 `77 passed / 124 subtests`。
