@@ -41,10 +41,20 @@ class NameResolver(
     """
 
     _classes: dict[str, HirClass]
-    _current_function: HirFunction | None
+    _current_function_value: HirFunction | None = None
     _current_scope: HirScope
     _module_scope: HirScope
     _protocols: dict[str, HirProtocol]
+
+    @property
+    @override
+    def _current_function(self) -> HirFunction | None:
+        return self._current_function_value
+
+    @_current_function.setter
+    @override
+    def _current_function(self, value: HirFunction | None) -> None:
+        self._current_function_value = value
 
     def prepare_signature_scope(self, module: HirModule) -> None:
         """预处理 import 解析所需的函数重载签名。"""

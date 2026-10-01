@@ -210,7 +210,9 @@ class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
             return None
         seen.add(typ.name)
         scope = (
-            cast(HirScope, typ.scope) if typ.scope is not None else self._current_scope
+            cast(HirScope, cast(object, typ.scope))
+            if typ.scope is not None
+            else self._current_scope
         )
         target = scope.lookup(typ.name)
         if isinstance(target, HirTypeAlias):

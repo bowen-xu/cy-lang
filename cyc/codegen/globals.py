@@ -15,6 +15,9 @@ __all__: list[str] = ["GlobalCodegenMixin"]
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
 
+    # 该字段由 composition root 的 module-state property 提供。
+    _global_var_cache: dict[str, object]  # pyright: ignore[reportUninitializedInstanceVariable]  # standalone fragment 无独立生命周期
+
     def _declare_global_var(
         self: GlobalCodegenHost,
         global_var: MirGlobalVar,

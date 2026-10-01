@@ -61,7 +61,7 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
         function_scope = HirScope(parent=previous_scope)
         function.scope = function_scope
         self._current_scope: HirScope = function_scope
-        self._current_function: HirFunction | None = function
+        self._current_function = function
 
         for parameter in function.params:
             self._resolve_type_exprs(parameter.type_annotation)

@@ -159,14 +159,17 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
     @override
     def _resolve_nonlocal_stmt(self, stmt: HirNonlocal) -> None:
         for name in stmt.names:
-            parent = cast(HirScope | None, self._current_scope.parent)
+            parent = cast(HirScope | None, cast(object, self._current_scope.parent))
             target = parent.lookup(name) if parent is not None else None
             if target:
                 is_current_function_local = (
                     isinstance(target, HirVarDecl)
                     and isinstance(self._current_function, HirFunction)
                     and self._current_function.scope is not None
-                    and cast(HirScope, self._current_function.scope).lookup_local(
+                    and cast(
+                        HirScope,
+                        cast(object, self._current_function.scope),
+                    ).lookup_local(
                         target.name
                     )
                     is target

@@ -3780,3 +3780,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   关闭 `TypeCheckSupportMixin` 的 incompatible override 诊断，不改变类型解析行为。
 - 目标 BasedPyright、Ruff、compileall 通过；HIR structure/semantic host 回归 `19 passed / 49 subtests`。当前 `typeflow/` 与 `tools/` 已分别为
   BasedPyright `0 errors`，`cyc/` 剩余诊断主要集中在未闭合的 mixin/open-host contract 与生成源排除边界。
+
+### 2026-10-01 PRE-002 HIR/name-resolution and global-codegen contract cleanup
+
+- NameResolver 的 `_current_function` 已改为显式 property contract，body resolver 不再用局部属性注解遮蔽 property；class initializer 的 `_classes`
+  capability 与三个 scope cast 边界已收窄，保持 scope lookup、nonlocal binding 与 variant alias 解析顺序。
+- `GlobalCodegenMixin` 的 module-state cache contract 已显式标注 standalone fragment 生命周期边界，组合根仍由 `CodegenModuleState` property 提供。
+- 目标 BasedPyright、Ruff、compileall 通过；HIR semantic/host/core structure `19 passed / 49 subtests`。这是静态边界收口，不改变名称绑定、global
+  declaration 或 LLVM ABI 行为。

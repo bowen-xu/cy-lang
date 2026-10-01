@@ -168,7 +168,7 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
             if primitive is not None:
                 return primitive
             type_scope = (
-                cast(HirScope, typ.scope)
+                cast(HirScope, cast(object, typ.scope))
                 if typ.scope is not None
                 else self._current_scope
             )

@@ -2129,3 +2129,6 @@ metadata 与左右顺序保持；主入口 112→26 行，BasedPyright/Ruff/comp
 2026-10-01 PRE-002 HIR type-resolution overload closure：类型解析语法职责的 `_resolve_type` overload 与 shared semantic contract 对齐，
 保持 `None` 透传及递归 alias/container 解析顺序；目标 BasedPyright/Ruff/compileall 通过，HIR structure/semantic host `19 passed / 49 subtests`。
 `typeflow/`、`tools/` 的 BasedPyright 当前均为 `0 errors`，`cyc/` 剩余 open-host 与生成源边界诊断继续登记。
+2026-10-01 PRE-002 HIR/name-resolution and global-codegen contract cleanup：名称解析职责的 current-function/ classes capability 与 scope cast 已显式
+收口，global codegen cache 标注为 composition-root state；保持 nonlocal、variant alias、global declaration 和 ABI 顺序。目标 BasedPyright/Ruff/
+compileall 通过，相关 HIR structure `19 passed / 49 subtests`。

@@ -1953,3 +1953,6 @@ BasedPyright/Ruff/compileall 通过，codegen value/structure `77 passed / 124 s
 2026-10-01 PRE-002 HIR type-resolution overload closure：`TypeResolutionSupportMixin._resolve_type` 已实现与 semantic host 一致的
 `HirType`/`None` overload，关闭 type-check support 的 incompatible override；目标 BasedPyright/Ruff/compileall 通过，HIR structure/semantic
 host `19 passed / 49 subtests`。`typeflow/` 与 `tools/` 当前 BasedPyright 已为 `0 errors`，`cyc/` open-host/生成源库存仍未完成。
+2026-10-01 PRE-002 HIR/name-resolution and global-codegen contract cleanup：NameResolver 当前函数 property、body resolver 的 function state、class
+initializer `_classes` 与 variant/nonlocal scope cast 已对齐静态 contract；GlobalCodegenMixin 明确 module-state cache 为组合根提供。目标
+BasedPyright/Ruff/compileall 与 HIR semantic/host/core structure `19 passed / 49 subtests` 通过，未改变绑定、global declaration 或 ABI。
