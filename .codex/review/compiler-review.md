@@ -1883,3 +1883,6 @@ strict `561 modules / 0 findings`。
 2026-10-01 PRE-010 TypeFlow summary-return field write closure：summary solver 的 definite/maybe return-field writes 与 ownership roots 已迁入
 独立协作者；global/captured/parameter roots、include_maybe 和 join 顺序保持不变。目标 BasedPyright `0 errors`，TypeFlow `2129 passed /
 383 subtests`，compileall/Ruff 通过；其余 summary parameter writes/deletes 仍待后续职责批次。
+2026-10-01 PRE-010 TypeFlow summary parameter-delete closure：parameter delete/maybe-delete 的 direct/field/index/field-index/index-field/
+field-index-field facts 已由 `_SummaryDeleteState` 统一承载；effect inference 与 summary convergence 顺序保持不变。主求解函数 255 行，
+目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`，compileall/Ruff 通过。

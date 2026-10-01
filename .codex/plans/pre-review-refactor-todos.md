@@ -453,8 +453,12 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 2026-10-01 TypeFlow summary-return field write closure：`engine_summary_solver.py::_solve_function_summary` 已将 definite/maybe return-field
 writes、parameter/global/captured ownership roots 与 join 迁入 `_join_summary_return_field_writes`；收敛比较、effect contract 和 summary state
-复制顺序保持不变。目标 compileall/Ruff/BasedPyright `0 errors`，TypeFlow 全集 `2129 passed / 383 subtests`。其余 parameter write/delete
-聚合仍留在总控，故本项继续保持未完成。
+复制顺序保持不变。目标 compileall/Ruff/BasedPyright `0 errors`，TypeFlow 全集 `2129 passed / 383 subtests`。其余 parameter write
+聚合与 next-summary assembly 仍留在总控，故本项继续保持未完成。
+
+2026-10-01 TypeFlow summary parameter-delete closure：将 parameter delete/maybe-delete 的 direct、field、index、field-index、index-field 与
+field-index-field 路径统一迁入 `_SummaryDeleteState` 和 `_join_summary_param_deletes`；effect inference 继续消费当轮 direct delete，summary
+继续消费累积后的 definite/maybe sets。主求解函数 305→255 行，目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
 验收：提取的是命名明确的纯查询、策略对象或步骤方法；不得通过复制状态或增加宽 host 来“缩短”函数。

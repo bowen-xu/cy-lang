@@ -2064,3 +2064,6 @@ compileall/Ruff 通过；composition-root 静态债务未扩大。
 保持原始 LIST_GET_ADDR payload、callable ownership 和 cleanup 顺序。主入口 95 行，MIR function/EH `150 passed / 73 subtests`。
 2026-10-01 PRE-010 TypeFlow summary-return field write closure：函数 summary 的 return-field definite/maybe 写入及 ownership roots 已独立，
 保持 global/captured/parameter root、effect env 与 convergence 顺序。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`。
+2026-10-01 PRE-010 TypeFlow summary parameter-delete closure：summary delete facts 已按 direct 与五类 child path 收拢到类型化状态对象，
+保持 definite/maybe、effect inference 和 convergence 边界。主求解函数 255 行，TypeFlow `2129 passed / 383 subtests`，BasedPyright
+`0 errors`。

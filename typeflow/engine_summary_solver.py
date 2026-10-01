@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["SummarySolver"]
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from typeflow.domain import (
@@ -39,6 +39,37 @@ from typeflow.functions import (
     FunctionSummary,
     SummaryStatus,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class _SummaryDeleteState:
+    """保存一轮 summary 求解后的 parameter delete 集合。"""
+
+    current_param_deletes: frozenset[int]
+    next_param_deletes: frozenset[int]
+    next_maybe_param_deletes: frozenset[int]
+    next_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]]
+    next_param_index_deletes: frozenset[tuple[int, object]]
+    next_param_field_index_deletes: frozenset[
+        tuple[int, tuple[str, ...], object]
+    ]
+    next_param_index_field_deletes: frozenset[
+        tuple[int, object, tuple[str, ...]]
+    ]
+    next_param_field_index_field_deletes: frozenset[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]]
+    ]
+    next_maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]]
+    next_maybe_param_index_deletes: frozenset[tuple[int, object]]
+    next_maybe_param_field_index_deletes: frozenset[
+        tuple[int, tuple[str, ...], object]
+    ]
+    next_maybe_param_index_field_deletes: frozenset[
+        tuple[int, object, tuple[str, ...]]
+    ]
+    next_maybe_param_field_index_field_deletes: frozenset[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]]
+    ]
 
 
 class _SummarySolverHost(
@@ -168,6 +199,7 @@ class _SummarySolverHost(
             frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]],
         ],
     ]
+    _join_summary_param_deletes: Callable[..., _SummaryDeleteState]
     _join_global_writes: Callable[
         [dict[str, BindingFact], dict[str, BindingFact]], dict[str, BindingFact]
     ]
@@ -370,78 +402,14 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     summary.maybe_param_contained_field_writes,
                     current_maybe_param_contained_field_writes,
                 )
-                current_param_deletes = self._param_deletes_from_result(
-                    key, result.effect_env
-                )
-                next_param_deletes = summary.param_deletes | current_param_deletes
-                current_maybe_param_deletes = self._param_deletes_from_result(
-                    key,
-                    result.effect_env,
-                    include_maybe=True,
-                )
-                next_maybe_param_deletes = (
-                    summary.maybe_param_deletes | current_maybe_param_deletes
-                )
-                (
-                    current_param_field_deletes,
-                    current_param_index_deletes,
-                    current_param_field_index_deletes,
-                    current_param_index_field_deletes,
-                    current_param_field_index_field_deletes,
-                ) = self._param_child_deletes_from_result(
-                    effect_context.param_indices, result.effect_env
-                )
-                (
-                    current_maybe_param_field_deletes,
-                    current_maybe_param_index_deletes,
-                    current_maybe_param_field_index_deletes,
-                    current_maybe_param_index_field_deletes,
-                    current_maybe_param_field_index_field_deletes,
-                ) = self._param_child_deletes_from_result(
-                    effect_context.param_indices,
-                    result.effect_env,
-                    include_maybe=True,
-                )
-                next_param_field_deletes = (
-                    summary.param_field_deletes | current_param_field_deletes
-                )
-                next_param_index_deletes = (
-                    summary.param_index_deletes | current_param_index_deletes
-                )
-                next_param_field_index_deletes = (
-                    summary.param_field_index_deletes
-                    | current_param_field_index_deletes
-                )
-                next_param_index_field_deletes = (
-                    summary.param_index_field_deletes
-                    | current_param_index_field_deletes
-                )
-                next_param_field_index_field_deletes = (
-                    summary.param_field_index_field_deletes
-                    | current_param_field_index_field_deletes
-                )
-                next_maybe_param_field_deletes = (
-                    summary.maybe_param_field_deletes
-                    | current_maybe_param_field_deletes
-                )
-                next_maybe_param_index_deletes = (
-                    summary.maybe_param_index_deletes
-                    | current_maybe_param_index_deletes
-                )
-                next_maybe_param_field_index_deletes = (
-                    summary.maybe_param_field_index_deletes
-                    | current_maybe_param_field_index_deletes
-                )
-                next_maybe_param_index_field_deletes = (
-                    summary.maybe_param_index_field_deletes
-                    | current_maybe_param_index_field_deletes
-                )
-                next_maybe_param_field_index_field_deletes = (
-                    summary.maybe_param_field_index_field_deletes
-                    | current_maybe_param_field_index_field_deletes
+                delete_state = self._join_summary_param_deletes(
+                    key=key,
+                    effect_context=effect_context,
+                    effect_env=result.effect_env,
+                    summary=summary,
                 )
                 inferred_effects = effect_context.effects.join(
-                    EffectSet(deletes_params=current_param_deletes)
+                    EffectSet(deletes_params=delete_state.current_param_deletes)
                 )
                 summary_effects = inferred_effects
                 if function.declared_effects is not None:
@@ -506,25 +474,39 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 )
                 next_summary.return_field_writes = next_return_field_writes
                 next_summary.maybe_return_field_writes = next_maybe_return_field_writes
-                next_summary.param_deletes = next_param_deletes
-                next_summary.maybe_param_deletes = next_maybe_param_deletes
-                next_summary.param_field_deletes = next_param_field_deletes
-                next_summary.param_index_deletes = next_param_index_deletes
-                next_summary.param_field_index_deletes = next_param_field_index_deletes
-                next_summary.param_index_field_deletes = next_param_index_field_deletes
-                next_summary.param_field_index_field_deletes = (
-                    next_param_field_index_field_deletes
+                next_summary.param_deletes = delete_state.next_param_deletes
+                next_summary.maybe_param_deletes = (
+                    delete_state.next_maybe_param_deletes
                 )
-                next_summary.maybe_param_field_deletes = next_maybe_param_field_deletes
-                next_summary.maybe_param_index_deletes = next_maybe_param_index_deletes
+                next_summary.param_field_deletes = (
+                    delete_state.next_param_field_deletes
+                )
+                next_summary.param_index_deletes = (
+                    delete_state.next_param_index_deletes
+                )
+                next_summary.param_field_index_deletes = (
+                    delete_state.next_param_field_index_deletes
+                )
+                next_summary.param_index_field_deletes = (
+                    delete_state.next_param_index_field_deletes
+                )
+                next_summary.param_field_index_field_deletes = (
+                    delete_state.next_param_field_index_field_deletes
+                )
+                next_summary.maybe_param_field_deletes = (
+                    delete_state.next_maybe_param_field_deletes
+                )
+                next_summary.maybe_param_index_deletes = (
+                    delete_state.next_maybe_param_index_deletes
+                )
                 next_summary.maybe_param_field_index_deletes = (
-                    next_maybe_param_field_index_deletes
+                    delete_state.next_maybe_param_field_index_deletes
                 )
                 next_summary.maybe_param_index_field_deletes = (
-                    next_maybe_param_index_field_deletes
+                    delete_state.next_maybe_param_index_field_deletes
                 )
                 next_summary.maybe_param_field_index_field_deletes = (
-                    next_maybe_param_field_index_field_deletes
+                    delete_state.next_maybe_param_field_index_field_deletes
                 )
                 if next_summary == summary:
                     summary.status = SummaryStatus.SOLVED
@@ -537,6 +519,89 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             )
         finally:
             self.current_module = previous_module
+
+    def _join_summary_param_deletes(
+        self: _SummarySolverHost,
+        *,
+        key: FunctionKey,
+        effect_context: EffectContext,
+        effect_env: TypeEnv,
+        summary: FunctionSummary,
+    ) -> _SummaryDeleteState:
+        """Extract and join definite and maybe parameter delete effects."""
+
+        current_param_deletes = self._param_deletes_from_result(key, effect_env)
+        current_maybe_param_deletes = self._param_deletes_from_result(
+            key,
+            effect_env,
+            include_maybe=True,
+        )
+        (
+            current_param_field_deletes,
+            current_param_index_deletes,
+            current_param_field_index_deletes,
+            current_param_index_field_deletes,
+            current_param_field_index_field_deletes,
+        ) = self._param_child_deletes_from_result(
+            effect_context.param_indices,
+            effect_env,
+        )
+        (
+            current_maybe_param_field_deletes,
+            current_maybe_param_index_deletes,
+            current_maybe_param_field_index_deletes,
+            current_maybe_param_index_field_deletes,
+            current_maybe_param_field_index_field_deletes,
+        ) = self._param_child_deletes_from_result(
+            effect_context.param_indices,
+            effect_env,
+            include_maybe=True,
+        )
+        return _SummaryDeleteState(
+            current_param_deletes=current_param_deletes,
+            next_param_deletes=summary.param_deletes | current_param_deletes,
+            next_maybe_param_deletes=(
+                summary.maybe_param_deletes | current_maybe_param_deletes
+            ),
+            next_param_field_deletes=(
+                summary.param_field_deletes | current_param_field_deletes
+            ),
+            next_param_index_deletes=(
+                summary.param_index_deletes | current_param_index_deletes
+            ),
+            next_param_field_index_deletes=(
+                summary.param_field_index_deletes
+                | current_param_field_index_deletes
+            ),
+            next_param_index_field_deletes=(
+                summary.param_index_field_deletes
+                | current_param_index_field_deletes
+            ),
+            next_param_field_index_field_deletes=(
+                summary.param_field_index_field_deletes
+                | current_param_field_index_field_deletes
+            ),
+            next_maybe_param_field_deletes=(
+                summary.maybe_param_field_deletes
+                | current_maybe_param_field_deletes
+            ),
+            next_maybe_param_index_deletes=(
+                summary.maybe_param_index_deletes
+                | current_maybe_param_index_deletes
+            ),
+            next_maybe_param_field_index_deletes=(
+                summary.maybe_param_field_index_deletes
+                | current_maybe_param_field_index_deletes
+            ),
+            next_maybe_param_index_field_deletes=(
+                summary.maybe_param_index_field_deletes
+                | current_maybe_param_index_field_deletes
+            ),
+            next_maybe_param_field_index_field_deletes=(
+                summary.maybe_param_field_index_field_deletes
+                | current_maybe_param_field_index_field_deletes
+            ),
+        )
 
     def _join_summary_return_field_writes(
         self: _SummarySolverHost,
