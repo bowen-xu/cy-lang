@@ -1905,6 +1905,10 @@ effect application 从总表达式分派中分离；保留 kwargs、readonly、i
 ref-like read、operator dispatch 与 call-site metadata 边界。目标 compileall/Ruff/BasedPyright 通过，精准回归 `43 passed / 3 subtests`，
 TypeFlow 全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow static-list extend closure：`list.extend` 的静态 iterable/sized iterable/prefix iterable 与未知尾部路径已与
+builtin-facts 总控解耦，保留 storage coercion、tail ownership metadata、extra value 和 fail-closed 边界。目标 compileall/Ruff/BasedPyright
+通过，list-extend/prefix 精准回归 `48 passed`，TypeFlow 全集 `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

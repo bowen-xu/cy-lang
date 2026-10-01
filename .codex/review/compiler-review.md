@@ -1734,3 +1734,7 @@ entry merge 已迁入独立方法；remove/pop/popitem/setdefault 与 fail-close
 2026-10-01 PRE-010 TypeFlow sequence-search collection closure：tuple/array/list/ilist 的 index/count 成员分析已从 search helper 中
 继续抽为 collection analyzer，保留 bounds、overlap、static missing 和 unknown-const 边界。目标 compileall/Ruff/BasedPyright 通过，
 精准回归 `246 passed / 5 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow static-list extend closure：`list.extend` 的静态 iterable、sized iterable、prefix iterable 与未知尾部
+fallback 已迁入独立协作者；元素 storage coercion、prefix tail ownership metadata、extra value 写入和 fail-closed 语义保持不变。目标
+compileall/Ruff/BasedPyright 通过，list-extend/prefix 精准回归 `48 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。

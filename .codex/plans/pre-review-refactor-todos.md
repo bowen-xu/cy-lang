@@ -3336,3 +3336,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   方法；dict facts 总控继续保留 remove/pop/popitem/setdefault 编排和 fail-closed 边界。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，dict update 精准回归 `52 passed / 20 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow static-list extend closure
+
+- 将 builtin-facts 中 `list.extend` 的静态 iterable、sized iterable、prefix iterable 与未知尾部 fallback 抽为独立协作者；保留元素
+  storage coercion、prefix tail ownership metadata、extra value 写入与 fail-closed 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list-extend/prefix 精准回归 `48 passed`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

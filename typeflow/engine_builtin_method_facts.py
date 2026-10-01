@@ -34,6 +34,16 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_list_entries_extend(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_entries: tuple[AbstractValue, ...],
+        list_element_type: str | None,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_list_prefix_fact(
         self,
         expr: MethodCall,
@@ -319,80 +329,13 @@ class BuiltinMethodFacts:
                     expr.receiver, receiver, (*list_entries, item), env
                 )
             if expr.method_name == "extend" and len(args) == 1:
-                extension = self._static_iterable_entries(args[0])
-                if extension is not None:
-                    if list_element_type is not None:
-                        extension = tuple(
-                            self._coerce_value_for_static_container_storage(
-                                item, list_element_type
-                            )
-                            for item in extension
-                        )
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, (*list_entries, *extension), env
-                    )
-                dynamic_extension = self._dynamic_entries_from_sized_iterable(
-                    args[0], "list.extend"
-                )
-                if dynamic_extension is not None:
-                    if list_element_type is not None:
-                        dynamic_extension = tuple(
-                            self._coerce_value_for_static_container_storage(
-                                item, list_element_type
-                            )
-                            for item in dynamic_extension
-                        )
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        (*list_entries, *dynamic_extension),
-                        env,
-                    )
-                prefix_extension = self._static_iterable_prefix_entries(args[0])
-                if prefix_extension is not None:
-                    if list_element_type is not None:
-                        prefix_extension = tuple(
-                            self._coerce_value_for_static_container_storage(
-                                item, list_element_type
-                            )
-                            for item in prefix_extension
-                        )
-                    tail_facts = self._static_iterable_prefix_tail_child_facts(args[0])
-                    tail_local_ref_targets, tail_contained_object_ids = (
-                        tail_facts
-                        if tail_facts is not None
-                        else (
-                            self._iter_element_local_ref_targets(args[0]),
-                            self._iter_element_contained_object_ids(args[0]),
-                        )
-                    )
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const(
-                            (*list_entries, *prefix_extension),
-                            tail_local_ref_targets=tail_local_ref_targets,
-                            tail_contained_object_ids=tail_contained_object_ids,
-                            tail_child_facts_known=True,
-                        ),
-                        env,
-                        extra_values=(args[0],),
-                    )
-                tail_local_ref_targets = self._values_local_ref_targets((args[0],), env)
-                tail_contained_object_ids = self._values_contained_object_ids(
-                    (args[0],), env
-                )
-                return self._replace_static_container_facts(
-                    expr.receiver,
+                return self._update_static_list_entries_extend(
+                    expr,
                     receiver,
-                    self._list_prefix_const(
-                        list_entries,
-                        tail_local_ref_targets=tail_local_ref_targets,
-                        tail_contained_object_ids=tail_contained_object_ids,
-                        tail_child_facts_known=True,
-                    ),
+                    list_entries,
+                    list_element_type,
+                    args,
                     env,
-                    extra_values=(args[0],),
                 )
             if expr.method_name == "insert" and len(args) == 2:
                 item = self._coerce_value_for_static_container_storage(
@@ -496,6 +439,82 @@ class BuiltinMethodFacts:
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, (), env
                 )
+
+    def _update_static_list_entries_extend(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_entries: tuple[AbstractValue, ...],
+        list_element_type: str | None,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理 list.extend 的静态 entries 与尾部事实。"""
+        source = args[0]
+        extension = self._static_iterable_entries(source)
+        if extension is not None:
+            extension = tuple(
+                self._coerce_value_for_static_container_storage(item, list_element_type)
+                for item in extension
+            )
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, (*list_entries, *extension), env
+            )
+
+        dynamic_extension = self._dynamic_entries_from_sized_iterable(
+            source, "list.extend"
+        )
+        if dynamic_extension is not None:
+            dynamic_extension = tuple(
+                self._coerce_value_for_static_container_storage(item, list_element_type)
+                for item in dynamic_extension
+            )
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, (*list_entries, *dynamic_extension), env
+            )
+
+        prefix_extension = self._static_iterable_prefix_entries(source)
+        if prefix_extension is not None:
+            prefix_extension = tuple(
+                self._coerce_value_for_static_container_storage(item, list_element_type)
+                for item in prefix_extension
+            )
+            tail_facts = self._static_iterable_prefix_tail_child_facts(source)
+            tail_local_ref_targets, tail_contained_object_ids = (
+                tail_facts
+                if tail_facts is not None
+                else (
+                    self._iter_element_local_ref_targets(source),
+                    self._iter_element_contained_object_ids(source),
+                )
+            )
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const(
+                    (*list_entries, *prefix_extension),
+                    tail_local_ref_targets=tail_local_ref_targets,
+                    tail_contained_object_ids=tail_contained_object_ids,
+                    tail_child_facts_known=True,
+                ),
+                env,
+                extra_values=(source,),
+            )
+
+        return self._replace_static_container_facts(
+            expr.receiver,
+            receiver,
+            self._list_prefix_const(
+                list_entries,
+                tail_local_ref_targets=self._values_local_ref_targets((source,), env),
+                tail_contained_object_ids=self._values_contained_object_ids(
+                    (source,), env
+                ),
+                tail_child_facts_known=True,
+            ),
+            env,
+            extra_values=(source,),
+        )
 
     def _update_static_list_prefix_fact(
         self: _BuiltinMethodFactsHost,
