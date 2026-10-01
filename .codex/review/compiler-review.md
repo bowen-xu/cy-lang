@@ -1774,3 +1774,7 @@ threading 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，Type
 2026-10-01 PRE-010 TypeFlow builtin-call iterable effects closure：`sorted`、`min/max` 与声明式 consumed-iterable effects 已迁入独立
 协作者；reverse bool-like、iterable stop-prefix、key callback、ref-like read 和 ordered environment threading 语义保持不变。目标
 compileall/Ruff/BasedPyright 通过，模块无 100 行以上函数，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow summary direct-binding closure：summary global、maybe-global 与 captured binding materialization 已迁入
+独立协作者；scope shadowing、storage type、variant join、initialization/version 和 materialization-site 语义保持不变。目标
+compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

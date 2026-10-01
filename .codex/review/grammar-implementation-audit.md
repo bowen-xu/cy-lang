@@ -1945,6 +1945,10 @@ TypeFlow 全集 `2129 passed / 383 subtests`。
 入口解耦，保留 reverse/stop-prefix/key callback/ref-like read 与 environment threading 边界。目标 compileall/Ruff/BasedPyright 通过，
 模块无 100 行以上函数，TypeFlow 全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow summary direct-binding closure：summary global/maybe-global/captured materialization 已与 delete/container
+effects 解耦，保留 scope/storage/join/version 和 materialization-site 边界。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 全集
+`2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

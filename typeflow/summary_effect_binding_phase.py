@@ -41,6 +41,7 @@ class _SummaryEffectBindingHost(Protocol):
     _indexed_receiver_value_after_assignment: Callable[..., AbstractValue]
     _mark_possible_index_field_values_maybe_deleted: Callable[..., TypeEnv]
     _apply_summary_binding_effects: Callable[..., TypeEnv]
+    _apply_summary_direct_binding_writes: Callable[..., TypeEnv]
 
 
 class SummaryEffectBindingPhase:
@@ -57,64 +58,12 @@ class SummaryEffectBindingPhase:
     ) -> TypeEnv:
         delete_lookup_env = env
         current = self._apply_effect_set(summary.effects, arg_exprs, args, env)
-
-        for name, binding in summary.global_writes.items():
-            existing = current.lookup(name)
-            if existing is not None and existing.scope != "global":
-                continue
-            current = current.with_binding(
-                self._materialize_summary_binding(
-                    binding,
-                    summary.key,
-                    args,
-                    env=current,
-                    materialization_site=materialization_site,
-                )
-            )
-
-        for name, binding in summary.maybe_global_writes.items():
-            existing = current.lookup(name)
-            if existing is not None and existing.scope != "global":
-                continue
-            materialized = self._materialize_summary_binding(
-                binding,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            if existing is None:
-                current = current.with_binding(materialized)
-                continue
-            joined_value = existing.value.join(
-                materialized.value, max_members=self.max_variant_members
-            )
-            if (
-                existing.storage_type is not None
-                and joined_value.storage_type != existing.storage_type
-            ):
-                joined_value = replace(joined_value, storage_type=existing.storage_type)
-            current = current.with_binding(
-                replace(
-                    existing,
-                    value=joined_value,
-                    initialized=existing.initialized or materialized.initialized,
-                    version=max(existing.version, materialized.version),
-                )
-            )
-
-        for name, binding in summary.captured_writes.items():
-            existing = current.lookup(name)
-            if existing is None:
-                continue
-            materialized = self._materialize_summary_binding(
-                binding,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_binding(replace(materialized, scope=existing.scope))
+        current = self._apply_summary_direct_binding_writes(
+            summary,
+            args,
+            current,
+            materialization_site=materialization_site,
+        )
 
         for index, field_path in sorted(summary.param_field_deletes):
             if index >= len(args):
@@ -330,4 +279,75 @@ class SummaryEffectBindingPhase:
             deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
+        return current
+
+    def _apply_summary_direct_binding_writes(
+        self: _SummaryEffectBindingHost,
+        summary: FunctionSummary,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        materialization_site: str | None,
+    ) -> TypeEnv:
+        """物化 summary 的 global、maybe-global 与 captured 直接写入。"""
+        current = env
+        for name, binding in summary.global_writes.items():
+            existing = current.lookup(name)
+            if existing is not None and existing.scope != "global":
+                continue
+            current = current.with_binding(
+                self._materialize_summary_binding(
+                    binding,
+                    summary.key,
+                    args,
+                    env=current,
+                    materialization_site=materialization_site,
+                )
+            )
+
+        for name, binding in summary.maybe_global_writes.items():
+            existing = current.lookup(name)
+            if existing is not None and existing.scope != "global":
+                continue
+            materialized = self._materialize_summary_binding(
+                binding,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            if existing is None:
+                current = current.with_binding(materialized)
+                continue
+            joined_value = existing.value.join(
+                materialized.value, max_members=self.max_variant_members
+            )
+            if (
+                existing.storage_type is not None
+                and joined_value.storage_type != existing.storage_type
+            ):
+                joined_value = replace(joined_value, storage_type=existing.storage_type)
+            current = current.with_binding(
+                replace(
+                    existing,
+                    value=joined_value,
+                    initialized=existing.initialized or materialized.initialized,
+                    version=max(existing.version, materialized.version),
+                )
+            )
+
+        for name, binding in summary.captured_writes.items():
+            existing = current.lookup(name)
+            if existing is None:
+                continue
+            materialized = self._materialize_summary_binding(
+                binding,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            current = current.with_binding(
+                replace(materialized, scope=existing.scope)
+            )
         return current
