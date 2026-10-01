@@ -222,7 +222,9 @@ class DictIndexValues:
         )
         if precise is not None:
             return precise.with_type_set(precise.type_set, origin="index")
-        element_type = self._single_container_element_storage(receiver, typ.kind) or str(typ.args[0])
+        element_type = self._single_container_element_storage(
+            receiver, typ.kind
+        ) or str(typ.args[0])
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_type)),
             object_ids=receiver.contained_object_ids,
@@ -251,7 +253,9 @@ class DictIndexValues:
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(typ.args[position])),
                 object_ids=self._tuple_index_contained_object_ids(receiver, (typ.args[position],)),
-                local_ref_targets=self._tuple_index_local_ref_targets(receiver, (typ.args[position],)),
+                local_ref_targets=self._tuple_index_local_ref_targets(
+                    receiver, (typ.args[position],)
+                ),
                 origin="index",
             )
         return AbstractValue.from_type_set(

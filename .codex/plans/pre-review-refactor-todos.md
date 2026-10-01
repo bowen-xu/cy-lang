@@ -3622,3 +3622,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `audit_python_coding_standard.py` 的 compiler scope 结果为准。
 - PRE-004 的三个 composition root 完整 session/collaborator 迁移、PRE-009/010 剩余超长工具函数、PRE-011 动态/宽异常边界和
   PRE-013 全量 ABI/LLJIT/native 长测仍保持未完成登记，不在本快照误报为完成。
+
+### 2026-10-01 PRE-003 全仓规范收口
+
+- 修复 `typeflow.engine_dict_index_values` 与 `typeflow.engine_summary_materialization` 的 4 条超长行，未改变类型推导或 summary
+  materialization 行为。
+- 全仓手写 Python 严格规范审计现为 `925 modules / 0 findings`；目标文件 compileall、Ruff 通过。生成 ANTLR/registry 仍不纳入手写规范债务。

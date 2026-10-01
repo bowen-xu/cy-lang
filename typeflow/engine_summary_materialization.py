@@ -284,7 +284,12 @@ class SummaryMaterialization:
                     if field_value is not None:
                         return field_value
         if summary.return_param_field_index_param_field is not None:
-            index, container_path, index_param, field_path = summary.return_param_field_index_param_field
+            (
+                index,
+                container_path,
+                index_param,
+                field_path,
+            ) = summary.return_param_field_index_param_field
             if index < len(args) and index_param < len(args):
                 container_value = self._lookup_value_field_path(args[index], container_path, env)
                 if container_value is not None:
@@ -370,7 +375,9 @@ class SummaryMaterialization:
                 storage_type = self._contained_field_storage_type(
                     args[index], field_name, fallback_storage=summary.return_value.storage_type
                 )
-                field_value = self._lookup_contained_value_field(args[index], field_name, env, storage_type)
+                field_value = self._lookup_contained_value_field(
+                    args[index], field_name, env, storage_type
+                )
                 if field_value is not None:
                     return field_value
         if summary.return_param_contained is not None:

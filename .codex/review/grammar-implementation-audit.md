@@ -2073,3 +2073,5 @@ BasedPyright `0 errors`。
 2026-10-01 收口门禁复核：syntax-unit feature ownership、feature dependency 与 compiler dependency 均无违规；compileall 和 diff check 通过。
 生成的 ANTLR/registry 文件仍按项目规则排除手写规范门禁，未将其 Ruff 诊断计入重构债务。composition-root session、剩余 tools 长函数及
 最终 ABI/LLJIT/native 验证仍明确列为未完成。
+2026-10-01 PRE-003 全仓规范收口：TypeFlow 两个模块的 4 条超长行已拆分；全仓手写 Python 严格审计达到 `925 modules / 0 findings`，未涉及
+生成语法文件或 registry 产物。

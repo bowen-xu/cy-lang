@@ -1892,3 +1892,5 @@ definite/maybe write 聚合已由 `_SummaryWriteState` 持有，return-field 计
 2026-10-01 收口门禁快照：全量 compileall、git diff --check、compiler coding-standard `561 modules / 0 findings`、compiler dependency
 `561 modules / 2,121 edges / 0 SCC`、feature dependency 与 feature-ownership policy 通过；feature-ownership 单测 `2 passed`。仓库级
 Ruff 的剩余诊断仅来自 ANTLR/registry 等生成文件，未修改生成物；composition-root 完整迁移及最终 ABI/LLJIT/native gate 继续保留为未完成项。
+2026-10-01 PRE-003 全仓规范收口：修复 TypeFlow 两个模块的 4 条超长行；全仓手写 Python 严格审计 `925 modules / 0 findings`，目标
+compileall/Ruff 通过，未改变 TypeFlow 推导或 summary materialization 语义。
