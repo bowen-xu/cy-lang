@@ -1964,3 +1964,6 @@ narrowing 已收口；目标 BasedPyright/Ruff/compileall 通过，const-eval/LL
 CLI、常量求值或 zero-cost ABI 行为。
 2026-10-01 PRE-002 LLJIT status payload typing closure：`main_status` 的 status/completion/gates/blockers/capabilities payload 已完成显式类型
 收窄，保持 `--enforce-complete` 退出码和 linker/producer 展示顺序。目标 BasedPyright/Ruff 通过，`test_main_lljit_status.py` `9 passed`。
+2026-10-01 PRE-002 MIR exception host residual contract closure：unwind/finally/catch statement 的 context、exception-name、return/loop 与 payload
+fast-path collaborator 已补齐静态 host contract，运行时 MRO 不变。目标 BasedPyright/Ruff/compileall 通过，MIR EH + exception dependency `176
+passed / 61 subtests`，zero-cost/payload/cleanup 顺序保持。

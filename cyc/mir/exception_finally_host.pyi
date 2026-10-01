@@ -35,6 +35,22 @@ class ExceptionFinallyHost(
     _class_fields: dict[str, dict[str, int]]
     _current_func: MirFunction
     _current_hir_func: HirFunction | None
+
+    def _try_finally_return_nested_branches(
+        self, *args: object, **kwargs: object
+    ) -> tuple[bool, bool]: ...
+    def _try_finally_return_loop_supports_zero_cost(
+        self, *args: object, **kwargs: object
+    ) -> tuple[bool, bool]: ...
+    def _catch_stmt_payload_is_safe(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+    def _zero_cost_catch_return_supports_fast_path(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+    def _zero_cost_catch_generic_stmt_supports_fast_path(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
     @staticmethod
     def _new_catch_callable_context(
         *,

@@ -44,6 +44,19 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
     _class_fields: dict[str, dict[str, int]]
     _current_hir_func: HirFunction | None
 
+    def _update_clean_callable_context_from_for_stmt(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
+    def _update_body_unwind_context_from_stmt(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
+    def _raise_stmt_unwind_exception_names(
+        self, *args: object, **kwargs: object
+    ) -> set[str] | None: ...
+    def _nested_stmt_unwind_exception_names(
+        self, *args: object, **kwargs: object
+    ) -> set[str] | None: ...
+
     def _assignment_targets_with_resolved_setitem(
         self,
         target: HirExpression | None,

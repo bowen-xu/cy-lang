@@ -3808,3 +3808,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `cyc.main_status` 的 LLJIT status、completion、gates、blockers、capabilities 与 linker details 已从裸 `dict`/`object` 收窄为显式 cast 边界，
   保持状态展示字段、`--enforce-complete` 退出码和 producer/linker details 输出顺序。
 - BasedPyright、Ruff 及 `test_main_lljit_status.py` `9 passed` 通过；未改变 LLJIT 探测或迁移判断逻辑。
+
+### 2026-10-01 PRE-002 MIR exception host residual contract closure
+
+- exception unwind/finally/catch statement fragments 的跨协作者方法已登记到 `ExceptionUnwindHost`/`ExceptionFinallyHost` 静态 contract，覆盖 body
+  context update、raise/nested exception names、finally return branch/loop 与 catch payload fast-path；未引入运行时 host 继承。
+- 目标 BasedPyright、Ruff、compileall 通过；MIR EH + exception analysis/unwind/finally dependencies `176 passed / 61 subtests`，保持 zero-cost
+  eligibility、payload borrow 和 cleanup 分析顺序。
