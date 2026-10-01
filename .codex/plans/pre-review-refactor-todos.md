@@ -3569,3 +3569,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 主入口由 128 行降至 78 行，条件协作者 89 行、循环体协作者 84 行；compileall、Ruff、compiler coding-standard strict `561 modules / 0 findings`
   通过，MIR function/EH 回归 `150 passed / 73 subtests`。
 - 直接扫描 mixin 的 composition-host unknown-member 诊断仍是既有静态边界债务，未用 suppression 覆盖。
+
+### 2026-10-01 PRE-010 MIR hash-backed loop closure
+
+- 将 `cyc/mir/hash_loops.py::_lower_hash_index_loop` 拆为目标绑定、CFG/条件构建、循环体 lowering 与索引推进协作者；保留 dict/set
+  occupied-slot 遍历、clean callable storage metadata、index/value target、scope cleanup 与 step/merge 控制流。
+- 主入口由 221 行降至 94 行；compileall、Ruff、MIR function/EH 回归 `150 passed / 73 subtests` 通过；新增 helper 静态契约同步到
+  `FunctionLoweringHost`。
+- 直接扫描 mixin 的既有 composition-host unknown-member 诊断未扩大，未添加 suppression。

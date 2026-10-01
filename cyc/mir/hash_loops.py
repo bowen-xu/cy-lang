@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.nodes import (
     HirDictType,
     HirFor,
@@ -11,7 +13,9 @@ from cyc.hir.nodes import (
     HirType,
     PrimitiveKind,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["HashLoopLoweringMixin"]
 
@@ -111,9 +115,12 @@ class HashLoopLoweringMixin:
             if addr_opcode == Opcode.SET_ELEM_ADDR
             else None
         )
-        elem_metadata = (
-            self._project_set_element_callable_metadata(
-                collection_var, collection_callable_storage_abi
+        elem_metadata: CallableStorageMetadata = (
+            cast(
+                CallableStorageMetadata,
+                self._project_set_element_callable_metadata(
+                    collection_var, collection_callable_storage_abi
+                ),
             )
             if addr_opcode == Opcode.SET_ELEM_ADDR
             else {}
@@ -123,28 +130,84 @@ class HashLoopLoweringMixin:
             collection_var, collection_callable_storage_abi
         )
 
-        old_bindings: list[tuple[str, MirVar | None]] = []
-        target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, source in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            if source == "value" and (
-                (
-                    value_callable_abi == "clean"
-                    and isinstance(self._canonical_type(target_type), HirFuncType)
-                )
-                or value_callable_storage_abi is not None
-            ):
-                if value_callable_abi == "clean" and isinstance(
-                    self._canonical_type(target_type), HirFuncType
-                ):
-                    alloc.callable_abi = "clean"
-                alloc.callable_storage_abi = value_callable_storage_abi
-                self._apply_list_element_callable_metadata(
-                    alloc, target_type, **elem_metadata
-                )
-            old_bindings.append((target_name, old_binding))
-            target_allocs[target_name] = alloc
+        old_bindings, target_allocs = self._prepare_hash_index_targets(
+            target_specs=target_specs,
+            value_callable_abi=value_callable_abi,
+            value_callable_storage_abi=value_callable_storage_abi,
+            elem_metadata=elem_metadata,
+        )
 
+        (
+            idx_alloc,
+            idx_val,
+            cond_block,
+            body_block,
+            step_block,
+            merge_block,
+        ) = self._build_hash_index_cfg(
+            mf=mf,
+            collection_var=collection_var,
+            len_opcode=len_opcode,
+            value_prefix=value_prefix,
+            int64_type=int64_type,
+        )
+
+        self._current_block = body_block
+        self._lower_hash_index_body(
+            stmt=stmt,
+            mf=mf,
+            value_prefix=value_prefix,
+            value_type=value_type,
+            value_callable_abi=value_callable_abi,
+            value_callable_storage_abi=value_callable_storage_abi,
+            addr_opcode=addr_opcode,
+            addr_meta_key=addr_meta_key,
+            collection_var=collection_var,
+            collection_callable_storage_abi=collection_callable_storage_abi,
+            elem_metadata=elem_metadata,
+            idx_val=idx_val,
+            target_specs=target_specs,
+            target_allocs=target_allocs,
+        )
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=step_block.label),
+            )
+
+        self._current_block = step_block
+        self._advance_hash_index(
+            mf=mf,
+            value_prefix=value_prefix,
+            int64_type=int64_type,
+            idx_alloc=idx_alloc,
+        )
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _build_hash_index_cfg(
+        self,
+        *,
+        mf: MirFunction,
+        collection_var: MirVar,
+        len_opcode: Opcode,
+        value_prefix: str,
+        int64_type: HirType,
+    ) -> tuple[
+        MirVar,
+        MirVar,
+        MirBasicBlock,
+        MirBasicBlock,
+        MirBasicBlock,
+        MirBasicBlock,
+    ]:
         len_var = mf.new_var(f"{value_prefix}_len")
         len_var.type = int64_type
         self._current_block.instructions.append(
@@ -154,7 +217,6 @@ class HashLoopLoweringMixin:
                 lhs=MirOperand(kind="var", value=collection_var),
             )
         )
-
         idx_alloc = mf.new_var(f"{value_prefix}_idx_addr")
         idx_alloc.type = int64_type
         self._current_block.instructions.append(
@@ -168,18 +230,15 @@ class HashLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
-
         cond_block = mf.new_block(f"for_{value_prefix}_cond")
         body_block = mf.new_block(f"for_{value_prefix}_body")
         step_block = mf.new_block(f"for_{value_prefix}_step")
         merge_block = mf.new_block(f"for_{value_prefix}_merge")
         self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
-
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
-
         self._current_block = cond_block
         idx_val = mf.new_var(f"{value_prefix}_idx")
         idx_val.type = int64_type
@@ -205,8 +264,57 @@ class HashLoopLoweringMixin:
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
+        return idx_alloc, idx_val, cond_block, body_block, step_block, merge_block
 
-        self._current_block = body_block
+    def _prepare_hash_index_targets(
+        self,
+        *,
+        target_specs: list[tuple[str, HirType, str]],
+        value_callable_abi: str | None,
+        value_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, source in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            if source == "value" and (
+                (
+                    value_callable_abi == "clean"
+                    and isinstance(self._canonical_type(target_type), HirFuncType)
+                )
+                or value_callable_storage_abi is not None
+            ):
+                if value_callable_abi == "clean" and isinstance(
+                    self._canonical_type(target_type), HirFuncType
+                ):
+                    alloc.callable_abi = "clean"
+                alloc.callable_storage_abi = value_callable_storage_abi
+                self._apply_list_element_callable_metadata(
+                    alloc, target_type, **elem_metadata
+                )
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+        return old_bindings, target_allocs
+
+    def _lower_hash_index_body(
+        self,
+        *,
+        stmt: HirFor,
+        mf: MirFunction,
+        value_prefix: str,
+        value_type: HirType,
+        value_callable_abi: str | None,
+        value_callable_storage_abi: CallableStorageAbi | None,
+        addr_opcode: Opcode,
+        addr_meta_key: str,
+        collection_var: MirVar,
+        collection_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+        idx_val: MirVar,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+    ) -> None:
         for target_name, _, source in target_specs:
             if source == "index":
                 self._current_block.instructions.append(
@@ -224,7 +332,7 @@ class HashLoopLoweringMixin:
             self._apply_list_element_callable_metadata(
                 value_addr, value_type, **elem_metadata
             )
-        addr_meta = {
+        addr_meta: dict[str, object] = {
             addr_meta_key: value_type,
             "index": idx_val,
         }
@@ -259,16 +367,18 @@ class HashLoopLoweringMixin:
         )
 
         self._enter_scope()
-        for s in stmt.body:
-            self._lower_stmt(s)
+        for body_stmt in stmt.body:
+            self._lower_stmt(body_stmt)
         self._leave_scope()
-        if self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(
-                opcode=Opcode.BR,
-                lhs=MirOperand(kind="const", value=step_block.label),
-            )
 
-        self._current_block = step_block
+    def _advance_hash_index(
+        self,
+        *,
+        mf: MirFunction,
+        value_prefix: str,
+        int64_type: HirType,
+        idx_alloc: MirVar,
+    ) -> None:
         step_idx = mf.new_var(f"{value_prefix}_idx")
         step_idx.type = int64_type
         self._current_block.instructions.append(
@@ -305,12 +415,3 @@ class HashLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=cond_block.label),
-        )
-
-        self._current_block = merge_block
-        self._loop_stack.pop()
-        for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)

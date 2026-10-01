@@ -1868,3 +1868,6 @@ mixin 文件的 composition-host unknown-member 诊断属于既有静态边界�
 保留 dict/set collection/index slot、callable-storage metadata、target binding、scope cleanup 与 step/merge 顺序。主入口 128→78 行，
 MIR function/EH `150 passed / 73 subtests`，compileall/Ruff/compiler coding-standard strict `561 modules / 0 findings` 通过；composition-host
 unknown-member 仍作为既有静态边界债务记录。
+2026-10-01 PRE-010 MIR hash-backed loop closure：dict/set occupied-slot loop 总控已拆为 target preparation、CFG/condition、body lowering
+与 index advance；保留 callable-storage metadata、index/value target、scope cleanup 和 step/merge 控制流。主入口 221→94 行，MIR
+function/EH `150 passed / 73 subtests`，compileall/Ruff 通过；新增 helper contract 已登记。

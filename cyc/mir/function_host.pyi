@@ -1327,6 +1327,56 @@ class FunctionLoweringHost(Protocol):
         obj_var: MirVar,
         owns_source: bool = False,
     ) -> tuple[MirVar, HirType | None]: ...
+    def _prepare_hash_index_targets(
+        self,
+        *,
+        target_specs: list[tuple[str, HirType, str]],
+        value_callable_abi: str | None,
+        value_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
+    def _build_hash_index_cfg(
+        self,
+        *,
+        mf: MirFunction,
+        collection_var: MirVar,
+        len_opcode: Opcode,
+        value_prefix: str,
+        int64_type: HirType,
+    ) -> tuple[
+        MirVar,
+        MirVar,
+        MirBasicBlock,
+        MirBasicBlock,
+        MirBasicBlock,
+        MirBasicBlock,
+    ]: ...
+    def _lower_hash_index_body(
+        self,
+        *,
+        stmt: HirFor,
+        mf: MirFunction,
+        value_prefix: str,
+        value_type: HirType,
+        value_callable_abi: str | None,
+        value_callable_storage_abi: CallableStorageAbi | None,
+        addr_opcode: Opcode,
+        addr_meta_key: str,
+        collection_var: MirVar,
+        collection_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+        idx_val: MirVar,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+    ) -> None: ...
+    def _advance_hash_index(
+        self,
+        *,
+        mf: MirFunction,
+        value_prefix: str,
+        int64_type: HirType,
+        idx_alloc: MirVar,
+    ) -> None: ...
     def _is_duck_param_template(self, func: HirFunction) -> bool: ...
     def _is_exception_record_type(self, typ: HirType | None) -> bool: ...
     def _is_generic_class_template(self, cls: HirClass) -> bool: ...
