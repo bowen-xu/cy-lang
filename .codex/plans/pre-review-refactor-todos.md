@@ -3452,3 +3452,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   protocol method 共用入口、method self 注解、generic metadata、`external` 判定以及全部 declared effect 字段。
 - adapter 专项 `168 passed`，目标模块 compileall/Ruff/BasedPyright（0 errors）、全仓 Python 规范 `925 modules / 0 findings`、
   TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow summary convergence state closure
+
+- 移除 summary convergence 中重复的 `previous_*` 镜像快照，统一以当前 `FunctionSummary` 作为下一轮 join 输入；保留每轮
+  `replace`、收敛比较、effect-state 复制和 failed/solved 状态迁移顺序，避免改变 payload/ownership facts。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）、全仓 Python 规范 `925 modules / 0 findings`、TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

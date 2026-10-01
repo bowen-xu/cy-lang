@@ -1809,3 +1809,7 @@ compileall/Ruff/BasedPyright 通过，`adapt_protocol` 低于 40 行。
 删除/全局副作用拆为有序阶段；普通函数与 protocol method 共用入口、method self 注解、generic metadata、`external` 判定和全部
 declared effect 字段保持不变。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright 通过，
 全仓 Python 规范为 `925 modules / 0 findings`。
+
+2026-10-01 PRE-010 TypeFlow summary convergence state closure：summary solver 删除重复的 `previous_*` effect-state 镜像，下一轮
+join 直接消费当前 `FunctionSummary`，同时保留 `replace`、收敛比较与 copy 状态迁移顺序；payload/ownership facts 不变。目标模块
+compileall/Ruff/BasedPyright 通过，全仓 Python 规范 `925 modules / 0 findings`，TypeFlow `2129 passed / 383 subtests`。
