@@ -2,19 +2,71 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, PrimitiveKind
+from typing import TYPE_CHECKING, Protocol, cast
+
+from cyc.hir.nodes import (
+    HirCall,
+    HirExpression,
+    HirFor,
+    HirPrimitiveType,
+    HirType,
+    PrimitiveKind,
+)
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.control_flow_static_conditions import is_zero_constant
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
 
 __all__: list[str] = ["RangeLoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _RangeLoopHost(LoweringHost, Protocol):
+        """声明 range loop fragment 消费的宿主能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _make_const_0(self, function: MirFunction) -> MirVar: ...
+        def _make_const_1(self, function: MirFunction) -> MirVar: ...
+        def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _emit_range_condition(
+            self,
+            current: MirVar,
+            end: MirVar,
+            step: MirVar,
+            step_expr: HirExpression | None,
+        ) -> MirVar: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _enter_scope(self) -> None: ...
+        def _leave_scope(self) -> None: ...
+        def _lower_stmt(self, statement: object) -> None: ...
+
+else:
+
+    class _RangeLoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class RangeLoopLoweringMixin:
     """Lower `for x in range(...)` loops."""
 
-    def _lower_for_range(self, stmt: HirFor) -> None:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_range(self: _RangeLoopHost, stmt: HirFor) -> None:
         """Optimized range-based for loop."""
         mf = self._current_func
+        if not isinstance(stmt.iterable, HirCall):
+            raise TypeError("range loop requires a call source")
         args = stmt.iterable.args
         # range(stop) or range(start, stop) or range(start, stop, step)
         if len(args) == 1:
