@@ -4021,6 +4021,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   package `0 errors`、Ruff/compileall/coding-standard strict/feature ownership 通过，loop/scope 回归 `245 passed`。HIR semantic package 错误由
   70 降至 0，最终 composition-root/ABI/LLJIT/native 验证仍待处理。
 
+### 2026-10-01 PRE-002 HIR host contract signature harmonization
+
+- 统一 variant/call/loop/protocol 共享的 `HirClass` method-lookup、constructor union 与 overload-view 类型签名，消除 composition root 多重继承下
+  的静态 override 冲突；仅调整 `.pyi` contract，不改变运行时 MRO 或行为。
+- semantic package BasedPyright `0 errors`，Ruff/compileall/feature ownership 维持通过。
+
 ### 2026-10-01 PRE-002 HIR type-alias scope-view closure
 
 - 对 type-alias fallback 生成的 name-ref、subscript 与 var-decl 统一使用显式 `SemanticScopeView` 边界；type-argument scope 回读通过受控

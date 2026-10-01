@@ -2,6 +2,7 @@
 
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
     HirCrefType,
     HirExpression,
     HirFunction,
@@ -36,5 +37,5 @@ class VariantTypeSupportHost(TypeCheckMixinBase):
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression: ...
     def _resolve_method_by_call(
-        self, cls: object, method_name: str, call: HirCall
+        self, cls: HirClass, method_name: str, call: HirCall
     ) -> HirFunction | None: ...

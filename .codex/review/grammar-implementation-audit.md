@@ -2205,6 +2205,8 @@ loops 及最终 composition-root/ABI/LLJIT/native 验证仍未完成。
 assignment、statement inference 与 cref coercion；保持 iterable family 分派、target arity 与 loop dispatch metadata。目标 BasedPyright semantic
 package `0 errors`、Ruff/compileall/coding-standard strict/feature ownership 通过，loop/scope `245 passed`；HIR semantic package 错误由 70 降至 0，
 最终 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR host contract signature harmonization：variant/call/loop/protocol 的共享 method lookup、constructor union 与 overload-view
+contract 对齐，保持运行时 MRO/行为不变；仅改静态 `.pyi`，semantic package BasedPyright `0 errors` 保持。
 2026-10-01 PRE-002 HIR operator overload host closure：operator 语法职责通过静态 `OperatorInferenceHost` 解耦 receiver lookup、callable
 parameter、class-constraint specialization、argument coercion 与 expression resolution；运行时不注入 host MRO，保持 candidate/metadata 顺序。
 目标 BasedPyright/Ruff/compileall/feature ownership 通过，operator integration 与 call/generic structure `25 passed / 79 subtests`；HIR semantic
