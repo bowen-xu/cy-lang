@@ -347,6 +347,29 @@ class FunctionLoweringHost(Protocol):
     def _call_site_uses_clean_value_param_abi(
         self, func: HirFunction | None
     ) -> bool: ...
+    def _complete_call_args(
+        self,
+        function: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+    ) -> list[HirExpression]: ...
+    def _constructor_call_needs_owned_arg_cleanup(self) -> bool: ...
+    def _current_function_uses_zero_cost_call_cleanup(self) -> bool: ...
+    def _materialize_owned_call_args(
+        self,
+        lowered_args: list[MirVar],
+        arg_exprs: Sequence[HirExpression | MirVar],
+        params: list[HirParam],
+        *,
+        param_offset: int = 0,
+        clean_callable_params: bool = True,
+        clean_callable_param_indices: set[int] | None = None,
+    ) -> list[MirVar]: ...
+    def _call_may_unwind_for_function_cleanup(
+        self, function: HirFunction | None
+    ) -> bool: ...
     def _call_target_functions(self, expr: HirCall) -> list[HirFunction]: ...
     def _call_target_uses_unbridgeable_explicit_exception_abi(
         self, call: HirCall, resolved: HirFunction | None

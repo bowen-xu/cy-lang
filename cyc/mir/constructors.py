@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirOperand, MirVar
 
 __all__: list[str] = ["ConstructorCallLoweringMixin"]
@@ -21,7 +22,9 @@ __all__: list[str] = ["ConstructorCallLoweringMixin"]
 class ConstructorCallLoweringMixin:
     """Resolve and emit ``__init__`` calls from value and heap construction."""
 
-    def _direct_constructor_call(self, expr: HirExpression | None) -> HirCall | None:
+    def _direct_constructor_call(
+        self: FunctionLoweringHost, expr: HirExpression | None
+    ) -> HirCall | None:
         """返回可直接在目标 storage 上执行的构造调用。"""
 
         if isinstance(expr, HirCall):
@@ -33,7 +36,9 @@ class ConstructorCallLoweringMixin:
         call = expr.call_metadata.fallback or expr.resolved_call
         return call if isinstance(call, HirCall) else None
 
-    def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:
+    def _resolved_constructor_for_call(
+        self: FunctionLoweringHost, call: HirCall
+    ) -> HirFunction | None:
         ctor = call.resolved_ctor
         if isinstance(ctor, HirFunction):
             return ctor
@@ -49,7 +54,9 @@ class ConstructorCallLoweringMixin:
             return None
         return target.method_definitions.get("__init__")
 
-    def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
+    def _constructor_class_for_call(
+        self: FunctionLoweringHost, call: HirCall
+    ) -> HirClass | None:
         if (
             call.runtime_dispatch.interface_type_object_constructor_cases
             or call.runtime_dispatch.variant_type_object_constructor_cases
@@ -77,7 +84,9 @@ class ConstructorCallLoweringMixin:
                     return self._classes.get(inner.name)
         return target if isinstance(target, HirClass) else None
 
-    def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
+    def _constructor_name(
+        self: FunctionLoweringHost, class_name: str, ctor: HirFunction | None
+    ) -> str:
         if ctor is not None:
             owner = ctor.symbol_identity.owner_name or class_name
             return self._function_abi_symbol_name(
@@ -87,7 +96,7 @@ class ConstructorCallLoweringMixin:
         return f"{class_name}____init__"
 
     def _lower_constructor_arg_exprs(
-        self, ctor: HirFunction | None, call: HirCall
+        self: FunctionLoweringHost, ctor: HirFunction | None, call: HirCall
     ) -> list[MirVar]:
         args = list(call.args)
         if ctor is not None:
@@ -115,7 +124,7 @@ class ConstructorCallLoweringMixin:
         return lowered
 
     def _emit_constructor_call(
-        self,
+        self: FunctionLoweringHost,
         *,
         class_name: str,
         self_var: MirVar,
@@ -150,5 +159,7 @@ class ConstructorCallLoweringMixin:
             may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(ctor),
         )
 
-    def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
+    def _constructor_call_needs_owned_arg_cleanup(
+        self: FunctionLoweringHost,
+    ) -> bool:
         return self._current_function_uses_zero_cost_call_cleanup()

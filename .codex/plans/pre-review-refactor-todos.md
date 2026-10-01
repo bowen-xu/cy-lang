@@ -4333,3 +4333,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   zero-cost EH 与 ABI。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；membership/attribute/cleanup/MIR EH `158 passed / 18 subtests`；
   MIR 当前快照为 `256 errors / 2,276 warnings`。剩余 composition-root、attribute/constructor、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR attribute collection/constructor/class-assignment closure
+
+- `attribute_call_collections.py` 补齐 list/set/dict mutation、class owner lookup 与 parameter matching contract；`constructors.py` 统一消费
+  `FunctionLoweringHost` 的 constructor/owned-argument/EH 能力；`class_assign.py` 通过 TYPE_CHECKING-only `_ClassAssignHost` 收敛 global cleanup EH 与
+  resolved `__assign__` call。保持 method dispatch、ownership、cleanup、zero-cost invoke 与 ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；class-assign/attribute/MIR EH `176 passed`；MIR 当前快照为
+  `232 errors / 2,229 warnings`。剩余 composition-root、EH/vref/match 特殊边界、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。

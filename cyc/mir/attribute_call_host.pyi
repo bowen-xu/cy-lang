@@ -5,9 +5,12 @@ from typing import Literal, Protocol, overload
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
+    HirDictType,
     HirExpression,
     HirFunction,
+    HirListType,
     HirParam,
+    HirSetType,
     HirType,
 )
 from cyc.mir.attribute_call_contract import AttributeCallResult
@@ -196,6 +199,33 @@ class AttributeCallLoweringContext(Protocol):
         self,
         _expr: HirCall,
     ) -> AttributeCallResult: ...
+    def _lower_list_append(
+        self, expr: HirCall, obj: HirExpression, list_type: HirListType
+    ) -> AttributeCallResult: ...
+    def _lower_set_add(
+        self, expr: HirCall, obj: HirExpression, set_type: HirSetType
+    ) -> AttributeCallResult: ...
+    def _lower_dict_remove(
+        self, expr: HirCall, obj: HirExpression, dict_type: HirDictType
+    ) -> AttributeCallResult: ...
+    def _lower_set_remove(
+        self, expr: HirCall, obj: HirExpression, set_type: HirSetType
+    ) -> AttributeCallResult: ...
+    def _emit_collection_remove(
+        self,
+        expr: HirCall,
+        obj_var: MirVar,
+        opcode: object,
+        metadata: dict[str, object],
+    ) -> AttributeCallResult: ...
+    def _owner_class_name_for_resolved_method(
+        self, receiver_cls_name: str, method: HirFunction | None
+    ) -> str | None: ...
+    @staticmethod
+    def _non_variadic_params(method: HirFunction) -> list[HirType | None]: ...
+    def _parameter_types_match(
+        self, left: list[HirType | None], right: list[HirType | None]
+    ) -> bool: ...
     def _lower_attr_call_args_with_callable_abi(
         self,
         _args: list[HirExpression],
