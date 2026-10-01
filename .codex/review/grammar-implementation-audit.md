@@ -1884,3 +1884,7 @@ storage type 语义。compileall/Ruff/BasedPyright 通过，dict get/pop `9 pass
 2026-10-01 PRE-010 TypeFlow dict mutation closure：`dict.setdefault` 与 `dict.update` 已获得独立的 static-result/argument-validation
 职责方法，sequence facade 只保留 union receiver 编排；默认值、静态 key、hashability、assignability 与诊断语义保持不变。
 目标 compileall/Ruff/BasedPyright 通过，dict method `45 passed / 10 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow set-operation closure：set builtin 的单成员分析已与 union receiver orchestration 解耦，保留 mutation、
+relation、binary result metadata、const facts 和 hashability 的原有顺序与边界。目标 compileall/Ruff/BasedPyright 通过，set `82 passed /
+13 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。

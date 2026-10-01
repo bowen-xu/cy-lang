@@ -3265,3 +3265,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持默认值兼容性、静态 key presence、update key/value assignability、hashability 和错误文本边界；目标模块
   compileall/Ruff/BasedPyright（0 errors）通过，dict method 精准回归 `45 passed / 10 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow set-operation closure
+
+- 将 `typeflow/engine_sequence_methods.py` 的单个 set 成员推导抽为独立方法，主入口只负责 receiver union 遍历和结果合并；
+  mutation、relation query、binary result metadata、const entries 与 hashability 检查顺序保持不变。
+- `_SequenceMethodsHost` 增加 set-operation capability 声明；目标模块 compileall/Ruff/BasedPyright（0 errors）通过，set 精准回归
+  `82 passed / 13 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。

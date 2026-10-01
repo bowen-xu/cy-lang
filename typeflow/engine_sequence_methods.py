@@ -171,6 +171,10 @@ class _SequenceMethodsHost(Protocol):
     _validate_sequence_dict_update: Callable[
         [list[AbstractValue], TypeKey, TypeKey], None
     ]
+    _infer_sequence_set_method_for_type: Callable[
+        [str, AbstractValue, list[AbstractValue], TypeKey, MethodCall | None],
+        AbstractValue | None,
+    ]
     _infer_sequence_views: Callable[
         [str, AbstractValue, list[AbstractValue], MethodCall | None],
         AbstractValue | None,
@@ -837,109 +841,96 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         }:
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
-                if typ.kind != TypeKind.SET or not typ.args:
+                value = self._infer_sequence_set_method_for_type(
+                    name, receiver, args, typ, call_expr
+                )
+                if value is None:
                     return None
-                single_arg_methods = {
-                    "symmetric_difference_update",
-                    "symmetric_difference",
-                    "issubset",
-                    "issuperset",
-                    "isdisjoint",
-                }
-                if name in single_arg_methods and len(args) != 1:
-                    raise TypeFlowError(f"set.{name} expects 1 argument")
-                if (
-                    name not in single_arg_methods
-                    and not args
-                    and name in {"update", "intersection_update", "difference_update"}
-                ):
-                    result = result.join(
-                        AbstractValue.of_type("NoneType", origin=f"set.{name}"),
-                        max_members=self.max_variant_members,
-                    )
-                    continue
-                element_type = self._single_container_element_storage(
-                    receiver, TypeKind.SET
-                ) or str(typ.args[0])
-                for arg in args:
-                    arg_element_set = self._iter_element_type_set(arg)
-                    if not self._iterable_value_assignable_to_storage(
-                        arg, element_type
-                    ):
-                        raise TypeFlowError(
-                            f"set.{name} cannot accept element type "
-                            f"{arg_element_set.to_storage_type()} for set element "
-                            f"type {typ.args[0]}"
-                        )
-                    arg_element_storage = self._iter_element_storage_type(
-                        arg, arg_element_set
-                    )
-                    self._check_hashable_type_set(
-                        TypeSet.from_iterable(
-                            type_members_from_storage_type(arg_element_storage)
-                        ),
-                        "set element",
-                    )
-                if name in {
-                    "update",
-                    "intersection_update",
-                    "difference_update",
-                    "symmetric_difference_update",
-                }:
-                    result = result.join(
-                        AbstractValue.of_type("NoneType", origin=f"set.{name}"),
-                        max_members=self.max_variant_members,
-                    )
-                    continue
-                if name in {"issubset", "issuperset", "isdisjoint"}:
-                    const_result = self._static_set_relation_result(
-                        name, receiver, args[0]
-                    )
-                    if const_result is not None:
-                        result = result.join(
-                            AbstractValue.of_type(
-                                "bool", const_value=const_result, origin=f"set.{name}"
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    else:
-                        result = result.join(
-                            AbstractValue.of_type("bool", origin=f"set.{name}"),
-                            max_members=self.max_variant_members,
-                        )
-                    continue
-                const_entries = self._static_set_multi_entries(name, receiver, args)
-                object_ids = (
-                    (self._container_site_id(call_expr, "set"),)
-                    if call_expr is not None
-                    else ()
-                )
-                local_ref_targets = self._set_binary_result_local_ref_targets(
-                    name, receiver, args
-                )
-                contained_object_ids = self._set_binary_result_contained_object_ids(
-                    name, receiver, args
-                )
-                value = AbstractValue.of_type(
-                    f"set[{element_type}]",
-                    object_ids=object_ids,
-                    local_ref_targets=local_ref_targets,
-                    contained_object_ids=contained_object_ids,
-                    origin=f"set.{name}",
-                )
-                if const_entries is not None:
-                    value = replace(
-                        value,
-                        const_value=const_entries,
-                        local_ref_targets=self._values_local_ref_targets(
-                            const_entries, None
-                        ),
-                        contained_object_ids=self._values_contained_object_ids(
-                            const_entries, None
-                        ),
-                    )
                 result = result.join(value, max_members=self.max_variant_members)
             return result
+
+    def _infer_sequence_set_method_for_type(
+        self: _SequenceMethodsHost,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        typ: TypeKey,
+        call_expr: MethodCall | None,
+    ) -> AbstractValue | None:
+        """推导单个 set 成员类型上的 builtin method 结果。"""
+        if typ.kind != TypeKind.SET or not typ.args:
+            return None
+        single_arg_methods = {
+            "symmetric_difference_update",
+            "symmetric_difference",
+            "issubset",
+            "issuperset",
+            "isdisjoint",
+        }
+        if name in single_arg_methods and len(args) != 1:
+            raise TypeFlowError(f"set.{name} expects 1 argument")
+        if (
+            name not in single_arg_methods
+            and not args
+            and name in {"update", "intersection_update", "difference_update"}
+        ):
+            return AbstractValue.of_type("NoneType", origin=f"set.{name}")
+        element_type = self._single_container_element_storage(
+            receiver, TypeKind.SET
+        ) or str(typ.args[0])
+        for arg in args:
+            arg_element_set = self._iter_element_type_set(arg)
+            if not self._iterable_value_assignable_to_storage(arg, element_type):
+                raise TypeFlowError(
+                    f"set.{name} cannot accept element type "
+                    f"{arg_element_set.to_storage_type()} for set element type {typ.args[0]}"
+                )
+            arg_element_storage = self._iter_element_storage_type(arg, arg_element_set)
+            self._check_hashable_type_set(
+                TypeSet.from_iterable(type_members_from_storage_type(arg_element_storage)),
+                "set element",
+            )
+        if name in {
+            "update",
+            "intersection_update",
+            "difference_update",
+            "symmetric_difference_update",
+        }:
+            return AbstractValue.of_type("NoneType", origin=f"set.{name}")
+        if name in {"issubset", "issuperset", "isdisjoint"}:
+            const_result = self._static_set_relation_result(name, receiver, args[0])
+            return AbstractValue.of_type(
+                "bool",
+                const_value=const_result,
+                origin=f"set.{name}",
+            ) if const_result is not None else AbstractValue.of_type(
+                "bool", origin=f"set.{name}"
+            )
+        const_entries = self._static_set_multi_entries(name, receiver, args)
+        object_ids = (
+            (self._container_site_id(call_expr, "set"),) if call_expr is not None else ()
+        )
+        value = AbstractValue.of_type(
+            f"set[{element_type}]",
+            object_ids=object_ids,
+            local_ref_targets=self._set_binary_result_local_ref_targets(
+                name, receiver, args
+            ),
+            contained_object_ids=self._set_binary_result_contained_object_ids(
+                name, receiver, args
+            ),
+            origin=f"set.{name}",
+        )
+        if const_entries is not None:
+            value = replace(
+                value,
+                const_value=const_entries,
+                local_ref_targets=self._values_local_ref_targets(const_entries, None),
+                contained_object_ids=self._values_contained_object_ids(
+                    const_entries, None
+                ),
+            )
+        return value
 
     def _infer_sequence_mutators(
         self: _SequenceMethodsHost,

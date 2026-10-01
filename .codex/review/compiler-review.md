@@ -1693,3 +1693,7 @@ PRE-002 全仓类型门禁或 PRE-013 完成。
 method 总控；receiver union、key presence、默认值、hashability 与 key/value assignability 顺序保持不变。目标 compileall/Ruff/BasedPyright
 通过，dict method 精准回归 `45 passed / 10 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。其余 TypeFlow 大方法、tools gate、
 composition-root owner migration 和 PRE-013 仍未完成。
+
+2026-10-01 PRE-010 TypeFlow set-operation closure：将单个 set 成员的 mutation/relation/binary-result 推导收口到独立方法，sequence
+root 只保留 union receiver 遍历与 join；参数 arity、iterable assignability、hashability、const entries 和 object metadata 语义不变。
+目标 compileall/Ruff/BasedPyright 通过，set 精准回归 `82 passed / 13 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
