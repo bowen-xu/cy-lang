@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+
 from cyc.hir.nodes import (
     HirExpression,
     HirListType,
@@ -11,14 +13,81 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    from cyc.mir.ir import MirBasicBlock, MirFunction
+    from cyc.mir.lower_host import LoweringHost
+
 __all__: list[str] = ["ListMembershipLoweringMixin"]
+
+
+class _ListMembershipBlocks(TypedDict):
+    """list membership scan 的控制流块。"""
+
+    cond: MirBasicBlock
+    body: MirBasicBlock
+    found: MirBasicBlock
+    step: MirBasicBlock
+    merge: MirBasicBlock
+
+
+if TYPE_CHECKING:
+
+    class _ListMembershipHost(LoweringHost, Protocol):
+        """声明 list membership fragment 消费的 lowering 能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _alloc_zeroed_membership_slot(self, name: str, typ: HirType) -> MirVar: ...
+        def _lower_list_membership_len(self, list_var: MirVar) -> MirVar: ...
+        def _new_list_membership_blocks(self) -> _ListMembershipBlocks: ...
+        def _lower_list_membership_cond(
+            self,
+            idx_alloc: MirVar,
+            len_var: MirVar,
+            bool_type: HirPrimitiveType,
+            blocks: _ListMembershipBlocks,
+        ) -> MirVar: ...
+        def _lower_list_membership_body(
+            self,
+            list_var: MirVar,
+            list_type: HirListType,
+            idx_val: MirVar,
+            needle_var: MirVar,
+            bool_type: HirPrimitiveType,
+            blocks: _ListMembershipBlocks,
+        ) -> None: ...
+        def _lower_list_membership_found(
+            self,
+            result_alloc: MirVar,
+            bool_type: HirPrimitiveType,
+            blocks: _ListMembershipBlocks,
+        ) -> None: ...
+        def _lower_list_membership_step(
+            self,
+            idx_alloc: MirVar,
+            cond_label: str,
+            blocks: _ListMembershipBlocks,
+        ) -> None: ...
+        def _load_list_membership_result(
+            self, result_alloc: MirVar, bool_type: HirPrimitiveType
+        ) -> MirVar: ...
+
+else:
+
+    class _ListMembershipHost:
+        """运行时空基类；静态检查阶段由 lowering contract 替代。"""
 
 
 class ListMembershipLoweringMixin:
     """Lower ``value in list`` as an index scan over the list runtime."""
 
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
     def _lower_list_membership(
-        self,
+        self: _ListMembershipHost,
         list_expr: HirExpression,
         needle_expr: HirExpression,
         list_type: HirListType,
@@ -54,7 +123,9 @@ class ListMembershipLoweringMixin:
         self._current_block = blocks["merge"]
         return self._load_list_membership_result(result_alloc, bool_type)
 
-    def _alloc_zeroed_membership_slot(self, name: str, typ: HirType) -> MirVar:
+    def _alloc_zeroed_membership_slot(
+        self: _ListMembershipHost, name: str, typ: HirType
+    ) -> MirVar:
         slot = self._current_func.new_var(name)
         slot.type = typ
         self._current_block.instructions.append(
@@ -70,7 +141,9 @@ class ListMembershipLoweringMixin:
         )
         return slot
 
-    def _lower_list_membership_len(self, list_var: MirVar) -> MirVar:
+    def _lower_list_membership_len(
+        self: _ListMembershipHost, list_var: MirVar
+    ) -> MirVar:
         len_var = self._current_func.new_var("list_contains_len")
         len_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -82,7 +155,9 @@ class ListMembershipLoweringMixin:
         )
         return len_var
 
-    def _new_list_membership_blocks(self) -> dict[str, object]:
+    def _new_list_membership_blocks(
+        self: _ListMembershipHost,
+    ) -> _ListMembershipBlocks:
         mf = self._current_func
         return {
             "cond": mf.new_block("list_contains_cond"),
@@ -93,11 +168,11 @@ class ListMembershipLoweringMixin:
         }
 
     def _lower_list_membership_cond(
-        self,
+        self: _ListMembershipHost,
         idx_alloc: MirVar,
         len_var: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: dict[str, object],
+        blocks: _ListMembershipBlocks,
     ) -> MirVar:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -132,13 +207,13 @@ class ListMembershipLoweringMixin:
         return idx_val
 
     def _lower_list_membership_body(
-        self,
+        self: _ListMembershipHost,
         list_var: MirVar,
         list_type: HirListType,
         idx_val: MirVar,
         needle_var: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: dict[str, object],
+        blocks: _ListMembershipBlocks,
     ) -> None:
         mf = self._current_func
         self._current_block = blocks["body"]
@@ -186,10 +261,10 @@ class ListMembershipLoweringMixin:
         )
 
     def _lower_list_membership_found(
-        self,
+        self: _ListMembershipHost,
         result_alloc: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: dict[str, object],
+        blocks: _ListMembershipBlocks,
     ) -> None:
         self._current_block = blocks["found"]
         true_var = self._current_func.new_var("true")
@@ -215,7 +290,10 @@ class ListMembershipLoweringMixin:
         )
 
     def _lower_list_membership_step(
-        self, idx_alloc: MirVar, cond_label: str, blocks: dict[str, object]
+        self: _ListMembershipHost,
+        idx_alloc: MirVar,
+        cond_label: str,
+        blocks: _ListMembershipBlocks,
     ) -> None:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -262,7 +340,7 @@ class ListMembershipLoweringMixin:
         )
 
     def _load_list_membership_result(
-        self,
+        self: _ListMembershipHost,
         result_alloc: MirVar,
         bool_type: HirPrimitiveType,
     ) -> MirVar:

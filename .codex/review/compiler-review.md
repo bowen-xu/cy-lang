@@ -2113,3 +2113,7 @@ MirLowerer/TypeInferrer/LLVMCodeGen composition-root 迁移及 PRE-013 ABI/LLJIT
 fragment 边界显式收窄，运行时仍为空 base，不改变 dispatch、store、ownership、zero-cost EH 或 ABI。目标 BasedPyright `0 errors`，
 Ruff/compileall/coding-standard/feature ownership 通过；iterator/EH `212 passed / 10 subtests`、exception integration `282 passed / 35 subtests`；
 MIR `1,279 -> 1,227 errors`。其余 iterator/loop、composition-root 与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+2026-10-02 PRE-002 MIR list-membership CFG contract closure：`ListMembershipLoweringMixin` 使用窄 lowering host contract，membership scan 的
+CFG 从 `dict[str, object]` 收窄为 typed blocks；保持 index scan、短路分支、结果存储、cleanup、zero-cost EH 与 ABI。目标 BasedPyright `0 errors`，
+Ruff/compileall/coding-standard/feature ownership 通过；expression/EH `150 passed / 10 subtests`、exception integration `282 passed / 35 subtests`；
+MIR `1,227 -> 1,187 errors`。其余 loop/iterator、composition-root 与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
