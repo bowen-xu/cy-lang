@@ -31,7 +31,10 @@ class LoweringHost(Protocol):
 
     _current_func: MirFunction
     _current_block: MirBasicBlock
-    _for_depth: int
+    @property
+    def _for_depth(self) -> int: ...
+    @_for_depth.setter
+    def _for_depth(self, value: int) -> None: ...
     _finally_stack: list[FinallyFrame]
 
     def _lower_stmt(self, _statement: HirStatement) -> None: ...

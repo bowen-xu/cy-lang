@@ -14,7 +14,7 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
-from typing import cast
+from typing import cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.exception_effects import ExceptionEffectSummary
@@ -50,6 +50,7 @@ from cyc.mir.function_contract import (
     FunctionExecutionState,
     FunctionModuleState,
     MirCallableStorageState,
+    MirLoopState,
     MirLoweringAnalysisState,
 )
 from cyc.mir.function_params import FunctionParamLoweringMixin
@@ -129,6 +130,7 @@ class MirLowerer(
     _zero_cost_eh_region_stack: list[MirEHRegion]
     _analysis_state: MirLoweringAnalysisState
     _callable_storage_state: MirCallableStorageState
+    _loop_state: MirLoopState
     _cleanup_vars: list[CleanupEntry]
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
@@ -138,6 +140,7 @@ class MirLowerer(
         self._module_session: MirLoweringModuleSession = MirLoweringModuleSession.create()
         self._analysis_state = MirLoweringAnalysisState.create()
         self._callable_storage_state = MirCallableStorageState.create()
+        self._loop_state = MirLoopState.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         self._module_name: str | None = None
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
@@ -150,8 +153,6 @@ class MirLowerer(
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
         self._lowered_class_ids: set[int] = set()
         self._lowered_class_keys: set[tuple[str | None, str]] = set()
-        self._loop_stack: list[CleanupLoopInfo] = []
-        self._for_depth: int = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
         self._nested_function_names: dict[int, str] = {}
         self._nested_function_counter: int = 0
@@ -260,6 +261,23 @@ class MirLowerer(
     @_force_legacy_callable_value_stack.setter
     def _force_legacy_callable_value_stack(self, value: list[bool]) -> None:
         self._callable_storage_state.force_legacy_callable_value_stack = value
+
+    @property
+    def _loop_stack(self) -> list[CleanupLoopInfo]:
+        return self._loop_state.loop_stack
+
+    @_loop_stack.setter
+    def _loop_stack(self, value: list[CleanupLoopInfo]) -> None:
+        self._loop_state.loop_stack = value
+
+    @property
+    @override
+    def _for_depth(self) -> int:
+        return self._loop_state.for_depth
+
+    @_for_depth.setter
+    def _for_depth(self, value: int) -> None:
+        self._loop_state.for_depth = value
 
     @property
     def _classes(self) -> dict[str, HirClass]:

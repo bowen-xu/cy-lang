@@ -3686,3 +3686,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 修正 semantic host 结构门禁，使 property getter/setter 不再被计为重复普通方法，并将 `_replace_class_bindings` 纳入共享 contract；GenericCall
   MRO 断言改为验证真实 `GenericCallInferenceMixinBase -> SemanticInferenceHostBase` 链，`_resolve_type` 由共享 semantic stub 提供。
 - HIR semantic/flow/generic-call structure 回归 `23 passed / 61 subtests`；这是门禁断言修正，不改变运行时语义或对生成代码的范围。
+
+### 2026-10-01 PRE-004 MIR loop-state ownership closure
+
+- `_loop_stack` 与 `_for_depth` 已迁入显式 `MirLoopState`，loop cleanup 栈与 for 嵌套深度由单一 state owner 管理；保留既有 loop target、cleanup
+  edge、step/merge 控制流和静态 host contract。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；MirLowerer/LLVMCodeGen 完整
+  session/collaborator 迁移及 PRE-013 全量 ABI/LLJIT/native gate 仍未宣称完成。

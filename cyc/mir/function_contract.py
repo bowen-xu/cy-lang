@@ -14,7 +14,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo
 from cyc.mir.eh import MirEHRegion
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -34,6 +34,7 @@ __all__: list[str] = [
     "FunctionModuleState",
     "LegacyCallableScanContext",
     "MirCallableStorageState",
+    "MirLoopState",
     "MirLoweringAnalysisState",
 ]
 
@@ -87,6 +88,20 @@ class MirCallableStorageState:
             expected_tuple_elem_callable_abis_stack=[],
             force_legacy_callable_value_stack=[],
         )
+
+
+@dataclass(slots=True)
+class MirLoopState:
+    """拥有 MIR loop lowering 的 cleanup stack 与嵌套深度。"""
+
+    loop_stack: list[CleanupLoopInfo]
+    for_depth: int
+
+    @classmethod
+    def create(cls) -> MirLoopState:
+        """创建空的 loop lowering 状态。"""
+
+        return cls(loop_stack=[], for_depth=0)
 
 
 @dataclass(slots=True)

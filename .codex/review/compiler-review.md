@@ -1913,3 +1913,6 @@ reset；BasedPyright `0/0`，MIR EH + MIR/HIR write structure `145 passed`。
 保持 function declaration、assignment 和 constructor cleanup 的 push/pop 顺序；BasedPyright `0/0`，相关回归 `145 passed`。
 2026-10-01 PRE-004 HIR structure-gate correction：结构测试改为识别 property contract 与共享 `_replace_class_bindings`，GenericCall MRO/继承 stub
 断言对齐真实层次；HIR semantic/flow/generic-call structure `23 passed / 61 subtests`。
+2026-10-01 PRE-004 MIR loop-state ownership closure：`_loop_stack` 与 `_for_depth` 已迁入显式 `MirLoopState`，由单一 state owner 管理 loop
+cleanup 栈和 for 深度；保留 loop target、cleanup edge、step/merge 控制流与 host contract。BasedPyright `0/0`、Ruff/compileall、MIR EH +
+MIR/HIR write structure `145 passed`；MirLowerer/LLVMCodeGen 完整 session 迁移及 PRE-013 最终 ABI/LLJIT/native gate 仍未完成。

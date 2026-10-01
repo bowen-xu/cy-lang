@@ -2093,3 +2093,6 @@ state owner，保持 MIR/zero-cost EH 语义和 module-state snapshot 边界；M
 保持 constructor ownership、cleanup rollback 与异常传播边界；相关回归 `145 passed`。
 2026-10-01 PRE-004 HIR structure-gate correction：property accessor 与共享 semantic stub 的静态 contract 现在按真实职责验证，HIR 结构回归
 `23 passed / 61 subtests`；未改变语法节点或类型推导行为。
+2026-10-01 PRE-004 MIR loop-state ownership closure：loop 语法单元使用显式 `MirLoopState` 持有 cleanup 栈与 for 深度，保持 target binding、
+cleanup edge、step/merge 与 zero-cost EH 边界；compileall/Ruff/BasedPyright `0/0`，MIR EH + MIR/HIR write structure `145 passed`。剩余
+composition-root 完整迁移及最终 ABI/LLJIT/native 验证继续登记为未完成。
