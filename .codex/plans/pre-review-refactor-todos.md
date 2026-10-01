@@ -3663,6 +3663,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保留 stack push/pop、nested context rollback 与 callable ABI 选择顺序；BasedPyright `0 errors / 0 warnings`，MIR EH + call-expression structure
   `153 passed / 42 subtests`，compileall/Ruff 通过。
 
+### 2026-10-01 PRE-004 MIR cleanup-scope state ownership closure
+
+- `_scope_stack` 与 `_active_cleanup_range_context` 已迁入 `ExceptionLoweringStateMixin` 的初始化/reset 生命周期，cleanup fragments 不再依赖
+  lowering root 重复创建这些状态。
+- BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过；MIR EH + MIR/HIR write structure `145 passed`。
+
 ### 2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement
 
 - `_finally_stack` 与 cleanup entry 的初始生命周期已移入 `ExceptionLoweringStateMixin`；`MirLowerer` 保留静态 contract view，不再重复创建

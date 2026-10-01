@@ -32,7 +32,6 @@ from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.cleanup_contract import (
     CleanupEntry,
     CleanupLoopInfo,
-    CleanupRangeContext,
 )
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.constructors import ConstructorCallLoweringMixin
@@ -176,8 +175,6 @@ class MirLowerer(
         )
         self._saved_internal_module_state: FunctionExecutionState | None = None
         self._vref_clean_callable_param_indices: dict[int, frozenset[int]] = {}
-        self._scope_stack: list[int] = []
-        self._active_cleanup_range_context: CleanupRangeContext | None = None
         self._external_dependency_value_type_names: set[str] = set()
         self._external_dependency_value_type_origins: dict[str, str] = {}
         self._external_function_declaration_names: set[str] = set()
