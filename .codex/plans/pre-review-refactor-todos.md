@@ -3279,3 +3279,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   union 遍历和 result join，保留参数 arity、bounds、静态 missing-key 诊断与 unknown-const 语义。
 - `_SequenceMethodsHost` 增加 search analyzer capability；目标 compileall/Ruff/BasedPyright（0 errors）通过，index/count 精准回归
   `246 passed / 5 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow expression-call orchestration closure
+
+- 将 `typeflow/engine_expression_inference.py` 中普通调用与方法调用的参数期待值、argument inference、callee dispatch、iterator/allocation
+  effect 和 method receiver effect 分别抽为独立职责方法；表达式总入口只保留 grammar-family dispatch。
+- 保持 kwargs/receiver readonly、definitely-exhausted iterator、allocation generation 与 call-site metadata 顺序；目标模块
+  compileall/Ruff/BasedPyright（0 errors）通过，调用/方法精准回归 `445 passed / 249 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

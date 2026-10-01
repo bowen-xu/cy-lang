@@ -1701,3 +1701,8 @@ root 只保留 union receiver 遍历与 join；参数 arity、iterable assignabi
 2026-10-01 PRE-010 TypeFlow sequence-search closure：将 `index`/`count` 的 str、range、tuple、array、list/ilist 分支迁入单成员
 analyzer，root 仅负责 union receiver 遍历与 join；bounds 校验、静态 missing 诊断和 unknown-const 语义保持不变。目标 compileall/Ruff/
 BasedPyright 通过，index/count 精准回归 `246 passed / 5 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow expression-call orchestration closure：普通 call 与 method call 的 expected annotations、argument inference、
+dispatch 和 effect application 已拆为窄职责方法，expression root 只保留 grammar dispatch；iterator exhaustion、readonly receiver 与
+allocation metadata 顺序不变。目标 compileall/Ruff/BasedPyright 通过，调用/方法精准回归 `445 passed / 249 subtests`，TypeFlow 全集
+`2129 passed / 383 subtests`。

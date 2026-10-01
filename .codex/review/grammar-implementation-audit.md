@@ -1892,3 +1892,7 @@ relation、binary result metadata、const facts 和 hashability 的原有顺序�
 2026-10-01 PRE-010 TypeFlow sequence-search closure：`index`/`count` 的单成员类型分析已从 sequence union orchestration 中分离，
 显式保留 str/range/tuple/array/list/ilist 的 bounds、静态 missing 和 unknown-const 边界。目标 compileall/Ruff/BasedPyright 通过，
 精准回归 `246 passed / 5 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow expression-call orchestration closure：将普通调用和方法调用的 receiver/argument 推导、callee dispatch 与
+effect application 从总表达式分派中分离；保留 kwargs、readonly、iterator exhaustion、allocation generation 和 call-site metadata 边界。
+目标 compileall/Ruff/BasedPyright 通过，调用/方法 `445 passed / 249 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。

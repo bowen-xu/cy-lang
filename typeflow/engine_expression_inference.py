@@ -136,6 +136,8 @@ class _ExpressionInferenceHost(Protocol):
     _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
 
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_method_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_raise_value_for_statement: Callable[..., TypeEnv]
     _infer_call_args: Callable[..., list[AbstractValue]]
     _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
@@ -160,95 +162,9 @@ class ExpressionInference:
         if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
             return self._infer_short_circuit_boolop_for_statement(expr, env)
         if isinstance(expr, Call):
-            positional_expected, keyword_expected = self._call_expected_annotations(
-                expr.name,
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                env,
-            )
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                env,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
-            value = self._infer_call_named(
-                expr.name,
-                args,
-                kwargs,
-                current,
-                arg_exprs,
-                kwarg_exprs,
-                call_site=f"call:{id(expr)}",
-            )
-            if self._next_call_is_definitely_exhausted(expr, args, kwargs):
-                return value, TypeEnv.unreachable()
-            current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
-            current = self._advance_alloc_generations_for_call(
-                expr.name, args, current, call_site=f"call:{id(expr)}"
-            )
-            return value, self._apply_call_effects_named(
-                expr.name,
-                arg_exprs,
-                kwarg_exprs,
-                args,
-                kwargs,
-                current,
-                call_site=f"call:{id(expr)}",
-            )
+            return self._infer_call_for_statement(expr, env)
         if isinstance(expr, MethodCall):
-            current = env
-            receiver, current = self._infer_expr_for_statement(expr.receiver, current)
-            call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
-            positional_expected, keyword_expected = self._method_expected_annotations(
-                expr,
-                call_receiver,
-                current,
-            )
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
-            if receiver.type_set.is_top:
-                value = AbstractValue.unknown(origin=f"method {expr.method_name}")
-            elif kwargs:
-                value = self._infer_method_call_named(
-                    expr,
-                    call_receiver,
-                    args,
-                    kwargs,
-                    current,
-                    arg_exprs,
-                    kwarg_exprs,
-                    readonly_receiver=self._has_cref_receiver(receiver),
-                    call_site=f"method:{id(expr)}",
-                )
-            else:
-                value = self._infer_method_call_with_values(
-                    expr,
-                    call_receiver,
-                    args,
-                    current,
-                    arg_exprs,
-                    readonly_receiver=self._has_cref_receiver(receiver),
-                    call_site=f"method:{id(expr)}",
-                )
-            return value, self._apply_method_call_effects_named(
-                expr,
-                arg_exprs,
-                kwarg_exprs,
-                [call_receiver, *args],
-                kwargs,
-                current,
-                call_site=f"method:{id(expr)}",
-            )
+            return self._infer_method_call_for_statement(expr, env)
         if isinstance(expr, Invoke):
             return self._infer_invoke_for_statement(expr, env)
         if isinstance(expr, Move):
@@ -431,6 +347,106 @@ class ExpressionInference:
             ), current
         value = self.infer_expr(expr, env)
         return value, env
+
+    def _infer_call_for_statement(
+        self: _ExpressionInferenceHost, expr: Call, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """推导普通调用及其静态 iterator/allocation effect。"""
+        positional_expected, keyword_expected = self._call_expected_annotations(
+            expr.name, expr.args, expr.kwargs, expr.kwarg_unpacks, env
+        )
+        args, arg_exprs, kwargs, kwarg_exprs, current = (
+            self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                env,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
+            )
+        )
+        value = self._infer_call_named(
+            expr.name,
+            args,
+            kwargs,
+            current,
+            arg_exprs,
+            kwarg_exprs,
+            call_site=f"call:{id(expr)}",
+        )
+        if self._next_call_is_definitely_exhausted(expr, args, kwargs):
+            return value, TypeEnv.unreachable()
+        current = self._advance_static_next_iterator(
+            expr, current, arg_exprs, kwarg_exprs
+        )
+        current = self._advance_alloc_generations_for_call(
+            expr.name, args, current, call_site=f"call:{id(expr)}"
+        )
+        return value, self._apply_call_effects_named(
+            expr.name,
+            arg_exprs,
+            kwarg_exprs,
+            args,
+            kwargs,
+            current,
+            call_site=f"call:{id(expr)}",
+        )
+
+    def _infer_method_call_for_statement(
+        self: _ExpressionInferenceHost, expr: MethodCall, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """推导方法调用及其 receiver/argument effect。"""
+        current = env
+        receiver, current = self._infer_expr_for_statement(expr.receiver, current)
+        call_receiver = self._method_call_surface_receiver(
+            receiver, current, expr.method_name
+        )
+        positional_expected, keyword_expected = self._method_expected_annotations(
+            expr, call_receiver, current
+        )
+        args, arg_exprs, kwargs, kwarg_exprs, current = (
+            self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
+            )
+        )
+        if receiver.type_set.is_top:
+            value = AbstractValue.unknown(origin=f"method {expr.method_name}")
+        elif kwargs:
+            value = self._infer_method_call_named(
+                expr,
+                call_receiver,
+                args,
+                kwargs,
+                current,
+                arg_exprs,
+                kwarg_exprs,
+                readonly_receiver=self._has_cref_receiver(receiver),
+                call_site=f"method:{id(expr)}",
+            )
+        else:
+            value = self._infer_method_call_with_values(
+                expr,
+                call_receiver,
+                args,
+                current,
+                arg_exprs,
+                readonly_receiver=self._has_cref_receiver(receiver),
+                call_site=f"method:{id(expr)}",
+            )
+        return value, self._apply_method_call_effects_named(
+            expr,
+            arg_exprs,
+            kwarg_exprs,
+            [call_receiver, *args],
+            kwargs,
+            current,
+            call_site=f"method:{id(expr)}",
+        )
 
     def _infer_raise_value_for_statement(
         self: _ExpressionInferenceHost, expr: Expr, env: TypeEnv
