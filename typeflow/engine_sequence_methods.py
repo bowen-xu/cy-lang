@@ -179,6 +179,9 @@ class _SequenceMethodsHost(Protocol):
         [str, AbstractValue, list[AbstractValue], TypeKey, MethodCall | None],
         AbstractValue | None,
     ]
+    _infer_sequence_search_collection_type: Callable[
+        [str, AbstractValue, list[AbstractValue], TypeKey], AbstractValue | None
+    ]
     _infer_sequence_views: Callable[
         [str, AbstractValue, list[AbstractValue], MethodCall | None],
         AbstractValue | None,
@@ -315,6 +318,23 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             return AbstractValue.of_type(
                 "int64", const_value=const_result, origin=f"range.{name}"
             )
+        if typ.kind in {
+            TypeKind.TUPLE,
+            TypeKind.ARRAY,
+            TypeKind.LIST,
+            TypeKind.ILIST,
+        }:
+            return self._infer_sequence_search_collection_type(name, receiver, args, typ)
+        return None
+
+    def _infer_sequence_search_collection_type(
+        self: _SequenceMethodsHost,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        typ: TypeKey,
+    ) -> AbstractValue | None:
+        """推导 tuple/array/list/ilist 成员上的 search 结果。"""
         if typ.kind == TypeKind.TUPLE:
             if name == "count" and len(args) != 1:
                 raise TypeFlowError("tuple.count expects 1 argument")

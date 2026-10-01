@@ -3322,3 +3322,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   index、prefix tail metadata 和 fail-closed 清理语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list-prefix/pop 精准回归 `37 passed / 3 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow sequence-search collection closure
+
+- 进一步将 tuple/array/list/ilist 的 `index`/`count` 成员推导迁入 collection analyzer，sequence-search family 总控仅处理 str/range
+  与 receiver union 编排；保留 bounds、type-overlap、静态 missing 和 unknown-const 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，index/count 精准回归 `246 passed / 5 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。
