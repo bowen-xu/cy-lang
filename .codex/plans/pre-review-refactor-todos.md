@@ -3395,3 +3395,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将期望类型驱动的 tuple/list/array/set/dict literal child inference 与 materialization 抽为独立协作者；保留 element annotation
   propagation、child evaluation order、dict key/value pairing 和 environment threading 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow builtin-call iterable effects closure
+
+- 将 `sorted`、`min/max` 与声明式 consumed-iterable builtin effects 抽为独立协作者；保留 reverse bool-like、iterable
+  stop-prefix、key callback、ref-like read 和 ordered environment threading 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，且模块内已无 100 行以上函数；TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

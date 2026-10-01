@@ -1770,3 +1770,7 @@ receiver-type builtin dispatch 已迁入独立协作者；sort stop-iteration、
 2026-10-01 PRE-010 TypeFlow expected-collection expression closure：期望类型驱动的 tuple/list/array/set/dict literal child inference 与
 materialization 已迁入独立协作者；element annotation propagation、child evaluation order、dict key/value pairing 和 environment
 threading 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow builtin-call iterable effects closure：`sorted`、`min/max` 与声明式 consumed-iterable effects 已迁入独立
+协作者；reverse bool-like、iterable stop-prefix、key callback、ref-like read 和 ordered environment threading 语义保持不变。目标
+compileall/Ruff/BasedPyright 通过，模块无 100 行以上函数，TypeFlow 单元全集 `2129 passed / 383 subtests`。

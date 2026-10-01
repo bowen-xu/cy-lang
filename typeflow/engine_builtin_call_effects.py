@@ -73,6 +73,9 @@ class _BuiltinCallEffectsHost(Protocol):
     _apply_iterable_consumption_stop_prefix_and_normal_effects: Callable[
         ..., tuple[TypeEnv, TypeEnv]
     ]
+    _apply_sorted_builtin_call_effects: Callable[..., TypeEnv]
+    _apply_min_max_builtin_call_effects: Callable[..., TypeEnv]
+    _apply_consumed_builtin_call_effects: Callable[..., TypeEnv | None]
     _mark_param_child_delete_fact: Callable[..., TypeEnv]
     _mark_region_deleted: Callable[..., TypeEnv]
     _print_call_parts: Callable[
@@ -205,104 +208,12 @@ class BuiltinCallEffects:
                 stop_iteration_only=stop_iteration_only,
             )
         if name == "sorted":
-            try:
-                iterable, key, reverse = self._sorted_key_reverse_args(args)
-            except TypeFlowError:
-                return env
-            current = env
-            if reverse is not None:
-                reverse_expr = self._arg_expr_for_value_slot(args, arg_exprs, reverse)
-                if stop_iteration_only:
-                    branch, current = self._apply_bool_like_stop_prefix_and_normal_effects(
-                        reverse_expr,
-                        reverse,
-                        current,
-                        call_site="sorted:reverse",
-                    )
-                else:
-                    branch = TypeEnv.unreachable()
-                    current = self._apply_bool_like_value_effects(
-                        reverse_expr,
-                        reverse,
-                        current,
-                        call_site="sorted:reverse",
-                    )
-            else:
-                branch = TypeEnv.unreachable()
-            if arg_exprs:
-                iterable_value = self._read_ref_like_value(iterable, current)
-                if stop_iteration_only:
-                    if self._iterable_consumption_may_raise_stop_iteration(iterable_value, current):
-                        branch = branch.join(
-                            self._apply_iterable_consumption_effects(
-                                arg_exprs[0],
-                                iterable_value,
-                                current,
-                                stop_iteration_only=True,
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    current = self._apply_iterable_consumption_effects(
-                        arg_exprs[0], iterable_value, current
-                    )
-                else:
-                    current = self._apply_iterable_consumption_effects(
-                        arg_exprs[0], iterable_value, current
-                    )
-            if stop_iteration_only:
-                iterable_value = self._read_ref_like_value(iterable, current)
-                if self._sort_key_callback_may_raise_stop_iteration(
-                    "sorted", key, iterable_value, current
-                ):
-                    branch = branch.join(
-                        self._apply_sort_key_callback_effects(
-                            "sorted",
-                            key,
-                            iterable_value,
-                            current,
-                            call_site="sorted:key",
-                            stop_iteration_only=True,
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-                return branch if branch.reachable else env
-            return self._apply_sort_key_callback_effects(
-                "sorted",
-                key,
-                self._read_ref_like_value(iterable, current),
-                current,
-                call_site="sorted:key",
+            return self._apply_sorted_builtin_call_effects(
+                arg_exprs, args, env, stop_iteration_only=stop_iteration_only
             )
         if name in {"min", "max"}:
-            try:
-                candidates, key, _, is_single_iterable = self._min_max_call_parts(name, args)
-            except TypeFlowError:
-                return env
-            current = env
-            if is_single_iterable and candidates and arg_exprs:
-                current = self._apply_iterable_consumption_effects(
-                    arg_exprs[0],
-                    self._read_ref_like_value(candidates[0], current),
-                    current,
-                    stop_iteration_only=stop_iteration_only,
-                )
-                return self._apply_min_max_key_callback_effects(
-                    name,
-                    key,
-                    [self._read_ref_like_value(candidates[0], current)],
-                    True,
-                    current,
-                    call_site=f"{name}:key",
-                    stop_iteration_only=stop_iteration_only,
-                )
-            return self._apply_min_max_key_callback_effects(
-                name,
-                key,
-                candidates,
-                False,
-                current,
-                call_site=f"{name}:key",
-                stop_iteration_only=stop_iteration_only,
+            return self._apply_min_max_builtin_call_effects(
+                name, arg_exprs, args, env, stop_iteration_only=stop_iteration_only
             )
         if name == "zip":
             _, strict = self._zip_call_parts(args)
@@ -326,32 +237,13 @@ class BuiltinCallEffects:
             )
         consumed_indices = self._builtin_consumed_iterable_indices(name, args)
         if consumed_indices:
-            current = env
-            if stop_iteration_only:
-                branch = TypeEnv.unreachable()
-                for index in consumed_indices:
-                    if index >= len(args):
-                        continue
-                    iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                    stopped, current = (
-                        self._apply_iterable_consumption_stop_prefix_and_normal_effects(
-                            iterable_expr,
-                            self._read_ref_like_value(args[index], current),
-                            current,
-                        )
-                    )
-                    branch = branch.join(stopped, max_members=self.max_variant_members)
-                return branch if branch.reachable else env
-            for index in consumed_indices:
-                if index >= len(args):
-                    continue
-                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                current = self._apply_iterable_consumption_effects(
-                    iterable_expr,
-                    self._read_ref_like_value(args[index], current),
-                    current,
-                )
-            return current
+            return self._apply_consumed_builtin_call_effects(
+                consumed_indices,
+                arg_exprs,
+                args,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
         if name != "dealloc":
             return None
         if len(args) != 1 or len(arg_exprs) != 1:
@@ -361,6 +253,170 @@ class BuiltinCallEffects:
         if not value.object_ids:
             return current
         return self._mark_region_deleted(value, current)
+
+    def _apply_sorted_builtin_call_effects(
+        self: _BuiltinCallEffectsHost,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool,
+    ) -> TypeEnv:
+        """应用 sorted 的 iterable、reverse 与 key callback effects。"""
+        try:
+            iterable, key, reverse = self._sorted_key_reverse_args(args)
+        except TypeFlowError:
+            return env
+        current = env
+        if reverse is not None:
+            reverse_expr = self._arg_expr_for_value_slot(args, arg_exprs, reverse)
+            if stop_iteration_only:
+                branch, current = self._apply_bool_like_stop_prefix_and_normal_effects(
+                    reverse_expr,
+                    reverse,
+                    current,
+                    call_site="sorted:reverse",
+                )
+            else:
+                branch = TypeEnv.unreachable()
+                current = self._apply_bool_like_value_effects(
+                    reverse_expr,
+                    reverse,
+                    current,
+                    call_site="sorted:reverse",
+                )
+        else:
+            branch = TypeEnv.unreachable()
+        if arg_exprs:
+            iterable_value = self._read_ref_like_value(iterable, current)
+            if (
+                stop_iteration_only
+                and self._iterable_consumption_may_raise_stop_iteration(
+                    iterable_value, current
+                )
+            ):
+                branch = branch.join(
+                    self._apply_iterable_consumption_effects(
+                        arg_exprs[0],
+                        iterable_value,
+                        current,
+                        stop_iteration_only=True,
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            current = self._apply_iterable_consumption_effects(
+                arg_exprs[0], iterable_value, current
+            )
+        if stop_iteration_only:
+            iterable_value = self._read_ref_like_value(iterable, current)
+            if self._sort_key_callback_may_raise_stop_iteration(
+                "sorted", key, iterable_value, current
+            ):
+                branch = branch.join(
+                    self._apply_sort_key_callback_effects(
+                        "sorted",
+                        key,
+                        iterable_value,
+                        current,
+                        call_site="sorted:key",
+                        stop_iteration_only=True,
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            return branch if branch.reachable else env
+        return self._apply_sort_key_callback_effects(
+            "sorted",
+            key,
+            self._read_ref_like_value(iterable, current),
+            current,
+            call_site="sorted:key",
+        )
+
+    def _apply_min_max_builtin_call_effects(
+        self: _BuiltinCallEffectsHost,
+        name: str,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool,
+    ) -> TypeEnv:
+        """应用 min/max 的 iterable 与 key callback effects。"""
+        try:
+            candidates, key, _, is_single_iterable = self._min_max_call_parts(
+                name, args
+            )
+        except TypeFlowError:
+            return env
+        current = env
+        if is_single_iterable and candidates and arg_exprs:
+            current = self._apply_iterable_consumption_effects(
+                arg_exprs[0],
+                self._read_ref_like_value(candidates[0], current),
+                current,
+                stop_iteration_only=stop_iteration_only,
+            )
+            return self._apply_min_max_key_callback_effects(
+                name,
+                key,
+                [self._read_ref_like_value(candidates[0], current)],
+                True,
+                current,
+                call_site=f"{name}:key",
+                stop_iteration_only=stop_iteration_only,
+            )
+        return self._apply_min_max_key_callback_effects(
+            name,
+            key,
+            candidates,
+            False,
+            current,
+            call_site=f"{name}:key",
+            stop_iteration_only=stop_iteration_only,
+        )
+
+    def _apply_consumed_builtin_call_effects(
+        self: _BuiltinCallEffectsHost,
+        consumed_indices: tuple[int, ...],
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool,
+    ) -> TypeEnv:
+        """应用按参数索引声明的 builtin iterable consumption effects。"""
+        current = env
+        if stop_iteration_only:
+            branch = TypeEnv.unreachable()
+            for index in consumed_indices:
+                if index >= len(args):
+                    continue
+                iterable_expr = (
+                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                )
+                stopped, current = (
+                    self._apply_iterable_consumption_stop_prefix_and_normal_effects(
+                        iterable_expr,
+                        self._read_ref_like_value(args[index], current),
+                        current,
+                    )
+                )
+                branch = branch.join(
+                    stopped, max_members=self.max_variant_members
+                )
+            return branch if branch.reachable else env
+        for index in consumed_indices:
+            if index >= len(args):
+                continue
+            iterable_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            )
+            current = self._apply_iterable_consumption_effects(
+                iterable_expr,
+                self._read_ref_like_value(args[index], current),
+                current,
+            )
+        return current
 
     def _apply_print_call_effects(
         self: _BuiltinCallEffectsHost,
