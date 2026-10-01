@@ -4130,3 +4130,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `expression_host.pyi` 补齐 call-specific capability；目标文件 BasedPyright `0 errors`，Ruff/compileall/coding-standard/feature ownership
   通过，call/constructor/EH 窄回归 `164 passed / 30 subtests`，exception integration `282 passed / 35 subtests`。MIR 全包由 `1,335` 降至
   `1,279 errors`，剩余 MIR、composition-root、生成边界和最终 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-02 PRE-002 MIR dict-view iterator host closure
+
+- `DictViewIteratorLoweringMixin` 按 index-loop 模式补齐窄循环/metadata host contract，明确 target binding、dict-view value projection、loop CFG、
+  callable storage 与 cleanup 协作；运行时保持空 base，不改变 iterator dispatch、target store、ownership、zero-cost EH 或 ABI。
+- 对 iterator metadata 的 key/value、enumerate call source 与 iterator type name 增加显式 narrowing；目标文件 BasedPyright `0 errors`，
+  Ruff/compileall/coding-standard/feature ownership 通过，iterator/EH 回归 `212 passed / 10 subtests`，exception integration `282 passed /
+  35 subtests`。MIR 全包由 `1,279` 降至 `1,227 errors`，其余 iterator/loop、composition-root、生成边界与最终 ABI/LLJIT/native 长门禁
+ 仍未完成。

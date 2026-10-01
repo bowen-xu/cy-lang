@@ -2202,6 +2202,11 @@ overload、assignability、参数补全与 class registry 协作，运行时不�
 outer read/write 片段在静态分支继承 `FlowNameResolutionContext`，运行时仍为空 base，不改变名称绑定顺序；目标 BasedPyright/Ruff/compileall 通过，
 semantic scope/HIR `241 passed / 8 subtests`。HIR semantic package 错误由 299 降至 266，loops/variant/calls、bindings/exprs 及最终
 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-02 PRE-002 MIR dict-view iterator host closure：dict-view iterator 语法单元通过静态循环/metadata contract 解耦 target binding、value
+projection、CFG 与 callable-storage 协作；未修改 ANTLR/generated source，iterator metadata、enumerate source 和 type name 均在边界显式收窄，
+运行时 ownership、cleanup、zero-cost EH 与 ABI 保持不变。目标 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership
+通过；iterator/EH `212 passed / 10 subtests`，exception integration `282 passed / 35 subtests`；MIR `1,279 -> 1,227 errors`，剩余 iterator/loop、
+composition-root、生成边界与最终 ABI/LLJIT/native 验证仍列为未完成。
 2026-10-01 PRE-002 MIR expression lowering host closure：unary/attribute、binary/operator-call 与 dispatch/value 三个语法单元通过静态
 `ExpressionLoweringContext` contract 解耦；未修改 ANTLR/generated source，运行时 MRO、value ownership、cleanup、zero-cost EH 与 ABI 保持不变。
 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；表达式/EH `157 passed / 10 subtests`，exception

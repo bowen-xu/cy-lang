@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast
+
 from cyc.hir.nodes import (
+    HirCall,
     HirFor,
     HirPrimitiveType,
     HirTupleType,
@@ -10,28 +13,168 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.hir.type_nodes import HirIteratorTypeMetadata
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    from cyc.mir.ir import MirFunction
+    from cyc.mir.lower_host import LoweringHost
+
 __all__: list[str] = ["DictViewIteratorLoweringMixin"]
+
+
+def _dict_view_iterator_type_name(iterator_type: HirType) -> str:
+    """返回保存迭代器的具体类型名并拒绝未解析的类型。"""
+
+    if not isinstance(iterator_type, HirUnresolvedType):
+        raise TypeError("dict view iterator lowering requires an unresolved iterator type")
+    return iterator_type.name
+
+
+if TYPE_CHECKING:
+
+    class _DictViewIteratorHost(LoweringHost, Protocol):
+        """声明 dict-view iterator fragment 消费的循环与 metadata 能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _cleanup_vars: list[object]
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _iterator_type_metadata(self, typ: HirType) -> HirIteratorTypeMetadata: ...
+        def _dict_view_iterator_value_type(self, typ: HirType) -> HirType: ...
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _project_dict_value_callable_metadata(
+            self,
+            dict_var: MirVar | None,
+            dict_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> dict[str, object]: ...
+        def _apply_dict_value_callable_metadata(
+            self,
+            target: MirVar,
+            target_type: HirType | None,
+            **metadata: object,
+        ) -> None: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _load_int64(self, slot: MirVar, name: str) -> MirVar: ...
+        def _increment_int64_slot(self, slot: MirVar, name: str) -> None: ...
+        def _lower_dict_view_value(
+            self, dict_var: MirVar, value_type: HirType, index: MirVar
+        ) -> MirVar: ...
+        def _lower_dict_view_key(
+            self, dict_var: MirVar, key_type: HirType, index: MirVar
+        ) -> MirVar: ...
+        def _lower_dict_view_item_tuple(
+            self,
+            key_var: MirVar,
+            value_var: MirVar,
+            key_type: HirType,
+            value_type: HirType,
+            yielded_type: HirType,
+        ) -> MirVar: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+        def _dict_value_callable_abi_for_clean_signature(
+            self, dict_type: HirType | None
+        ) -> str | None: ...
+        def _dict_value_list_elem_callable_abi_for_clean_signature(
+            self, dict_type: HirType | None
+        ) -> str | None: ...
+        def _lower_dict_view_iterator_loop(
+            self,
+            stmt: HirFor,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _prepare_dict_view_iterator_targets(
+            self,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
+        def _initialize_dict_view_iterator_index(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            int64_type: HirPrimitiveType,
+        ) -> MirVar | None: ...
+        def _create_dict_view_iterator_blocks(
+            self,
+        ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]: ...
+        def _emit_dict_view_iterator_condition(
+            self,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            cond_block: MirBasicBlock,
+            body_block: MirBasicBlock,
+            merge_block: MirBasicBlock,
+            int64_type: HirPrimitiveType,
+        ) -> tuple[MirVar, MirVar, MirVar]: ...
+        def _emit_dict_view_iterator_body(self, *args: object) -> None: ...
+        def _emit_dict_view_iterator_step(
+            self,
+            loop_index_alloc: MirVar | None,
+            step_block: MirBasicBlock,
+            cond_block: MirBasicBlock,
+        ) -> None: ...
+        def _dict_view_iterator_dict_slot(self, iter_var: MirVar) -> MirVar: ...
+        def _dict_view_iterator_index_slot(self, iter_var: MirVar) -> MirVar: ...
+        def _dict_view_iterator_dict_type(self, iterator_type: HirType) -> HirType: ...
+        def _dict_view_iterator_target_uses_clean_callable_value(
+            self, iterator_type: HirType, target_type: HirType, source: str
+        ) -> bool: ...
+        def _dict_view_iterator_target_uses_clean_callable_list_value(
+            self, iterator_type: HirType, target_type: HirType, source: str
+        ) -> bool: ...
+
+else:
+
+    class _DictViewIteratorHost:
+        """运行时空基类；静态检查阶段由循环 contract 替代。"""
 
 
 class DictViewIteratorLoweringMixin:
     """Lower loops over `iter(dict.values())` and `iter(dict.items())`."""
 
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
     def _lower_for_dict_view_iterator(
-        self, stmt: HirFor, iterator_type: HirType
+        self: _DictViewIteratorHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
         metadata = self._iterator_type_metadata(iterator_type)
-        if iterator_type.name == "dict.items.iterator" and len(stmt.targets) == 2:
+        key_type = metadata.key
+        value_type = metadata.value
+        if key_type is None or value_type is None:
+            raise TypeError("dict view iterator metadata must define key and value types")
+        iterator_name = _dict_view_iterator_type_name(iterator_type)
+        if iterator_name == "dict.items.iterator" and len(stmt.targets) == 2:
             target_specs = [
-                (stmt.targets[0], metadata.key, "key"),
-                (stmt.targets[1], metadata.value, "dict_value"),
+                (stmt.targets[0], key_type, "key"),
+                (stmt.targets[1], value_type, "dict_value"),
             ]
         else:
             target_specs = self._loop_value_target_specs(
                 stmt.targets,
                 self._dict_view_iterator_value_type(iterator_type),
-                f"for over {iterator_type.name} expects one target or tuple-arity targets",
+                f"for over {iterator_name} expects one target or tuple-arity targets",
             )
         iter_var, _ = self._lower_expr(stmt.iterable)
         self._lower_dict_view_iterator_loop(
@@ -42,10 +185,14 @@ class DictViewIteratorLoweringMixin:
         )
 
     def _lower_for_enumerate_dict_view_iterator(
-        self, stmt: HirFor, iterator_type: HirType
+        self: _DictViewIteratorHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
         if len(stmt.targets) != 2:
-            raise TypeError(f"enumerate({iterator_type.name}) expects two targets")
+            raise TypeError(
+                f"enumerate({_dict_view_iterator_type_name(iterator_type)}) expects two targets"
+            )
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(dict view iterator) requires a call source")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_dict_view_iterator_loop(
@@ -63,7 +210,7 @@ class DictViewIteratorLoweringMixin:
         )
 
     def _lower_dict_view_iterator_loop(
-        self,
+        self: _DictViewIteratorHost,
         stmt: HirFor,
         iterator_type: HirType,
         iter_var: MirVar,
@@ -121,7 +268,7 @@ class DictViewIteratorLoweringMixin:
             self._restore_loop_target(target_name, old_binding)
 
     def _prepare_dict_view_iterator_targets(
-        self,
+        self: _DictViewIteratorHost,
         iterator_type: HirType,
         iter_var: MirVar,
         target_specs: list[tuple[str, HirType, str]],
@@ -134,8 +281,12 @@ class DictViewIteratorLoweringMixin:
         value_metadata = self._project_dict_value_callable_metadata(
             iter_var, dict_callable_storage_abi
         )
-        value_callable_abi = value_metadata["value_callable_abi"]
-        value_list_elem_callable_abi = value_metadata["value_list_elem_callable_abi"]
+        value_callable_abi = cast(
+            str | None, value_metadata["value_callable_abi"]
+        )
+        value_list_elem_callable_abi = cast(
+            str | None, value_metadata["value_list_elem_callable_abi"]
+        )
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if self._dict_view_iterator_target_uses_clean_callable_value(
@@ -152,20 +303,23 @@ class DictViewIteratorLoweringMixin:
                 )
             if (
                 source == "value"
-                and iterator_type.name == "dict.items.iterator"
+                and _dict_view_iterator_type_name(iterator_type) == "dict.items.iterator"
                 and isinstance(self._canonical_type(target_type), HirTupleType)
             ):
                 alloc.tuple_elem_callable_abis = (None, value_callable_abi)
                 alloc.tuple_elem_ref_inner_callable_abis = (
                     None,
-                    value_metadata.get("value_ref_inner_callable_abi"),
-            )
+                    cast(
+                        str | None,
+                        value_metadata.get("value_ref_inner_callable_abi"),
+                    ),
+                )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         return old_bindings, target_allocs
 
     def _initialize_dict_view_iterator_index(
-        self,
+        self: _DictViewIteratorHost,
         target_specs: list[tuple[str, HirType, str]],
         int64_type: HirPrimitiveType,
     ) -> MirVar | None:
@@ -190,7 +344,7 @@ class DictViewIteratorLoweringMixin:
         return loop_index_alloc
 
     def _create_dict_view_iterator_blocks(
-        self,
+        self: _DictViewIteratorHost,
     ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
         """创建保存迭代器循环控制流块并发射入口跳转。"""
 
@@ -208,7 +362,7 @@ class DictViewIteratorLoweringMixin:
         return cond_block, body_block, step_block, merge_block
 
     def _emit_dict_view_iterator_condition(
-        self,
+        self: _DictViewIteratorHost,
         iterator_type: HirType,
         iter_var: MirVar,
         cond_block: MirBasicBlock,
@@ -268,7 +422,7 @@ class DictViewIteratorLoweringMixin:
         return dict_var, idx_addr, idx_val
 
     def _emit_dict_view_iterator_body(
-        self,
+        self: _DictViewIteratorHost,
         stmt: HirFor,
         iterator_type: HirType,
         dict_var: MirVar,
@@ -303,7 +457,7 @@ class DictViewIteratorLoweringMixin:
         value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
         yielded_var = value_var
         key_var: MirVar | None = None
-        if iterator_type.name == "dict.items.iterator":
+        if _dict_view_iterator_type_name(iterator_type) == "dict.items.iterator":
             key_var = self._lower_dict_view_key(dict_var, key_type, idx_val)
             yielded_var = self._lower_dict_view_item_tuple(
                 key_var, value_var, key_type, value_type, yielded_type
@@ -346,7 +500,7 @@ class DictViewIteratorLoweringMixin:
             )
 
     def _emit_dict_view_iterator_step(
-        self,
+        self: _DictViewIteratorHost,
         loop_index_alloc: MirVar | None,
         step_block: MirBasicBlock,
         cond_block: MirBasicBlock,
@@ -361,7 +515,9 @@ class DictViewIteratorLoweringMixin:
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-    def _dict_view_iterator_dict_slot(self, iter_var: MirVar) -> MirVar:
+    def _dict_view_iterator_dict_slot(
+        self: _DictViewIteratorHost, iter_var: MirVar
+    ) -> MirVar:
         slot = self._current_func.new_var("dict_view_iter_dict_slot")
         slot.type = None
         self._copy_callable_storage_abi(slot, iter_var)
@@ -375,7 +531,9 @@ class DictViewIteratorLoweringMixin:
         )
         return slot
 
-    def _dict_view_iterator_index_slot(self, iter_var: MirVar) -> MirVar:
+    def _dict_view_iterator_index_slot(
+        self: _DictViewIteratorHost, iter_var: MirVar
+    ) -> MirVar:
         slot = self._current_func.new_var("dict_view_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -388,7 +546,9 @@ class DictViewIteratorLoweringMixin:
         )
         return slot
 
-    def _dict_view_iterator_owned_slot(self, iter_var: MirVar) -> MirVar:
+    def _dict_view_iterator_owned_slot(
+        self: _DictViewIteratorHost, iter_var: MirVar
+    ) -> MirVar:
         slot = self._current_func.new_var("dict_view_iter_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block.instructions.append(
@@ -401,29 +561,35 @@ class DictViewIteratorLoweringMixin:
         )
         return slot
 
-    def _dict_view_iterator_dict_type(self, iterator_type: HirType) -> HirType:
+    def _dict_view_iterator_dict_type(
+        self: _DictViewIteratorHost, iterator_type: HirType
+    ) -> HirType:
         from cyc.hir.nodes import HirDictType
 
         metadata = self._iterator_type_metadata(iterator_type)
+        if metadata.key is None or metadata.value is None:
+            raise TypeError("dict view iterator metadata must define key and value types")
         return HirDictType(key=metadata.key, value=metadata.value)
 
     def _dict_view_iterator_storage_type(
-        self, iterator_type: HirType
+        self: _DictViewIteratorHost, iterator_type: HirType
     ) -> HirUnresolvedType:
-        storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
+        storage_type = HirUnresolvedType(
+            name=f"{_dict_view_iterator_type_name(iterator_type)}.storage"
+        )
         metadata = self._iterator_type_metadata(iterator_type)
         storage_type.iterator_metadata.key = metadata.key
         storage_type.iterator_metadata.value = metadata.value
         return storage_type
 
     def _dict_view_iterator_target_uses_clean_callable_value(
-        self,
+        self: _DictViewIteratorHost,
         iterator_type: HirType,
         target_type: HirType,
         source: str,
     ) -> bool:
         if (
-            iterator_type.name == "dict.values.iterator"
+            _dict_view_iterator_type_name(iterator_type) == "dict.values.iterator"
             and source == "value"
         ):
             return (
@@ -433,7 +599,7 @@ class DictViewIteratorLoweringMixin:
                 == "clean"
             )
         if (
-            iterator_type.name == "dict.items.iterator"
+            _dict_view_iterator_type_name(iterator_type) == "dict.items.iterator"
             and source == "dict_value"
         ):
             return (
@@ -445,13 +611,13 @@ class DictViewIteratorLoweringMixin:
         return False
 
     def _dict_view_iterator_target_uses_clean_callable_list_value(
-        self,
+        self: _DictViewIteratorHost,
         iterator_type: HirType,
         target_type: HirType,
         source: str,
     ) -> bool:
         if (
-            iterator_type.name == "dict.values.iterator"
+            _dict_view_iterator_type_name(iterator_type) == "dict.values.iterator"
             and source == "value"
         ):
             return (
@@ -461,7 +627,7 @@ class DictViewIteratorLoweringMixin:
                 == "clean"
             )
         if (
-            iterator_type.name == "dict.items.iterator"
+            _dict_view_iterator_type_name(iterator_type) == "dict.items.iterator"
             and source == "dict_value"
         ):
             return (
