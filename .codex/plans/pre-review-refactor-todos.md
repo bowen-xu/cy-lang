@@ -4280,3 +4280,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   alloca/load/store 指令形状、primitive 类型、cleanup 或 ABI。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；MIR EH/attribute dependency `150 passed`；MIR 当前快照为
   `462 errors / 2,561 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR expression signature metadata host closure
+
+- `expression_signature_metadata.py` 与 `expression_helper_host.pyi` 将 tuple/list/dict callable ABI signature projection、storage type hint 与 clean
+  callable expression 判定纳入 `ExpressionHelperHost` Protocol；保持递归 metadata、callable ABI、ownership 与 native layout。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；callable-storage/MIR EH `341 passed / 3 subtests`，其中 4 个
+ 既有 `_hir_class_map` property setter 基线失败；MIR 当前快照为 `430 errors / 2,557 warnings`。剩余 composition-root、特殊长函数、生成边界与最终
+ ABI/LLJIT/native 门禁仍列为未完成。

@@ -1,6 +1,6 @@
 """声明 expression helper fragments 消费的完整 lowerer 能力。"""
 
-from typing import overload
+from typing import Protocol, overload
 
 from cyc.hir.nodes import (
     HirClass,
@@ -20,7 +20,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = ["ExpressionHelperHost"]
 
-class ExpressionHelperHost:
+class ExpressionHelperHost(Protocol):
     """为静态检查提供 expression helper 的宿主能力。"""
 
     _current_func: MirFunction
@@ -71,6 +71,10 @@ class ExpressionHelperHost:
         expression: HirExpression | None,
         clean_locals: set[str] | None = None,
     ) -> bool: ...
+    def _expr_storage_type_hint(self, expr: HirExpression) -> HirType | None: ...
+    def _list_elem_dict_value_callable_abi_for_clean_signature(
+        self, list_type: HirType | None
+    ) -> str | None: ...
     def _function_returns_clean_callable_value(self, function: HirFunction) -> bool: ...
     def _function_returns_clean_callable_list_value(
         self,
