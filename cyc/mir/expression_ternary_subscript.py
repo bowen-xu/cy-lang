@@ -2,7 +2,18 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 __all__: list[str] = ["ExpressionTernaryAndSubscriptLoweringMixin"]
+
+from cyc.mir.expression_host import ExpressionLoweringContext
+
+if TYPE_CHECKING:
+    _ExpressionTernarySubscriptHostBase = ExpressionLoweringContext
+else:
+
+    class _ExpressionTernarySubscriptHostBase:
+        pass
 
 from cyc.hir.nodes import (
     HirFunction,
@@ -20,7 +31,7 @@ from cyc.mir.ir import (
 )
 
 
-class ExpressionTernaryAndSubscriptLoweringMixin:
+class ExpressionTernaryAndSubscriptLoweringMixin(_ExpressionTernarySubscriptHostBase):
     """降低控制流三元表达式与 sequence/subscript 读取。"""
 
     _current_block: MirBasicBlock

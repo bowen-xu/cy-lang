@@ -2086,3 +2086,7 @@ semantic package `0 errors / 448 warnings`，手写 `cyc/` `2,835 -> 2,712 error
 `AssignmentLoweringHost` 明确 target type、subscript/dict store 协作；运行时 MRO 与 destructor/cleanup、callable-storage、sequence protocol、
 DICT_SET 顺序保持不变。目标文件 BasedPyright `0 errors / 11 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，assignment/
 expression dependency 回归 `12 passed / 10 subtests`；MIR `1,569 -> 1,560 errors`。其余 MIR 与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 MIR ternary/subscript expression host closure：`ExpressionTernaryAndSubscriptLoweringMixin` 通过 TYPE_CHECKING-only
+`ExpressionLoweringContext` 明确 current function/block、expression、narrowing、slice/tuple subscript 与 sequence getitem 能力；运行时 MRO、
+branch/temp/cleanup 顺序和 ABI 保持不变。目标文件 BasedPyright `0 errors / 2 warnings`，Ruff/compileall/coding-standard/feature ownership
+通过，assignment/expression dependency 与 MIR EH `155 passed / 10 subtests`；MIR `1,560 -> 1,539 errors`。

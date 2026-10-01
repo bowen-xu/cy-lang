@@ -4089,3 +4089,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   contract；运行时不改变 lowerer MRO，保留 destructor/cleanup、callable-storage metadata、sequence protocol 与 DICT_SET 顺序。
 - 目标文件 BasedPyright `0 errors / 11 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；assignment/expression dependency
   回归 `12 passed / 10 subtests`，MIR 全包由 `1,569` 降至 `1,560 errors`。其余 MIR feature、生成边界及最终 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR ternary/subscript expression host closure
+
+- `ExpressionTernaryAndSubscriptLoweringMixin` 通过 TYPE_CHECKING-only `ExpressionLoweringContext` 明确 current function/block、expression
+  lowering、narrowing、slice/tuple subscript 与 sequence getitem 能力；运行时不改变 `MirLowerer` MRO、临时变量/branch/cleanup 顺序或 ABI。
+- 目标文件 BasedPyright `0 errors / 2 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；assignment/expression dependency
+  与 MIR EH 回归 `155 passed / 10 subtests`，MIR 全包由 `1,560` 降至 `1,539 errors`。其余 MIR、生成边界及最终 ABI/LLJIT/native 长门禁仍未完成。
