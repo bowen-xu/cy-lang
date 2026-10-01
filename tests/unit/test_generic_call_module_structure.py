@@ -174,7 +174,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
         }
         self.assertEqual(set(), runtime_capabilities)
         self.assertIs(
-            GenericCallInferenceMixinBase, GenericCallInferenceMixin.__mro__[-2]
+            GenericCallInferenceMixinBase, GenericCallInferenceMixin.__mro__[-3]
         )
         host_source = _module_path(self.root, _HOST).read_text(encoding="utf-8")
         stub_source = (
@@ -183,7 +183,13 @@ class GenericCallModuleStructureTests(unittest.TestCase):
             .read_text(encoding="utf-8")
         )
         self.assertNotIn("def _resolve_type(", host_source)
-        self.assertIn("def _resolve_type(", stub_source)
+        self.assertNotIn("def _resolve_type(", stub_source)
+        semantic_stub_source = (
+            _module_path(self.root, f"{_PACKAGE}.semantic_inference_host")
+            .with_suffix(".pyi")
+            .read_text(encoding="utf-8")
+        )
+        self.assertIn("def _resolve_type(", semantic_stub_source)
         self.assertNotIn("TYPE_CHECKING", host_source + stub_source)
         self.assertNotIn("# pyright:", host_source + stub_source)
 

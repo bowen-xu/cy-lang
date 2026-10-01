@@ -23,7 +23,7 @@ __all__: list[str] = ["SemanticInferenceHostStructureTests"]
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _PACKAGE_PATH: Final[Path] = _ROOT / "cyc" / "hir" / "semantic_analysis"
 _SHARED_METHODS: Final[frozenset[str]] = frozenset(
-    {"_check_assignable", "_infer_expr", "_resolve_type"}
+    {"_check_assignable", "_infer_expr", "_replace_class_bindings", "_resolve_type"}
 )
 _FEATURE_HOSTS: Final[tuple[str, ...]] = (
     "call_expression_host",
@@ -39,6 +39,25 @@ def _host_class(module_name: str) -> ast.ClassDef:
     path = _PACKAGE_PATH / f"{module_name}.pyi"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     return next(statement for statement in tree.body if isinstance(statement, ast.ClassDef))
+
+
+def _contract_method_names(host: ast.ClassDef) -> set[str]:
+    """返回非 property accessor 的静态 contract 方法名。"""
+
+    names: set[str] = set()
+    for statement in host.body:
+        if not isinstance(statement, ast.FunctionDef):
+            continue
+        if any(
+            isinstance(decorator, ast.Name)
+            and decorator.id == "property"
+            or isinstance(decorator, ast.Attribute)
+            and decorator.attr in {"getter", "setter", "deleter"}
+            for decorator in statement.decorator_list
+        ):
+            continue
+        names.add(statement.name)
+    return names
 
 
 class SemanticInferenceHostStructureTests(unittest.TestCase):
@@ -66,11 +85,7 @@ class SemanticInferenceHostStructureTests(unittest.TestCase):
         """共享方法只能由中性 semantic host 声明一次。"""
 
         shared_host = _host_class("semantic_inference_host")
-        shared_methods = {
-            statement.name
-            for statement in shared_host.body
-            if isinstance(statement, ast.FunctionDef)
-        }
+        shared_methods = _contract_method_names(shared_host)
         self.assertEqual(_SHARED_METHODS, shared_methods)
 
         for module_name in _FEATURE_HOSTS:
@@ -79,11 +94,7 @@ class SemanticInferenceHostStructureTests(unittest.TestCase):
                 base_names = {
                     base.id for base in feature_host.bases if isinstance(base, ast.Name)
                 }
-                method_names = {
-                    statement.name
-                    for statement in feature_host.body
-                    if isinstance(statement, ast.FunctionDef)
-                }
+                method_names = _contract_method_names(feature_host)
                 self.assertIn("SemanticInferenceHostBase", base_names)
                 self.assertEqual(set(), _SHARED_METHODS.intersection(method_names))
 

@@ -2079,3 +2079,5 @@ BasedPyright `0 errors`。
 通过 property contract 消费；类型别名、递归 guard、异常深度与 match narrowing 行为保持。目标 BasedPyright `0/0`、TypeFlow 全集通过。
 2026-10-01 PRE-004 MIR exception-state ownership refinement：zero-cost EH region 与 cleanup-landing 状态不再由 lowering root 重复初始化，
 改由 exception state owner 统一维护；MIR EH `143 passed`，其余 cleanup/EH session 迁移仍列为未完成。
+2026-10-01 PRE-004 HIR structure-gate correction：property accessor 与共享 semantic stub 的静态 contract 现在按真实职责验证，HIR 结构回归
+`23 passed / 61 subtests`；未改变语法节点或类型推导行为。

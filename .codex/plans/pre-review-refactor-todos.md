@@ -3643,3 +3643,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 删除 `MirLowerer` 对 `_zero_cost_eh_region_stack` 与 `_emitting_zero_cost_cleanup_landing` 的重复初始化和重复类型声明，统一由
   `ExceptionLoweringStateMixin` 在 `super().__init__()` 中拥有；不改变 cleanup、zero-cost EH 或 exception transfer 行为。
 - 目标 compileall、Ruff、MIR EH `143 passed` 通过；cleanup/ownership 其余状态仍待完整 lowering session 迁移。
+
+### 2026-10-01 PRE-004 HIR structure-gate correction
+
+- 修正 semantic host 结构门禁，使 property getter/setter 不再被计为重复普通方法，并将 `_replace_class_bindings` 纳入共享 contract；GenericCall
+  MRO 断言改为验证真实 `GenericCallInferenceMixinBase -> SemanticInferenceHostBase` 链，`_resolve_type` 由共享 semantic stub 提供。
+- HIR semantic/flow/generic-call structure 回归 `23 passed / 61 subtests`；这是门禁断言修正，不改变运行时语义或对生成代码的范围。
