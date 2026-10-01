@@ -4239,3 +4239,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；clean-vref/exception ABI 窄回归 `74 passed`，MIR EH +
   exception integration `445 passed / 35 subtests`；MIR 全包由 `750` 降至 `681 errors / 2,798 warnings`。剩余 MIR、composition-root、生成边界与
   最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR control-flow host contract closure
+
+- `control_flow.py` 与 `match_control_flow_host.pyi` 收敛 if/while、静态条件、`isinstance` variant narrowing、break/continue cleanup 与 match
+  binding capability；统一 host 属性和 loop cleanup 类型，保持 CFG、narrowing、finally/catch 生命周期与 ownership 语义。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；heap lifecycle control-flow 回归 `43 passed`，MIR EH +
+  exception integration `425 passed / 35 subtests`；MIR 全包由 `681` 降至 `646 errors / 2,757 warnings`。vref 中一个 associated-type class-interface
+  用例仍复现既有 HIR TypeInferrer 基线失败，未由本批 MIR 修改引入，已保留记录。
