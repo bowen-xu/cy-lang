@@ -1,6 +1,6 @@
 """Operator overload inference for class values."""
 
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.function_specialization import FunctionSpecializationKind
@@ -15,10 +15,19 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.operator_host import OperatorInferenceHost
+
+    _OperatorInferenceHostBase = OperatorInferenceHost
+else:
+
+    class _OperatorInferenceHostBase:
+        pass
+
 __all__: list[str] = ["OperatorInferenceMixin"]
 
 
-class OperatorInferenceMixin:
+class OperatorInferenceMixin(_OperatorInferenceHostBase):
     """Resolve binary operators implemented by class special methods."""
 
     _OPERATOR_METHODS: ClassVar[dict[str, str]] = {
@@ -57,8 +66,16 @@ class OperatorInferenceMixin:
                 f"Class {cls.name} does not define {method_name} for operator {expr.op}"
             )
 
+        right_type = expr.right.resolved_type
+        if right_type is None:
+            self._infer_expr(expr.right)
+            right_type = expr.right.resolved_type
+        if right_type is None:
+            raise self._type_error_cls(
+                f"Operator operand {expr.op} has no resolved type"
+            )
         selected = overloads.resolve(
-            [expr.right.resolved_type],
+            [right_type],
             {},
             resolve_type=self._resolve_type,
             check_assignable=self._check_assignable,
@@ -170,7 +187,7 @@ class OperatorInferenceMixin:
             found_closed_class_param = True
         return found_closed_class_param
 
-    def _class_for_operator_receiver(self, typ: HirType) -> HirClass | None:
+    def _class_for_operator_receiver(self, typ: HirType | None) -> HirClass | None:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirUnresolvedType):
             return self._classes.get(typ.name)

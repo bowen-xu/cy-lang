@@ -2037,3 +2037,7 @@ narrowing/fallthrough/for-try override；statement/function/tuple host 与 inter
 cref inner type 显式收窄；generic class scope rebuild 使用 concrete scope owner，statement scope/tuple/host property contract 对齐。目标
 BasedPyright/Ruff/compileall 通过，semantic/name-resolution `251 passed / 26 subtests`；HIR semantic package 错误由 196 降至 183，loops/variant/calls/
 exceptions/operator 五个大职责闭包仍未完成。
+2026-10-01 PRE-002 HIR operator overload host closure：新增运行时为空的 `OperatorInferenceHost`，明确 receiver、callable parameter、class-
+constraint monomorphization、argument coercion 与 resolved expression contract；右操作数/resolved receiver 显式收窄，保持 lookup/candidate 顺序
+与比较结果检查。目标 BasedPyright/Ruff/compileall/feature ownership 通过，operator integration 与 call/generic structure `25 passed / 79
+subtests`；HIR semantic package 错误由 183 降至 159。

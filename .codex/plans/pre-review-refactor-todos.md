@@ -3980,3 +3980,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   对齐，未改变 generic metadata、overload registration 或名称解析顺序。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic/name-resolution 回归 `251 passed / 26 subtests`。HIR semantic package 错误由
   196 降至 183，loops/variant/calls/exceptions/operator 五个大职责闭包仍未完成。
+
+### 2026-10-01 PRE-002 HIR operator overload host closure
+
+- 新增运行时为空的 `OperatorInferenceHost` 静态契约，operator receiver、callable parameters、class-constraint monomorphization、argument
+  coercion 与 resolved expression 协作边界显式化；不改变 operator method lookup、closed-class specialization 或比较结果检查。
+- 对右操作数 resolved type 和 receiver type 做显式 narrowing；保持 overload candidate 顺序、错误类型和 operator metadata 写入顺序。
+- 目标 BasedPyright `0 errors`、Ruff/compileall/feature ownership 通过；operator integration 与 call/generic structure 回归 `25 passed / 79
+  subtests`。HIR semantic package 错误由 183 降至 159，loops/variant/calls/exceptions 仍待处理。
