@@ -2096,3 +2096,6 @@ state owner，保持 MIR/zero-cost EH 语义和 module-state snapshot 边界；M
 2026-10-01 PRE-004 MIR loop-state ownership closure：loop 语法单元使用显式 `MirLoopState` 持有 cleanup 栈与 for 深度，并移除 zero-cost 支持栈的重复
 root 初始化，保持 target binding、cleanup edge、step/merge 与 zero-cost EH 边界；compileall/Ruff/BasedPyright `0/0`，MIR EH + MIR/HIR write structure `145 passed`。剩余
 composition-root 完整迁移及最终 ABI/LLJIT/native 验证继续登记为未完成。
+2026-10-01 PRE-004 MIR module-session ownership increment：模块级 lowering 语法单元的 declaration、nested-function、外部依赖、callable/type-object
+ABI 与 vref metadata 已由 `MirLoweringModuleSession` 单一 owner 持有，保留 snapshot/restore 与独立 variant probe 兼容边界；BasedPyright/Ruff/compileall
+通过，MIR EH + MIR/HIR write structure `145 passed`。function execution/global/exception state、LLVMCodeGen 解耦和最终 ABI/LLJIT/native 验证仍未完成。

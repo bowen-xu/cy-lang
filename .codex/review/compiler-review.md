@@ -1916,3 +1916,7 @@ reset；BasedPyright `0/0`，MIR EH + MIR/HIR write structure `145 passed`。
 2026-10-01 PRE-004 MIR loop-state ownership closure：`_loop_stack` 与 `_for_depth` 已迁入显式 `MirLoopState`，并删除
 `_zero_cost_support_stack` 的重复 root 初始化，由单一 state owner 管理 loop cleanup/for 深度与 zero-cost 支持状态；保留 loop target、cleanup edge、step/merge 控制流与 host contract。BasedPyright `0/0`、Ruff/compileall、MIR EH +
 MIR/HIR write structure `145 passed`；MirLowerer/LLVMCodeGen 完整 session 迁移及 PRE-013 最终 ABI/LLJIT/native gate 仍未完成。
+2026-10-01 PRE-004 MIR module-session ownership increment：扩展 `MirLoweringModuleSession` 统一持有 module name、lowered class/nested-function
+索引、外部依赖类型、module declarations、callable storage、type-object ABI table 与 vref/runtime metadata；root 只保留 typed property 和
+既有 `FunctionModuleState` snapshot/restore。独立 variant probe 的无 root 模块名兼容边界保留。BasedPyright `0/0`、Ruff/compileall、MIR EH +
+MIR/HIR write structure `145 passed`；function execution/global/exception state 与 LLVMCodeGen collaborator migration 仍未完成。

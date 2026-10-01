@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.interface_type_object_constructors import (
     InterfaceTypeObjectConstructorLoweringMixin,
@@ -32,5 +34,14 @@ class VariantLoweringMixin(
 ):
     """组合 type-object、variant constructor、method 与 member dispatch。"""
 
-    _module_name: str | None = None
     _externalize_imported_dependencies: bool = False
+
+    @property
+    def _module_name(self) -> str | None:
+        """返回独立 variant probe 的兼容模块名。"""
+
+        return cast(str | None, self.__dict__.get("_module_name"))
+
+    @_module_name.setter
+    def _module_name(self, value: str | None) -> None:
+        self.__dict__["_module_name"] = value

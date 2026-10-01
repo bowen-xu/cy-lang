@@ -142,7 +142,6 @@ class MirLowerer(
         self._callable_storage_state = MirCallableStorageState.create()
         self._loop_state = MirLoopState.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
-        self._module_name: str | None = None
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
         self._current_func: MirFunction = cast(MirFunction, cast(object, None))
@@ -151,39 +150,16 @@ class MirLowerer(
             cast(object, None),
         )
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
-        self._lowered_class_ids: set[int] = set()
-        self._lowered_class_keys: set[tuple[str | None, str]] = set()
-        self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
-        self._nested_function_names: dict[int, str] = {}
-        self._nested_function_counter: int = 0
+        # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
         self._by_ref_capture_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
-        self._module_global_decls: list[HirVarDecl] = []
-        self._lowered_protocol_default_names: set[str] = set()
-        self._module_lifecycle_zero_cost_enabled: bool = False
         self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
         self._current_hir_func: HirFunction | None = None
-        self.function_runtime_vref_method_names: set[str] = set()
-        self.function_runtime_vref_reachable_method_names: set[str] = set()
-        self.function_class_callable_storage: dict[
-            str, ClassCallableFieldStorageMetadata
-        ] = {}
         self._capture_parameter_modes: FunctionCaptureParameterModes = (
             FunctionCaptureParameterModes()
         )
         self._saved_internal_module_state: FunctionExecutionState | None = None
-        self._vref_clean_callable_param_indices: dict[int, frozenset[int]] = {}
-        self._external_dependency_value_type_names: set[str] = set()
-        self._external_dependency_value_type_origins: dict[str, str] = {}
-        self._external_function_declaration_names: set[str] = set()
-        self._legacy_callable_storage_target_names: set[str] = set()
-        self._type_object_static_witness_tables: list[
-            MirTypeObjectStaticWitnessTable
-        ] = []
-        self._type_object_constructor_tables: list[MirTypeObjectConstructorTable] = []
-        self._type_object_static_witness_table_counter: int = 0
-        self._type_object_constructor_table_counter: int = 0
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar | None]] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
@@ -321,6 +297,189 @@ class MirLowerer(
         """兼容旧测试与 fragment 的显式 class-method 注入。"""
 
         self._module_session.class_methods = value
+
+    @property
+    @override
+    def _module_name(self) -> str | None:
+        return self._module_session.module_name
+
+    @_module_name.setter
+    def _module_name(self, value: str | None) -> None:
+        self._module_session.module_name = value
+
+    @property
+    def _lowered_class_ids(self) -> set[int]:
+        return self._module_session.lowered_class_ids
+
+    @_lowered_class_ids.setter
+    def _lowered_class_ids(self, value: set[int]) -> None:
+        self._module_session.lowered_class_ids = value
+
+    @property
+    def _lowered_class_keys(self) -> set[tuple[str | None, str]]:
+        return self._module_session.lowered_class_keys
+
+    @_lowered_class_keys.setter
+    def _lowered_class_keys(self, value: set[tuple[str | None, str]]) -> None:
+        self._module_session.lowered_class_keys = value
+
+    @property
+    def _nested_functions(self) -> list[MirFunction]:
+        return self._module_session.nested_functions
+
+    @_nested_functions.setter
+    def _nested_functions(self, value: list[MirFunction]) -> None:
+        self._module_session.nested_functions = value
+
+    @property
+    def _nested_function_names(self) -> dict[int, str]:
+        return self._module_session.nested_function_names
+
+    @_nested_function_names.setter
+    def _nested_function_names(self, value: dict[int, str]) -> None:
+        self._module_session.nested_function_names = value
+
+    @property
+    def _nested_function_counter(self) -> int:
+        return self._module_session.nested_function_counter
+
+    @_nested_function_counter.setter
+    def _nested_function_counter(self, value: int) -> None:
+        self._module_session.nested_function_counter = value
+
+    @property
+    def _lowered_protocol_default_names(self) -> set[str]:
+        return self._module_session.lowered_protocol_default_names
+
+    @_lowered_protocol_default_names.setter
+    def _lowered_protocol_default_names(self, value: set[str]) -> None:
+        self._module_session.lowered_protocol_default_names = value
+
+    @property
+    def _module_global_decls(self) -> list[HirVarDecl]:
+        return self._module_session.module_global_declarations
+
+    @_module_global_decls.setter
+    def _module_global_decls(self, value: list[HirVarDecl]) -> None:
+        self._module_session.module_global_declarations = value
+
+    @property
+    def _module_lifecycle_zero_cost_enabled(self) -> bool:
+        return self._module_session.lifecycle_zero_cost_enabled
+
+    @_module_lifecycle_zero_cost_enabled.setter
+    def _module_lifecycle_zero_cost_enabled(self, value: bool) -> None:
+        self._module_session.lifecycle_zero_cost_enabled = value
+
+    @property
+    def _legacy_callable_storage_target_names(self) -> set[str]:
+        return self._module_session.legacy_callable_storage_target_names
+
+    @_legacy_callable_storage_target_names.setter
+    def _legacy_callable_storage_target_names(self, value: set[str]) -> None:
+        self._module_session.legacy_callable_storage_target_names = value
+
+    @property
+    def _type_object_static_witness_tables(
+        self,
+    ) -> list[MirTypeObjectStaticWitnessTable]:
+        return self._module_session.static_witness_tables
+
+    @_type_object_static_witness_tables.setter
+    def _type_object_static_witness_tables(
+        self, value: list[MirTypeObjectStaticWitnessTable]
+    ) -> None:
+        self._module_session.static_witness_tables = value
+
+    @property
+    def _type_object_constructor_tables(
+        self,
+    ) -> list[MirTypeObjectConstructorTable]:
+        return self._module_session.constructor_tables
+
+    @_type_object_constructor_tables.setter
+    def _type_object_constructor_tables(
+        self, value: list[MirTypeObjectConstructorTable]
+    ) -> None:
+        self._module_session.constructor_tables = value
+
+    @property
+    def _type_object_static_witness_table_counter(self) -> int:
+        return self._module_session.static_witness_table_counter
+
+    @_type_object_static_witness_table_counter.setter
+    def _type_object_static_witness_table_counter(self, value: int) -> None:
+        self._module_session.static_witness_table_counter = value
+
+    @property
+    def _type_object_constructor_table_counter(self) -> int:
+        return self._module_session.constructor_table_counter
+
+    @_type_object_constructor_table_counter.setter
+    def _type_object_constructor_table_counter(self, value: int) -> None:
+        self._module_session.constructor_table_counter = value
+
+    @property
+    def _external_function_declaration_names(self) -> set[str]:
+        return self._module_session.external_function_declaration_names
+
+    @_external_function_declaration_names.setter
+    def _external_function_declaration_names(self, value: set[str]) -> None:
+        self._module_session.external_function_declaration_names = value
+
+    @property
+    def _vref_clean_callable_param_indices(self) -> dict[int, frozenset[int]]:
+        return self._module_session.vref_clean_callable_param_indices
+
+    @_vref_clean_callable_param_indices.setter
+    def _vref_clean_callable_param_indices(
+        self, value: dict[int, frozenset[int]]
+    ) -> None:
+        self._module_session.vref_clean_callable_param_indices = value
+
+    @property
+    def function_runtime_vref_method_names(self) -> set[str]:
+        return self._module_session.runtime_vref_method_names
+
+    @function_runtime_vref_method_names.setter
+    def function_runtime_vref_method_names(self, value: set[str]) -> None:
+        self._module_session.runtime_vref_method_names = value
+
+    @property
+    def function_runtime_vref_reachable_method_names(self) -> set[str]:
+        return self._module_session.runtime_vref_reachable_method_names
+
+    @function_runtime_vref_reachable_method_names.setter
+    def function_runtime_vref_reachable_method_names(self, value: set[str]) -> None:
+        self._module_session.runtime_vref_reachable_method_names = value
+
+    @property
+    def function_class_callable_storage(
+        self,
+    ) -> dict[str, ClassCallableFieldStorageMetadata]:
+        return self._module_session.class_callable_storage
+
+    @function_class_callable_storage.setter
+    def function_class_callable_storage(
+        self, value: dict[str, ClassCallableFieldStorageMetadata]
+    ) -> None:
+        self._module_session.class_callable_storage = value
+
+    @property
+    def _external_dependency_value_type_names(self) -> set[str]:
+        return self._module_session.external_value_type_names
+
+    @_external_dependency_value_type_names.setter
+    def _external_dependency_value_type_names(self, value: set[str]) -> None:
+        self._module_session.external_value_type_names = value
+
+    @property
+    def _external_dependency_value_type_origins(self) -> dict[str, str]:
+        return self._module_session.external_value_type_origins
+
+    @_external_dependency_value_type_origins.setter
+    def _external_dependency_value_type_origins(self, value: dict[str, str]) -> None:
+        self._module_session.external_value_type_origins = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""

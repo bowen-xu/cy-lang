@@ -3693,3 +3693,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `_zero_cost_support_stack` 的重复 root 初始化，统一由 analysis state owner 提供；保留既有 loop target、cleanup edge、step/merge 控制流和静态 host contract。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；MirLowerer/LLVMCodeGen 完整
   session/collaborator 迁移及 PRE-013 全量 ABI/LLJIT/native gate 仍未宣称完成。
+
+### 2026-10-01 PRE-004 MIR module-session ownership increment
+
+- 扩展 `MirLoweringModuleSession`，统一拥有 module name、lowered class/nested-function 索引、外部依赖类型、module declaration、callable
+  storage、type-object ABI table 与 vref/runtime metadata；`MirLowerer` 通过 typed property 保持既有 `FunctionModuleState` snapshot/restore
+  契约，variant 独立 probe 保留无 root 时的兼容模块名访问。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；这仍是 MirLowerer session
+  的增量 owner migration，剩余 function execution、global/exception state 与 LLVMCodeGen collaborator migration 继续登记。
