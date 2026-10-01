@@ -1994,3 +1994,6 @@ CST boundary 与 PRE-013 长门禁仍未完成。
 2026-10-01 PRE-002 HIR match-flow inference host closure：match flow 语法单元通过运行时空的 `MatchFlowInferenceHost` 声明 case narrowing、flow
 snapshot/intersection、destructor assignment 与 class/tuple pattern capability；optional pattern/subject type 在 assignability 前显式收窄。
 目标 BasedPyright/Ruff/compileall 通过，flow/semantic/typeflow adapter `181 passed / 24 subtests`；手写 `cyc/` 排除生成源后为 `2,529 errors`。
+2026-10-01 PRE-002 HIR variable-inference host closure：variable inference 语法单元通过运行时空的 `VariableInferenceHost` 明确 declaration/
+redefinition、protocol/variant storage、type-object/callable alias 与 destructor receiver capability；initializer/resolved type 在 assignability、
+cref binding 与 callable 检查前显式收窄。目标 BasedPyright/Ruff/compileall 通过，相关回归 `188 passed / 50 subtests`；手写 `cyc/` 为 `2,446 errors`。

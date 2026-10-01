@@ -1,6 +1,7 @@
 """Variable declaration inference helpers."""
 
 import copy
+from typing import TYPE_CHECKING
 
 from cyc.hir.nodes import (
     HirCall,
@@ -38,10 +39,19 @@ from cyc.hir.typed_direct_init import (
     direct_init_args_from_call,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.variable_host import VariableInferenceHost
+
+    _VariableInferenceHostBase = VariableInferenceHost
+else:
+
+    class _VariableInferenceHostBase:
+        pass
+
 __all__: list[str] = ["VariableInferenceMixin"]
 
 
-class VariableInferenceMixin:
+class VariableInferenceMixin(_VariableInferenceHostBase):
     """Infer variable declarations and track ref reassignment/delete state."""
 
     def _infer_var_decl(self, decl: HirVarDecl) -> None:
@@ -59,10 +69,11 @@ class VariableInferenceMixin:
 
     def _infer_var_redefinition(self, decl: HirVarDecl) -> None:
         target = decl.redefined_target
-        if not decl.initializer:
+        initializer = decl.initializer
+        if initializer is None:
             return
 
-        self._infer_expr(decl.initializer)
+        self._infer_expr(initializer)
         if isinstance(target, HirVarDecl) and target.resolved_type:
             if target.is_const or decl.is_const:
                 raise self._type_error_cls(
@@ -72,24 +83,29 @@ class VariableInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign cref variable {decl.name}")
             if self._is_protocol_type(target.resolved_type):
                 target.resolved_type = self._protocol_storage_type(target.resolved_type)
-            decl.initializer = self._coerce_protocol_value(
+            initializer = self._coerce_protocol_value(
                 target.protocol_annotation or target.resolved_type,
-                decl.initializer,
+                initializer,
             )
+            decl.initializer = initializer
             if self._is_variant_target(target.resolved_type) and not isinstance(
-                decl.initializer, HirVariantConsExpr
+                initializer, HirVariantConsExpr
             ):
-                decl.initializer = self._box_variant_expr(
-                    target.resolved_type, decl.initializer
-                )
+                initializer = self._box_variant_expr(target.resolved_type, initializer)
+                decl.initializer = initializer
             self._check_function_value_runtime_escape(
-                target.resolved_type, decl.initializer
+                target.resolved_type, initializer
             )
-            self._check_assignable(target.resolved_type, decl.initializer.resolved_type)
+            initializer_type = initializer.resolved_type
+            if initializer_type is None:
+                raise self._type_error_cls(
+                    f"Initializer for {decl.name} has no inferred type"
+                )
+            self._check_assignable(target.resolved_type, initializer_type)
             decl.resolved_type = target.resolved_type
             self._resolve_class_assign_initializer(decl)
-        elif decl.initializer.resolved_type is not None:
-            decl.resolved_type = decl.initializer.resolved_type
+        elif initializer.resolved_type is not None:
+            decl.resolved_type = initializer.resolved_type
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
         self._mark_destructor_local_constructor_receiver(decl)
@@ -102,13 +118,18 @@ class VariableInferenceMixin:
         target = decl.redefined_target
         if not isinstance(target, HirVarDecl) or target.resolved_type is None:
             return
-        self._match_narrowing_stack.append(
-            {f"name:{decl.name}": self._resolve_type(target.resolved_type)}
-        )
+        target_type = self._resolve_type(target.resolved_type)
+        if target_type is not None:
+            self._match_narrowing_stack.append({f"name:{decl.name}": target_type})
 
     def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
+        initializer = decl.initializer
+        if initializer is None:
+            raise self._type_error_cls(
+                f"Initialized variable {decl.name} is missing its initializer"
+            )
         type_alias_target = (
-            None if decl.type_annotation else self._type_alias_target(decl.initializer)
+            None if decl.type_annotation else self._type_alias_target(initializer)
         )
         if type_alias_target is not None:
             self._bind_type_alias_var(decl, type_alias_target)
@@ -119,23 +140,23 @@ class VariableInferenceMixin:
             decl_type = self._storage_type_context(decl.type_annotation)
             if not semantic_types_equal(decl_type, decl.type_annotation):
                 decl.type_annotation = decl_type
-            decl.initializer = self._rewrite_type_alias_direct_initializer(
-                decl, decl_type
-            )
+            initializer = self._rewrite_type_alias_direct_initializer(decl, decl_type)
+            decl.initializer = initializer
         if decl_type and isinstance(
-            decl.initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)
+            initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)
         ):
-            decl.initializer = self._infer_storage_expr(decl.initializer, decl_type)
+            initializer = self._infer_storage_expr(initializer, decl_type)
+            decl.initializer = initializer
         else:
-            self._infer_expr(decl.initializer)
-        class_alias_target = self._class_alias_target(decl.initializer)
+            self._infer_expr(initializer)
+        class_alias_target = self._class_alias_target(initializer)
         if class_alias_target is not None and not self._declares_type_object_context(
             decl
         ):
             self._bind_class_alias(decl, class_alias_target)
             return
 
-        alias_target = self._function_alias_target(decl.initializer)
+        alias_target = self._function_alias_target(initializer)
         if alias_target is not None:
             if decl.type_annotation and isinstance(
                 self._resolve_type(decl.type_annotation), HirFuncType
@@ -145,8 +166,8 @@ class VariableInferenceMixin:
                     alias_target, decl.type_annotation
                 )
                 self._ensure_function_inferred(alias_target)
-                decl.initializer.function_value_target = alias_target
-                decl.initializer.resolved_type = HirFuncType(
+                initializer.function_value_target = alias_target
+                initializer.resolved_type = HirFuncType(
                     params=[
                         param.type_annotation or HirUnresolvedType(name="?")
                         for param in alias_target.params
@@ -156,11 +177,19 @@ class VariableInferenceMixin:
                 )
                 decl.function_alias_target = alias_target
                 decl.resolved_type = self._resolve_type(decl.type_annotation)
+                if decl.resolved_type is None:
+                    raise self._type_error_cls(
+                        f"Callable type for {decl.name} is unresolved"
+                    )
                 self._check_function_value_runtime_escape(
-                    decl.resolved_type, decl.initializer
+                    decl.resolved_type, initializer
                 )
+                if initializer.resolved_type is None:
+                    raise self._type_error_cls(
+                        f"Callable initializer for {decl.name} has no inferred type"
+                    )
                 self._check_assignable(
-                    decl.resolved_type, decl.initializer.resolved_type
+                    decl.resolved_type, initializer.resolved_type
                 )
                 self._assigned.add(decl.name)
                 return
@@ -168,35 +197,38 @@ class VariableInferenceMixin:
                 self._bind_function_alias(decl, alias_target)
                 return
 
-        inferred = decl.initializer.resolved_type
+        inferred = initializer.resolved_type
         if decl.type_annotation is None:
             self._check_untyped_empty_container_initializer(decl)
         if decl.type_annotation and inferred:
             decl_type = decl.type_annotation
-            decl.initializer = self._coerce_type_object_value(
-                decl.initializer, decl_type
-            )
-            inferred = decl.initializer.resolved_type
+            initializer = self._coerce_type_object_value(initializer, decl_type)
+            decl.initializer = initializer
+            inferred = initializer.resolved_type
             if self._is_protocol_type(decl_type):
                 decl.protocol_annotation = decl_type
-                decl.initializer = self._coerce_protocol_value(
-                    decl_type, decl.initializer
-                )
-                inferred = decl.initializer.resolved_type
+                initializer = self._coerce_protocol_value(decl_type, initializer)
+                decl.initializer = initializer
+                inferred = initializer.resolved_type
                 decl_type = self._protocol_storage_type(decl_type)
                 decl.type_annotation = decl_type
-            if isinstance(
-                self._resolve_type(decl_type), HirCrefType
-            ) and not isinstance(self._resolve_type(inferred), HirCrefType):
-                decl.initializer = self._bind_cref_argument(
-                    decl.initializer, self._resolve_type(decl_type)
-                )
-                inferred = decl.initializer.resolved_type
-            decl.initializer = self._coerce_storage_value(decl.initializer, decl_type)
-            inferred = decl.initializer.resolved_type
+            resolved_decl_type = self._resolve_type(decl_type)
+            if isinstance(resolved_decl_type, HirCrefType) and not isinstance(
+                self._resolve_type(inferred), HirCrefType
+            ):
+                initializer = self._bind_cref_argument(initializer, resolved_decl_type)
+                decl.initializer = initializer
+                inferred = initializer.resolved_type
+            initializer = self._coerce_storage_value(initializer, decl_type)
+            decl.initializer = initializer
+            inferred = initializer.resolved_type
             self._check_function_value_runtime_escape(
-                decl.type_annotation, decl.initializer
+                decl.type_annotation, initializer
             )
+            if inferred is None:
+                raise self._type_error_cls(
+                    f"Initializer for {decl.name} has no inferred type"
+                )
             self._check_explicit_numeric_conversion_assignable(
                 decl.type_annotation, inferred
             )
@@ -232,6 +264,8 @@ class VariableInferenceMixin:
         if ctor is None:
             if not self._destructor_class_has_cleanup_risk(target_class, set()):
                 receivers.add(decl.name)
+            return
+        if not isinstance(ctor, HirFunction):
             return
         if self._destructor_constructor_call_is_static_no_unwind(target_class, ctor):
             receivers.add(decl.name)
@@ -369,6 +403,10 @@ class VariableInferenceMixin:
         self, decl: HirVarDecl, decl_type: HirType
     ) -> HirExpression:
         init = decl.initializer
+        if init is None:
+            raise self._type_error_cls(
+                f"Initialized variable {decl.name} is missing its initializer"
+            )
         if not isinstance(init, HirCall) or not isinstance(init.callee, HirNameRef):
             return init
         target = init.callee.resolved_def

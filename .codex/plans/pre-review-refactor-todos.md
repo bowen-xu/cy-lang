@@ -3888,3 +3888,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   pattern 协作边界显式化；optional pattern/subject type 在进入 assignability 检查前收窄。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；flow/semantic/typeflow adapter 回归 `181 passed / 24 subtests`。排除生成源后的手写
   `cyc/` 类型库存降至 `2,529 errors`；match 运行时语义、flow convergence 与 TypeInferrer MRO 保持不变。
+
+### 2026-10-01 PRE-002 HIR variable-inference host closure
+
+- 新增运行时为空的 `VariableInferenceHost` 静态契约，变量声明/重定义、protocol/variant storage、type-object alias、callable alias 与 destructor
+  receiver 协作边界显式化；initializer/resolved type 在进入 assignability、cref binding 和 callable 检查前收窄。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic/call/constructor/typeflow adapter 回归 `188 passed / 50 subtests`。排除生成源后的
+  手写 `cyc/` 类型库存降至 `2,446 errors`。

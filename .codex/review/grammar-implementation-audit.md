@@ -2168,3 +2168,6 @@ primitive method 与 alloc/dealloc 协作者；运行时不注入 host MRO。目
 2026-10-01 PRE-002 HIR match-flow inference host closure：match case narrowing、flow snapshot/intersection、destructor assignment 与 class/tuple
 pattern 语法职责改由静态 host contract 显式消费，运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall 通过，相关回归 `181 passed /
 24 subtests`，手写 `cyc/` 排除生成源后剩余 `2,529 errors`。
+2026-10-01 PRE-002 HIR variable-inference host closure：变量声明/重定义、protocol/variant storage、type-object/callable alias 与 destructor
+receiver 语法职责通过静态 host contract 解耦，运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall 通过，相关回归 `188 passed / 50 subtests`，
+手写 `cyc/` 排除生成源后剩余 `2,446 errors`。
