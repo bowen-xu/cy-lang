@@ -33,7 +33,6 @@ from cyc.mir.cleanup_contract import (
     CleanupEntry,
     CleanupLoopInfo,
 )
-from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.constructors import ConstructorCallLoweringMixin
 from cyc.mir.contains_calls import ContainsCallLoweringMixin
 from cyc.mir.control_flow import ControlFlowLoweringMixin
@@ -187,8 +186,6 @@ class MirLowerer(
         self._type_object_constructor_table_counter: int = 0
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar | None]] = []
-        self._constructor_initialized_fields_stack: list[set[str]] = []
-        self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
 

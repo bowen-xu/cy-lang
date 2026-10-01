@@ -1909,5 +1909,7 @@ contract 与阶段编排；同步收窄相关 `.pyi` getter/setter 边界。Base
 expression/callable fragments 通过 typed property contract 消费；BasedPyright `0/0`，MIR EH + call-expression structure `153 passed / 42 subtests`。
 2026-10-01 PRE-004 MIR cleanup-scope state ownership closure：scope stack 与 active cleanup range context 统一由 exception state owner 初始化和
 reset；BasedPyright `0/0`，MIR EH + MIR/HIR write structure `145 passed`。
+2026-10-01 PRE-004 MIR constructor-cleanup state ownership closure：constructor initialized-field/context stacks 已纳入 exception state owner，
+保持 function declaration、assignment 和 constructor cleanup 的 push/pop 顺序；BasedPyright `0/0`，相关回归 `145 passed`。
 2026-10-01 PRE-004 HIR structure-gate correction：结构测试改为识别 property contract 与共享 `_replace_class_bindings`，GenericCall MRO/继承 stub
 断言对齐真实层次；HIR semantic/flow/generic-call structure `23 passed / 61 subtests`。

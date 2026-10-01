@@ -6,6 +6,7 @@ from typing import cast
 
 from cyc.hir.nodes import HirType, HirVarDecl
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
     MirCatchCleanupLayout,
     MirCatchLandingSequence,
@@ -32,6 +33,8 @@ class ExceptionLoweringStateMixin:
         self._cleanup_vars: list[CleanupEntry] = []
         self._scope_stack: list[int] = []
         self._active_cleanup_range_context: CleanupRangeContext | None = None
+        self._constructor_initialized_fields_stack: list[set[str]] = []
+        self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         self._zero_cost_eh_region_stack: list[MirEHRegion] = []
         self._finally_stack: list[FinallyFrame] = []
         self._emitting_zero_cost_cleanup_landing: bool = False
@@ -95,6 +98,8 @@ class ExceptionLoweringStateMixin:
         self._finally_stack = []
         self._scope_stack = []
         self._active_cleanup_range_context = None
+        self._constructor_initialized_fields_stack = []
+        self._constructor_cleanup_context_stack = []
         self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
         self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
         self._zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = []

@@ -3669,6 +3669,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   lowering root 重复创建这些状态。
 - BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过；MIR EH + MIR/HIR write structure `145 passed`。
 
+### 2026-10-01 PRE-004 MIR constructor-cleanup state ownership closure
+
+- `_constructor_initialized_fields_stack` 与 `_constructor_cleanup_context_stack` 已迁入 `ExceptionLoweringStateMixin`，统一构造器 cleanup/EH
+  生命周期；function declaration 与 assignment fragments 继续通过原字段 contract 消费。
+- BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过；MIR EH + MIR/HIR write structure `145 passed`。
+
 ### 2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement
 
 - `_finally_stack` 与 cleanup entry 的初始生命周期已移入 `ExceptionLoweringStateMixin`；`MirLowerer` 保留静态 contract view，不再重复创建

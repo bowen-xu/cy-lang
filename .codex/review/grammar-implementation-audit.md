@@ -2089,5 +2089,7 @@ state owner，保持 MIR/zero-cost EH 语义和 module-state snapshot 边界；M
 已由 `MirCallableStorageState` 单一 owner 持有，保持 callable storage/ownership 边界；相关回归 `153 passed / 42 subtests`。
 2026-10-01 PRE-004 MIR cleanup-scope state ownership closure：cleanup scope stack 与 range context 的生命周期已并入 exception state owner，
 保持 cleanup rollback、finally transfer 与语法 lowering 行为；相关回归 `145 passed`。
+2026-10-01 PRE-004 MIR constructor-cleanup state ownership closure：构造器字段初始化与 cleanup context 栈已由 exception state owner 持有，
+保持 constructor ownership、cleanup rollback 与异常传播边界；相关回归 `145 passed`。
 2026-10-01 PRE-004 HIR structure-gate correction：property accessor 与共享 semantic stub 的静态 contract 现在按真实职责验证，HIR 结构回归
 `23 passed / 61 subtests`；未改变语法节点或类型推导行为。
