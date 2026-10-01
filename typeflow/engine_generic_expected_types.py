@@ -114,6 +114,10 @@ class _GenericExpectedTypesHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> AbstractValue | None: ...
 
+    def _static_expected_binding_value_for_conditional(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
     def _check_int_index(self, *args: object, **kwargs: object) -> None: ...
 
     def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
@@ -390,21 +394,7 @@ class GenericExpectedTypes:
             except TypeFlowError:
                 return None
         if isinstance(expr, ConditionalExpr):
-            condition = self._static_expected_binding_value_for_expr(expr.condition, env)
-            if condition is None or not self._static_expected_binding_is_bool_value(condition):
-                return None
-            if condition.const_value is True:
-                true_env, _ = self._refine_condition(expr.condition, env)
-                return self._static_expected_binding_value_for_expr(expr.true_expr, true_env)
-            if condition.const_value is False:
-                _, false_env = self._refine_condition(expr.condition, env)
-                return self._static_expected_binding_value_for_expr(expr.false_expr, false_env)
-            true_env, false_env = self._refine_condition(expr.condition, env)
-            true_value = self._static_expected_binding_value_for_expr(expr.true_expr, true_env)
-            false_value = self._static_expected_binding_value_for_expr(expr.false_expr, false_env)
-            if true_value is None or false_value is None:
-                return None
-            return true_value.join(false_value, max_members=self.max_variant_members)
+            return self._static_expected_binding_value_for_conditional(expr, env)
         value = self._static_expected_binding_value_for_collection_literal(expr, env)
         if value is not None:
             return value
@@ -445,6 +435,28 @@ class GenericExpectedTypes:
             except TypeFlowError:
                 return None
         return None
+
+    def _static_expected_binding_value_for_conditional(
+        self: _GenericExpectedTypesHost,
+        expr: ConditionalExpr,
+        env: TypeEnv,
+    ) -> AbstractValue | None:
+        """求解静态 generic binding 的条件表达式分支。"""
+        condition = self._static_expected_binding_value_for_expr(expr.condition, env)
+        if condition is None or not self._static_expected_binding_is_bool_value(condition):
+            return None
+        if condition.const_value is True:
+            true_env, _ = self._refine_condition(expr.condition, env)
+            return self._static_expected_binding_value_for_expr(expr.true_expr, true_env)
+        if condition.const_value is False:
+            _, false_env = self._refine_condition(expr.condition, env)
+            return self._static_expected_binding_value_for_expr(expr.false_expr, false_env)
+        true_env, false_env = self._refine_condition(expr.condition, env)
+        true_value = self._static_expected_binding_value_for_expr(expr.true_expr, true_env)
+        false_value = self._static_expected_binding_value_for_expr(expr.false_expr, false_env)
+        if true_value is None or false_value is None:
+            return None
+        return true_value.join(false_value, max_members=self.max_variant_members)
 
     def _static_expected_binding_value_for_collection_literal(
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv

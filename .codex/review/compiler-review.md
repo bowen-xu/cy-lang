@@ -1795,3 +1795,7 @@ summary value join 语义保持不变。目标 compileall/Ruff/BasedPyright 通�
 2026-10-01 PRE-010 TypeFlow named method summary dispatch closure：named method value 的 class-layer lookup、generic specialization、
 interface receiver narrowing 与 readonly summary materialization 已迁入独立协作者；builtin normalization、interface slot fallback、invalid
 type reporting 和 variant join 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow generic expected conditional closure：静态 generic expected binding 的 conditional refinement、constant branch
+selection 与 variant join 已迁入独立协作者；bool-like guard、condition refinement、branch environment 和 unknown-constant join 语义保持
+不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
