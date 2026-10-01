@@ -2201,6 +2201,9 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 `Sequence`/`Mapping` 支持 statement body、keyword-unpack 与 optional expression 的协变传递；没有修改 grammar/generated source 或 EH 行为。
 目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，精准回归 `18 passed`；HIR `205 -> 191 errors`，全仓手写 `cyc/`
 `2,916 -> 2,903 errors`。builder expression/statement、MIR、生成语法与最终 ABI/LLJIT/native 验证仍为待办。
+2026-10-01 PRE-013 latest inventory snapshot：coding-standard strict 为 `945 modules / 0 findings`，feature ownership/import-policy
+通过；HIR `191 errors / 623 warnings`，手写 `cyc/` `2,903 errors / 11,130 warnings`。builder expression/statement、MIR、生成边界以及
+composition-root、ABI、LLJIT/native 长门禁仍未完成，历史快照仅作变更轨迹记录。
 2026-10-01 PRE-013 semantic HIR closure snapshot：semantic analysis 147 modules 已达 BasedPyright `0 errors / 318 warnings`，全仓 strict
 coding-standard `944 modules / 0 findings` 与 feature ownership 通过；operator/type-alias/variant/exception/call/loop host 解耦和对应回归已记录。
 待办边界明确为 HIR builders `268`、MIR `1,568`、ANTLR grammar `1,037`、grounding `43` 及少量 profiler/tools/codegen 静态错误；TypeFlow/tools

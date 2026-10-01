@@ -4058,3 +4058,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，异常 effect 精准回归 `18 passed`；HIR 全包由 `205` 降至
   `191 errors`，全仓 `cyc/` 由 `2,916` 降至 `2,903 errors`。builder expression/statement、MIR、生成 grammar 与最终 ABI/LLJIT/native
   长门禁仍登记为未完成。
+
+### 2026-10-01 PRE-013 latest inventory snapshot
+
+- 最新 coding-standard strict 为 `945 modules / 0 findings`，feature ownership/import-policy audit 通过；本次未修改生成源或 `lljit/`。
+- 当前 HIR 为 `191 errors / 623 warnings`，手写 `cyc/` 全包为 `2,903 errors / 11,130 warnings`。剩余主要集中在
+  `builder_expressions.py`、`builder_statements.py`、MIR 与生成边界；这些项目仍列为后续职责批次，未宣称完成。

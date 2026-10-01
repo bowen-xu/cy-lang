@@ -2071,3 +2071,6 @@ coding-standard strict `944 modules / 0 findings`、feature ownership 通过。o
 argument 与 optional-expression 遍历改用只读 `Sequence`/`Mapping`，消除 statement/keyword-unpack 列表 invariant 诊断；保持 effect sequence、
 catch-all 与 zero-cost EH 行为。目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，异常 effect 精准回归 `18 passed`；HIR 全包
 `205 -> 191 errors`，全仓 `cyc/` `2,916 -> 2,903 errors`。builder expression/statement、MIR 和 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+2026-10-01 PRE-013 latest inventory snapshot：coding-standard strict 最新为 `945 modules / 0 findings`，feature ownership/import-policy
+audit 通过；HIR `191 errors / 623 warnings`，手写 `cyc/` 全包 `2,903 errors / 11,130 warnings`。剩余集中于两个 builder 大模块、MIR 与生成
+边界，未宣称 composition-root、ABI、LLJIT/native 长门禁完成。
