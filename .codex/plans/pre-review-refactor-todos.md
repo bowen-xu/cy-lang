@@ -3923,3 +3923,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 全仓手写 coding-standard strict：`934 modules / 0 findings`；feature ownership/import-policy：0 findings。
 - 这些结果只证明规范与静态边界的当前快照；HIR/MIR 剩余 open-host、三大 composition-root 完整 session/collaborator 迁移，以及 PRE-013
   全量行为/ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-01 PRE-002 HIR function-context host closure
+
+- 新增运行时为空的 `FunctionInferenceHost` 静态契约，函数体推断、模板延迟、参数准备、origin-module binding 与返回 ABI 状态恢复改为消费窄能力；
+  `FunctionInferenceMixin` 运行时 MRO 与 TypeInferrer state owner 不变。
+- 对返回/参数 resolved type 和默认值 assignability 做显式 narrowing，保持协议 storage、闭包捕获、模板分类和 finally 状态恢复顺序。
+- 目标 BasedPyright `0 errors`（24 warnings）、Ruff/compileall/feature ownership 通过；semantic scope/HIR 相关回归 `241 passed / 8 subtests`。
+  排除生成源后的手写 `cyc/` 类型库存降至 `2,238 errors / 7,267 warnings`；builder CST、MirLowerer/TypeInferrer/LLVMCodeGen 完整 composition-root
+  迁移与 PRE-013 长门禁仍未完成。

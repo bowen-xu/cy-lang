@@ -2183,3 +2183,6 @@ probe module-name state 的规范残留已清理；全仓手写 strict `934 modu
 2026-10-01 当前全仓静态库存复核：`cyc/` 排除生成源后 `2,292 errors / 7,384 warnings`，`typeflow/` `0 errors / 7,772 warnings`，`tools/` `0 errors /
 6,036 warnings`；手写 coding-standard strict `934 modules / 0 findings`，feature ownership/import-policy 0 findings。完整 composition-root
 session/collaborator 与 PRE-013 行为、ABI、LLJIT/native 验证仍登记为未完成。
+2026-10-01 PRE-002 HIR function-context host closure：函数上下文语法职责通过静态 `FunctionInferenceHost` 解耦函数体/模板/参数/返回 ABI 协作，
+运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall/feature ownership 通过，semantic scope/HIR `241 passed / 8 subtests`。手写 `cyc/`
+排除生成源后剩余 `2,238 errors / 7,267 warnings`；builder CST、三大 composition-root 完整迁移和最终 ABI/LLJIT/native 验证仍未完成。

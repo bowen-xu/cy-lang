@@ -2010,3 +2010,7 @@ guard/base linearization 顺序。目标 BasedPyright/Ruff/compileall 通过，p
 2026-10-01 当前全仓静态库存复核：排除统一 generated-source manifest 后，`cyc/` 为 `2,292 errors / 7,384 warnings`；`typeflow/` 为 `0 errors /
 7,772 warnings`；`tools/` 为 `0 errors / 6,036 warnings`。coding-standard strict `934 modules / 0 findings` 与 feature ownership 通过；这些静态
 结果不替代 composition-root 完整迁移或 PRE-013 全量行为/ABI/LLJIT/native 门禁。
+2026-10-01 PRE-002 HIR function-context host closure：函数体推断、模板延迟、参数准备、origin-module binding 与返回 ABI 状态恢复通过运行时为空的
+`FunctionInferenceHost` 静态 contract 解耦；显式收窄默认值/返回 resolved type，保持协议 storage、闭包捕获与 finally 恢复顺序。目标
+BasedPyright/Ruff/compileall/feature ownership 通过，semantic scope/HIR 回归 `241 passed / 8 subtests`；排除生成源后的手写 `cyc/` 为
+`2,238 errors / 7,267 warnings`，其余 composition-root 与 PRE-013 长门禁仍未完成。

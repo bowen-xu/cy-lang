@@ -1,5 +1,9 @@
 """管理 HIR 函数类型推断期间的上下文状态。"""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.function_specialization import FunctionSpecializationKind
@@ -16,10 +20,19 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.symbol_identity import FunctionCapability
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.function_context_host import FunctionInferenceHost
+
+    _FunctionInferenceHostBase = FunctionInferenceHost
+else:
+
+    class _FunctionInferenceHostBase:
+        pass
+
 __all__: list[str] = ["FunctionInferenceMixin"]
 
 
-class FunctionInferenceMixin:
+class FunctionInferenceMixin(_FunctionInferenceHostBase):
     """Infer function bodies while preserving enclosing inference state."""
 
     def _infer_function(self, func: HirFunction) -> None:
@@ -244,10 +257,14 @@ class FunctionInferenceMixin:
                             protocol_type, param.default
                         )
                     param_type = self._resolve_type(param.type_annotation)
-                    param.default = self._coerce_argument_expr(
-                        param.default, param_type
-                    )
-                    self._check_assignable(param_type, param.default.resolved_type)
+                    if param_type is not None:
+                        param.default = self._coerce_argument_expr(
+                            param.default, param_type
+                        )
+                        if param.default.resolved_type is not None:
+                            self._check_assignable(
+                                param_type, param.default.resolved_type
+                            )
             self._assigned.add(param.name)
 
         # 3. 闭包捕获值在进入函数体前也属于已赋值变量。
