@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from typing import cast, override
+from typing import cast, overload, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -46,9 +46,18 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
         typ = self._resolve_type(typ) if typ is not None else None
         return isinstance(typ, HirUnresolvedType) and typ.name == "slice"
 
+    @overload
+    def _resolve_type(self, typ: HirType) -> HirType: ...
+
+    @overload
+    def _resolve_type(self, typ: None) -> None: ...
+
     @override
-    def _resolve_type(self, t: HirType) -> HirType:
+    def _resolve_type(self, typ: HirType | None) -> HirType | None:
         """把类型节点解析为当前语义环境中的具体类型。"""
+        if typ is None:
+            return None
+        t = typ
         if isinstance(t, HirUnresolvedType):
             primitives = {
                 "int8": PrimitiveKind.INT8,

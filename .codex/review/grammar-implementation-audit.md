@@ -2126,3 +2126,6 @@ metadata 与左右顺序保持；主入口 112→26 行，BasedPyright/Ruff/comp
 2026-10-01 PRE-010 list slice assignment ownership closure：list slice assignment 的析构扫描与 replacement retain/clone 已拆为独立协作者，
 主入口 120→49 行；slice flags、写入前析构、clone/free 与 nested callable/container metadata 边界保持。目标 BasedPyright/Ruff/compileall
 通过，codegen value/structure `77 passed / 124 subtests`；全仓类型、composition-root 和最终 ABI/LLJIT/native 验证继续列为未完成。
+2026-10-01 PRE-002 HIR type-resolution overload closure：类型解析语法职责的 `_resolve_type` overload 与 shared semantic contract 对齐，
+保持 `None` 透传及递归 alias/container 解析顺序；目标 BasedPyright/Ruff/compileall 通过，HIR structure/semantic host `19 passed / 49 subtests`。
+`typeflow/`、`tools/` 的 BasedPyright 当前均为 `0 errors`，`cyc/` 剩余 open-host 与生成源边界诊断继续登记。

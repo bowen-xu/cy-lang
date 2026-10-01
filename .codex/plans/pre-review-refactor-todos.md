@@ -3773,3 +3773,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   保持 start/stop/step flag、destructor-before-write、replacement clone/free 顺序，以及 nested callable/container metadata 投影。
 - 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；codegen value/structure 回归 `77 passed / 124 subtests`。PRE-002 全仓类型债务、
   composition-root 完整迁移与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 HIR type-resolution overload closure
+
+- `TypeResolutionSupportMixin._resolve_type` 已与共享 semantic host 的 `HirType | None` overload contract 对齐，保留 `None` 透传与既有递归解析顺序；
+  关闭 `TypeCheckSupportMixin` 的 incompatible override 诊断，不改变类型解析行为。
+- 目标 BasedPyright、Ruff、compileall 通过；HIR structure/semantic host 回归 `19 passed / 49 subtests`。当前 `typeflow/` 与 `tools/` 已分别为
+  BasedPyright `0 errors`，`cyc/` 剩余诊断主要集中在未闭合的 mixin/open-host contract 与生成源排除边界。

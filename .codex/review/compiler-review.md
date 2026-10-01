@@ -1950,3 +1950,6 @@ Ruff/compileall，codegen value/structure `77 passed / 124 subtests`。
 2026-10-01 PRE-010 list slice assignment ownership closure：list slice assignment 语法单元已将 replaced-value destructor 与 replacement
 retain/clone preparation 分离，主入口 120→49 行；保留 slice flags、destructor-before-write、clone/free 顺序与 nested metadata。目标
 BasedPyright/Ruff/compileall 通过，codegen value/structure `77 passed / 124 subtests`；全仓类型、composition-root 与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 HIR type-resolution overload closure：`TypeResolutionSupportMixin._resolve_type` 已实现与 semantic host 一致的
+`HirType`/`None` overload，关闭 type-check support 的 incompatible override；目标 BasedPyright/Ruff/compileall 通过，HIR structure/semantic
+host `19 passed / 49 subtests`。`typeflow/` 与 `tools/` 当前 BasedPyright 已为 `0 errors`，`cyc/` open-host/生成源库存仍未完成。
