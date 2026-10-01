@@ -122,11 +122,6 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._extra_personality_functions: dict[str, str] = {}
         self._class_types: dict[str, object] = {}
         self._declaration_context = declaration_context or CodegenDeclarationContext()
-        self._hir_classes: list[HirClass] = self._declaration_context.classes
-        self._hir_class_map: dict[str, HirClass] = self._declaration_context.class_map
-        self._hir_protocol_map: dict[str, HirProtocol] = (
-            self._declaration_context.protocol_map
-        )
         self._callable_abi_metadata: MirCallableAbiMetadata = MirCallableAbiMetadata()
         self._vref_witness_descriptors: dict[str, object] = {}
         self._vref_witness_lookup_entries: dict[tuple[int, int], object] = {}
@@ -156,6 +151,18 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         """为外部 probe 或装配边界设置当前 IR builder。"""
 
         self._set_codegen_builder(builder)
+
+    @property
+    def _hir_classes(self) -> list[HirClass]:
+        return self._declaration_context.classes
+
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]:
+        return self._declaration_context.class_map
+
+    @property
+    def _hir_protocol_map(self) -> dict[str, HirProtocol]:
+        return self._declaration_context.protocol_map
 
     def _initialize_primitive_types(self) -> None:
         """创建 codegen 全程复用的 primitive LLVM 类型。"""
@@ -317,8 +324,6 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def set_hir_classes(self, classes: list[HirClass]) -> None:
         """设置 type layout 与 class ABI 生成所需的 HIR 类。"""
         self._declaration_context.set_classes(classes)
-        self._hir_classes = self._declaration_context.classes
-        self._hir_class_map = self._declaration_context.class_map
 
     def register_hir_classes(self, classes: list[HirClass]) -> None:
         """为外部 probe 登记额外的 HIR class，并刷新名称索引。"""
@@ -345,4 +350,3 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def set_hir_protocols(self, protocols: list[HirProtocol]) -> None:
         """设置 vref interface 生成所需的 HIR protocol。"""
         self._declaration_context.set_protocols(protocols)
-        self._hir_protocol_map = self._declaration_context.protocol_map

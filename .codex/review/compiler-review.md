@@ -1923,3 +1923,7 @@ MIR/HIR write structure `145 passed`；function execution/global/exception state
 2026-10-01 PRE-004 MIR global-state ownership increment：`_global_var_map` 与 `_global_init_stack` 已纳入同一 module session，保留 global
 registration、initializer cleanup、external-global lookup 的 key/顺序/ownership 语义；root 仅保留 typed property。Root BasedPyright `0/0`、
 Ruff/compileall、MIR EH + MIR/HIR write structure `145 passed`；standalone global fragment 的既有 open-host diagnostics 未通过 suppression 隐藏。
+2026-10-01 PRE-004 LLVM declaration-context and host-MRO closure：`LLVMCodeGen` 的 HIR class/protocol 索引改为直接消费
+`CodegenDeclarationContext`，移除 root duplicate fields；`LLVMTypeCodegenMixin`/`LLVMValueCodegenMixin` 接入 runtime-empty host base，
+静态 capability 仍由 `.pyi` contract 提供。Root BasedPyright `0/0`、Ruff/compileall，host/type/value structure `16 passed / 14 subtests`；
+LLVMCodeGen 完整 session/collaborator 与 PRE-013 ABI/LLJIT/native gate 仍未完成。

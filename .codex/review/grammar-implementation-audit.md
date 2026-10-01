@@ -2102,3 +2102,6 @@ ABI 与 vref metadata 已由 `MirLoweringModuleSession` 单一 owner 持有，�
 2026-10-01 PRE-004 MIR global-state ownership increment：全局变量语法单元的 `global_var_map` 与 initializer stack 已由 module session 持有，保持
 external-global lookup、initializer cleanup、key 顺序和 ownership；Root BasedPyright/Ruff/compileall 通过，相关回归 `145 passed`。standalone
 fragment 的既有开放 host 静态债务、function/exception state 与最终 ABI/LLJIT/native 验证仍列为未完成。
+2026-10-01 PRE-004 LLVM declaration-context and host-MRO closure：codegen 语法单元直接消费 `CodegenDeclarationContext` 的 class/protocol
+索引，type/value composite 通过 runtime-empty host base 对齐静态 capability contract；host/type/value structure `16 passed / 14 subtests`，
+Root BasedPyright/Ruff/compileall 通过。LLVMCodeGen 其余状态 collaborator 与最终 ABI/LLJIT/native 验证仍未完成。

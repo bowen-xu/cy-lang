@@ -3708,3 +3708,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   使用原有 key、遍历顺序和 ownership 语义；root 仅暴露 typed property，独立 global fragment 的现有 host 边界不改。
 - Root compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；global fragment 的 standalone
   open-host diagnostics 属于既有 mixin contract 基线，未被本批 suppression 掩盖。
+
+### 2026-10-01 PRE-004 LLVM declaration-context and host-MRO closure
+
+- `LLVMCodeGen` 不再复制 `_hir_classes`、`_hir_class_map`、`_hir_protocol_map`，改由 `CodegenDeclarationContext` 提供 typed property view；
+  `set_hir_classes`/`set_hir_protocols` 继续保持原有刷新顺序。
+- `LLVMTypeCodegenMixin` 与 `LLVMValueCodegenMixin` 接入各自 runtime-empty host base，静态 `.pyi` contract 仍只承担 capability typing，
+  修复结构门禁中 host 未进入预期 MRO 的缺口，不改变 IR provider、ABI 或 value lowering 行为。
+- Root LLVMCodeGen/types compileall、Ruff、BasedPyright `0 errors / 0 warnings`；codegen host/type/value structure `16 passed / 14 subtests`。
+  完整 LLVMCodeGen session/collaborator 迁移与 PRE-013 native/LLJIT 长测仍未完成。

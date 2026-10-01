@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.value_codegen_contracts import (
@@ -27,10 +27,18 @@ from cyc.hir.nodes import (
 from cyc.hir.type_identity import semantic_type_spelling
 from cyc.mir.ir import MirOperand, MirVar
 
+if TYPE_CHECKING:
+
+    class _ValueCodegenHostBase:
+        pass
+
+else:
+    _ValueCodegenHostBase = ValueCodegenHost
+
 __all__: list[str] = ["LLVMValueCodegenMixin"]
 
 
-class LLVMValueCodegenMixin:
+class LLVMValueCodegenMixin(_ValueCodegenHostBase):
     """Shared helpers for mapping MIR operands onto LLVM IR values."""
 
     def _bind_mir_var(
