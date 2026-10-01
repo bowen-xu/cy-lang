@@ -3294,3 +3294,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 kwargs/receiver readonly、definitely-exhausted iterator、allocation generation 与 call-site metadata 顺序；目标模块
   compileall/Ruff/BasedPyright（0 errors）通过，调用/方法精准回归 `445 passed / 249 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow operator-expression closure
+
+- 将 binary/unary expression 的 operand inference、cref/ref normalization、operator dispatch 和 effect application 抽为独立方法；
+  expression root 只负责运算 grammar dispatch，保留 membership ref-like read 与 call-site metadata 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，operator 精准回归 `43 passed / 3 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

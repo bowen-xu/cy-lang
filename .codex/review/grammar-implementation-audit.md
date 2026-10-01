@@ -1900,3 +1900,7 @@ effect application 从总表达式分派中分离；保留 kwargs、readonly、i
 2026-10-01 PRE-010 TypeFlow collection-literal closure：容器 literal 的子表达式推导与 list/array/set/tuple/dict materialization 已与
 总表达式 dispatch 解耦，保留 child order、dict key/value 配对和 storage type 边界。目标 compileall/Ruff/BasedPyright 通过，精准回归
 `53 passed`，TypeFlow 全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow operator-expression closure：binary/unary 的 operand/effect 协作与总表达式 dispatch 解耦，保留 membership
+ref-like read、operator dispatch 与 call-site metadata 边界。目标 compileall/Ruff/BasedPyright 通过，精准回归 `43 passed / 3 subtests`，
+TypeFlow 全集 `2129 passed / 383 subtests`。

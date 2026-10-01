@@ -1710,3 +1710,7 @@ allocation metadata 顺序不变。目标 compileall/Ruff/BasedPyright 通过，
 2026-10-01 PRE-010 TypeFlow collection-literal closure：list/array/set/tuple/dict literal 的 child traversal 与 materialization 已迁入
 独立 grammar-family 方法，root 只做 collection dispatch；dict key/value 顺序、container effect 与 storage metadata 保持不变。目标
 compileall/Ruff/BasedPyright 通过，literal/collection `53 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow operator-expression closure：binary/unary expression 的 operand inference、ref normalization、operator
+dispatch 与 effect application 已迁入独立方法；membership read、operator site key 与 effect 顺序不变。目标 compileall/Ruff/BasedPyright
+通过，operator 精准回归 `43 passed / 3 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。

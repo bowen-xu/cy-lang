@@ -139,6 +139,8 @@ class _ExpressionInferenceHost(Protocol):
     _infer_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_method_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_collection_literal_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_binary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_unary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_raise_value_for_statement: Callable[..., TypeEnv]
     _infer_call_args: Callable[..., list[AbstractValue]]
     _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
@@ -179,35 +181,9 @@ class ExpressionInference:
         if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral, DictLiteral)):
             return self._infer_collection_literal_for_statement(expr, env)
         if isinstance(expr, BinOp):
-            left, current = self._infer_expr_for_statement(expr.left, env)
-            right, current = self._infer_expr_for_statement(expr.right, current)
-            left = self._read_cref_value(left, current)
-            right = self._read_cref_value(right, current)
-            if expr.op in {"in", "not in"}:
-                right = self._read_ref_like_value(right, current)
-            value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
-            current = self._apply_binop_effects(
-                expr.op,
-                expr.left,
-                left,
-                expr.right,
-                right,
-                current,
-                call_site=f"binop:{id(expr)}",
-            )
-            return value, current
+            return self._infer_binary_for_statement(expr, env)
         if isinstance(expr, UnaryOp):
-            operand, current = self._infer_expr_for_statement(expr.operand, env)
-            operand = self._read_cref_value(operand, current)
-            value = self._infer_unaryop(expr.op, operand)
-            current = self._apply_unaryop_effects(
-                expr.op,
-                expr.operand,
-                operand,
-                current,
-                call_site=f"unaryop:{id(expr)}",
-            )
-            return value, current
+            return self._infer_unary_for_statement(expr, env)
         if isinstance(expr, FieldAccess):
             if isinstance(expr.receiver, Name):
                 binding = env.lookup(expr.receiver.name)
@@ -347,6 +323,44 @@ class ExpressionInference:
                 return self._set_literal_from_values(expr, element_values, env=current), current
             return self._tuple_literal_from_values(element_values, env=current), current
         raise TypeFlowError("unsupported collection literal")
+
+    def _infer_binary_for_statement(
+        self: _ExpressionInferenceHost, expr: BinOp, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """推导二元运算并应用其 operand effect。"""
+        left, current = self._infer_expr_for_statement(expr.left, env)
+        right, current = self._infer_expr_for_statement(expr.right, current)
+        left = self._read_cref_value(left, current)
+        right = self._read_cref_value(right, current)
+        if expr.op in {"in", "not in"}:
+            right = self._read_ref_like_value(right, current)
+        value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+        current = self._apply_binop_effects(
+            expr.op,
+            expr.left,
+            left,
+            expr.right,
+            right,
+            current,
+            call_site=f"binop:{id(expr)}",
+        )
+        return value, current
+
+    def _infer_unary_for_statement(
+        self: _ExpressionInferenceHost, expr: UnaryOp, env: TypeEnv
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """推导一元运算并应用 operand effect。"""
+        operand, current = self._infer_expr_for_statement(expr.operand, env)
+        operand = self._read_cref_value(operand, current)
+        value = self._infer_unaryop(expr.op, operand)
+        current = self._apply_unaryop_effects(
+            expr.op,
+            expr.operand,
+            operand,
+            current,
+            call_site=f"unaryop:{id(expr)}",
+        )
+        return value, current
 
     def _infer_call_for_statement(
         self: _ExpressionInferenceHost, expr: Call, env: TypeEnv
