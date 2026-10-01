@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 __all__: list[str] = ["ExpressionUnaryAndAttributeLoweringMixin"]
 
 from cyc.hir.match_narrowing import match_expr_key
@@ -23,7 +25,6 @@ from cyc.mir.expression_contract import (
     ExpressionLoweringResult,
     mir_hir_type,
 )
-from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.ir import (
     MirInstr,
     MirOperand,
@@ -31,13 +32,20 @@ from cyc.mir.ir import (
     Opcode,
 )
 
+if TYPE_CHECKING:
+    from cyc.mir.expression_host import ExpressionLoweringContext
 
-class ExpressionUnaryAndAttributeLoweringMixin:
+    _ExpressionUnaryAndAttributeHost = ExpressionLoweringContext
+else:
+
+    class _ExpressionUnaryAndAttributeHost:
+        """运行时空基类；静态检查阶段由完整宿主契约替代。"""
+
+
+class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost):
     """降低一元表达式、属性读取与 match narrowing 值。"""
 
-    def _lower_unary_expr(
-        self, expr: HirUnaryOp
-    ) -> ExpressionLoweringResult:
+    def _lower_unary_expr(self, expr: HirUnaryOp) -> ExpressionLoweringResult:
         ov, _ = self._lower_expr(expr.operand)
         primitive_target = self._primitive_unary_target(expr)
         if primitive_target is not None:
@@ -87,23 +95,19 @@ class ExpressionUnaryAndAttributeLoweringMixin:
             return v, expr.resolved_type
         return ov, expr.resolved_type
 
-    def _requires_inline_primitive_unary(self: ExpressionLoweringContext, expr: HirUnaryOp) -> bool:
+    def _requires_inline_primitive_unary(self, expr: HirUnaryOp) -> bool:
         if expr.op not in {"+", "-", "~"}:
             return False
         return self._type_requires_inline_primitive_operator(expr.operand.resolved_type)
 
-    def _type_requires_inline_primitive_operator(
-        self, typ: HirType | None
-    ) -> bool:
+    def _type_requires_inline_primitive_operator(self, typ: HirType | None) -> bool:
         canonical = self._canonical_type(typ)
         return (
             isinstance(canonical, HirPrimitiveType)
             and canonical.kind in INLINE_PRIMITIVE_OPERATOR_KINDS
         )
 
-    def _lower_attr_expr(
-        self, expr: HirAttr
-    ) -> ExpressionLoweringResult:
+    def _lower_attr_expr(self, expr: HirAttr) -> ExpressionLoweringResult:
         function_target = expr.function_value_target
         if isinstance(function_target, HirFunction):
             v = self._current_func.new_var("function_ptr")
@@ -184,7 +188,7 @@ class ExpressionUnaryAndAttributeLoweringMixin:
         return v, None
 
     def _lower_except_exception_attr_expr(
-        self: ExpressionLoweringContext,
+        self,
         expr: HirAttr,
     ) -> ExpressionLoweringResult | None:
         if not isinstance(expr.obj, HirNameRef) or not isinstance(
@@ -214,7 +218,7 @@ class ExpressionUnaryAndAttributeLoweringMixin:
         return None
 
     def _except_binding_has_object_field(
-        self: ExpressionLoweringContext,
+        self,
         except_decl: HirVarDecl,
         field_name: str,
     ) -> bool:
@@ -227,9 +231,7 @@ class ExpressionUnaryAndAttributeLoweringMixin:
             return field_name in self._class_fields.get(typ.name, {})
         return False
 
-    def _match_narrowed_expr_var(
-        self, expr: HirExpression
-    ) -> MirVar | None:
+    def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
         key = match_expr_key(expr)
         if key is None:
             return None
@@ -239,7 +241,7 @@ class ExpressionUnaryAndAttributeLoweringMixin:
         return None
 
     def _lower_match_narrowed_expr_value(
-        self: ExpressionLoweringContext,
+        self,
         expr: HirExpression,
         narrowed: MirVar,
     ) -> ExpressionLoweringResult:

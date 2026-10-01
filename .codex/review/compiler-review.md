@@ -2098,3 +2098,8 @@ storage 全套的 `_hir_class_map` setter 失败已在基线复现，作为独�
 variant coercion 与 lvalue capability；enumerate source 和缺失 target type 在窄边界收敛，静态展开、metadata 与 store 顺序不变。目标文件
 BasedPyright `0 errors / 41 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，tuple integration `59 passed`；MIR
 `1,503 -> 1,474 errors`。
+2026-10-01 PRE-002 MIR expression lowering host closure：unary/attribute、binary/operator-call 与 dispatch/value 三个 expression fragment 通过
+TYPE_CHECKING-only `ExpressionLoweringContext` 收敛 lowering、callable-storage、exception-field 与 type-object capability；运行时仍为空 base，
+不改变 MRO、临时值/cleanup/zero-cost EH 或 ABI。`expression_host.pyi` 补齐 active exception binding type contract，目标 BasedPyright `0 errors`，
+Ruff/compileall/coding-standard/feature ownership 通过；窄回归 `157 passed / 10 subtests`、exception integration `282 passed / 35 subtests`；MIR
+`1,474 -> 1,335 errors`。完整 MirLowerer/TypeInferrer/LLVMCodeGen composition-root 迁移及 PRE-013 ABI/LLJIT/native 长门禁仍未完成。

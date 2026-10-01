@@ -4111,3 +4111,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   lvalue 能力；enumerate source 显式收窄为 `HirCall`，目标类型在缺失 metadata 时回退到 tuple element type，保持静态展开和 target store 顺序。
 - 目标文件 BasedPyright `0 errors / 41 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，tuple integration `59 passed`；MIR
   全包由 `1,503` 降至 `1,474 errors`。其余 iterator/loop feature、生成边界和最终 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR expression lowering host closure
+
+- `expression_unary_attributes.py`、`expression_binary_operators.py` 与 `expression_dispatch_values.py` 统一通过 TYPE_CHECKING-only
+  `ExpressionLoweringContext` 消费 expression lowering、callable-storage、exception-field 与 type-object capability；运行时保持空 base，
+  不改变 `MirLowerer` MRO、临时值顺序、cleanup、zero-cost EH 或 ABI。
+- `expression_host.pyi` 补齐 active exception binding type contract，并移除跨 host 的显式 `self` 注解；目标文件 BasedPyright `0 errors`，
+  Ruff/compileall/coding-standard/feature ownership 通过，表达式/EH 窄回归 `157 passed / 10 subtests`，exception integration `282 passed /
+  35 subtests`。MIR 全包由 `1,474` 降至 `1,335 errors`，剩余 MIR feature、composition-root 完整迁移、生成边界与最终 ABI/LLJIT/native
+  长门禁仍未完成。
