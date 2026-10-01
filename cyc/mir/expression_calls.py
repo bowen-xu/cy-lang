@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirAttr,
@@ -37,8 +38,30 @@ from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["CallExpressionLoweringMixin"]
 
 
-class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLoweringMixin):
+if TYPE_CHECKING:
+    from cyc.mir.expression_host import ExpressionLoweringContext
+
+    _CallExpressionLoweringHost = ExpressionLoweringContext
+else:
+
+    class _CallExpressionLoweringHost:
+        """运行时空基类；静态检查阶段由函数 lowering contract 替代。"""
+
+
+class CallExpressionLoweringMixin(
+    AttributeCallLoweringMixin,
+    BuiltinCallLoweringMixin,
+    _CallExpressionLoweringHost,
+):
     """Lower direct calls, method calls, constructors, and call-like deref."""
+
+    if TYPE_CHECKING:
+
+        def _lower_builtin_call_expr(
+            self,
+            expr: HirCall,
+            callee_name: str,
+        ) -> tuple[MirVar, HirType | None] | None: ...
 
     def _lower_call_expr(self, expr: HirCall) -> ExpressionLoweringResult:
         """Lower a call after dispatching special forms and direct calls."""
@@ -395,7 +418,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
 
     def _lower_call_unpack_temps(self, expr: HirCall) -> None:
         for temp in expr.unpack_temporaries:
-            self._lower_var_decl(temp)
+            self._lower_var_decl(cast(HirVarDecl, temp))
 
     def _lower_explicit_deref_call(
         self,

@@ -2103,3 +2103,8 @@ TYPE_CHECKING-only `ExpressionLoweringContext` 收敛 lowering、callable-storag
 不改变 MRO、临时值/cleanup/zero-cost EH 或 ABI。`expression_host.pyi` 补齐 active exception binding type contract，目标 BasedPyright `0 errors`，
 Ruff/compileall/coding-standard/feature ownership 通过；窄回归 `157 passed / 10 subtests`、exception integration `282 passed / 35 subtests`；MIR
 `1,474 -> 1,335 errors`。完整 MirLowerer/TypeInferrer/LLVMCodeGen composition-root 迁移及 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+2026-10-01 PRE-002 MIR call-expression host closure：`CallExpressionLoweringMixin` 通过 `ExpressionLoweringContext` 静态 contract 收敛
+constructor/builtin/grounded call、callable storage 与 zero-cost unwind capability；`unpack_temporaries` 仅增加 `HirVarDecl` narrowing，不改变
+参数补全、ownership、cleanup、EH 或 ABI 顺序。目标 BasedPyright `0 errors`，Ruff/compileall/coding-standard/feature ownership 通过；窄回归
+`164 passed / 30 subtests`、exception integration `282 passed / 35 subtests`；MIR `1,335 -> 1,279 errors`。剩余 MIR 和完整
+MirLowerer/TypeInferrer/LLVMCodeGen composition-root 迁移及 PRE-013 ABI/LLJIT/native 长门禁仍未完成。

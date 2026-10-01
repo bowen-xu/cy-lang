@@ -1425,6 +1425,11 @@ ANTLR/生成文件、HIR/MIR 语义、zero-cost EH、payload ownership 或 LLJIT
 `889/0`、tools BasedPyright error level `0`、compileall/Ruff、feature ownership `passed`，精准测试 `42 passed /
 25 subtests` 和 `2 passed`。剩余拆分、composition-root 完整解耦、长函数与最终全量/ABI/LLJIT/native 门禁继续列为
 未完成。
+2026-10-01 PRE-002 MIR call-expression host closure：call expression 语法单元通过静态 `ExpressionLoweringContext` contract 收敛 constructor、
+builtin、grounded call、callable-storage 与 zero-cost unwind 协作；未修改 ANTLR/generated source，`unpack_temporaries` 只做 `HirVarDecl`
+narrowing，运行时 MRO、ownership、cleanup、EH 与 ABI 保持不变。目标 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership
+通过；call/constructor/EH `164 passed / 30 subtests`，exception integration `282 passed / 35 subtests`；MIR `1,335 -> 1,279 errors`，剩余
+MIR composition-root、生成边界与最终 ABI/LLJIT/native 验证仍列为未完成。
 
 2026-10-01 MIR control-flow static condition closure：静态条件与 `isinstance` 类型关系分析已从
 `cyc/mir/control_flow.py` 提取到独立模块，并以窄 `ControlFlowStaticConditionHost` 读取类型查询能力；语法生成物、

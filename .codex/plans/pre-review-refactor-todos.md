@@ -4121,3 +4121,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   Ruff/compileall/coding-standard/feature ownership 通过，表达式/EH 窄回归 `157 passed / 10 subtests`，exception integration `282 passed /
   35 subtests`。MIR 全包由 `1,474` 降至 `1,335 errors`，剩余 MIR feature、composition-root 完整迁移、生成边界与最终 ABI/LLJIT/native
   长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR call-expression host closure
+
+- `CallExpressionLoweringMixin` 通过 `ExpressionLoweringContext` 的静态 call contract 收敛 constructor、builtin、grounded call、callable
+  storage 与 zero-cost unwind capability；仅在 `unpack_temporaries` 边界增加 `HirVarDecl` 显式 narrowing，不改变 call/constructor 参数补全、
+  ownership、cleanup、EH 或 ABI 顺序。
+- `expression_host.pyi` 补齐 call-specific capability；目标文件 BasedPyright `0 errors`，Ruff/compileall/coding-standard/feature ownership
+  通过，call/constructor/EH 窄回归 `164 passed / 30 subtests`，exception integration `282 passed / 35 subtests`。MIR 全包由 `1,335` 降至
+  `1,279 errors`，剩余 MIR、composition-root、生成边界和最终 ABI/LLJIT/native 长门禁仍未完成。

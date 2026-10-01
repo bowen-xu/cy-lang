@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import overload
 
 from cyc.grounding.grounded import GroundedFunction
+from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirAttr,
@@ -48,6 +49,7 @@ class ExpressionLoweringContext:
     _by_ref_capture_names: set[str]
     _match_narrowing_stack: list[dict[str, MirVar | None]]
     _cleanup_vars: list[CleanupEntry]
+    _grounding: GroundingSpace
 
     @overload
     def _canonical_type(self, _typ: None) -> None: ...
@@ -60,6 +62,86 @@ class ExpressionLoweringContext:
     def _lower_binop_expr(self, _expr: HirBinOp) -> ExpressionLoweringResult: ...
     def _lower_unary_expr(self, _expr: HirUnaryOp) -> ExpressionLoweringResult: ...
     def _lower_call_expr(self, _expr: HirCall) -> ExpressionLoweringResult: ...
+    def _lower_interface_type_object_constructor_call(
+        self, _expr: HirCall
+    ) -> ExpressionLoweringResult | None: ...
+    def _lower_variant_type_object_constructor_call(
+        self, _expr: HirCall
+    ) -> ExpressionLoweringResult | None: ...
+    def _constructor_class_for_call(self, _call: HirCall) -> HirClass | None: ...
+    def _resolved_constructor_for_call(
+        self, _call: HirCall
+    ) -> HirFunction | None: ...
+    def _emit_constructor_call(
+        self,
+        *,
+        class_name: str,
+        self_var: MirVar,
+        ctor: HirFunction | None,
+        args: list[MirVar],
+        unwind_label: str | None = None,
+    ) -> None: ...
+    def _lower_constructor_arg_exprs(
+        self, _ctor: HirFunction | None, _call: HirCall
+    ) -> list[MirVar]: ...
+    def _zero_value(
+        self, _function: MirFunction, _value_type: HirType | None
+    ) -> MirVar: ...
+    def _emit_grounded_call(
+        self, _name: str, _args: list[HirExpression]
+    ) -> MirVar: ...
+    def _lower_builtin_call_expr(
+        self, _expr: HirCall, _callee_name: str
+    ) -> tuple[MirVar, HirType | None] | None: ...
+    def _complete_call_args(
+        self,
+        _function: HirFunction,
+        _args: list[HirExpression],
+        _kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+    ) -> list[HirExpression]: ...
+    def _mark_callable_result_storage_abi_from_functions(
+        self,
+        _result: MirVar,
+        _result_type: HirType | None,
+        _funcs: list[HirFunction],
+    ) -> None: ...
+    def _expr_is_legacy_callable_boundary_source(
+        self, _expr: HirExpression | None
+    ) -> bool: ...
+    def _tuple_needs_cleanup(self, _value_type: HirType | None) -> bool: ...
+    def _copy_callable_storage_abi_preserving_existing(
+        self, _target: MirVar, _source: MirVar | None
+    ) -> None: ...
+    def _materialize_owned_subscript_source(
+        self,
+        _value: MirVar,
+        _typ: HirType | None,
+        *,
+        transfer_callable_ownership: bool = False,
+        transfer_container_ownership: bool = False,
+        transfer_tuple_ownership: bool = False,
+        transfer_variant_ownership: bool = False,
+    ) -> MirVar: ...
+    def _call_target_functions(self, _expr: HirCall) -> list[HirFunction]: ...
+    def _lower_var_decl(self, _declaration: HirVarDecl) -> None: ...
+    def _apply_ref_inner_callable_storage_abi(
+        self,
+        _target: MirVar,
+        _target_type: HirType | None,
+        _source: MirVar,
+    ) -> None: ...
+    def _active_zero_cost_unwind_label(self) -> str | None: ...
+    def _active_zero_cost_catch_cleanup_label(self) -> str | None: ...
+    def _zero_cost_function_cleanup_unwind_label(
+        self, *, force: bool = False
+    ) -> str | None: ...
+    def _zero_cost_scope_cleanup_rethrow_unwind_label(
+        self, _parent_unwind_label: str | None
+    ) -> str | None: ...
+    def _active_zero_cost_region_handles_scope_cleanup(self) -> bool: ...
+    def _zero_cost_function_needs_cleanup(self) -> bool: ...
     def _lower_call_special_cases(
         self, _expr: HirCall
     ) -> ExpressionLoweringResult | None: ...
