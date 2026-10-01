@@ -1880,3 +1880,6 @@ body lowering，保留 list/index slots、enumerate、nested callable metadata�
 2026-10-01 PRE-010 MIR list-iterator body/condition refinement：list iterator lowering 已完成 condition、target metadata 与 body 协作者收口，
 并保留原始 `LIST_GET_ADDR` payload 字段集合，避免 metadata 扩散。主入口 95 行，MIR function/EH `150 passed / 73 subtests`，compiler
 strict `561 modules / 0 findings`。
+2026-10-01 PRE-010 TypeFlow summary-return field write closure：summary solver 的 definite/maybe return-field writes 与 ownership roots 已迁入
+独立协作者；global/captured/parameter roots、include_maybe 和 join 顺序保持不变。目标 BasedPyright `0 errors`，TypeFlow `2129 passed /
+383 subtests`，compileall/Ruff 通过；其余 summary parameter writes/deletes 仍待后续职责批次。

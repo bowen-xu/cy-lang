@@ -204,6 +204,10 @@ class _SummarySolverHost(
         [dict[tuple[str, str], AbstractValue], dict[tuple[str, str], AbstractValue]],
         dict[tuple[str, str], AbstractValue],
     ]
+    _join_summary_return_field_writes: Callable[..., tuple[
+        dict[tuple[str, str], AbstractValue],
+        dict[tuple[str, str], AbstractValue],
+    ]]
     _param_field_writes_from_result: Callable[
         ..., dict[tuple[int, str], AbstractValue]
     ]
@@ -452,54 +456,27 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     return_value, max_members=self.max_variant_members
                 )
                 next_effects = summary.effects.join(summary_effects)
-                current_return_field_writes = self._return_field_writes_from_result(
-                    key,
-                    return_value,
-                    result.effect_env,
-                    extra_roots=(
-                        *current_param_field_writes.values(),
-                        *current_param_index_writes.values(),
-                        *current_param_field_index_writes.values(),
-                        *current_param_index_field_writes.values(),
-                        *current_param_field_index_field_writes.values(),
-                        *(binding.value for binding in current_global_writes.values()),
-                        *(
-                            binding.value
-                            for binding in current_captured_writes.values()
-                        ),
-                    ),
-                )
-                next_return_field_writes = self._join_return_field_writes(
-                    summary.return_field_writes,
-                    current_return_field_writes,
-                )
-                current_maybe_return_field_writes = (
-                    self._return_field_writes_from_result(
-                        key,
-                        return_value,
-                        result.effect_env,
-                        extra_roots=(
-                            *current_maybe_param_field_writes.values(),
-                            *current_maybe_param_index_writes.values(),
-                            *current_maybe_param_field_index_writes.values(),
-                            *current_maybe_param_index_field_writes.values(),
-                            *current_maybe_param_field_index_field_writes.values(),
-                            *current_maybe_param_contained_field_writes.values(),
-                            *(
-                                binding.value
-                                for binding in current_global_writes.values()
-                            ),
-                            *(
-                                binding.value
-                                for binding in current_captured_writes.values()
-                            ),
-                        ),
-                        include_maybe=True,
-                    )
-                )
-                next_maybe_return_field_writes = self._join_return_field_writes(
-                    summary.maybe_return_field_writes,
-                    current_maybe_return_field_writes,
+                (
+                    next_return_field_writes,
+                    next_maybe_return_field_writes,
+                ) = self._join_summary_return_field_writes(
+                    key=key,
+                    return_value=return_value,
+                    result=result,
+                    summary=summary,
+                    current_global_writes=current_global_writes,
+                    current_captured_writes=current_captured_writes,
+                    current_param_field_writes=current_param_field_writes,
+                    current_param_index_writes=current_param_index_writes,
+                    current_param_field_index_writes=current_param_field_index_writes,
+                    current_param_index_field_writes=current_param_index_field_writes,
+                    current_param_field_index_field_writes=current_param_field_index_field_writes,
+                    current_maybe_param_field_writes=current_maybe_param_field_writes,
+                    current_maybe_param_index_writes=current_maybe_param_index_writes,
+                    current_maybe_param_field_index_writes=current_maybe_param_field_index_writes,
+                    current_maybe_param_index_field_writes=current_maybe_param_index_field_writes,
+                    current_maybe_param_field_index_field_writes=current_maybe_param_field_index_field_writes,
+                    current_maybe_param_contained_field_writes=current_maybe_param_contained_field_writes,
                 )
                 next_summary = replace(summary)
                 next_summary.return_value = next_value
@@ -560,6 +537,86 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             )
         finally:
             self.current_module = previous_module
+
+    def _join_summary_return_field_writes(
+        self: _SummarySolverHost,
+        *,
+        key: FunctionKey,
+        return_value: AbstractValue,
+        result: BlockResult,
+        summary: FunctionSummary,
+        current_global_writes: dict[str, BindingFact],
+        current_captured_writes: dict[str, BindingFact],
+        current_param_field_writes: dict[tuple[int, str], AbstractValue],
+        current_param_index_writes: dict[tuple[int, object], AbstractValue],
+        current_param_field_index_writes: dict[
+            tuple[int, tuple[str, ...], object], AbstractValue
+        ],
+        current_param_index_field_writes: dict[
+            tuple[int, object, tuple[str, ...]], AbstractValue
+        ],
+        current_param_field_index_field_writes: dict[
+            tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+        ],
+        current_maybe_param_field_writes: dict[tuple[int, str], AbstractValue],
+        current_maybe_param_index_writes: dict[tuple[int, object], AbstractValue],
+        current_maybe_param_field_index_writes: dict[
+            tuple[int, tuple[str, ...], object], AbstractValue
+        ],
+        current_maybe_param_index_field_writes: dict[
+            tuple[int, object, tuple[str, ...]], AbstractValue
+        ],
+        current_maybe_param_field_index_field_writes: dict[
+            tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+        ],
+        current_maybe_param_contained_field_writes: dict[
+            tuple[int, str], AbstractValue
+        ],
+    ) -> tuple[
+        dict[tuple[str, str], AbstractValue],
+        dict[tuple[str, str], AbstractValue],
+    ]:
+        """Join definite and maybe return-field writes from one summary iteration."""
+
+        current_return_field_writes = self._return_field_writes_from_result(
+            key,
+            return_value,
+            result.effect_env,
+            extra_roots=(
+                *current_param_field_writes.values(),
+                *current_param_index_writes.values(),
+                *current_param_field_index_writes.values(),
+                *current_param_index_field_writes.values(),
+                *current_param_field_index_field_writes.values(),
+                *(binding.value for binding in current_global_writes.values()),
+                *(binding.value for binding in current_captured_writes.values()),
+            ),
+        )
+        next_return_field_writes = self._join_return_field_writes(
+            summary.return_field_writes,
+            current_return_field_writes,
+        )
+        current_maybe_return_field_writes = self._return_field_writes_from_result(
+            key,
+            return_value,
+            result.effect_env,
+            extra_roots=(
+                *current_maybe_param_field_writes.values(),
+                *current_maybe_param_index_writes.values(),
+                *current_maybe_param_field_index_writes.values(),
+                *current_maybe_param_index_field_writes.values(),
+                *current_maybe_param_field_index_field_writes.values(),
+                *current_maybe_param_contained_field_writes.values(),
+                *(binding.value for binding in current_global_writes.values()),
+                *(binding.value for binding in current_captured_writes.values()),
+            ),
+            include_maybe=True,
+        )
+        next_maybe_return_field_writes = self._join_return_field_writes(
+            summary.maybe_return_field_writes,
+            current_maybe_return_field_writes,
+        )
+        return next_return_field_writes, next_maybe_return_field_writes
 
     def _copy_summary_effect_state(
         self: _SummarySolverHost,
