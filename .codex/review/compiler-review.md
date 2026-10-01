@@ -2007,3 +2007,6 @@ guard/base linearization 顺序。目标 BasedPyright/Ruff/compileall 通过，p
 2026-10-01 PRE-003 strict coding-standard residual closure：补齐 builder visitor 与 MirLowerer session properties Docstring，移除已由静态 host
 覆盖的 statement ignore，收短/解释 global ignore，并以显式 backing field 替代 variant probe 的 `__dict__` 动态访问。全仓手写 strict 为
 `934 modules / 0 findings`，Ruff/feature ownership 通过，相关回归 `164 passed / 42 subtests`；PRE-002 类型库存与 PRE-013 长门禁仍未完成。
+2026-10-01 当前全仓静态库存复核：排除统一 generated-source manifest 后，`cyc/` 为 `2,292 errors / 7,384 warnings`；`typeflow/` 为 `0 errors /
+7,772 warnings`；`tools/` 为 `0 errors / 6,036 warnings`。coding-standard strict `934 modules / 0 findings` 与 feature ownership 通过；这些静态
+结果不替代 composition-root 完整迁移或 PRE-013 全量行为/ABI/LLJIT/native 门禁。

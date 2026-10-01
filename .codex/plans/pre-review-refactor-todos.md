@@ -3916,3 +3916,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   standalone global ignore 改为中文边界说明，variant probe 模块名使用显式 backing field，不再动态访问 `__dict__`。
 - 全仓手写 strict coding-standard 达到 `934 modules / 0 findings`，Ruff 与 feature ownership policy 通过；相关 HIR/MIR/codegen 回归
   `164 passed / 42 subtests`，目标 BasedPyright `0 errors`。PRE-002 全仓类型与 PRE-013 长门禁仍未完成。
+### 2026-10-01 当前全仓静态库存复核
+
+- `cyc/`（排除统一 generated-source manifest）：`2,292 errors / 7,384 warnings`。
+- `typeflow/`：`0 errors / 7,772 warnings`；`tools/`：`0 errors / 6,036 warnings`。
+- 全仓手写 coding-standard strict：`934 modules / 0 findings`；feature ownership/import-policy：0 findings。
+- 这些结果只证明规范与静态边界的当前快照；HIR/MIR 剩余 open-host、三大 composition-root 完整 session/collaborator 迁移，以及 PRE-013
+  全量行为/ABI/LLJIT/native 门禁仍未完成。

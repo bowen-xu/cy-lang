@@ -2180,3 +2180,6 @@ interface default validation 语法职责通过静态 host contract 解耦，运
 2026-10-01 PRE-003 strict coding-standard residual closure：builder 静态 visitor、MirLowerer session properties、global fragment ignore 与 variant
 probe module-name state 的规范残留已清理；全仓手写 strict `934 modules / 0 findings`，Ruff/feature ownership 通过，HIR/MIR/codegen 回归
 `164 passed / 42 subtests`。生成文件仍按统一 manifest 排除，未修改生成物。
+2026-10-01 当前全仓静态库存复核：`cyc/` 排除生成源后 `2,292 errors / 7,384 warnings`，`typeflow/` `0 errors / 7,772 warnings`，`tools/` `0 errors /
+6,036 warnings`；手写 coding-standard strict `934 modules / 0 findings`，feature ownership/import-policy 0 findings。完整 composition-root
+session/collaborator 与 PRE-013 行为、ABI、LLJIT/native 验证仍登记为未完成。
