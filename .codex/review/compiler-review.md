@@ -1970,3 +1970,6 @@ passed / 61 subtests`，zero-cost/payload/cleanup 顺序保持。
 2026-10-01 PRE-002 MIR reflection static host closure：reflection 语法单元改为 TYPE_CHECKING-only `ExpressionLoweringContext` host base，静态
 contract 覆盖 type/class、variant-index、exception-record 与 lvalue helper；运行时空 host 不进入 `MirLowerer.__mro__`。目标 BasedPyright/Ruff/
 compileall 通过，expression dependency/helper/structure `16 passed / 28 subtests`；全仓类型、composition-root 与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+2026-10-01 PRE-002 MIR global-variable static host closure：global lowering 语法单元改为 TYPE_CHECKING-only `FunctionLoweringHost` base，静态
+contract 覆盖 module-global、constructor/cleanup/destructor 与 zero-cost landing 能力，运行时 host 不进入 lowerer MRO。目标 BasedPyright/Ruff/
+compileall 通过，MIR function/expression/EH 回归 `157 passed / 83 subtests`；全仓类型与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。

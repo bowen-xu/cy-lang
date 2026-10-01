@@ -3824,3 +3824,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   tag 合并显式断言非空，保持 `isinstance`/`type`/`hasattr` 的 opcode 与顺序。
 - 目标 BasedPyright/Ruff/compileall 通过；expression dependency/helper/structure `16 passed / 28 subtests`。全仓类型债务、composition-root 完整迁移及
   PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR global-variable static host closure
+
+- `cyc/mir/globals.py` 改为 TYPE_CHECKING-only `FunctionLoweringHost` base，并显式声明 global map、initializer rollback stack 与 current block；运行时不把
+  host contract 注入 `MirLowerer.__mro__`。
+- 补齐 global lowering 所需 destructor/constructor/cleanup capability contract，收窄 optional initializer 与 module-origin key 类型，保留 global
+  registration、initializer rollback、destructor 顺序及 zero-cost cleanup landing。
+- 目标 BasedPyright/Ruff/compileall 通过；MIR function/expression/EH 回归 `157 passed / 83 subtests`。全仓剩余类型债务、composition-root 完整迁移及
+  PRE-013 ABI/LLJIT/native 长门禁仍未完成。

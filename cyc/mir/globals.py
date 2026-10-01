@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
 from contextlib import contextmanager
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -13,6 +14,7 @@ from cyc.hir.nodes import (
     HirModule,
     HirNameRef,
     HirNode,
+    HirType,
     HirVarDecl,
 )
 from cyc.hir.traversal import walk_hir
@@ -23,14 +25,27 @@ from cyc.mir.eh import (
     MirResumeTerminator,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    _GlobalVariableHostBase = FunctionLoweringHost
+else:
+
+    class _GlobalVariableHostBase:
+        pass
 
 __all__: list[str] = ["GlobalVariableLoweringMixin"]
 
 
-class GlobalVariableLoweringMixin:
+class GlobalVariableLoweringMixin(_GlobalVariableHostBase):  # pyright: ignore[reportImplicitAbstractClass]  # fragment host is supplied by MirLowerer.
     """Collect module globals and emit current-module initialization stores."""
 
+    _current_block: MirBasicBlock
+    _global_var_map: dict[tuple[str | None, str], MirVar]
+    _global_init_stack: list[tuple[MirVar, HirType | None]]
+
+    @override
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
         self._global_var_map = {}
         globals_: list[MirGlobalVar] = []
@@ -77,6 +92,7 @@ class GlobalVariableLoweringMixin:
             is_external_declaration=is_external,
         )
 
+    @override
     def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
         if not isinstance(
             self._canonical_type(decl.resolved_type or decl.type_annotation),
@@ -97,8 +113,9 @@ class GlobalVariableLoweringMixin:
             decl.resolved_type or decl.type_annotation
         )
 
+    @override
     def _collect_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
-        seen: set[tuple[str, str]] = set()
+        seen: set[tuple[str | None, str]] = set()
         result: list[HirVarDecl] = []
         pending: list[HirVarDecl] = []
 
@@ -146,7 +163,7 @@ class GlobalVariableLoweringMixin:
     ) -> list[HirVarDecl]:
         if not self._externalize_imported_dependencies:
             return []
-        seen: set[tuple[str, str]] = {
+        seen: set[tuple[str | None, str]] = {
             self._global_key(decl) for decl in self._module_global_decls
         }
         result: list[HirVarDecl] = []
@@ -232,6 +249,7 @@ class GlobalVariableLoweringMixin:
                             continue
                         yield member
 
+    @override
     def _emit_module_global_initializers(self) -> None:
         self._global_init_stack = []
         for decl in self._module_global_decls:
@@ -297,15 +315,19 @@ class GlobalVariableLoweringMixin:
     def _lower_module_global_initializer_expr(
         self, decl: HirVarDecl
     ) -> ExpressionLoweringResult:
+        initializer = decl.initializer
+        if initializer is None:
+            raise TypeError("module global initializer is required")
         if (
             self._uses_zero_cost_exceptions()
             and self._global_init_stack
-            and any(isinstance(node, HirCall) for node in walk_hir([decl.initializer]))
+            and any(isinstance(node, HirCall) for node in walk_hir([initializer]))
         ):
             with self._module_global_cleanup_eh_region("module_global_init_cleanup"):
-                return self._lower_expr(decl.initializer)
-        return self._lower_expr(decl.initializer)
+                return self._lower_expr(initializer)
+        return self._lower_expr(initializer)
 
+    @override
     def _emit_module_global_finalizers(self) -> None:
         for decl in reversed(self._module_global_decls):
             target = self._global_var_map.get(self._global_key(decl))
@@ -360,15 +382,18 @@ class GlobalVariableLoweringMixin:
         return cleanup_block
 
     @contextmanager
-    def _module_global_cleanup_eh_region(self, name: str) -> Iterator[None]:
+    def _module_global_cleanup_eh_region(self, name: str) -> Generator[None, None, None]:
         landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
-        landing_pad = self._current_func.landing_blocks[landing.label]
+        landing_pad = cast(
+            MirLandingPad, self._current_func.landing_blocks[landing.label]
+        )
         region = MirEHRegion(name=name, landing_pad=landing_pad)
         with self._zero_cost_eh_region(region):
             yield
 
-    def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None:
-        return self._global_var_map.get(self._global_key(decl))
+    @override
+    def _module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None:
+        return self._global_var_map.get(self._global_key(declaration))
 
     def _module_global_for_name(self, name: str) -> MirVar | None:
         current_module = self._current_function_origin_module

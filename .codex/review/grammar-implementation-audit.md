@@ -2144,3 +2144,6 @@ zero-cost EH、payload borrow 与 cleanup 分析边界。目标 BasedPyright/Ruf
 2026-10-01 PRE-002 MIR reflection static host closure：reflection 语法单元的 `isinstance`/`type`/`hasattr` lowering 通过静态 host contract 消费
 type/class、variant-index、exception-record 与 lvalue 能力，运行时 host 仍为空且不改变 lowerer MRO。目标 BasedPyright/Ruff/compileall 通过，相关
 expression dependency/helper/structure `16 passed / 28 subtests`；全仓类型与最终 ABI/LLJIT/native 验证仍列为未完成。
+2026-10-01 PRE-002 MIR global-variable static host closure：全局变量语法单元的 registration、initializer rollback、destructor 与 zero-cost landing
+依赖已通过静态 host contract 显式声明，运行时 host 仍为空且不改变 lowerer MRO。目标 BasedPyright/Ruff/compileall 通过，MIR function/expression/EH
+回归 `157 passed / 83 subtests`；全仓类型与最终 ABI/LLJIT/native 验证仍列为未完成。
