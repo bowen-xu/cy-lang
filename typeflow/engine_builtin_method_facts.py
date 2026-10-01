@@ -51,6 +51,15 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_dict_update_fact(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_set_fact(
         self,
         expr: MethodCall,
@@ -743,33 +752,8 @@ class BuiltinMethodFacts:
                     expr.receiver, receiver, dict_entries, env
                 )
             if expr.method_name == "update" and args:
-                updated: tuple[tuple[object, AbstractValue], ...] = dict_entries
-                for source in args:
-                    updates = self._static_dict_entries(source)
-                    if updates is None:
-                        updates = self._static_dict_constructor_entries(source)
-                    if updates is None:
-                        prefix_updates = self._static_dict_prefix_update_entries(
-                            updated, source
-                        )
-                        if prefix_updates is not None:
-                            updated = prefix_updates
-                            continue
-                    if updates is None:
-                        dynamic_update = self._static_dict_dynamic_update_entry(
-                            updated, source, require_disjoint=False
-                        )
-                        if dynamic_update is not None:
-                            updated = normalize_static_dict_entries(
-                                (*updated, dynamic_update)
-                            )
-                            continue
-                        return self._clear_static_container_facts(
-                            expr.receiver, receiver, env, extra_values=args
-                        )
-                    updated = self._apply_static_dict_update_entries(updated, updates)
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, updated, env
+                return self._update_static_dict_update_fact(
+                    expr, receiver, dict_entries, args, env
                 )
             if (
                 expr.method_name == "remove"
@@ -860,6 +844,38 @@ class BuiltinMethodFacts:
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, (), env
                 )
+
+    def _update_static_dict_update_fact(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """应用静态 dict.update 的 source 事实。"""
+        updated = dict_entries
+        for source in args:
+            updates = self._static_dict_entries(source)
+            if updates is None:
+                updates = self._static_dict_constructor_entries(source)
+            if updates is None:
+                prefix_updates = self._static_dict_prefix_update_entries(updated, source)
+                if prefix_updates is not None:
+                    updated = prefix_updates
+                    continue
+            if updates is None:
+                dynamic_update = self._static_dict_dynamic_update_entry(
+                    updated, source, require_disjoint=False
+                )
+                if dynamic_update is not None:
+                    updated = normalize_static_dict_entries((*updated, dynamic_update))
+                    continue
+                return self._clear_static_container_facts(
+                    expr.receiver, receiver, env, extra_values=args
+                )
+            updated = self._apply_static_dict_update_entries(updated, updates)
+        return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
 
     def _update_static_clear_fact(
         self: _BuiltinMethodFactsHost,

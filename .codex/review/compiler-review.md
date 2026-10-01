@@ -1727,6 +1727,10 @@ rvalue ref coercion 已迁入独立方法，expression root 只保留语法族 d
 dynamic index、tail metadata 和 fail-closed 清理语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `37 passed / 3 subtests`，
 TypeFlow 单元全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow static-dict update closure：`dict.update` 的 source resolution、constructor/prefix fallback、dynamic update 与
+entry merge 已迁入独立方法；remove/pop/popitem/setdefault 与 fail-closed 边界保持不变。目标 compileall/Ruff/BasedPyright 通过，精准回归
+`52 passed / 20 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow sequence-search collection closure：tuple/array/list/ilist 的 index/count 成员分析已从 search helper 中
 继续抽为 collection analyzer，保留 bounds、overlap、static missing 和 unknown-const 边界。目标 compileall/Ruff/BasedPyright 通过，
 精准回归 `246 passed / 5 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。

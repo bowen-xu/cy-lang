@@ -3329,3 +3329,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   与 receiver union 编排；保留 bounds、type-overlap、静态 missing 和 unknown-const 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，index/count 精准回归 `246 passed / 5 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow static-dict update closure
+
+- 将 builtin-facts 中 `dict.update` 的 source resolution、constructor/prefix fallback、dynamic update 与 static entry merge 抽为独立
+  方法；dict facts 总控继续保留 remove/pop/popitem/setdefault 编排和 fail-closed 边界。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，dict update 精准回归 `52 passed / 20 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。
