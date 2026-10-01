@@ -1877,3 +1877,6 @@ function/EH `150 passed / 73 subtests`，compileall/Ruff 通过；新增 helper 
 2026-10-01 PRE-010 MIR list-iterator loop closure：list iterator loop 总控已拆为 condition CFG、target/callable metadata preparation 与
 body lowering，保留 list/index slots、enumerate、nested callable metadata、LIST_GET_ADDR payload、scope cleanup 和 step/merge。主入口
 291→95 行，MIR function/EH `150 passed / 73 subtests`，compileall/Ruff/compiler coding-standard strict `561 modules / 0 findings` 通过。
+2026-10-01 PRE-010 MIR list-iterator body/condition refinement：list iterator lowering 已完成 condition、target metadata 与 body 协作者收口，
+并保留原始 `LIST_GET_ADDR` payload 字段集合，避免 metadata 扩散。主入口 95 行，MIR function/EH `150 passed / 73 subtests`，compiler
+strict `561 modules / 0 findings`。

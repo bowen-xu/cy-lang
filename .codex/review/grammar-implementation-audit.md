@@ -2060,3 +2060,5 @@ constructor/alias、tuple metadata 和 clean/legacy callable 边界。主入口 
 2026-10-01 PRE-010 MIR list-iterator loop closure：list iterator 语法单元已分离条件 CFG、目标绑定/metadata 和循环体 lowering，保留
 list/index slot、枚举值、LIST_GET_ADDR payload、cleanup 与 step/merge 边界。主入口 95 行，MIR function/EH `150 passed / 73 subtests`，
 compileall/Ruff 通过；composition-root 静态债务未扩大。
+2026-10-01 PRE-010 MIR list-iterator body/condition refinement：list iterator 的 condition、target metadata 与 body lowering 已独立，
+保持原始 LIST_GET_ADDR payload、callable ownership 和 cleanup 顺序。主入口 95 行，MIR function/EH `150 passed / 73 subtests`。

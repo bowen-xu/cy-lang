@@ -3586,6 +3586,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `150 passed / 73 subtests`。
 - BasedPyright 直接扫描仍有既有 mixin composition-host unknown-member 基线错误，未新增 suppression 或语义绕过。
 
+### 2026-10-01 PRE-010 MIR list-iterator body/condition refinement
+
+- 进一步将 list iterator 的 condition CFG、target metadata 和 body lowering 完整收拢为独立协作者；保留原始
+  `LIST_GET_ADDR` metadata 字段集合，避免将无关 storage 字段扩散到 MIR payload。
+- 主入口降至 95 行，body 协作者保持同一 callable-storage/ownership 变化原因；compiler strict 仍为 `561 modules / 0 findings`，
+  MIR function/EH `150 passed / 73 subtests`。
+
 ### 2026-10-01 PRE-010 MIR variable-initializer closure
 
 - 将 `cyc/mir/variables.py::_lower_var_decl` 的 initializer lowering、callable ABI 选择后的值物化、STORE、ownership 注册和 class cleanup
