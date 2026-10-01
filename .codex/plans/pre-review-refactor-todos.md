@@ -3874,3 +3874,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   expression 能力改为窄 contract 消费；TypeInferrer 运行时 MRO 与 state owner 不变。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic host/expression 精准回归 `14 passed / 55 subtests`。排除生成源后的手写 `cyc/`
   类型库存降至 `2,707 errors`；MirLowerer、builder CST boundary、其余 HIR fragments 与 PRE-013 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 HIR builtin-call inference host closure
+
+- 新增运行时为空的 `BuiltinCallInferenceHost` 静态契约，内建名称/属性调用、容器 iterator/view、primitive method 与 alloc/dealloc 协作边界显式化；
+  callee 节点和 optional resolved type 使用局部 narrowing，未改变 builtin dispatch、容器 ownership 或诊断顺序。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；HIR semantic/iterator/typeflow adapter 回归 `176 passed / 8 subtests`。排除生成源后的
+  手写 `cyc/` 类型库存降至 `2,616 errors`；剩余大项仍为 MirLowerer、builder、HIR flow/class/variable fragments 与 PRE-013 长门禁。

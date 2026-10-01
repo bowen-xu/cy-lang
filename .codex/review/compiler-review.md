@@ -1988,3 +1988,6 @@ getter 的 37 条剩余可空/窄类型诊断继续登记，未修改生成文�
 grounding、operator、sequence、literal 与 delegated expression capability；TypeInferrer MRO/state owner 不变。目标 BasedPyright/Ruff/compileall
 通过，semantic host/expression 精准回归 `14 passed / 55 subtests`；排除生成源后的手写 `cyc/` 类型库存为 `2,707 errors`，MirLowerer、builder
 CST boundary 与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 HIR builtin-call inference host closure：builtin-call 语法单元通过运行时空的 `BuiltinCallInferenceHost` 明确名称/属性调用、
+容器 iterator/view、primitive method 与 allocation capability；callee/resolved type 采用局部 narrowing，未改变 dispatch、ownership 或诊断顺序。
+目标 BasedPyright/Ruff/compileall 通过，HIR semantic/iterator/typeflow adapter `176 passed / 8 subtests`；排除生成源后的手写 `cyc/` 类型库存为 `2,616 errors`。

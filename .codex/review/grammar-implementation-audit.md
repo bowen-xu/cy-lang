@@ -2162,3 +2162,6 @@ dispatch 保持真实生成基类；token `getText` 经中性边界访问，未�
 2026-10-01 PRE-002 HIR expression-inference host closure：expression inference 语法单元通过静态 `ExpressionInferenceHost` 解耦
 grounding/operator/sequence 与 delegated expression 协作者，运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall 通过，semantic
 host/expression `14 passed / 55 subtests`，手写 `cyc/` 排除生成源后剩余 `2,707 errors`。
+2026-10-01 PRE-002 HIR builtin-call inference host closure：builtin-call 语法单元以静态 host contract 解耦 builtin 名称/属性分派、容器 iterator/view、
+primitive method 与 alloc/dealloc 协作者；运行时不注入 host MRO。目标 BasedPyright/Ruff/compileall 通过，相关回归 `176 passed / 8 subtests`，手写 `cyc/`
+排除生成源后剩余 `2,616 errors`。
