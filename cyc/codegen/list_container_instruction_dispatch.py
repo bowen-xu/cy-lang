@@ -17,7 +17,7 @@ from cyc.codegen.list_container_contracts import (
     required_lhs,
 )
 from cyc.codegen.list_container_host import ListContainerHost
-from cyc.hir.nodes import HirListType
+from cyc.hir.nodes import HirListType, HirType
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 __all__: list[str] = ["ListContainerInstructionDispatchMixin"]
@@ -451,6 +451,50 @@ def _emit_list_set_slice(
     step = host._coerce_index_to_i64(
         host._get_operand(MirOperand(kind="var", value=meta.get("step")))
     )
+    _emit_list_set_slice_replaced_dtors(
+        host, list_ptr, start, stop, step, elem_type, meta
+    )
+    args = [
+        list_ptr,
+        start,
+        stop,
+        step,
+        host._slice_flag_i64(
+            meta.get("has_start"), "list_slice_set_arg_has_start"
+        ),
+        host._slice_flag_i64(meta.get("has_stop"), "list_slice_set_arg_has_stop"),
+    ]
+    replacement, replacement_clone = _prepare_list_set_slice_replacement(
+        host, elem_type, meta
+    )
+    i8_ptr = host._ptr_to(host._int8)
+    if replacement.type != i8_ptr:
+        replacement = host._bitcast(replacement, i8_ptr, name="list_slice_repl")
+    args.append(replacement)
+    fn = host._get_global("cy_list_set_slice")
+    _ = host._call(fn, args)
+    if replacement_clone is not None:
+        free_fn = host._get_global("cy_list_free")
+        raw_clone = replacement_clone
+        if raw_clone.type != i8_ptr:
+            raw_clone = host._bitcast(
+                raw_clone, i8_ptr, name="list_slice_repl_retain_raw"
+            )
+        _ = host._call(free_fn, [raw_clone])
+    return True
+
+
+def _emit_list_set_slice_replaced_dtors(
+    host: ListContainerHost,
+    list_ptr: ContainerIRValueLike,
+    start: ContainerIRValueLike,
+    stop: ContainerIRValueLike,
+    step: ContainerIRValueLike,
+    elem_type: HirType,
+    meta: ListContainerMetadata,
+) -> None:
+    """Destroy values removed by one list slice assignment."""
+
     host._emit_list_slice_replaced_dtors(
         list_ptr,
         start,
@@ -489,13 +533,15 @@ def _emit_list_set_slice(
             "elem_dict_value_tuple_elem_dict_value_callable_abis"
         ),
     )
-    args = [list_ptr, start, stop, step]
-    args.append(
-        host._slice_flag_i64(meta.get("has_start"), "list_slice_set_arg_has_start")
-    )
-    args.append(
-        host._slice_flag_i64(meta.get("has_stop"), "list_slice_set_arg_has_stop")
-    )
+
+
+def _prepare_list_set_slice_replacement(
+    host: ListContainerHost,
+    elem_type: HirType,
+    meta: ListContainerMetadata,
+) -> tuple[ContainerIRValueLike, ContainerIRValueLike | None]:
+    """Retain replacement elements when slice assignment requires value ownership."""
+
     replacement = host._get_operand(
         MirOperand(kind="var", value=meta.get("replacement"))
     )
@@ -538,18 +584,4 @@ def _emit_list_set_slice(
             ),
         )
         replacement = replacement_clone
-    i8_ptr = host._ptr_to(host._int8)
-    if replacement.type != i8_ptr:
-        replacement = host._bitcast(replacement, i8_ptr, name="list_slice_repl")
-    args.append(replacement)
-    fn = host._get_global("cy_list_set_slice")
-    _ = host._call(fn, args)
-    if replacement_clone is not None:
-        free_fn = host._get_global("cy_list_free")
-        raw_clone = replacement_clone
-        if raw_clone.type != i8_ptr:
-            raw_clone = host._bitcast(
-                raw_clone, i8_ptr, name="list_slice_repl_retain_raw"
-            )
-        _ = host._call(free_fn, [raw_clone])
-    return True
+    return replacement, replacement_clone

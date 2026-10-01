@@ -1947,3 +1947,6 @@ descriptors、builder 与 global metadata，root 仅保留 typed property；prim
 2026-10-01 PRE-010 list concat clone closure：左右 source list 的 clone loop 与完整 callable-storage metadata 投影已抽为单侧协作者，
 `_emit_list_concat` 112→26 行，协作者 54 行；左后右顺序、nested tuple/list/dict ABI 与目标 metadata binding 不变。BasedPyright `0/0`、
 Ruff/compileall，codegen value/structure `77 passed / 124 subtests`。
+2026-10-01 PRE-010 list slice assignment ownership closure：list slice assignment 语法单元已将 replaced-value destructor 与 replacement
+retain/clone preparation 分离，主入口 120→49 行；保留 slice flags、destructor-before-write、clone/free 顺序与 nested metadata。目标
+BasedPyright/Ruff/compileall 通过，codegen value/structure `77 passed / 124 subtests`；全仓类型、composition-root 与 PRE-013 长门禁仍未完成。

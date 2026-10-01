@@ -3766,3 +3766,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `_emit_list_concat` 的左右 list clone 重复逻辑抽为 `_emit_list_concat_side`；主入口由 112 行降至 26 行，协作者 54 行。
 - callable storage ABI、tuple/list/dict 嵌套 metadata、左后右 clone 顺序与目标 metadata binding 保持不变。目标 compileall、Ruff、BasedPyright
   `0 errors / 0 warnings`，codegen value/structure 回归 `77 passed / 124 subtests`。
+
+### 2026-10-01 PRE-010 list slice assignment ownership closure
+
+- `_emit_list_set_slice` 的 replaced-value destructor 与 replacement retain/clone preparation 已抽为两个窄协作者，主入口由 120 行降至 49 行；
+  保持 start/stop/step flag、destructor-before-write、replacement clone/free 顺序，以及 nested callable/container metadata 投影。
+- 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；codegen value/structure 回归 `77 passed / 124 subtests`。PRE-002 全仓类型债务、
+  composition-root 完整迁移与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
