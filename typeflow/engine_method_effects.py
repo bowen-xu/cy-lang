@@ -73,6 +73,7 @@ class _MethodEffectsHost(Protocol):
     ]
     _arg_storage_signature: Callable[..., tuple[str, ...]]
     _solve_method_summary: Callable[..., AbstractValue]
+    _apply_positional_custom_method_effects: Callable[..., tuple[TypeEnv, bool]]
 
 
 class MethodEffects:
@@ -267,123 +268,153 @@ class MethodEffects:
                 current = current.join(branch, max_members=self.max_variant_members)
                 matched = True
                 continue
-            for class_def in self._dispatch_classes_for_type(typ):
-                for method_owner, methods in self._lookup_method_layers(
-                    class_def, expr.method_name
-                ):
-                    layer_matched = False
-                    for method in methods:
-                        method = self._substitute_method_for_receiver_type(
-                            method, typ, method_owner
+            custom_branch, custom_matched = self._apply_positional_custom_method_effects(
+                typ,
+                expr,
+                arg_exprs,
+                receiver,
+                args[1:],
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
+            )
+            if custom_matched:
+                current = current.join(
+                    custom_branch, max_members=self.max_variant_members
+                )
+                matched = True
+        return current if matched else env
+
+    def _apply_positional_custom_method_effects(
+        self: _MethodEffectsHost,
+        typ: TypeKey,
+        expr: MethodCall,
+        arg_exprs: tuple[Expr, ...],
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> tuple[TypeEnv, bool]:
+        """应用无 kwargs 方法调用的用户方法 summary effects。"""
+        current = TypeEnv.unreachable()
+        matched = False
+        for class_def in self._dispatch_classes_for_type(typ):
+            for method_owner, methods in self._lookup_method_layers(
+                class_def, expr.method_name
+            ):
+                layer_matched = False
+                for method in methods:
+                    method = self._substitute_method_for_receiver_type(
+                        method, typ, method_owner
+                    )
+                    if not self._method_expects_receiver(method):
+                        ordered = self._complete_call_args(method.params, args, (), env)
+                        ordered_exprs = self._complete_call_exprs(
+                            method.params, arg_exprs[1:], ()
                         )
-                        if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(method.params, args[1:], (), env)
-                            ordered_exprs = self._complete_call_exprs(
-                                method.params, arg_exprs[1:], ()
-                            )
-                            if ordered is None or ordered_exprs is None:
-                                continue
-                            for narrowed_args in self._function_call_narrowed_candidates(
-                                method, ordered, ordered_exprs, env
-                            ):
-                                specialized = self._specialize_function(method, narrowed_args)
-                                self._record_generic_specialization(
-                                    method,
-                                    specialized,
-                                    narrowed_args,
-                                    owner_name=self._method_specialization_owner(
-                                        method_owner, method
-                                    ),
-                                )
-                                key = self._method_key(method_owner, specialized, narrowed_args)
-                                summary = self._summaries.get(key)
-                                if (
-                                    stop_iteration_only
-                                    and not self._function_may_raise_stop_iteration(specialized)
-                                ):
-                                    continue
-                                if summary is None:
-                                    self._solve_static_method_summary(
-                                        method_owner, specialized, narrowed_args
-                                    )
-                                    summary = self._summaries.get(key)
-                                if summary is not None:
-                                    branch = self._apply_summary_effects(
-                                        summary,
-                                        ordered_exprs,
-                                        narrowed_args,
-                                        env,
-                                        materialization_site=call_site,
-                                    )
-                                    current = current.join(
-                                        branch, max_members=self.max_variant_members
-                                    )
-                                    matched = True
-                                    layer_matched = True
+                        if ordered is None or ordered_exprs is None:
                             continue
-                        ordered_tail = self._complete_call_args(
-                            method.params[1:], args[1:], (), env
-                        )
-                        ordered_tail_exprs = self._complete_call_exprs(
-                            method.params[1:], arg_exprs[1:], ()
-                        )
-                        if ordered_tail is None or ordered_tail_exprs is None:
-                            continue
-                        dispatch_receiver = receiver.with_type_set(
-                            TypeSet.of(typ), origin=f"method effects {typ}"
-                        )
-                        if self._is_interface_type(typ):
-                            dispatch_receiver = receiver.with_type_set(
-                                TypeSet.of(class_def.name),
-                                origin=f"interface method effects {typ}",
-                            )
-                        prepared_candidates = self._prepare_method_call_candidates(
-                            method,
-                            dispatch_receiver,
-                            ordered_tail,
-                            ordered_tail_exprs,
-                            env,
-                            class_def=method_owner,
-                        )
-                        for (
-                            specialized,
-                            narrowed_receiver,
-                            narrowed_tail,
-                        ) in prepared_candidates:
-                            call_args = [narrowed_receiver, *narrowed_tail]
-                            call_exprs = (arg_exprs[0], *ordered_tail_exprs)
-                            key = FunctionKey(
-                                name=f"{method_owner.name}.{specialized.name}",
-                                arg_storage_types=self._arg_storage_signature(call_args),
-                                module=specialized.module,
-                                param_signature=tuple(
-                                    param.annotation for param in specialized.params
+                        for narrowed_args in self._function_call_narrowed_candidates(
+                            method, ordered, ordered_exprs, env
+                        ):
+                            specialized = self._specialize_function(method, narrowed_args)
+                            self._record_generic_specialization(
+                                method,
+                                specialized,
+                                narrowed_args,
+                                owner_name=self._method_specialization_owner(
+                                    method_owner, method
                                 ),
                             )
+                            key = self._method_key(method_owner, specialized, narrowed_args)
                             summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(
-                                specialized
+                            if (
+                                stop_iteration_only
+                                and not self._function_may_raise_stop_iteration(specialized)
                             ):
                                 continue
                             if summary is None:
-                                self._solve_method_summary(
-                                    method_owner,
-                                    specialized,
-                                    narrowed_receiver,
-                                    narrowed_tail,
+                                self._solve_static_method_summary(
+                                    method_owner, specialized, narrowed_args
                                 )
                                 summary = self._summaries.get(key)
                             if summary is not None:
                                 branch = self._apply_summary_effects(
                                     summary,
-                                    call_exprs,
-                                    call_args,
+                                    ordered_exprs,
+                                    narrowed_args,
                                     env,
                                     materialization_site=call_site,
                                 )
-                                current = current.join(branch, max_members=self.max_variant_members)
+                                current = current.join(
+                                    branch, max_members=self.max_variant_members
+                                )
                                 matched = True
                                 layer_matched = True
-                    if layer_matched:
-                        break
-        return current if matched else env
+                        continue
+                    ordered_tail = self._complete_call_args(
+                        method.params[1:], args, (), env
+                    )
+                    ordered_tail_exprs = self._complete_call_exprs(
+                        method.params[1:], arg_exprs[1:], ()
+                    )
+                    if ordered_tail is None or ordered_tail_exprs is None:
+                        continue
+                    dispatch_receiver = receiver.with_type_set(
+                        TypeSet.of(typ), origin=f"method effects {typ}"
+                    )
+                    if self._is_interface_type(typ):
+                        dispatch_receiver = receiver.with_type_set(
+                            TypeSet.of(class_def.name),
+                            origin=f"interface method effects {typ}",
+                        )
+                    prepared_candidates = self._prepare_method_call_candidates(
+                        method,
+                        dispatch_receiver,
+                        ordered_tail,
+                        ordered_tail_exprs,
+                        env,
+                        class_def=method_owner,
+                    )
+                    for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
+                        call_args = [narrowed_receiver, *narrowed_tail]
+                        call_exprs = (arg_exprs[0], *ordered_tail_exprs)
+                        key = FunctionKey(
+                            name=f"{method_owner.name}.{specialized.name}",
+                            arg_storage_types=self._arg_storage_signature(call_args),
+                            module=specialized.module,
+                            param_signature=tuple(
+                                param.annotation for param in specialized.params
+                            ),
+                        )
+                        summary = self._summaries.get(key)
+                        if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                            specialized
+                        ):
+                            continue
+                        if summary is None:
+                            self._solve_method_summary(
+                                method_owner,
+                                specialized,
+                                narrowed_receiver,
+                                narrowed_tail,
+                            )
+                            summary = self._summaries.get(key)
+                        if summary is not None:
+                            branch = self._apply_summary_effects(
+                                summary,
+                                call_exprs,
+                                call_args,
+                                env,
+                                materialization_site=call_site,
+                            )
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
+                            matched = True
+                            layer_matched = True
+                if layer_matched:
+                    break
+        return current, matched

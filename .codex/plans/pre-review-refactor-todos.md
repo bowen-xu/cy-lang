@@ -3377,3 +3377,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 builtin method effects 的单 receiver-type 分支与用户方法 summary dispatch 抽为显式协作者；保留 kwargs normalization、interface
   receiver substitution、stop-iteration、sort callback、mutation facts 和 summary materialization 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow positional custom-method dispatch closure
+
+- 将无 kwargs method-effects 的用户方法 class-layer lookup、generic specialization、interface receiver narrowing 和 summary materialization
+  抽为独立协作者；保留 stop-iteration 过滤、layer short-circuit 与 effect join 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

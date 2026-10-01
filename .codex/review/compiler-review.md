@@ -1758,3 +1758,7 @@ compileall/Ruff/BasedPyright 通过，list mutation 精准回归 `75 passed`，T
 2026-10-01 PRE-010 TypeFlow method-effects receiver dispatch closure：builtin method effects 的单 receiver-type 分支与用户方法 summary
 dispatch 已迁入显式协作者；kwargs normalization、interface receiver substitution、stop-iteration、sort callback、mutation facts 和
 summary materialization 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow positional custom-method dispatch closure：无 kwargs method-effects 的 class-layer lookup、generic
+specialization、interface receiver narrowing 与 summary materialization 已迁入独立协作者；stop-iteration 过滤、layer short-circuit 和
+effect join 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
