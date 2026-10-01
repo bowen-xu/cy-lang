@@ -288,11 +288,47 @@ if TYPE_CHECKING:
             _subject_expr: HirNameRef | None = None,
         ) -> MirVar: ...
 
+        def _lower_variant_literal_pattern_condition(
+            self,
+            _value_addr: MirVar,
+            _variant_type: HirVariantType,
+            _literal_expr: HirExpression,
+            _literal_type: HirType,
+        ) -> MirVar: ...
+
+        def _literal_match_variant_member_indexes(
+            self,
+            _subject_type: HirVariantType,
+            _literal_type: HirType,
+        ) -> list[int]: ...
+
         def _lower_tuple_match_case_condition(
             self,
             _subject_slot: MirVar,
             _subject_type: HirType,
             _case: HirMatchCase,
+        ) -> MirVar: ...
+
+        def _lower_tuple_pattern_condition(
+            self,
+            _tuple_addr: MirVar,
+            _tuple_type: HirTupleType,
+            _case: HirMatchCase,
+        ) -> MirVar: ...
+
+        def _lower_tuple_match_variant_tag_condition(
+            self,
+            _subject_slot: MirVar,
+            _subject_type: HirType,
+            _tuple_type: HirTupleType,
+        ) -> MirVar | None: ...
+
+        def _lower_tuple_match_element_condition(
+            self,
+            _tuple_addr: MirVar,
+            _elem_type: HirType,
+            _index: int,
+            _element_case: HirMatchCase,
         ) -> MirVar: ...
 
         def _tuple_match_case_type(
@@ -434,6 +470,20 @@ if TYPE_CHECKING:
             _case: HirMatchCase,
         ) -> None: ...
 
+        def _bind_tuple_rest_pattern_value(
+            self,
+            _tuple_addr: MirVar,
+            _tuple_type: HirTupleType,
+            _case: HirMatchCase,
+        ) -> None: ...
+
+        def _bind_tuple_pattern_value(
+            self,
+            _tuple_addr: MirVar,
+            _tuple_type: HirTupleType,
+            _case: HirMatchCase,
+        ) -> None: ...
+
         def _bind_class_pattern_values(
             self,
             _class_addr: MirVar,
@@ -465,6 +515,14 @@ if TYPE_CHECKING:
         def _bind_scalar_match_pattern_value(
             self,
             _value_addr: MirVar,
+            _bind_type: HirType,
+            _bind_name: str,
+        ) -> None: ...
+
+        def _bind_variant_scalar_match_pattern_value(
+            self,
+            _value_addr: MirVar,
+            _value_type: HirVariantType,
             _bind_type: HirType,
             _bind_name: str,
         ) -> None: ...

@@ -4341,3 +4341,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   resolved `__assign__` call。保持 method dispatch、ownership、cleanup、zero-cost invoke 与 ABI。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；class-assign/attribute/MIR EH `176 passed`；MIR 当前快照为
   `232 errors / 2,229 warnings`。剩余 composition-root、EH/vref/match 特殊边界、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR vref/match/finally-loop contract closure
+
+- `attribute_call_host.pyi` 补齐 clean-vref invoke、owned-argument 与 string primitive dispatch contract；`match_pattern_contract.py` 补齐
+  literal/tuple 条件和 tuple/variant binding contract；`exception_finally_host.pyi` 补齐 finally-loop 分支/叶子分析能力。保持 vref clean ABI、match CFG、
+  variant ownership、finally zero-cost EH 与 payload 生命周期。
+- 目标文件 BasedPyright `0 errors`、Ruff 通过；attribute/match/MIR EH `152 passed`；MIR 当前快照为 `210 errors / 2,175 warnings`。剩余错误主要集中在
+  `lower.py` composition root（142）及少量 assignment/EH/iterator/expression contract；完整 session/collaborator 解耦、特殊长函数、生成边界与最终
+  ABI/LLJIT/native 门禁仍列为未完成。

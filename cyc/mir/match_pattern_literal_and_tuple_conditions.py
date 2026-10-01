@@ -15,7 +15,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_pattern_contract import (
     MatchPatternLoweringContext,
     VariantTagMetadata,
@@ -145,7 +145,8 @@ class MatchPatternLiteralAndTupleConditionsMixin:
             rhs=MirOperand(kind="const", value=(compare_block.label, done_block.label)),
         )
 
-        self._current_block: MirBasicBlock = compare_block
+        # 组合根负责初始化 block；fragment 只切换当前控制流位置。
+        self._current_block = compare_block  # pyright: ignore[reportUninitializedInstanceVariable]
         member_value = self._lower_match_binding_value_for_subject_type(
             variant_type,
             value,

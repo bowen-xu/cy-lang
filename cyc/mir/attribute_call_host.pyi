@@ -145,6 +145,36 @@ class AttributeCallLoweringContext(Protocol):
     ) -> str | None: ...
     def _zero_cost_function_needs_cleanup(self) -> bool: ...
     def _vref_dynamic_call_can_use_clean_abi(self, _call: HirCall) -> bool: ...
+    def _clean_vref_call_unwind_label(self) -> str | None: ...
+    def _emit_clean_vref_invoke(
+        self,
+        *,
+        obj_var: MirVar,
+        method: HirFunction,
+        target_type: HirType,
+        lowered_args: list[MirVar],
+        result: MirVar,
+        return_type: HirType | None,
+        unwind_label: str,
+    ) -> None: ...
+    def _clean_vref_call_may_unwind_for_function_cleanup(
+        self,
+        _clean_vref_call: bool,
+    ) -> bool: ...
+    def _lower_string_method_call(
+        self,
+        _expr: HirCall,
+        _obj_var: MirVar,
+        _method_name: str,
+    ) -> AttributeCallResult | None: ...
+    def _emit_string_unary_method(
+        self,
+        _expr: HirCall,
+        _obj_var: MirVar,
+        _argument_var: MirVar,
+        _opcode: object,
+        _variable_name: str,
+    ) -> AttributeCallResult: ...
     def _vref_method_param_uses_clean_callable_abi(
         self,
         _method: HirFunction,
@@ -245,6 +275,12 @@ class AttributeCallLoweringContext(Protocol):
         param_offset: int = 0,
         clean_callable_param_indices: set[int] | None = None,
     ) -> list[MirVar]: ...
+    def _attr_call_needs_owned_arg_cleanup(self) -> bool: ...
+    def _load_closed_class_value_arg(
+        self,
+        _argument_var: MirVar,
+        _expected_type: HirType | None,
+    ) -> MirVar: ...
     def _mark_attr_call_callable_return_abi(
         self,
         _result: MirVar,
