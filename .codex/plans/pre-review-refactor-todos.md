@@ -3343,3 +3343,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   storage coercion、prefix tail ownership metadata、extra value 写入与 fail-closed 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list-extend/prefix 精准回归 `48 passed`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow static-dict mutation closure
+
+- 将 `dict.remove`、`dict.pop`、`dict.setdefault` 的静态键/动态键事实更新抽为独立协作者；保留 dynamic-key disjoint、默认值构造、
+  fail-closed 清理与静态 entry ownership 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，dict mutation 精准回归 `32 passed`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

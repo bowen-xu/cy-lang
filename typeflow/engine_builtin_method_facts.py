@@ -86,6 +86,33 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_dict_remove_fact(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
+    def _update_static_dict_pop_fact(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
+    def _update_static_dict_setdefault_fact(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_clear_fact(
         self,
         expr: MethodCall,
@@ -774,95 +801,117 @@ class BuiltinMethodFacts:
                 return self._update_static_dict_update_fact(
                     expr, receiver, dict_entries, args, env
                 )
-            if (
-                expr.method_name == "remove"
-                and len(args) == 1
-                and is_static_dict_key(args[0].const_value)
-            ):
-                updated = tuple(
-                    (key, item)
-                    for key, item in dict_entries
-                    if key != args[0].const_value
+            if expr.method_name == "remove":
+                handled = self._update_static_dict_remove_fact(
+                    expr, receiver, dict_entries, args, env
                 )
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, updated, env
+                if handled is not None:
+                    return handled
+            if expr.method_name == "pop":
+                handled = self._update_static_dict_pop_fact(
+                    expr, receiver, dict_entries, args, env
                 )
-            if (
-                expr.method_name == "remove"
-                and len(args) == 1
-                and self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
-            ):
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, dict_entries, env
-                )
-            if expr.method_name == "remove" and len(args) == 1:
-                removed_entries = self._static_dict_dynamic_remove_entries(
-                    dict_entries, args[0]
-                )
-                if removed_entries is not None:
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, removed_entries, env
-                    )
-            if expr.method_name == "pop" and len(args) in {1, 2}:
-                if not is_static_dict_key(args[0].const_value):
-                    if self._static_dict_dynamic_key_cannot_match(
-                        dict_entries, args[0]
-                    ):
-                        return self._replace_static_container_facts(
-                            expr.receiver, receiver, dict_entries, env
-                        )
-                    removed_entries = self._static_dict_dynamic_remove_entries(
-                        dict_entries, args[0]
-                    )
-                    if removed_entries is not None:
-                        return self._replace_static_container_facts(
-                            expr.receiver, receiver, removed_entries, env
-                        )
-                    return self._clear_static_container_facts(
-                        expr.receiver, receiver, env
-                    )
-                updated = tuple(
-                    (key, item)
-                    for key, item in dict_entries
-                    if key != args[0].const_value
-                )
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, updated, env
-                )
+                if handled is not None:
+                    return handled
             if expr.method_name == "popitem" and not args:
                 updated = self._static_dict_popitem_updated_entries(dict_entries)
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, updated, env
                 )
-            if expr.method_name == "setdefault" and len(args) in {1, 2}:
-                default = (
-                    args[1]
-                    if len(args) == 2
-                    else AbstractValue.of_type(
-                        "NoneType", const_value=None, origin="dict.setdefault default"
-                    )
+            if expr.method_name == "setdefault":
+                handled = self._update_static_dict_setdefault_fact(
+                    expr, receiver, dict_entries, args, env
                 )
-                if not is_static_dict_key(args[0].const_value):
-                    updated = normalize_static_dict_entries(
-                        (*dict_entries, (dynamic_dict_key_marker(args[0]), default))
-                    )
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, updated, env
-                    )
-                if any(key == args[0].const_value for key, _ in dict_entries):
-                    return self._replace_static_container_facts(
-                        expr.receiver, receiver, dict_entries, env
-                    )
-                return self._replace_static_container_facts(
-                    expr.receiver,
-                    receiver,
-                    (*dict_entries, (args[0].const_value, default)),
-                    env,
-                )
+                if handled is not None:
+                    return handled
             if expr.method_name == "clear" and not args:
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, (), env
                 )
+
+    def _update_static_dict_remove_fact(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理静态 dict.remove 的键删除事实。"""
+        if len(args) != 1:
+            return None
+        key = args[0]
+        if is_static_dict_key(key.const_value):
+            updated = tuple(
+                (entry_key, item)
+                for entry_key, item in dict_entries
+                if entry_key != key.const_value
+            )
+            return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+        if self._static_dict_dynamic_key_cannot_match(dict_entries, key):
+            return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+        updated = self._static_dict_dynamic_remove_entries(dict_entries, key)
+        if updated is not None:
+            return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+        return None
+
+    def _update_static_dict_pop_fact(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理静态 dict.pop 的键删除与 fail-closed 事实。"""
+        if len(args) not in {1, 2}:
+            return None
+        key = args[0]
+        if not is_static_dict_key(key.const_value):
+            if self._static_dict_dynamic_key_cannot_match(dict_entries, key):
+                return self._replace_static_container_facts(
+                    expr.receiver, receiver, dict_entries, env
+                )
+            updated = self._static_dict_dynamic_remove_entries(dict_entries, key)
+            if updated is not None:
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            return self._clear_static_container_facts(expr.receiver, receiver, env)
+        updated = tuple(
+            (entry_key, item)
+            for entry_key, item in dict_entries
+            if entry_key != key.const_value
+        )
+        return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+
+    def _update_static_dict_setdefault_fact(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        dict_entries: tuple[tuple[object, AbstractValue], ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理静态 dict.setdefault 的默认值与键事实。"""
+        if len(args) not in {1, 2}:
+            return None
+        default = (
+            args[1]
+            if len(args) == 2
+            else AbstractValue.of_type(
+                "NoneType", const_value=None, origin="dict.setdefault default"
+            )
+        )
+        key = args[0]
+        if not is_static_dict_key(key.const_value):
+            updated = normalize_static_dict_entries(
+                (*dict_entries, (dynamic_dict_key_marker(key), default))
+            )
+            return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+        if any(entry_key == key.const_value for entry_key, _ in dict_entries):
+            return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+        return self._replace_static_container_facts(
+            expr.receiver, receiver, (*dict_entries, (key.const_value, default)), env
+        )
 
     def _update_static_dict_update_fact(
         self: _BuiltinMethodFactsHost,
