@@ -2202,6 +2202,7 @@ overload、assignability、参数补全与 class registry 协作，运行时不�
 outer read/write 片段在静态分支继承 `FlowNameResolutionContext`，运行时仍为空 base，不改变名称绑定顺序；目标 BasedPyright/Ruff/compileall 通过，
 semantic scope/HIR `241 passed / 8 subtests`。HIR semantic package 错误由 299 降至 266，loops/variant/calls、bindings/exprs 及最终
 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-02 PRE-013 final inventory snapshot：提交 `6604d412` 后工作树干净；BasedPyright `cyc/` 为 703 modules、`1,931 errors / 9,242 warnings`，扩展到 `cyc + typeflow + tools` 为 1,017 modules、仍 `1,931 errors / 23,050 warnings`。typeflow/tools 未新增 error，但 warning debt、MIR 其余静态错误、完整 composition-root、长函数与最终 ABI/LLJIT/native gate 仍待处理；生成 grammar/registry 与 `lljit/` 未修改。
 2026-10-02 PRE-002 MIR type-helper host contract closure：`type_helpers.py` 按职责拆出静态 `_TypeHelperHost`，收敛 canonical type、protocol/class-interface、iterator metadata、variant index 与 primitive grounding 边界；未修改 grammar/generated source，显式 cast 保留原位类型 mutation 行为。目标 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 与 type identity/ref/variant、attribute/EH 窄回归 `170 passed`、exception integration `282 passed / 35 subtests` 通过；MIR `825 -> 788 errors`，剩余 MIR/composition-root、生成边界和最终 ABI/LLJIT/native 验证仍为待办。
 2026-10-02 PRE-002 MIR dict-view iterator host closure：dict-view iterator 语法单元通过静态循环/metadata contract 解耦 target binding、value
 projection、CFG 与 callable-storage 协作；未修改 ANTLR/generated source，iterator metadata、enumerate source 和 type name 均在边界显式收窄，

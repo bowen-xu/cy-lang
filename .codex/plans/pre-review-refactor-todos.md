@@ -4213,3 +4213,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard 通过；type identity/ref/variant 与 attribute/EH 窄回归 `170 passed`，exception
   integration `282 passed / 35 subtests`；MIR 全包由 `825` 降至 `788 errors / 2,886 warnings`。剩余 MIR、composition-root、生成边界与最终
   ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-013 final inventory snapshot before review handoff
+
+- 本轮 type-helper 批次提交为 `6604d412`；工作树干净。最新 BasedPyright 快照：`cyc/` 703 modules、`1,931 errors / 9,242 warnings`；扩展到
+  `cyc + typeflow + tools` 共 1,017 modules，仍为 `1,931 errors / 23,050 warnings`，说明 typeflow/tools 未新增 error，但 warning debt 仍待后续
+  规范批次处理。
+- 已完成并有独立提交的高收益静态 host contract 批次、相关 EH/ownership 回归和审查记录；仍未完成的高风险项目：MIR 其余 788 errors、
+  TypeInferrer/MirLowerer/LLVMCodeGen 完整 composition-root 解耦、长函数拆分、动态访问边界治理，以及最终全量 compileall/Ruff/ABI/LLJIT/native
+  门禁。生成 grammar、registry 与 `lljit/` 继续保持未修改。
