@@ -3364,3 +3364,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   maybe-present、排序调用点 metadata 和静态 entries 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list mutation 精准回归 `75 passed`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow static-list prefix insert closure
+
+- 将带未知尾部 list-prefix 的 `insert` 索引、storage coercion、正/负常量、动态 index 与 fail-closed 分支抽为独立协作者；保留
+  prefix tail metadata 和 extra value ownership 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list-prefix/insert 精准回归 `5 passed`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

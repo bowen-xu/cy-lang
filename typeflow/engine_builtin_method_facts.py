@@ -63,6 +63,15 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_list_prefix_insert(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_prefix: tuple[AbstractValue, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_list_prefix_fact(
         self,
         expr: MethodCall,
@@ -603,54 +612,8 @@ class BuiltinMethodFacts:
                     expr, receiver, list_prefix, args, env
                 )
             if expr.method_name == "insert" and len(args) == 2:
-                list_element_type = self._single_container_element_storage(
-                    receiver, TypeKind.LIST
-                )
-                item = self._coerce_value_for_static_container_storage(
-                    args[1], list_element_type
-                )
-                if isinstance(args[0].const_value, int) and args[0].const_value >= 0:
-                    position = args[0].const_value
-                    if position <= len(list_prefix):
-                        updated = list(list_prefix)
-                        updated.insert(position, item)
-                        return self._replace_static_container_facts(
-                            expr.receiver,
-                            receiver,
-                            self._list_prefix_const_preserving_tail(receiver, updated),
-                            env,
-                        )
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(receiver, list_prefix),
-                        env,
-                        extra_values=(item,),
-                    )
-                if isinstance(args[0].const_value, int) and args[0].const_value < 0:
-                    keep = max(0, len(list_prefix) + args[0].const_value)
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(
-                            receiver, list_prefix[:keep]
-                        ),
-                        env,
-                        extra_values=(item,),
-                    )
-                if self._type_set_assignable_to(args[0].type_set, "int64"):
-                    updated = self._dynamic_list_prefix_insert_entries(
-                        list_prefix, item
-                    )
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(receiver, updated),
-                        env,
-                        extra_values=(item,),
-                    )
-                return self._clear_static_container_facts(
-                    expr.receiver, receiver, env, extra_values=(item,)
+                return self._update_static_list_prefix_insert(
+                    expr, receiver, list_prefix, args, env
                 )
             if expr.method_name == "remove" and len(args) == 1:
                 updated = self._static_list_remove_entries(list_prefix, args[0])
@@ -676,6 +639,61 @@ class BuiltinMethodFacts:
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, (), env
                 )
+
+    def _update_static_list_prefix_insert(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_prefix: tuple[AbstractValue, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理带未知尾部的 list prefix insert。"""
+        list_element_type = self._single_container_element_storage(
+            receiver, TypeKind.LIST
+        )
+        item = self._coerce_value_for_static_container_storage(
+            args[1], list_element_type
+        )
+        index = args[0].const_value
+        if isinstance(index, int) and index >= 0:
+            if index <= len(list_prefix):
+                updated = list(list_prefix)
+                updated.insert(index, item)
+                return self._replace_static_container_facts(
+                    expr.receiver,
+                    receiver,
+                    self._list_prefix_const_preserving_tail(receiver, updated),
+                    env,
+                )
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                env,
+                extra_values=(item,),
+            )
+        if isinstance(index, int) and index < 0:
+            keep = max(0, len(list_prefix) + index)
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                env,
+                extra_values=(item,),
+            )
+        if self._type_set_assignable_to(args[0].type_set, "int64"):
+            updated = self._dynamic_list_prefix_insert_entries(list_prefix, item)
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, updated),
+                env,
+                extra_values=(item,),
+            )
+        return self._clear_static_container_facts(
+            expr.receiver, receiver, env, extra_values=(item,)
+        )
 
     def _update_static_list_prefix_pop(
         self: _BuiltinMethodFactsHost,
