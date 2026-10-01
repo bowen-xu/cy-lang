@@ -3746,3 +3746,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - codegen structure 全集 `61 passed / 108 subtests`；HIR semantic/core/generic-call structure `19 passed / 71 subtests`；MIR/HIR write structure `2
   passed`；feature ownership `2 passed`。
 - 这些是结构与窄回归证据，不替代完整 `tests/unit`、LLVM integration、ABI、LLJIT/native PRE-013 长门禁；后者本轮因长时间无输出未计入通过。
+
+### 2026-10-01 PRE-002 BasedPyright 全仓基线复核
+
+- `conda run -n cylang basedpyright cyc typeflow tools` 当前为 `4350 errors / 27605 warnings / 0 notes`；诊断以 mixin open-host、TypeFlow/tools
+  级联 Unknown/Any 和 protected-member 边界为主。
+- 该快照确认 PRE-002 全仓静态类型尚未完成；此前 `925 modules / 0 findings` 仅是 coding-standard strict 结果，不能替代 BasedPyright 证明。
+  本轮不以宽泛 suppression 或类型逃逸压低数字，继续按 feature contract 批次处理。

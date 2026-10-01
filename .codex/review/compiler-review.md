@@ -1939,3 +1939,5 @@ MIR/HIR write structure `145 passed`；current block、cleanup/EH 和 LLVMCodeGe
 BasedPyright warnings 仍需后续 contract 批次处理。
 2026-10-01 结构门禁复核：codegen structure `61 passed / 108 subtests`，HIR semantic/core/generic-call `19 passed / 71 subtests`，MIR/HIR write
 structure `2 passed`，feature ownership `2 passed`；完整 unit/integration、ABI、LLJIT/native PRE-013 仍未通过本轮长测证明。
+2026-10-01 PRE-002 BasedPyright 全仓基线复核：`cyc typeflow tools` 为 `4350 errors / 27605 warnings / 0 notes`，主要来自 open-host/mixin
+contract 与 TypeFlow/tools 级联诊断；coding-standard `925 modules / 0 findings` 不作为类型门禁替代，PRE-002 继续未完成。

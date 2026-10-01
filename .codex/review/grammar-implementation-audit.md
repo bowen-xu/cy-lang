@@ -2116,3 +2116,5 @@ block、LLVMCodeGen session 与最终 ABI/LLJIT/native 验证仍未完成。
 cleanup/ABI 边界；variant structure `8 passed / 16 subtests`，standalone mixin warning 库与最终 ABI/LLJIT/native 验证仍未完成。
 结构门禁复核：codegen `61 passed / 108 subtests`、HIR `19 passed / 71 subtests`、MIR/HIR write `2 passed`、feature ownership `2 passed`；完整
 unit/integration 与 ABI/LLJIT/native 长门禁未计入通过。
+全仓 BasedPyright 复核：`cyc typeflow tools` 当前 `4350 errors / 27605 warnings / 0 notes`，属于尚未闭合的静态 contract/typeflow/tools 库存；
+不能用 coding-standard 0 findings 代替该证据。
