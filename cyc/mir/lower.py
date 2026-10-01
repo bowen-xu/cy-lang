@@ -51,6 +51,7 @@ from cyc.mir.function_contract import (
     FunctionCaptureParameterModes,
     FunctionExecutionState,
     FunctionModuleState,
+    MirCallableStorageState,
     MirLoweringAnalysisState,
 )
 from cyc.mir.function_params import FunctionParamLoweringMixin
@@ -129,6 +130,7 @@ class MirLowerer(
 
     _zero_cost_eh_region_stack: list[MirEHRegion]
     _analysis_state: MirLoweringAnalysisState
+    _callable_storage_state: MirCallableStorageState
     _cleanup_vars: list[CleanupEntry]
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
@@ -137,6 +139,7 @@ class MirLowerer(
         validate_mir_lowering_capabilities(self)
         self._module_session: MirLoweringModuleSession = MirLoweringModuleSession.create()
         self._analysis_state = MirLoweringAnalysisState.create()
+        self._callable_storage_state = MirCallableStorageState.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         self._module_name: str | None = None
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
@@ -187,10 +190,6 @@ class MirLowerer(
         self._type_object_constructor_table_counter: int = 0
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar | None]] = []
-        self._expected_clean_callable_type_stack: list[HirType | None] = []
-        self._expected_clean_container_type_stack: list[HirType] = []
-        self._expected_tuple_elem_callable_abis_stack: list[tuple[str | None, ...]] = []
-        self._force_legacy_callable_value_stack: list[bool] = []
         self._constructor_initialized_fields_stack: list[set[str]] = []
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
@@ -229,6 +228,44 @@ class MirLowerer(
     @_zero_cost_support_stack.setter
     def _zero_cost_support_stack(self, value: set[int]) -> None:
         self._analysis_state.zero_cost_support_stack = value
+
+    @property
+    def _expected_clean_callable_type_stack(self) -> list[HirType | None]:
+        return self._callable_storage_state.expected_clean_callable_type_stack
+
+    @_expected_clean_callable_type_stack.setter
+    def _expected_clean_callable_type_stack(
+        self, value: list[HirType | None]
+    ) -> None:
+        self._callable_storage_state.expected_clean_callable_type_stack = value
+
+    @property
+    def _expected_clean_container_type_stack(self) -> list[HirType]:
+        return self._callable_storage_state.expected_clean_container_type_stack
+
+    @_expected_clean_container_type_stack.setter
+    def _expected_clean_container_type_stack(self, value: list[HirType]) -> None:
+        self._callable_storage_state.expected_clean_container_type_stack = value
+
+    @property
+    def _expected_tuple_elem_callable_abis_stack(
+        self,
+    ) -> list[tuple[str | None, ...]]:
+        return self._callable_storage_state.expected_tuple_elem_callable_abis_stack
+
+    @_expected_tuple_elem_callable_abis_stack.setter
+    def _expected_tuple_elem_callable_abis_stack(
+        self, value: list[tuple[str | None, ...]]
+    ) -> None:
+        self._callable_storage_state.expected_tuple_elem_callable_abis_stack = value
+
+    @property
+    def _force_legacy_callable_value_stack(self) -> list[bool]:
+        return self._callable_storage_state.force_legacy_callable_value_stack
+
+    @_force_legacy_callable_value_stack.setter
+    def _force_legacy_callable_value_stack(self, value: list[bool]) -> None:
+        self._callable_storage_state.force_legacy_callable_value_stack = value
 
     @property
     def _classes(self) -> dict[str, HirClass]:

@@ -2085,5 +2085,7 @@ BasedPyright `0 errors`。
 state owner，保持 MIR/zero-cost EH 语义和 module-state snapshot 边界；MIR EH `143 passed`。
 2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement：finally/cleanup 状态的初始化边界已收拢到 exception state owner，
 未改变 try/finally lowering、cleanup rollback 或 payload ownership 行为；MIR EH `143 passed`。
+2026-10-01 PRE-004 MIR callable-storage state ownership closure：clean callable expected ABI、container/tuple context 与 legacy fallback stack
+已由 `MirCallableStorageState` 单一 owner 持有，保持 callable storage/ownership 边界；相关回归 `153 passed / 42 subtests`。
 2026-10-01 PRE-004 HIR structure-gate correction：property accessor 与共享 semantic stub 的静态 contract 现在按真实职责验证，HIR 结构回归
 `23 passed / 61 subtests`；未改变语法节点或类型推导行为。

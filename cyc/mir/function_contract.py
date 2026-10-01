@@ -33,6 +33,7 @@ __all__: list[str] = [
     "FunctionExecutionState",
     "FunctionModuleState",
     "LegacyCallableScanContext",
+    "MirCallableStorageState",
     "MirLoweringAnalysisState",
 ]
 
@@ -64,6 +65,27 @@ class MirLoweringAnalysisState:
             exception_effect_summary_cache={},
             control_flow_effect_summary_cache={},
             zero_cost_support_stack=set(),
+        )
+
+
+@dataclass(slots=True)
+class MirCallableStorageState:
+    """拥有 clean/legacy callable storage lowering 的上下文栈。"""
+
+    expected_clean_callable_type_stack: list[HirType | None]
+    expected_clean_container_type_stack: list[HirType]
+    expected_tuple_elem_callable_abis_stack: list[tuple[str | None, ...]]
+    force_legacy_callable_value_stack: list[bool]
+
+    @classmethod
+    def create(cls) -> MirCallableStorageState:
+        """创建空的 callable storage 上下文。"""
+
+        return cls(
+            expected_clean_callable_type_stack=[],
+            expected_clean_container_type_stack=[],
+            expected_tuple_elem_callable_abis_stack=[],
+            force_legacy_callable_value_stack=[],
         )
 
 

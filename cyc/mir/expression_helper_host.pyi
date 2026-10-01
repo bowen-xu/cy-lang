@@ -29,10 +29,32 @@ class ExpressionHelperHost:
     _class_fields: dict[str, dict[str, int]]
     _classes: dict[str, HirClass]
     _cleanup_vars: list[CleanupEntry]
-    _expected_clean_callable_type_stack: list[HirType | None]
-    _expected_clean_container_type_stack: list[HirType]
-    _expected_tuple_elem_callable_abis_stack: list[OptionalCallableAbis]
-    _force_legacy_callable_value_stack: list[bool]
+    @property
+    def _expected_clean_callable_type_stack(self) -> list[HirType | None]: ...
+    @_expected_clean_callable_type_stack.setter
+    def _expected_clean_callable_type_stack(
+        self, value: list[HirType | None]
+    ) -> None: ...
+    @property
+    def _expected_clean_container_type_stack(self) -> list[HirType]: ...
+    @_expected_clean_container_type_stack.setter
+    def _expected_clean_container_type_stack(
+        self, value: list[HirType]
+    ) -> None: ...
+    @property
+    def _expected_tuple_elem_callable_abis_stack(
+        self,
+    ) -> list[OptionalCallableAbis]: ...
+    @_expected_tuple_elem_callable_abis_stack.setter
+    def _expected_tuple_elem_callable_abis_stack(
+        self, value: list[OptionalCallableAbis]
+    ) -> None: ...
+    @property
+    def _force_legacy_callable_value_stack(self) -> list[bool]: ...
+    @_force_legacy_callable_value_stack.setter
+    def _force_legacy_callable_value_stack(
+        self, value: list[bool]
+    ) -> None: ...
 
     @overload
     def _canonical_type(self, typ: None) -> None: ...

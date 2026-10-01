@@ -131,7 +131,10 @@ class FunctionLoweringHost(Protocol):
     _external_function_declaration_names: set[str]
     _externalize_imported_dependencies: bool
     _exc_state: ExceptionLoweringStateSlots | None
-    _force_legacy_callable_value_stack: list[bool]
+    @property
+    def _force_legacy_callable_value_stack(self) -> list[bool]: ...
+    @_force_legacy_callable_value_stack.setter
+    def _force_legacy_callable_value_stack(self, value: list[bool]) -> None: ...
     _grounding: GroundingSpace
     _lowered_class_ids: set[int]
     _lowered_class_keys: set[tuple[str | None, str]]

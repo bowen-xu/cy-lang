@@ -3656,6 +3656,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   支持集合；保留 `FunctionModuleState` 的快照/恢复 contract，未改变 eligibility 判定顺序。
 - BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，MIR EH `143 passed`。
 
+### 2026-10-01 PRE-004 MIR callable-storage state ownership closure
+
+- 新增 `MirCallableStorageState`，集中拥有 clean callable expected-type、container/tuple ABI 与 legacy-callable 强制上下文栈；`MirLowerer`
+  仅通过 typed property contract 暴露给 expression/callable fragments。
+- 保留 stack push/pop、nested context rollback 与 callable ABI 选择顺序；BasedPyright `0 errors / 0 warnings`，MIR EH + call-expression structure
+  `153 passed / 42 subtests`，compileall/Ruff 通过。
+
 ### 2026-10-01 PRE-004 MIR finally/cleanup state ownership refinement
 
 - `_finally_stack` 与 cleanup entry 的初始生命周期已移入 `ExceptionLoweringStateMixin`；`MirLowerer` 保留静态 contract view，不再重复创建
