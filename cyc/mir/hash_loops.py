@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import (
+    HirCall,
     HirDictType,
     HirFor,
     HirFuncType,
@@ -17,13 +18,81 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
+
 __all__: list[str] = ["HashLoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _HashLoopHost(LoweringHost, Protocol):
+        """声明 hash-backed loop fragment 消费的循环与 callable 能力。"""
+
+        _loop_stack: list[object]
+
+        def _loop_info(self, merge_label: str, continue_label: str) -> object: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _set_element_callable_storage_abi(
+            self,
+            set_var: MirVar | None,
+            set_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> CallableStorageAbi | None: ...
+        def _apply_list_element_callable_metadata(
+            self,
+            target: MirVar,
+            target_type: HirType | None,
+            **metadata: object,
+        ) -> None: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+        def _lower_hash_index_loop(self, **kwargs: object) -> None: ...
+        def _prepare_hash_index_targets(self, **kwargs: object) -> tuple[
+            list[tuple[str, MirVar | None]], dict[str, MirVar]
+        ]: ...
+        def _build_hash_index_cfg(
+            self, **kwargs: object
+        ) -> tuple[
+            MirVar,
+            MirVar,
+            MirBasicBlock,
+            MirBasicBlock,
+            MirBasicBlock,
+            MirBasicBlock,
+        ]: ...
+        def _lower_hash_index_body(self, **kwargs: object) -> None: ...
+        def _advance_hash_index(self, **kwargs: object) -> None: ...
+
+else:
+
+    class _HashLoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class HashLoopLoweringMixin:
     """Lower dict/set loops over occupied hash slots."""
 
-    def _lower_for_dict(self, stmt: HirFor, dict_type: HirDictType) -> None:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_dict(
+        self: _HashLoopHost, stmt: HirFor, dict_type: HirDictType
+    ) -> None:
         """Lower `for key in dict[K, V]` to an index loop over occupied key slots."""
         dict_var, _ = self._lower_expr(stmt.iterable)
         self._lower_hash_index_loop(
@@ -41,9 +110,13 @@ class HashLoopLoweringMixin:
             value_prefix="dict",
         )
 
-    def _lower_for_enumerate_dict(self, stmt: HirFor, dict_type: HirDictType) -> None:
+    def _lower_for_enumerate_dict(
+        self: _HashLoopHost, stmt: HirFor, dict_type: HirDictType
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(dict) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(dict) requires a call source")
         dict_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_hash_index_loop(
@@ -60,7 +133,9 @@ class HashLoopLoweringMixin:
             value_prefix="dict",
         )
 
-    def _lower_for_set(self, stmt: HirFor, set_type: HirSetType) -> None:
+    def _lower_for_set(
+        self: _HashLoopHost, stmt: HirFor, set_type: HirSetType
+    ) -> None:
         """Lower `for item in set[T]` to an index loop over occupied element slots."""
         set_var, _ = self._lower_expr(stmt.iterable)
         self._lower_hash_index_loop(
@@ -78,9 +153,13 @@ class HashLoopLoweringMixin:
             value_prefix="set",
         )
 
-    def _lower_for_enumerate_set(self, stmt: HirFor, set_type: HirSetType) -> None:
+    def _lower_for_enumerate_set(
+        self: _HashLoopHost, stmt: HirFor, set_type: HirSetType
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(set) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(set) requires a call source")
         set_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_hash_index_loop(
@@ -98,7 +177,7 @@ class HashLoopLoweringMixin:
         )
 
     def _lower_hash_index_loop(
-        self,
+        self: _HashLoopHost,
         stmt: HirFor,
         collection_var: MirVar,
         value_type: HirType,
@@ -118,8 +197,11 @@ class HashLoopLoweringMixin:
         elem_metadata: CallableStorageMetadata = (
             cast(
                 CallableStorageMetadata,
-                self._project_set_element_callable_metadata(
-                    collection_var, collection_callable_storage_abi
+                cast(
+                    object,
+                    self._project_set_element_callable_metadata(
+                        collection_var, collection_callable_storage_abi
+                    ),
                 ),
             )
             if addr_opcode == Opcode.SET_ELEM_ADDR
@@ -193,7 +275,7 @@ class HashLoopLoweringMixin:
             self._restore_loop_target(target_name, old_binding)
 
     def _build_hash_index_cfg(
-        self,
+        self: _HashLoopHost,
         *,
         mf: MirFunction,
         collection_var: MirVar,
@@ -267,7 +349,7 @@ class HashLoopLoweringMixin:
         return idx_alloc, idx_val, cond_block, body_block, step_block, merge_block
 
     def _prepare_hash_index_targets(
-        self,
+        self: _HashLoopHost,
         *,
         target_specs: list[tuple[str, HirType, str]],
         value_callable_abi: str | None,
@@ -298,7 +380,7 @@ class HashLoopLoweringMixin:
         return old_bindings, target_allocs
 
     def _lower_hash_index_body(
-        self,
+        self: _HashLoopHost,
         *,
         stmt: HirFor,
         mf: MirFunction,

@@ -2211,6 +2211,11 @@ composition-root、生成边界与最终 ABI/LLJIT/native 验证仍列为未完�
 ANTLR/generated source，index scan、短路分支、结果 ownership、cleanup、zero-cost EH 与 ABI 保持不变。目标 BasedPyright `0 errors`、
 Ruff/compileall/coding-standard/feature ownership 通过；expression/EH `150 passed / 10 subtests`，exception integration `282 passed / 35 subtests`；
 MIR `1,227 -> 1,187 errors`，剩余 loop/iterator、composition-root、生成边界与最终 ABI/LLJIT/native 验证仍列为未完成。
+2026-10-02 PRE-002 MIR hash-backed loop host closure：dict/set hash-loop 语法单元通过静态 loop contract 解耦 target binding、set metadata、
+occupied-slot CFG 与 cleanup；未修改 ANTLR/generated source，enumerate source 在边界收窄为 `HirCall`，iteration 顺序、ownership、zero-cost EH 与
+ABI 保持不变。目标 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；iterator/EH `205 passed`，exception
+integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`，剩余 iterator/loop、composition-root、生成边界与最终 ABI/LLJIT/native
+验证仍列为未完成。
 2026-10-01 PRE-002 MIR expression lowering host closure：unary/attribute、binary/operator-call 与 dispatch/value 三个语法单元通过静态
 `ExpressionLoweringContext` contract 解耦；未修改 ANTLR/generated source，运行时 MRO、value ownership、cleanup、zero-cost EH 与 ABI 保持不变。
 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；表达式/EH `157 passed / 10 subtests`，exception

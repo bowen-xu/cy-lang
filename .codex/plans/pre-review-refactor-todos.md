@@ -4139,6 +4139,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   exception integration `282 passed / 35 subtests`。MIR 全包由 `1,227` 降至 `1,187 errors`，其余 loop/iterator、composition-root、生成边界与
   最终 ABI/LLJIT/native 长门禁仍未完成。
 
+### 2026-10-02 PRE-002 MIR hash-backed loop host closure
+
+- `HashLoopLoweringMixin` 按 index-loop 模式补齐 dict/set hash-slot loop host contract，明确 target binding、set callable metadata、occupied-slot
+  CFG 与 cleanup 协作；enumerate source 做显式 `HirCall` narrowing，不改变 dict/set iteration 顺序、ownership、zero-cost EH 或 ABI。
+- 目标文件 BasedPyright `0 errors`，Ruff/compileall/coding-standard/feature ownership 通过，iterator/EH 回归 `205 passed`，exception integration
+  `282 passed / 35 subtests`。MIR 全包由 `1,187` 降至 `1,164 errors`，其余 iterator/loop、composition-root、生成边界与最终 ABI/LLJIT/native
+  长门禁仍未完成。
+
 ### 2026-10-02 PRE-002 MIR dict-view iterator host closure
 
 - `DictViewIteratorLoweringMixin` 按 index-loop 模式补齐窄循环/metadata host contract，明确 target binding、dict-view value projection、loop CFG、
