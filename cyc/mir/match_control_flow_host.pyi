@@ -4,16 +4,18 @@ from cyc.hir.nodes import (
     HirExpression,
     HirIf,
     HirIsinstance,
+    HirMatch,
+    HirMatchCase,
+    HirNameRef,
     HirStatement,
-    HirUnaryOp,
+    HirType,
     HirVariantType,
     HirWhile,
-    HirType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
-from cyc.mir.cleanup_contract import CleanupLoopInfo
 
 __all__: list[str] = ["MatchControlFlowHost"]
 
@@ -89,6 +91,73 @@ class MatchControlFlowHost:
     def _lower_static_true_while(self, stmt: HirWhile) -> None: ...
     def _lower_break(self) -> None: ...
     def _lower_continue(self) -> None: ...
+
+    def _lower_match_subject_slot(
+        self, stmt: HirMatch
+    ) -> tuple[MirVar, HirType]: ...
+    def _match_case_is_statically_unreachable(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> bool: ...
+    def _lower_match_case_condition(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> MirVar: ...
+    def _lower_match_case_body(
+        self,
+        stmt: HirMatch,
+        case: HirMatchCase,
+        subject_slot: MirVar,
+        subject_type: HirType,
+    ) -> None: ...
+    def _match_case_narrowed_subject_name(
+        self, case: HirMatchCase
+    ) -> str | None: ...
+    def _match_pattern_bind_names(self, case: HirMatchCase) -> list[str]: ...
+    def _bind_match_case_narrowed_subject(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar | None: ...
+    def _push_match_case_narrowing(
+        self,
+        stmt: HirMatch,
+        case: HirMatchCase,
+        narrowed_var: MirVar | None,
+    ) -> None: ...
+    def _bind_match_case_value(
+        self,
+        statement: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None: ...
+    def _bind_tuple_match_case_values(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> None: ...
+    def _bind_class_match_case_values(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> None: ...
+    def _lower_literal_match_case_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        subject_expr: HirNameRef,
+        case: HirMatchCase,
+    ) -> MirVar: ...
+    def _lower_literal_pattern_condition(
+        self,
+        value_addr: MirVar,
+        value_type: HirType,
+        literal_expr: HirExpression,
+        subject_expr: HirNameRef | None = None,
+    ) -> MirVar: ...
+    def _lower_tuple_match_case_condition(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> MirVar: ...
+    def _lower_class_match_case_condition(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> MirVar: ...
 
     def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
     def _is_none_type(self, typ: HirType | None) -> bool: ...

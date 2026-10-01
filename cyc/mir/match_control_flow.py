@@ -180,10 +180,12 @@ class MatchLoweringMixin(
     ) -> bool:
         if case.kind != "tuple":
             return False
-        subject_type = self._canonical_type(subject_type)
+        canonical_subject_type = self._canonical_type(subject_type)
         return isinstance(
-            subject_type, HirTupleType
-        ) and not tuple_pattern_matches_arity(case, len(subject_type.elements))
+            canonical_subject_type, HirTupleType
+        ) and not tuple_pattern_matches_arity(
+            case, len(canonical_subject_type.elements)
+        )
 
     def _lower_match_subject_slot(
         self: MatchControlFlowHost, stmt: HirMatch

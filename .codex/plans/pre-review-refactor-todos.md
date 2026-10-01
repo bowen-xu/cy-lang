@@ -4296,3 +4296,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；lvalue/EH/attribute/callable 回归 `348 passed / 3 subtests`，
   另有 4 个既有 `_hir_class_map` setter 基线失败；MIR 当前快照为 `425 errors / 2,545 warnings`。剩余 composition-root、特殊长函数、生成边界与最终
   ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR match control-flow host closure
+
+- `match_control_flow.py` 与 `match_control_flow_host.pyi` 补齐 match subject/case condition/body、pattern binding、narrowing 与 literal/tuple/class
+  dispatch contract，并收窄 canonical tuple subject；保持 case CFG、guard 顺序、narrowing stack、binding cleanup、variant/vref ABI 与 zero-cost EH。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；match scope + MIR EH `138 passed / 246 deselected`；MIR 当前
+  快照为 `408 errors / 2,516 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
