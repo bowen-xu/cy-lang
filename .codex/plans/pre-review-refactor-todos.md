@@ -3257,3 +3257,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   dict get/pop 精准测试 `9 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
 - 仍未完成：TypeFlow 其余 summary/builtin 大方法、tools gate 长方法、三大 composition-root 的完整 owner migration 以及
   PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
+
+### 2026-10-01 PRE-010 TypeFlow dict mutation closure
+
+- 在同一 sequence dict 职责闭包中继续抽出 `dict.setdefault` 的静态结果推导和 `dict.update` 的参数验证；主入口现仅保留
+  receiver union 遍历与结果合并，`dict.popitem` 继续由同一 dict-method family 直接处理。
+- 保持默认值兼容性、静态 key presence、update key/value assignability、hashability 和错误文本边界；目标模块
+  compileall/Ruff/BasedPyright（0 errors）通过，dict method 精准回归 `45 passed / 10 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

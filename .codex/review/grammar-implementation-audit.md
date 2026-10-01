@@ -1880,3 +1880,7 @@ MIR host-contract 批次前的 `4618 / 14428` 下降；该结果仍属于局部 
 key 判定分别收口为独立职责方法，并在 host contract 中显式声明协作边界；不改变 union receiver 合并、静态 key facts、错误诊断或
 storage type 语义。compileall/Ruff/BasedPyright 通过，dict get/pop `9 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
 该项推进 TypeFlow 真实职责闭包，但不等价于全部 TypeFlow/tools、composition-root 或 PRE-013 完成。
+
+2026-10-01 PRE-010 TypeFlow dict mutation closure：`dict.setdefault` 与 `dict.update` 已获得独立的 static-result/argument-validation
+职责方法，sequence facade 只保留 union receiver 编排；默认值、静态 key、hashability、assignability 与诊断语义保持不变。
+目标 compileall/Ruff/BasedPyright 通过，dict method `45 passed / 10 subtests`，TypeFlow 全集 `2129 passed / 383 subtests`。

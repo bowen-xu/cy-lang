@@ -1688,3 +1688,8 @@ PRE-002 全仓类型门禁或 PRE-013 完成。
 独立推导方法，root 只保留 union receiver 遍历、storage type 解析和结果 join；静态 key、默认值、缺失 key 与动态 disjoint 诊断顺序
 保持不变。目标 compileall/Ruff/BasedPyright 通过，精准 dict get/pop `9 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
 该批次未触碰生成代码或 `lljit/`；其余 TypeFlow 大方法、tools gate、composition-root 完整 owner migration 和 PRE-013 仍未完成。
+
+2026-10-01 PRE-010 TypeFlow dict mutation closure：继续将 `dict.setdefault` 的静态结果与 `dict.update` 的参数验证迁出 sequence
+method 总控；receiver union、key presence、默认值、hashability 与 key/value assignability 顺序保持不变。目标 compileall/Ruff/BasedPyright
+通过，dict method 精准回归 `45 passed / 10 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。其余 TypeFlow 大方法、tools gate、
+composition-root owner migration 和 PRE-013 仍未完成。
