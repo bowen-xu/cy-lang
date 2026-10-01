@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
     resolve_call_overload,
@@ -20,10 +22,19 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.class_assign_host import ClassAssignInferenceHost
+
+    _ClassAssignInferenceHostBase = ClassAssignInferenceHost
+else:
+
+    class _ClassAssignInferenceHostBase:
+        pass
+
 __all__: list[str] = ["ClassAssignInferenceMixin"]
 
 
-class ClassAssignInferenceMixin:
+class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
     """Resolve ``__assign__`` for class value copy initialization."""
 
     def _resolve_class_assign_initializer(self, decl: HirVarDecl) -> None:
@@ -113,7 +124,10 @@ class ClassAssignInferenceMixin:
             overloads = lookup_method_overloads(cls, "__assign__", self._classes)
             if overloads is None:
                 continue
-            arg_type = HirCrefType(inner=self._resolve_type(param.type_annotation))
+            param_type = self._resolve_type(param.type_annotation)
+            if param_type is None:
+                continue
+            arg_type = HirCrefType(inner=param_type)
             assign_func = overloads.resolve(
                 [arg_type],
                 {},

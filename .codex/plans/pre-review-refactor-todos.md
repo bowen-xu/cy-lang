@@ -3939,3 +3939,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   子类列表；递归清理顺序与节点字段清零行为保持不变。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic scope/HIR 回归 `241 passed / 8 subtests`。
   HIR semantic package 错误由 332 降至 316，剩余主要集中在 loops/variant/calls 等尚未完成的宿主契约批次。
+
+### 2026-10-01 PRE-002 HIR class-assignment host closure
+
+- 新增运行时为空的 `ClassAssignInferenceHost` 静态契约，class value copy-initialization/assignment 的 overload lookup、assignability、参数补全与
+  class registry 依赖改为窄能力消费；不改变 `__assign__` 解析顺序或初始化跳过规则。
+- 对参数 type resolution 做显式 narrowing；目标 BasedPyright `0 errors`、Ruff/compileall 通过，semantic scope/HIR 回归 `241 passed / 8 subtests`。
+  HIR semantic package 错误由 316 降至 299，剩余 loops/variant/calls/operator 等职责闭包仍待处理。
