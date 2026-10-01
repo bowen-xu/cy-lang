@@ -1962,3 +1962,5 @@ BasedPyright/Ruff/compileall 通过，MIR EH + constructor/lowering capability `
 2026-10-01 PRE-002 small static-type residual batch：const-eval operator table、CLI NoReturn/options typing 与 MIR dynamic/vref canonical-type
 narrowing 已收口；目标 BasedPyright/Ruff/compileall 通过，const-eval/LLJIT status/constructor metadata/clean-vref 精准回归 `24 passed`，未改变
 CLI、常量求值或 zero-cost ABI 行为。
+2026-10-01 PRE-002 LLJIT status payload typing closure：`main_status` 的 status/completion/gates/blockers/capabilities payload 已完成显式类型
+收窄，保持 `--enforce-complete` 退出码和 linker/producer 展示顺序。目标 BasedPyright/Ruff 通过，`test_main_lljit_status.py` `9 passed`。

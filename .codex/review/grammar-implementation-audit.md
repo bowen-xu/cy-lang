@@ -2137,3 +2137,5 @@ compileall 通过，相关 HIR structure `19 passed / 49 subtests`。
 compileall 通过，MIR EH + constructor/lowering capability `152 passed / 20 subtests`。
 2026-10-01 PRE-002 small static-type residual batch：const 语法单元的 operator contract、CLI 选项错误退出类型和 MIR dynamic/vref 类型收窄已补齐，
 保持原有求值、退出码与 ABI 判定顺序。目标 BasedPyright/Ruff/compileall 通过，精准回归 `24 passed`。
+2026-10-01 PRE-002 LLJIT status payload typing closure：LLJIT status 语法/CLI 输出单元的 nested payload 已显式建模为 typed mapping 边界，保持
+completion 退出码与 linker details 顺序。目标 BasedPyright/Ruff 通过，status 回归 `9 passed`。

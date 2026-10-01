@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import cast
 
 __all__: list[str] = ["show_lljit_status"]
 
@@ -65,32 +66,34 @@ def show_lljit_status(
                     top_files=producer_plan_top_files,
                 )
             )
-    if enforce_complete and not bool(status["completion"]["complete"]):
+    completion = cast(dict[str, object], status["completion"])
+    if enforce_complete and not bool(completion["complete"]):
         return 1
     return 0
 
-def _print_lljit_status_summary(status: dict) -> None:
-    completion = status["completion"]
-    gates = status["gates"]
+def _print_lljit_status_summary(status: dict[str, object]) -> None:
+    completion = cast(dict[str, object], status["completion"])
+    gates = cast(dict[str, bool], status["gates"])
     print("Cy LLJIT migration status")
     print(f"complete: {str(bool(completion['complete'])).lower()}")
     progress = completion.get("progress")
     if isinstance(progress, dict):
-        completed = progress.get("completed", 0)
-        total = progress.get("total", 0)
-        percent = progress.get("percent", 0.0)
+        progress_map = cast(dict[str, object], progress)
+        completed = progress_map.get("completed", 0)
+        total = progress_map.get("total", 0)
+        percent = progress_map.get("percent", 0.0)
         print(f"verified progress: {completed}/{total} gates ({percent}%)")
     print("gates:")
     for name in sorted(gates):
         print(f"  {name}: {str(bool(gates[name])).lower()}")
-    gaps = completion.get("remaining_major_gaps", ())
+    gaps = cast(list[str], completion.get("remaining_major_gaps", []))
     print("remaining major gaps:")
     if gaps:
         for gap in gaps:
             print(f"  - {gap}")
     else:
         print("  none")
-    blockers = completion.get("blockers", ())
+    blockers = cast(list[dict[str, str]], completion.get("blockers", []))
     if blockers:
         print("blockers:")
         for blocker in blockers:
@@ -101,10 +104,10 @@ def _print_lljit_status_summary(status: dict) -> None:
             if hint:
                 print(f"    hint: {hint}")
 
-def _print_lljit_linker_details(status: dict) -> None:
+def _print_lljit_linker_details(status: dict[str, object]) -> None:
     """Print the native final-artifact linker probe details."""
 
-    capabilities = status.get("capabilities", {})
+    capabilities = cast(dict[str, object], status.get("capabilities", {}))
     linker_capabilities = (
         ("executable", capabilities.get("build_executable_linker")),
         ("shared-library", capabilities.get("build_shared_library_linker")),
@@ -114,13 +117,14 @@ def _print_lljit_linker_details(status: dict) -> None:
         if not isinstance(capability, dict):
             print(f"  {label}: unavailable (missing capability report)")
             continue
+        capability = cast(dict[str, object], capability)
         print(f"  {label}:")
         print(f"    available: {str(bool(capability.get('available', False))).lower()}")
         print(
             "    strict_no_external_linker: "
-            f"{str(bool(capability.get('strict_no_external_linker', True))).lower()}"
+            + f"{str(bool(capability.get('strict_no_external_linker', True))).lower()}"
         )
-        missing = capability.get("missing", ())
+        missing = cast(list[object], capability.get("missing", []))
         if missing:
             print(f"    missing: {', '.join(str(item) for item in missing)}")
         message = capability.get("message", "")
@@ -128,6 +132,7 @@ def _print_lljit_linker_details(status: dict) -> None:
             print(f"    message: {message}")
         details = capability.get("details", {})
         if isinstance(details, dict) and details:
+            details = cast(dict[str, object], details)
             print("    probe:")
             for key in _LLJIT_LINKER_DETAIL_KEYS:
                 if key not in details:
@@ -141,7 +146,9 @@ def _print_lljit_linker_details(status: dict) -> None:
             print(f"    hint: {hint}")
         planned_args = capability.get("planned_args")
         if isinstance(planned_args, list) and planned_args:
-            print(f"    planned_args: {_format_status_argv(planned_args)}")
+            print(
+                f"    planned_args: {_format_status_argv(cast(list[object], planned_args))}"
+            )
         planned_args_error = capability.get("planned_args_error", "")
         if planned_args_error:
             print(f"    planned_args_error: {planned_args_error}")
