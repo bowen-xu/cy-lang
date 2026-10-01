@@ -3308,3 +3308,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   grammar-family 方法；表达式总入口继续只做 access dispatch。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，field/index 精准回归 `403 passed / 105 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow reference-expression closure
+
+- 将 slice/deref/ref-of 的 bounds checking、deref read、index/field lvalue binding、getitem effect 和 rvalue ref coercion 抽为独立
+  reference-expression 方法；表达式总入口只保留语法族 dispatch。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，slice/deref/ref-of 精准回归 `80 passed / 11 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

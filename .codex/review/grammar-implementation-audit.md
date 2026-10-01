@@ -1908,3 +1908,7 @@ TypeFlow 全集 `2129 passed / 383 subtests`。
 2026-10-01 PRE-010 TypeFlow field/index access closure：field/index access 已与总表达式 dispatch 解耦，保留 module fallback、receiver/index
 顺序、getitem effect 和 deallocated-region 边界。目标 compileall/Ruff/BasedPyright 通过，精准回归 `403 passed / 105 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow reference-expression closure：slice/deref/ref-of 已与总表达式 dispatch 解耦，保留 bounds、lvalue owner、
+getitem effect、deref 和 ref coercion 边界。目标 compileall/Ruff/BasedPyright 通过，精准回归 `80 passed / 11 subtests`，TypeFlow 全集
+`2129 passed / 383 subtests`。

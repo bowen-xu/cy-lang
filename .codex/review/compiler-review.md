@@ -1718,3 +1718,7 @@ dispatch 与 effect application 已迁入独立方法；membership read、operat
 2026-10-01 PRE-010 TypeFlow field/index access closure：field/index 的 module namespace fallback、receiver/index inference、getitem effect
 与 deallocated-region 检查已迁入独立 access 方法，expression root 只做 access dispatch。目标 compileall/Ruff/BasedPyright 通过，field/index
 精准回归 `403 passed / 105 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow reference-expression closure：slice/deref/ref-of 的 bounds、deref、lvalue binding、getitem effect 与
+rvalue ref coercion 已迁入独立方法，expression root 只保留语法族 dispatch。目标 compileall/Ruff/BasedPyright 通过，精准回归
+`80 passed / 11 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。

@@ -142,6 +142,7 @@ class _ExpressionInferenceHost(Protocol):
     _infer_binary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_unary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_field_or_index_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_reference_expression_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_raise_value_for_statement: Callable[..., TypeEnv]
     _infer_call_args: Callable[..., list[AbstractValue]]
     _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
@@ -187,57 +188,8 @@ class ExpressionInference:
             return self._infer_unary_for_statement(expr, env)
         if isinstance(expr, (FieldAccess, IndexAccess)):
             return self._infer_field_or_index_for_statement(expr, env)
-        if isinstance(expr, SliceExpr):
-            current = env
-            for part_name, part in (
-                ("start", expr.start),
-                ("stop", expr.stop),
-                ("step", expr.step),
-            ):
-                if part is None:
-                    continue
-                value, current = self._infer_expr_for_statement(part, current)
-                self._check_int_index(value, f"slice {part_name}")
-            return AbstractValue.of_type(
-                "slice",
-                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
-                origin="slice",
-            ), current
-        if isinstance(expr, Deref):
-            ref_value, current = self._infer_expr_for_statement(expr.ref, env)
-            return self._deref_value(ref_value, current), current
-        if isinstance(expr, RefOf):
-            if isinstance(expr.target, IndexAccess):
-                current = env
-                receiver, current, receiver_name, lvalue_owner = (
-                    self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
-                )
-                index, current = self._infer_expr_for_statement(expr.target.index, current)
-                value = self._infer_index_ref_of_with_lvalue(
-                    expr,
-                    receiver,
-                    index,
-                    receiver_name,
-                    lvalue_owner,
-                    current,
-                )
-                current = self._apply_sequence_getitem_effects(
-                    expr.target.receiver, receiver, expr.target.index, index, current
-                )
-                return value, current
-            if isinstance(expr.target, FieldAccess):
-                receiver, current, receiver_name, lvalue_owner = (
-                    self._infer_lvalue_expr_for_statement(expr.target.receiver, env)
-                )
-                return self._infer_field_ref_of_with_lvalue(
-                    expr, receiver, receiver_name, lvalue_owner, current
-                ), current
-            if isinstance(expr.target, Name):
-                return self._infer_ref_of(expr, env), env
-            if expr.kind in {"ref", "cref", "vref"}:
-                value, current = self._infer_expr_for_statement(expr.target, env)
-                return self._infer_rvalue_ref_of_with_value(expr, value), current
-            raise TypeFlowError("reference target must be a name, field, or index lvalue")
+        if isinstance(expr, (SliceExpr, Deref, RefOf)):
+            return self._infer_reference_expression_for_statement(expr, env)
         if isinstance(expr, TypeOf):
             value, current = self._infer_expr_for_statement(expr.expr, env)
             return self._type_of_value(value, current), current
@@ -371,6 +323,59 @@ class ExpressionInference:
             expr.receiver, receiver, expr.index, index, current
         )
         return self._reject_deallocated_region_value(value, current, "index access"), current
+
+    def _infer_reference_expression_for_statement(
+        self: _ExpressionInferenceHost,
+        expr: SliceExpr | Deref | RefOf,
+        env: TypeEnv,
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """推导 slice/deref/ref-of 语法族及其 lvalue effect。"""
+        if isinstance(expr, SliceExpr):
+            current = env
+            for part_name, part in (
+                ("start", expr.start),
+                ("stop", expr.stop),
+                ("step", expr.step),
+            ):
+                if part is None:
+                    continue
+                value, current = self._infer_expr_for_statement(part, current)
+                self._check_int_index(value, f"slice {part_name}")
+            return AbstractValue.of_type(
+                "slice",
+                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
+                origin="slice",
+            ), current
+        if isinstance(expr, Deref):
+            ref_value, current = self._infer_expr_for_statement(expr.ref, env)
+            return self._deref_value(ref_value, current), current
+
+        if isinstance(expr.target, IndexAccess):
+            current = env
+            receiver, current, receiver_name, lvalue_owner = (
+                self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
+            )
+            index, current = self._infer_expr_for_statement(expr.target.index, current)
+            value = self._infer_index_ref_of_with_lvalue(
+                expr, receiver, index, receiver_name, lvalue_owner, current
+            )
+            current = self._apply_sequence_getitem_effects(
+                expr.target.receiver, receiver, expr.target.index, index, current
+            )
+            return value, current
+        if isinstance(expr.target, FieldAccess):
+            receiver, current, receiver_name, lvalue_owner = (
+                self._infer_lvalue_expr_for_statement(expr.target.receiver, env)
+            )
+            return self._infer_field_ref_of_with_lvalue(
+                expr, receiver, receiver_name, lvalue_owner, current
+            ), current
+        if isinstance(expr.target, Name):
+            return self._infer_ref_of(expr, env), env
+        if expr.kind in {"ref", "cref", "vref"}:
+            value, current = self._infer_expr_for_statement(expr.target, env)
+            return self._infer_rvalue_ref_of_with_value(expr, value), current
+        raise TypeFlowError("reference target must be a name, field, or index lvalue")
 
     def _infer_call_for_statement(
         self: _ExpressionInferenceHost, expr: Call, env: TypeEnv
