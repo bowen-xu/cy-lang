@@ -1991,3 +1991,6 @@ CST boundary 与 PRE-013 长门禁仍未完成。
 2026-10-01 PRE-002 HIR builtin-call inference host closure：builtin-call 语法单元通过运行时空的 `BuiltinCallInferenceHost` 明确名称/属性调用、
 容器 iterator/view、primitive method 与 allocation capability；callee/resolved type 采用局部 narrowing，未改变 dispatch、ownership 或诊断顺序。
 目标 BasedPyright/Ruff/compileall 通过，HIR semantic/iterator/typeflow adapter `176 passed / 8 subtests`；排除生成源后的手写 `cyc/` 类型库存为 `2,616 errors`。
+2026-10-01 PRE-002 HIR match-flow inference host closure：match flow 语法单元通过运行时空的 `MatchFlowInferenceHost` 声明 case narrowing、flow
+snapshot/intersection、destructor assignment 与 class/tuple pattern capability；optional pattern/subject type 在 assignability 前显式收窄。
+目标 BasedPyright/Ruff/compileall 通过，flow/semantic/typeflow adapter `181 passed / 24 subtests`；手写 `cyc/` 排除生成源后为 `2,529 errors`。

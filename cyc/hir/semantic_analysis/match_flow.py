@@ -31,8 +31,9 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.flow_contract import FlowState
 
 if TYPE_CHECKING:
-    class _MatchFlowInferenceMixinBase(ABC):
-        pass
+    from cyc.hir.semantic_analysis.match_flow_host import MatchFlowInferenceHost
+
+    _MatchFlowInferenceMixinBase = MatchFlowInferenceHost
 else:
 
     class _MatchFlowInferenceMixinBase:
@@ -192,11 +193,14 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
             return
         if case.pattern_type is None:
             raise self._type_error_cls("type match case is missing its pattern")
-        case.pattern_type = self._resolve_type(case.pattern_type)
+        pattern_type = self._resolve_type(case.pattern_type)
+        if pattern_type is None:
+            raise self._type_error_cls("type match case pattern is unresolved")
+        case.pattern_type = pattern_type
         if case.bind_name:
             bind_type = (
                 subject_type
-                if isinstance(case.pattern_type, HirUnionType)
+                if isinstance(pattern_type, HirUnionType)
                 else self._match_case_narrowed_type(stmt, case)
             )
             self._infer_match_case_binding(case, bind_type)
@@ -204,16 +208,18 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
         if isinstance(subject_resolved, HirVariantType):
             for member in subject_resolved.members:
                 try:
-                    self._check_assignable(case.pattern_type, member)
+                    self._check_assignable(pattern_type, member)
                     return
                 except self._type_error_cls:
                     continue
             return
+        if subject_resolved is None:
+            raise self._type_error_cls("match subject type is unresolved")
         try:
-            self._check_assignable(case.pattern_type, subject_resolved)
+            self._check_assignable(pattern_type, subject_resolved)
         except self._type_error_cls:
             try:
-                self._check_assignable(subject_resolved, case.pattern_type)
+                self._check_assignable(subject_resolved, pattern_type)
             except self._type_error_cls as exc:
                 raise self._type_error_cls(
                     f"match case type {case.pattern_type} is not compatible with {subject_resolved}"
@@ -327,12 +333,17 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 self._infer_match_case_binding(element_case, element_type)
             return
         if element_case.kind == "type":
-            element_case.pattern_type = self._resolve_type(element_case.pattern_type)
+            pattern_type = self._resolve_type(element_case.pattern_type)
+            if pattern_type is None:
+                raise self._type_error_cls(
+                    "tuple match element type pattern is unresolved"
+                )
+            element_case.pattern_type = pattern_type
             try:
-                self._check_assignable(element_case.pattern_type, element_type)
+                self._check_assignable(pattern_type, element_type)
             except self._type_error_cls:
                 try:
-                    self._check_assignable(element_type, element_case.pattern_type)
+                    self._check_assignable(element_type, pattern_type)
                 except self._type_error_cls as exc:
                     raise self._type_error_cls(
                         "tuple match element type "
@@ -340,7 +351,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                         f"{element_type}"
                     ) from exc
             if element_case.bind_name:
-                self._infer_match_case_binding(element_case, element_case.pattern_type)
+                self._infer_match_case_binding(element_case, pattern_type)
             return
         raise self._type_error_cls(
             f"unsupported tuple match element pattern {element_case.kind}"
@@ -511,19 +522,22 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 self._infer_match_case_binding(subcase, subject_type)
             return
         if subcase.kind == "type":
-            subcase.pattern_type = self._resolve_type(subcase.pattern_type)
+            pattern_type = self._resolve_type(subcase.pattern_type)
+            if pattern_type is None:
+                raise self._type_error_cls("match subpattern type is unresolved")
+            subcase.pattern_type = pattern_type
             try:
-                self._check_assignable(subcase.pattern_type, subject_type)
+                self._check_assignable(pattern_type, subject_type)
             except self._type_error_cls:
                 try:
-                    self._check_assignable(subject_type, subcase.pattern_type)
+                    self._check_assignable(subject_type, pattern_type)
                 except self._type_error_cls as exc:
                     raise self._type_error_cls(
                         f"match subpattern type {subcase.pattern_type} is not "
                         f"compatible with {subject_type}"
                     ) from exc
             if subcase.bind_name:
-                self._infer_match_case_binding(subcase, subcase.pattern_type)
+                self._infer_match_case_binding(subcase, pattern_type)
             return
         raise self._type_error_cls(f"unsupported match subpattern {subcase.kind}")
 

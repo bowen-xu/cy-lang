@@ -3881,3 +3881,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   callee 节点和 optional resolved type 使用局部 narrowing，未改变 builtin dispatch、容器 ownership 或诊断顺序。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；HIR semantic/iterator/typeflow adapter 回归 `176 passed / 8 subtests`。排除生成源后的
   手写 `cyc/` 类型库存降至 `2,616 errors`；剩余大项仍为 MirLowerer、builder、HIR flow/class/variable fragments 与 PRE-013 长门禁。
+
+### 2026-10-01 PRE-002 HIR match-flow inference host closure
+
+- 新增运行时为空的 `MatchFlowInferenceHost` 静态契约，match case narrowing、flow snapshot/intersection、destructor assignment 与 class/tuple
+  pattern 协作边界显式化；optional pattern/subject type 在进入 assignability 检查前收窄。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；flow/semantic/typeflow adapter 回归 `181 passed / 24 subtests`。排除生成源后的手写
+  `cyc/` 类型库存降至 `2,529 errors`；match 运行时语义、flow convergence 与 TypeInferrer MRO 保持不变。
