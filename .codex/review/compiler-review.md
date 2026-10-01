@@ -1683,3 +1683,8 @@ BasedPyright/Ruff/compileall 通过，dict-view/membership 精准回归 `49 pass
 2026-10-01 post-MIR host-contract type snapshot：三个 MIR host-contract 批次后，`basedpyright cyc` 在排除 ANTLR/generated parser 后为
 `3298 errors / 9094 warnings`（此前 `4618 / 14428`）。该下降证明局部 fragment contract 收窄有效，但开放式 mixin 级联仍存在，不能宣称
 PRE-002 全仓类型门禁或 PRE-013 完成。
+
+2026-10-01 PRE-010 TypeFlow sequence dict-operation closure：`engine_sequence_methods.py` 的 `dict.get` 与 `dict.pop` 分支已分别迁入
+独立推导方法，root 只保留 union receiver 遍历、storage type 解析和结果 join；静态 key、默认值、缺失 key 与动态 disjoint 诊断顺序
+保持不变。目标 compileall/Ruff/BasedPyright 通过，精准 dict get/pop `9 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+该批次未触碰生成代码或 `lljit/`；其余 TypeFlow 大方法、tools gate、composition-root 完整 owner migration 和 PRE-013 仍未完成。

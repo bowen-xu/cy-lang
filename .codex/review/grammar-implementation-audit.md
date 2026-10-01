@@ -1875,3 +1875,8 @@ callable metadata、cleanup owner 与 callable-storage 协作能力；目标 Bas
 
 2026-10-01 post-MIR host-contract type snapshot：排除 ANTLR/generated parser 后 `basedpyright cyc` 为 `3298 errors / 9094 warnings`，较三个
 MIR host-contract 批次前的 `4618 / 14428` 下降；该结果仍属于局部 contract 证据，不替代全仓 0/0 类型门禁。生成代码与 `lljit/` 仍未修改。
+
+2026-10-01 PRE-010 TypeFlow sequence dict-operation closure：将 sequence method 中 `dict.get`/`dict.pop` 的静态查询、默认值和缺失
+key 判定分别收口为独立职责方法，并在 host contract 中显式声明协作边界；不改变 union receiver 合并、静态 key facts、错误诊断或
+storage type 语义。compileall/Ruff/BasedPyright 通过，dict get/pop `9 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+该项推进 TypeFlow 真实职责闭包，但不等价于全部 TypeFlow/tools、composition-root 或 PRE-013 完成。

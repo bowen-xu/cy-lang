@@ -159,6 +159,12 @@ class _SequenceMethodsHost(Protocol):
         [str, AbstractValue, list[AbstractValue], MethodCall | None],
         AbstractValue | None,
     ]
+    _infer_sequence_dict_get: Callable[
+        [AbstractValue, list[AbstractValue], TypeKey, str, str], AbstractValue
+    ]
+    _infer_sequence_dict_pop: Callable[
+        [AbstractValue, list[AbstractValue], TypeKey, str, str], AbstractValue
+    ]
     _infer_sequence_views: Callable[
         [str, AbstractValue, list[AbstractValue], MethodCall | None],
         AbstractValue | None,
@@ -498,128 +504,19 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 key_type = str(key_type_key)
                 value_type = str(value_type_key)
                 if name == "get":
-                    if len(args) not in {1, 2}:
-                        raise TypeFlowError("dict.get expects 1 or 2 arguments")
-                    if not self._type_set_assignable_to(args[0].type_set, key_type):
-                        raise TypeFlowError(
-                            "dict.get cannot accept key type "
-                            f"{args[0].type_set.to_storage_type()} for dict key type "
-                            f"{key_type_key}"
-                        )
-                    self._check_hashable_value(args[0], "dict key")
-                    precise = self._static_dict_key_value(receiver, args[0])
-                    if precise is not None:
-                        result = result.join(
-                            precise.with_type_set(precise.type_set, origin="dict.get"),
-                            max_members=self.max_variant_members,
-                        )
-                    else:
-                        dict_entries = self._static_dict_entries(receiver)
-                        present = (
-                            self._static_dict_key_present(receiver, args[0])
-                            if dict_entries is not None
-                            else None
-                        )
-                        if dict_entries is not None and (
-                            present is False
-                            or self._static_dict_dynamic_key_cannot_match(
-                                dict_entries, args[0]
-                            )
-                        ):
-                            fallback = (
-                                args[1]
-                                if len(args) == 2
-                                else AbstractValue.of_type(
-                                    "NoneType", origin="dict.get"
-                                )
-                            )
-                            result = result.join(
-                                fallback.with_type_set(
-                                    fallback.type_set, origin="dict.get"
-                                ),
-                                max_members=self.max_variant_members,
-                            )
-                        else:
-                            possible = self._dict_possible_read_value(
-                                receiver, value_type, "dict.get", args[0]
-                            )
-                            result = result.join(
-                                possible, max_members=self.max_variant_members
-                            )
-                            if present is not True:
-                                if len(args) == 2:
-                                    result = result.join(
-                                        args[1].with_type_set(
-                                            args[1].type_set, origin="dict.get"
-                                        ),
-                                        max_members=self.max_variant_members,
-                                    )
-                                else:
-                                    result = result.join(
-                                        AbstractValue.of_type(
-                                            "NoneType", origin="dict.get"
-                                        ),
-                                        max_members=self.max_variant_members,
-                                    )
+                    value = self._infer_sequence_dict_get(
+                        receiver, args, key_type_key, key_type, value_type
+                    )
+                    result = result.join(
+                        value, max_members=self.max_variant_members
+                    )
                 elif name == "pop":
-                    if len(args) not in {1, 2}:
-                        raise TypeFlowError("dict.pop expects 1 or 2 arguments")
-                    if not self._type_set_assignable_to(args[0].type_set, key_type):
-                        raise TypeFlowError(
-                            "dict.pop cannot accept key type "
-                            f"{args[0].type_set.to_storage_type()} for dict key type "
-                            f"{key_type_key}"
-                        )
-                    self._check_hashable_value(args[0], "dict key")
-                    precise = self._static_dict_key_value(receiver, args[0])
-                    if precise is not None:
-                        result = result.join(
-                            precise.with_type_set(precise.type_set, origin="dict.pop"),
-                            max_members=self.max_variant_members,
-                        )
-                    else:
-                        dict_entries = self._static_dict_entries(receiver)
-                        present = (
-                            self._static_dict_key_present(receiver, args[0])
-                            if dict_entries is not None
-                            else None
-                        )
-                        if dict_entries is not None and (
-                            present is False
-                            or self._static_dict_dynamic_key_cannot_match(
-                                dict_entries, args[0]
-                            )
-                        ):
-                            if len(args) == 2:
-                                result = result.join(
-                                    args[1].with_type_set(
-                                        args[1].type_set, origin="dict.pop"
-                                    ),
-                                    max_members=self.max_variant_members,
-                                )
-                            else:
-                                if is_static_dict_key(args[0].const_value):
-                                    raise TypeFlowError(
-                                        f"dict.pop missing static key {args[0].const_value!r}"
-                                    )
-                                raise TypeFlowError(
-                                    "dict.pop missing key type "
-                                    f"{args[0].type_set.to_storage_type()} in static dict"
-                                )
-                        else:
-                            possible = self._dict_possible_read_value(
-                                receiver, value_type, "dict.pop", args[0]
-                            )
-                            result = result.join(
-                                possible, max_members=self.max_variant_members
-                            )
-                            if len(args) == 2 and present is not True:
-                                result = result.join(
-                                    args[1].with_type_set(
-                                        args[1].type_set, origin="dict.pop"
-                                    ),
-                                    max_members=self.max_variant_members,
-                                )
+                    value = self._infer_sequence_dict_pop(
+                        receiver, args, key_type_key, key_type, value_type
+                    )
+                    result = result.join(
+                        value, max_members=self.max_variant_members
+                    )
                 elif name == "popitem":
                     if args:
                         raise TypeFlowError("dict.popitem expects 0 arguments")
@@ -727,6 +624,107 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             if name in {"get", "pop", "popitem", "setdefault"}:
                 return result
             return AbstractValue.of_type("NoneType", origin="dict.update")
+
+    def _infer_sequence_dict_get(
+        self: _SequenceMethodsHost,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        key_type_key: TypeKey,
+        key_type: str,
+        value_type: str,
+    ) -> AbstractValue:
+        """推导单个静态字典上的 ``get`` 结果。"""
+        if len(args) not in {1, 2}:
+            raise TypeFlowError("dict.get expects 1 or 2 arguments")
+        key = args[0]
+        if not self._type_set_assignable_to(key.type_set, key_type):
+            raise TypeFlowError(
+                "dict.get cannot accept key type "
+                f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
+            )
+        self._check_hashable_value(key, "dict key")
+        precise = self._static_dict_key_value(receiver, key)
+        if precise is not None:
+            return precise.with_type_set(precise.type_set, origin="dict.get")
+
+        dict_entries = self._static_dict_entries(receiver)
+        present = (
+            self._static_dict_key_present(receiver, key)
+            if dict_entries is not None
+            else None
+        )
+        if dict_entries is not None and (
+            present is False
+            or self._static_dict_dynamic_key_cannot_match(dict_entries, key)
+        ):
+            fallback = (
+                args[1]
+                if len(args) == 2
+                else AbstractValue.of_type("NoneType", origin="dict.get")
+            )
+            return fallback.with_type_set(fallback.type_set, origin="dict.get")
+
+        result = self._dict_possible_read_value(receiver, value_type, "dict.get", key)
+        if present is not True:
+            fallback = (
+                args[1]
+                if len(args) == 2
+                else AbstractValue.of_type("NoneType", origin="dict.get")
+            )
+            result = result.join(
+                fallback.with_type_set(fallback.type_set, origin="dict.get"),
+                max_members=self.max_variant_members,
+            )
+        return result
+
+    def _infer_sequence_dict_pop(
+        self: _SequenceMethodsHost,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        key_type_key: TypeKey,
+        key_type: str,
+        value_type: str,
+    ) -> AbstractValue:
+        """推导单个静态字典上的 ``pop`` 结果。"""
+        if len(args) not in {1, 2}:
+            raise TypeFlowError("dict.pop expects 1 or 2 arguments")
+        key = args[0]
+        if not self._type_set_assignable_to(key.type_set, key_type):
+            raise TypeFlowError(
+                "dict.pop cannot accept key type "
+                f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
+            )
+        self._check_hashable_value(key, "dict key")
+        precise = self._static_dict_key_value(receiver, key)
+        if precise is not None:
+            return precise.with_type_set(precise.type_set, origin="dict.pop")
+
+        dict_entries = self._static_dict_entries(receiver)
+        present = (
+            self._static_dict_key_present(receiver, key)
+            if dict_entries is not None
+            else None
+        )
+        if dict_entries is not None and (
+            present is False
+            or self._static_dict_dynamic_key_cannot_match(dict_entries, key)
+        ):
+            if len(args) == 2:
+                return args[1].with_type_set(args[1].type_set, origin="dict.pop")
+            if is_static_dict_key(key.const_value):
+                raise TypeFlowError(f"dict.pop missing static key {key.const_value!r}")
+            raise TypeFlowError(
+                "dict.pop missing key type "
+                f"{key.type_set.to_storage_type()} in static dict"
+            )
+
+        result = self._dict_possible_read_value(receiver, value_type, "dict.pop", key)
+        if len(args) == 2 and present is not True:
+            result = result.join(
+                args[1].with_type_set(args[1].type_set, origin="dict.pop"),
+                max_members=self.max_variant_members,
+            )
+        return result
 
     def _infer_sequence_views(
         self: _SequenceMethodsHost,

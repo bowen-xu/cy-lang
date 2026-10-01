@@ -3247,3 +3247,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 三个 MIR host-contract 批次后重新采样 `basedpyright cyc`：排除 ANTLR/generated parser 后为 `3298 errors / 9094 warnings`；此前对应快照为
   `4618 errors / 14428 warnings`。该下降来自 `call_builtins.py`、`variables.py` 与 `dict_view_membership.py` 的显式 host/context 收窄。
 - 该快照仍包含开放式 mixin 级联诊断，不能替代手写 compiler 全量 0/0 证明；PRE-002 全仓类型收口与 PRE-013 继续未完成。
+
+### 2026-10-01 PRE-010 TypeFlow sequence dict-operation closure
+
+- 将 `typeflow/engine_sequence_methods.py` 的 `dict.get` 与 `dict.pop` 推导分支抽为独立职责方法，主分派继续负责
+  receiver union 遍历、类型存储选择与结果合并；静态 key presence、dynamic-key disjoint、默认值、缺失 key 诊断和
+  `dict.pop` storage value 语义保持不变。
+- 为新闭包补齐 `_SequenceMethodsHost` 的窄 capability contract；目标模块 compileall、Ruff、BasedPyright（0 errors）通过，
+  dict get/pop 精准测试 `9 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+- 仍未完成：TypeFlow 其余 summary/builtin 大方法、tools gate 长方法、三大 composition-root 的完整 owner migration 以及
+  PRE-013 全量 compiler/ABI/LLJIT/native 门禁。
