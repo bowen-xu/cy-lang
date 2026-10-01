@@ -1982,6 +1982,10 @@ TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright 通过，`a
 join 直接以当前 `FunctionSummary` 为输入；保留每轮 replace、收敛比较、effect copy 与 payload/ownership 边界。目标模块
 compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`，全仓 Python 规范 `925 modules / 0 findings`。
 
+2026-10-01 PRE-010 TypeFlow typed-index dispatch closure：index access 已按单一 receiver type 拆出 slice、ref-like、container、tuple、
+dict 与 fallback 协作者；invalid 累积、tuple/dict 诊断、deleted-slot 和 ownership metadata 边界保持不变。总控 175→41 行，目标模块
+compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

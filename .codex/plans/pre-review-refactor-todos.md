@@ -3459,3 +3459,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `replace`、收敛比较、effect-state 复制和 failed/solved 状态迁移顺序，避免改变 payload/ownership facts。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）、全仓 Python 规范 `925 modules / 0 findings`、TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow typed-index dispatch closure
+
+- 将 dictionary/index value 总控中的 slice、ref-like、list/set/array、tuple、dict 与协议 fallback 分派抽为单类型协作者；保留
+  invalid type 累积、tuple 越界诊断、dict key/hash 校验、deleted-slot 检查及 value ownership metadata。
+- 总控由 175 行降至 41 行；目标模块 compileall/Ruff/BasedPyright（0 errors），TypeFlow 单元全集 `2129 passed / 383 subtests`。

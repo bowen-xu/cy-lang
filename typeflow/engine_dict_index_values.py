@@ -69,6 +69,7 @@ class _DictIndexValuesHost(Protocol):
     _values_contained_object_ids: Callable[..., frozenset[str]]
 
     _index_access_with_values: Callable[..., AbstractValue]
+    _index_access_for_type: Callable[..., tuple[AbstractValue, bool]]
     _value_may_support_index_access: Callable[..., bool]
     _type_may_support_index_access: Callable[..., bool]
     _index_slice_expr: Callable[..., SliceExpr | None]
@@ -109,153 +110,19 @@ class DictIndexValues:
             and index.type_set.members == frozenset({parse_type("slice")})
         )
         for typ in receiver.type_set.members:
-            if index_has_slice:
-                sliced = (
-                    self._slice_result_type(receiver, typ, slice_expr)
-                    if slice_expr is not None
-                    else self._dynamic_slice_result_type(receiver, typ)
-                )
-                if sliced is None:
-                    sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
-                    if sequence_value is None:
-                        invalid.append(typ)
-                    else:
-                        result = result.join(sequence_value, max_members=self.max_variant_members)
-                else:
-                    slice_value = (
-                        self._slice_access_value(expr, typ, receiver, slice_expr, sliced)
-                        if slice_expr is not None
-                        else self._dynamic_slice_access_value(expr, typ, receiver, sliced)
-                    )
-                    result = result.join(slice_value, max_members=self.max_variant_members)
-                if index_only_slice:
-                    continue
-            if typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and typ.args:
-                inner = self._read_ref_like_value(
-                    receiver.with_type_set(TypeSet.of(typ), origin="index ref-like receiver")
-                )
-                if self._value_may_support_index_access(inner):
-                    result = result.join(
-                        self._index_access_with_values(expr, inner, index, env),
-                        max_members=self.max_variant_members,
-                    )
-                else:
-                    storage_members = type_members_from_storage_type(typ.args[0])
-                    result = result.join(
-                        AbstractValue.from_type_set(
-                            TypeSet.from_iterable(storage_members),
-                            object_ids=receiver.contained_object_ids,
-                            local_ref_targets=(
-                                receiver.local_ref_targets
-                                if any(self._is_ref_like_type(member) for member in storage_members)
-                                else frozenset()
-                            ),
-                            origin="index",
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-            elif (
-                typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY}
-                and typ.args
-            ):
-                precise = (
-                    self._static_list_index_value(receiver, index)
-                    if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}
-                    else None
-                )
-                if precise is not None:
-                    result = result.join(
-                        precise.with_type_set(precise.type_set, origin="index"),
-                        max_members=self.max_variant_members,
-                    )
-                else:
-                    element_type = self._single_container_element_storage(
-                        receiver, typ.kind
-                    ) or str(typ.args[0])
-                    result = result.join(
-                        AbstractValue.from_type_set(
-                            TypeSet.from_iterable(type_members_from_storage_type(element_type)),
-                            object_ids=receiver.contained_object_ids,
-                            local_ref_targets=receiver.local_ref_targets,
-                            origin="index",
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-            elif typ.kind == TypeKind.TUPLE:
-                if isinstance(index.const_value, int):
-                    position = index.const_value
-                    if position < 0:
-                        position += len(typ.args)
-                    if position < 0 or position >= len(typ.args):
-                        raise TypeFlowError(
-                            f"tuple index {index.const_value} is out of range for {typ}"
-                        )
-                    precise = self._static_tuple_index_value(receiver, position)
-                    if precise is not None:
-                        result = result.join(
-                            precise.with_type_set(
-                                TypeSet.from_iterable(
-                                    type_members_from_storage_type(typ.args[position])
-                                ),
-                                origin="index",
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                        continue
-                    result = result.join(
-                        AbstractValue.from_type_set(
-                            TypeSet.from_iterable(
-                                type_members_from_storage_type(typ.args[position])
-                            ),
-                            object_ids=self._tuple_index_contained_object_ids(
-                                receiver, (typ.args[position],)
-                            ),
-                            local_ref_targets=self._tuple_index_local_ref_targets(
-                                receiver, (typ.args[position],)
-                            ),
-                            origin="index",
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-                else:
-                    result = result.join(
-                        AbstractValue.from_type_set(
-                            TypeSet.from_iterable(typ.args),
-                            object_ids=receiver.contained_object_ids,
-                            local_ref_targets=self._tuple_index_local_ref_targets(
-                                receiver, typ.args
-                            ),
-                            origin="index",
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-            elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
-                key_type = str(key_type_key)
-                value_type = str(value_type_key)
-                if not self._type_set_assignable_to(index.type_set, key_type):
-                    raise TypeFlowError(
-                        f"dict index expects key type {key_type_key}, got "
-                        f"{index.type_set.to_storage_type()}"
-                    )
-                self._check_hashable_value(index, "dict key")
-                precise = self._static_dict_key_value(receiver, index)
-                if precise is not None:
-                    result = result.join(
-                        precise.with_type_set(precise.type_set, origin="index"),
-                        max_members=self.max_variant_members,
-                    )
-                else:
-                    result = result.join(
-                        self._dict_possible_read_value(receiver, value_type, "index", index),
-                        max_members=self.max_variant_members,
-                    )
-            else:
-                sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
-                if sequence_value is None:
-                    invalid.append(typ)
-                else:
-                    result = result.join(sequence_value, max_members=self.max_variant_members)
+            type_result, type_invalid = self._index_access_for_type(
+                expr,
+                receiver,
+                index,
+                typ,
+                env=env,
+                slice_expr=slice_expr,
+                index_has_slice=index_has_slice,
+                index_only_slice=index_only_slice,
+            )
+            result = result.join(type_result, max_members=self.max_variant_members)
+            if type_invalid:
+                invalid.append(typ)
         if invalid:
             raise TypeFlowError(
                 f"index access is not valid for possible type(s): "
@@ -263,6 +130,177 @@ class DictIndexValues:
             )
         self._reject_deleted_slot_value(result, "index slot")
         return result
+
+    def _index_access_for_type(
+        self: _DictIndexValuesHost,
+        expr: IndexAccess,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        typ: TypeKey,
+        *,
+        env: TypeEnv | None,
+        slice_expr: SliceExpr | None,
+        index_has_slice: bool,
+        index_only_slice: bool,
+    ) -> tuple[AbstractValue, bool]:
+        result = AbstractValue.bottom()
+        invalid = False
+        if index_has_slice:
+            sliced = (
+                self._slice_result_type(receiver, typ, slice_expr)
+                if slice_expr is not None
+                else self._dynamic_slice_result_type(receiver, typ)
+            )
+            if sliced is None:
+                sequence_value = self._infer_sequence_getitem(
+                    receiver, typ, index, env
+                )
+                if sequence_value is None:
+                    invalid = True
+                else:
+                    result = result.join(
+                        sequence_value, max_members=self.max_variant_members
+                    )
+            else:
+                slice_value = (
+                    self._slice_access_value(expr, typ, receiver, slice_expr, sliced)
+                    if slice_expr is not None
+                    else self._dynamic_slice_access_value(expr, typ, receiver, sliced)
+                )
+                result = result.join(slice_value, max_members=self.max_variant_members)
+            if index_only_slice:
+                return result, invalid
+        if typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and typ.args:
+            inner = self._read_ref_like_value(
+                receiver.with_type_set(TypeSet.of(typ), origin="index ref-like receiver")
+            )
+            if self._value_may_support_index_access(inner):
+                nested = self._index_access_with_values(expr, inner, index, env)
+                result = result.join(nested, max_members=self.max_variant_members)
+            else:
+                storage_members = type_members_from_storage_type(typ.args[0])
+                result = result.join(
+                    AbstractValue.from_type_set(
+                        TypeSet.from_iterable(storage_members),
+                        object_ids=receiver.contained_object_ids,
+                        local_ref_targets=(
+                            receiver.local_ref_targets
+                            if any(
+                                self._is_ref_like_type(member)
+                                for member in storage_members
+                            )
+                            else frozenset()
+                        ),
+                        origin="index",
+                    ),
+                    max_members=self.max_variant_members,
+                )
+        elif typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY} and typ.args:
+            precise = (
+                self._static_list_index_value(receiver, index)
+                if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}
+                else None
+            )
+            if precise is not None:
+                result = result.join(
+                    precise.with_type_set(precise.type_set, origin="index"),
+                    max_members=self.max_variant_members,
+                )
+            else:
+                element_type = self._single_container_element_storage(
+                    receiver, typ.kind
+                ) or str(typ.args[0])
+                result = result.join(
+                    AbstractValue.from_type_set(
+                        TypeSet.from_iterable(
+                            type_members_from_storage_type(element_type)
+                        ),
+                        object_ids=receiver.contained_object_ids,
+                        local_ref_targets=receiver.local_ref_targets,
+                        origin="index",
+                    ),
+                    max_members=self.max_variant_members,
+                )
+        elif typ.kind == TypeKind.TUPLE:
+            if isinstance(index.const_value, int):
+                position = index.const_value
+                if position < 0:
+                    position += len(typ.args)
+                if position < 0 or position >= len(typ.args):
+                    raise TypeFlowError(
+                        f"tuple index {index.const_value} is out of range for {typ}"
+                    )
+                precise = self._static_tuple_index_value(receiver, position)
+                if precise is not None:
+                    result = result.join(
+                        precise.with_type_set(
+                            TypeSet.from_iterable(
+                                type_members_from_storage_type(typ.args[position])
+                            ),
+                            origin="index",
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+                    return result, invalid
+                result = result.join(
+                    AbstractValue.from_type_set(
+                        TypeSet.from_iterable(
+                            type_members_from_storage_type(typ.args[position])
+                        ),
+                        object_ids=self._tuple_index_contained_object_ids(
+                            receiver, (typ.args[position],)
+                        ),
+                        local_ref_targets=self._tuple_index_local_ref_targets(
+                            receiver, (typ.args[position],)
+                        ),
+                        origin="index",
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            else:
+                result = result.join(
+                    AbstractValue.from_type_set(
+                        TypeSet.from_iterable(typ.args),
+                        object_ids=receiver.contained_object_ids,
+                        local_ref_targets=self._tuple_index_local_ref_targets(
+                            receiver, typ.args
+                        ),
+                        origin="index",
+                    ),
+                    max_members=self.max_variant_members,
+                )
+        elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
+            key_type_key, value_type_key = self._dict_receiver_key_value_types(
+                receiver, typ
+            )
+            key_type = str(key_type_key)
+            value_type = str(value_type_key)
+            if not self._type_set_assignable_to(index.type_set, key_type):
+                raise TypeFlowError(
+                    f"dict index expects key type {key_type_key}, got "
+                    f"{index.type_set.to_storage_type()}"
+                )
+            self._check_hashable_value(index, "dict key")
+            precise = self._static_dict_key_value(receiver, index)
+            if precise is not None:
+                result = result.join(
+                    precise.with_type_set(precise.type_set, origin="index"),
+                    max_members=self.max_variant_members,
+                )
+            else:
+                result = result.join(
+                    self._dict_possible_read_value(receiver, value_type, "index", index),
+                    max_members=self.max_variant_members,
+                )
+        else:
+            sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
+            if sequence_value is None:
+                invalid = True
+            else:
+                result = result.join(
+                    sequence_value, max_members=self.max_variant_members
+                )
+        return result, invalid
 
     def _value_may_support_index_access(
         self: _DictIndexValuesHost, value: AbstractValue

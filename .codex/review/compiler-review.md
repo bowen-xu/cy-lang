@@ -1813,3 +1813,7 @@ declared effect 字段保持不变。adapter `168 passed`、TypeFlow `2129 passe
 2026-10-01 PRE-010 TypeFlow summary convergence state closure：summary solver 删除重复的 `previous_*` effect-state 镜像，下一轮
 join 直接消费当前 `FunctionSummary`，同时保留 `replace`、收敛比较与 copy 状态迁移顺序；payload/ownership facts 不变。目标模块
 compileall/Ruff/BasedPyright 通过，全仓 Python 规范 `925 modules / 0 findings`，TypeFlow `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow typed-index dispatch closure：index value 总控仅负责 slice 校验、单类型协作者编排、invalid 累积与
+deleted-slot 收尾；slice/ref-like/container/tuple/dict/fallback 行为和 value ownership metadata 保持不变。总控由 175 行降至 41 行，
+目标模块 compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
