@@ -3465,3 +3465,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 dictionary/index value 总控中的 slice、ref-like、list/set/array、tuple、dict 与协议 fallback 分派抽为单类型协作者；保留
   invalid type 累积、tuple 越界诊断、dict key/hash 校验、deleted-slot 检查及 value ownership metadata。
 - 总控由 175 行降至 41 行；目标模块 compileall/Ruff/BasedPyright（0 errors），TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-013 targeted regression recheck
+
+- 本轮相关边界回归：container `127 passed`、vref `207 passed / 4 subtests`、exception integration `282 passed / 35 subtests`、MIR EH
+  `143 passed`、callable/exception/vref ABI `229 passed / 3 subtests`。
+- 完整 `test_codegen_eh.py` + structure 回归为 `857 passed / 50 subtests`，另有既有基线失败
+  `test_array_callable_loop_target_in_catch_body_uses_clean_callable_abi`（`unsupported_body_or_dynamic_abi_boundary`）；该失败与本轮
+  TypeFlow 改动无关，仍记录为 PRE-013 未闭合证据，不将 codegen EH 全量标为通过。

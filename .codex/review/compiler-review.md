@@ -1817,3 +1817,8 @@ compileall/Ruff/BasedPyright 通过，全仓 Python 规范 `925 modules / 0 find
 2026-10-01 PRE-010 TypeFlow typed-index dispatch closure：index value 总控仅负责 slice 校验、单类型协作者编排、invalid 累积与
 deleted-slot 收尾；slice/ref-like/container/tuple/dict/fallback 行为和 value ownership metadata 保持不变。总控由 175 行降至 41 行，
 目标模块 compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-013 targeted regression recheck：container `127 passed`、vref `207 passed / 4 subtests`、exception integration
+`282 passed / 35 subtests`、MIR EH `143 passed`、callable/exception/vref ABI `229 passed / 3 subtests`。完整 codegen EH 为
+`857 passed / 50 subtests`，仍有既有 `unsupported_body_or_dynamic_abi_boundary` catch-body callable 基线失败，故 PRE-013 codegen
+EH 全量不计为通过。
