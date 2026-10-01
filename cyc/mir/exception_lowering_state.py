@@ -10,7 +10,6 @@ from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
     MirCatchCleanupLayout,
     MirCatchLandingSequence,
-    MirEHRegion,
 )
 from cyc.mir.exception_abi import ExceptionBindingSlotsRegistry
 from cyc.mir.exception_lowering_contract import (
@@ -35,7 +34,7 @@ class ExceptionLoweringStateMixin:
         self._active_cleanup_range_context: CleanupRangeContext | None = None
         self._constructor_initialized_fields_stack: list[set[str]] = []
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
-        self._zero_cost_eh_region_stack: list[MirEHRegion] = []
+        self._zero_cost_eh_region_stack = []
         self._finally_stack: list[FinallyFrame] = []
         self._emitting_zero_cost_cleanup_landing: bool = False
         self._reset_exception_lowering_state()

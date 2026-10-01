@@ -41,10 +41,16 @@ if TYPE_CHECKING:
     class _IteratorLoopHost(ExceptionLoweringHost, Protocol):
         """声明 iterator protocol fragment 消费的 loop/EH 能力。"""
 
-        _current_func: MirFunction
+        @property
+        def _current_func(self) -> MirFunction: ...
+        @_current_func.setter
+        def _current_func(self, value: MirFunction) -> None: ...
         _current_block: MirBasicBlock
         _loop_stack: list[CleanupLoopInfo]
-        _class_fields: dict[str, dict[str, int]]
+        @property
+        def _class_fields(self) -> dict[str, dict[str, int]]: ...
+        @_class_fields.setter
+        def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
 
         def _loop_value_target_specs(
             self,

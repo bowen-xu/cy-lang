@@ -130,7 +130,13 @@ class MirLowerer(
     cleanup stacks, exception context, and match narrowing maps.
     """
 
-    _zero_cost_eh_region_stack: list[MirEHRegion]
+    @property
+    def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]:
+        return self._function_context.zero_cost_regions
+
+    @_zero_cost_eh_region_stack.setter
+    def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None:
+        self._function_context.zero_cost_regions = value
     _analysis_state: MirLoweringAnalysisState
     _callable_storage_state: MirCallableStorageState
     _function_context: MirFunctionContextState
@@ -138,6 +144,10 @@ class MirLowerer(
     _cleanup_vars: list[CleanupEntry]
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
+        # Exception state mixins initialize the zero-cost region stack during
+        # ``super().__init__``; install its backing session before that call so
+        # the delegated property remains valid throughout MRO construction.
+        self._function_context = MirFunctionContextState.create()
         super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
@@ -498,11 +508,11 @@ class MirLowerer(
 
     @property
     @override
-    def _global_init_stack(self) -> list[tuple[MirVar, HirType]]:
+    def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]:
         return self._module_session.global_init_stack
 
     @_global_init_stack.setter
-    def _global_init_stack(self, value: list[tuple[MirVar, HirType]]) -> None:
+    def _global_init_stack(self, value: list[tuple[MirVar, HirType | None]]) -> None:
         self._module_session.global_init_stack = value
 
     @property

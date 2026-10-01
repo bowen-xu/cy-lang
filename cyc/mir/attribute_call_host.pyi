@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.attribute_call_contract import AttributeCallResult
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallLoweringContext"]
@@ -23,11 +24,23 @@ __all__: list[str] = ["AttributeCallLoweringContext"]
 class AttributeCallLoweringContext(Protocol):
     """声明 attribute-call fragments 从宿主 lowerer 消费的能力。"""
 
-    _current_func: MirFunction
+    @property
+    def _current_func(self) -> MirFunction: ...
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None: ...
     _current_block: MirBasicBlock
-    _classes: dict[str, HirClass]
-    _class_fields: dict[str, dict[str, int]]
-    _class_methods: dict[str, set[str]]
+    @property
+    def _classes(self) -> dict[str, HirClass]: ...
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None: ...
+    @property
+    def _class_fields(self) -> dict[str, dict[str, int]]: ...
+    @_class_fields.setter
+    def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
+    @property
+    def _class_methods(self) -> dict[str, set[str]]: ...
+    @_class_methods.setter
+    def _class_methods(self, value: dict[str, set[str]]) -> None: ...
 
     @overload
     def _canonical_type(self, typ: None) -> None: ...
@@ -75,12 +88,12 @@ class AttributeCallLoweringContext(Protocol):
         self,
         list_var: MirVar | None,
         list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> dict[str, object]: ...
+    ) -> CallableStorageMetadata: ...
     def _project_set_element_callable_metadata(
         self,
         set_var: MirVar | None,
         set_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> dict[str, object]: ...
+    ) -> CallableStorageMetadata: ...
     def _mark_callable_result_storage_abi(
         self,
         result: MirVar,

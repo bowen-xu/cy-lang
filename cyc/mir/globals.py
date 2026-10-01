@@ -44,8 +44,16 @@ class GlobalVariableLoweringMixin(  # pyright: ignore[reportImplicitAbstractClas
     """Collect module globals and emit current-module initialization stores."""
 
     _current_block: MirBasicBlock
-    _global_var_map: dict[tuple[str | None, str], MirVar]
-    _global_init_stack: list[tuple[MirVar, HirType | None]]
+    @property
+    def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]: ...
+    @_global_var_map.setter
+    def _global_var_map(self, value: dict[tuple[str | None, str], MirVar]) -> None: ...
+    @property
+    def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]: ...
+    @_global_init_stack.setter
+    def _global_init_stack(
+        self, value: list[tuple[MirVar, HirType | None]]
+    ) -> None: ...
 
     @override
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:

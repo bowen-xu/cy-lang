@@ -330,7 +330,14 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
         self,
         typ: HirType | None,
     ) -> str | None: ...
-    def _expr_is_clean_callable_dict_value(self, expr: HirExpression) -> bool: ...
+    def _expr_is_clean_callable_dict_value(
+        self,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
+    ) -> bool: ...
     def _list_value_matches_elem_list_callable_abi(
         self,
         value: MirVar,

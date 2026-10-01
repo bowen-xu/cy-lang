@@ -126,7 +126,10 @@ class LoopLoweringMixin(
     """Lower range and built-in iterable for-loops to MIR control flow."""
 
     if TYPE_CHECKING:
-        _for_depth: int = 0
+        @property
+        def _for_depth(self) -> int: ...
+        @_for_depth.setter
+        def _for_depth(self, value: int) -> None: ...
 
     def _lower_for(self: _LoopHost, stmt: HirFor) -> None:
         """Lower for loop. Uses range intrinsic or iterator protocol."""

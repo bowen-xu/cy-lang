@@ -23,11 +23,20 @@ __all__: list[str] = ["ExpressionHelperHost"]
 class ExpressionHelperHost(Protocol):
     """为静态检查提供 expression helper 的宿主能力。"""
 
-    _current_func: MirFunction
+    @property
+    def _current_func(self) -> MirFunction: ...
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None: ...
     _current_block: MirBasicBlock
     _var_map: dict[str, MirVar]
-    _class_fields: dict[str, dict[str, int]]
-    _classes: dict[str, HirClass]
+    @property
+    def _class_fields(self) -> dict[str, dict[str, int]]: ...
+    @_class_fields.setter
+    def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
+    @property
+    def _classes(self) -> dict[str, HirClass]: ...
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None: ...
     _cleanup_vars: list[CleanupEntry]
     @property
     def _expected_clean_callable_type_stack(self) -> list[HirType | None]: ...

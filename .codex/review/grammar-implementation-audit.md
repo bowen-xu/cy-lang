@@ -13,6 +13,7 @@
 - assignment/iterator/cleanup 与 expression/attribute facade 的静态职责边界已补齐，未修改生成语法文件、`lljit/` 或 native ABI；MIR EH/exception integration `425 passed / 35 subtests`。
 - 未完成项明确保留：`lower.py` composition-root 的重复 Protocol 签名与 property facade、TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 解耦、特殊长函数、最终全量编译器及 LLJIT/native ABI 门禁。
 - 本轮继续收敛共享 host 参数与 callable-storage 类型边界；MIR 静态快照 `141 -> 118 errors`，行为回归保持 `425 passed / 35 subtests`。剩余静态契约已记录为 deferred，不视为语法实现或 ABI 已完成。
+- composition-root state/property closure 后，MIR 静态快照进一步为 `62 errors`，均集中于 `lower.py`；zero-cost region state 已纳入函数 context，行为回归保持 `425 passed / 35 subtests`。
 
 Cy 的语法表面已经相当完整：基础类型、容器、引用、类、泛型、闭包、模式匹配、异常和模块都能进入完整编译流水线，其中大量主路径已有集成测试。当前实现不能简单归类为“尚未实现”，更准确的结论是：
 

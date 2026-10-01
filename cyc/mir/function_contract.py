@@ -61,6 +61,7 @@ class MirFunctionContextState:
     current_origin_module: str | None
     current_hir_function: HirFunction | None
     match_narrowing_stack: list[dict[str, MirVar | None]]
+    zero_cost_regions: list[MirEHRegion]
     grounding: GroundingSpace
 
     @classmethod
@@ -74,6 +75,7 @@ class MirFunctionContextState:
             current_origin_module=None,
             current_hir_function=None,
             match_narrowing_stack=[],
+            zero_cost_regions=[],
             grounding=grounding_for_module(None),
         )
 

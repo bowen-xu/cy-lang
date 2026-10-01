@@ -39,7 +39,10 @@ __all__: list[str] = ["LvalueLoweringMixin"]
 class LvalueLoweringMixin:
     """Lower addressable HIR expressions into MIR address variables."""
 
-    def _is_lowerable_lvalue_expr(self: LvalueLoweringHost, expr: HirExpression) -> bool:
+    def _is_lowerable_lvalue_expr(
+        self: LvalueLoweringHost, expression: HirExpression
+    ) -> bool:
+        expr = expression
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript, HirCrefLoadExpr)):
             return True
         if isinstance(expr, HirCall) and not expr.args:
@@ -238,8 +241,12 @@ class LvalueLoweringMixin:
         return True
 
     def _lower_lvalue_addr(
-        self: LvalueLoweringHost, expr: HirExpression, *, use_narrowing: bool = True
+        self: LvalueLoweringHost,
+        expression: HirExpression,
+        *,
+        use_narrowing: bool = True,
     ) -> MirVar:
+        expr = expression
         narrowed = self._match_narrowed_expr_var(expr) if use_narrowing else None
         if narrowed is not None:
             return narrowed

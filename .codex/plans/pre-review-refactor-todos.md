@@ -4370,3 +4370,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 继续统一 `expression/function/exception/constructor` host 的参数命名与 callable-storage helper 类型边界，MIR composition-root 快照由 `141` 降至 `118 errors`；未改变运行时 MRO、ownership、cleanup、zero-cost EH 或 ABI。
 - `compileall`、MIR Ruff 与 MIR EH/exception integration `425 passed / 35 subtests` 通过。剩余 118 条已归并为 property facade、metadata return type、hash/dict-view duplicate protocol 与少量可选类型契约，继续列为 deferred。
 - 随后清理 `exception_lowering_host.pyi` 的 iterator host 参数名冲突；全量 MIR 诊断仍为 `118 errors / 2,133 warnings`，且均集中在 `lower.py` 组合根，未引入行为回归。
+
+### 2026-10-02 PRE-002 MIR composition-root state/property closure
+
+- 将 `FunctionLoweringHost` 及 expression/attribute/exception/loop/global fragments 的共享可变状态统一声明为可写 property，`MirLowerer` 的 zero-cost region stack 纳入 `MirFunctionContextState`；同时统一 callable metadata 的 typed contract 与 destructor/ownership 边界。
+- 组合根 MIR 静态错误由 `118` 降至 `62`，全部集中在 `lower.py` 的剩余方法签名与少量重复 Protocol；unit/integration `425 passed / 35 subtests`，Ruff/compileall 通过。
+- 这批曾出现一次初始化顺序回归，已通过在 `super().__init__` 前安装函数 context 修复并回归验证；未改变 zero-cost EH、payload ownership、cleanup 或 ABI。

@@ -49,14 +49,26 @@ __all__: list[str] = ["ExceptionLoweringHost"]
 class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     """汇总异常 lowering 对完整 MIR lowerer 的静态能力需求。"""
 
-    _class_fields: dict[str, dict[str, int]]
-    _classes: dict[str, HirClass]
+    @property
+    def _class_fields(self) -> dict[str, dict[str, int]]: ...
+    @_class_fields.setter
+    def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
+    @property
+    def _classes(self) -> dict[str, HirClass]: ...
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None: ...
     _cleanup_vars: list[CleanupEntry]
     _constructor_cleanup_context_stack: list[ConstructorCleanupContext]
     _constructor_initialized_fields_stack: list[set[str]]
     _current_block: MirBasicBlock
-    _current_func: MirFunction
-    _current_hir_func: HirFunction | None
+    @property
+    def _current_func(self) -> MirFunction: ...
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None: ...
+    @property
+    def _current_hir_func(self) -> HirFunction | None: ...
+    @_current_hir_func.setter
+    def _current_hir_func(self, value: HirFunction | None) -> None: ...
     _emitting_zero_cost_cleanup_landing: bool
     _exception_binding_slots: ExceptionBindingSlotsRegistry
     _exc_state: ExceptionLoweringStateSlots | None
@@ -67,18 +79,27 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     _except_record_view_alias_stack: list[set[str]]
     _finally_pending_exception_stack: list[ExceptionLoweringStateSlots | None]
     _finally_stack: list[FinallyFrame]
-    _nested_functions: list[MirFunction]
+    @property
+    def _nested_functions(self) -> list[MirFunction]: ...
+    @_nested_functions.setter
+    def _nested_functions(self, value: list[MirFunction]) -> None: ...
     _scope_stack: list[int]
     _suppress_zero_cost_catch_body_consumption: bool
     _try_stack: list[ExceptionTryTransferFrame]
-    _var_map: dict[str, MirVar]
+    @property
+    def _var_map(self) -> dict[str, MirVar]: ...
+    @_var_map.setter
+    def _var_map(self, value: dict[str, MirVar]) -> None: ...
     _zero_cost_builtin_throw_helpers: dict[
         tuple[str, tuple[str, str | None]],
         str,
     ]
     _zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout]
     _zero_cost_catch_sequence_stack: list[MirCatchLandingSequence]
-    _zero_cost_eh_region_stack: list[MirEHRegion]
+    @property
+    def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]: ...
+    @_zero_cost_eh_region_stack.setter
+    def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None: ...
     _zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None]
     _zero_cost_try_transferred_class_cleanup_stack: list[set[str]]
 

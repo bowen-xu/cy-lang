@@ -36,6 +36,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.constructor_cleanup_state import (
     ConstructorCleanupContext as _ConstructorCleanupContext,
 )
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = [
@@ -86,7 +87,7 @@ class DictSetPayload:
     key: MirVar
     value: MirVar
     callable_storage_abi: CallableStorageAbi | None
-    callable_metadata: dict[str, object]
+    callable_metadata: CallableStorageMetadata
 
     def as_metadata(self) -> dict[str, object]:
         """返回 MIR DICT_SET 消费的稳定 metadata 字典。"""
@@ -139,13 +140,18 @@ if TYPE_CHECKING:
     class AssignmentLoweringHost(Protocol):
         """声明 assignment fragments 从宿主 lowerer 消费的强类型能力。"""
 
-        _current_func: MirFunction = cast(MirFunction, object())
+        @property
+        def _current_func(self) -> MirFunction: ...
+        @_current_func.setter
+        def _current_func(self, value: MirFunction) -> None: ...
         _current_block: MirBasicBlock = cast(MirBasicBlock, object())
         _var_map: dict[str, MirVar] = cast(dict[str, MirVar], object())
-        _match_narrowing_stack: list[dict[str, MirVar | None]] = cast(
-            list[dict[str, MirVar | None]],
-            object(),
-        )
+        @property
+        def _match_narrowing_stack(self) -> list[dict[str, MirVar | None]]: ...
+        @_match_narrowing_stack.setter
+        def _match_narrowing_stack(
+            self, value: list[dict[str, MirVar | None]]
+        ) -> None: ...
         _constructor_initialized_fields_stack: list[set[str]] = cast(
             list[set[str]],
             object(),
@@ -165,7 +171,7 @@ if TYPE_CHECKING:
 
         def _lower_expr(
             self,
-            expr: HirExpression,
+            expression: HirExpression,
         ) -> tuple[MirVar, HirType | None]: ...
 
         def _lower_expr_with_callable_abi_context(
@@ -257,16 +263,16 @@ if TYPE_CHECKING:
 
         def _emit_class_fields_cleanup_for_addr(
             self,
-            address: MirVar,
-            class_name: str,
-            field_names: list[str],
+            obj_ref: MirVar,
+            class_name: str | None,
+            initialized_fields: list[str] | None = None,
         ) -> None: ...
 
         def _project_dict_value_callable_metadata(
             self,
             dict_var: MirVar | None,
             dict_callable_storage_abi: CallableStorageAbi | None = None,
-        ) -> dict[str, object]: ...
+        ) -> CallableStorageMetadata: ...
 
         def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None: ...
 
@@ -407,7 +413,7 @@ if TYPE_CHECKING:
         def _emit_constructor_call(
             self,
             *,
-            class_name: str,
+            class_name: str | None,
             self_var: MirVar,
             ctor: HirFunction | None,
             args: list[MirVar],
@@ -461,12 +467,12 @@ if TYPE_CHECKING:
             self,
             container_var: MirVar,
             kind: str,
-        ) -> dict[str, object]: ...
+        ) -> CallableStorageMetadata: ...
 
         def _emit_class_destructor_for_addr(
             self,
             address: MirVar,
-            class_name: str,
+            class_name: str | None,
         ) -> None: ...
 
         def _emit_assignment_tuple_destructor(

@@ -22,7 +22,10 @@ __all__: list[str] = ["MatchControlFlowHost"]
 class MatchControlFlowHost:
     """声明完整 MIR lowerer 向 match control flow 提供的能力。"""
 
-    _current_func: MirFunction
+    @property
+    def _current_func(self) -> MirFunction: ...
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None: ...
     _current_block: MirBasicBlock
     _var_map: dict[str, MirVar]
     @property
@@ -62,7 +65,10 @@ class MatchControlFlowHost:
         typ: HirType | None,
     ) -> CallableStorageAbi | None: ...
 
-    _loop_stack: list[CleanupLoopInfo]
+    @property
+    def _loop_stack(self) -> list[CleanupLoopInfo]: ...
+    @_loop_stack.setter
+    def _loop_stack(self, value: list[CleanupLoopInfo]) -> None: ...
 
     def _ensure_i1(self, val: MirVar) -> MirVar: ...
     def _lower_if(self, stmt: HirIf) -> None: ...
@@ -178,7 +184,7 @@ class MatchControlFlowHost:
         self, var: MirVar, bind_type: HirType
     ) -> None: ...
     def _register_owned_variant(
-        self, name: str, value_type: HirType | None
+        self, name: str, value_type: HirType
     ) -> None: ...
     def _loop_info(
         self, merge_label: str, continue_label: str
