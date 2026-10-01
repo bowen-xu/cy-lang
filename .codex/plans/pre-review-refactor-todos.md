@@ -4013,6 +4013,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   通过，call/operator structure 回归 `25 passed / 79 subtests`。HIR semantic package 错误由 93 降至 70，loops 及最终 composition-root/ABI/
   LLJIT/native 验证仍待处理。
 
+### 2026-10-01 PRE-002 HIR loop inference host closure
+
+- 新增运行时为空的 `LoopInferenceHost` 静态契约，明确 for-loop 对 iterator/sequence protocol、target assignment、statement inference 与 cref
+  coercion 的依赖；不改变 iterable family 分派、target arity 或 loop dispatch metadata。
+- 对 enumerate call shape、iterable resolved type、protocol method tuple 与 diagnostic display 做显式 narrowing；目标 BasedPyright semantic
+  package `0 errors`、Ruff/compileall/coding-standard strict/feature ownership 通过，loop/scope 回归 `245 passed`。HIR semantic package 错误由
+  70 降至 0，最终 composition-root/ABI/LLJIT/native 验证仍待处理。
+
 ### 2026-10-01 PRE-002 HIR type-alias scope-view closure
 
 - 对 type-alias fallback 生成的 name-ref、subscript 与 var-decl 统一使用显式 `SemanticScopeView` 边界；type-argument scope 回读通过受控

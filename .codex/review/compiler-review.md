@@ -2051,6 +2051,10 @@ BasedPyright/Ruff/compileall 通过，exception integration/feature `294 passed 
 2026-10-01 PRE-002 HIR call resolution host closure：新增运行时为空的 `CallInferenceHost`，明确 overload、runtime keyword unpack、argument
 coercion、protocol/variant boxing 与 destructor boundary；generic call inference-state contract 统一为 sequence，保持 candidate 与参数补全顺序。
 目标 BasedPyright/Ruff/compileall/feature ownership 通过，call/operator structure `25 passed / 79 subtests`；HIR semantic package 错误由 93 降至 70。
+2026-10-01 PRE-002 HIR loop inference host closure：新增运行时为空的 `LoopInferenceHost`，明确 for-loop 对 iterator/sequence protocol、target
+assignment、statement inference 与 cref coercion 的窄依赖；enumerate/iterable shape、protocol tuple 与 diagnostic display 显式收窄，保持 family
+dispatch、target arity 和 loop metadata。目标 BasedPyright semantic package `0 errors`、Ruff/compileall/coding-standard strict/feature ownership
+通过，loop/scope `245 passed`；HIR semantic package 错误由 70 降至 0。
 2026-10-01 PRE-002 HIR type-alias scope-view closure：type-alias fallback 生成节点通过显式 `SemanticScopeView` boundary 写入 scope，type-
 argument scope 回读仅在受控 `object` cast 后恢复 concrete `HirScope`；保持 alias lookup/fallback 顺序与 scope owner。目标
 BasedPyright/Ruff/compileall 通过，name-resolution/scope `267 passed / 53 subtests`；HIR semantic package 错误由 159 降至 154。

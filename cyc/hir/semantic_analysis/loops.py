@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
@@ -9,6 +11,7 @@ from cyc.hir.nodes import (
     HirDictViewTypeMetadata,
     HirExpression,
     HirFor,
+    HirFunction,
     HirIteratorTypeMetadata,
     HirListType,
     HirNameRef,
@@ -21,10 +24,19 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.loop_host import LoopInferenceHost
+
+    _LoopInferenceHostBase = LoopInferenceHost
+else:
+
+    class _LoopInferenceHostBase:
+        pass
+
 __all__: list[str] = ["LoopInferenceMixin"]
 
 
-class LoopInferenceMixin:
+class LoopInferenceMixin(_LoopInferenceHostBase):
     """Infer loop target types and attach lowering metadata for supported iterables."""
 
     def _infer_for_stmt(self, stmt: HirFor) -> None:
@@ -65,6 +77,8 @@ class LoopInferenceMixin:
         """Normalize the iterable and infer loop target types by iterable family."""
 
         if self._is_enumerate_call(stmt.iterable):
+            if not isinstance(stmt.iterable, HirCall):
+                raise self._type_error_cls("enumerate call shape was not preserved")
             original_iterable_arg = stmt.iterable.args[0]
             stmt.iterable.args[0] = self._coerce_cref_rvalue(stmt.iterable.args[0])
             if stmt.iterable.args[0] is not original_iterable_arg:
@@ -79,14 +93,18 @@ class LoopInferenceMixin:
             stmt.iterable = self._coerce_cref_rvalue(stmt.iterable)
             if stmt.iterable is not original_iterable:
                 stmt.loop_dispatch.cref_receiver = original_iterable
+        if stmt.iterable.resolved_type is None:
+            raise self._type_error_cls("for iterable has no resolved type")
         iter_type = self._resolve_type(stmt.iterable.resolved_type)
+        if iter_type is None:
+            raise self._type_error_cls("for iterable resolved type is unavailable")
         self._infer_for_iterable_family(stmt, target_decls, iter_type)
 
     def _infer_for_iterable_family(
         self,
         stmt: HirFor,
         target_decls: list[HirVarDecl],
-        iter_type: HirType | None,
+        iter_type: HirType,
     ) -> None:
         """Infer loop targets for a normalized iterable family."""
 
@@ -212,6 +230,10 @@ class LoopInferenceMixin:
     ) -> None:
         if len(stmt.targets) != 2:
             raise self._type_error_cls("enumerate(...) expects two loop targets")
+        if not isinstance(stmt.iterable, HirCall):
+            raise self._type_error_cls("enumerate call shape was not preserved")
+        if stmt.iterable.args[0].resolved_type is None:
+            raise self._type_error_cls("enumerate source has no resolved type")
         source_type = self._resolve_type(stmt.iterable.args[0].resolved_type)
         sequence_methods = self._sequence_protocol_methods(source_type)
         iterator_methods = (
@@ -299,7 +321,7 @@ class LoopInferenceMixin:
             stmt,
             target_decls,
             self._iterable_value_type(view_type),
-            f"for over {view_type.name} expects one target or tuple-arity targets",
+            f"for over {view_type} expects one target or tuple-arity targets",
         )
 
     def _infer_dict_view_iterator_for(
@@ -322,7 +344,7 @@ class LoopInferenceMixin:
             stmt,
             target_decls,
             self._dict_view_iterator_value_type(iterator_type),
-            f"for over {iterator_type.name} expects one target or tuple-arity targets",
+            f"for over {iterator_type} expects one target or tuple-arity targets",
         )
 
     def _infer_dict_items_targets(
@@ -340,7 +362,7 @@ class LoopInferenceMixin:
         self,
         stmt: HirFor,
         target_decls: list[HirVarDecl],
-        sequence_methods: tuple,
+        sequence_methods: tuple[HirFunction, HirFunction],
     ) -> None:
         len_method, getitem = sequence_methods
         stmt.loop_dispatch.sequence_len_function = len_method
@@ -356,7 +378,7 @@ class LoopInferenceMixin:
         self,
         stmt: HirFor,
         target_decls: list[HirVarDecl],
-        iterator_methods: tuple,
+        iterator_methods: tuple[HirFunction, HirFunction],
     ) -> None:
         iter_method, next_method = iterator_methods
         stmt.loop_dispatch.iterator_iter_function = iter_method
@@ -555,7 +577,7 @@ class LoopInferenceMixin:
         key = metadata.key
         value = metadata.value
         if key is None or value is None:
-            raise self._type_error_cls(f"{typ.name} is missing its key/value type")
+            raise self._type_error_cls(f"{typ} is missing its key/value type")
         if isinstance(typ, HirUnresolvedType) and typ.name == "dict.values.iterator":
             return value
         return HirTupleType(elements=[key, value])

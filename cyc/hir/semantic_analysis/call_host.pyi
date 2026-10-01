@@ -8,10 +8,13 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirGenericParam,
+    HirNewExpr,
     HirNode,
     HirParam,
     HirType,
+    HirVariantConsExpr,
 )
+from cyc.hir.scope_contract import OverloadSetView
 from cyc.hir.semantic_analysis.semantic_inference_host import SemanticInferenceHostBase
 
 __all__: list[str] = ["CallInferenceHost"]
@@ -32,8 +35,15 @@ class CallInferenceHost(SemanticInferenceHostBase):
     ) -> HirExpression: ...
     def _box_variant_expr(
         self, target_type: HirType, value: HirExpression
-    ) -> HirExpression: ...
-    def _check_destructor_call_boundary(self, func: HirFunction) -> None: ...
+    ) -> HirVariantConsExpr: ...
+    def _check_destructor_call_boundary(
+        self,
+        target: HirFunction | None,
+        *,
+        allow_self_method: bool = False,
+        allow_self_field_method: bool = False,
+        allow_local_constructor_method: bool = False,
+    ) -> None: ...
     def _check_explicit_numeric_conversion_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None: ...
@@ -104,9 +114,14 @@ class CallInferenceHost(SemanticInferenceHostBase):
     def _resolve_method_by_call(
         self, cls: HirClass, method_name: str, call: HirCall
     ) -> HirFunction | None: ...
-    def _resolve_constructor(self, cls: HirClass, class_name: str, expr: HirCall) -> HirFunction | None: ...
+    def _resolve_constructor(
+        self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
+    ) -> HirFunction | None: ...
     def _runtime_kw_unpack_overload_target(
-        self, expr: HirCall, overloads: object, display_name: str
+        self,
+        expr: HirCall,
+        overloads: OverloadSetView[HirFunction] | OverloadSetView[HirNode] | None,
+        display_name: str,
     ) -> HirFunction | None: ...
     def _expand_runtime_kw_star_call_args_for_function(
         self, expr: HirCall, target: HirFunction, *, skip_self: bool = False

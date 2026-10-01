@@ -2201,6 +2201,10 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 coercion、protocol/variant boxing 与 destructor boundary；generic call state 使用 sequence contract，保持 candidate/参数补全顺序。目标
 BasedPyright/Ruff/compileall/feature ownership 通过，call/operator structure `25 passed / 79 subtests`；HIR semantic package 错误由 93 降至 70，
 loops 及最终 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR loop inference host closure：for-loop 语法职责通过静态 `LoopInferenceHost` 解耦 iterator/sequence protocol、target
+assignment、statement inference 与 cref coercion；保持 iterable family 分派、target arity 与 loop dispatch metadata。目标 BasedPyright semantic
+package `0 errors`、Ruff/compileall/coding-standard strict/feature ownership 通过，loop/scope `245 passed`；HIR semantic package 错误由 70 降至 0，
+最终 composition-root/ABI/LLJIT/native 验证仍未完成。
 2026-10-01 PRE-002 HIR operator overload host closure：operator 语法职责通过静态 `OperatorInferenceHost` 解耦 receiver lookup、callable
 parameter、class-constraint specialization、argument coercion 与 expression resolution；运行时不注入 host MRO，保持 candidate/metadata 顺序。
 目标 BasedPyright/Ruff/compileall/feature ownership 通过，operator integration 与 call/generic structure `25 passed / 79 subtests`；HIR semantic
