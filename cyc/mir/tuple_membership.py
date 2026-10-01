@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol
+
 from cyc.hir.nodes import (
     HirExpression,
     HirPrimitiveType,
@@ -10,15 +12,33 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.tuple_contract import TupleLoweringHost
 
 __all__: list[str] = ["TupleMembershipLoweringMixin"]
+
+if TYPE_CHECKING:
+
+    class _TupleMembershipHost(TupleLoweringHost, Protocol):
+        """声明 tuple membership 的比较类型查询能力。"""
+
+        def _type_matches(self, actual: HirType, expected: HirType) -> bool: ...
+        def _tuple_membership_elem_comparable(
+            self, value_type: HirType | None, elem_type: HirType
+        ) -> bool: ...
+        def _lower_tuple_membership_elem(
+            self,
+            tuple_ptr: MirVar,
+            needle_var: MirVar,
+            elem_type: HirType,
+            index: int,
+        ) -> MirVar: ...
 
 
 class TupleMembershipLoweringMixin:
     """Lower ``value in tuple`` by statically scanning tuple slots."""
 
     def _lower_tuple_membership(
-        self,
+        self: _TupleMembershipHost,
         tuple_expr: HirExpression,
         needle_expr: HirExpression,
         tuple_type: HirTupleType,
@@ -41,7 +61,11 @@ class TupleMembershipLoweringMixin:
         return result
 
     def _lower_tuple_membership_elem(
-        self, tuple_ptr: MirVar, needle_var: MirVar, elem_type: HirType, index: int
+        self: _TupleMembershipHost,
+        tuple_ptr: MirVar,
+        needle_var: MirVar,
+        elem_type: HirType,
+        index: int,
     ) -> MirVar:
         elem_addr = self._tuple_elem_addr(
             tuple_ptr, elem_type, index, "tuple_contains_elem_addr"
@@ -62,7 +86,7 @@ class TupleMembershipLoweringMixin:
         return matches
 
     def _tuple_membership_elem_comparable(
-        self, value_type: HirType | None, elem_type: HirType
+        self: _TupleMembershipHost, value_type: HirType | None, elem_type: HirType
     ) -> bool:
         if value_type is None:
             return False

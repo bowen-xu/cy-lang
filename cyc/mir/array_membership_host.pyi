@@ -1,12 +1,14 @@
 """声明 array membership lowering 依赖的宿主能力。"""
 
+from typing import Protocol
+
 from cyc.hir.nodes import HirArrayType, HirExpression, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = ["ArrayMembershipLoweringHost"]
 
-class ArrayMembershipLoweringHost:
+class ArrayMembershipLoweringHost(Protocol):
     """声明 array 元素地址、表达式与 callable metadata 能力。"""
 
     _current_block: MirBasicBlock
@@ -22,3 +24,14 @@ class ArrayMembershipLoweringHost:
     def _array_size(self, array_type: HirArrayType) -> int: ...
     def _lower_expr(self, expr: HirExpression) -> tuple[MirVar, HirType | None]: ...
     def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar: ...
+    def _const_array_membership_bool(self, value: bool) -> MirVar: ...
+    def _lower_array_membership_elem(
+        self,
+        array_ptr: MirVar,
+        array_type: HirArrayType,
+        index: int,
+        array_callable_storage_abi: CallableStorageAbi | None,
+    ) -> MirVar: ...
+    def _or_array_membership_bool(
+        self, left: MirVar, right: MirVar
+    ) -> MirVar: ...

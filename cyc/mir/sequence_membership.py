@@ -2,16 +2,51 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirBinOp, HirFunction, HirPrimitiveType, PrimitiveKind
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from typing import TYPE_CHECKING, Protocol, cast
+
+from cyc.hir.nodes import (
+    HirBinOp,
+    HirFunction,
+    HirPrimitiveType,
+    HirType,
+    PrimitiveKind,
+)
+from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["SequenceMembershipLoweringMixin"]
+
+if TYPE_CHECKING:
+
+    class _SequenceMembershipHost(FunctionLoweringHost, Protocol):
+        """声明 sequence protocol membership 的循环与访问能力。"""
+
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _emit_sequence_protocol_len(
+            self, _obj: MirVar, _method: HirFunction
+        ) -> MirVar: ...
+        def _load_int64(self, _slot: MirVar, _prefix: str) -> MirVar: ...
+        def _sequence_protocol_item_type(
+            self, _method: HirFunction
+        ) -> HirType: ...
+        def _emit_sequence_protocol_getitem(
+            self,
+            _obj: MirVar,
+            _index: MirVar,
+            _method: HirFunction,
+            _item_type: HirType,
+        ) -> MirVar: ...
+        def _increment_int64_slot(self, _slot: MirVar, _prefix: str) -> None: ...
 
 
 class SequenceMembershipLoweringMixin:
     """Lower ``value in obj`` for ``__len__``/``__getitem__`` sequence objects."""
 
-    def _lower_sequence_protocol_membership(self, expr: HirBinOp) -> MirVar:
+    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_sequence_protocol_membership(
+        self: _SequenceMembershipHost, expr: HirBinOp
+    ) -> MirVar:
         len_method = expr.membership_dispatch.sequence_len_function
         getitem_method = expr.membership_dispatch.sequence_getitem_function
         if not isinstance(len_method, HirFunction) or not isinstance(
