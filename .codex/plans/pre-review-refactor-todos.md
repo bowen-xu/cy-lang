@@ -3494,3 +3494,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   env/fallback 语义、index value 解析与 payload ownership 传播顺序。
 - 主入口降至 24 行，复杂链 81 行、直接链 61 行；目标模块 compileall/Ruff/BasedPyright（0 errors），TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+### 2026-10-01 PRE-010 HIR destructor-expression boundary closure
+
+- 将 `call_destructor_expressions.py::_destructor_expr_uses_restricted_exception_boundary` 按 call target、operator、collection 和
+  wrapped-expression 四类扫描职责拆分；保留 constructor/static-method/instance-method 判定、递归 visiting 集合、cleanup-risk 和
+  fail-closed `True` 边界。
+- 所有协作者已低于 100 行；目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`，call-expression structure + exception integration
+  `292 passed / 77 subtests`。

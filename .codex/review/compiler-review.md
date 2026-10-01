@@ -1834,3 +1834,6 @@ field/index/deref/param 链分离；metadata priority、fallback/env、index res
 reference/cast、construction 和 type-query 五类职责拆分；保留 fallback-first、递归 child adaptation、节点顺序和
 `UnsupportedHIRNode` fail-closed 行为。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff 通过，
 BasedPyright `errorCount=0`（仅既有 implicit-override warnings）。
+2026-10-01 PRE-010 HIR destructor-expression boundary closure：受限析构异常边界扫描已按 call target、operator、collection 和 wrapped
+expression 协作者拆分；保留 constructor/static/instance target 判定、递归 visiting、cleanup-risk 与 fail-closed 语义。目标
+compileall/Ruff/BasedPyright `0 errors / 0 warnings`，call-expression structure + exception integration `292 passed / 77 subtests`。

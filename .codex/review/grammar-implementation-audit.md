@@ -2020,3 +2020,6 @@ TypeFlow 全集 `2129 passed / 383 subtests`。
 2026-10-01 PRE-010 TypeFlow expression-adapter dispatch closure：HIR 表达式适配入口已拆为 fallback/basic/reference/construction/
 type-query 协作者；表达式节点映射、fallback 优先级、递归适配及 unsupported 节点边界保持不变。adapter `168 passed`、TypeFlow
 `2129 passed / 383 subtests`，compileall/Ruff 通过，BasedPyright `errorCount=0`（既有 override warnings 未扩大）。
+2026-10-01 PRE-010 HIR destructor-expression boundary closure：析构表达式的受限异常边界检查已从单一递归函数拆为 call/operator/collection/
+wrapped 四类语法表达式扫描，构造器、静态方法、实例方法及 unknown 节点的保守判定保持不变；结构与异常 integration `292 passed / 77 subtests`，
+compileall/Ruff/BasedPyright `0 errors / 0 warnings`。
