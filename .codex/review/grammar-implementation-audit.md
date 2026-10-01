@@ -2132,3 +2132,6 @@ metadata 与左右顺序保持；主入口 112→26 行，BasedPyright/Ruff/comp
 2026-10-01 PRE-002 HIR/name-resolution and global-codegen contract cleanup：名称解析职责的 current-function/ classes capability 与 scope cast 已显式
 收口，global codegen cache 标注为 composition-root state；保持 nonlocal、variant alias、global declaration 和 ABI 顺序。目标 BasedPyright/Ruff/
 compileall 通过，相关 HIR structure `19 passed / 49 subtests`。
+2026-10-01 PRE-002 MIR constructor-expression static host closure：constructor expression 语法职责的 list/dict/tuple/set/array/ref/vref fragments
+改为静态 host contract，避免运行时 MRO 夹带 capability stub；保留 metadata、owned-vref、cleanup 与 opcode 顺序。目标 BasedPyright/Ruff/
+compileall 通过，MIR EH + constructor/lowering capability `152 passed / 20 subtests`。

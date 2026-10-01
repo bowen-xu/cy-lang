@@ -146,6 +146,17 @@ class ConstructorExpressionHost(ExpressionHelperHost):
     def _lower_vref_constructor(
         self, expr: HirVrefExpr
     ) -> ExpressionLoweringResult: ...
+    def _lower_owned_type_object_vref(
+        self,
+        expr: HirVrefExpr,
+        target_call: HirCall,
+    ) -> tuple[MirVar, HirType | None]: ...
+    def _emit_vref_construct(
+        self,
+        expr: HirVrefExpr,
+        object_var: MirVar,
+        actual_type: HirType | None,
+    ) -> tuple[MirVar, HirType | None]: ...
     def _lower_unsafe_cast(
         self, expr: HirUnsafeCastExpr
     ) -> ExpressionLoweringResult: ...

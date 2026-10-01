@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import HirTupleLiteral, HirTupleType, HirType
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -12,12 +14,19 @@ from cyc.mir.expression_helper_contract import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorTupleLiteralMixin"]
 
 
-class ConstructorTupleLiteralMixin:
+class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase):
     """降低 tuple literal 并按元素位置传播递归 callable metadata。"""
 
+    @override
     def _lower_tuple_literal(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
@@ -65,6 +74,7 @@ class ConstructorTupleLiteralMixin:
         )
         return tuple_var, expr.resolved_type
 
+    @override
     def _prepare_tuple_literal_metadata(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
@@ -162,6 +172,7 @@ class ConstructorTupleLiteralMixin:
         )
         return tuple_storage_abi, tuple_metadata
 
+    @override
     def _lower_tuple_literal_elements(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,

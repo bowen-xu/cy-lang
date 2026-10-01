@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import (
     HirCall,
     HirCrefExpr,
@@ -19,12 +21,19 @@ from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorVariantReferenceMixin"]
 
 
-class ConstructorVariantReferenceMixin:
+class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase):
     """降低 variant/ref/cref/vref 构造与 unsafe cast。"""
 
+    @override
     def _lower_variant_constructor(
         self: ConstructorExpressionHost,
         expr: HirVariantConsExpr,
@@ -60,6 +69,7 @@ class ConstructorVariantReferenceMixin:
         self._mark_clean_callable_storage_abi(variant_var, expr.resolved_type)
         return variant_var, expr.resolved_type
 
+    @override
     def _lower_ref_constructor(
         self: ConstructorExpressionHost,
         expr: HirRefExpr,
@@ -76,6 +86,7 @@ class ConstructorVariantReferenceMixin:
             address, expr.resolved_type
         ), expr.resolved_type
 
+    @override
     def _lower_cref_constructor(
         self: ConstructorExpressionHost,
         expr: HirCrefExpr,
@@ -92,6 +103,7 @@ class ConstructorVariantReferenceMixin:
             address, expr.resolved_type
         ), expr.resolved_type
 
+    @override
     def _lower_cref_load(
         self: ConstructorExpressionHost,
         expr: HirCrefLoadExpr,
@@ -115,6 +127,7 @@ class ConstructorVariantReferenceMixin:
         )
         return value_var, expr.resolved_type
 
+    @override
     def _lower_vref_constructor(
         self: ConstructorExpressionHost,
         expr: HirVrefExpr,
@@ -147,6 +160,7 @@ class ConstructorVariantReferenceMixin:
             target_expr.resolved_type,
         )
 
+    @override
     def _lower_owned_type_object_vref(
         self: ConstructorExpressionHost,
         expr: HirVrefExpr,
@@ -205,6 +219,7 @@ class ConstructorVariantReferenceMixin:
         )
         return vref_var, expr.resolved_type
 
+    @override
     def _emit_vref_construct(
         self: ConstructorExpressionHost,
         expr: HirVrefExpr,
@@ -232,6 +247,7 @@ class ConstructorVariantReferenceMixin:
         )
         return vref_var, expr.resolved_type
 
+    @override
     def _lower_unsafe_cast(
         self: ConstructorExpressionHost,
         expr: HirUnsafeCastExpr,

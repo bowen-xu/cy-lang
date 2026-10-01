@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import (
     HirCrefExpr,
     HirCrefType,
@@ -24,12 +26,19 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.expression_helper_contract import NestedCallableAbis, OptionalCallableAbis
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorCallableAbiTupleMixin"]
 
 
-class ConstructorCallableAbiTupleMixin:
+class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase):
     """判定 tuple literal 及其递归元素能否使用 clean callable ABI。"""
 
+    @override
     def _literal_callable_storage_abi(
         self: ConstructorExpressionHost,
         expr: HirExpression,
@@ -122,6 +131,7 @@ class ConstructorCallableAbiTupleMixin:
             return CallableStorageAbi.set(expected_child)
         return None
 
+    @override
     def _tuple_literal_supports_clean_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
@@ -145,6 +155,7 @@ class ConstructorCallableAbiTupleMixin:
                 return False
         return True
 
+    @override
     def _tuple_literal_supports_clean_list_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
@@ -184,6 +195,7 @@ class ConstructorCallableAbiTupleMixin:
             return False
         return True
 
+    @override
     def _tuple_literal_supports_clean_tuple_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
@@ -219,6 +231,7 @@ class ConstructorCallableAbiTupleMixin:
             return False
         return True
 
+    @override
     def _tuple_literal_supports_clean_dict_value_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
@@ -295,6 +308,7 @@ class ConstructorCallableAbiTupleMixin:
             return False
         return True
 
+    @override
     def _list_literal_elements_support_clean_tuple_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
@@ -325,6 +339,7 @@ class ConstructorCallableAbiTupleMixin:
             )
         return False
 
+    @override
     def _list_literal_elements_support_clean_tuple_list_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,

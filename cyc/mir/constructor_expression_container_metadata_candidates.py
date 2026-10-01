@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
@@ -17,12 +19,19 @@ from cyc.mir.constructor_expression_contract import (
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.ir import MirVar
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorContainerMetadataCandidateMixin"]
 
 
-class ConstructorContainerMetadataCandidateMixin:
+class ConstructorContainerMetadataCandidateMixin(_ConstructorExpressionHostBase):
     """建立 list/dict literal callable metadata 候选。"""
 
+    @override
     def _reconcile_dict_literal_metadata(
         self: ConstructorExpressionHost,
         metadata: DictLiteralMetadata,
@@ -75,6 +84,7 @@ class ConstructorContainerMetadataCandidateMixin:
         ):
             metadata.value_list_element_callable_abi = None
 
+    @override
     def _build_list_literal_metadata(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,

@@ -3788,3 +3788,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `GlobalCodegenMixin` 的 module-state cache contract 已显式标注 standalone fragment 生命周期边界，组合根仍由 `CodegenModuleState` property 提供。
 - 目标 BasedPyright、Ruff、compileall 通过；HIR semantic/host/core structure `19 passed / 49 subtests`。这是静态边界收口，不改变名称绑定、global
   declaration 或 LLVM ABI 行为。
+
+### 2026-10-01 PRE-002 MIR constructor-expression static host closure
+
+- constructor-expression 的九个 list/dict/tuple/set/array/ref/vref metadata/lowering fragments 改为 TYPE_CHECKING-only host base；运行时不把
+  `ConstructorExpressionHost` 注入 `MirLowerer.__mro__`，但静态 `.pyi` contract 继续提供窄能力与 override 检查。
+- 补齐 vref owned-result/construct host contract 与必要 `@override` 标注；保持 callable-storage metadata、owned vref、cleanup 和 MIR opcode 顺序。
+- constructor-expression fragments BasedPyright/Ruff `0/0`，MIR EH + constructor/lowering capability 回归 `152 passed / 20 subtests`，compileall 通过。

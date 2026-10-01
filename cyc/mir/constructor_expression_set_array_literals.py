@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import HirArrayConsExpr, HirSetLiteral, HirSetType, HirType
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorSetArrayLiteralMixin"]
 
 
-class ConstructorSetArrayLiteralMixin:
+class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase):
     """降低 set literal 与固定长度 array constructor。"""
 
+    @override
     def _lower_set_literal(
         self: ConstructorExpressionHost,
         expr: HirSetLiteral,
@@ -95,6 +104,7 @@ class ConstructorSetArrayLiteralMixin:
         set_var.mark_cleanup_resource_owned("set")
         return set_var, expr.resolved_type
 
+    @override
     def _lower_array_constructor(
         self: ConstructorExpressionHost,
         expr: HirArrayConsExpr,
@@ -145,6 +155,7 @@ class ConstructorSetArrayLiteralMixin:
                 )
         return array_var, expr.resolved_type
 
+    @override
     def _emit_array_element_store(
         self: ConstructorExpressionHost,
         array_var: MirVar,

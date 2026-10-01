@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
@@ -13,12 +15,19 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorCallableAbiCollectionMixin"]
 
 
-class ConstructorCallableAbiCollectionMixin:
+class ConstructorCallableAbiCollectionMixin(_ConstructorExpressionHostBase):
     """判定 list/dict literal 的递归 tuple callable ABI。"""
 
+    @override
     def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
@@ -51,6 +60,7 @@ class ConstructorCallableAbiCollectionMixin:
             )
         return False
 
+    @override
     def _list_literal_elements_support_clean_tuple_dict_value_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
@@ -83,6 +93,7 @@ class ConstructorCallableAbiCollectionMixin:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,
@@ -113,6 +124,7 @@ class ConstructorCallableAbiCollectionMixin:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_list_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,
@@ -145,6 +157,7 @@ class ConstructorCallableAbiCollectionMixin:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,
@@ -177,6 +190,7 @@ class ConstructorCallableAbiCollectionMixin:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_dict_value_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,

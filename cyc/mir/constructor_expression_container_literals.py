@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, override
+
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirCrefExpr,
@@ -26,10 +28,16 @@ from cyc.mir.constructor_expression_contract import DictLiteralMetadata
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    _ConstructorExpressionHostBase = ConstructorExpressionHost
+else:
+    class _ConstructorExpressionHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorContainerLiteralMixin"]
 
 
-class ConstructorContainerLiteralMixin:
+class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase):
     """分派 constructor-like 表达式并降低 list/dict literal。"""
 
     def _lower_constructor_expr(
@@ -64,6 +72,7 @@ class ConstructorContainerLiteralMixin:
             return self._lower_new_expr(expr)
         return None
 
+    @override
     def _lower_list_literal(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
@@ -148,6 +157,7 @@ class ConstructorContainerLiteralMixin:
         list_var.mark_cleanup_resource_owned("list")
         return list_var, expr.resolved_type
 
+    @override
     def _lower_dict_literal(
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,
@@ -243,6 +253,7 @@ class ConstructorContainerLiteralMixin:
         dict_var.mark_cleanup_resource_owned("dict")
         return dict_var, expr.resolved_type
 
+    @override
     def _build_dict_literal_metadata(
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,
