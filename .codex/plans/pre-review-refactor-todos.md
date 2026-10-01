@@ -3946,3 +3946,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   class registry 依赖改为窄能力消费；不改变 `__assign__` 解析顺序或初始化跳过规则。
 - 对参数 type resolution 做显式 narrowing；目标 BasedPyright `0 errors`、Ruff/compileall 通过，semantic scope/HIR 回归 `241 passed / 8 subtests`。
   HIR semantic package 错误由 316 降至 299，剩余 loops/variant/calls/operator 等职责闭包仍待处理。
+
+### 2026-10-01 PRE-002 HIR name-resolution flow contract alignment
+
+- 让名称解析 flow 的五个职责 fragment 在类型检查分支继承既有 `FlowNameResolutionContext` protocol，恢复静态条件、静态类型、scope marker、
+  branch ambiguity 与 outer read/write helper 的真实 override 关系；运行时仍使用空 base，不改变 MRO 或解析顺序。
+- 目标 name-resolution flow BasedPyright `0 errors`、Ruff/compileall 通过；semantic scope/HIR 回归 `241 passed / 8 subtests`。
+  HIR semantic package 错误由 299 降至 266，剩余 loops/variant/calls、name-resolution bindings/exprs 等职责闭包仍待处理。

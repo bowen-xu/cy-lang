@@ -2021,3 +2021,7 @@ expression/statement/star-arg 子类列表的 invariant 级联诊断；递归清
 静态 contract 消费 overload lookup、assignability、参数补全与 class registry；参数 type resolution 显式收窄，保持 `__assign__` lookup 顺序与
 初始化跳过规则。目标 BasedPyright/Ruff/compileall 通过，semantic scope/HIR `241 passed / 8 subtests`；HIR semantic package 错误由 316 降至
 299，loops/variant/calls/operator 等职责闭包仍未完成。
+2026-10-01 PRE-002 HIR name-resolution flow contract alignment：五个名称解析 flow fragment 在 TYPE_CHECKING 分支继承既有
+`FlowNameResolutionContext` protocol，恢复静态条件/类型、scope marker、branch ambiguity 与 outer read/write helper 的 override 关系；运行时
+base 仍为空。目标 name-resolution flow BasedPyright/Ruff/compileall 与 semantic scope/HIR `241 passed / 8 subtests` 通过；HIR semantic package
+错误由 299 降至 266，loops/variant/calls 与 bindings/exprs 等职责闭包仍未完成。

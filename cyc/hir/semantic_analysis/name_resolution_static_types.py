@@ -27,7 +27,7 @@ if TYPE_CHECKING:
         FlowNameResolutionContext,
     )
 
-    class _FlowNameResolutionMixinBase(ABC):
+    class _FlowNameResolutionMixinBase(FlowNameResolutionContext, ABC):
         pass
 else:
 
