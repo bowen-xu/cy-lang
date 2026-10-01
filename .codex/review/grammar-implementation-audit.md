@@ -2197,6 +2197,10 @@ overload、assignability、参数补全与 class registry 协作，运行时不�
 outer read/write 片段在静态分支继承 `FlowNameResolutionContext`，运行时仍为空 base，不改变名称绑定顺序；目标 BasedPyright/Ruff/compileall 通过，
 semantic scope/HIR `241 passed / 8 subtests`。HIR semantic package 错误由 299 降至 266，loops/variant/calls、bindings/exprs 及最终
 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-013 semantic HIR closure snapshot：semantic analysis 147 modules 已达 BasedPyright `0 errors / 318 warnings`，compiler strict
+coding-standard `580 modules / 0 findings` 与 feature ownership 通过；operator/type-alias/variant/exception/call/loop host 解耦和对应回归已记录。
+待办边界明确为 HIR builders `268`、MIR `1,568`、ANTLR grammar `1,037`、grounding `43` 及少量 profiler/tools/codegen 静态错误；TypeFlow/tools
+为 `0 errors` 但 warning 库存 `7,772`/`6,036`，最终 composition-root/ABI/LLJIT/native 验证仍待执行。
 2026-10-01 PRE-002 HIR call resolution host closure：call 语法职责通过静态 `CallInferenceHost` 解耦 overload、runtime keyword unpack、argument
 coercion、protocol/variant boxing 与 destructor boundary；generic call state 使用 sequence contract，保持 candidate/参数补全顺序。目标
 BasedPyright/Ruff/compileall/feature ownership 通过，call/operator structure `25 passed / 79 subtests`；HIR semantic package 错误由 93 降至 70，

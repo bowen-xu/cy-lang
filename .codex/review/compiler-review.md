@@ -2060,3 +2060,7 @@ overload-view stub 签名，消除 TypeInferrer 多重继承的静态 override �
 2026-10-01 PRE-002 HIR type-alias scope-view closure：type-alias fallback 生成节点通过显式 `SemanticScopeView` boundary 写入 scope，type-
 argument scope 回读仅在受控 `object` cast 后恢复 concrete `HirScope`；保持 alias lookup/fallback 顺序与 scope owner。目标
 BasedPyright/Ruff/compileall 通过，name-resolution/scope `267 passed / 53 subtests`；HIR semantic package 错误由 159 降至 154。
+2026-10-01 PRE-013 semantic HIR closure snapshot：HIR semantic analysis 147 modules 达到 BasedPyright `0 errors / 318 warnings`；compiler
+coding-standard strict `580 modules / 0 findings`、feature ownership 通过。operator/type-alias/variant/exception/call/loop host 批次及对应回归已完成。
+全仓剩余集中在 HIR builders `268 errors`、MIR `1,568`、ANTLR grammar `1,037`、grounding `43` 与少量外围模块；TypeFlow/tools 为 `0 errors` 但仍有
+`7,772`/`6,036` warnings，最终全量 compiler/MIR EH/ABI/LLJIT/native gate 尚未执行。

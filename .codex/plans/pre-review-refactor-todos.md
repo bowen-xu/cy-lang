@@ -4033,3 +4033,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `object` cast 转回 concrete `HirScope`，不改变 alias lookup、fallback 顺序或 scope owner。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 与 name-resolution/scope 回归 `267 passed / 53 subtests` 通过；HIR semantic package 错误由
   159 降至 154，loops/variant/calls/exceptions 及最终 composition-root/ABI/LLJIT/native 验证仍待处理。
+
+### 2026-10-01 PRE-013 semantic HIR closure snapshot
+
+- HIR semantic analysis 147 modules：BasedPyright `0 errors / 318 warnings`；compiler coding-standard strict `580 modules / 0 findings`；feature
+  ownership audit 通过。
+- 本轮已完成 operator、type-alias、variant、exception、call、loop host 解耦；相关 integration/structure 回归均已记录并通过。
+- 仍未完成的范围明确保留：HIR builders `268 errors`、MIR `1,568 errors`、ANTLR grammar `1,037 errors`、grounding `43 errors`、少量 profiler/
+  tools/codegen；TypeFlow 与 tools 当前 `0 errors` 但分别有 `7,772`/`6,036` warnings。最终全量 compiler、MIR EH、ABI、LLJIT/native gate 尚未执行。
