@@ -4303,3 +4303,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   dispatch contract，并收窄 canonical tuple subject；保持 case CFG、guard 顺序、narrowing stack、binding cleanup、variant/vref ABI 与 zero-cost EH。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；match scope + MIR EH `138 passed / 246 deselected`；MIR 当前
   快照为 `408 errors / 2,516 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR contains dispatch host contract closure
+
+- `contains_calls.py` 通过 TYPE_CHECKING-only `_ContainsCallHost` 收敛 list/array/tuple/hash membership dispatch、callable metadata projection 与
+  resolved result type；保持 contains opcode、短路/容器语义、ownership、cleanup、zero-cost EH 与 ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；attribute-call/MIR EH `150 passed`；MIR 当前快照为
+  `392 errors / 2,488 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。

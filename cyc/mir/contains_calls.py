@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol
+
 from cyc.hir.nodes import (
     HirArrayType,
     HirAttr,
@@ -13,16 +15,48 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
 )
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ContainsCallLoweringMixin"]
+
+if TYPE_CHECKING:
+
+    class _ContainsCallHost(FunctionLoweringHost, Protocol):
+        """声明 contains lowering 消费的 membership 协作能力。"""
+
+        def _lower_list_membership(
+            self, _obj: HirExpression, _needle: HirExpression, _collection_type: HirListType
+        ) -> MirVar: ...
+
+        def _lower_array_membership(
+            self, _obj: HirExpression, _needle: HirExpression, _collection_type: HirArrayType
+        ) -> MirVar: ...
+
+        def _lower_tuple_membership(
+            self, _obj: HirExpression, _needle: HirExpression, _collection_type: HirTupleType
+        ) -> MirVar: ...
+
+        def _lower_hash_container_contains(
+            self,
+            _obj: HirExpression,
+            _needle: HirExpression,
+            _collection_type: HirDictType | HirSetType,
+            _result_type: HirType,
+        ) -> MirVar: ...
+
+        def _project_set_element_callable_metadata(
+            self,
+            _set_var: MirVar | None,
+            _set_callable_storage_abi: object = None,
+        ) -> dict[str, object]: ...
 
 
 class ContainsCallLoweringMixin:
     """Lower container ``contains`` methods by delegating to membership lowering."""
 
     def _lower_builtin_contains_method_call(
-        self,
+        self: _ContainsCallHost,
         expr: HirCall,
     ) -> tuple[MirVar, HirType] | None:
         if not expr.args or not isinstance(expr.callee, HirAttr):
@@ -34,28 +68,31 @@ class ContainsCallLoweringMixin:
             return None
 
         collection_type = self._canonical_type(obj.resolved_type)
+        result_type = expr.resolved_type
+        if result_type is None:
+            raise TypeError("contains call requires a resolved result type")
         needle_expr = expr.args[0]
         if isinstance(collection_type, HirListType):
             return self._lower_list_membership(
                 obj, needle_expr, collection_type
-            ), expr.resolved_type
+            ), result_type
         if isinstance(collection_type, HirArrayType):
             return self._lower_array_membership(
                 obj, needle_expr, collection_type
-            ), expr.resolved_type
+            ), result_type
         if isinstance(collection_type, HirTupleType):
             return self._lower_tuple_membership(
                 obj, needle_expr, collection_type
-            ), expr.resolved_type
+            ), result_type
         if isinstance(collection_type, (HirDictType, HirSetType)):
             return self._lower_hash_container_contains(
-                obj, needle_expr, collection_type, expr.resolved_type
-            ), expr.resolved_type
+                obj, needle_expr, collection_type, result_type
+            ), result_type
 
         return None
 
     def _lower_hash_container_contains(
-        self,
+        self: _ContainsCallHost,
         obj: HirExpression,
         needle_expr: HirExpression,
         collection_type: HirDictType | HirSetType,
