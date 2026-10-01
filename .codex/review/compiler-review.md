@@ -1766,3 +1766,7 @@ effect join 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，Ty
 2026-10-01 PRE-010 TypeFlow positional builtin-effects closure：无 kwargs method-effects 的 direct builtin receiver effects 与单一
 receiver-type builtin dispatch 已迁入独立协作者；sort stop-iteration、callback effects、readonly path、mutation cleanup 和 static-facts
 更新语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow expected-collection expression closure：期望类型驱动的 tuple/list/array/set/dict literal child inference 与
+materialization 已迁入独立协作者；element annotation propagation、child evaluation order、dict key/value pairing 和 environment
+threading 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

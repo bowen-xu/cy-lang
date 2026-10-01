@@ -120,6 +120,9 @@ class _ExpectedExpressionHost(Protocol):
         ..., tuple[str, str] | None
     ]
     _dict_literal_from_values: Callable[..., AbstractValue]
+    _infer_expected_collection_literal: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
     _annotation_members: Callable[..., tuple[TypeKey, ...]]
     _check_bool_like: Callable[..., None]
     _refine_condition_after_statement: Callable[
@@ -298,89 +301,80 @@ class ExpectedExpressionAnalysis:
             value = self._infer_static_index_access_for_statement_with_expected(expr, env, expected)
             if value is not None:
                 return value
+        value = self._infer_expected_collection_literal(expr, env, expected)
+        if value is not None:
+            return value
+        return self._infer_expr_for_statement(expr, env)
+
+    def _infer_expected_collection_literal(
+        self: _ExpectedExpressionHost,
+        expr: Expr,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        """按期望类型推导 tuple/list/array/set/dict literal。"""
         if isinstance(expr, TupleLiteral):
             element_expected = self._expected_tuple_element_annotations(
                 expected, len(expr.elements)
             )
-            if element_expected is not None:
-                current = env
-                element_values: list[AbstractValue] = []
-                for element, element_annotation in zip(
-                    expr.elements, element_expected, strict=True
-                ):
-                    element_value, current = self._infer_expr_for_statement_with_expected(
-                        element,
-                        current,
-                        element_annotation,
-                    )
-                    element_values.append(element_value)
-                return self._tuple_literal_from_values(element_values, env=current), current
-        if isinstance(expr, ListLiteral):
-            element_expected = self._expected_container_element_annotation(
-                expected,
-                {TypeKind.LIST, TypeKind.ILIST},
+            if element_expected is None:
+                return None
+            current = env
+            element_values: list[AbstractValue] = []
+            for element, element_annotation in zip(
+                expr.elements, element_expected, strict=True
+            ):
+                element_value, current = self._infer_expr_for_statement_with_expected(
+                    element, current, element_annotation
+                )
+                element_values.append(element_value)
+            return self._tuple_literal_from_values(element_values, env=current), current
+
+        if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral)):
+            kind = (
+                {TypeKind.LIST, TypeKind.ILIST}
+                if isinstance(expr, ListLiteral)
+                else {TypeKind.ARRAY}
+                if isinstance(expr, ArrayLiteral)
+                else {TypeKind.SET}
             )
-            if element_expected is not None:
-                current = env
-                element_values: list[AbstractValue] = []
-                for element in expr.elements:
-                    element_value, current = self._infer_expr_for_statement_with_expected(
-                        element,
-                        current,
-                        element_expected,
-                    )
-                    element_values.append(element_value)
-                return self._list_literal_from_values(expr, element_values, env=current), current
-        if isinstance(expr, ArrayLiteral):
-            element_expected = self._expected_container_element_annotation(
-                expected, {TypeKind.ARRAY}
-            )
-            if element_expected is not None:
-                current = env
-                element_values: list[AbstractValue] = []
-                for element in expr.elements:
-                    element_value, current = self._infer_expr_for_statement_with_expected(
-                        element,
-                        current,
-                        element_expected,
-                    )
-                    element_values.append(element_value)
-                return self._array_literal_from_values(
+            element_expected = self._expected_container_element_annotation(expected, kind)
+            if element_expected is None:
+                return None
+            current = env
+            element_values: list[AbstractValue] = []
+            for element in expr.elements:
+                element_value, current = self._infer_expr_for_statement_with_expected(
+                    element, current, element_expected
+                )
+                element_values.append(element_value)
+            if isinstance(expr, ListLiteral):
+                value = self._list_literal_from_values(expr, element_values, env=current)
+            elif isinstance(expr, ArrayLiteral):
+                value = self._array_literal_from_values(
                     expr, tuple(element_values), env=current
-                ), current
-        if isinstance(expr, SetLiteral):
-            element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
-            if element_expected is not None:
-                current = env
-                element_values: list[AbstractValue] = []
-                for element in expr.elements:
-                    element_value, current = self._infer_expr_for_statement_with_expected(
-                        element,
-                        current,
-                        element_expected,
-                    )
-                    element_values.append(element_value)
-                return self._set_literal_from_values(expr, element_values, env=current), current
-        if isinstance(expr, DictLiteral):
-            dict_expected = self._expected_dict_entry_annotations(expected)
-            if dict_expected is not None:
-                key_expected, value_expected = dict_expected
-                current = env
-                entries: list[tuple[AbstractValue, AbstractValue]] = []
-                for key_expr, value_expr in expr.entries:
-                    key_value, current = self._infer_expr_for_statement_with_expected(
-                        key_expr,
-                        current,
-                        key_expected,
-                    )
-                    value, current = self._infer_expr_for_statement_with_expected(
-                        value_expr,
-                        current,
-                        value_expected,
-                    )
-                    entries.append((key_value, value))
-                return self._dict_literal_from_values(expr, entries, env=current), current
-        return self._infer_expr_for_statement(expr, env)
+                )
+            else:
+                value = self._set_literal_from_values(expr, element_values, env=current)
+            return value, current
+
+        if not isinstance(expr, DictLiteral):
+            return None
+        dict_expected = self._expected_dict_entry_annotations(expected)
+        if dict_expected is None:
+            return None
+        key_expected, value_expected = dict_expected
+        current = env
+        entries: list[tuple[AbstractValue, AbstractValue]] = []
+        for key_expr, value_expr in expr.entries:
+            key_value, current = self._infer_expr_for_statement_with_expected(
+                key_expr, current, key_expected
+            )
+            value, current = self._infer_expr_for_statement_with_expected(
+                value_expr, current, value_expected
+            )
+            entries.append((key_value, value))
+        return self._dict_literal_from_values(expr, entries, env=current), current
 
     def _expected_callable_type(
         self: _ExpectedExpressionHost, expected: str

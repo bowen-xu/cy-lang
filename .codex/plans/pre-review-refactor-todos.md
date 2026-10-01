@@ -3389,3 +3389,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将无 kwargs method-effects 的 direct builtin receiver effects 与单一 receiver-type builtin dispatch 抽为独立协作者；保留 sort
   stop-iteration、callback effects、readonly path、mutation cleanup 和 static-facts 更新语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow expected-collection expression closure
+
+- 将期望类型驱动的 tuple/list/array/set/dict literal child inference 与 materialization 抽为独立协作者；保留 element annotation
+  propagation、child evaluation order、dict key/value pairing 和 environment threading 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

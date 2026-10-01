@@ -1937,6 +1937,10 @@ compileall/Ruff/BasedPyright 通过，TypeFlow 全集 `2129 passed / 383 subtest
 入口解耦，保留 sort stop-iteration、callback、readonly、mutation cleanup 和 static-facts 边界。目标 compileall/Ruff/BasedPyright 通过，
 TypeFlow 全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow expected-collection expression closure：期望类型驱动的 collection literal child inference/materialization 已与
+表达式入口解耦，保留 annotation propagation、child order、dict pairing 和 environment threading 边界。目标 compileall/Ruff/BasedPyright
+通过，TypeFlow 全集 `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。
