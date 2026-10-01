@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast, overload
+
 from cyc.hir.nodes import (
     HirArrayType,
     HirDel,
+    HirExpression,
     HirFunction,
     HirNameRef,
     HirNewExpr,
@@ -27,10 +30,15 @@ from cyc.mir.eh import (
     MirResumeTerminator,
     MirThrowTerminator,
 )
-from cyc.mir.exception_abi import exception_object_values
+from cyc.mir.exception_abi import (
+    ExceptionObjectSlots,
+    ExceptionObjectValues,
+    exception_object_values,
+)
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lifetime_array_allocations import (
+    LifetimeArrayAllocationHost,
     LifetimeArrayAllocationMixin,
     NewArrayMetadata,
 )
@@ -38,10 +46,135 @@ from cyc.mir.lifetime_array_allocations import (
 __all__: list[str] = ["LifetimeLoweringMixin"]
 
 
+if TYPE_CHECKING:
+
+    class LifetimeLoweringHost(LifetimeArrayAllocationHost, Protocol):
+        """声明 lifetime lowering fragment 消费的 composition-root 能力。"""
+
+        _current_func: MirFunction
+        _var_map: dict[str, MirVar]
+
+        def _lower_expr(self, expr: HirExpression) -> ExpressionLoweringResult: ...
+
+        @overload
+        def _canonical_type(self, typ: None) -> None: ...
+
+        @overload
+        def _canonical_type(self, typ: HirType) -> HirType: ...
+
+        def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
+
+        def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+
+        def _emit_constructor_call(
+            self,
+            *,
+            class_name: str,
+            self_var: MirVar,
+            ctor: HirFunction | None,
+            args: list[MirVar],
+            unwind_label: str | None = None,
+        ) -> None: ...
+
+        def _lower_constructor_arg_exprs(
+            self, ctor: HirFunction | None, expr: HirNewExpr
+        ) -> list[MirVar]: ...
+
+        def _active_zero_cost_unwind_label(self) -> str | None: ...
+
+        def _uses_zero_cost_exceptions(self) -> bool: ...
+
+        def _build_zero_cost_payload_ctor_cleanup_landing(
+            self, obj_ref: MirVar, class_name: str
+        ) -> MirBasicBlock: ...
+
+        def _build_zero_cost_exception_object_from_values(
+            self, values: ExceptionObjectValues, name: str
+        ) -> ExceptionObjectSlots: ...
+
+        def _emit_delete(
+            self, target_var: MirVar, inner_type: HirType | None
+        ) -> None: ...
+
+        def _clear_deleted_name_slot(
+            self, name: str, target_type: HirRefType
+        ) -> None: ...
+
+        def _lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult: ...
+
+        def _lower_placement_new_array_expr(
+            self, expr: HirNewExpr, target_type: HirArrayType
+        ) -> ExpressionLoweringResult: ...
+
+        def _lower_new_array_expr(
+            self, expr: HirNewExpr, target_type: HirArrayType
+        ) -> ExpressionLoweringResult: ...
+
+        def _array_static_size_value(self, array_type: HirArrayType) -> int: ...
+
+        def _emit_array_element_addr(
+            self,
+            array_var: MirVar,
+            array_type: HirArrayType,
+            index: int,
+            array_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> MirVar: ...
+
+        def _emit_zero_cost_array_default_ctors(
+            self, array_var: MirVar, meta: NewArrayMetadata, *, owns_storage: bool
+        ) -> None: ...
+
+        def _build_zero_cost_array_ctor_cleanup_landing(
+            self,
+            array_var: MirVar,
+            array_type: HirArrayType,
+            elem_class_name: str,
+            *,
+            constructed_count: int,
+            owns_storage: bool,
+        ) -> MirBasicBlock: ...
+
+        def _append_array_ctor_cleanup(
+            self,
+            array_var: MirVar,
+            array_type: HirArrayType,
+            elem_class_name: str,
+            callable_storage_abi: CallableStorageAbi | None,
+            constructed_count: int,
+            owns_storage: bool,
+        ) -> None: ...
+
+        def _append_array_ctor_cleanup_rethrow(
+            self,
+            cleanup_block: MirBasicBlock,
+            landing_pad: MirLandingPad,
+            original_unwind_label: str,
+            array_var: MirVar,
+            array_type: HirArrayType,
+            elem_class_name: str,
+            callable_storage_abi: CallableStorageAbi | None,
+            constructed_count: int,
+            owns_storage: bool,
+        ) -> None: ...
+
+        def _lower_placement_new_object_expr(
+            self, expr: HirNewExpr
+        ) -> ExpressionLoweringResult: ...
+
+        def _lower_new_object_expr(
+            self, expr: HirNewExpr
+        ) -> ExpressionLoweringResult: ...
+
+else:
+
+    class LifetimeLoweringHost:
+        """运行时空基类；静态检查阶段由 lifetime host contract 替代。"""
+
+
 class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     """Lower ``new`` and ``del`` into lifetime-specific MIR opcodes."""
 
-    def _lower_del(self, stmt: HirDel) -> None:
+    def _lower_del(self: LifetimeLoweringHost, stmt: HirDel) -> None:
         target_var, _ = self._lower_expr(stmt.target)
         target_type = self._canonical_type(stmt.target.resolved_type)
         if not isinstance(target_type, HirRefType):
@@ -51,7 +184,9 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         if isinstance(stmt.target, HirNameRef):
             self._clear_deleted_name_slot(stmt.target.name, target_type)
 
-    def _emit_delete(self, target_var: MirVar, inner_type: HirType | None) -> None:
+    def _emit_delete(
+        self: LifetimeLoweringHost, target_var: MirVar, inner_type: HirType | None
+    ) -> None:
         if isinstance(inner_type, HirArrayType):
             elem_class_name = self._class_name_from_type(inner_type.inner)
             callable_storage_abi = (
@@ -87,7 +222,9 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             )
         )
 
-    def _clear_deleted_name_slot(self, name: str, target_type: HirRefType) -> None:
+    def _clear_deleted_name_slot(
+        self: LifetimeLoweringHost, name: str, target_type: HirRefType
+    ) -> None:
         target_slot = self._var_map.get(name)
         if target_slot is None:
             return
@@ -109,7 +246,9 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             )
         )
 
-    def _lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
+    def _lower_new_expr(
+        self: LifetimeLoweringHost, expr: HirNewExpr
+    ) -> ExpressionLoweringResult:
         target_type = self._canonical_type(expr.target_type)
         if isinstance(target_type, HirArrayType):
             if expr.placement is not None:
@@ -120,7 +259,11 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         return self._lower_new_object_expr(expr)
 
     def _emit_zero_cost_array_default_ctors(
-        self, array_var: MirVar, meta: NewArrayMetadata, *, owns_storage: bool
+        self: LifetimeLoweringHost,
+        array_var: MirVar,
+        meta: NewArrayMetadata,
+        *,
+        owns_storage: bool,
     ) -> None:
         ctor = meta.get("elem_ctor")
         class_name = meta.get("elem_class_name")
@@ -157,7 +300,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             )
 
     def _build_zero_cost_array_ctor_cleanup_landing(
-        self,
+        self: LifetimeLoweringHost,
         array_var: MirVar,
         array_type: HirArrayType,
         elem_class_name: str,
@@ -221,7 +364,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         return cleanup_block
 
     def _append_array_ctor_cleanup(
-        self,
+        self: LifetimeLoweringHost,
         array_var: MirVar,
         array_type: HirArrayType,
         elem_class_name: str,
@@ -249,7 +392,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         )
 
     def _append_array_ctor_cleanup_rethrow(
-        self,
+        self: LifetimeLoweringHost,
         cleanup_block: MirBasicBlock,
         landing_pad: MirLandingPad,
         original_unwind_label: str,
@@ -277,13 +420,14 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         payload = MirVar(name=f"%{cleanup_block.label}_payload", type=HirUrefType())
+        landing_pad_result = cast(MirVar, landing_pad.result)
         self._current_func.locals.extend(
             [caught_exception, type_id, message_ptr, message_len, payload]
         )
         cleanup_block.instructions.extend(
             [
                 MirBeginCatchInstr(
-                    landing_pad=landing_pad.result, dest=caught_exception
+                    landing_pad=landing_pad_result, dest=caught_exception
                 ),
                 MirCaughtExceptionFieldInstr(
                     caught_exception=caught_exception,
@@ -340,7 +484,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         )
 
     def _lower_placement_new_object_expr(
-        self, expr: HirNewExpr
+        self: LifetimeLoweringHost, expr: HirNewExpr
     ) -> ExpressionLoweringResult:
         class_name = self._class_name_from_type(expr.target_type)
         if class_name is None:
@@ -385,7 +529,9 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         )
         return result, expr.resolved_type
 
-    def _lower_new_object_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
+    def _lower_new_object_expr(
+        self: LifetimeLoweringHost, expr: HirNewExpr
+    ) -> ExpressionLoweringResult:
         class_name = self._class_name_from_type(expr.target_type)
         if class_name is None:
             raise TypeError("new currently supports only class types or array[T, N]")

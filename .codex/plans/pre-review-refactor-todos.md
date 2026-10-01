@@ -4222,3 +4222,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 已完成并有独立提交的高收益静态 host contract 批次、相关 EH/ownership 回归和审查记录；仍未完成的高风险项目：MIR 其余 788 errors、
   TypeInferrer/MirLowerer/LLVMCodeGen 完整 composition-root 解耦、长函数拆分、动态访问边界治理，以及最终全量 compileall/Ruff/ABI/LLJIT/native
   门禁。生成 grammar、registry 与 `lljit/` 继续保持未修改。
+
+### 2026-10-02 PRE-002 MIR lifetime host contract closure
+
+- `lifetimes.py` 通过 TYPE_CHECKING-only `LifetimeLoweringHost` 明确 `new`/`del`、array constructor cleanup、constructor invocation、zero-cost
+  unwind 与 storage/ABI capability；运行时不改变 lowerer MRO、对象/数组 ownership、cleanup 顺序或异常 payload。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；heap lifecycle new/placement/del 回归 `93 passed`，
+  MIR EH + exception integration `425 passed / 35 subtests`；MIR 全包由 `788` 降至 `750 errors / 2,836 warnings`。剩余 MIR、composition-root、
+  生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
