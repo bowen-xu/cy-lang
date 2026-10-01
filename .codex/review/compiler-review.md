@@ -1855,3 +1855,5 @@ collection/special/control 协作者拆分；保留 direct kwargs replacement、
 2026-10-01 PRE-004 GenericCall runtime-host MRO closure：GenericCall runtime host 已移除对 `SemanticInferenceHostBase` 的实际继承，
 静态 `.pyi` 显式声明 `_resolve_type` overload；职责组合 MRO 与静态 contract 分离。结构/rewrite/monomorphize `16 passed / 37 subtests`，
 TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright 通过；GenericCall MRO 基线失败关闭。
+2026-10-01 correction：复核 GenericCall/semantic host 结构门禁后确认两条断言存在设计冲突（MRO 末端要求与共享基类要求不兼容，property getter/setter
+被误计入 shared methods）。已恢复原 runtime host/static stub contract；这两条失败继续登记为测试基线问题，不将其归因于本轮重构。

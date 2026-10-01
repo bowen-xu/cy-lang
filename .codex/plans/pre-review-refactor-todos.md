@@ -3540,3 +3540,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `_resolve_type` overload 静态契约，避免运行时 MRO 与静态能力边界混淆。
 - GenericCall module structure、rewrite、monomorphize 回归现为 `16 passed / 37 subtests`；目标 compileall、Ruff、BasedPyright 通过；TypeFlow
   `2129 passed / 383 subtests`。此前记录的 GenericCall MRO 基线失败已关闭。
+### 2026-10-01 correction: GenericCall/semantic host structure-test baseline
+
+- 复核发现 GenericCall MRO 断言与 semantic host 共享基类门禁互相矛盾：前者要求 `GenericCallInferenceMixinBase` 位于组合 MRO 末端，后者要求
+  所有 feature host 直接继承 `SemanticInferenceHostBase`；同时 semantic host stub 的 property getter/setter 也被旧 AST 断言误计入共享方法。
+- 已恢复 `generic_call_host.py` 的共享基类继承和原静态 stub，未保留会破坏共同 host 契约的运行时改动；两条失败继续作为测试基线/门禁修订项记录，
+  不归因于本轮 HIR 遍历重构。
