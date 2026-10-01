@@ -1,12 +1,19 @@
 """Top-level declaration and overload binding helpers for name resolution."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from cyc.hir.builtin_symbols import GLOBAL_BUILTIN_NAMES
 from cyc.hir.decorators import (
     decorators_mark_interface,
     decorators_mark_overload,
     function_decorator_binding_mode,
 )
-from cyc.hir.interface_keys import interface_type_signature_key
+from cyc.hir.interface_keys import (
+    InterfaceTypeSignatureKey,
+    interface_type_signature_key,
+)
 from cyc.hir.module_imports import decl_public_name
 from cyc.hir.nodes import (
     HirClass,
@@ -24,21 +31,32 @@ from cyc.hir.nodes import (
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
 from cyc.hir.symbol_identity import set_function_source_name
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.name_resolution_binding_host import (
+        TopLevelNameBindingHost,
+    )
+
+    _TopLevelNameBindingHostBase = TopLevelNameBindingHost
+else:
+
+    class _TopLevelNameBindingHostBase:
+        pass
+
 __all__: list[str] = ["TopLevelNameBindingMixin"]
 
 
-class TopLevelNameBindingMixin:
+class TopLevelNameBindingMixin(_TopLevelNameBindingHostBase):
     """Prepare module/class scopes and overload entries before body resolution."""
 
-    def _declare_top_level(self, module: HirModule, decl: HirNode) -> None:
+    def _declare_top_level(self, decl: HirNode) -> None:
         if isinstance(decl, HirImport):
             for namespace in decl.import_metadata.resolved_modules:
                 self._current_scope.define(namespace.name, namespace)
             for import_info in decl.import_metadata.resolved_imports:
-                self._register_import_binding(module, import_info)
+                self._register_import_binding(import_info)
         elif isinstance(decl, HirFunction):
             self._register_function_binding(
-                module.scope, decl, context="module function"
+                self._current_scope, decl, context="module function"
             )
         elif isinstance(decl, (HirModule, HirClass, HirProtocol)):
             self._current_scope.define(decl.name, decl)
@@ -59,7 +77,6 @@ class TopLevelNameBindingMixin:
 
     def _register_import_binding(
         self,
-        module: HirModule,
         import_info: HirResolvedImport,
     ) -> None:
         local_name = import_info.local_name
@@ -81,15 +98,16 @@ class TopLevelNameBindingMixin:
                 source_name=source_name,
             )
         bind_mode = import_info.mode
+        scope = self._current_scope
         if binding is not None:
             apply_binding_to_scope(
-                module.scope, ScopeBinding(local_name, bind_mode, binding)
+                scope, ScopeBinding(local_name, bind_mode, binding)
             )
         elif bind_mode == "replace":
-            module.scope.overloads.pop(local_name, None)
-            module.scope.imports.pop(local_name, None)
+            scope.overloads.pop(local_name, None)
+            scope.imports.pop(local_name, None)
         if representative is not None:
-            module.scope.define(local_name, representative)
+            scope.define(local_name, representative)
 
     def _representative_export(self, module: HirModule, name: str) -> HirNode | None:
         for decl in module.declarations:
@@ -143,7 +161,9 @@ class TopLevelNameBindingMixin:
                 f"Interface function {source_name} has duplicate closed ABI signature"
             )
 
-    def _module_interface_call_signature_key(self, func: HirFunction) -> tuple:
+    def _module_interface_call_signature_key(
+        self, func: HirFunction
+    ) -> tuple[InterfaceTypeSignatureKey, ...]:
         return tuple(
             interface_type_signature_key(param.type_annotation) for param in func.params
         )

@@ -29,6 +29,7 @@ from cyc.hir.nodes import (
     HirTypeAlias,
     HirVarDecl,
 )
+from cyc.hir.overloader import BindingMode
 from cyc.hir.symbol_identity import set_function_source_name
 
 __all__: list[str] = [
@@ -59,7 +60,7 @@ class ImportSemantics:
     """Semantics attached to an import decorator."""
 
     name: str
-    binding_mode: str
+    binding_mode: BindingMode
     functions_only: bool = False
     allow_namespace_import: bool = True
 
@@ -168,7 +169,7 @@ def import_decorator_calls(imp: HirImport) -> list[HirDecorator]:
     return [HirDecorator(name=name) for name in imp.decorators]
 
 
-def import_mode(imp: HirImport) -> str:
+def import_mode(imp: HirImport) -> BindingMode:
     """返回 import 在当前作用域中的绑定模式。"""
 
     return import_decorator_semantics(imp).binding_mode

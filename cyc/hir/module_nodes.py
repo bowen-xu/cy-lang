@@ -9,7 +9,7 @@ from cyc.hir.declaration_nodes import (
     HirDecorator,
 )
 from cyc.hir.metadata import HirImportMetadata, HirModuleMetadata
-from cyc.hir.overloader import HirScope
+from cyc.hir.overloader import BindingMode, HirScope
 from cyc.hir.type_nodes import (
     HirNode,
 )
@@ -51,7 +51,7 @@ class HirResolvedImport:
     local_name: str
     imported_module: HirModule
     source_name: str
-    mode: str = "replace"
+    mode: BindingMode = "replace"
 
 
 @dataclass

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Protocol
-
 from cyc.hir.nodes import (
     HirClass,
     HirExpression,
@@ -24,12 +22,23 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["FlowNameResolutionContext"]
 
 
-class FlowNameResolutionContext(Protocol):
+class FlowNameResolutionContext:
     """声明控制流名称解析职责从组合宿主消费的能力。"""
 
-    _classes: dict[str, HirClass]
-    _current_scope: HirScope
-    _protocols: dict[str, HirProtocol]
+    @property
+    def _classes(self) -> dict[str, HirClass]: ...
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None: ...
+
+    @property
+    def _current_scope(self) -> HirScope: ...
+    @_current_scope.setter
+    def _current_scope(self, value: HirScope) -> None: ...
+
+    @property
+    def _protocols(self) -> dict[str, HirProtocol]: ...
+    @_protocols.setter
+    def _protocols(self, value: dict[str, HirProtocol]) -> None: ...
 
     def _block_has_break_to_current_loop(
         self: FlowNameResolutionContext,

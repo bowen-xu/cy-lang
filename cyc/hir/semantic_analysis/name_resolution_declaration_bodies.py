@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirTypeAlias,
     HirVarDecl,
 )
+from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.semantic_analysis.name_resolution_body_host import (
     BodyNameResolutionMixinBase,
 )
@@ -59,8 +60,10 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
         previous_scope = self._current_scope
         previous_function = self._current_function
         function_scope = HirScope(parent=previous_scope)
-        function.scope = function_scope
-        self._current_scope: HirScope = function_scope
+        function.scope = cast(
+            "SemanticScopeView[HirNode, HirFunction]", cast(object, function_scope)
+        )
+        self._current_scope = function_scope
         self._current_function = function
 
         for parameter in function.params:
@@ -94,7 +97,9 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
         self._validate_class_interface_overloads(cls)
         previous_scope = self._current_scope
         class_scope = HirScope(parent=previous_scope)
-        cls.scope = class_scope
+        cls.scope = cast(
+            "SemanticScopeView[HirNode, HirFunction]", cast(object, class_scope)
+        )
         self._current_scope = class_scope
 
         self._prepare_class_field_initializers(cls)

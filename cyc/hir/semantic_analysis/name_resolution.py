@@ -40,11 +40,47 @@ class NameResolver(
     HirNameRef nodes to their corresponding declarations.
     """
 
-    _classes: dict[str, HirClass]
+    _classes_value: dict[str, HirClass]
     _current_function_value: HirFunction | None = None
-    _current_scope: HirScope
+    _current_scope_value: HirScope
     _module_scope: HirScope
-    _protocols: dict[str, HirProtocol]
+    _protocols_value: dict[str, HirProtocol]
+
+    def __init__(self) -> None:
+        self._classes_value = {}
+        self._current_scope_value = HirScope(parent=None)
+        self._module_scope = self._current_scope_value
+        self._protocols_value = {}
+
+    @property
+    @override
+    def _classes(self) -> dict[str, HirClass]:
+        return self._classes_value
+
+    @_classes.setter
+    @override
+    def _classes(self, value: dict[str, HirClass]) -> None:
+        self._classes_value = value
+
+    @property
+    @override
+    def _current_scope(self) -> HirScope:
+        return self._current_scope_value
+
+    @_current_scope.setter
+    @override
+    def _current_scope(self, value: HirScope) -> None:
+        self._current_scope_value = value
+
+    @property
+    @override
+    def _protocols(self) -> dict[str, HirProtocol]:
+        return self._protocols_value
+
+    @_protocols.setter
+    @override
+    def _protocols(self, value: dict[str, HirProtocol]) -> None:
+        self._protocols_value = value
 
     @property
     @override
@@ -102,7 +138,7 @@ class NameResolver(
 
         # Pass 1: declare top-level imports and declarations in source order.
         for decl in module.body or module.declarations:
-            self._declare_top_level(module, decl)
+            self._declare_top_level(decl)
 
         # Pass 2: resolve function/class bodies
         for decl in module.declarations:

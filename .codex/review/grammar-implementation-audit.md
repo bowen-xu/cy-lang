@@ -2197,3 +2197,7 @@ overload、assignability、参数补全与 class registry 协作，运行时不�
 outer read/write 片段在静态分支继承 `FlowNameResolutionContext`，运行时仍为空 base，不改变名称绑定顺序；目标 BasedPyright/Ruff/compileall 通过，
 semantic scope/HIR `241 passed / 8 subtests`。HIR semantic package 错误由 299 降至 266，loops/variant/calls、bindings/exprs 及最终
 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR name-binding/expression contract closure：top-level binding 与 expression name-resolution 按职责使用静态 host contract，
+import mode 统一为 `BindingMode`，NameResolver scope state 明确由 property/backing owner 管理，concrete scope view 仅在边界 cast；kw-unpack
+重复解析已清理。目标 BasedPyright/Ruff/compileall 通过，name-resolution flow/body/statement 与 scope integration `249 passed / 20 subtests`。
+HIR semantic package 错误由 266 降至 235，loops/variant/calls/exceptions/operator 及最终 composition-root/ABI/LLJIT/native 验证仍未完成。

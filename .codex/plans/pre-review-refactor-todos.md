@@ -3953,3 +3953,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   branch ambiguity 与 outer read/write helper 的真实 override 关系；运行时仍使用空 base，不改变 MRO 或解析顺序。
 - 目标 name-resolution flow BasedPyright `0 errors`、Ruff/compileall 通过；semantic scope/HIR 回归 `241 passed / 8 subtests`。
   HIR semantic package 错误由 299 降至 266，剩余 loops/variant/calls、name-resolution bindings/exprs 等职责闭包仍待处理。
+
+### 2026-10-01 PRE-002 HIR name-binding/expression contract closure
+
+- 新增运行时为空的 `TopLevelNameBindingHost` 与 `ExpressionNameResolutionHost` 静态契约；顶层 scope、decorator validation、lambda alias 与 local-write
+  协作不再依赖开放式 `self`。`HirResolvedImport`/`ImportSemantics` 的 binding mode 统一为 `BindingMode`，消除字符串边界漂移。
+- 名称解析实际 scope 由 `NameResolver` 的显式 property/backing state 持有；concrete `HirScope` 到节点只读 scope view 的转换集中在显式 cast 边界。
+  删除 expression kw-unpack 的重复遍历，不改变解析结果顺序。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；name-resolution flow/body/statement 与 scope integration 回归 `249 passed / 20 subtests`。
+  HIR semantic package 错误由 266 降至 235，loops/variant/calls/exceptions/operator 等大职责闭包仍待处理。

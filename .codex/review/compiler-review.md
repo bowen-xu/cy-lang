@@ -2025,3 +2025,7 @@ expression/statement/star-arg 子类列表的 invariant 级联诊断；递归清
 `FlowNameResolutionContext` protocol，恢复静态条件/类型、scope marker、branch ambiguity 与 outer read/write helper 的 override 关系；运行时
 base 仍为空。目标 name-resolution flow BasedPyright/Ruff/compileall 与 semantic scope/HIR `241 passed / 8 subtests` 通过；HIR semantic package
 错误由 299 降至 266，loops/variant/calls 与 bindings/exprs 等职责闭包仍未完成。
+2026-10-01 PRE-002 HIR name-binding/expression contract closure：顶层 binding 与 expression name-resolution 使用运行时为空的窄 host contract；
+`HirResolvedImport`/`ImportSemantics` binding mode 统一为 `BindingMode`，NameResolver 的 scope state 改为显式 property/backing owner，concrete
+scope view 转换集中 cast，重复 kw-unpack 遍历已移除。目标 BasedPyright/Ruff/compileall 通过，name-resolution flow/body/statement 与 scope
+integration `249 passed / 20 subtests`；HIR semantic package 错误由 266 降至 235。

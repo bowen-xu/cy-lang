@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -53,15 +55,29 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirVrefType,
 )
+from cyc.hir.scope_contract import SemanticScopeView
+
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.name_resolution_expression_host import (
+        ExpressionNameResolutionHost,
+    )
+
+    _ExpressionNameResolutionHostBase = ExpressionNameResolutionHost
+else:
+
+    class _ExpressionNameResolutionHostBase:
+        pass
 
 __all__: list[str] = ["ExpressionNameResolutionMixin"]
 
 
-class ExpressionNameResolutionMixin:
+class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
     """Resolve names that appear inside HIR expressions and type expressions."""
 
     def _resolve_assignment_target(self, target: HirExpression) -> None:
-        target.scope = self._current_scope
+        target.scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
         if isinstance(target, HirNameRef):
             resolved = self._current_scope.lookup_local(target.name)
             if resolved is None:
@@ -88,7 +104,9 @@ class ExpressionNameResolutionMixin:
         self._resolve_expr(target)
 
     def _resolve_expr(self, expr: HirExpression) -> None:
-        expr.scope = self._current_scope
+        expr.scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
         if isinstance(expr, HirNameRef):
             target = self._current_scope.lookup(expr.name)
             if target:
@@ -105,10 +123,6 @@ class ExpressionNameResolutionMixin:
             for arg in expr.args:
                 self._resolve_expr(arg)
             for arg in expr.kwargs.values():
-                self._resolve_expr(arg)
-            for arg in expr.kw_unpack_args:
-                self._resolve_expr(arg)
-            for arg in expr.kw_unpack_args:
                 self._resolve_expr(arg)
             for arg in expr.kw_unpack_args:
                 self._resolve_expr(arg)
@@ -195,7 +209,9 @@ class ExpressionNameResolutionMixin:
     def _resolve_type_exprs(self, typ: HirType | None) -> None:
         if typ is None:
             return
-        typ.scope = self._current_scope
+        typ.scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
         if isinstance(typ, HirUnresolvedType):
             return
         if isinstance(typ, HirGenericClassType):
