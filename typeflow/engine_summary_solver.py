@@ -72,6 +72,48 @@ class _SummaryDeleteState:
     ]
 
 
+_GlobalWrites = dict[str, BindingFact]
+_ParamFieldWrites = dict[tuple[int, str], AbstractValue]
+_ParamIndexWrites = dict[tuple[int, object], AbstractValue]
+_ParamFieldIndexWrites = dict[tuple[int, tuple[str, ...], object], AbstractValue]
+_ParamIndexFieldWrites = dict[tuple[int, object, tuple[str, ...]], AbstractValue]
+_ParamFieldIndexFieldWrites = dict[
+    tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+]
+
+
+@dataclass(frozen=True, slots=True)
+class _SummaryWriteState:
+    """保存一轮 summary 求解的 definite/maybe write 集合。"""
+
+    current_global_writes: _GlobalWrites
+    next_global_writes: _GlobalWrites
+    current_captured_writes: _GlobalWrites
+    next_captured_writes: _GlobalWrites
+    current_param_field_writes: _ParamFieldWrites
+    next_param_field_writes: _ParamFieldWrites
+    current_maybe_param_field_writes: _ParamFieldWrites
+    next_maybe_param_field_writes: _ParamFieldWrites
+    current_param_index_writes: _ParamIndexWrites
+    next_param_index_writes: _ParamIndexWrites
+    current_maybe_param_index_writes: _ParamIndexWrites
+    next_maybe_param_index_writes: _ParamIndexWrites
+    current_param_field_index_writes: _ParamFieldIndexWrites
+    next_param_field_index_writes: _ParamFieldIndexWrites
+    current_maybe_param_field_index_writes: _ParamFieldIndexWrites
+    next_maybe_param_field_index_writes: _ParamFieldIndexWrites
+    current_param_index_field_writes: _ParamIndexFieldWrites
+    next_param_index_field_writes: _ParamIndexFieldWrites
+    current_maybe_param_index_field_writes: _ParamIndexFieldWrites
+    next_maybe_param_index_field_writes: _ParamIndexFieldWrites
+    current_param_field_index_field_writes: _ParamFieldIndexFieldWrites
+    next_param_field_index_field_writes: _ParamFieldIndexFieldWrites
+    current_maybe_param_field_index_field_writes: _ParamFieldIndexFieldWrites
+    next_maybe_param_field_index_field_writes: _ParamFieldIndexFieldWrites
+    current_maybe_param_contained_field_writes: _ParamFieldWrites
+    next_maybe_param_contained_field_writes: _ParamFieldWrites
+
+
 class _SummarySolverHost(
     AnalysisOrchestrationHost,
     EngineInitializationHost,
@@ -200,6 +242,7 @@ class _SummarySolverHost(
         ],
     ]
     _join_summary_param_deletes: Callable[..., _SummaryDeleteState]
+    _join_summary_writes: Callable[..., _SummaryWriteState]
     _join_global_writes: Callable[
         [dict[str, BindingFact], dict[str, BindingFact]], dict[str, BindingFact]
     ]
@@ -299,108 +342,12 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 return_value = self._normalize_summary_return_value(
                     function, result, resolved_return_annotation
                 )
-                (
-                    current_global_writes,
-                    next_global_writes,
-                    current_captured_writes,
-                    next_captured_writes,
-                ) = (
-                    self._join_summary_global_and_captured_writes(
-                        function_base_env,
-                        result.effect_env,
-                        summary.global_writes,
-                        summary.captured_writes,
-                    )
-                )
-                (
-                    current_param_field_writes,
-                    next_param_field_writes,
-                    current_maybe_param_field_writes,
-                    next_maybe_param_field_writes,
-                ) = self._join_summary_param_field_writes(
-                    key,
-                    result.effect_env,
-                    summary.param_field_writes,
-                    summary.maybe_param_field_writes,
-                )
-                (
-                    current_param_index_writes,
-                    next_param_index_writes,
-                    current_maybe_param_index_writes,
-                    next_maybe_param_index_writes,
-                ) = self._join_summary_param_index_writes(
-                    effect_context,
-                    result.effect_env,
-                    summary.param_index_writes,
-                    summary.maybe_param_index_writes,
-                )
-                (
-                    current_param_field_index_writes,
-                    next_param_field_index_writes,
-                    current_maybe_param_field_index_writes,
-                    next_maybe_param_field_index_writes,
-                ) = self._join_summary_param_field_index_writes(
-                    effect_context,
-                    result.effect_env,
-                    summary.param_field_index_writes,
-                    summary.maybe_param_field_index_writes,
-                )
-                current_param_index_field_writes = (
-                    self._param_index_field_writes_from_result(
-                        effect_context.param_indices,
-                        result.effect_env,
-                    )
-                )
-                next_param_index_field_writes = self._join_index_field_writes(
-                    summary.param_index_field_writes,
-                    current_param_index_field_writes,
-                )
-                current_maybe_param_index_field_writes = (
-                    self._param_index_field_writes_from_result(
-                        effect_context.param_indices,
-                        result.effect_env,
-                        include_maybe=True,
-                    )
-                )
-                next_maybe_param_index_field_writes = self._join_index_field_writes(
-                    summary.maybe_param_index_field_writes,
-                    current_maybe_param_index_field_writes,
-                )
-                current_param_field_index_field_writes = (
-                    self._param_field_index_field_writes_from_result(
-                        effect_context.param_indices,
-                        result.effect_env,
-                    )
-                )
-                next_param_field_index_field_writes = (
-                    self._join_field_index_field_writes(
-                        summary.param_field_index_field_writes,
-                        current_param_field_index_field_writes,
-                    )
-                )
-                current_maybe_param_field_index_field_writes = (
-                    self._param_field_index_field_writes_from_result(
-                        effect_context.param_indices,
-                        result.effect_env,
-                        include_maybe=True,
-                    )
-                )
-                next_maybe_param_field_index_field_writes = (
-                    self._join_field_index_field_writes(
-                        summary.maybe_param_field_index_field_writes,
-                        current_maybe_param_field_index_field_writes,
-                    )
-                )
-                current_maybe_param_contained_field_writes = (
-                    self._param_contained_field_writes_from_result(
-                        key,
-                        result.effect_env,
-                        include_maybe=True,
-                    )
-                )
-                next_maybe_param_contained_field_writes = self._join_field_writes(
-                    summary.maybe_param_contained_field_writes,
-                    current_maybe_param_contained_field_writes,
+                write_state = self._join_summary_writes(
+                    key=key,
+                    effect_context=effect_context,
+                    effect_env=result.effect_env,
+                    function_base_env=function_base_env,
+                    summary=summary,
                 )
                 delete_state = self._join_summary_param_deletes(
                     key=key,
@@ -432,45 +379,41 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     return_value=return_value,
                     result=result,
                     summary=summary,
-                    current_global_writes=current_global_writes,
-                    current_captured_writes=current_captured_writes,
-                    current_param_field_writes=current_param_field_writes,
-                    current_param_index_writes=current_param_index_writes,
-                    current_param_field_index_writes=current_param_field_index_writes,
-                    current_param_index_field_writes=current_param_index_field_writes,
-                    current_param_field_index_field_writes=current_param_field_index_field_writes,
-                    current_maybe_param_field_writes=current_maybe_param_field_writes,
-                    current_maybe_param_index_writes=current_maybe_param_index_writes,
-                    current_maybe_param_field_index_writes=current_maybe_param_field_index_writes,
-                    current_maybe_param_index_field_writes=current_maybe_param_index_field_writes,
-                    current_maybe_param_field_index_field_writes=current_maybe_param_field_index_field_writes,
-                    current_maybe_param_contained_field_writes=current_maybe_param_contained_field_writes,
+                    write_state=write_state,
                 )
                 next_summary = replace(summary)
                 next_summary.return_value = next_value
                 next_summary.effects = next_effects
-                next_summary.global_writes = next_global_writes
-                next_summary.captured_writes = next_captured_writes
-                next_summary.param_field_writes = next_param_field_writes
-                next_summary.maybe_param_field_writes = next_maybe_param_field_writes
-                next_summary.param_index_writes = next_param_index_writes
-                next_summary.maybe_param_index_writes = next_maybe_param_index_writes
-                next_summary.param_field_index_writes = next_param_field_index_writes
-                next_summary.maybe_param_field_index_writes = (
-                    next_maybe_param_field_index_writes
+                next_summary.global_writes = write_state.next_global_writes
+                next_summary.captured_writes = write_state.next_captured_writes
+                next_summary.param_field_writes = write_state.next_param_field_writes
+                next_summary.maybe_param_field_writes = (
+                    write_state.next_maybe_param_field_writes
                 )
-                next_summary.param_index_field_writes = next_param_index_field_writes
+                next_summary.param_index_writes = write_state.next_param_index_writes
+                next_summary.maybe_param_index_writes = (
+                    write_state.next_maybe_param_index_writes
+                )
+                next_summary.param_field_index_writes = (
+                    write_state.next_param_field_index_writes
+                )
+                next_summary.maybe_param_field_index_writes = (
+                    write_state.next_maybe_param_field_index_writes
+                )
+                next_summary.param_index_field_writes = (
+                    write_state.next_param_index_field_writes
+                )
                 next_summary.maybe_param_index_field_writes = (
-                    next_maybe_param_index_field_writes
+                    write_state.next_maybe_param_index_field_writes
                 )
                 next_summary.param_field_index_field_writes = (
-                    next_param_field_index_field_writes
+                    write_state.next_param_field_index_field_writes
                 )
                 next_summary.maybe_param_field_index_field_writes = (
-                    next_maybe_param_field_index_field_writes
+                    write_state.next_maybe_param_field_index_field_writes
                 )
                 next_summary.maybe_param_contained_field_writes = (
-                    next_maybe_param_contained_field_writes
+                    write_state.next_maybe_param_contained_field_writes
                 )
                 next_summary.return_field_writes = next_return_field_writes
                 next_summary.maybe_return_field_writes = next_maybe_return_field_writes
@@ -519,6 +462,163 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             )
         finally:
             self.current_module = previous_module
+
+    def _join_summary_writes(
+        self: _SummarySolverHost,
+        *,
+        key: FunctionKey,
+        effect_context: EffectContext,
+        effect_env: TypeEnv,
+        function_base_env: TypeEnv,
+        summary: FunctionSummary,
+    ) -> _SummaryWriteState:
+        """Extract and join all definite/maybe parameter write facts."""
+
+        (
+            current_global_writes,
+            next_global_writes,
+            current_captured_writes,
+            next_captured_writes,
+        ) = self._join_summary_global_and_captured_writes(
+            function_base_env,
+            effect_env,
+            summary.global_writes,
+            summary.captured_writes,
+        )
+        (
+            current_param_field_writes,
+            next_param_field_writes,
+            current_maybe_param_field_writes,
+            next_maybe_param_field_writes,
+        ) = self._join_summary_param_field_writes(
+            key,
+            effect_env,
+            summary.param_field_writes,
+            summary.maybe_param_field_writes,
+        )
+        (
+            current_param_index_writes,
+            next_param_index_writes,
+            current_maybe_param_index_writes,
+            next_maybe_param_index_writes,
+        ) = self._join_summary_param_index_writes(
+            effect_context,
+            effect_env,
+            summary.param_index_writes,
+            summary.maybe_param_index_writes,
+        )
+        (
+            current_param_field_index_writes,
+            next_param_field_index_writes,
+            current_maybe_param_field_index_writes,
+            next_maybe_param_field_index_writes,
+        ) = self._join_summary_param_field_index_writes(
+            effect_context,
+            effect_env,
+            summary.param_field_index_writes,
+            summary.maybe_param_field_index_writes,
+        )
+        current_param_index_field_writes = self._param_index_field_writes_from_result(
+            effect_context.param_indices,
+            effect_env,
+        )
+        next_param_index_field_writes = self._join_index_field_writes(
+            summary.param_index_field_writes,
+            current_param_index_field_writes,
+        )
+        current_maybe_param_index_field_writes = (
+            self._param_index_field_writes_from_result(
+                effect_context.param_indices,
+                effect_env,
+                include_maybe=True,
+            )
+        )
+        next_maybe_param_index_field_writes = self._join_index_field_writes(
+            summary.maybe_param_index_field_writes,
+            current_maybe_param_index_field_writes,
+        )
+        current_param_field_index_field_writes = (
+            self._param_field_index_field_writes_from_result(
+                effect_context.param_indices,
+                effect_env,
+            )
+        )
+        next_param_field_index_field_writes = self._join_field_index_field_writes(
+            summary.param_field_index_field_writes,
+            current_param_field_index_field_writes,
+        )
+        current_maybe_param_field_index_field_writes = (
+            self._param_field_index_field_writes_from_result(
+                effect_context.param_indices,
+                effect_env,
+                include_maybe=True,
+            )
+        )
+        next_maybe_param_field_index_field_writes = (
+            self._join_field_index_field_writes(
+                summary.maybe_param_field_index_field_writes,
+                current_maybe_param_field_index_field_writes,
+            )
+        )
+        current_maybe_param_contained_field_writes = (
+            self._param_contained_field_writes_from_result(
+                key,
+                effect_env,
+                include_maybe=True,
+            )
+        )
+        next_maybe_param_contained_field_writes = self._join_field_writes(
+            summary.maybe_param_contained_field_writes,
+            current_maybe_param_contained_field_writes,
+        )
+        return _SummaryWriteState(
+            current_global_writes=current_global_writes,
+            next_global_writes=next_global_writes,
+            current_captured_writes=current_captured_writes,
+            next_captured_writes=next_captured_writes,
+            current_param_field_writes=current_param_field_writes,
+            next_param_field_writes=next_param_field_writes,
+            current_maybe_param_field_writes=current_maybe_param_field_writes,
+            next_maybe_param_field_writes=next_maybe_param_field_writes,
+            current_param_index_writes=current_param_index_writes,
+            next_param_index_writes=next_param_index_writes,
+            current_maybe_param_index_writes=current_maybe_param_index_writes,
+            next_maybe_param_index_writes=next_maybe_param_index_writes,
+            current_param_field_index_writes=current_param_field_index_writes,
+            next_param_field_index_writes=next_param_field_index_writes,
+            current_maybe_param_field_index_writes=(
+                current_maybe_param_field_index_writes
+            ),
+            next_maybe_param_field_index_writes=(
+                next_maybe_param_field_index_writes
+            ),
+            current_param_index_field_writes=current_param_index_field_writes,
+            next_param_index_field_writes=next_param_index_field_writes,
+            current_maybe_param_index_field_writes=(
+                current_maybe_param_index_field_writes
+            ),
+            next_maybe_param_index_field_writes=(
+                next_maybe_param_index_field_writes
+            ),
+            current_param_field_index_field_writes=(
+                current_param_field_index_field_writes
+            ),
+            next_param_field_index_field_writes=(
+                next_param_field_index_field_writes
+            ),
+            current_maybe_param_field_index_field_writes=(
+                current_maybe_param_field_index_field_writes
+            ),
+            next_maybe_param_field_index_field_writes=(
+                next_maybe_param_field_index_field_writes
+            ),
+            current_maybe_param_contained_field_writes=(
+                current_maybe_param_contained_field_writes
+            ),
+            next_maybe_param_contained_field_writes=(
+                next_maybe_param_contained_field_writes
+            ),
+        )
 
     def _join_summary_param_deletes(
         self: _SummarySolverHost,
@@ -610,38 +710,44 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return_value: AbstractValue,
         result: BlockResult,
         summary: FunctionSummary,
-        current_global_writes: dict[str, BindingFact],
-        current_captured_writes: dict[str, BindingFact],
-        current_param_field_writes: dict[tuple[int, str], AbstractValue],
-        current_param_index_writes: dict[tuple[int, object], AbstractValue],
-        current_param_field_index_writes: dict[
-            tuple[int, tuple[str, ...], object], AbstractValue
-        ],
-        current_param_index_field_writes: dict[
-            tuple[int, object, tuple[str, ...]], AbstractValue
-        ],
-        current_param_field_index_field_writes: dict[
-            tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
-        ],
-        current_maybe_param_field_writes: dict[tuple[int, str], AbstractValue],
-        current_maybe_param_index_writes: dict[tuple[int, object], AbstractValue],
-        current_maybe_param_field_index_writes: dict[
-            tuple[int, tuple[str, ...], object], AbstractValue
-        ],
-        current_maybe_param_index_field_writes: dict[
-            tuple[int, object, tuple[str, ...]], AbstractValue
-        ],
-        current_maybe_param_field_index_field_writes: dict[
-            tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
-        ],
-        current_maybe_param_contained_field_writes: dict[
-            tuple[int, str], AbstractValue
-        ],
+        write_state: _SummaryWriteState,
     ) -> tuple[
         dict[tuple[str, str], AbstractValue],
         dict[tuple[str, str], AbstractValue],
     ]:
         """Join definite and maybe return-field writes from one summary iteration."""
+
+        current_global_writes = write_state.current_global_writes
+        current_captured_writes = write_state.current_captured_writes
+        current_param_field_writes = write_state.current_param_field_writes
+        current_param_index_writes = write_state.current_param_index_writes
+        current_param_field_index_writes = (
+            write_state.current_param_field_index_writes
+        )
+        current_param_index_field_writes = (
+            write_state.current_param_index_field_writes
+        )
+        current_param_field_index_field_writes = (
+            write_state.current_param_field_index_field_writes
+        )
+        current_maybe_param_field_writes = (
+            write_state.current_maybe_param_field_writes
+        )
+        current_maybe_param_index_writes = (
+            write_state.current_maybe_param_index_writes
+        )
+        current_maybe_param_field_index_writes = (
+            write_state.current_maybe_param_field_index_writes
+        )
+        current_maybe_param_index_field_writes = (
+            write_state.current_maybe_param_index_field_writes
+        )
+        current_maybe_param_field_index_field_writes = (
+            write_state.current_maybe_param_field_index_field_writes
+        )
+        current_maybe_param_contained_field_writes = (
+            write_state.current_maybe_param_contained_field_writes
+        )
 
         current_return_field_writes = self._return_field_writes_from_result(
             key,

@@ -1886,3 +1886,6 @@ strict `561 modules / 0 findings`。
 2026-10-01 PRE-010 TypeFlow summary parameter-delete closure：parameter delete/maybe-delete 的 direct/field/index/field-index/index-field/
 field-index-field facts 已由 `_SummaryDeleteState` 统一承载；effect inference 与 summary convergence 顺序保持不变。主求解函数 255 行，
 目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`，compileall/Ruff 通过。
+2026-10-01 PRE-010 TypeFlow summary parameter-write closure：summary solver 的 global/captured、parameter path 与 contained-field
+definite/maybe write 聚合已由 `_SummaryWriteState` 持有，return-field 计算改用状态对象；ownership roots、effect env 与 convergence 顺序不变。
+主求解函数 255→155 行，BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`，compileall/Ruff 通过。

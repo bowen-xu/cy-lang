@@ -2067,3 +2067,6 @@ compileall/Ruff 通过；composition-root 静态债务未扩大。
 2026-10-01 PRE-010 TypeFlow summary parameter-delete closure：summary delete facts 已按 direct 与五类 child path 收拢到类型化状态对象，
 保持 definite/maybe、effect inference 和 convergence 边界。主求解函数 255 行，TypeFlow `2129 passed / 383 subtests`，BasedPyright
 `0 errors`。
+2026-10-01 PRE-010 TypeFlow summary parameter-write closure：summary write facts 已按 global/captured、parameter path 与 contained-field
+收拢到类型化状态对象，保持 definite/maybe、ownership roots 和 convergence 边界。主求解函数 155 行，TypeFlow `2129 passed / 383 subtests`，
+BasedPyright `0 errors`。
