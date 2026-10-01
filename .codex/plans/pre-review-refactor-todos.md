@@ -3989,6 +3989,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标 BasedPyright `0 errors`、Ruff/compileall/feature ownership 通过；operator integration 与 call/generic structure 回归 `25 passed / 79
   subtests`。HIR semantic package 错误由 183 降至 159，loops/variant/calls/exceptions 仍待处理。
 
+### 2026-10-01 PRE-002 HIR variant storage/method host closure
+
+- 新增运行时为空的 `VariantTypeSupportHost` 静态契约，显式声明 variant storage coercion、cref/type-object binding、call argument completion 与
+  method lookup 协作；不改变 variant member 顺序、静态方法筛选或 overload resolution。
+- 对 variant value、selected member、array size 和 inferred type 做显式 narrowing；保留原有错误边界，并修复非 name/attr callee 的安全退出。
+- 目标 BasedPyright `0 errors`、Ruff/compileall/feature ownership 通过；scope semantic 回归 `239 passed`。HIR semantic package 错误由 154
+  降至 117，loops/calls/exceptions 及最终 composition-root/ABI/LLJIT/native 验证仍待处理。
+
 ### 2026-10-01 PRE-002 HIR type-alias scope-view closure
 
 - 对 type-alias fallback 生成的 name-ref、subscript 与 var-decl 统一使用显式 `SemanticScopeView` 边界；type-argument scope 回读通过受控

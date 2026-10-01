@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
@@ -12,6 +12,7 @@ from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
+    HirAttr,
     HirCall,
     HirConstType,
     HirCrefExpr,
@@ -43,19 +44,25 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import normalize_variant_type
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.variant_host import VariantTypeSupportHost
+
+    _VariantTypeSupportHostBase = VariantTypeSupportHost
+else:
+
+    class _VariantTypeSupportHostBase:
+        pass
+
 __all__: list[str] = ["VariantTypeSupportMixin"]
 
 
-class VariantTypeSupportMixin:
+class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
     """Shared variant helpers for semantic analysis.
 
     The mixin expects the host class to provide ``_resolve_type``,
     ``_check_assignable``, and ``_infer_expr``.
     """
 
-    _resolve_type: Callable[[HirType], HirType]
-    _check_assignable: Callable[[HirType, HirType], None]
-    _infer_expr: Callable[[HirExpression], None]
     _type_error_cls: type[Exception] = TypeError
 
     def _is_variant_target(self, typ: HirType) -> bool:
@@ -141,10 +148,13 @@ class VariantTypeSupportMixin:
         self, target_type: HirType, value: HirExpression
     ) -> HirVariantConsExpr:
         value = self._coerce_variant_type_object_value(target_type, value)
-        value_type = self._resolve_type(value.resolved_type)
+        resolved_type = value.resolved_type
+        if resolved_type is None:
+            raise self._type_error_cls("Variant value has no resolved type")
+        value_type = self._resolve_type(resolved_type)
         if isinstance(value_type, HirVariantType):
             self._check_assignable(self._variant_target_type(target_type), value_type)
-            return value
+            return cast(HirVariantConsExpr, value)
 
         variant_type = self._variant_target_type(target_type)
         boxed = HirVariantConsExpr(
@@ -158,7 +168,10 @@ class VariantTypeSupportMixin:
     def _coerce_selected_ref_like_variant_member(
         self, expr: HirVariantConsExpr
     ) -> None:
-        selected_member = expr.variant_type.members[expr.selected_index]
+        selected_index = expr.selected_index
+        if selected_index is None:
+            raise self._type_error_cls("Variant constructor has no selected member")
+        selected_member = expr.variant_type.members[selected_index]
         selected_member_type = self._resolve_type(selected_member)
         if isinstance(expr.value, HirRefExpr) and isinstance(
             selected_member_type, HirRefType
@@ -170,7 +183,8 @@ class VariantTypeSupportMixin:
             expr.value.expected_reference_type = selected_member_type
             return
         expr.value = self._bind_cref_argument(expr.value, selected_member_type)
-        expr.value.expected_reference_type = selected_member_type
+        if isinstance(expr.value, (HirRefExpr, HirCrefExpr)):
+            expr.value.expected_reference_type = selected_member_type
         expr.resolved_type = None
         self._infer_expr(expr)
 
@@ -190,7 +204,10 @@ class VariantTypeSupportMixin:
             coerced = self._coerce_type_object_value(value, member_type)
             if coerced is not value:
                 value = coerced
-            if isinstance(self._resolve_type(value.resolved_type), HirTypeObjectType):
+            resolved_type = value.resolved_type
+            if resolved_type is not None and isinstance(
+                self._resolve_type(resolved_type), HirTypeObjectType
+            ):
                 return value
         return value
 
@@ -250,7 +267,11 @@ class VariantTypeSupportMixin:
                 for element in expr.elements
             ]
             expr.element_type = expected_type.inner
-            actual_type = self._resolve_type(expr.resolved_type)
+            actual_type = (
+                self._resolve_type(expr.resolved_type)
+                if expr.resolved_type is not None
+                else None
+            )
             if (
                 isinstance(actual_type, HirArrayType)
                 and self._resolve_array_size(expected_type.size) == "..."
@@ -314,12 +335,16 @@ class VariantTypeSupportMixin:
         else:
             self._infer_expr(expr)
         expr = self._coerce_storage_value(expr, expected_type)
+        if expr.resolved_type is None:
+            raise self._type_error_cls("Variant storage value has no resolved type")
         self._check_assignable(expected_type, expr.resolved_type)
         return expr
 
     def _resolve_variant_method_call(
         self, expr: HirCall, obj_type: HirType | None
     ) -> list[tuple[int, HirType, HirFunction]] | None:
+        if not isinstance(expr.callee, (HirNameRef, HirAttr)):
+            return None
         variant_type = self._resolve_type(obj_type) if obj_type is not None else None
         if not isinstance(variant_type, HirVariantType):
             return None
