@@ -136,6 +136,7 @@ class MirLowerer(
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
         self._module_session: MirLoweringModuleSession = MirLoweringModuleSession.create()
+        self._analysis_state = MirLoweringAnalysisState.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         self._module_name: str | None = None
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
@@ -161,7 +162,7 @@ class MirLowerer(
         self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
         self._current_hir_func: HirFunction | None = None
-        self._zero_cost_support_stack: set[int] = set()
+        self._zero_cost_support_stack = set()
         self.function_runtime_vref_method_names: set[str] = set()
         self.function_runtime_vref_reachable_method_names: set[str] = set()
         self.function_class_callable_storage: dict[
@@ -196,7 +197,6 @@ class MirLowerer(
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
-        self._analysis_state = MirLoweringAnalysisState.create()
 
     @property
     def _exception_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]:
@@ -221,6 +221,16 @@ class MirLowerer(
         self, value: dict[int, ExceptionEffectSummary]
     ) -> None:
         self._analysis_state.control_flow_effect_summary_cache = value
+
+    @property
+    def _zero_cost_support_stack(self) -> set[int]:
+        """返回 zero-cost eligibility 的共享支持集合。"""
+
+        return self._analysis_state.zero_cost_support_stack
+
+    @_zero_cost_support_stack.setter
+    def _zero_cost_support_stack(self, value: set[int]) -> None:
+        self._analysis_state.zero_cost_support_stack = value
 
     @property
     def _classes(self) -> dict[str, HirClass]:

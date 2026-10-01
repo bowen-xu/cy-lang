@@ -54,6 +54,7 @@ class MirLoweringAnalysisState:
 
     exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
     control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
+    zero_cost_support_stack: set[int]
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:
@@ -62,6 +63,7 @@ class MirLoweringAnalysisState:
         return cls(
             exception_effect_summary_cache={},
             control_flow_effect_summary_cache={},
+            zero_cost_support_stack=set(),
         )
 
 

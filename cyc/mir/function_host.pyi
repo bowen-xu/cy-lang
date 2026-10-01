@@ -154,7 +154,10 @@ class FunctionLoweringHost(Protocol):
     _saved_internal_module_state: FunctionExecutionState | None
     _var_map: dict[str, MirVar]
     _zero_cost_eh_region_stack: list[MirEHRegion]
-    _zero_cost_support_stack: set[int]
+    @property
+    def _zero_cost_support_stack(self) -> set[int]: ...
+    @_zero_cost_support_stack.setter
+    def _zero_cost_support_stack(self, value: set[int]) -> None: ...
     _capture_parameter_modes: FunctionCaptureParameterModes
     function_class_callable_storage: dict[str, ClassCallableFieldStorageMetadata]
     _vref_clean_callable_param_indices: dict[int, frozenset[int]]
