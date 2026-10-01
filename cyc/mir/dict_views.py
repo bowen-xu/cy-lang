@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast
+
 from cyc.hir.nodes import (
     HirCall,
     HirDictType,
@@ -13,6 +15,8 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.dict_view_model import (
     dict_view_iter_type,
     dict_view_key_type,
@@ -22,26 +26,175 @@ from cyc.mir.dict_view_model import (
     is_dict_view_type,
 )
 from cyc.mir.dict_view_values import DictViewValueLoweringMixin
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
 
 __all__: list[str] = ["DictViewLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _DictViewHost(LoweringHost, Protocol):
+        """声明 dict-view fragment 消费的存储、循环与 metadata 能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
+        def _lower_dict_view_expr(
+            self, expr: HirCall
+        ) -> tuple[MirVar, HirUnresolvedType] | None: ...
+        def _init_dict_view_storage(
+            self,
+            expr: HirCall,
+            view_var: MirVar,
+            view_type: HirUnresolvedType | None = None,
+        ) -> None: ...
+        def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar: ...
+        def _dict_view_target_uses_clean_callable_value(
+            self, view_type: HirUnresolvedType, target_type: HirType, source: str
+        ) -> bool: ...
+        def _dict_view_target_uses_clean_callable_list_value(
+            self, view_type: HirUnresolvedType, target_type: HirType, source: str
+        ) -> bool: ...
+        def _store_iterator_owned_flag(self, slot: MirVar, owned: bool) -> None: ...
+        def _iterator_source_is_owned(self, expr: HirExpression) -> bool: ...
+        def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression: ...
+        def _dict_view_storage_type(self, typ: HirType) -> HirType: ...
+        def _dict_view_dict_slot(
+            self, view_var: MirVar, view_type: HirUnresolvedType
+        ) -> MirVar: ...
+        def _dict_view_owned_slot(
+            self, view_var: MirVar, view_type: HirUnresolvedType
+        ) -> MirVar: ...
+        def _load_dict_view_dict(
+            self, view_var: MirVar, view_type: HirUnresolvedType
+        ) -> MirVar: ...
+        def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType: ...
+        def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType: ...
+        def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType: ...
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _lower_dict_view_source(self, expr: HirExpression) -> MirVar: ...
+        def _lower_dict_view_index_loop(
+            self,
+            stmt: HirFor,
+            dict_var: MirVar,
+            view_type: HirUnresolvedType,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _prepare_dict_view_loop_targets(
+            self,
+            view_type: HirUnresolvedType,
+            target_specs: list[tuple[str, HirType, str]],
+            dict_var: MirVar,
+        ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
+        def _initialize_dict_view_loop(
+            self, dict_var: MirVar, int64_type: HirPrimitiveType
+        ) -> tuple[MirVar, MirVar]: ...
+        def _create_dict_view_loop_blocks(
+            self,
+        ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]: ...
+        def _emit_dict_view_loop_condition(
+            self,
+            cond_block: MirBasicBlock,
+            body_block: MirBasicBlock,
+            merge_block: MirBasicBlock,
+            idx_alloc: MirVar,
+            len_var: MirVar,
+            int64_type: HirPrimitiveType,
+        ) -> MirVar: ...
+        def _emit_dict_view_loop_body(
+            self,
+            stmt: HirFor,
+            dict_var: MirVar,
+            view_type: HirUnresolvedType,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            idx_val: MirVar,
+            body_block: MirBasicBlock,
+            key_type: HirType,
+            value_type: HirType,
+            iter_type: HirType,
+            step_block: MirBasicBlock,
+        ) -> None: ...
+        def _lower_dict_view_step(
+            self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
+        ) -> None: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(
+            self, name: str, old_binding: MirVar | None
+        ) -> None: ...
+        def _project_dict_value_callable_metadata(
+            self,
+            value: MirVar | None,
+            storage_abi: CallableStorageAbi | None = None,
+        ) -> dict[str, object]: ...
+        def _apply_dict_value_callable_metadata(
+            self, target: MirVar, value_type: HirType | None, **metadata: object
+        ) -> None: ...
+        def _lower_dict_view_key(
+            self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
+        ) -> MirVar: ...
+        def _lower_dict_view_value(
+            self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
+        ) -> MirVar: ...
+        def _lower_dict_view_item_tuple(
+            self,
+            key_var: MirVar,
+            value_var: MirVar,
+            key_type: HirType,
+            value_type: HirType,
+            yielded_type: HirType,
+        ) -> MirVar: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+        def _enter_scope(self) -> None: ...
+        def _leave_scope(self) -> None: ...
+        def _lower_stmt(self, statement: object) -> None: ...
+
+else:
+
+    class _DictViewHost:
+        """运行时空基类；静态检查阶段由 dict-view contract 替代。"""
 
 
 class DictViewLoweringMixin(DictViewValueLoweringMixin):
     """Lower ``dict.values()`` / ``dict.items()`` borrowed views."""
 
-    def _is_dict_view_type(self, typ: HirType | None) -> bool:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _is_dict_view_type(self: _DictViewHost, typ: HirType | None) -> bool:
         return is_dict_view_type(typ)
 
-    def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
+    def _dict_view_source_expr(self: _DictViewHost, expr: HirExpression) -> HirExpression:
         return dict_view_source_expr(expr)
 
     def _lower_dict_view_expr(
-        self,
+        self: _DictViewHost,
         expr: HirCall,
     ) -> tuple[MirVar, HirUnresolvedType] | None:
         view_type = self._canonical_type(expr.resolved_type)
-        if not self._is_dict_view_type(view_type):
+        if not isinstance(view_type, HirUnresolvedType) or not self._is_dict_view_type(
+            view_type
+        ):
             return None
         view_var = self._current_func.new_var("dict_view")
         view_var.type = self._dict_view_storage_type(view_type)
@@ -52,13 +205,18 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return view_var, view_type
 
     def _init_dict_view_storage(
-        self,
+        self: _DictViewHost,
         expr: HirCall,
         view_var: MirVar,
         view_type: HirUnresolvedType | None = None,
     ) -> None:
-        view_type = view_type or self._canonical_type(expr.resolved_type)
-        if not self._is_dict_view_type(view_type):
+        candidate_type = view_type or self._canonical_type(expr.resolved_type)
+        view_type = (
+            candidate_type if isinstance(candidate_type, HirUnresolvedType) else None
+        )
+        if not isinstance(view_type, HirUnresolvedType) or not self._is_dict_view_type(
+            view_type
+        ):
             raise TypeError(
                 f"dict view initializer expected dict view type, got {view_type}"
             )
@@ -79,21 +237,27 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             self._iterator_source_is_owned(source_expr),
         )
 
-    def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
+    def _lower_dict_view_source(self: _DictViewHost, expr: HirExpression) -> MirVar:
         if isinstance(expr, HirCall):
-            view_var, view_type = self._lower_dict_view_expr(expr)
+            lowered = self._lower_dict_view_expr(expr)
+            if lowered is None:
+                raise TypeError("dict view source requires a dict view call")
+            view_var, view_type = lowered
             dict_var = self._load_dict_view_dict(view_var, view_type)
             return dict_var
         view_var = self._lower_lvalue_addr(expr)
+        view_type = self._canonical_type(expr.resolved_type)
+        if not isinstance(view_type, HirUnresolvedType):
+            raise TypeError("dict view source requires a resolved view type")
         return self._load_dict_view_dict(
-            view_var, self._canonical_type(expr.resolved_type)
+            view_var, view_type
         )
 
-    def _dict_view_storage_type(self, typ: HirType) -> HirType:
+    def _dict_view_storage_type(self: _DictViewHost, typ: HirType) -> HirType:
         return dict_view_storage_type(self._canonical_type(typ))
 
     def _dict_view_dict_slot(
-        self, view_var: MirVar, view_type: HirUnresolvedType
+        self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
         slot = self._current_func.new_var("dict_view_dict_slot")
         slot.type = HirDictType(
@@ -112,7 +276,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return slot
 
     def _dict_view_owned_slot(
-        self, view_var: MirVar, view_type: HirUnresolvedType
+        self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
         slot = self._current_func.new_var("dict_view_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -127,7 +291,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return slot
 
     def _load_dict_view_dict(
-        self, view_var: MirVar, view_type: HirUnresolvedType
+        self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
         dict_slot = self._dict_view_dict_slot(view_var, view_type)
         dict_var = self._current_func.new_var("dict_view_dict")
@@ -145,16 +309,18 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         )
         return dict_var
 
-    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
+    def _dict_view_key_type(self: _DictViewHost, view_type: HirUnresolvedType) -> HirType:
         return dict_view_key_type(view_type)
 
-    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
+    def _dict_view_value_type(self: _DictViewHost, view_type: HirUnresolvedType) -> HirType:
         return dict_view_value_type(view_type)
 
-    def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
+    def _dict_view_iter_type(self: _DictViewHost, view_type: HirUnresolvedType) -> HirType:
         return dict_view_iter_type(view_type)
 
-    def _lower_for_dict_view(self, stmt: HirFor, view_type: HirUnresolvedType) -> None:
+    def _lower_for_dict_view(
+        self: _DictViewHost, stmt: HirFor, view_type: HirUnresolvedType
+    ) -> None:
         if view_type.name == "dict.items" and len(stmt.targets) == 2:
             target_specs = [
                 (stmt.targets[0], self._dict_view_key_type(view_type), "key"),
@@ -175,10 +341,12 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         )
 
     def _lower_for_enumerate_dict_view(
-        self, stmt: HirFor, view_type: HirUnresolvedType
+        self: _DictViewHost, stmt: HirFor, view_type: HirUnresolvedType
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError(f"enumerate({view_type.name}) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(dict view) requires a call source")
         dict_var = self._lower_dict_view_source(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_dict_view_index_loop(
@@ -192,7 +360,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         )
 
     def _lower_dict_view_index_loop(
-        self,
+        self: _DictViewHost,
         stmt: HirFor,
         dict_var: MirVar,
         view_type: HirUnresolvedType,
@@ -240,7 +408,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             self._restore_loop_target(target_name, old_binding)
 
     def _prepare_dict_view_loop_targets(
-        self,
+        self: _DictViewHost,
         view_type: HirUnresolvedType,
         target_specs: list[tuple[str, HirType, str]],
         dict_var: MirVar,
@@ -253,8 +421,10 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         value_metadata = self._project_dict_value_callable_metadata(
             dict_var, dict_callable_storage_abi
         )
-        value_callable_abi = value_metadata["value_callable_abi"]
-        value_list_elem_callable_abi = value_metadata["value_list_elem_callable_abi"]
+        value_callable_abi = cast(str | None, value_metadata["value_callable_abi"])
+        value_list_elem_callable_abi = cast(
+            str | None, value_metadata["value_list_elem_callable_abi"]
+        )
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if self._dict_view_target_uses_clean_callable_value(
@@ -277,14 +447,17 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
                 alloc.tuple_elem_callable_abis = (None, value_callable_abi)
                 alloc.tuple_elem_ref_inner_callable_abis = (
                     None,
-                    value_metadata.get("value_ref_inner_callable_abi"),
+                    cast(
+                        str | None,
+                        value_metadata.get("value_ref_inner_callable_abi"),
+                    ),
                 )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         return old_bindings, target_allocs
 
     def _initialize_dict_view_loop(
-        self, dict_var: MirVar, int64_type: HirPrimitiveType
+        self: _DictViewHost, dict_var: MirVar, int64_type: HirPrimitiveType
     ) -> tuple[MirVar, MirVar]:
         """发射 dict view 长度和索引地址初始化。"""
 
@@ -315,7 +488,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return len_var, idx_alloc
 
     def _create_dict_view_loop_blocks(
-        self,
+        self: _DictViewHost,
     ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
         """创建 dict view 循环控制流块并发射入口跳转。"""
 
@@ -333,7 +506,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return cond_block, body_block, step_block, merge_block
 
     def _emit_dict_view_loop_condition(
-        self,
+        self: _DictViewHost,
         cond_block: MirBasicBlock,
         body_block: MirBasicBlock,
         merge_block: MirBasicBlock,
@@ -372,7 +545,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return idx_val
 
     def _emit_dict_view_loop_body(
-        self,
+        self: _DictViewHost,
         stmt: HirFor,
         dict_var: MirVar,
         view_type: HirUnresolvedType,
@@ -447,7 +620,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             )
 
     def _lower_dict_view_step(
-        self,
+        self: _DictViewHost,
         step_block: MirBasicBlock,
         idx_alloc: MirVar,
         cond_label: str,

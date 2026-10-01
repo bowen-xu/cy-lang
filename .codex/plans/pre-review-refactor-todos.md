@@ -2245,6 +2245,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `LoopLoweringMixin` 通过窄 `_LoopHost` contract 收敛 range、container、iterator、sequence protocol 的 dispatch、target binding、tuple unpack 与 cleanup 能力；未知 iterable type 现在显式走 general-loop error 边界，不改变分派优先级、循环语义、ownership、zero-cost EH 或 ABI。
 - 目标文件 BasedPyright `0 errors / 68 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，container/loop/EH 窄回归 `69 passed`。MIR 全包由 `970` 降至 `916 errors / 2,986 warnings`；剩余 iterator/loop、composition-root 与最终 ABI/LLJIT/native 长门禁仍未完成。
 
+### 2026-10-02 PRE-002 MIR dict-view storage/loop host closure
+
+- `DictViewLoweringMixin` 通过窄 `_DictViewHost` contract 解耦 view storage 初始化、borrowed source ownership、dict key/value projection、items tuple materialization、index CFG 与 target metadata；enumerate source 在 fragment 边界显式收窄为 `HirCall`，不改变 borrowed view 生命周期、ownership、zero-cost EH 或 ABI。
+- 目标文件 BasedPyright `0 errors / 95 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，dict-view/EH 窄回归 `19 passed`。MIR 全包由 `916` 降至 `873 errors / 2,936 warnings`；其余 iterator/loop、composition-root 与最终 ABI/LLJIT/native 长门禁仍未完成。
+
 ### 2026-09-30 PRE-002 expression/predicate/invoke host contracts
 
 - 为 `typeflow/engine_expression_dispatch.py`、`engine_expected_predicates.py` 与 `engine_invoke.py` 建立显式宿主
