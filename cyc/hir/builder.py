@@ -46,9 +46,15 @@ if TYPE_CHECKING:
     class _CyVisitorBase:
         """静态 visitor 最小表面，避免生成 visitor 的 None stub 污染 builder。"""
 
-        def visit(self, tree: ParserRuleContext) -> HirNode | None: ...
+        def visit(self, tree: ParserRuleContext) -> HirNode | None:
+            """访问单个 CST 节点。"""
 
-        def visitChildren(self, node: ParserRuleContext) -> HirNode | None: ...
+            ...
+
+        def visitChildren(self, node: ParserRuleContext) -> HirNode | None:
+            """访问 CST 节点的直接子节点。"""
+
+            ...
 
 else:
     _CyVisitorBase = CyVisitorBase
@@ -96,6 +102,8 @@ class _TextNode(Protocol):
     """声明 ANTLR token/tree 节点的文本读取能力。"""
 
     def getText(self) -> str:
+        """返回节点对应的源码文本。"""
+
         ...
 
 

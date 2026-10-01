@@ -38,7 +38,9 @@ else:
 __all__: list[str] = ["GlobalVariableLoweringMixin"]
 
 
-class GlobalVariableLoweringMixin(_GlobalVariableHostBase):  # pyright: ignore[reportImplicitAbstractClass]  # fragment host is supplied by MirLowerer.
+class GlobalVariableLoweringMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 组合根提供宿主能力
+    _GlobalVariableHostBase
+):
     """Collect module globals and emit current-module initialization stores."""
 
     _current_block: MirBasicBlock

@@ -2004,3 +2004,6 @@ array construction、overload、keyword unpack 与 class-constraint specializati
 associated-type closure、field collection/conflict 与 interface default validation capability；inference sets 使用 property contract，保持递归
 guard/base linearization 顺序。目标 BasedPyright/Ruff/compileall 通过，protocol/type-check/typeflow adapter `188 passed / 42 subtests`；手写 `cyc/`
 为 `2,292 errors`。
+2026-10-01 PRE-003 strict coding-standard residual closure：补齐 builder visitor 与 MirLowerer session properties Docstring，移除已由静态 host
+覆盖的 statement ignore，收短/解释 global ignore，并以显式 backing field 替代 variant probe 的 `__dict__` 动态访问。全仓手写 strict 为
+`934 modules / 0 findings`，Ruff/feature ownership 通过，相关回归 `164 passed / 42 subtests`；PRE-002 类型库存与 PRE-013 长门禁仍未完成。

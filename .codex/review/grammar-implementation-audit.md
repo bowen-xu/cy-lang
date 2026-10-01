@@ -2177,3 +2177,6 @@ class-constraint specialization 语法职责通过静态 host contract 解耦，
 2026-10-01 PRE-002 HIR class-inference host closure：class/protocol normalization、associated-type closure、field collection/conflict 与
 interface default validation 语法职责通过静态 host contract 解耦，运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall 通过，相关回归
 `188 passed / 42 subtests`，手写 `cyc/` 排除生成源后剩余 `2,292 errors`。
+2026-10-01 PRE-003 strict coding-standard residual closure：builder 静态 visitor、MirLowerer session properties、global fragment ignore 与 variant
+probe module-name state 的规范残留已清理；全仓手写 strict `934 modules / 0 findings`，Ruff/feature ownership 通过，HIR/MIR/codegen 回归
+`164 passed / 42 subtests`。生成文件仍按统一 manifest 排除，未修改生成物。

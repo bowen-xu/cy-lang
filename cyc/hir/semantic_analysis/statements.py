@@ -119,13 +119,13 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                     self._is_none_type(cast(HirType, stmt.value.resolved_type))
                     and return_constraint is None
                 ):
-                    self._infer_current_return_none_seen = True  # pyright: ignore[reportUnannotatedClassAttribute]  # state is owned by TypeInferrer.
+                    self._infer_current_return_none_seen = True
                     return
                 if self._infer_current_return_none_seen:
                     raise self._type_error_cls(
                         "Cannot mix bare return and value return in an inferred-return function"
                     )
-                self._current_return_type = (  # pyright: ignore[reportUnannotatedClassAttribute]  # state is owned by TypeInferrer.
+                self._current_return_type = (
                     numeric_return_target
                     or storage_return_target
                     or stmt.value.resolved_type

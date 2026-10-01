@@ -3909,3 +3909,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   interface default validation 能力显式化；class inference sets 改为 property contract，保持递归 guard 和 base linearization 顺序。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；protocol/type-check/typeflow adapter 回归 `188 passed / 42 subtests`。排除生成源后的手写
   `cyc/` 类型库存降至 `2,292 errors`。
+
+### 2026-10-01 PRE-003 strict coding-standard residual closure
+
+- 清理 builder 静态 visitor、MirLowerer module-session properties 的公共 Docstring，移除 statement 已由 host contract 覆盖的 pyright ignore；
+  standalone global ignore 改为中文边界说明，variant probe 模块名使用显式 backing field，不再动态访问 `__dict__`。
+- 全仓手写 strict coding-standard 达到 `934 modules / 0 findings`，Ruff 与 feature ownership policy 通过；相关 HIR/MIR/codegen 回归
+  `164 passed / 42 subtests`，目标 BasedPyright `0 errors`。PRE-002 全仓类型与 PRE-013 长门禁仍未完成。

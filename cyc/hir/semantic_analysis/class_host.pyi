@@ -2,13 +2,12 @@
 
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
-    HirClass,
     HirAttr,
+    HirClass,
     HirExpression,
     HirFunction,
     HirParam,
     HirType,
-    HirVarDecl,
 )
 from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
 

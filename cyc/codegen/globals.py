@@ -11,12 +11,14 @@ from cyc.mir.ir import MirGlobalVar
 
 __all__: list[str] = ["GlobalCodegenMixin"]
 
+type _Cache = dict[str, object]
+
 
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
 
     # 该字段由 composition root 的 module-state property 提供。
-    _global_var_cache: dict[str, object]  # pyright: ignore[reportUninitializedInstanceVariable]  # standalone fragment 无独立生命周期
+    _global_var_cache: _Cache  # pyright: ignore[reportUninitializedInstanceVariable]  # 组合根注入
 
     def _declare_global_var(
         self: GlobalCodegenHost,

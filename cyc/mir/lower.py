@@ -431,30 +431,42 @@ class MirLowerer(
 
     @property
     def function_runtime_vref_method_names(self) -> set[str]:
+        """返回当前函数使用的运行时 vref 方法名。"""
+
         return self._module_session.runtime_vref_method_names
 
     @function_runtime_vref_method_names.setter
     def function_runtime_vref_method_names(self, value: set[str]) -> None:
+        """更新当前函数使用的运行时 vref 方法名。"""
+
         self._module_session.runtime_vref_method_names = value
 
     @property
     def function_runtime_vref_reachable_method_names(self) -> set[str]:
+        """返回当前函数可达的运行时 vref 方法名。"""
+
         return self._module_session.runtime_vref_reachable_method_names
 
     @function_runtime_vref_reachable_method_names.setter
     def function_runtime_vref_reachable_method_names(self, value: set[str]) -> None:
+        """更新当前函数可达的运行时 vref 方法名。"""
+
         self._module_session.runtime_vref_reachable_method_names = value
 
     @property
     def function_class_callable_storage(
         self,
     ) -> dict[str, ClassCallableFieldStorageMetadata]:
+        """返回当前函数使用的 class callable storage 元数据。"""
+
         return self._module_session.class_callable_storage
 
     @function_class_callable_storage.setter
     def function_class_callable_storage(
         self, value: dict[str, ClassCallableFieldStorageMetadata]
     ) -> None:
+        """更新当前函数使用的 class callable storage 元数据。"""
+
         self._module_session.class_callable_storage = value
 
     @property

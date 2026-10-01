@@ -4,7 +4,6 @@ from collections.abc import Sequence
 
 from cyc.hir.nodes import (
     HirBinOp,
-    HirClass,
     HirMatch,
     HirMatchCase,
     HirStatement,
