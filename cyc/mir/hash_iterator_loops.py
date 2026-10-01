@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 from cyc.hir.nodes import (
     HirDictType,
@@ -12,7 +13,9 @@ from cyc.hir.nodes import (
     HirType,
     PrimitiveKind,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["HashIteratorLoopLoweringMixin"]
 
@@ -63,28 +66,11 @@ class HashIteratorLoopLoweringMixin:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
 
-        old_bindings: list[tuple[str, MirVar | None]] = []
-        target_allocs: dict[str, MirVar] = {}
-        for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            old_bindings.append((target_name, old_binding))
-            target_allocs[target_name] = alloc
-
-        loop_index_alloc = None
-        if any(source == "index" for _, _, source in target_specs):
-            loop_index_alloc = mf.new_var(f"{spec.prefix}_iter_enum_idx_addr")
-            loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(
-                MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
+        old_bindings, target_allocs, loop_index_alloc = (
+            self._prepare_hash_iterator_targets(
+                target_specs, spec, mf, int64_type
             )
-            zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=zero),
-                    rhs=MirOperand(kind="var", value=loop_index_alloc),
-                )
-            )
+        )
 
         cond_block = mf.new_block(f"for_{spec.prefix}_iter_cond")
         body_block = mf.new_block(f"for_{spec.prefix}_iter_body")
@@ -98,6 +84,73 @@ class HashIteratorLoopLoweringMixin:
         )
 
         self._current_block = cond_block
+        (
+            collection_var,
+            idx_addr,
+            idx_val,
+            collection_callable_storage_abi,
+            elem_metadata,
+        ) = self._lower_hash_iterator_condition(
+            iterator_type=iterator_type,
+            iter_var=iter_var,
+            spec=spec,
+            mf=mf,
+            int64_type=int64_type,
+            body_block=body_block,
+            merge_block=merge_block,
+        )
+
+        self._current_block = body_block
+        self._lower_hash_iterator_body(
+            stmt=stmt,
+            spec=spec,
+            mf=mf,
+            iter_var=iter_var,
+            idx_addr=idx_addr,
+            idx_val=idx_val,
+            collection_var=collection_var,
+            collection_callable_storage_abi=collection_callable_storage_abi,
+            elem_metadata=elem_metadata,
+            target_specs=target_specs,
+            target_allocs=target_allocs,
+            loop_index_alloc=loop_index_alloc,
+        )
+        if self._current_block.terminator is None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=step_block.label),
+            )
+
+        self._current_block = step_block
+        if loop_index_alloc is not None:
+            self._increment_int64_slot(loop_index_alloc, f"{spec.prefix}_iter_enum_idx")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=cond_block.label),
+        )
+
+        self._current_block = merge_block
+        self._loop_stack.pop()
+        for target_name, old_binding in reversed(old_bindings):
+            self._restore_loop_target(target_name, old_binding)
+
+    def _lower_hash_iterator_condition(
+        self,
+        *,
+        iterator_type: HirType,
+        iter_var: MirVar,
+        spec: _HashIteratorSpec,
+        mf: MirFunction,
+        int64_type: HirType,
+        body_block: MirBasicBlock,
+        merge_block: MirBasicBlock,
+    ) -> tuple[
+        MirVar,
+        MirVar,
+        MirVar,
+        CallableStorageAbi | None,
+        CallableStorageMetadata,
+    ]:
         collection_addr = self._hash_iterator_collection_slot(
             iter_var, iterator_type, spec
         )
@@ -112,9 +165,12 @@ class HashIteratorLoopLoweringMixin:
                 self._callable_storage_abi_for_clean_signature(spec.collection_type)
             )
         collection_var.callable_storage_abi = collection_callable_storage_abi
-        elem_metadata = (
-            self._project_set_element_callable_metadata(
-                iter_var, collection_callable_storage_abi
+        elem_metadata: CallableStorageMetadata = (
+            cast(
+                CallableStorageMetadata,
+                self._project_set_element_callable_metadata(
+                    iter_var, collection_callable_storage_abi
+                ),
             )
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
             else {}
@@ -160,8 +216,65 @@ class HashIteratorLoopLoweringMixin:
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
+        return (
+            collection_var,
+            idx_addr,
+            idx_val,
+            collection_callable_storage_abi,
+            elem_metadata,
+        )
 
-        self._current_block = body_block
+    def _prepare_hash_iterator_targets(
+        self,
+        target_specs: list[tuple[str, HirType, str]],
+        spec: _HashIteratorSpec,
+        mf: MirFunction,
+        int64_type: HirType,
+    ) -> tuple[
+        list[tuple[str, MirVar | None]],
+        dict[str, MirVar],
+        MirVar | None,
+    ]:
+        old_bindings: list[tuple[str, MirVar | None]] = []
+        target_allocs: dict[str, MirVar] = {}
+        for target_name, target_type, _ in target_specs:
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_bindings.append((target_name, old_binding))
+            target_allocs[target_name] = alloc
+
+        loop_index_alloc = None
+        if any(source == "index" for _, _, source in target_specs):
+            loop_index_alloc = mf.new_var(f"{spec.prefix}_iter_enum_idx_addr")
+            loop_index_alloc.type = int64_type
+            self._current_block.instructions.append(
+                MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
+            )
+            zero = self._zero_value(mf, int64_type)
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=zero),
+                    rhs=MirOperand(kind="var", value=loop_index_alloc),
+                )
+            )
+        return old_bindings, target_allocs, loop_index_alloc
+
+    def _lower_hash_iterator_body(
+        self,
+        *,
+        stmt: HirFor,
+        spec: _HashIteratorSpec,
+        mf: MirFunction,
+        iter_var: MirVar,
+        idx_addr: MirVar,
+        idx_val: MirVar,
+        collection_var: MirVar,
+        collection_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+        loop_index_alloc: MirVar | None,
+    ) -> None:
         if loop_index_alloc is not None:
             enum_idx = self._load_int64(
                 loop_index_alloc, f"{spec.prefix}_iter_enum_idx"
@@ -192,7 +305,7 @@ class HashIteratorLoopLoweringMixin:
             self._apply_list_element_callable_metadata(
                 value_addr, spec.value_type, **elem_metadata
             )
-        addr_meta = {
+        addr_meta: dict[str, object] = {
             spec.addr_meta_key: spec.value_type,
             "index": idx_val,
         }
@@ -227,27 +340,9 @@ class HashIteratorLoopLoweringMixin:
         )
 
         self._enter_scope()
-        for s in stmt.body:
-            self._lower_stmt(s)
+        for body_stmt in stmt.body:
+            self._lower_stmt(body_stmt)
         self._leave_scope()
-        if self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(
-                opcode=Opcode.BR,
-                lhs=MirOperand(kind="const", value=step_block.label),
-            )
-
-        self._current_block = step_block
-        if loop_index_alloc is not None:
-            self._increment_int64_slot(loop_index_alloc, f"{spec.prefix}_iter_enum_idx")
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=cond_block.label),
-        )
-
-        self._current_block = merge_block
-        self._loop_stack.pop()
-        for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)
 
     def _hash_iterator_collection_slot(
         self,

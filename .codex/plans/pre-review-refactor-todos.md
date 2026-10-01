@@ -3561,3 +3561,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   call、captured arguments、keyword completion、clean callable ownership 及 zero-cost unwind 语义。
 - 主入口降至 7 行，目标 compileall/Ruff 通过；call/ABI/owned-result 精准回归 `212 passed / 3 subtests`，MIR EH `143 passed`。
 - BasedPyright 直接扫描 mixin 文件会展开既有 composition-host unknown-member 债务；本批未新增 suppression，完整 gate 仍待最终批次统一复核。
+
+### 2026-10-01 PRE-010 MIR hash-iterator loop closure
+
+- 将 `cyc/mir/hash_iterator_loops.py::_lower_hash_iterator_loop` 按目标绑定/枚举索引初始化、条件块构建和循环体 lowering 拆分；保留
+  dict/set iterator 的 collection/index slot、callable-storage metadata、tuple target、scope/cleanup、step/merge CFG 顺序。
+- 主入口由 128 行降至 78 行，条件协作者 89 行、循环体协作者 84 行；compileall、Ruff、compiler coding-standard strict `561 modules / 0 findings`
+  通过，MIR function/EH 回归 `150 passed / 73 subtests`。
+- 直接扫描 mixin 的 composition-host unknown-member 诊断仍是既有静态边界债务，未用 suppression 覆盖。

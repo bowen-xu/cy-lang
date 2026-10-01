@@ -1864,3 +1864,7 @@ TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright 通�
 materialization 与 final call/invoke emission；保留 constructor/grounded/builtin/deref/attribute、captured/keyword 参数、clean callable
 ownership 与 zero-cost unwind。精准 call/ABI/owned-result `212 passed / 3 subtests`，MIR EH `143 passed`，compileall/Ruff 通过；直接扫描
 mixin 文件的 composition-host unknown-member 诊断属于既有静态边界债务，留待最终 gate 统一处理。
+2026-10-01 PRE-010 MIR hash-iterator loop closure：hash iterator loop 总控已拆为 target/index preparation、condition CFG 和 body lowering，
+保留 dict/set collection/index slot、callable-storage metadata、target binding、scope cleanup 与 step/merge 顺序。主入口 128→78 行，
+MIR function/EH `150 passed / 73 subtests`，compileall/Ruff/compiler coding-standard strict `561 modules / 0 findings` 通过；composition-host
+unknown-member 仍作为既有静态边界债务记录。

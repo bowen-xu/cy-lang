@@ -2048,3 +2048,6 @@ cleanup 边界保持不变。constructor/ABI `217 passed / 23 subtests`、MIR EH
 2026-10-01 PRE-010 MIR call-expression lowering closure：调用语法单元已按 special forms、direct target、argument ABI 和 final invoke/call
 分离，保留构造器、grounded/builtin、deref/attribute、captured/keyword 参数及 zero-cost cleanup 边界。精准回归 `212 passed / 3 subtests`、
 MIR EH `143 passed`，compileall/Ruff 通过；composition-root 静态 unknown-member 债务未在本批扩大。
+2026-10-01 PRE-010 MIR hash-iterator loop closure：dict/set iterator 语法单元的 MIR loop lowering 已分离目标准备、条件 CFG 和循环体，
+保留 collection/index slot、callable metadata、枚举 target、scope cleanup 及 step/merge 边界。主入口 78 行，MIR function/EH `150 passed /
+73 subtests`，compileall/Ruff 通过；未扩大 composition-root 静态债务。

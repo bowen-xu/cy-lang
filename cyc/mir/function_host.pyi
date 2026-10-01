@@ -63,6 +63,7 @@ from cyc.mir.exception_contract import CleanCallableAnalysisContext
 from cyc.mir.exception_lowering_contract import ExceptionLoweringStateSlots
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_helper_contract import (
+    CallableStorageMetadata,
     NestedCallableAbis,
     OptionalCallableAbis,
 )
@@ -1276,6 +1277,50 @@ class FunctionLoweringHost(Protocol):
     def _hash_iterator_owned_slot(
         self, iter_var: MirVar, spec: _HashIteratorSpec
     ) -> MirVar: ...
+    def _prepare_hash_iterator_targets(
+        self,
+        target_specs: list[tuple[str, HirType, str]],
+        spec: _HashIteratorSpec,
+        mf: MirFunction,
+        int64_type: HirType,
+    ) -> tuple[
+        list[tuple[str, MirVar | None]],
+        dict[str, MirVar],
+        MirVar | None,
+    ]: ...
+    def _lower_hash_iterator_condition(
+        self,
+        *,
+        iterator_type: HirType,
+        iter_var: MirVar,
+        spec: _HashIteratorSpec,
+        mf: MirFunction,
+        int64_type: HirType,
+        body_block: MirBasicBlock,
+        merge_block: MirBasicBlock,
+    ) -> tuple[
+        MirVar,
+        MirVar,
+        MirVar,
+        CallableStorageAbi | None,
+        CallableStorageMetadata,
+    ]: ...
+    def _lower_hash_iterator_body(
+        self,
+        *,
+        stmt: HirFor,
+        spec: _HashIteratorSpec,
+        mf: MirFunction,
+        iter_var: MirVar,
+        idx_addr: MirVar,
+        idx_val: MirVar,
+        collection_var: MirVar,
+        collection_callable_storage_abi: CallableStorageAbi | None,
+        elem_metadata: CallableStorageMetadata,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+        loop_index_alloc: MirVar | None,
+    ) -> None: ...
     def _lower_hash_iter_call(
         self,
         expr: HirCall,
