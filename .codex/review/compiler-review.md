@@ -1804,3 +1804,8 @@ selection 与 variant join 已迁入独立协作者；bool-like guard、conditio
 `adapt_function`；`HirProtocolMethod` 成为该 canonical mapper 的显式输入，并固定 protocol method `external=False`，associated-type
 qualification 与 declared effect/ownership metadata 保持不变。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，
 compileall/Ruff/BasedPyright 通过，`adapt_protocol` 低于 40 行。
+
+2026-10-01 PRE-010 TypeFlow function contract-adapter closure：canonical `adapt_function` 已按基础签名、返回所有权、写入副作用和
+删除/全局副作用拆为有序阶段；普通函数与 protocol method 共用入口、method self 注解、generic metadata、`external` 判定和全部
+declared effect 字段保持不变。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright 通过，
+全仓 Python 规范为 `925 modules / 0 findings`。

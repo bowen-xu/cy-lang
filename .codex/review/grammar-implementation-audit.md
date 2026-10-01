@@ -1973,6 +1973,11 @@ bool-like guard、refinement、branch environment 和 unknown-constant join 边�
 adapter，删除重复的 declared effects/ownership mapping；保留 `external=False` 与 associated-type qualification 边界。adapter `168 passed`、
 TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright 通过，`adapt_protocol` 低于 40 行。
 
+2026-10-01 PRE-010 TypeFlow function contract-adapter closure：canonical function adapter 已拆为基础签名、返回所有权、写入副作用与
+删除/全局副作用阶段；普通函数/protocol method 输入、self 注解、generic metadata、external 判定和 declared effect/ownership 字段边界
+保持不变。adapter `168 passed`、TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright 通过，全仓 Python 规范
+`925 modules / 0 findings`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

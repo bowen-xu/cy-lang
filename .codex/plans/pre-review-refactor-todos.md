@@ -3445,3 +3445,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   并固定 `external=False`，保留 associated-type qualification 与全部 declared effect/ownership metadata。
 - adapter 专项 `168 passed`，目标模块 compileall/Ruff/BasedPyright（0 errors）、TypeFlow 单元全集 `2129 passed / 383 subtests`；
   `adapt_protocol` 已降至 40 行以内。
+
+### 2026-10-01 PRE-010 TypeFlow function contract-adapter closure
+
+- 将 canonical `adapt_function` 拆为基础签名、返回所有权、写入副作用与删除/全局副作用四个有序阶段；保留普通函数与
+  protocol method 共用入口、method self 注解、generic metadata、`external` 判定以及全部 declared effect 字段。
+- adapter 专项 `168 passed`，目标模块 compileall/Ruff/BasedPyright（0 errors）、全仓 Python 规范 `925 modules / 0 findings`、
+  TypeFlow 单元全集 `2129 passed / 383 subtests`。

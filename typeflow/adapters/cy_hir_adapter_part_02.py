@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from cyc.hir.nodes import HirClass
@@ -42,7 +43,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         params = tuple(self.adapt_param(param) for param in node.params)
         if owner_class is not None:
             params = self._adapt_method_params(node, params, owner_class)
-        return FunctionDef(
+        function = FunctionDef(
             name=name or node.name,
             params=params,
             body=tuple(self.adapt_stmts(node.body)),
@@ -71,6 +72,18 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                     and node.params[0].name == "self"
                 )
             ),
+        )
+        function = self._adapt_function_return_contract(node, function)
+        function = self._adapt_function_write_contract(node, function)
+        return self._adapt_function_delete_contract(node, function)
+
+    def _adapt_function_return_contract(
+        self: _CyHIRAdapterHost,
+        node: object,
+        function: FunctionDef,
+    ) -> FunctionDef:
+        return replace(
+            function,
             declared_return_param=self._adapt_return_param(node),
             declared_return_param_contained=self._adapt_return_param_contained(node),
             declared_return_param_field=self._adapt_return_param_field(node),
@@ -101,6 +114,15 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 node
             ),
             declared_return_deref_param=self._adapt_return_deref_param(node),
+        )
+
+    def _adapt_function_write_contract(
+        self: _CyHIRAdapterHost,
+        node: object,
+        function: FunctionDef,
+    ) -> FunctionDef:
+        return replace(
+            function,
             declared_param_field_writes=self._adapt_param_field_writes(
                 node, "_typeflow_param_field_writes", "param_field_writes"
             ),
@@ -161,6 +183,25 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 "_typeflow_maybe_param_contained_field_writes",
                 "maybe_param_contained_field_writes",
             ),
+            declared_return_field_writes=self._adapt_return_field_writes(
+                node,
+                "_typeflow_return_field_writes",
+                "return_field_writes",
+            ),
+            declared_maybe_return_field_writes=self._adapt_return_field_writes(
+                node,
+                "_typeflow_maybe_return_field_writes",
+                "maybe_return_field_writes",
+            ),
+        )
+
+    def _adapt_function_delete_contract(
+        self: _CyHIRAdapterHost,
+        node: object,
+        function: FunctionDef,
+    ) -> FunctionDef:
+        return replace(
+            function,
             declared_param_field_deletes=self._adapt_param_field_deletes(node),
             declared_param_index_deletes=self._adapt_param_index_deletes(node),
             declared_param_field_index_deletes=self._adapt_param_field_index_deletes(
@@ -190,16 +231,6 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                     node,
                     maybe=True,
                 )
-            ),
-            declared_return_field_writes=self._adapt_return_field_writes(
-                node,
-                "_typeflow_return_field_writes",
-                "return_field_writes",
-            ),
-            declared_maybe_return_field_writes=self._adapt_return_field_writes(
-                node,
-                "_typeflow_maybe_return_field_writes",
-                "maybe_return_field_writes",
             ),
             declared_global_writes=self._adapt_global_writes(node),
             declared_maybe_global_writes=self._adapt_global_writes(

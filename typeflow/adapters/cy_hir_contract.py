@@ -76,6 +76,15 @@ class CyHIRAdapterContract(Protocol):
     def _adapt_method_params(
         self, node: object, params: tuple[FunctionParam, ...], owner_class: str
     ) -> tuple[FunctionParam, ...]: ...
+    def _adapt_function_return_contract(
+        self, node: object, function: FunctionDef
+    ) -> FunctionDef: ...
+    def _adapt_function_write_contract(
+        self, node: object, function: FunctionDef
+    ) -> FunctionDef: ...
+    def _adapt_function_delete_contract(
+        self, node: object, function: FunctionDef
+    ) -> FunctionDef: ...
     def adapt_class(self, node: object, *, module: str | None = None) -> ClassDef:
         """适配一个类定义。"""
 
