@@ -3637,3 +3637,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   行为。同步将相关 `.pyi` capability 从裸字段改为 getter/setter contract，消除静态 property/attribute 冲突。
 - 目标 BasedPyright `0 errors / 0 warnings`，全仓严格 coding-standard `925 modules / 0 findings`，TypeFlow `2129 passed / 383 subtests`。
 - PRE-004 仍未整体完成：MirLowerer cleanup/EH/ownership 单一 owner 与 TypeInferrer/LLVMCodeGen 完整 collaborator facade 迁移继续登记。
+
+### 2026-10-01 PRE-004 MIR exception-state ownership refinement
+
+- 删除 `MirLowerer` 对 `_zero_cost_eh_region_stack` 与 `_emitting_zero_cost_cleanup_landing` 的重复初始化和重复类型声明，统一由
+  `ExceptionLoweringStateMixin` 在 `super().__init__()` 中拥有；不改变 cleanup、zero-cost EH 或 exception transfer 行为。
+- 目标 compileall、Ruff、MIR EH `143 passed` 通过；cleanup/ownership 其余状态仍待完整 lowering session 迁移。

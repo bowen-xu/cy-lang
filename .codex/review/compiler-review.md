@@ -1897,3 +1897,5 @@ compileall/Ruff 通过，未改变 TypeFlow 推导或 summary materialization �
 2026-10-01 PRE-004 TypeInferrer execution-state closure：函数级可变推断状态已迁入显式 `TypeInferenceState`，root 只保留 typed property
 contract 与阶段编排；同步收窄相关 `.pyi` getter/setter 边界。BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`，
 全仓严格 coding-standard `925 modules / 0 findings`；MirLowerer/LLVMCodeGen 完整 session 迁移仍未宣称完成。
+2026-10-01 PRE-004 MIR exception-state ownership refinement：移除 `MirLowerer` 对 zero-cost EH region/cleanup-landing 状态的重复 root 初始化，
+统一由 `ExceptionLoweringStateMixin` 持有；compileall、Ruff、MIR EH `143 passed`，未改变 zero-cost EH 行为。

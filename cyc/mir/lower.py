@@ -40,7 +40,6 @@ from cyc.mir.contains_calls import ContainsCallLoweringMixin
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringMixin
 from cyc.mir.dict_views import DictViewLoweringMixin
-from cyc.mir.eh import MirEHRegion
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
@@ -127,8 +126,6 @@ class MirLowerer(
     cleanup stacks, exception context, and match narrowing maps.
     """
 
-    _zero_cost_eh_region_stack: list[MirEHRegion]
-
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
@@ -173,7 +170,6 @@ class MirLowerer(
         self._cleanup_vars: list[CleanupEntry] = []
         self._scope_stack: list[int] = []
         self._active_cleanup_range_context: CleanupRangeContext | None = None
-        self._emitting_zero_cost_cleanup_landing: bool = False
         self._external_dependency_value_type_names: set[str] = set()
         self._external_dependency_value_type_origins: dict[str, str] = {}
         self._external_function_declaration_names: set[str] = set()
