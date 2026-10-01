@@ -3850,3 +3850,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 对 optional resolved type 使用显式 narrowing/cast，并保持 closed-ABI、variant boxing、slice assignment 与 ref lifetime 检查行为。
 - 目标 statements/type-inference BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过；HIR structure 精准回归 `37 passed / 88 subtests`。
   手写 `cyc/` 全仓类型快照降至 `3,037 errors`，其余 HIR expression/builder 与 MIR composition-root 债务仍未完成。
+
+### 2026-10-01 PRE-002 HIR expression-form host closure
+
+- 新增运行时为空的 `ExpressionFormInferenceHost` 静态契约，`ExpressionFormInferenceMixin` 按职责消费 ref/cref/vref、subscript、array/tuple/variant
+  与 collection expression 能力；保持 TypeInferrer MRO 与 state owner 不变。
+- 对 optional resolved types、literal index narrowing、interface target naming 和 sequence protocol lookup 做显式类型收窄；未改变 cref/vref、closed
+  interface、variant boxing 或 array bounds 行为。
+- 目标 expression-forms/type-inference BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过；HIR structure `37 passed / 105 subtests`。
+  手写 `cyc/` 全仓类型库存仍需重新快照，builder/MIR composition-root 与最终 PRE-013 门禁继续未完成。

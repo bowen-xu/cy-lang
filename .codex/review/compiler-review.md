@@ -1978,3 +1978,6 @@ compileall 通过，MIR function/expression/EH 回归 `157 passed / 83 subtests`
 2026-10-01 PRE-002 HIR statement-inference host closure：statement inference 通过运行时空的 `StatementInferenceHost` 消费 return/assignment/
 flow/variant/protocol 能力，`SemanticScopeView` 补齐 `lookup_local`。目标 BasedPyright/Ruff/compileall 通过，HIR structure `37 passed / 88 subtests`；
 手写 `cyc/` 类型快照降至 `3,037 errors`，其余 HIR expression/builder 与 MIR composition-root 债务仍未完成。
+2026-10-01 PRE-002 HIR expression-form host closure：expression-form inference 通过运行时空的 `ExpressionFormInferenceHost` 消费 ref/cref/vref、
+subscript、array/tuple/variant 与 collection 能力；目标 BasedPyright/Ruff/compileall `0/0`，HIR structure `37 passed / 105 subtests`，保持
+TypeInferrer MRO、closed-interface/variant boxing 与 sequence protocol 行为。builder/MIR composition-root 与 PRE-013 长门禁仍未完成。

@@ -2153,3 +2153,6 @@ composition-root 迁移不计为完成。
 2026-10-01 PRE-002 HIR statement-inference host closure：statement 语法单元按静态 host contract 消费 return/assignment/flow/variant/protocol
 能力，补齐作用域 `lookup_local`，保持 TypeInferrer state ownership 与推断顺序。目标 BasedPyright/Ruff/compileall 通过，HIR structure `37 passed /
 88 subtests`；手写 `cyc/` 类型快照降至 `3,037 errors`，全量 HIR/MIR 与最终 ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR expression-form host closure：ref/cref/vref、subscript、array/tuple/variant 与 collection expression 语法单元通过静态
+host contract 解耦，保持 TypeInferrer MRO、closed-interface、variant boxing 与 sequence protocol 边界。目标 BasedPyright/Ruff/compileall 通过，HIR
+structure `37 passed / 105 subtests`；builder/MIR composition-root 与最终 ABI/LLJIT/native 验证仍列为未完成。
