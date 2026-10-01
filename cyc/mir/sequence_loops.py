@@ -100,7 +100,7 @@ if TYPE_CHECKING:
             result: MirVar,
         ) -> bool: ...
         def _call_may_unwind_for_function_cleanup(
-            self, resolved_func: HirFunction | None
+            self, function: HirFunction | None
         ) -> bool: ...
         def _current_function_can_use_clean_dynamic_dispatch(self) -> bool: ...
 
@@ -388,7 +388,12 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
         if isinstance(raw_type, (HirRefType, HirCrefType)):
-            return self._canonical_type(raw_type.inner)
+            item_type = self._canonical_type(raw_type.inner)
+            if item_type is None:
+                raise TypeError("sequence __getitem__ requires a resolved inner type")
+            return item_type
+        if raw_type is None:
+            raise TypeError("sequence __getitem__ requires a resolved return type")
         return raw_type
 
     def _emit_sequence_protocol_method_call(

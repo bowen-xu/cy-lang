@@ -14,6 +14,7 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
+from abc import ABC
 from typing import cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace
@@ -120,6 +121,7 @@ class MirLowerer(
     VariableLoweringMixin,
     VariantLoweringMixin,
     MirTypeHelperMixin,
+    ABC,
 ):
     """Lower HIR to MIR.
 

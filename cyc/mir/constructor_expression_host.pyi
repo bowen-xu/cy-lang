@@ -1,6 +1,7 @@
 """声明 constructor-expression fragments 消费的完整 lowerer 能力。"""
 
 from collections.abc import Mapping, Sequence
+from typing import Protocol
 
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -39,7 +40,7 @@ from cyc.mir.variant_contract import TypeObjectConstructorCase
 
 __all__: list[str] = ["ConstructorExpressionHost"]
 
-class ConstructorExpressionHost(ExpressionHelperHost):
+class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     """声明 constructor-expression fragments 从宿主 lowerer 消费的能力。"""
 
     def _lower_expr_with_callable_abi_context(
@@ -307,23 +308,23 @@ class ConstructorExpressionHost(ExpressionHelperHost):
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_value_callable_abi_for_clean_signature(
         self,
-        typ: HirType | None,
+        list_type: HirType | None,
     ) -> str | None: ...
     def _list_elem_dict_tuple_callable_abis_for_clean_signature(
         self,
-        typ: HirType | None,
+        list_type: HirType | None,
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
         self,
-        typ: HirType | None,
+        list_type: HirType | None,
     ) -> NestedCallableAbis | None: ...
     def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
         self,
-        typ: HirType | None,
+        list_type: HirType | None,
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
         self,
-        typ: HirType | None,
+        list_type: HirType | None,
     ) -> OptionalCallableAbis | None: ...
     def _set_elem_callable_abi_for_clean_signature(
         self,

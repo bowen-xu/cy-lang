@@ -4357,3 +4357,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   alias/redefine 与 exception-record helper 的参数名称、可选性和默认值；仅修正静态协作边界，不改变 zero-cost EH、payload ownership 或 runtime ABI。
 - host contract 目标 BasedPyright `0 errors`；MIR 快照由 `210` 降至 `202 errors / 2,175 warnings`。剩余主要集中在 `lower.py` composition root（142）、
   assignment orchestration、iterator/expression contracts；最终全量 gate 与长函数拆分仍未完成。
+
+### 2026-10-02 PRE-002 MIR assignment/iterator/expression facade closure
+
+- assignment overwrite、iterator state/loop 与 cleanup context 补齐显式 host contract；constructor/expression facade 改为 `ABC` 组合，统一
+  attribute-call/expression 的 callable-storage、zero-cost invoke 与参数契约；运行时 MRO、ownership、cleanup、EH 与 ABI 不变。
+- 窄验证：`compileall` 通过，目标 Ruff 通过，MIR EH + exception integration `425 passed / 35 subtests`。
+- 当前 MIR BasedPyright 快照为 `141 errors / 2,133 warnings`（主要仍在 `lower.py` composition root 的重复 Protocol 签名、属性 facade 与两组同名结构体契约）；这些属于后续静态解耦工作，不作为本批完成证明。

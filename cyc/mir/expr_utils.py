@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from abc import ABC
+
 from cyc.mir.expression_callable_child_projection import (
     ExpressionCallableChildProjectionMixin,
 )
@@ -29,5 +31,6 @@ class ExpressionHelperMixin(
     ExpressionContainerSignatureMetadataMixin,
     ExpressionValueContextMixin,
     ExpressionScalarOperatorMixin,
+    ABC,
 ):
     """组合 callable metadata、ABI context 与通用表达式 helper。"""

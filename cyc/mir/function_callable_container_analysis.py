@@ -232,7 +232,10 @@ class FunctionCallableContainerAnalysisMixin:
         set_type: HirType,
         clean_locals: set[str] | None = None,
     ) -> bool:
-        set_type = self._canonical_type(set_type)
+        canonical_set_type = self._canonical_type(set_type)
+        if canonical_set_type is None:
+            return False
+        set_type = canonical_set_type
         if not isinstance(set_type, HirSetType):
             return False
         expected_child = self._callable_storage_abi_for_clean_signature(set_type.inner)
@@ -252,7 +255,10 @@ class FunctionCallableContainerAnalysisMixin:
         expected: CallableStorageAbi | None,
         clean_locals: set[str] | None = None,
     ) -> bool:
-        typ = self._canonical_type(typ)
+        canonical_type = self._canonical_type(typ)
+        if canonical_type is None:
+            return False
+        typ = canonical_type
         if expected is None:
             return True
         if expected.kind == "callable":

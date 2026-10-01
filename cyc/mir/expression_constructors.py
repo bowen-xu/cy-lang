@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from abc import ABC
+
 from cyc.mir.constructor_expression_callable_abi_collections import (
     ConstructorCallableAbiCollectionMixin,
 )
@@ -41,5 +43,6 @@ class ConstructorExpressionLoweringMixin(
     ConstructorCallableAbiTupleMixin,
     ConstructorCallableAbiCollectionMixin,
     ConstructorReferenceAddressMixin,
+    ABC,
 ):
     """组合容器、variant、引用、VRef 与 callable metadata 构造职责。"""

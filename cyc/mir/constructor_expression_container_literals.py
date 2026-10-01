@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
@@ -37,7 +38,7 @@ else:
 __all__: list[str] = ["ConstructorContainerLiteralMixin"]
 
 
-class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase):
+class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
     """分派 constructor-like 表达式并降低 list/dict literal。"""
 
     def _lower_constructor_expr(

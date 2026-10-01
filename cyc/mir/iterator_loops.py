@@ -133,7 +133,7 @@ if TYPE_CHECKING:
             result: MirVar,
         ) -> bool: ...
         def _call_may_unwind_for_function_cleanup(
-            self, resolved_func: HirFunction | None
+            self, function: HirFunction | None
         ) -> bool: ...
         def _current_function_can_use_clean_dynamic_dispatch(self) -> bool: ...
         def _bind_loop_target(
@@ -585,11 +585,14 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     def _iterator_next_value_type(
         self: _IteratorLoopHost, next_method: HirFunction
     ) -> HirType:
-        return (
+        raw_type = (
             self._canonical_type(next_method.return_type)
             if next_method.return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
+        if raw_type is None:
+            raise TypeError("iterator __next__ requires a resolved return type")
+        return raw_type
 
     def _is_vref_type(self: _IteratorLoopHost, typ: HirType | None) -> bool:
         from cyc.hir.nodes import HirVrefType

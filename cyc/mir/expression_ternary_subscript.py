@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING
 
 __all__: list[str] = ["ExpressionTernaryAndSubscriptLoweringMixin"]
@@ -31,7 +32,10 @@ from cyc.mir.ir import (
 )
 
 
-class ExpressionTernaryAndSubscriptLoweringMixin(_ExpressionTernarySubscriptHostBase):
+class ExpressionTernaryAndSubscriptLoweringMixin(
+    _ExpressionTernarySubscriptHostBase,
+    ABC,
+):
     """降低控制流三元表达式与 sequence/subscript 读取。"""
 
     _current_block: MirBasicBlock

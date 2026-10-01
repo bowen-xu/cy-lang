@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.class_layout import class_base_field_offset
@@ -26,7 +27,7 @@ else:
 __all__: list[str] = ["ConstructorReferenceAddressMixin"]
 
 
-class ConstructorReferenceAddressMixin(_ConstructorExpressionHostBase):
+class ConstructorReferenceAddressMixin(_ConstructorExpressionHostBase, ABC):
     """调整 ref/cref 基类地址并构造引用地址 value。"""
 
     @override

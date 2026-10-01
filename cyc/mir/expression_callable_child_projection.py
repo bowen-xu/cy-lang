@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 
@@ -33,7 +34,10 @@ def _preferred[ValueT](
     return projected if projected is not None else fallback
 
 
-class ExpressionCallableChildProjectionMixin(_ExpressionCallableChildProjectionHostBase):
+class ExpressionCallableChildProjectionMixin(
+    _ExpressionCallableChildProjectionHostBase,
+    ABC,
+):
     """投影 list、dict、set、array、tuple 与 variant 的 child ABI。"""
 
     def _has_registered_cleanup_owner(

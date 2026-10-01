@@ -8,6 +8,11 @@
 
 ## 1. 结论摘要
 
+### 2026-10-02 重构进度补记
+
+- assignment/iterator/cleanup 与 expression/attribute facade 的静态职责边界已补齐，未修改生成语法文件、`lljit/` 或 native ABI；MIR EH/exception integration `425 passed / 35 subtests`。
+- 未完成项明确保留：`lower.py` composition-root 的重复 Protocol 签名与 property facade、TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 解耦、特殊长函数、最终全量编译器及 LLJIT/native ABI 门禁。
+
 Cy 的语法表面已经相当完整：基础类型、容器、引用、类、泛型、闭包、模式匹配、异常和模块都能进入完整编译流水线，其中大量主路径已有集成测试。当前实现不能简单归类为“尚未实现”，更准确的结论是：
 
 本轮重构进一步确认：TypeFlow fixture 与 Cy bridge 的职责分片已移除对 facade 的反向实现依赖，保留窄小公开 contract；这是结构收敛，不改变语法支持范围或生成代码边界。

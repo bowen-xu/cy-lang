@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
@@ -30,7 +31,7 @@ else:
 __all__: list[str] = ["ConstructorVariantReferenceMixin"]
 
 
-class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase):
+class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
     """降低 variant/ref/cref/vref 构造与 unsafe cast。"""
 
     @override

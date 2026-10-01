@@ -11,6 +11,7 @@ from typing import (
     overload,
 )
 
+from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
@@ -186,9 +187,47 @@ if TYPE_CHECKING:
 
         def _emit_class_assign(
             self,
-            owner: HirAssign,
+            owner: ClassAssignmentOwner,
             target: MirVar,
         ) -> bool: ...
+
+        def _set_current_block(self, block: MirBasicBlock) -> None: ...
+
+        def _mark_constructor_self_field_initializer(
+            self, stmt: HirAssign
+        ) -> bool: ...
+
+        def _lower_assignment_value(
+            self, stmt: HirAssign
+        ) -> tuple[MirVar, HirType | None]: ...
+
+        def _assignment_storage_type(
+            self,
+            target: HirExpression,
+            target_alloc: MirVar | None,
+        ) -> HirType | None: ...
+
+        def _store_constructor_member_target(
+            self,
+            stmt: HirAssign,
+            val: MirVar,
+            *,
+            is_constructor_field_initializer: bool,
+        ) -> None: ...
+
+        def _store_name_target(self, stmt: HirAssign, val: MirVar) -> None: ...
+
+        def _ensure_destructure_target_storage(
+            self,
+            target: HirExpression,
+            elem_type: HirType,
+        ) -> None: ...
+
+        def _store_destructured_value(
+            self,
+            target: HirExpression,
+            val: MirVar,
+        ) -> None: ...
 
         def _reject_clean_callable_to_legacy_slot_if_needed(
             self,
@@ -304,16 +343,16 @@ if TYPE_CHECKING:
 
         def _lower_tuple_destructure(
             self,
-            _statement: HirAssign,
-            _value: MirVar,
-            _value_type: HirType | None,
+            stmt: HirAssign,
+            val: MirVar,
+            val_type: HirType | None,
         ) -> None: ...
 
         def _lower_ref_ptr_arith(
             self,
-            _statement: HirAssign,
-            _target: MirVar,
-            _value: MirVar,
+            stmt: HirAssign,
+            alloc: MirVar,
+            val: MirVar,
         ) -> None: ...
 
         def _emit_constructor_assignment_to_target(
@@ -342,8 +381,8 @@ if TYPE_CHECKING:
 
         def _emit_destructor_for_address(
             self,
-            _address: MirVar,
-            _target_type: HirType,
+            addr: MirVar,
+            typ: HirType,
         ) -> None: ...
 
         def _class_name_from_type(self, typ: HirType | None) -> str | None: ...

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirTupleLiteral, HirTupleType, HirType
@@ -23,7 +24,7 @@ else:
 __all__: list[str] = ["ConstructorTupleLiteralMixin"]
 
 
-class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase):
+class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
     """降低 tuple literal 并按元素位置传播递归 callable metadata。"""
 
     @override

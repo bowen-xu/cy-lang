@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import (
     HirAttr,
@@ -39,9 +40,16 @@ __all__: list[str] = ["CallExpressionLoweringMixin"]
 
 
 if TYPE_CHECKING:
+    from cyc.mir.attribute_call_host import AttributeCallLoweringContext
     from cyc.mir.expression_host import ExpressionLoweringContext
 
-    _CallExpressionLoweringHost = ExpressionLoweringContext
+    class _CallExpressionLoweringHost(
+        ExpressionLoweringContext,
+        AttributeCallLoweringContext,
+        Protocol,
+    ):
+        """声明 call fragment 同时消费 expression 与 attribute-call 能力。"""
+
 else:
 
     class _CallExpressionLoweringHost:
@@ -52,6 +60,7 @@ class CallExpressionLoweringMixin(
     AttributeCallLoweringMixin,
     BuiltinCallLoweringMixin,
     _CallExpressionLoweringHost,
+    ABC,
 ):
     """Lower direct calls, method calls, constructors, and call-like deref."""
 

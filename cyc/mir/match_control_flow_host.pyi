@@ -127,7 +127,7 @@ class MatchControlFlowHost:
     ) -> None: ...
     def _bind_match_case_value(
         self,
-        statement: HirMatch,
+        stmt: HirMatch,
         subject_slot: MirVar,
         subject_type: HirType,
         case: HirMatchCase,

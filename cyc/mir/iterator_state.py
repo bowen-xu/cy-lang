@@ -2,16 +2,29 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["IteratorStateLoweringMixin"]
+
+
+class _IteratorStateHost(Protocol):
+    """声明 iterator cursor 更新所需的最小宿主能力。"""
+
+    _current_func: MirFunction
+    _current_block: MirBasicBlock
+
+    def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
 
 
 class IteratorStateLoweringMixin:
     """Small operations over iterator cursor slots."""
 
-    def _increment_int64_slot(self, addr: MirVar, name: str) -> None:
+    def _increment_int64_slot(
+        self: _IteratorStateHost, addr: MirVar, name: str
+    ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         current = self._load_int64(addr, name)
         one = self._current_func.new_var("one")

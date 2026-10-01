@@ -130,10 +130,10 @@ class CleanupGuardedClassLoweringMixin:
             ),
         )
 
-        self._current_block = cleanup_block
+        self._set_current_block(cleanup_block)
         self._emit_class_destructor(variable_name, class_name)
         cleanup_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )
-        self._current_block = next_block
+        self._set_current_block(next_block)

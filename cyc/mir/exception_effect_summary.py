@@ -198,7 +198,7 @@ class ExceptionEffectSummaryMixin:
         cached = cache.get(id(body))
         if cached is not None:
             return cached
-        analysis_body: list[object] = list(body)
+        analysis_body: list[HirStatement] = list(body)
         summary = HirExceptionEffectAnalyzer().analyze_body(analysis_body)
         cache[id(body)] = summary
         return summary

@@ -27,7 +27,7 @@ from cyc.mir.assignment_lowering_contract import (
     AssignmentLoweringHost,
     resolved_sequence_setitem,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AssignmentOrchestrationMixin"]
 
@@ -205,7 +205,7 @@ class AssignmentOrchestrationMixin:
             self._match_narrowing_stack.append({key: None})
 
     def _mark_constructor_self_field_initializer(
-        self, stmt: HirAssign
+        self: AssignmentLoweringHost, stmt: HirAssign
     ) -> bool:
         initialized_stack = self._constructor_initialized_fields_stack
         if not initialized_stack or not self._is_constructor_self_field_assign(stmt):
@@ -278,7 +278,7 @@ class AssignmentOrchestrationMixin:
                 value=(cleanup_block.label, next_block.label),
             ),
         )
-        self._current_block: MirBasicBlock = cleanup_block
+        self._set_current_block(cleanup_block)
         self._emit_class_fields_cleanup_for_addr(
             self_var,
             context["class_name"],
@@ -295,7 +295,7 @@ class AssignmentOrchestrationMixin:
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )
-        self._current_block = next_block
+        self._set_current_block(next_block)
 
     def _is_constructor_self_field_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> bool:
         target = stmt.target

@@ -283,6 +283,8 @@ if TYPE_CHECKING:
         )
         _external_dependency_value_type_names: set[str] = cast(set[str], object())
 
+        def _set_current_block(self, _block: MirBasicBlock) -> None: ...
+
         @overload
         def _canonical_type(self, _typ: None) -> None: ...
 

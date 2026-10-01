@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from abc import ABC
+
 from cyc.mir.assignment_destructure_and_refs import (
     AssignmentDestructureAndReferenceMixin,
 )
@@ -17,5 +19,6 @@ class AssignmentLoweringMixin(
     AssignmentTargetStorageMixin,
     AssignmentOverwriteCleanupMixin,
     AssignmentDestructureAndReferenceMixin,
+    ABC,
 ):
     """组合赋值状态、目标存储、覆盖析构与解构 lowering。"""

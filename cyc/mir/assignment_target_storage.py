@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING
 
 from cyc.hir.nodes import (
@@ -38,7 +39,7 @@ else:
 __all__: list[str] = ["AssignmentTargetStorageMixin"]
 
 
-class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase):
+class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
     """降低 assignment 目标定址、覆盖清理与写入。"""
 
     def _emit_constructor_assignment_to_target(

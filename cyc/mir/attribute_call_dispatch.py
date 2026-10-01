@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     class _AttributeCallDispatchHost(AttributeCallLoweringContext, Protocol):
         """声明 dispatch fragment 的内部 module-call 协作能力。"""
 
-        def _lower_module_attr_call(self, _expr: HirCall) -> AttributeCallResult: ...
+        def _lower_module_attr_call(self, expr: HirCall) -> AttributeCallResult: ...
 
 
 def _attribute_method_name(expr: HirCall) -> str:

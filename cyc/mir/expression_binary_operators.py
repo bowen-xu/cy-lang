@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING
 
 __all__: list[str] = ["ExpressionBinaryAndOperatorCallLoweringMixin"]
@@ -44,7 +45,8 @@ else:
 
 
 class ExpressionBinaryAndOperatorCallLoweringMixin(
-    _ExpressionBinaryAndOperatorCallHost
+    _ExpressionBinaryAndOperatorCallHost,
+    ABC,
 ):
     """降低二元表达式、内联运算与已解析的运算符调用。"""
 

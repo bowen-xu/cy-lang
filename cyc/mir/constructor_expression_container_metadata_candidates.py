@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
@@ -28,7 +29,7 @@ else:
 __all__: list[str] = ["ConstructorContainerMetadataCandidateMixin"]
 
 
-class ConstructorContainerMetadataCandidateMixin(_ConstructorExpressionHostBase):
+class ConstructorContainerMetadataCandidateMixin(_ConstructorExpressionHostBase, ABC):
     """建立 list/dict literal callable metadata 候选。"""
 
     @override

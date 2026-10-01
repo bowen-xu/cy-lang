@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
@@ -34,7 +35,7 @@ else:
 __all__: list[str] = ["ReflectionLoweringMixin"]
 
 
-class ReflectionLoweringMixin(_ExpressionLoweringHostBase):
+class ReflectionLoweringMixin(_ExpressionLoweringHostBase, ABC):
     """Lower ``isinstance``, ``type(...)``, and ``hasattr`` expressions."""
 
     @override

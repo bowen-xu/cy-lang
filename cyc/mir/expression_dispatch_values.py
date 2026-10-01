@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING
 
 __all__: list[str] = ["ExpressionDispatchAndValueLoweringMixin"]
@@ -60,7 +61,7 @@ else:
         """运行时空基类；静态检查阶段由完整宿主契约替代。"""
 
 
-class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost):
+class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, ABC):
     """分派 HIR 表达式并降低 literal、名称与类型对象值。"""
 
     def _lower_expr(self, expr: HirExpression) -> ExpressionLoweringResult:

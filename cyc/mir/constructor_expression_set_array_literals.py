@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirArrayConsExpr, HirSetLiteral, HirSetType, HirType
@@ -18,7 +19,7 @@ else:
 __all__: list[str] = ["ConstructorSetArrayLiteralMixin"]
 
 
-class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase):
+class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
     """降低 set literal 与固定长度 array constructor。"""
 
     @override

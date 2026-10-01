@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING
 
 __all__: list[str] = ["ExpressionUnaryAndAttributeLoweringMixin"]
@@ -42,7 +43,7 @@ else:
         """运行时空基类；静态检查阶段由完整宿主契约替代。"""
 
 
-class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost):
+class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost, ABC):
     """降低一元表达式、属性读取与 match narrowing 值。"""
 
     def _lower_unary_expr(self, expr: HirUnaryOp) -> ExpressionLoweringResult:

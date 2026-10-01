@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
@@ -24,7 +25,7 @@ else:
 __all__: list[str] = ["ConstructorCallableAbiCollectionMixin"]
 
 
-class ConstructorCallableAbiCollectionMixin(_ConstructorExpressionHostBase):
+class ConstructorCallableAbiCollectionMixin(_ConstructorExpressionHostBase, ABC):
     """判定 list/dict literal 的递归 tuple callable ABI。"""
 
     @override

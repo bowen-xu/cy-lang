@@ -1,5 +1,6 @@
 """声明 attribute-call fragments 消费的静态宿主能力。"""
 
+from collections.abc import Sequence
 from typing import Literal, Protocol, overload
 
 from cyc.hir.nodes import (
@@ -15,7 +16,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.attribute_call_contract import AttributeCallResult
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallLoweringContext"]
 
@@ -29,32 +30,32 @@ class AttributeCallLoweringContext(Protocol):
     _class_methods: dict[str, set[str]]
 
     @overload
-    def _canonical_type(self, _typ: None) -> None: ...
+    def _canonical_type(self, typ: None) -> None: ...
     @overload
-    def _canonical_type(self, _typ: HirType) -> HirType: ...
-    def _canonical_type(self, _typ: HirType | None) -> HirType | None: ...
-    def _lower_expr(self, _expr: HirExpression) -> AttributeCallResult: ...
+    def _canonical_type(self, typ: HirType) -> HirType: ...
+    def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
+    def _lower_expr(self, expression: HirExpression) -> AttributeCallResult: ...
     def _lower_expr_with_callable_abi_context(
         self,
-        _expr: HirExpression,
+        expr: HirExpression,
         *,
         expected_type: HirType | None,
         allow_clean_callable: bool,
     ) -> AttributeCallResult: ...
-    def _lower_lvalue_addr(self, _expr: HirExpression) -> MirVar: ...
+    def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar: ...
     def _complete_call_args(
         self,
-        _func: HirFunction,
-        _args: list[HirExpression],
-        _kwargs: dict[str, HirExpression] | None = None,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
         *,
         skip_self: bool = False,
     ) -> list[HirExpression]: ...
     def _materialize_owned_call_args(
         self,
-        _lowered_args: list[MirVar],
-        _arg_exprs: list[HirExpression],
-        _params: list[HirParam],
+        lowered_args: list[MirVar],
+        arg_exprs: Sequence[HirExpression | MirVar],
+        params: Sequence[HirParam | HirType],
         *,
         param_offset: int = 0,
         clean_callable_params: bool = True,
@@ -62,28 +63,28 @@ class AttributeCallLoweringContext(Protocol):
     ) -> list[MirVar]: ...
     def _call_site_uses_clean_value_param_abi(
         self,
-        _func: HirFunction | None,
+        func: HirFunction | None,
     ) -> bool: ...
     def _current_function_uses_zero_cost_call_cleanup(self) -> bool: ...
     def _current_function_can_use_clean_dynamic_dispatch(self) -> bool: ...
     def _type_can_use_clean_callable_storage_context(
         self,
-        _typ: HirType | None,
+        typ: HirType | None,
     ) -> bool: ...
     def _project_list_element_callable_metadata(
         self,
-        _list_var: MirVar | None,
-        _list_callable_storage_abi: CallableStorageAbi | None = None,
+        list_var: MirVar | None,
+        list_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> dict[str, object]: ...
     def _project_set_element_callable_metadata(
         self,
-        _set_var: MirVar | None,
-        _set_callable_storage_abi: CallableStorageAbi | None = None,
+        set_var: MirVar | None,
+        set_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> dict[str, object]: ...
     def _mark_callable_result_storage_abi(
         self,
-        _result: MirVar,
-        _result_type: HirType | None,
+        result: MirVar,
+        result_type: HirType | None,
         *,
         returns_clean_callable: bool = False,
         returns_clean_list: bool = False,
@@ -94,23 +95,23 @@ class AttributeCallLoweringContext(Protocol):
     ) -> None: ...
     def _mark_callable_result_storage_abi_from_function(
         self,
-        _result: MirVar,
-        _result_type: HirType | None,
-        _func: HirFunction | None,
+        result: MirVar,
+        result_type: HirType | None,
+        func: HirFunction | None,
     ) -> None: ...
     def _mark_ref_inner_clean_callable_storage_abi(
         self,
-        _result: MirVar,
-        _ref_type: HirType | None,
+        result: MirVar,
+        ref_type: HirType | None,
     ) -> None: ...
-    def _class_hint_for_expr(self, _expr: HirExpression) -> str | None: ...
+    def _class_hint_for_expr(self, expr: HirExpression) -> str | None: ...
     def _function_abi_symbol_name(
         self,
-        _func: HirFunction,
+        func: HirFunction,
         *,
         fallback_owner_name: str | None = None,
     ) -> str: ...
-    def _lowered_function_name(self, _func: HirFunction) -> str: ...
+    def _lowered_function_name(self, func: HirFunction) -> str: ...
     def _emit_call_or_invoke(
         self,
         *,
@@ -133,7 +134,7 @@ class AttributeCallLoweringContext(Protocol):
     ) -> MirBasicBlock: ...
     def _call_may_unwind_for_function_cleanup(
         self,
-        _resolved_func: HirFunction | None,
+        resolved_func: HirFunction | None,
     ) -> bool: ...
     def _active_zero_cost_call_unwind_label(self) -> str | None: ...
     def _active_zero_cost_unwind_label(self) -> str | None: ...
@@ -144,7 +145,7 @@ class AttributeCallLoweringContext(Protocol):
         force: bool = False,
     ) -> str | None: ...
     def _zero_cost_function_needs_cleanup(self) -> bool: ...
-    def _vref_dynamic_call_can_use_clean_abi(self, _call: HirCall) -> bool: ...
+    def _vref_dynamic_call_can_use_clean_abi(self, call: HirCall) -> bool: ...
     def _clean_vref_call_unwind_label(self) -> str | None: ...
     def _emit_clean_vref_invoke(
         self,
@@ -159,75 +160,75 @@ class AttributeCallLoweringContext(Protocol):
     ) -> None: ...
     def _clean_vref_call_may_unwind_for_function_cleanup(
         self,
-        _clean_vref_call: bool,
+        clean_vref_call: bool,
     ) -> bool: ...
     def _lower_string_method_call(
         self,
-        _expr: HirCall,
-        _obj_var: MirVar,
-        _method_name: str,
+        expr: HirCall,
+        obj_var: MirVar,
+        method_name: str,
     ) -> AttributeCallResult | None: ...
     def _emit_string_unary_method(
         self,
-        _expr: HirCall,
-        _obj_var: MirVar,
-        _argument_var: MirVar,
-        _opcode: object,
-        _variable_name: str,
+        expr: HirCall,
+        obj_var: MirVar,
+        argument_var: MirVar,
+        opcode: Opcode,
+        variable_name: str,
     ) -> AttributeCallResult: ...
     def _vref_method_param_uses_clean_callable_abi(
         self,
-        _method: HirFunction,
-        _param_index: int,
+        method: HirFunction,
+        param_index: int,
     ) -> bool: ...
     def _primitive_method_target(
         self,
-        _obj_type: HirType | None,
-        _method_name: str,
+        obj_type: HirType | None,
+        method_name: str,
     ) -> str | None | Literal[False]: ...
     def _lower_dict_view_expr(
         self,
-        _expr: HirCall,
+        expr: HirCall,
     ) -> AttributeCallResult | None: ...
     def _lower_builtin_contains_method_call(
         self,
-        _expr: HirCall,
+        expr: HirCall,
     ) -> AttributeCallResult | None: ...
     def _lower_type_object_static_method_call(
         self,
-        _expr: HirCall,
+        expr: HirCall,
     ) -> AttributeCallResult: ...
     def _lower_variant_method_call(
         self,
-        _expr: HirCall,
+        expr: HirCall,
     ) -> AttributeCallResult: ...
     def _lower_vref_method_call(
         self,
-        _expr: HirCall,
-        _obj: HirExpression,
-        _method_name: str,
+        expr: HirCall,
+        obj: HirExpression,
+        method_name: str,
     ) -> AttributeCallResult: ...
     def _lower_primitive_method_call(
         self,
-        _expr: HirCall,
-        _obj: HirExpression,
-        _method_name: str,
+        expr: HirCall,
+        obj: HirExpression,
+        method_name: str,
     ) -> AttributeCallResult | None: ...
     def _lower_collection_method_call(
         self,
-        _expr: HirCall,
-        _obj: HirExpression,
-        _method_name: str,
+        expr: HirCall,
+        obj: HirExpression,
+        method_name: str,
     ) -> AttributeCallResult | None: ...
     def _lower_class_method_call(
         self,
-        _expr: HirCall,
-        _obj: HirExpression,
-        _method_name: str,
+        expr: HirCall,
+        obj: HirExpression,
+        method_name: str,
     ) -> AttributeCallResult: ...
     def _lower_class_staticmethod_call(
         self,
-        _expr: HirCall,
+        expr: HirCall,
     ) -> AttributeCallResult: ...
     def _lower_list_append(
         self, expr: HirCall, obj: HirExpression, list_type: HirListType
@@ -245,7 +246,7 @@ class AttributeCallLoweringContext(Protocol):
         self,
         expr: HirCall,
         obj_var: MirVar,
-        opcode: object,
+        opcode: Opcode,
         metadata: dict[str, object],
     ) -> AttributeCallResult: ...
     def _owner_class_name_for_resolved_method(
@@ -258,8 +259,8 @@ class AttributeCallLoweringContext(Protocol):
     ) -> bool: ...
     def _lower_attr_call_args_with_callable_abi(
         self,
-        _args: list[HirExpression],
-        _resolved_func: HirFunction | None,
+        args: list[HirExpression],
+        resolved_func: HirFunction | None,
         *,
         param_offset: int = 0,
         allow_clean_callable_arg: bool | None = None,
@@ -268,9 +269,9 @@ class AttributeCallLoweringContext(Protocol):
     ) -> list[MirVar]: ...
     def _materialize_owned_attr_call_args(
         self,
-        _lowered_args: list[MirVar],
-        _arg_exprs: list[HirExpression],
-        _resolved_func: HirFunction | None,
+        lowered_args: list[MirVar],
+        arg_exprs: list[HirExpression],
+        resolved_func: HirFunction | None,
         *,
         param_offset: int = 0,
         clean_callable_param_indices: set[int] | None = None,
@@ -278,18 +279,18 @@ class AttributeCallLoweringContext(Protocol):
     def _attr_call_needs_owned_arg_cleanup(self) -> bool: ...
     def _load_closed_class_value_arg(
         self,
-        _argument_var: MirVar,
-        _expected_type: HirType | None,
+        argument_var: MirVar,
+        expected_type: HirType | None,
     ) -> MirVar: ...
     def _mark_attr_call_callable_return_abi(
         self,
-        _result: MirVar,
-        _resolved_func: HirFunction | None,
+        result: MirVar,
+        resolved_func: HirFunction | None,
     ) -> None: ...
-    def _method_binds_receiver(self, _method: HirFunction | None) -> bool: ...
+    def _method_binds_receiver(self, method: HirFunction | None) -> bool: ...
     def _adjust_method_receiver_to_owner(
         self,
-        _obj_var: MirVar,
-        _cls_name: str,
-        _owner_cls_name: str,
+        obj_var: MirVar,
+        cls_name: str,
+        owner_cls_name: str,
     ) -> MirVar: ...

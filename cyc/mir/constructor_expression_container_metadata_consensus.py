@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirListType
@@ -21,7 +22,7 @@ else:
 __all__: list[str] = ["ConstructorContainerMetadataConsensusMixin"]
 
 
-class ConstructorContainerMetadataConsensusMixin(_ConstructorExpressionHostBase):
+class ConstructorContainerMetadataConsensusMixin(_ConstructorExpressionHostBase, ABC):
     """用实际 MIR values 收敛 list literal callable metadata。"""
 
     @override
