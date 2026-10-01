@@ -3479,3 +3479,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 继续将单类型 index helper 按 ref-like、sequence、tuple、dict 与 fallback 分离；所有协作者均低于 50 行，保留 slice 先行处理、
   invalid 累积、tuple 越界、dict key/hash 校验与 deleted-slot 收尾语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors），TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow summary-return materialization closure
+
+- 将 summary return materialization 按复杂 field/index 链与直接 field/index/deref/param 两组协作者拆分；保持 metadata 优先级、
+  env/fallback 语义、index value 解析与 payload ownership 传播顺序。
+- 主入口降至 24 行，复杂链 81 行、直接链 61 行；目标模块 compileall/Ruff/BasedPyright（0 errors），TypeFlow 单元全集
+  `2129 passed / 383 subtests`。

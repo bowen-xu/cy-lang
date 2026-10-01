@@ -1994,6 +1994,10 @@ compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
 协作者均低于 50 行；slice-first、invalid/type diagnostics、deleted-slot 和 ownership metadata 边界保持不变。目标模块
 compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow summary-return materialization closure：summary return 已拆为复杂 field/index 链与直接 field/index/deref/param
+协作者，保留 metadata 优先级、env/fallback、index value 解析和 payload ownership 边界。主入口 24 行、协作者 81/61 行，目标模块
+compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

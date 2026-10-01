@@ -1826,3 +1826,7 @@ EH 全量不计为通过。
 2026-10-01 PRE-010 TypeFlow typed-index branch closure：单类型 index dispatch 已进一步分为 ref-like、sequence、tuple、dict、fallback
 协作者，均低于 50 行；保留 slice-first、invalid 累积、tuple/dict 诊断和 deleted-slot/ownership 边界。compileall/Ruff/BasedPyright
 通过，TypeFlow `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow summary-return materialization closure：summary return materialization 已按复杂 field/index 链和直接
+field/index/deref/param 链分离；metadata priority、fallback/env、index resolution 与 ownership propagation 保持不变。主入口 24 行、
+协作者 81/61 行，compileall/Ruff/BasedPyright 通过，TypeFlow `2129 passed / 383 subtests`。
