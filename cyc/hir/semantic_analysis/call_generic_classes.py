@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from typing import override
+from typing import cast, override
 
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
@@ -282,15 +282,22 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         return None
 
     def _rebuild_generic_class_scope(self, cls: HirClass, template: HirClass) -> None:
-        parent = template.scope.parent if template.scope is not None else None
-        cls.scope = HirScope(parent=parent)
+        parent = (
+            cast(HirScope | None, cast(object, template.scope.parent))
+            if template.scope is not None
+            else None
+        )
+        class_scope = HirScope(parent=parent)
+        cls.scope = cast(
+            "SemanticScopeView[HirNode, HirFunction]", cast(object, class_scope)
+        )
         for member in cls.members:
             if isinstance(member, HirFunction):
                 source_name = member.source_name or member.name
-                cls.scope.define(source_name, member)
-                _ = cls.scope.add_definition(member)
+                class_scope.define(source_name, member)
+                _ = class_scope.add_definition(member)
             elif isinstance(member, HirAssociatedTypeDecl):
-                cls.scope.define(member.name, member)
+                class_scope.define(member.name, member)
 
     def _generic_class_type_key(self, typ: HirType) -> str:
         text = semantic_type_spelling(self._resolve_type(typ))

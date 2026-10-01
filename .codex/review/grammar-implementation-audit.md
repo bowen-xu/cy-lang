@@ -2205,3 +2205,7 @@ HIR semantic package 错误由 266 降至 235，loops/variant/calls/exceptions/o
 `FlowInferenceContext` contract 解耦，保留运行时空 base；tuple helper、statement/function host overload 与 interface protocol state 已对齐。
 目标 BasedPyright/Ruff/compileall/coding-standard/feature ownership 通过，flow/name-resolution/scope `268 passed / 51 subtests`。HIR semantic
 package 错误由 235 降至 196，loops/variant/calls/exceptions/operator 及最终 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR reference/generic/scope residual closure：cref readonly/tuple-lvalue/slice/exception-field 协作通过静态 host contract
+明确，generic class scope rebuild 与 statement scope 使用 concrete owner + scope-view boundary；目标 BasedPyright/Ruff/compileall 通过，
+semantic/name-resolution `251 passed / 26 subtests`。HIR semantic package 错误由 196 降至 183，loops/variant/calls/exceptions/operator 及最终
+composition-root/ABI/LLJIT/native 验证仍未完成。

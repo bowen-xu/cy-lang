@@ -3971,3 +3971,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `FlowInferenceContext` 的不可执行 contract 默认值不参与真实 TypeInferrer 初始化。
 - 目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard 与 feature ownership 通过；flow/name-resolution/scope 回归 `268 passed / 51
   subtests`。HIR semantic package 错误由 235 降至 196，loops/variant/calls/exceptions/operator 等主要职责闭包仍未完成。
+
+### 2026-10-01 PRE-002 HIR reference/generic/scope residual closure
+
+- 补齐 `CrefTypeSupportHost` 的 cref、readonly、tuple-lvalue、slice 与 exception-field 协作 contract；对 cref inner type 做显式 narrowing，保持
+  lvalue、readonly 和 exception payload 规则。
+- 泛型 class scope rebuild 使用明确的 concrete `HirScope` owner 和只读 scope-view 边界；statement scope/tuple/host 残余签名与 property contract
+  对齐，未改变 generic metadata、overload registration 或名称解析顺序。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic/name-resolution 回归 `251 passed / 26 subtests`。HIR semantic package 错误由
+  196 降至 183，loops/variant/calls/exceptions/operator 五个大职责闭包仍未完成。

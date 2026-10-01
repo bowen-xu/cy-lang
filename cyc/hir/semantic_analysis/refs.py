@@ -75,7 +75,10 @@ class CrefTypeSupportMixin(CrefTypeSupportHost):
             raise self._type_error_cls("cref parameter requires an addressable lvalue")
 
         bound = HirCrefExpr(target=expr)
-        bound.resolved_type = HirCrefType(inner=self._resolve_type(expected_type.inner))
+        inner_type = self._resolve_type(expected_type.inner)
+        if inner_type is None:
+            raise self._type_error_cls("cref parameter has no resolved inner type")
+        bound.resolved_type = HirCrefType(inner=inner_type)
         bound.expected_reference_type = bound.resolved_type
         return bound
 

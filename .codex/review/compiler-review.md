@@ -2033,3 +2033,7 @@ integration `249 passed / 20 subtests`；HIR semantic package 错误由 266 降�
 narrowing/fallthrough/for-try override；statement/function/tuple host 与 interface protocol state 的残余签名已修正，contract 默认值不参与
 真实 TypeInferrer 初始化。目标 BasedPyright/Ruff/compileall/coding-standard/feature ownership 通过，flow/name-resolution/scope `268 passed /
 51 subtests`；HIR semantic package 错误由 235 降至 196。
+2026-10-01 PRE-002 HIR reference/generic/scope residual closure：`CrefTypeSupportHost` 补齐 readonly/tuple-lvalue/slice/exception-field contract，
+cref inner type 显式收窄；generic class scope rebuild 使用 concrete scope owner，statement scope/tuple/host property contract 对齐。目标
+BasedPyright/Ruff/compileall 通过，semantic/name-resolution `251 passed / 26 subtests`；HIR semantic package 错误由 196 降至 183，loops/variant/calls/
+exceptions/operator 五个大职责闭包仍未完成。

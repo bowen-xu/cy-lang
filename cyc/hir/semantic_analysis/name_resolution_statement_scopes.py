@@ -38,7 +38,7 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
         self._resolve_expr(stmt.iterable)
         previous_scope = self._current_scope
         loop_scope = HirScope(parent=previous_scope)
-        self._current_scope: HirScope = loop_scope
+        self._current_scope = loop_scope
         target_declarations: list[HirVarDecl] = []
         for target in stmt.targets:
             target_declaration = HirVarDecl(name=target)
