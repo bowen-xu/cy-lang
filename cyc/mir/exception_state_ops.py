@@ -36,7 +36,7 @@ class ExplicitExceptionOpsMixin:
             )
 
     def _clear_exception_state(
-        self, exc_state: ExceptionLoweringStateSlots
+        self: ExplicitExceptionOpsHost, exc_state: ExceptionLoweringStateSlots
     ) -> None:
         self._store_inactive_exception_state(exc_state)
 

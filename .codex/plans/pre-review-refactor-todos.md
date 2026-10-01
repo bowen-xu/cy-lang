@@ -4230,3 +4230,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；heap lifecycle new/placement/del 回归 `93 passed`，
   MIR EH + exception integration `425 passed / 35 subtests`；MIR 全包由 `788` 降至 `750 errors / 2,836 warnings`。剩余 MIR、composition-root、
   生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR exception-state/clean-vref host closure
+
+- `exception_state_ops.py` 与 `exception_context.py` 通过静态 exception-state/clean-vref host contract 收敛 slot load/store、payload、zero-cost
+  invoke 与 ABI strategy；`exception_lowering_host.pyi`、`exception_state_ops_host.pyi` 同步修正 Protocol、overload、TypeGuard 与参数契约，
+  不改变 legacy compatibility boundary、zero-cost EH 或 payload ownership。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；clean-vref/exception ABI 窄回归 `74 passed`，MIR EH +
+  exception integration `445 passed / 35 subtests`；MIR 全包由 `750` 降至 `681 errors / 2,798 warnings`。剩余 MIR、composition-root、生成边界与
+  最终 ABI/LLJIT/native 门禁仍列为未完成。
