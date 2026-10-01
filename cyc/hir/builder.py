@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirClass,
     HirDecorator,
+    HirExpression,
     HirFunction,
     HirGenericParam,
     HirImport,
@@ -145,7 +146,7 @@ class HirBuilder(
     def _name(self, ctx: ParserRuleContext, index: int = 0) -> TerminalNode | None:
         """Get NAME at index from context. Returns None if out of range."""
         try:
-            names = cast(_NameContext, ctx).NAME()
+            names = cast(_NameContext, cast(object, ctx)).NAME()
         except AttributeError:
             return None
         if isinstance(names, list):
@@ -159,7 +160,7 @@ class HirBuilder(
     def _names(self, ctx: ParserRuleContext) -> list[TerminalNode]:
         """Get all NAME tokens."""
         try:
-            result = cast(_NameContext, ctx).NAME()
+            result = cast(_NameContext, cast(object, ctx)).NAME()
         except AttributeError:
             return []
         return result if isinstance(result, list) else []
@@ -167,7 +168,7 @@ class HirBuilder(
     def _expr_list(self, ctx: ParserRuleContext) -> list[ParserRuleContext]:
         """Get list of expr() contexts."""
         try:
-            result = cast(_ExpressionContext, ctx).expr()
+            result = cast(_ExpressionContext, cast(object, ctx)).expr()
         except AttributeError:
             return []
         return result if isinstance(result, list) else []
@@ -180,7 +181,7 @@ class HirBuilder(
     def _block_list(self, ctx: ParserRuleContext) -> list[ParserRuleContext]:
         """Get list of block() contexts."""
         try:
-            result = cast(_BlockContext, ctx).block()
+            result = cast(_BlockContext, cast(object, ctx)).block()
         except AttributeError:
             return []
         return result if isinstance(result, list) else []
@@ -203,7 +204,10 @@ class HirBuilder(
         module = HirModule(name=self.module_name)
         seen_main = False
         top_level_body = []
-        for stmt in ctx.top_level_stmt():
+        top_level_stmts = cast(
+            list[CyParser.Top_level_stmtContext], cast(object, ctx.top_level_stmt())
+        )
+        for stmt in top_level_stmts:
             node = self.visit(stmt)
             if node is not None:
                 if isinstance(node, HirImport):
@@ -267,6 +271,8 @@ class HirBuilder(
         decorator_calls = self._decorator_calls(ctx)
         decorators = [d.name for d in decorator_calls]
         target = ctx.decorated_top_level_target()
+        if target is None:
+            return None
         if target.IMPORT() is not None or target.FROM() is not None:
             return self._visit_import_like(target, decorators, decorator_calls)
         if target.DEF() is not None:
@@ -286,7 +292,12 @@ class HirBuilder(
 
         name = _text(ctx.NAME())
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
-        init = self.visit(ctx.expr()) if ctx.expr() else None
+        init_ctx = ctx.expr()
+        init = (
+            cast(HirExpression, self.visit(init_ctx))
+            if init_ctx is not None
+            else None
+        )
         if init is None and type_ann is not None and ctx.LPAREN() is not None:
             init = self._build_typed_direct_init(type_ann, ctx.arglist())
         return self._build_var_decl(name, type_ann, init)
@@ -308,7 +319,9 @@ class HirBuilder(
     def _decorator_calls(self, ctx: ParserRuleContext) -> list[HirDecorator]:
         decorators: list[HirDecorator] = []
         try:
-            decorator_contexts = cast(_DecoratorContext, ctx).decorator()
+            decorator_contexts = cast(
+                _DecoratorContext, cast(object, ctx)
+            ).decorator()
         except AttributeError:
             decorator_contexts = []
         for d in decorator_contexts:
@@ -319,7 +332,7 @@ class HirBuilder(
             called = d.LPAREN() is not None
             if arglist is not None:
                 self._reject_kw_unpack(arglist, "decorator")
-                args, kwargs = arglist
+                args, kwargs = arglist.args, arglist.kwargs
             else:
                 args, kwargs = [], {}
             decorators.append(
@@ -401,22 +414,26 @@ class HirBuilder(
             for child in ctx.getChildren():
                 ctype = type(child).__name__
                 if ctype == "ParamContext":
-                    params.append(self._visit_param(child))
+                    params.append(
+                        self._visit_param(cast(CyParser.ParamContext, cast(object, child)))
+                    )
                 elif ctype == "Pos_restContext":
-                    rest_name = _text(child.NAME())
+                    rest = cast(CyParser.Pos_restContext, cast(object, child))
+                    rest_name = _text(rest.NAME())
                     type_ann = (
-                        self._visit_type(child.type_expr())
-                        if child.type_expr()
+                        self._visit_type(rest.type_expr())
+                        if rest.type_expr()
                         else None
                     )
                     params.append(
                         HirParam(name=rest_name, type_annotation=type_ann, is_args=True)
                     )
                 elif ctype == "Kw_restContext":
-                    rest_name = _text(child.NAME())
+                    rest = cast(CyParser.Kw_restContext, cast(object, child))
+                    rest_name = _text(rest.NAME())
                     type_ann = (
-                        self._visit_type(child.type_expr())
-                        if child.type_expr()
+                        self._visit_type(rest.type_expr())
+                        if rest.type_expr()
                         else None
                     )
                     params.append(
@@ -475,7 +492,10 @@ class HirBuilder(
         self, ctx: CyParser.Generic_paramsContext
     ) -> list[HirGenericParam]:
         result = []
-        for gc in ctx.generic_param():
+        generic_params = cast(
+            list[CyParser.Generic_paramContext], cast(object, ctx.generic_param())
+        )
+        for gc in generic_params:
             name = _text(gc.NAME())
             constraint = None
             default = None
@@ -500,7 +520,9 @@ class HirBuilder(
         if ctx.type_expr():
             type_ann = self._visit_type(ctx.type_expr())
         if ctx.expr():
-            default = self.visit(ctx.expr())
+            expr_ctx = ctx.expr()
+            if expr_ctx is not None:
+                default = cast(HirExpression, self.visit(expr_ctx))
         return HirParam(name=name, type_annotation=type_ann, default=default)
 
     def _visit_return_type(self, ctx: CyParser.Return_typeContext) -> HirType:
@@ -536,8 +558,9 @@ class HirBuilder(
         decorator_calls = self._decorator_calls(ctx)
         decorators = [d.name for d in decorator_calls]
         generics = []
-        if ctx.generic_params():
-            generics = self._visit_generic_params(ctx.generic_params())
+        generic_ctx = ctx.generic_params()
+        if generic_ctx is not None:
+            generics = self._visit_generic_params(generic_ctx)
         base_types = []
         base_types = ctx.type_expr()
         if base_types and not isinstance(base_types, list):
@@ -563,11 +586,12 @@ class HirBuilder(
         for child in ctx.getChildren():
             if type(child).__name__ != "Class_memberContext":
                 continue
-            associated_type = self._visit_associated_type_member(child)
+            member = cast(CyParser.Class_memberContext, cast(object, child))
+            associated_type = self._visit_associated_type_member(member)
             if associated_type is not None:
                 members.append(associated_type)
                 continue
-            stmt = child.stmt()
+            stmt = member.stmt()
             if stmt is not None:
                 members.append(self.visit(stmt))
         return [member for member in members if member is not None]

@@ -2201,6 +2201,9 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 coding-standard `944 modules / 0 findings` 与 feature ownership 通过；operator/type-alias/variant/exception/call/loop host 解耦和对应回归已记录。
 待办边界明确为 HIR builders `268`、MIR `1,568`、ANTLR grammar `1,037`、grounding `43` 及少量 profiler/tools/codegen 静态错误；TypeFlow/tools
 为 `0 errors` 但 warning 库存 `7,772`/`6,036`，最终 composition-root/ABI/LLJIT/native 验证仍待执行。
+2026-10-01 PRE-002 HIR builder core contract closure：builder 顶层/CST helper、parameter/generic/class member 边界与 constructor/reference/type
+fragment 的静态 visitor contract 已对齐，保持 ANTLR traversal 和节点构造顺序。四个 builder core 模块 BasedPyright `0 errors`，Ruff/compileall/
+coding-standard strict 通过；HIR 全包错误由 268 降至 205，全仓由 2,979 降至 2,916；expression/statement builder 与最终门禁仍待处理。
 2026-10-01 PRE-002 HIR call resolution host closure：call 语法职责通过静态 `CallInferenceHost` 解耦 overload、runtime keyword unpack、argument
 coercion、protocol/variant boxing 与 destructor boundary；generic call state 使用 sequence contract，保持 candidate/参数补全顺序。目标
 BasedPyright/Ruff/compileall/feature ownership 通过，call/operator structure `25 passed / 79 subtests`；HIR semantic package 错误由 93 降至 70，

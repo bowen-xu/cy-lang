@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.nodes import (
@@ -30,6 +31,22 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.builder_visitor_host import BuilderVisitorHost
+
+    _TypeBuilderHostBase = BuilderVisitorHost
+else:
+
+    class _TypeBuilderHostBase:
+        pass
+
+
+class _TextToken(Protocol):
+    def getText(self) -> str:
+        """返回 token 的源码文本。"""
+
+        ...
+
 __all__: list[str] = ["TypeBuilderMixin"]
 
 
@@ -51,8 +68,16 @@ PRIMITIVE_TYPES = {
 }
 
 
-class TypeBuilderMixin:
+class TypeBuilderMixin(_TypeBuilderHostBase):
     """Build HIR type nodes from ANTLR type-expression contexts."""
+
+    @staticmethod
+    def _type_expr_at(
+        type_exprs: Sequence[CyParser.Type_exprContext], index: int
+    ) -> CyParser.Type_exprContext:
+        if index >= len(type_exprs):
+            raise ValueError("type expression is missing a required argument")
+        return type_exprs[index]
 
     def _visit_type(
         self,
@@ -89,6 +114,8 @@ class TypeBuilderMixin:
                     members=[self._visit_type_term(term) for term in terms]
                 )
             if isinstance(terms, list):
+                if not terms:
+                    return HirUnresolvedType(name="?")
                 return self._visit_type_term(terms[0])
             return self._visit_type_term(terms)
 
@@ -104,30 +131,32 @@ class TypeBuilderMixin:
 
         text = ctx.getText()
         type_exprs = ctx.type_expr()
-        if type_exprs and not isinstance(type_exprs, list):
+        if type_exprs is None:
+            type_exprs = []
+        elif not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
 
         if text.startswith("(") and text.endswith(")") and len(type_exprs) == 1:
-            return self._visit_type(type_exprs[0])
+            return self._visit_type(self._type_expr_at(type_exprs, 0))
         if text.startswith("ref["):
-            return HirRefType(inner=self._visit_type(type_exprs[0]))
+            return HirRefType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("cref["):
-            return HirCrefType(inner=self._visit_type(type_exprs[0]))
+            return HirCrefType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text == "uref":
             return HirUrefType()
         if text.startswith("vref["):
-            return HirVrefType(inner=self._visit_type(type_exprs[0]))
+            return HirVrefType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("list["):
-            return HirListType(inner=self._visit_type(type_exprs[0]))
+            return HirListType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("ilist["):
-            return HirIListType(inner=self._visit_type(type_exprs[0]))
+            return HirIListType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("dict["):
             return HirDictType(
-                key=self._visit_type(type_exprs[0]),
-                value=self._visit_type(type_exprs[1]),
+                key=self._visit_type(self._type_expr_at(type_exprs, 0)),
+                value=self._visit_type(self._type_expr_at(type_exprs, 1)),
             )
         if text.startswith("set["):
-            return HirSetType(inner=self._visit_type(type_exprs[0]))
+            return HirSetType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("tuple["):
             return HirTupleType(elements=[self._visit_type(t) for t in type_exprs])
         if text.startswith("array["):
@@ -135,9 +164,9 @@ class TypeBuilderMixin:
         if text.startswith("variant["):
             return HirVariantType(members=[self._visit_type(t) for t in type_exprs])
         if text.startswith("const["):
-            return HirConstType(inner=self._visit_type(type_exprs[0]))
+            return HirConstType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("type["):
-            return HirTypeObjectType(inner=self._visit_type(type_exprs[0]))
+            return HirTypeObjectType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("optional["):
             members = [self._visit_type(t) for t in type_exprs]
             members.append(HirPrimitiveType(kind=PrimitiveKind.NONETYPE))
@@ -150,13 +179,14 @@ class TypeBuilderMixin:
                 else HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
             )
 
-        if isinstance(ctx, CyParser.Type_termContext) and ctx.type_primary():
-            return self._visit_type_primary(ctx.type_primary())
-        if (
-            isinstance(ctx, CyParser.Type_alias_type_termContext)
-            and ctx.type_alias_type_primary()
-        ):
-            return self._visit_type_primary(ctx.type_alias_type_primary())
+        if isinstance(ctx, CyParser.Type_termContext):
+            primary = ctx.type_primary()
+            if primary is not None:
+                return self._visit_type_primary(primary)
+        if isinstance(ctx, CyParser.Type_alias_type_termContext):
+            primary = ctx.type_alias_type_primary()
+            if primary is not None:
+                return self._visit_type_primary(primary)
 
         return self._visit_type_name(text)
 
@@ -192,12 +222,16 @@ class TypeBuilderMixin:
             constraints = [constraints]
         if constraints:
             name = text.split("[", 1)[0]
+            associated_types: dict[str, HirType] = {}
+            for item in constraints:
+                token = item.NAME()
+                if token is not None:
+                    associated_types[
+                        cast(_TextToken, cast(object, token)).getText()
+                    ] = self._visit_type(item.type_expr())
             return HirConstrainedProtocolType(
                 name=name,
-                associated_types={
-                    item.NAME().getText(): self._visit_type(item.type_expr())
-                    for item in constraints
-                },
+                associated_types=associated_types,
             )
         type_args = ctx.type_expr()
         if type_args and not isinstance(type_args, list):

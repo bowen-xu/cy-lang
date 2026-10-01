@@ -4041,3 +4041,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 本轮已完成 operator、type-alias、variant、exception、call、loop host 解耦；相关 integration/structure 回归均已记录并通过。
 - 仍未完成的范围明确保留：HIR builders `268 errors`、MIR `1,568 errors`、ANTLR grammar `1,037 errors`、grounding `43 errors`、少量 profiler/
   tools/codegen；TypeFlow 与 tools 当前 `0 errors` 但分别有 `7,772`/`6,036` warnings。最终全量 compiler、MIR EH、ABI、LLJIT/native gate 尚未执行。
+
+### 2026-10-01 PRE-002 HIR builder core contract closure
+
+- 修正 `builder.py` 的 CST helper、top-level dispatch、parameter/generic/class member cast 边界；新增运行时为空的 `BuilderVisitorHost`，并让
+  constructor/reference/type fragments 共享静态 visitor/type/arglist contract。
+- 保持 ANTLR 访问顺序、默认参数、泛型参数、constructor/variant/reference 节点形状；目标 builder core 四模块 BasedPyright `0 errors`，
+  Ruff/compileall/coding-standard strict 通过，HIR 全包错误由 268 降至 205，全仓错误由 2,979 降至 2,916。
+- `builder_expressions.py` 与 `builder_statements.py` 仍是下一批大块；生成 grammar/grounding 与 MIR 范围不在本批次内。

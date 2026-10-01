@@ -2064,3 +2064,6 @@ BasedPyright/Ruff/compileall 通过，name-resolution/scope `267 passed / 53 sub
 coding-standard strict `944 modules / 0 findings`、feature ownership 通过。operator/type-alias/variant/exception/call/loop host 批次及对应回归已完成。
 全仓剩余集中在 HIR builders `268 errors`、MIR `1,568`、ANTLR grammar `1,037`、grounding `43` 与少量外围模块；TypeFlow/tools 为 `0 errors` 但仍有
 `7,772`/`6,036` warnings，最终全量 compiler/MIR EH/ABI/LLJIT/native gate 尚未执行。
+2026-10-01 PRE-002 HIR builder core contract closure：修正 builder CST helper、top-level/parameter/generic/class-member cast 边界；新增运行时为空的
+`BuilderVisitorHost`，constructor/reference/type fragments 共享静态 visitor/type/arglist contract，保持 ANTLR 顺序与 HIR 节点形状。builder core
+四模块 BasedPyright `0 errors`、Ruff/compileall/coding-standard strict 通过；HIR 全包错误由 268 降至 205，全仓由 2,979 降至 2,916。
