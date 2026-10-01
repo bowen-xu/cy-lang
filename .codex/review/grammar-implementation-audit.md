@@ -2201,6 +2201,10 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 parameter、class-constraint specialization、argument coercion 与 expression resolution；运行时不注入 host MRO，保持 candidate/metadata 顺序。
 目标 BasedPyright/Ruff/compileall/feature ownership 通过，operator integration 与 call/generic structure `25 passed / 79 subtests`；HIR semantic
 package 错误由 183 降至 159，loops/variant/calls/exceptions 与最终 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR type-alias scope-view closure：type-alias fallback 节点的 scope 写入通过显式 `SemanticScopeView` boundary，type-
+argument scope 仅通过受控 `object` cast 还原 concrete `HirScope`，保持 alias lookup/fallback 顺序。目标 BasedPyright/Ruff/compileall 通过，
+name-resolution/scope `267 passed / 53 subtests`；HIR semantic package 错误由 159 降至 154，loops/variant/calls/exceptions 及最终
+composition-root/ABI/LLJIT/native 验证仍未完成。
 2026-10-01 PRE-002 HIR name-binding/expression contract closure：top-level binding 与 expression name-resolution 按职责使用静态 host contract，
 import mode 统一为 `BindingMode`，NameResolver scope state 明确由 property/backing owner 管理，concrete scope view 仅在边界 cast；kw-unpack
 重复解析已清理。目标 BasedPyright/Ruff/compileall 通过，name-resolution flow/body/statement 与 scope integration `249 passed / 20 subtests`。

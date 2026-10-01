@@ -3988,3 +3988,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 对右操作数 resolved type 和 receiver type 做显式 narrowing；保持 overload candidate 顺序、错误类型和 operator metadata 写入顺序。
 - 目标 BasedPyright `0 errors`、Ruff/compileall/feature ownership 通过；operator integration 与 call/generic structure 回归 `25 passed / 79
   subtests`。HIR semantic package 错误由 183 降至 159，loops/variant/calls/exceptions 仍待处理。
+
+### 2026-10-01 PRE-002 HIR type-alias scope-view closure
+
+- 对 type-alias fallback 生成的 name-ref、subscript 与 var-decl 统一使用显式 `SemanticScopeView` 边界；type-argument scope 回读通过受控
+  `object` cast 转回 concrete `HirScope`，不改变 alias lookup、fallback 顺序或 scope owner。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 与 name-resolution/scope 回归 `267 passed / 53 subtests` 通过；HIR semantic package 错误由
+  159 降至 154，loops/variant/calls/exceptions 及最终 composition-root/ABI/LLJIT/native 验证仍待处理。

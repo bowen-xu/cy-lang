@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirIf,
     HirLiteral,
     HirNameRef,
+    HirNode,
     HirScope,
     HirStatement,
     HirSubscript,
@@ -20,6 +21,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
+from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.semantic_analysis.name_resolution_statement_host import (
     StatementNameResolutionMixinBase,
 )
@@ -121,11 +123,17 @@ class TypeAliasNameResolutionMixin(StatementNameResolutionMixinBase):
             return stmt
         index = self._subscript_fallback_index_from_type_arg(target.type_args[0])
         obj = HirNameRef(name=target.name, resolved_def=resolved)
-        obj.scope = self._current_scope
+        obj.scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
         initializer = HirSubscript(obj=obj, index=index)
-        initializer.scope = self._current_scope
+        initializer.scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
         decl = HirVarDecl(name=stmt.name, initializer=initializer)
-        decl.scope = self._current_scope
+        decl.scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
         return decl
 
     def _subscript_fallback_index_from_type_arg(
@@ -134,13 +142,15 @@ class TypeAliasNameResolutionMixin(StatementNameResolutionMixinBase):
         if isinstance(type_arg, HirUnresolvedType):
             resolved = None
             scope = (
-                cast(HirScope, type_arg.scope)
+                cast(HirScope, cast(object, type_arg.scope))
                 if type_arg.scope is not None
                 else self._current_scope
             )
             resolved = scope.lookup(type_arg.name)
             ref = HirNameRef(name=type_arg.name, resolved_def=resolved)
-            ref.scope = scope
+            ref.scope = cast(
+                "SemanticScopeView[HirNode, HirNode]", cast(object, scope)
+            )
             return ref
         if isinstance(type_arg, HirLiteral):
             return type_arg
