@@ -2054,3 +2054,6 @@ MIR EH `143 passed`，compileall/Ruff 通过；composition-root 静态 unknown-m
 2026-10-01 PRE-010 MIR hash-backed loop closure：dict/set occupied-slot 语法单元已分离目标绑定、条件 CFG、循环体和索引推进，保留
 callable metadata、index/value target、cleanup 与 step/merge 边界。主入口 94 行，MIR function/EH `150 passed / 73 subtests`，
 compileall/Ruff 通过；composition-root 静态债务未扩大。
+2026-10-01 PRE-010 MIR variable-initializer closure：变量声明语法单元已分离 initializer、ABI 物化、ownership 注册与 cleanup，保留
+constructor/alias、tuple metadata 和 clean/legacy callable 边界。主入口 130 行，BasedPyright `0 errors / 0 warnings`，MIR function/EH
+`150 passed / 73 subtests`，compileall/Ruff 通过。

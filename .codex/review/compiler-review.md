@@ -1871,3 +1871,6 @@ unknown-member 仍作为既有静态边界债务记录。
 2026-10-01 PRE-010 MIR hash-backed loop closure：dict/set occupied-slot loop 总控已拆为 target preparation、CFG/condition、body lowering
 与 index advance；保留 callable-storage metadata、index/value target、scope cleanup 和 step/merge 控制流。主入口 221→94 行，MIR
 function/EH `150 passed / 73 subtests`，compileall/Ruff 通过；新增 helper contract 已登记。
+2026-10-01 PRE-010 MIR variable-initializer closure：变量声明的 initializer value materialization、callable ABI、STORE、ownership registration
+与 class cleanup 已抽为独立协作者；constructor/alias 分支与 tuple/callable metadata 保持不变。主入口 202→130 行，目标 BasedPyright
+`0 errors / 0 warnings`，MIR function/EH `150 passed / 73 subtests`，compileall/Ruff 通过。

@@ -157,85 +157,100 @@ class VariableLoweringMixin:
             return
 
         if decl.initializer:
-            if self._emit_class_assign_for_decl(decl, alloc_var):
-                if struct_hint:
-                    self._cleanup_vars.append(
-                        CleanupEntry("class", decl.name, struct_hint)
-                    )
-                return
-            if isinstance(decl_type, HirCrefType) and isinstance(
-                decl.initializer, HirNameRef
-            ):
-                bound = self._var_map.get(decl.initializer.name)
-                if bound is not None:
-                    val, val_type = bound, decl_type
-                else:
-                    val, val_type = self._lower_expr(decl.initializer)
-            else:
-                if force_legacy_callable_storage:
-                    val, val_type = self._lower_expr_with_callable_abi_context(
-                        decl.initializer,
-                        expected_type=decl_type,
-                        allow_clean_callable=False,
-                    )
-                elif (
-                    alloc_var.tuple_elem_callable_abis is not None
-                    or self._type_can_use_clean_callable_storage_context(decl_type)
-                    or self._type_is_top_level_callable_list(decl_type)
-                    or self._type_is_top_level_callable_dict_value(decl_type)
-                    or self._type_is_top_level_callable_set(decl_type)
-                    or self._type_is_top_level_callable_tuple(decl_type)
-                ):
-                    val, val_type = self._lower_expr_with_callable_abi_context(
-                        decl.initializer,
-                        expected_type=decl_type,
-                        allow_clean_callable=True,
-                    )
-                else:
-                    val, val_type = self._lower_expr(decl.initializer)
-            if (
-                val.type_hint
-                and not self._is_ref_like_type(decl_type)
-                and self._class_name_from_type(decl_type) is not None
-            ):
-                alloc_var.type_hint = val.type_hint
-            if alloc_var.type is None:
-                alloc_var.type = val_type
-            if (
-                isinstance(
-                    self._canonical_type(
-                        cast(HirType | None, decl_type or alloc_var.type)
-                    ),
-                    HirFuncType,
-                )
-                and val.callable_abi == "clean"
-                and not force_legacy_callable_storage
-            ):
-                alloc_var.callable_abi = "clean"
-            val = self._reject_clean_callable_to_legacy_slot_if_needed(
-                alloc_var,
-                val,
-                decl.initializer,
-                force_legacy_slot=force_legacy_callable_storage,
+            self._lower_var_initializer(
+                decl=decl,
+                alloc_var=alloc_var,
+                decl_type=decl_type,
+                force_legacy_callable_storage=force_legacy_callable_storage,
+                struct_hint=struct_hint,
             )
-            self._copy_callable_storage_abi_preserving_existing(alloc_var, val)
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=val),
-                    rhs=MirOperand(kind="var", value=alloc_var),
-                )
-            )
-            self._register_owned_container(decl.name, decl_type)
-            self._register_owned_array(decl.name, decl_type)
-            self._register_owned_variant(decl.name, decl_type)
-            self._register_owned_tuple(decl.name, decl_type)
-            self._register_owned_callable(decl.name, decl_type)
-            self._register_owned_iterator(decl.name, decl_type)
-            self._register_owned_dict_view(decl.name, decl_type)
-            self._register_owned_type_object_result(decl.name, decl_type)
-            if struct_hint and not self._is_ref_like_type(decl_type):
+
+    def _lower_var_initializer(
+        self: FunctionLoweringHost,
+        *,
+        decl: HirVarDecl,
+        alloc_var: MirVar,
+        decl_type: HirType | None,
+        force_legacy_callable_storage: bool,
+        struct_hint: str | None,
+    ) -> None:
+        """Lower a declaration initializer and register its ownership effects."""
+
+        initializer = decl.initializer
+        if initializer is None:
+            return
+        if self._emit_class_assign_for_decl(decl, alloc_var):
+            if struct_hint:
                 self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
+            return
+        if isinstance(decl_type, HirCrefType) and isinstance(initializer, HirNameRef):
+            bound = self._var_map.get(initializer.name)
+            if bound is not None:
+                val, val_type = bound, decl_type
+            else:
+                val, val_type = self._lower_expr(initializer)
+        elif force_legacy_callable_storage:
+            val, val_type = self._lower_expr_with_callable_abi_context(
+                initializer,
+                expected_type=decl_type,
+                allow_clean_callable=False,
+            )
+        elif (
+            alloc_var.tuple_elem_callable_abis is not None
+            or self._type_can_use_clean_callable_storage_context(decl_type)
+            or self._type_is_top_level_callable_list(decl_type)
+            or self._type_is_top_level_callable_dict_value(decl_type)
+            or self._type_is_top_level_callable_set(decl_type)
+            or self._type_is_top_level_callable_tuple(decl_type)
+        ):
+            val, val_type = self._lower_expr_with_callable_abi_context(
+                initializer,
+                expected_type=decl_type,
+                allow_clean_callable=True,
+            )
+        else:
+            val, val_type = self._lower_expr(initializer)
+        if (
+            val.type_hint
+            and not self._is_ref_like_type(decl_type)
+            and self._class_name_from_type(decl_type) is not None
+        ):
+            alloc_var.type_hint = val.type_hint
+        if alloc_var.type is None:
+            alloc_var.type = val_type
+        if (
+            isinstance(
+                self._canonical_type(cast(HirType | None, decl_type or alloc_var.type)),
+                HirFuncType,
+            )
+            and val.callable_abi == "clean"
+            and not force_legacy_callable_storage
+        ):
+            alloc_var.callable_abi = "clean"
+        val = self._reject_clean_callable_to_legacy_slot_if_needed(
+            alloc_var,
+            val,
+            initializer,
+            force_legacy_slot=force_legacy_callable_storage,
+        )
+        self._copy_callable_storage_abi_preserving_existing(alloc_var, val)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=val),
+                rhs=MirOperand(kind="var", value=alloc_var),
+            )
+        )
+        self._register_owned_container(decl.name, decl_type)
+        self._register_owned_array(decl.name, decl_type)
+        self._register_owned_variant(decl.name, decl_type)
+        self._register_owned_tuple(decl.name, decl_type)
+        self._register_owned_callable(decl.name, decl_type)
+        self._register_owned_iterator(decl.name, decl_type)
+        self._register_owned_dict_view(decl.name, decl_type)
+        self._register_owned_type_object_result(decl.name, decl_type)
+        if struct_hint and not self._is_ref_like_type(decl_type):
+            self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
 
     def _lower_var_redefinition(
         self: FunctionLoweringHost, decl: HirVarDecl

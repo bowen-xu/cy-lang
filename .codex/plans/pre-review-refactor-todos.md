@@ -3577,3 +3577,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 主入口由 221 行降至 94 行；compileall、Ruff、MIR function/EH 回归 `150 passed / 73 subtests` 通过；新增 helper 静态契约同步到
   `FunctionLoweringHost`。
 - 直接扫描 mixin 的既有 composition-host unknown-member 诊断未扩大，未添加 suppression。
+
+### 2026-10-01 PRE-010 MIR variable-initializer closure
+
+- 将 `cyc/mir/variables.py::_lower_var_decl` 的 initializer lowering、callable ABI 选择后的值物化、STORE、ownership 注册和 class cleanup
+  拆为 `_lower_var_initializer`；保留 constructor/alias 分支、clean/legacy callable 边界、tuple metadata、copy/ownership 顺序和 cleanup 语义。
+- 主入口由 202 行降至 130 行，initializer 协作者 86 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR function/EH
+  回归 `150 passed / 73 subtests`。
