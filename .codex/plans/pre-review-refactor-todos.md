@@ -4064,3 +4064,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 最新 coding-standard strict 为 `945 modules / 0 findings`，feature ownership/import-policy audit 通过；本次未修改生成源或 `lljit/`。
 - 当前 HIR 为 `191 errors / 623 warnings`，手写 `cyc/` 全包为 `2,903 errors / 11,130 warnings`。剩余主要集中在
   `builder_expressions.py`、`builder_statements.py`、MIR 与生成边界；这些项目仍列为后续职责批次，未宣称完成。
+
+### 2026-10-01 PRE-002 HIR statement-builder contract closure
+
+- `StatementBuilderMixin` 通过 TYPE_CHECKING-only `BuilderVisitorHost` 明确 visitor、expression/type/arglist、名称和赋值 fragment 能力；新增
+  required-context、expression narrowing 与 parser text 边界，集中处理 ANTLR 可空/多项 accessor，不改变 statement 合并、异常、循环或
+  match 构造顺序。
+- 目标文件 BasedPyright `0 errors / 20 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，HIR core 结构回归 `9 passed /
+  31 subtests`；HIR 全包由 `191` 降至 `123 errors`，手写 `cyc/` 全包由 `2,903` 降至 `2,835 errors`。expression builder、MIR、生成边界和
+  最终 ABI/LLJIT/native 长门禁仍未完成。

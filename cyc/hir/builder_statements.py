@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, Protocol, TypeGuard, TypeVar, cast
+
+from antlr4 import ParserRuleContext
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.builder_match_statements import (
@@ -40,7 +42,18 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.typed_direct_init import HirDirectInitArgs, build_typed_direct_init
 
+if TYPE_CHECKING:
+    from cyc.hir.builder_visitor_host import BuilderVisitorHost
+
+    _StatementBuilderHostBase = BuilderVisitorHost
+else:
+
+    class _StatementBuilderHostBase:
+        pass
+
 __all__: list[str] = ["StatementBuilderMixin"]
+
+_T = TypeVar("_T")
 
 
 class _ElsePlaceholder:
@@ -50,12 +63,43 @@ class _ElsePlaceholder:
         self.else_body = else_body
 
 
-def _is_else_stmt(node: object) -> bool:
+def _is_else_stmt(node: object) -> TypeGuard[_ElsePlaceholder]:
     return isinstance(node, _ElsePlaceholder)
 
 
-class StatementBuilderMixin:
+class _TextNode(Protocol):
+    def getText(self) -> str:
+        """Return parser-node source text."""
+
+        ...
+
+
+def _text(node: object | None) -> str:
+    """Read parser text through a narrow generated-node boundary."""
+
+    if node is None:
+        raise ValueError("required parser token is missing")
+    return cast(_TextNode, node).getText()
+
+
+class StatementBuilderMixin(_StatementBuilderHostBase):
     """Build HIR statements and block bodies from ANTLR contexts."""
+
+    @staticmethod
+    def _required_context(ctx: _T | None, context: str) -> _T:
+        """Return a grammar-required context through a typed boundary."""
+
+        if ctx is None:
+            raise ValueError(f"{context} is missing")
+        return ctx
+
+    def _visit_expression(self, ctx: object | None, context: str) -> HirExpression:
+        """Visit a grammar expression and narrow the visitor result."""
+
+        node = self.visit(
+            cast(ParserRuleContext, self._required_context(ctx, context))
+        )
+        return cast(HirExpression, node)
 
     def _visit_block(
         self,
@@ -69,7 +113,7 @@ class StatementBuilderMixin:
         for child in ctx.getChildren():
             if type(child).__name__ != "StmtContext":
                 continue
-            node = self.visit(child)
+            node = self.visit(cast(ParserRuleContext, child))
             if node is None:
                 continue
             if isinstance(node, HirIf) and node.is_elif_clause:
@@ -89,7 +133,7 @@ class StatementBuilderMixin:
         for child in ctx.getChildren():
             if type(child).__name__ != "StmtContext":
                 continue
-            node = self.visit(child)
+            node = self.visit(cast(ParserRuleContext, child))
             if node is not None:
                 stmts.append(node)
         return stmts
@@ -98,11 +142,13 @@ class StatementBuilderMixin:
         """分派一条函数体语句。"""
 
         if ctx.simple_stmt():
-            return self.visit(ctx.simple_stmt())
+            return self.visit(self._required_context(ctx.simple_stmt(), "simple_stmt"))
         if ctx.compound_stmt():
-            return self.visit(ctx.compound_stmt())
+            return self.visit(
+                self._required_context(ctx.compound_stmt(), "compound_stmt")
+            )
         if ctx.func_def():
-            return self.visitFunc_def(ctx.func_def())
+            return self.visitFunc_def(self._required_context(ctx.func_def(), "func_def"))
         return None
 
     def visitSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> HirNode | None:
@@ -118,24 +164,42 @@ class StatementBuilderMixin:
             return HirPass()
         if ctx.RAISE() is not None:
             exprs = self._expr_list(ctx)
-            return HirRaise(expr=self.visit(exprs[0]) if exprs else None)
+            return HirRaise(
+                expr=self._visit_expression(exprs[0], "raise expression")
+                if exprs
+                else None
+            )
         if ctx.DEL() is not None:
             exprs = self._expr_list(ctx)
-            return HirDel(target=self.visit(exprs[0])) if exprs else HirPass()
+            return (
+                HirDel(target=self._visit_expression(exprs[0], "del target"))
+                if exprs
+                else HirPass()
+            )
         if ctx.NONLOCAL() is not None:
-            return HirNonlocal(names=[n.getText() for n in self._names(ctx)])
+            return HirNonlocal(names=[_text(n) for n in self._names(ctx)])
         if ctx.GLOBAL() is not None:
-            return HirGlobal(names=[n.getText() for n in self._names(ctx)])
+            return HirGlobal(names=[_text(n) for n in self._names(ctx)])
         if ctx.type_alias_decl():
-            return self.visitType_alias_decl(ctx.type_alias_decl())
+            return self.visitType_alias_decl(
+                self._required_context(ctx.type_alias_decl(), "type alias")
+            )
         if ctx.var_decl():
-            return self.visitVar_decl(ctx.var_decl())
+            return self.visitVar_decl(
+                self._required_context(ctx.var_decl(), "variable declaration")
+            )
         if ctx.const_decl():
-            return self.visitConst_decl(ctx.const_decl())
+            return self.visitConst_decl(
+                self._required_context(ctx.const_decl(), "constant declaration")
+            )
         if ctx.typed_assignment():
-            return self.visitTyped_assignment(ctx.typed_assignment())
+            return self.visitTyped_assignment(
+                self._required_context(ctx.typed_assignment(), "typed assignment")
+            )
         if ctx.assignment():
-            return self.visitAssignment(ctx.assignment())
+            return self.visitAssignment(
+                self._required_context(ctx.assignment(), "assignment")
+            )
         if ctx.expr():
             return self._visit_expr_stmt(ctx)
         return self.visitChildren(ctx)
@@ -147,9 +211,15 @@ class StatementBuilderMixin:
         """构造模块入口中的可执行语句。"""
 
         if ctx.top_level_simple_stmt():
-            return self.visitTop_level_simple_stmt(ctx.top_level_simple_stmt())
+            return self.visitTop_level_simple_stmt(
+                self._required_context(
+                    ctx.top_level_simple_stmt(), "top-level simple_stmt"
+                )
+            )
         if ctx.compound_stmt():
-            return self.visit(ctx.compound_stmt())
+            return self.visit(
+                self._required_context(ctx.compound_stmt(), "compound_stmt")
+            )
         return None
 
     def visitTop_level_simple_stmt(
@@ -164,40 +234,67 @@ class StatementBuilderMixin:
             return HirPass()
         if ctx.RAISE() is not None:
             exprs = self._expr_list(ctx)
-            return HirRaise(expr=self.visit(exprs[0]) if exprs else None)
+            return HirRaise(
+                expr=self._visit_expression(exprs[0], "raise expression")
+                if exprs
+                else None
+            )
         if ctx.DEL() is not None:
             exprs = self._expr_list(ctx)
-            return HirDel(target=self.visit(exprs[0])) if exprs else HirPass()
+            return (
+                HirDel(target=self._visit_expression(exprs[0], "del target"))
+                if exprs
+                else HirPass()
+            )
         if ctx.typed_assignment():
-            return self.visitTyped_assignment(ctx.typed_assignment())
+            return self.visitTyped_assignment(
+                self._required_context(ctx.typed_assignment(), "typed assignment")
+            )
         if ctx.assignment():
-            return self.visitAssignment(ctx.assignment())
+            return self.visitAssignment(
+                self._required_context(ctx.assignment(), "assignment")
+            )
         if ctx.expr():
             return self._visit_expr_stmt(ctx)
         return self.visitChildren(ctx)
 
-    def _visit_return_stmt(self, ctx: CyParser.Simple_stmtContext) -> HirReturn:
+    def _visit_return_stmt(
+        self, ctx: CyParser.Simple_stmtContext | CyParser.Top_level_simple_stmtContext
+    ) -> HirReturn:
         exprs = self._expr_list(ctx)
         if len(exprs) == 1:
-            value = self.visit(exprs[0])
+            value = self._visit_expression(exprs[0], "return expression")
         elif len(exprs) > 1:
-            value = HirTupleLiteral(elements=[self.visit(expr) for expr in exprs])
+            value = HirTupleLiteral(
+                elements=[
+                    self._visit_expression(expr, "return expression")
+                    for expr in exprs
+                ]
+            )
         else:
             value = None
         return HirReturn(value=value)
 
-    def _visit_expr_stmt(self, ctx: CyParser.Simple_stmtContext) -> HirExprStmt:
+    def _visit_expr_stmt(
+        self, ctx: CyParser.Simple_stmtContext | CyParser.Top_level_simple_stmtContext
+    ) -> HirExprStmt:
         exprs = ctx.expr()
         if isinstance(exprs, list):
-            return HirExprStmt(expr=self.visit(exprs[0]))
-        return HirExprStmt(expr=self.visit(exprs))
+            return HirExprStmt(
+                expr=self._visit_expression(exprs[0], "expression statement")
+            )
+        return HirExprStmt(expr=self._visit_expression(exprs, "expression statement"))
 
     def visitVar_decl(self, ctx: CyParser.Var_declContext) -> HirVarDecl:
         """构造局部变量声明。"""
 
-        name = ctx.NAME().getText()
+        name = _text(ctx.NAME())
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
-        init = self.visit(ctx.expr()) if ctx.expr() else None
+        init = (
+            self._visit_expression(ctx.expr(), "variable initializer")
+            if ctx.expr()
+            else None
+        )
         if init is None and type_ann is not None and ctx.LPAREN() is not None:
             init = self._build_typed_direct_init(type_ann, ctx.arglist())
         return self._build_var_decl(name, type_ann, init)
@@ -208,21 +305,25 @@ class StatementBuilderMixin:
         """构造局部类型别名声明。"""
 
         return HirTypeAlias(
-            name=ctx.NAME().getText(),
+            name=_text(ctx.NAME()),
             target_type=self._visit_type(ctx.type_alias_type_expr()),
         )
 
     def visitConst_decl(self, ctx: CyParser.Const_declContext) -> HirVarDecl:
         """构造只读局部常量声明。"""
 
-        name = ctx.NAME().getText()
+        name = _text(ctx.NAME())
         inner = (
             self._visit_type(ctx.type_expr())
             if ctx.type_expr()
             else HirUnresolvedType(name="?")
         )
         type_ann = HirConstType(inner=inner)
-        init = self.visit(ctx.expr()) if ctx.expr() else None
+        init = (
+            self._visit_expression(ctx.expr(), "constant initializer")
+            if ctx.expr()
+            else None
+        )
         return self._build_var_decl(name, type_ann, init)
 
     def _build_var_decl(
@@ -257,7 +358,8 @@ class StatementBuilderMixin:
         """构造 if 主分支；elif/else 由 block 合并阶段处理。"""
 
         return HirIf(
-            cond=self.visit(ctx.expr()), then_body=self._visit_block(ctx.block())
+            cond=self._visit_expression(ctx.expr(), "if condition"),
+            then_body=self._visit_block(ctx.block()),
         )
 
     def visitMatch_stmt(self, ctx: CyParser.Match_stmtContext) -> HirMatch:
@@ -276,38 +378,49 @@ class StatementBuilderMixin:
         """构造 while 循环。"""
 
         return HirWhile(
-            cond=self.visit(ctx.expr()), body=self._visit_block(ctx.block())
+            cond=self._visit_expression(ctx.expr(), "while condition"),
+            body=self._visit_block(ctx.block()),
         )
 
     def visitFor_stmt(self, ctx: CyParser.For_stmtContext) -> HirFor:
         """构造 for 循环与解构目标名称。"""
 
-        targets = (
-            [target.getText() for target in ctx.target_list().target()]
-            if ctx.target_list().target()
-            else ["it"]
+        target_list = ctx.target_list()
+        raw_targets = target_list.target() if target_list else None
+        target_nodes = (
+            raw_targets
+            if isinstance(raw_targets, list)
+            else [raw_targets]
+            if raw_targets is not None
+            else []
         )
+        targets = [_text(target) for target in target_nodes] or ["it"]
         return HirFor(
             target=targets[0],
             targets=targets,
-            iterable=self.visit(ctx.expr()),
+            iterable=self._visit_expression(ctx.expr(), "for iterable"),
             body=self._visit_block(ctx.block()),
         )
 
     def visitTry_stmt(self, ctx: CyParser.Try_stmtContext) -> HirTry:
         """构造 try/except/finally 语句。"""
 
+        except_contexts = ctx.except_clause()
+        if not isinstance(except_contexts, list):
+            except_contexts = [except_contexts] if except_contexts else []
         except_clauses = []
-        for except_ctx in ctx.except_clause():
+        for except_ctx in except_contexts:
             names = self._names(except_ctx)
-            exc_type = names[0].getText() if names else "BaseException"
-            as_name = names[1].getText() if len(names) > 1 else None
+            exc_type = _text(names[0]) if names else "BaseException"
+            as_name = _text(names[1]) if len(names) > 1 else None
             except_clauses.append(
                 (exc_type, as_name, self._visit_block(except_ctx.block()))
             )
         finally_body = []
-        if ctx.finally_clause():
-            finally_body = self._visit_block(ctx.finally_clause().block())
+        finally_clause = ctx.finally_clause()
+        if finally_clause is not None:
+            finally_block = finally_clause.block()
+            finally_body = self._visit_block(finally_block)
         if not except_clauses and not finally_body:
             raise ValueError(
                 "try statement requires at least one except or finally clause"
@@ -338,7 +451,8 @@ class StatementBuilderMixin:
         """构造等待与前置 if 合并的 elif 分支。"""
 
         node = HirIf(
-            cond=self.visit(ctx.expr()), then_body=self._visit_block(ctx.block())
+            cond=self._visit_expression(ctx.expr(), "elif condition"),
+            then_body=self._visit_block(ctx.block()),
         )
         node.is_elif_clause = True
         return node
@@ -355,12 +469,12 @@ class StatementBuilderMixin:
         """构造 primitive 字面量。"""
 
         if ctx.INTEGER():
-            return self._visit_int_literal(ctx.INTEGER().getText())
+            return self._visit_int_literal(_text(ctx.INTEGER()))
         if ctx.FLOAT():
-            return HirLiteral(value=float(ctx.FLOAT().getText()), kind="float")
+            return HirLiteral(value=float(_text(ctx.FLOAT())), kind="float")
         if ctx.STRING():
             return HirLiteral(
-                value=self._decode_string_literal(ctx.STRING().getText()), kind="str"
+                value=self._decode_string_literal(_text(ctx.STRING())), kind="str"
             )
         if ctx.getText() == "True":
             return HirLiteral(value=True, kind="bool")
@@ -413,9 +527,19 @@ class StatementBuilderMixin:
     def visitList_literal(self, ctx: CyParser.List_literalContext) -> HirListLiteral:
         """构造列表字面量。"""
 
-        return HirListLiteral(elements=[self.visit(e) for e in self._expr_list(ctx)])
+        return HirListLiteral(
+            elements=[
+                self._visit_expression(e, "list element")
+                for e in self._expr_list(ctx)
+            ]
+        )
 
     def visitTuple_literal(self, ctx: CyParser.Tuple_literalContext) -> HirTupleLiteral:
         """构造元组字面量。"""
 
-        return HirTupleLiteral(elements=[self.visit(e) for e in self._expr_list(ctx)])
+        return HirTupleLiteral(
+            elements=[
+                self._visit_expression(e, "tuple element")
+                for e in self._expr_list(ctx)
+            ]
+        )

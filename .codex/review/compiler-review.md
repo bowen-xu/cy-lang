@@ -2074,3 +2074,7 @@ catch-all 与 zero-cost EH 行为。目标文件 BasedPyright `0 errors / 3 warn
 2026-10-01 PRE-013 latest inventory snapshot：coding-standard strict 最新为 `945 modules / 0 findings`，feature ownership/import-policy
 audit 通过；HIR `191 errors / 623 warnings`，手写 `cyc/` 全包 `2,903 errors / 11,130 warnings`。剩余集中于两个 builder 大模块、MIR 与生成
 边界，未宣称 composition-root、ABI、LLJIT/native 长门禁完成。
+2026-10-01 PRE-002 HIR statement-builder contract closure：`StatementBuilderMixin` 采用 TYPE_CHECKING-only `BuilderVisitorHost`，通过窄
+helper 处理 visitor result、required parser context、ANTLR text 和可空/多项 accessor；保持 statement/if/loop/try/match 构造顺序与 EH 形状。
+目标文件 BasedPyright `0 errors / 20 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，HIR core `9 passed / 31 subtests`；HIR
+全包 `191 -> 123 errors`，手写 `cyc/` `2,903 -> 2,835 errors`。expression builder、MIR 与 PRE-013 长门禁仍未完成。

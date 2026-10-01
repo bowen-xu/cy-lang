@@ -2197,6 +2197,10 @@ overload、assignability、参数补全与 class registry 协作，运行时不�
 outer read/write 片段在静态分支继承 `FlowNameResolutionContext`，运行时仍为空 base，不改变名称绑定顺序；目标 BasedPyright/Ruff/compileall 通过，
 semantic scope/HIR `241 passed / 8 subtests`。HIR semantic package 错误由 299 降至 266，loops/variant/calls、bindings/exprs 及最终
 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR statement-builder contract closure：statement 语法单元通过静态 `BuilderVisitorHost` 消费 visitor/type/arglist/name/
+assignment capability；required-context、expression narrowing 和 parser text 均在 fragment 边界处理，没有修改生成 grammar。目标文件 BasedPyright
+`0 errors / 20 warnings`，Ruff/compileall/feature ownership 与 HIR core `9 passed / 31 subtests` 通过；HIR `191 -> 123 errors`，全仓手写
+`cyc/` `2,903 -> 2,835 errors`。expression builder、MIR 与最终 ABI/LLJIT/native 验证仍是待办。
 2026-10-01 PRE-002 HIR exception-effect boundary typing closure：异常 effect resolver protocol 与 analyzer 的只读遍历边界已完成，使用
 `Sequence`/`Mapping` 支持 statement body、keyword-unpack 与 optional expression 的协变传递；没有修改 grammar/generated source 或 EH 行为。
 目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，精准回归 `18 passed`；HIR `205 -> 191 errors`，全仓手写 `cyc/`
