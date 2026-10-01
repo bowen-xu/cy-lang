@@ -1930,3 +1930,6 @@ LLVMCodeGen 完整 session/collaborator 与 PRE-013 ABI/LLJIT/native gate 仍未
 2026-10-01 PRE-004 MIR function-context ownership increment：capture ownership、当前 HIR 函数/source module、grounding 与 match narrowing 已由
 `MirFunctionContextState` 单一 owner 持有，root 仅提供 typed property；`FunctionExecutionState` snapshot/restore 顺序保持。BasedPyright
 `0/0`、Ruff/compileall、MIR EH + MIR/HIR write structure `145 passed`；current function/block、cleanup/EH 与 LLVMCodeGen 完整迁移仍未完成。
+2026-10-01 PRE-004 MIR current-function ownership increment：`_current_func` 已纳入 `MirFunctionContextState`，并将 match-control-flow host 改为
+getter/setter contract，移除 exception context 的重复 concrete annotation；保持空函数视图与 snapshot/restore。BasedPyright `0/0`、Ruff、MIR EH +
+MIR/HIR write structure `145 passed`；current block、cleanup/EH 和 LLVMCodeGen 完整状态迁移仍未完成。

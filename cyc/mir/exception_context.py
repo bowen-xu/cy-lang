@@ -13,8 +13,6 @@ __all__: list[str] = ["CleanVrefInvokeMixin", "ExceptionAbiContextMixin"]
 class ExceptionAbiContextMixin:
     """封装异常 ABI 策略查询，避免调用方直接读取 MIR metadata。"""
 
-    _current_func: MirFunction
-
     def _mir_function_uses_zero_cost_exception_abi(self, func: MirFunction) -> bool:
         mode = func.exception_lowering_mode
         if mode is None:

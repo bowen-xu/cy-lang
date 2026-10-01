@@ -147,7 +147,6 @@ class MirLowerer(
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
-        self._current_func: MirFunction = cast(MirFunction, cast(object, None))
         self._current_block: MirBasicBlock = cast(
             MirBasicBlock,
             cast(object, None),
@@ -542,6 +541,15 @@ class MirLowerer(
     @_grounding.setter
     def _grounding(self, value: GroundingSpace) -> None:
         self._function_context.grounding = value
+
+    @property
+    @override
+    def _current_func(self) -> MirFunction:
+        return cast(MirFunction, self._function_context.current_function)
+
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None:
+        self._function_context.current_function = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""

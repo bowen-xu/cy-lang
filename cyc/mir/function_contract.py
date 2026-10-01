@@ -55,6 +55,7 @@ class FunctionCaptureParameterModes:
 class MirFunctionContextState:
     """拥有 MIR 函数 lowering 的 capture、HIR 与 narrowing 上下文。"""
 
+    current_function: MirFunction | None
     by_ref_capture_names: set[str]
     capture_parameter_modes: FunctionCaptureParameterModes
     current_origin_module: str | None
@@ -67,6 +68,7 @@ class MirFunctionContextState:
         """创建空的函数 lowering context。"""
 
         return cls(
+            current_function=None,
             by_ref_capture_names=set(),
             capture_parameter_modes=FunctionCaptureParameterModes(),
             current_origin_module=None,

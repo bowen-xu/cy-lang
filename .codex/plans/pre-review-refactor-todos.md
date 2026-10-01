@@ -3724,3 +3724,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   narrowing stack；`MirLowerer` 通过 typed properties 暴露原有 fragment contract，`FunctionExecutionState` snapshot/restore 字段顺序保持不变。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；current function/block、cleanup/EH
   state 与 LLVMCodeGen 完整 session/collaborator 迁移继续登记。
+
+### 2026-10-01 PRE-004 MIR current-function ownership increment
+
+- `_current_func` 已并入 `MirFunctionContextState`，与 capture/当前 HIR context 共用 owner；更新 `MatchControlFlowHost` property contract 并移除
+  exception context 的重复 concrete field annotation，保留未进入 lowering 时的空视图与 function snapshot/restore 语义。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；current block、cleanup/EH 与
+  LLVMCodeGen 完整状态迁移仍未完成。

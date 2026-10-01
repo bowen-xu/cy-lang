@@ -15,7 +15,10 @@ __all__: list[str] = ["MatchControlFlowHost"]
 class MatchControlFlowHost:
     """声明完整 MIR lowerer 向 match control flow 提供的能力。"""
 
-    _current_func: MirFunction
+    @property
+    def _current_func(self) -> MirFunction: ...
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None: ...
     _current_block: MirBasicBlock
     _var_map: dict[str, MirVar]
     @property

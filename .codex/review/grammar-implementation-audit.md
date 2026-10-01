@@ -2108,3 +2108,6 @@ Root BasedPyright/Ruff/compileall 通过。LLVMCodeGen 其余状态 collaborator
 2026-10-01 PRE-004 MIR function-context ownership increment：函数语法单元的 capture mode、HIR function/source module、grounding 与 match narrowing
 已由 `MirFunctionContextState` 持有，保留 execution snapshot/restore 和 cleanup/EH 边界；相关回归 `145 passed`，Root BasedPyright/Ruff/compileall
 通过。current block/function、LLVMCodeGen session 与最终 ABI/LLJIT/native 验证仍列为未完成。
+2026-10-01 PRE-004 MIR current-function ownership increment：当前 MIR function 已与函数语法单元 context 共用 state owner，match-control-flow 的
+静态 contract 改为 property，保持空 lowering context、snapshot/restore 与 cleanup/EH 边界；BasedPyright/Ruff 通过，相关回归 `145 passed`。current
+block、LLVMCodeGen session 与最终 ABI/LLJIT/native 验证仍未完成。
