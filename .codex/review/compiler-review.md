@@ -1973,3 +1973,5 @@ compileall 通过，expression dependency/helper/structure `16 passed / 28 subte
 2026-10-01 PRE-002 MIR global-variable static host closure：global lowering 语法单元改为 TYPE_CHECKING-only `FunctionLoweringHost` base，静态
 contract 覆盖 module-global、constructor/cleanup/destructor 与 zero-cost landing 能力，运行时 host 不进入 lowerer MRO。目标 BasedPyright/Ruff/
 compileall 通过，MIR function/expression/EH 回归 `157 passed / 83 subtests`；全仓类型与 PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+2026-10-01 收口库存快照：本轮 reflection/global 两个静态 contract 批次分别以 `cf6e4a8e`、`4c8ec7d7` 提交；`typeflow/` 与 `tools/` 为 BasedPyright
+`0 errors`（warnings 仍在），排除生成源后的手写 `cyc/` 尚有 `3,186 errors`，故 PRE-002 全仓类型门禁、composition-root 完整迁移与 PRE-013 长门禁仍未完成。

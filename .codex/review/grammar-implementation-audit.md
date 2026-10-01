@@ -2147,3 +2147,6 @@ expression dependency/helper/structure `16 passed / 28 subtests`；全仓类型�
 2026-10-01 PRE-002 MIR global-variable static host closure：全局变量语法单元的 registration、initializer rollback、destructor 与 zero-cost landing
 依赖已通过静态 host contract 显式声明，运行时 host 仍为空且不改变 lowerer MRO。目标 BasedPyright/Ruff/compileall 通过，MIR function/expression/EH
 回归 `157 passed / 83 subtests`；全仓类型与最终 ABI/LLJIT/native 验证仍列为未完成。
+2026-10-01 收口库存快照：reflection/global 静态宿主批次已提交（`cf6e4a8e`、`4c8ec7d7`），保持语法 lowering、zero-cost EH、payload ownership 与
+ABI 边界；`typeflow/`/`tools/` BasedPyright 为 `0 errors`，排除生成源后的手写 `cyc/` 仍有 `3,186 errors`。全量行为、ABI、LLJIT/native 与完整
+composition-root 迁移不计为完成。

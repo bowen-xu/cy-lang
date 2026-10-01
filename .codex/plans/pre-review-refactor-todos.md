@@ -3833,3 +3833,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   registration、initializer rollback、destructor 顺序及 zero-cost cleanup landing。
 - 目标 BasedPyright/Ruff/compileall 通过；MIR function/expression/EH 回归 `157 passed / 83 subtests`。全仓剩余类型债务、composition-root 完整迁移及
   PRE-013 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 收口库存快照（本轮结束）
+
+- 已完成并提交本轮两个静态契约批次：reflection（`cf6e4a8e`）与 global lowering（`4c8ec7d7`）；两批均通过窄 BasedPyright/Ruff/compileall 与相关
+  MIR 回归，且未改变运行时 host MRO、zero-cost EH、payload ownership 或 ABI 边界。
+- 当前 `typeflow/`、`tools/` BasedPyright 为 `0 errors`（仍有 warnings）；排除生成源后，手写 `cyc/` BasedPyright 尚有 `3,186 errors`，主要集中在
+  HIR semantic/builder 与 `MirLowerer`/expression open-host contract，不能宣称全仓类型门禁完成。
+- coding-standard 严格审计仍为 `925 modules / 0 findings`；完整 unit/integration、ABI、LLJIT/native PRE-013 长门禁及 TypeInferrer/MirLowerer/
+  LLVMCodeGen 完整 composition-root 迁移继续保留为未完成项。
