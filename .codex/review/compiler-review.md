@@ -1894,3 +1894,6 @@ definite/maybe write 聚合已由 `_SummaryWriteState` 持有，return-field 计
 Ruff 的剩余诊断仅来自 ANTLR/registry 等生成文件，未修改生成物；composition-root 完整迁移及最终 ABI/LLJIT/native gate 继续保留为未完成项。
 2026-10-01 PRE-003 全仓规范收口：修复 TypeFlow 两个模块的 4 条超长行；全仓手写 Python 严格审计 `925 modules / 0 findings`，目标
 compileall/Ruff 通过，未改变 TypeFlow 推导或 summary materialization 语义。
+2026-10-01 PRE-004 TypeInferrer execution-state closure：函数级可变推断状态已迁入显式 `TypeInferenceState`，root 只保留 typed property
+contract 与阶段编排；同步收窄相关 `.pyi` getter/setter 边界。BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`，
+全仓严格 coding-standard `925 modules / 0 findings`；MirLowerer/LLVMCodeGen 完整 session 迁移仍未宣称完成。

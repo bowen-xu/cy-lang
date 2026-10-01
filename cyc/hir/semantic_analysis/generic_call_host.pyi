@@ -15,8 +15,14 @@ __all__: list[str] = ["GenericCallInferenceMixinBase"]
 class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
     """声明泛型调用职责消费的宿主状态与协作能力。"""
 
-    _current_class: HirClass | None
-    _mono_instances: list[HirFunction]
+    @property
+    def _current_class(self) -> HirClass | None: ...
+    @_current_class.setter
+    def _current_class(self, value: HirClass | None) -> None: ...
+    @property
+    def _mono_instances(self) -> list[HirFunction]: ...
+    @_mono_instances.setter
+    def _mono_instances(self, value: list[HirFunction]) -> None: ...
     _type_error_cls: type[Exception]
 
     def _class_interface_target_has_surface(self, interface_type: HirType) -> bool: ...

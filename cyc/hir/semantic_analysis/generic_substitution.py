@@ -69,8 +69,6 @@ _TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
     """封装 generic_substitution 阶段的特化与替换规则。"""
 
-    _current_class: HirClass | None
-
     @override
     def _clear_inferred_function(
         self,

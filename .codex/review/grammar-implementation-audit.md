@@ -2075,3 +2075,5 @@ BasedPyright `0 errors`。
 最终 ABI/LLJIT/native 验证仍明确列为未完成。
 2026-10-01 PRE-003 全仓规范收口：TypeFlow 两个模块的 4 条超长行已拆分；全仓手写 Python 严格审计达到 `925 modules / 0 findings`，未涉及
 生成语法文件或 registry 产物。
+2026-10-01 PRE-004 TypeInferrer execution-state closure：函数级语义状态已由 `TypeInferenceState` 单一 owner 持有，既有 syntax feature
+通过 property contract 消费；类型别名、递归 guard、异常深度与 match narrowing 行为保持。目标 BasedPyright `0/0`、TypeFlow 全集通过。

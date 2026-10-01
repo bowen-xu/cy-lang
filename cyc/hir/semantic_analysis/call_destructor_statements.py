@@ -239,10 +239,10 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
                 self._destructor_local_constructor_receivers
             )
             prev_flow_self_ref_receivers = set(self._destructor_self_ref_receivers)
-            self._destructor_local_constructor_receivers: set[str] = (
+            self._destructor_local_constructor_receivers = (
                 prev_flow_local_receivers - for_target_names
             )
-            self._destructor_self_ref_receivers: set[str] = (
+            self._destructor_self_ref_receivers = (
                 prev_flow_self_ref_receivers - for_target_names
             )
             try:

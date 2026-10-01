@@ -5,9 +5,81 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
-from cyc.hir.nodes import HirClass, HirModule, HirProtocol, HirType
+from cyc.hir.nodes import (
+    HirClass,
+    HirFunction,
+    HirGenericParam,
+    HirModule,
+    HirProtocol,
+    HirType,
+)
+from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
 
-__all__: list[str] = ["TypeInferenceModuleSession"]
+__all__: list[str] = ["TypeInferenceModuleSession", "TypeInferenceState"]
+
+
+@dataclass(slots=True)
+class TypeInferenceState:
+    """拥有函数级语义推断的可变状态，避免由 composition root 散落持有。"""
+
+    assigned: set[str] = field(default_factory=set)
+    deleted_refs: set[str] = field(default_factory=set)
+    destructor_local_constructor_receivers: set[str] = field(default_factory=set)
+    destructor_self_ref_receivers: set[str] = field(default_factory=set)
+    allow_builtin_exception_constructor_call: bool = False
+    allow_destructor_exception_constructor_call: bool = False
+    generic_class_instances: dict[GenericClassInstanceKey, HirClass] = field(
+        default_factory=dict
+    )
+    mono_instances: list[HirFunction] = field(default_factory=list)
+    current_return_type: HirType | None = None
+    current_return_constraint_type: HirType | None = None
+    current_return_closed_abi: bool = False
+    infer_current_return_type: bool = False
+    infer_current_return_none_seen: bool = False
+    current_class: HirClass | None = None
+    current_function: HirFunction | None = None
+    const_method_self: bool = False
+    current_generic_params: list[HirGenericParam] = field(default_factory=list)
+    inferred_functions: set[int] = field(default_factory=set)
+    inferring_functions: set[int] = field(default_factory=set)
+    inferred_classes: set[int] = field(default_factory=set)
+    inferring_classes: set[int] = field(default_factory=set)
+    inferred_protocols: set[int] = field(default_factory=set)
+    inferring_protocols: set[int] = field(default_factory=set)
+    except_depth: int = 0
+    match_narrowing_stack: list[dict[str, HirType]] = field(default_factory=list)
+    unpack_temp_counter: int = 0
+
+    def reset(self) -> None:
+        """清空一次模块推断后残留的函数级状态。"""
+
+        self.assigned = set()
+        self.deleted_refs = set()
+        self.destructor_local_constructor_receivers = set()
+        self.destructor_self_ref_receivers = set()
+        self.allow_builtin_exception_constructor_call = False
+        self.allow_destructor_exception_constructor_call = False
+        self.generic_class_instances = {}
+        self.mono_instances = []
+        self.current_return_type = None
+        self.current_return_constraint_type = None
+        self.current_return_closed_abi = False
+        self.infer_current_return_type = False
+        self.infer_current_return_none_seen = False
+        self.current_class = None
+        self.current_function = None
+        self.const_method_self = False
+        self.current_generic_params = []
+        self.inferred_functions = set()
+        self.inferring_functions = set()
+        self.inferred_classes = set()
+        self.inferring_classes = set()
+        self.inferred_protocols = set()
+        self.inferring_protocols = set()
+        self.except_depth = 0
+        self.match_narrowing_stack = []
+        self.unpack_temp_counter = 0
 
 
 @dataclass(slots=True)

@@ -3628,3 +3628,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 修复 `typeflow.engine_dict_index_values` 与 `typeflow.engine_summary_materialization` 的 4 条超长行，未改变类型推导或 summary
   materialization 行为。
 - 全仓手写 Python 严格规范审计现为 `925 modules / 0 findings`；目标文件 compileall、Ruff 通过。生成 ANTLR/registry 仍不纳入手写规范债务。
+
+### 2026-10-01 PRE-004 TypeInferrer execution-state closure
+
+- 新增 `TypeInferenceState`，集中拥有函数级 assigned/deleted、析构 receiver proof、return context、generic/class/protocol recursion
+  guards、exception depth、match narrowing 与 unpack counter；`TypeInferrer` 通过显式类型化 property 提供既有 feature contract。
+- `_reset_inference_session()` 改为由 state owner 原子 reset；未改变唯一表达式/语句 dispatch、函数递归顺序、类型别名解析或 monomorphization
+  行为。同步将相关 `.pyi` capability 从裸字段改为 getter/setter contract，消除静态 property/attribute 冲突。
+- 目标 BasedPyright `0 errors / 0 warnings`，全仓严格 coding-standard `925 modules / 0 findings`，TypeFlow `2129 passed / 383 subtests`。
+- PRE-004 仍未整体完成：MirLowerer cleanup/EH/ownership 单一 owner 与 TypeInferrer/LLVMCodeGen 完整 collaborator facade 迁移继续登记。

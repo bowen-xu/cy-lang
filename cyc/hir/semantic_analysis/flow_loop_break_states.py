@@ -36,8 +36,6 @@ __all__: list[str] = ["LoopBreakStateInferenceMixin"]
 class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
     """封装控制流推导的 loop_break_states 阶段。"""
 
-    _except_depth: int = 0
-
     @override
     def _infer_while_stmt(
         self: FlowInferenceContext,

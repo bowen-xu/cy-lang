@@ -28,8 +28,6 @@ __all__: list[str] = ["ForTryFlowInferenceMixin"]
 class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
     """封装控制流推导的 for_and_try 阶段。"""
 
-    _except_depth: int = 0
-
     @override
     def _infer_for_stmt_flow(
         self: FlowInferenceContext,

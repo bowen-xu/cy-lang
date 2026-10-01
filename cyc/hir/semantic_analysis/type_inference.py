@@ -45,7 +45,10 @@ from cyc.hir.semantic_analysis.type_alias_inference import (
     resolve_type_alias,
 )
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
-from cyc.hir.semantic_analysis.type_inference_session import TypeInferenceModuleSession
+from cyc.hir.semantic_analysis.type_inference_session import (
+    TypeInferenceModuleSession,
+    TypeInferenceState,
+)
 from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
 from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
 
@@ -100,38 +103,244 @@ class TypeInferrer(
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
     _module_session: TypeInferenceModuleSession
+    _state: TypeInferenceState
 
     def __init__(self) -> None:
         self._module_session = TypeInferenceModuleSession()
+        self._state = TypeInferenceState()
         self._type_error_cls: type[Exception] = TypeInferError
-        self._assigned: set[str] = set()  # definitely assigned variables
-        self._deleted_refs: set[str] = set()  # definitely deleted ref variables
-        self._destructor_local_constructor_receivers: set[str] = set()
-        self._destructor_self_ref_receivers: set[str] = set()
-        self._allow_builtin_exception_constructor_call: bool = False
-        self._allow_destructor_exception_constructor_call: bool = False
-        self._generic_class_instances: dict[GenericClassInstanceKey, HirClass] = {}
-        self._mono_instances: list[
-            HirFunction
-        ] = []  # monomorphized functions to register
-        self._current_return_type: HirType | None = None
-        self._current_return_constraint_type: HirType | None = None
-        self._current_return_closed_abi: bool = False
-        self._infer_current_return_type: bool = False
-        self._infer_current_return_none_seen: bool = False
-        self._current_class: HirClass | None = None
-        self._current_function: HirFunction | None = None
-        self._const_method_self: bool = False
-        self._current_generic_params: list[HirGenericParam] = []
-        self._inferred_functions: set[int] = set()
-        self._inferring_functions: set[int] = set()
-        self._inferred_classes: set[int] = set()
-        self._inferring_classes: set[int] = set()
-        self._inferred_protocols: set[int] = set()
-        self._inferring_protocols: set[int] = set()
-        self._except_depth: int = 0
-        self._match_narrowing_stack: list[dict[str, HirType]] = []
-        self._unpack_temp_counter: int = 0
+
+    @property
+    @override
+    def _assigned(self) -> set[str]:
+        return self._state.assigned
+
+    @_assigned.setter
+    def _assigned(self, value: set[str]) -> None:
+        self._state.assigned = value
+
+    @property
+    @override
+    def _deleted_refs(self) -> set[str]:
+        return self._state.deleted_refs
+
+    @_deleted_refs.setter
+    def _deleted_refs(self, value: set[str]) -> None:
+        self._state.deleted_refs = value
+
+    @property
+    @override
+    def _destructor_local_constructor_receivers(self) -> set[str]:
+        return self._state.destructor_local_constructor_receivers
+
+    @_destructor_local_constructor_receivers.setter
+    def _destructor_local_constructor_receivers(self, value: set[str]) -> None:
+        self._state.destructor_local_constructor_receivers = value
+
+    @property
+    @override
+    def _destructor_self_ref_receivers(self) -> set[str]:
+        return self._state.destructor_self_ref_receivers
+
+    @_destructor_self_ref_receivers.setter
+    def _destructor_self_ref_receivers(self, value: set[str]) -> None:
+        self._state.destructor_self_ref_receivers = value
+
+    @property
+    @override
+    def _allow_builtin_exception_constructor_call(self) -> bool:
+        return self._state.allow_builtin_exception_constructor_call
+
+    @_allow_builtin_exception_constructor_call.setter
+    def _allow_builtin_exception_constructor_call(self, value: bool) -> None:
+        self._state.allow_builtin_exception_constructor_call = value
+
+    @property
+    @override
+    def _allow_destructor_exception_constructor_call(self) -> bool:
+        return self._state.allow_destructor_exception_constructor_call
+
+    @_allow_destructor_exception_constructor_call.setter
+    def _allow_destructor_exception_constructor_call(self, value: bool) -> None:
+        self._state.allow_destructor_exception_constructor_call = value
+
+    @property
+    @override
+    def _generic_class_instances(self) -> dict[GenericClassInstanceKey, HirClass]:
+        return self._state.generic_class_instances
+
+    @_generic_class_instances.setter
+    def _generic_class_instances(
+        self, value: dict[GenericClassInstanceKey, HirClass]
+    ) -> None:
+        self._state.generic_class_instances = value
+
+    @property
+    @override
+    def _mono_instances(self) -> list[HirFunction]:
+        return self._state.mono_instances
+
+    @_mono_instances.setter
+    def _mono_instances(self, value: list[HirFunction]) -> None:
+        self._state.mono_instances = value
+
+    @property
+    @override
+    def _current_return_type(self) -> HirType | None:
+        return self._state.current_return_type
+
+    @_current_return_type.setter
+    def _current_return_type(self, value: HirType | None) -> None:
+        self._state.current_return_type = value
+
+    @property
+    @override
+    def _current_return_constraint_type(self) -> HirType | None:
+        return self._state.current_return_constraint_type
+
+    @_current_return_constraint_type.setter
+    def _current_return_constraint_type(self, value: HirType | None) -> None:
+        self._state.current_return_constraint_type = value
+
+    @property
+    @override
+    def _current_return_closed_abi(self) -> bool:
+        return self._state.current_return_closed_abi
+
+    @_current_return_closed_abi.setter
+    def _current_return_closed_abi(self, value: bool) -> None:
+        self._state.current_return_closed_abi = value
+
+    @property
+    @override
+    def _infer_current_return_type(self) -> bool:
+        return self._state.infer_current_return_type
+
+    @_infer_current_return_type.setter
+    def _infer_current_return_type(self, value: bool) -> None:
+        self._state.infer_current_return_type = value
+
+    @property
+    @override
+    def _infer_current_return_none_seen(self) -> bool:
+        return self._state.infer_current_return_none_seen
+
+    @_infer_current_return_none_seen.setter
+    def _infer_current_return_none_seen(self, value: bool) -> None:
+        self._state.infer_current_return_none_seen = value
+
+    @property
+    @override
+    def _current_class(self) -> HirClass | None:
+        return self._state.current_class
+
+    @_current_class.setter
+    def _current_class(self, value: HirClass | None) -> None:
+        self._state.current_class = value
+
+    @property
+    @override
+    def _current_function(self) -> HirFunction | None:
+        return self._state.current_function
+
+    @_current_function.setter
+    def _current_function(self, value: HirFunction | None) -> None:
+        self._state.current_function = value
+
+    @property
+    @override
+    def _const_method_self(self) -> bool:
+        return self._state.const_method_self
+
+    @_const_method_self.setter
+    def _const_method_self(self, value: bool) -> None:
+        self._state.const_method_self = value
+
+    @property
+    @override
+    def _current_generic_params(self) -> list[HirGenericParam]:
+        return self._state.current_generic_params
+
+    @_current_generic_params.setter
+    def _current_generic_params(self, value: list[HirGenericParam]) -> None:
+        self._state.current_generic_params = value
+
+    @property
+    def _inferred_functions(self) -> set[int]:
+        return self._state.inferred_functions
+
+    @_inferred_functions.setter
+    def _inferred_functions(self, value: set[int]) -> None:
+        self._state.inferred_functions = value
+
+    @property
+    def _inferring_functions(self) -> set[int]:
+        return self._state.inferring_functions
+
+    @_inferring_functions.setter
+    def _inferring_functions(self, value: set[int]) -> None:
+        self._state.inferring_functions = value
+
+    @property
+    def _inferred_classes(self) -> set[int]:
+        return self._state.inferred_classes
+
+    @_inferred_classes.setter
+    def _inferred_classes(self, value: set[int]) -> None:
+        self._state.inferred_classes = value
+
+    @property
+    def _inferring_classes(self) -> set[int]:
+        return self._state.inferring_classes
+
+    @_inferring_classes.setter
+    def _inferring_classes(self, value: set[int]) -> None:
+        self._state.inferring_classes = value
+
+    @property
+    @override
+    def _inferred_protocols(self) -> set[int]:
+        return self._state.inferred_protocols
+
+    @_inferred_protocols.setter
+    def _inferred_protocols(self, value: set[int]) -> None:
+        self._state.inferred_protocols = value
+
+    @property
+    @override
+    def _inferring_protocols(self) -> set[int]:
+        return self._state.inferring_protocols
+
+    @_inferring_protocols.setter
+    def _inferring_protocols(self, value: set[int]) -> None:
+        self._state.inferring_protocols = value
+
+    @property
+    @override
+    def _except_depth(self) -> int:
+        return self._state.except_depth
+
+    @_except_depth.setter
+    def _except_depth(self, value: int) -> None:
+        self._state.except_depth = value
+
+    @property
+    @override
+    def _match_narrowing_stack(self) -> list[dict[str, HirType]]:
+        return self._state.match_narrowing_stack
+
+    @_match_narrowing_stack.setter
+    def _match_narrowing_stack(self, value: list[dict[str, HirType]]) -> None:
+        self._state.match_narrowing_stack = value
+
+    @property
+    @override
+    def _unpack_temp_counter(self) -> int:
+        return self._state.unpack_temp_counter
+
+    @_unpack_temp_counter.setter
+    def _unpack_temp_counter(self, value: int) -> None:
+        self._state.unpack_temp_counter = value
 
     # 属性实现静态 host 的可写字段契约，避免 session owner 被 MRO 字段遮蔽。
     @property
@@ -304,25 +513,8 @@ class TypeInferrer(
     def _reset_inference_session(self, module: HirModule) -> None:
         """重置一次模块推断的可变 session 状态。"""
 
-        self._assigned = set()
-        self._deleted_refs = set()
-        self._destructor_local_constructor_receivers = set()
-        self._destructor_self_ref_receivers = set()
-        self._mono_instances = []
-        self._generic_class_instances = {}
+        self._state.reset()
         self._module_session.reset(module)
-        self._current_function = None
-        self._const_method_self = False
-        self._inferred_functions = set()
-        self._inferring_functions = set()
-        self._inferred_classes = set()
-        self._inferring_classes = set()
-        self._inferred_protocols = set()
-        self._inferring_protocols = set()
-        self._except_depth = 0
-        self._match_narrowing_stack = []
-        self._unpack_temp_counter = 0
-        self._infer_current_return_none_seen = False
 
     def _infer_decl(self, node: HirNode) -> None:
         if isinstance(node, HirFunction):
