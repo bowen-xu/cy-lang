@@ -1927,3 +1927,6 @@ Ruff/compileall、MIR EH + MIR/HIR write structure `145 passed`；standalone glo
 `CodegenDeclarationContext`，移除 root duplicate fields；`LLVMTypeCodegenMixin`/`LLVMValueCodegenMixin` 接入 runtime-empty host base，
 静态 capability 仍由 `.pyi` contract 提供。Root BasedPyright `0/0`、Ruff/compileall，host/type/value structure `16 passed / 14 subtests`；
 LLVMCodeGen 完整 session/collaborator 与 PRE-013 ABI/LLJIT/native gate 仍未完成。
+2026-10-01 PRE-004 MIR function-context ownership increment：capture ownership、当前 HIR 函数/source module、grounding 与 match narrowing 已由
+`MirFunctionContextState` 单一 owner 持有，root 仅提供 typed property；`FunctionExecutionState` snapshot/restore 顺序保持。BasedPyright
+`0/0`、Ruff/compileall、MIR EH + MIR/HIR write structure `145 passed`；current function/block、cleanup/EH 与 LLVMCodeGen 完整迁移仍未完成。

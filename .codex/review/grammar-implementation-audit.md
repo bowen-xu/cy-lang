@@ -2105,3 +2105,6 @@ fragment 的既有开放 host 静态债务、function/exception state 与最终 
 2026-10-01 PRE-004 LLVM declaration-context and host-MRO closure：codegen 语法单元直接消费 `CodegenDeclarationContext` 的 class/protocol
 索引，type/value composite 通过 runtime-empty host base 对齐静态 capability contract；host/type/value structure `16 passed / 14 subtests`，
 Root BasedPyright/Ruff/compileall 通过。LLVMCodeGen 其余状态 collaborator 与最终 ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-004 MIR function-context ownership increment：函数语法单元的 capture mode、HIR function/source module、grounding 与 match narrowing
+已由 `MirFunctionContextState` 持有，保留 execution snapshot/restore 和 cleanup/EH 边界；相关回归 `145 passed`，Root BasedPyright/Ruff/compileall
+通过。current block/function、LLVMCodeGen session 与最终 ABI/LLJIT/native 验证仍列为未完成。

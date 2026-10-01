@@ -3717,3 +3717,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   修复结构门禁中 host 未进入预期 MRO 的缺口，不改变 IR provider、ABI 或 value lowering 行为。
 - Root LLVMCodeGen/types compileall、Ruff、BasedPyright `0 errors / 0 warnings`；codegen host/type/value structure `16 passed / 14 subtests`。
   完整 LLVMCodeGen session/collaborator 迁移与 PRE-013 native/LLJIT 长测仍未完成。
+
+### 2026-10-01 PRE-004 MIR function-context ownership increment
+
+- 新增 `MirFunctionContextState`，集中拥有 by-ref capture 名称、capture parameter modes、当前 HIR function/source module、grounding 与 match
+  narrowing stack；`MirLowerer` 通过 typed properties 暴露原有 fragment contract，`FunctionExecutionState` snapshot/restore 字段顺序保持不变。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；current function/block、cleanup/EH
+  state 与 LLVMCodeGen 完整 session/collaborator 迁移继续登记。

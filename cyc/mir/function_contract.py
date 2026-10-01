@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from cyc.grounding.grounding_space import GroundingSpace
+from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirClass,
@@ -34,6 +34,7 @@ __all__: list[str] = [
     "FunctionModuleState",
     "LegacyCallableScanContext",
     "MirCallableStorageState",
+    "MirFunctionContextState",
     "MirLoopState",
     "MirLoweringAnalysisState",
 ]
@@ -48,6 +49,31 @@ class FunctionCaptureParameterModes:
 
     by_ref_ids: frozenset[int] = frozenset()
     by_value_ids: frozenset[int] = frozenset()
+
+
+@dataclass(slots=True)
+class MirFunctionContextState:
+    """拥有 MIR 函数 lowering 的 capture、HIR 与 narrowing 上下文。"""
+
+    by_ref_capture_names: set[str]
+    capture_parameter_modes: FunctionCaptureParameterModes
+    current_origin_module: str | None
+    current_hir_function: HirFunction | None
+    match_narrowing_stack: list[dict[str, MirVar | None]]
+    grounding: GroundingSpace
+
+    @classmethod
+    def create(cls) -> MirFunctionContextState:
+        """创建空的函数 lowering context。"""
+
+        return cls(
+            by_ref_capture_names=set(),
+            capture_parameter_modes=FunctionCaptureParameterModes(),
+            current_origin_module=None,
+            current_hir_function=None,
+            match_narrowing_stack=[],
+            grounding=grounding_for_module(None),
+        )
 
 
 @dataclass(slots=True)

@@ -16,7 +16,7 @@ metadata rather than redo name/type/overload decisions.
 
 from typing import cast, override
 
-from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirClass,
@@ -50,6 +50,7 @@ from cyc.mir.function_contract import (
     FunctionExecutionState,
     FunctionModuleState,
     MirCallableStorageState,
+    MirFunctionContextState,
     MirLoopState,
     MirLoweringAnalysisState,
 )
@@ -130,6 +131,7 @@ class MirLowerer(
     _zero_cost_eh_region_stack: list[MirEHRegion]
     _analysis_state: MirLoweringAnalysisState
     _callable_storage_state: MirCallableStorageState
+    _function_context: MirFunctionContextState
     _loop_state: MirLoopState
     _cleanup_vars: list[CleanupEntry]
 
@@ -140,6 +142,7 @@ class MirLowerer(
         self._module_session: MirLoweringModuleSession = MirLoweringModuleSession.create()
         self._analysis_state = MirLoweringAnalysisState.create()
         self._callable_storage_state = MirCallableStorageState.create()
+        self._function_context = MirFunctionContextState.create()
         self._loop_state = MirLoopState.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
@@ -151,15 +154,7 @@ class MirLowerer(
         )
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
-        self._by_ref_capture_names: set[str] = set()
-        self._current_function_origin_module: str | None = None
-        self._current_hir_func: HirFunction | None = None
-        self._capture_parameter_modes: FunctionCaptureParameterModes = (
-            FunctionCaptureParameterModes()
-        )
         self._saved_internal_module_state: FunctionExecutionState | None = None
-        self._grounding: GroundingSpace = grounding_for_module(None)
-        self._match_narrowing_stack: list[dict[str, MirVar | None]] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
 
@@ -496,6 +491,57 @@ class MirLowerer(
     @_global_init_stack.setter
     def _global_init_stack(self, value: list[tuple[MirVar, HirType]]) -> None:
         self._module_session.global_init_stack = value
+
+    @property
+    def _by_ref_capture_names(self) -> set[str]:
+        return self._function_context.by_ref_capture_names
+
+    @_by_ref_capture_names.setter
+    def _by_ref_capture_names(self, value: set[str]) -> None:
+        self._function_context.by_ref_capture_names = value
+
+    @property
+    def _capture_parameter_modes(self) -> FunctionCaptureParameterModes:
+        return self._function_context.capture_parameter_modes
+
+    @_capture_parameter_modes.setter
+    def _capture_parameter_modes(self, value: FunctionCaptureParameterModes) -> None:
+        self._function_context.capture_parameter_modes = value
+
+    @property
+    def _current_function_origin_module(self) -> str | None:
+        return self._function_context.current_origin_module
+
+    @_current_function_origin_module.setter
+    def _current_function_origin_module(self, value: str | None) -> None:
+        self._function_context.current_origin_module = value
+
+    @property
+    def _current_hir_func(self) -> HirFunction | None:
+        return self._function_context.current_hir_function
+
+    @_current_hir_func.setter
+    def _current_hir_func(self, value: HirFunction | None) -> None:
+        self._function_context.current_hir_function = value
+
+    @property
+    @override
+    def _match_narrowing_stack(self) -> list[dict[str, MirVar | None]]:
+        return self._function_context.match_narrowing_stack
+
+    @_match_narrowing_stack.setter
+    def _match_narrowing_stack(
+        self, value: list[dict[str, MirVar | None]]
+    ) -> None:
+        self._function_context.match_narrowing_stack = value
+
+    @property
+    def _grounding(self) -> GroundingSpace:
+        return self._function_context.grounding
+
+    @_grounding.setter
+    def _grounding(self, value: GroundingSpace) -> None:
+        self._function_context.grounding = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""
