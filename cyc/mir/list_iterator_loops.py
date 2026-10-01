@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import (
+    HirCall,
     HirDictType,
+    HirExpression,
     HirFor,
     HirFuncType,
     HirListType,
@@ -15,6 +17,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.expression_helper_contract import (
     CallableStorageMetadata,
     NestedCallableAbis,
@@ -22,13 +25,115 @@ from cyc.mir.expression_helper_contract import (
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
+
 __all__: list[str] = ["ListIteratorLoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _ListIteratorLoopHost(LoweringHost, Protocol):
+        """声明 list iterator fragment 消费的循环与 callable 能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
+        def _list_iterator_value_type(self, typ: HirType) -> HirType: ...
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _list_element_callable_storage_abi(
+            self,
+            list_var: MirVar | None,
+            list_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> CallableStorageAbi | None: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _increment_int64_slot(self, slot: MirVar, name: str) -> None: ...
+        def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
+        def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None: ...
+        def _apply_list_element_callable_metadata(
+            self, target: MirVar, element_type: HirType | None, **metadata: object
+        ) -> None: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+        def _enter_scope(self) -> None: ...
+        def _leave_scope(self) -> None: ...
+        def _lower_stmt(self, statement: object) -> None: ...
+        def _lower_list_iterator_loop(
+            self,
+            stmt: HirFor,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _prepare_list_iterator_targets(
+            self,
+            *,
+            target_specs: list[tuple[str, HirType, str]],
+            elem_metadata: CallableStorageMetadata,
+        ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
+        def _build_list_iterator_condition(
+            self,
+            *,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            mf: MirFunction,
+            int64_type: HirType,
+            body_block: MirBasicBlock,
+            merge_block: MirBasicBlock,
+        ) -> tuple[MirVar, MirVar, MirVar]: ...
+        def _lower_list_iterator_body(
+            self,
+            *,
+            stmt: HirFor,
+            mf: MirFunction,
+            elem_type: HirType,
+            list_var: MirVar,
+            idx_addr: MirVar,
+            idx_val: MirVar,
+            loop_index_alloc: MirVar | None,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            list_callable_storage_abi: CallableStorageAbi | None,
+            elem_callable_storage_abi: CallableStorageAbi | None,
+            elem_metadata: CallableStorageMetadata,
+        ) -> None: ...
+        def _list_iterator_list_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar: ...
+        def _list_iterator_index_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar: ...
+        def _list_iterator_owned_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar: ...
+        def _list_iterator_list_type(self, iterator_type: HirType) -> HirType: ...
+
+else:
+
+    class _ListIteratorLoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class ListIteratorLoopLoweringMixin:
     """Lower loops over `iter(list[T])` state objects."""
 
-    def _lower_for_list_iterator(self, stmt: HirFor, iterator_type: HirType) -> None:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_list_iterator(
+        self: _ListIteratorLoopHost, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         iter_var, _ = self._lower_expr(stmt.iterable)
         value_type = self._list_iterator_value_type(iterator_type)
         self._lower_list_iterator_loop(
@@ -43,10 +148,12 @@ class ListIteratorLoopLoweringMixin:
         )
 
     def _lower_for_enumerate_list_iterator(
-        self, stmt: HirFor, iterator_type: HirType
+        self: _ListIteratorLoopHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(list iterator) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(list iterator) requires a call source")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_list_iterator_loop(
@@ -64,7 +171,7 @@ class ListIteratorLoopLoweringMixin:
         )
 
     def _lower_list_iterator_loop(
-        self,
+        self: _ListIteratorLoopHost,
         stmt: HirFor,
         iterator_type: HirType,
         iter_var: MirVar,
@@ -80,8 +187,11 @@ class ListIteratorLoopLoweringMixin:
         )
         elem_metadata = cast(
             CallableStorageMetadata,
-            self._project_list_element_callable_metadata(
-                iter_var, list_callable_storage_abi
+            cast(
+                object,
+                self._project_list_element_callable_metadata(
+                    iter_var, list_callable_storage_abi
+                ),
             ),
         )
         old_bindings, target_allocs = self._prepare_list_iterator_targets(
@@ -160,7 +270,7 @@ class ListIteratorLoopLoweringMixin:
             self._restore_loop_target(target_name, old_binding)
 
     def _build_list_iterator_condition(
-        self,
+        self: _ListIteratorLoopHost,
         *,
         iterator_type: HirType,
         iter_var: MirVar,
@@ -217,7 +327,7 @@ class ListIteratorLoopLoweringMixin:
         return list_var, idx_addr, idx_val
 
     def _prepare_list_iterator_targets(
-        self,
+        self: _ListIteratorLoopHost,
         *,
         target_specs: list[tuple[str, HirType, str]],
         elem_metadata: CallableStorageMetadata,
@@ -292,7 +402,7 @@ class ListIteratorLoopLoweringMixin:
         return old_bindings, target_allocs
 
     def _lower_list_iterator_body(
-        self,
+        self: _ListIteratorLoopHost,
         *,
         stmt: HirFor,
         mf: MirFunction,
@@ -439,7 +549,7 @@ class ListIteratorLoopLoweringMixin:
         self._leave_scope()
 
     def _list_iterator_list_slot(
-        self, iter_var: MirVar, iterator_type: HirType
+        self: _ListIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
         slot = self._current_func.new_var("list_iter_list_slot")
         slot.type = self._list_iterator_list_type(iterator_type)
@@ -455,7 +565,7 @@ class ListIteratorLoopLoweringMixin:
         return slot
 
     def _list_iterator_index_slot(
-        self, iter_var: MirVar, iterator_type: HirType
+        self: _ListIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
         slot = self._current_func.new_var("list_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -470,7 +580,7 @@ class ListIteratorLoopLoweringMixin:
         return slot
 
     def _list_iterator_owned_slot(
-        self, iter_var: MirVar, iterator_type: HirType
+        self: _ListIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
         slot = self._current_func.new_var("list_iter_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -484,7 +594,9 @@ class ListIteratorLoopLoweringMixin:
         )
         return slot
 
-    def _list_iterator_list_type(self, iterator_type: HirType) -> HirType:
+    def _list_iterator_list_type(
+        self: _ListIteratorLoopHost, iterator_type: HirType
+    ) -> HirType:
         from cyc.hir.nodes import HirListType
 
         return HirListType(inner=self._list_iterator_value_type(iterator_type))
