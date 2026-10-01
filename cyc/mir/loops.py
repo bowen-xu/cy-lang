@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol
+
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
@@ -15,11 +17,12 @@ from cyc.hir.nodes import (
     HirType,
 )
 from cyc.mir.array_iterator_loops import ArrayIteratorLoopLoweringMixin
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.dict_view_iterator_loops import DictViewIteratorLoweringMixin
 from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
 from cyc.mir.hash_loops import HashLoopLoweringMixin
 from cyc.mir.index_loops import IndexLoopLoweringMixin
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.iterator_loops import IteratorLoopLoweringMixin
 from cyc.mir.iterator_state import IteratorStateLoweringMixin
 from cyc.mir.list_iterator_loops import ListIteratorLoopLoweringMixin
@@ -27,7 +30,84 @@ from cyc.mir.range_loops import RangeLoopLoweringMixin
 from cyc.mir.sequence_loops import SequenceLoopLoweringMixin
 from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
 
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
+
 __all__: list[str] = ["LoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _LoopHost(LoweringHost, Protocol):
+        """声明 loop composition fragment 消费的宿主能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _var_map: dict[str, MirVar]
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _lower_for_range(self, stmt: HirFor) -> None: ...
+        def _lower_for_enumerate_list(self, stmt: HirFor, list_type: HirListType) -> None: ...
+        def _lower_for_enumerate_list_iterator(
+            self, stmt: HirFor, iterator_type: HirType
+        ) -> None: ...
+        def _lower_for_enumerate_array_iterator(
+            self, stmt: HirFor, iterator_type: HirType
+        ) -> None: ...
+        def _lower_for_enumerate_hash_iterator(
+            self, stmt: HirFor, iterator_type: HirType
+        ) -> None: ...
+        def _lower_for_enumerate_dict_view_iterator(
+            self, stmt: HirFor, iterator_type: HirType
+        ) -> None: ...
+        def _lower_for_enumerate_array(self, stmt: HirFor, array_type: HirArrayType) -> None: ...
+        def _lower_for_enumerate_tuple(self, stmt: HirFor, tuple_type: HirTupleType) -> None: ...
+        def _lower_for_enumerate_tuple_iterator(
+            self, stmt: HirFor, iterator_type: HirType
+        ) -> None: ...
+        def _lower_for_enumerate_dict(self, stmt: HirFor, dict_type: HirDictType) -> None: ...
+        def _lower_for_enumerate_dict_view(self, stmt: HirFor, view_type: HirType) -> None: ...
+        def _lower_for_enumerate_set(self, stmt: HirFor, set_type: HirSetType) -> None: ...
+        def _lower_for_enumerate_sequence_protocol(
+            self, stmt: HirFor, source_type: HirType
+        ) -> None: ...
+        def _lower_for_enumerate_iterator_protocol(
+            self, stmt: HirFor, source_type: HirType
+        ) -> None: ...
+        def _lower_for_list(self, stmt: HirFor, list_type: HirListType) -> None: ...
+        def _lower_for_list_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
+        def _lower_for_array_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
+        def _lower_for_hash_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
+        def _lower_for_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
+        def _lower_for_dict(self, stmt: HirFor, dict_type: HirDictType) -> None: ...
+        def _lower_for_dict_view(self, stmt: HirFor, view_type: HirType) -> None: ...
+        def _lower_for_set(self, stmt: HirFor, set_type: HirSetType) -> None: ...
+        def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType) -> None: ...
+        def _lower_for_tuple(self, stmt: HirFor, tuple_type: HirTupleType) -> None: ...
+        def _lower_for_tuple_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
+        def _lower_for_sequence_protocol(self, stmt: HirFor, source_type: HirType) -> None: ...
+        def _lower_for_iterator_protocol(self, stmt: HirFor, source_type: HirType) -> None: ...
+        def _lower_for_general(self, stmt: HirFor) -> None: ...
+        def _enumerate_source_type(self, stmt: HirFor) -> HirType | None: ...
+        def _is_range_for(self, stmt: HirFor) -> bool: ...
+        def _lower_for_enumerate(self, stmt: HirFor, source_type: HirType) -> None: ...
+        def _lower_for_iterable(self, stmt: HirFor, iterable_type: HirType) -> None: ...
+        def _has_sequence_protocol_lowering(self, stmt: HirFor) -> bool: ...
+        def _has_iterator_protocol_lowering(self, stmt: HirFor) -> bool: ...
+        def _is_list_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _is_array_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _is_hash_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _is_dict_view_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _is_tuple_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
+        def _tuple_elem_addr(
+            self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
+        ) -> MirVar: ...
+
+else:
+
+    class _LoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class LoopLoweringMixin(
@@ -45,7 +125,10 @@ class LoopLoweringMixin(
 ):
     """Lower range and built-in iterable for-loops to MIR control flow."""
 
-    def _lower_for(self, stmt: HirFor) -> None:
+    if TYPE_CHECKING:
+        _for_depth: int = 0
+
+    def _lower_for(self: _LoopHost, stmt: HirFor) -> None:
         """Lower for loop. Uses range intrinsic or iterator protocol."""
         self._for_depth += 1
         try:
@@ -56,12 +139,14 @@ class LoopLoweringMixin(
                 self._lower_for_range(stmt)
             elif enumerate_source_type is not None:
                 self._lower_for_enumerate(stmt, enumerate_source_type)
+            elif iterable_type is None:
+                self._lower_for_general(stmt)
             else:
                 self._lower_for_iterable(stmt, iterable_type)
         finally:
             self._for_depth -= 1
 
-    def _is_range_for(self, stmt: HirFor) -> bool:
+    def _is_range_for(self: _LoopHost, stmt: HirFor) -> bool:
         return (
             isinstance(stmt.iterable, HirCall)
             and isinstance(stmt.iterable.callee, HirNameRef)
@@ -69,7 +154,7 @@ class LoopLoweringMixin(
             and len(stmt.iterable.args) >= 1
         )
 
-    def _has_sequence_protocol_lowering(self, stmt: HirFor) -> bool:
+    def _has_sequence_protocol_lowering(self: _LoopHost, stmt: HirFor) -> bool:
         return isinstance(
             stmt.loop_dispatch.sequence_len_function, HirFunction
         ) and isinstance(
@@ -77,12 +162,14 @@ class LoopLoweringMixin(
             HirFunction,
         )
 
-    def _has_iterator_protocol_lowering(self, stmt: HirFor) -> bool:
+    def _has_iterator_protocol_lowering(self: _LoopHost, stmt: HirFor) -> bool:
         return isinstance(
             stmt.loop_dispatch.iterator_iter_function, HirFunction
         ) and isinstance(stmt.loop_dispatch.iterator_next_function, HirFunction)
 
-    def _lower_for_enumerate(self, stmt: HirFor, source_type: HirType) -> None:
+    def _lower_for_enumerate(
+        self: _LoopHost, stmt: HirFor, source_type: HirType
+    ) -> None:
         if isinstance(source_type, HirListType):
             self._lower_for_enumerate_list(stmt, source_type)
         elif self._is_list_iterator_type(source_type):
@@ -112,7 +199,9 @@ class LoopLoweringMixin(
         else:
             self._lower_for_general(stmt)
 
-    def _lower_for_iterable(self, stmt: HirFor, iterable_type: HirType) -> None:
+    def _lower_for_iterable(
+        self: _LoopHost, stmt: HirFor, iterable_type: HirType
+    ) -> None:
         if isinstance(iterable_type, HirListType):
             self._lower_for_list(stmt, iterable_type)
         elif self._is_list_iterator_type(iterable_type):
@@ -143,7 +232,7 @@ class LoopLoweringMixin(
             self._lower_for_general(stmt)
 
     def _bind_loop_target(
-        self,
+        self: _LoopHost,
         name: str,
         typ: HirType | None = None,
     ) -> tuple[MirVar | None, MirVar]:
@@ -161,14 +250,19 @@ class LoopLoweringMixin(
         self._var_map[name] = alloc
         return old_binding, alloc
 
-    def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None:
+    def _restore_loop_target(
+        self: _LoopHost, name: str, old_binding: MirVar | None
+    ) -> None:
         if old_binding is None:
             self._var_map.pop(name, None)
         else:
             self._var_map[name] = old_binding
 
     def _loop_value_target_specs(
-        self, targets: list[str], value_type: HirType, error_message: str
+        self: _LoopHost,
+        targets: list[str],
+        value_type: HirType,
+        error_message: str,
     ) -> list[tuple[str, HirType, str]]:
         value_type = self._canonical_type(value_type)
         if len(targets) == 1:
@@ -185,7 +279,7 @@ class LoopLoweringMixin(
         ]
 
     def _store_loop_value_targets(
-        self,
+        self: _LoopHost,
         target_specs: list[tuple[str, HirType, str]],
         target_allocs: dict[str, MirVar],
         value_var: MirVar,
@@ -248,7 +342,7 @@ class LoopLoweringMixin(
                 )
             )
 
-    def _enumerate_source_type(self, stmt: HirFor) -> HirType | None:
+    def _enumerate_source_type(self: _LoopHost, stmt: HirFor) -> HirType | None:
         if not (
             isinstance(stmt.iterable, HirCall)
             and isinstance(stmt.iterable.callee, HirNameRef)
@@ -259,7 +353,7 @@ class LoopLoweringMixin(
             return None
         return self._canonical_type(stmt.iterable.args[0].resolved_type)
 
-    def _lower_for_general(self, stmt: HirFor) -> None:
+    def _lower_for_general(self: _LoopHost, stmt: HirFor) -> None:
         raise TypeError(
             "for currently supports range, list, array, tuple, dict, set, "
             "dict views, sequence protocol objects, and iterator protocol objects"
