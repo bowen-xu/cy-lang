@@ -3546,3 +3546,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   所有 feature host 直接继承 `SemanticInferenceHostBase`；同时 semantic host stub 的 property getter/setter 也被旧 AST 断言误计入共享方法。
 - 已恢复 `generic_call_host.py` 的共享基类继承和原静态 stub，未保留会破坏共同 host 契约的运行时改动；两条失败继续作为测试基线/门禁修订项记录，
   不归因于本轮 HIR 遍历重构。
+### 2026-10-01 PRE-010 MIR tuple-literal lowering closure
+
+- 将 `cyc/mir/constructor_expression_tuple_literals.py::_lower_tuple_literal` 拆为 tuple callable metadata preparation 与 element lowering
+  两个协作者；保留 expected clean ABI 收窄、metadata merge、address-value ownership、GEP/STORE 顺序和 tuple cleanup 语义。
+- 主入口降至 46 行，协作者为 96/98 行；同步扩展 `ConstructorExpressionHost` 静态 contract。compileall/Ruff 通过，constructor/ABI 精准回归
+  `217 passed / 23 subtests`，MIR EH `143 passed`。
+- BasedPyright 未新增未知成员/参数错误；目标文件仍保留原有 3 条 mixin-self 基线错误，未用 suppression 掩盖。

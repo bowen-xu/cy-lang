@@ -1857,3 +1857,6 @@ collection/special/control 协作者拆分；保留 direct kwargs replacement、
 TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright 通过；GenericCall MRO 基线失败关闭。
 2026-10-01 correction：复核 GenericCall/semantic host 结构门禁后确认两条断言存在设计冲突（MRO 末端要求与共享基类要求不兼容，property getter/setter
 被误计入 shared methods）。已恢复原 runtime host/static stub contract；这两条失败继续登记为测试基线问题，不将其归因于本轮重构。
+2026-10-01 PRE-010 MIR tuple-literal lowering closure：tuple literal lowering 已拆为 callable metadata preparation 与 element GEP/STORE
+协作者；保留 clean ABI 收窄、metadata merge、address ownership、cleanup 和写入顺序。constructor/ABI `217 passed / 23 subtests`、MIR EH
+`143 passed`，compileall/Ruff 通过；BasedPyright 仅保留该 mixin 的既有 3 条 self-type 错误。

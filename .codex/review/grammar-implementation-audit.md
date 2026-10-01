@@ -2042,3 +2042,6 @@ compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 既有失
 声明；MRO/contract 边界恢复稳定。GenericCall 结构与功能 `16 passed / 37 subtests`、TypeFlow `2129 passed / 383 subtests`，目标静态检查通过。
 2026-10-01 correction：GenericCall MRO 与 semantic host AST 结构测试的期望互相矛盾，且 property accessor 被旧断言计入共享函数；已恢复共享
 host 继承与静态 stub，保留失败证据供后续门禁修订，未改变 HIR/TypeFlow 行为。
+2026-10-01 PRE-010 MIR tuple-literal lowering closure：tuple 语法单元的 MIR lowering 已分离 metadata 投影与元素 lowering，ABI/ownership/
+cleanup 边界保持不变。constructor/ABI `217 passed / 23 subtests`、MIR EH `143 passed`，compileall/Ruff 通过；3 条既有 mixin-self 类型错误
+继续登记为类型债务。

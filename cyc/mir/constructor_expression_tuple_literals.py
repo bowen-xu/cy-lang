@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from cyc.hir.nodes import HirTupleLiteral, HirTupleType, HirType
 from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
-from cyc.mir.expression_helper_contract import callable_storage_metadata_for_abi
+from cyc.mir.expression_helper_contract import (
+    CallableStorageMetadata,
+    callable_storage_metadata_for_abi,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ConstructorTupleLiteralMixin"]
@@ -32,7 +36,42 @@ class ConstructorTupleLiteralMixin:
         ):
             tuple_type = expected_type
         force_legacy_callable = self._force_legacy_callable_value_active()
+        tuple_storage_abi, tuple_metadata = self._prepare_tuple_literal_metadata(
+            expr,
+            tuple_type,
+            force_legacy_callable,
+        )
 
+        # 2. tuple 本体是 address value；需要析构的元素由该临时值承担所有权。
+        tuple_var = mir_function.new_var("tuple")
+        tuple_var.type = expr.resolved_type
+        tuple_var.callable_storage_abi = tuple_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            tuple_var,
+            tuple_type,
+            tuple_metadata,
+        )
+        tuple_var.mark_as_address_value()
+        if self._tuple_needs_cleanup(expr.resolved_type):
+            tuple_var.mark_tuple_environment_owned(True)
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=tuple_var)
+        )
+        self._lower_tuple_literal_elements(
+            expr,
+            tuple_var,
+            tuple_storage_abi,
+            tuple_metadata,
+        )
+        return tuple_var, expr.resolved_type
+
+    def _prepare_tuple_literal_metadata(
+        self: ConstructorExpressionHost,
+        expr: HirTupleLiteral,
+        tuple_type: HirType | None,
+        force_legacy_callable: bool,
+    ) -> tuple[CallableStorageAbi | None, CallableStorageMetadata]:
+        """投影 tuple literal 的 callable ABI，并按实际元素能力收窄。"""
         # 1. 从静态 tuple type 投影各层 callable ABI，再用 literal 实际形态收窄。
         tuple_element_callable_abis = (
             self._tuple_literal_callable_abis(expr, tuple_type)
@@ -121,6 +160,16 @@ class ConstructorTupleLiteralMixin:
                 ),
             },
         )
+        return tuple_storage_abi, tuple_metadata
+
+    def _lower_tuple_literal_elements(
+        self: ConstructorExpressionHost,
+        expr: HirTupleLiteral,
+        tuple_var: MirVar,
+        tuple_storage_abi: CallableStorageAbi | None,
+        tuple_metadata: CallableStorageMetadata,
+    ) -> None:
+        """在稳定的 tuple field 中 lowering 并写入每个 literal 元素。"""
         tuple_element_callable_abis = tuple_metadata.get("tuple_elem_callable_abis")
         tuple_element_list_element_callable_abis = tuple_metadata.get(
             "tuple_elem_list_elem_callable_abis"
@@ -135,23 +184,6 @@ class ConstructorTupleLiteralMixin:
             "tuple_elem_ref_inner_callable_abis"
         )
 
-        # 2. tuple 本体是 address value；需要析构的元素由该临时值承担所有权。
-        tuple_var = mir_function.new_var("tuple")
-        tuple_var.type = expr.resolved_type
-        tuple_var.callable_storage_abi = tuple_storage_abi
-        self._apply_projected_callable_storage_metadata(
-            tuple_var,
-            tuple_type,
-            tuple_metadata,
-        )
-        tuple_var.mark_as_address_value()
-        if self._tuple_needs_cleanup(expr.resolved_type):
-            tuple_var.mark_tuple_environment_owned(True)
-        self._current_block.instructions.append(
-            MirInstr(opcode=Opcode.ALLOCA, dest=tuple_var)
-        )
-
-        # 3. 每个元素在对应 ABI context 中 lowering，再写入稳定的 tuple field。
         element_types = (
             expr.resolved_type.elements
             if isinstance(expr.resolved_type, HirTupleType)
@@ -228,4 +260,3 @@ class ConstructorTupleLiteralMixin:
                     rhs=MirOperand(kind="var", value=element_address),
                 )
             )
-        return tuple_var, expr.resolved_type

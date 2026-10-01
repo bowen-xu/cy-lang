@@ -277,6 +277,19 @@ class ConstructorExpressionHost(ExpressionHelperHost):
         expr: HirTupleLiteral,
         tuple_type: HirTupleType,
     ) -> OptionalCallableAbis: ...
+    def _prepare_tuple_literal_metadata(
+        self,
+        expr: HirTupleLiteral,
+        tuple_type: HirType | None,
+        force_legacy_callable: bool,
+    ) -> tuple[CallableStorageAbi | None, CallableStorageMetadata]: ...
+    def _lower_tuple_literal_elements(
+        self,
+        expr: HirTupleLiteral,
+        tuple_var: MirVar,
+        tuple_storage_abi: CallableStorageAbi | None,
+        tuple_metadata: CallableStorageMetadata,
+    ) -> None: ...
     def _tuple_type_ref_inner_callable_abis_for_clean_signature(
         self,
         typ: HirType | None,
