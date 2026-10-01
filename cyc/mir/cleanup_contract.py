@@ -8,6 +8,7 @@ from typing import (
     TYPE_CHECKING,
     Literal,
     NamedTuple,
+    Protocol,
     TypedDict,
     cast,
     overload,
@@ -265,7 +266,7 @@ def required_current_block(block: MirBasicBlock | None) -> MirBasicBlock:
 
 if TYPE_CHECKING:
 
-    class CleanupLoweringContext:
+    class CleanupLoweringContext(Protocol):
         """声明 cleanup fragments 从宿主 lowerer 消费的稳定能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
@@ -360,6 +361,37 @@ if TYPE_CHECKING:
             """清理 class value 已初始化字段。"""
 
             raise NotImplementedError
+
+        def _class_destructor_function(
+            self, _class_name: str
+        ) -> HirFunction | None: ...
+        def _emit_class_destructor_call(
+            self, _destructor: HirFunction, _address: MirVar, _class_name: str
+        ) -> None: ...
+        def _class_fields_have_cleanup_effect(
+            self, _class_name: str, _visiting: set[str] | None = None
+        ) -> bool: ...
+        def _class_destructor_callee_name(
+            self, _destructor: HirFunction, _class_name: str
+        ) -> str: ...
+        def _class_destructor_may_unwind(self, _destructor: HirFunction) -> bool: ...
+        def _class_destructor_cleanup_range_unwind_label(self) -> str | None: ...
+        def _class_destructor_function_name(
+            self, _class_name: str
+        ) -> str | None: ...
+        def _class_has_cleanup_effect(
+            self, _class_name: str, _visiting: set[str] | None = None
+        ) -> bool: ...
+        def _type_cleanup_has_effect(
+            self, _value_type: HirType, _visiting: set[str]
+        ) -> bool: ...
+
+        def _iterator_container_free_callable_metadata(
+            self, _iterator_variable: MirVar, _iterator_type: HirType
+        ) -> dict[str, object]: ...
+        def _iterator_container_cleanup_kind(
+            self, _iterator_type: HirType
+        ) -> str | None: ...
 
         def _container_free_callable_metadata(
             self,
