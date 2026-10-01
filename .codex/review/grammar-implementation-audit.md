@@ -2029,3 +2029,6 @@ compileall/Ruff/BasedPyright `0 errors / 0 warnings`。
 2026-10-01 PRE-010 HIR type-assignability dispatch closure：类型可赋值性入口已拆为 variant/union、wrapper/reference、collection/callable、
 nominal/primitive、equality/tuple 协作者，递归类型约束和错误边界保持不变。TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/
 BasedPyright `0 errors / 0 warnings`；semantic host 结构断言的既有失败已单独登记。
+2026-10-01 PRE-010 HIR generic-substitution traversal closure：泛型替换递归入口已拆为语句、表达式/运算、引用/构造、集合和控制流协作者，
+保留 type-object metadata、原地节点更新与 match-case 递归边界。TypeFlow `2129 passed / 383 subtests`，compileall/Ruff/BasedPyright
+`0 errors / 0 warnings`；GenericCall MRO 基线失败已单独记录。

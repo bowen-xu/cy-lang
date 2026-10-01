@@ -1843,3 +1843,6 @@ call-expression structure + exception integration `292 passed / 77 subtests`。
 2026-10-01 PRE-010 HIR type-assignability dispatch closure：`_check_assignable` 已按 variant/union、wrapper/reference、collection/callable、
 nominal/primitive 和 equality/tuple 拆分；保留分支顺序、递归检查、array-size materialization、hashability 与诊断文案。TypeFlow
 `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；另有既有 semantic-host 结构断言失败，未归因于本批次。
+2026-10-01 PRE-010 HIR generic-substitution traversal closure：泛型函数体 type-object substitution 已按 simple/expression/reference/
+collection/control 五类遍历协作者拆分；保留 metadata、generic name replacement、`**` 节点保护、AST 原地更新和 match-case 顺序。
+TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright `0 errors / 0 warnings`；GenericCall MRO 既有结构断言失败单独登记。

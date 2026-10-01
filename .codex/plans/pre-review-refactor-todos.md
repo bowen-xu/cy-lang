@@ -3514,3 +3514,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 主入口降至 13 行，协作者均低于 70 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
 - 相关类型结构回归 `20 passed / 19 subtests`，另有既有 `test_static_feature_hosts_do_not_redeclare_shared_methods` 结构断言失败，失败定位在
   semantic host 共享方法基线，不归因于本次 type-assignability 改动。
+### 2026-10-01 PRE-010 HIR generic-substitution traversal closure
+
+- 将 `generic_substitution.py::_substitute_type_object_exprs` 按 simple statement、expression/operator、reference/construction、collection
+  和 control-flow 五类职责拆为协作者；保留 type metadata substitution、generic name replacement、`**` 节点类型保护、变异式 AST
+  更新和 match-case 递归顺序。
+- 主入口降至 37 行，协作者均低于 60 行；目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，TypeFlow `2129 passed / 383 subtests`。
+- 泛型 rewrite/monomorphize 回归 `15 passed / 37 subtests`；另有既有 GenericCall MRO 结构断言失败，已登记为 composition-root 基线问题。

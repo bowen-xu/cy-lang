@@ -284,6 +284,23 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 inner=copy.deepcopy(type_args[node.name])
             )
             return node
+        for handler in (
+            self._substitute_type_object_simple,
+            self._substitute_type_object_expression,
+            self._substitute_type_object_reference,
+            self._substitute_type_object_collection,
+            self._substitute_type_object_control,
+        ):
+            result = handler(node, type_args)
+            if result is not None:
+                return result
+        return node
+
+    def _substitute_type_object_simple(
+        self,
+        node: _TransformNodeT,
+        type_args: dict[str, HirType],
+    ) -> _TransformNodeT | None:
         if isinstance(node, HirVarDecl):
             if node.type_annotation is not None:
                 node.type_annotation = self._substitute_type_args(
@@ -306,6 +323,13 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         if isinstance(node, HirExprStmt):
             node.expr = self._substitute_type_object_exprs(node.expr, type_args)
             return node
+        return None
+
+    def _substitute_type_object_expression(
+        self,
+        node: _TransformNodeT,
+        type_args: dict[str, HirType],
+    ) -> _TransformNodeT | None:
         if isinstance(node, HirCall):
             node.callee = self._substitute_type_object_exprs(node.callee, type_args)
             node.args = [
@@ -360,6 +384,13 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             if node.step is not None:
                 node.step = self._substitute_type_object_exprs(node.step, type_args)
             return node
+        return None
+
+    def _substitute_type_object_reference(
+        self,
+        node: _TransformNodeT,
+        type_args: dict[str, HirType],
+    ) -> _TransformNodeT | None:
         if isinstance(node, (HirRefExpr, HirCrefExpr)):
             node.target = self._substitute_type_object_exprs(node.target, type_args)
             return node
@@ -406,19 +437,14 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 for element in node.elements
             ]
             return node
-        if isinstance(node, HirListLiteral):
-            node.elements = [
-                self._substitute_type_object_exprs(element, type_args)
-                for element in node.elements
-            ]
-            return node
-        if isinstance(node, HirTupleLiteral):
-            node.elements = [
-                self._substitute_type_object_exprs(element, type_args)
-                for element in node.elements
-            ]
-            return node
-        if isinstance(node, HirSetLiteral):
+        return None
+
+    def _substitute_type_object_collection(
+        self,
+        node: _TransformNodeT,
+        type_args: dict[str, HirType],
+    ) -> _TransformNodeT | None:
+        if isinstance(node, (HirListLiteral, HirTupleLiteral, HirSetLiteral)):
             node.elements = [
                 self._substitute_type_object_exprs(element, type_args)
                 for element in node.elements
@@ -433,6 +459,13 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 for key, value in node.entries
             ]
             return node
+        return None
+
+    def _substitute_type_object_control(
+        self,
+        node: _TransformNodeT,
+        type_args: dict[str, HirType],
+    ) -> _TransformNodeT | None:
         if isinstance(node, HirIf):
             node.cond = self._substitute_type_object_exprs(node.cond, type_args)
             node.then_body = [
@@ -474,7 +507,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             for case in node.cases:
                 self._substitute_type_object_match_case(case, type_args)
             return node
-        return node
+        return None
 
     @override
     def _substitute_type_object_match_case(
