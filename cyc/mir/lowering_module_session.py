@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from cyc.hir.nodes import HirClass, HirProtocol, HirVarDecl
+from cyc.hir.nodes import HirClass, HirProtocol, HirType, HirVarDecl
 from cyc.mir.ir import (
     MirFunction,
     MirTypeObjectConstructorTable,
     MirTypeObjectStaticWitnessTable,
+    MirVar,
 )
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 
@@ -57,6 +58,8 @@ class MirLoweringModuleSession:
     class_callable_storage: dict[str, ClassCallableFieldStorageMetadata] = field(
         default_factory=dict
     )
+    global_var_map: dict[tuple[str | None, str], MirVar] = field(default_factory=dict)
+    global_init_stack: list[tuple[MirVar, HirType]] = field(default_factory=list)
 
     @classmethod
     def create(cls) -> MirLoweringModuleSession:

@@ -2099,3 +2099,6 @@ composition-root 完整迁移及最终 ABI/LLJIT/native 验证继续登记为未
 2026-10-01 PRE-004 MIR module-session ownership increment：模块级 lowering 语法单元的 declaration、nested-function、外部依赖、callable/type-object
 ABI 与 vref metadata 已由 `MirLoweringModuleSession` 单一 owner 持有，保留 snapshot/restore 与独立 variant probe 兼容边界；BasedPyright/Ruff/compileall
 通过，MIR EH + MIR/HIR write structure `145 passed`。function execution/global/exception state、LLVMCodeGen 解耦和最终 ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-004 MIR global-state ownership increment：全局变量语法单元的 `global_var_map` 与 initializer stack 已由 module session 持有，保持
+external-global lookup、initializer cleanup、key 顺序和 ownership；Root BasedPyright/Ruff/compileall 通过，相关回归 `145 passed`。standalone
+fragment 的既有开放 host 静态债务、function/exception state 与最终 ABI/LLJIT/native 验证仍列为未完成。

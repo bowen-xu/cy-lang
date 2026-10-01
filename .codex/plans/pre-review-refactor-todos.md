@@ -3701,3 +3701,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   契约，variant 独立 probe 保留无 root 时的兼容模块名访问。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；这仍是 MirLowerer session
   的增量 owner migration，剩余 function execution、global/exception state 与 LLVMCodeGen collaborator migration 继续登记。
+
+### 2026-10-01 PRE-004 MIR global-state ownership increment
+
+- `_global_var_map` 与 `_global_init_stack` 已纳入 `MirLoweringModuleSession`，全局声明注册、initializer cleanup 与 external-global lookup 继续
+  使用原有 key、遍历顺序和 ownership 语义；root 仅暴露 typed property，独立 global fragment 的现有 host 边界不改。
+- Root compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；global fragment 的 standalone
+  open-host diagnostics 属于既有 mixin contract 基线，未被本批 suppression 掩盖。

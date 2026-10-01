@@ -152,8 +152,6 @@ class MirLowerer(
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
         self._by_ref_capture_names: set[str] = set()
-        self._global_var_map: dict[str, MirVar] = {}
-        self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
         self._current_hir_func: HirFunction | None = None
         self._capture_parameter_modes: FunctionCaptureParameterModes = (
@@ -480,6 +478,24 @@ class MirLowerer(
     @_external_dependency_value_type_origins.setter
     def _external_dependency_value_type_origins(self, value: dict[str, str]) -> None:
         self._module_session.external_value_type_origins = value
+
+    @property
+    @override
+    def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]:
+        return self._module_session.global_var_map
+
+    @_global_var_map.setter
+    def _global_var_map(self, value: dict[tuple[str | None, str], MirVar]) -> None:
+        self._module_session.global_var_map = value
+
+    @property
+    @override
+    def _global_init_stack(self) -> list[tuple[MirVar, HirType]]:
+        return self._module_session.global_init_stack
+
+    @_global_init_stack.setter
+    def _global_init_stack(self, value: list[tuple[MirVar, HirType]]) -> None:
+        self._module_session.global_init_stack = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""

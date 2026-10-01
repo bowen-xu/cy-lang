@@ -1920,3 +1920,6 @@ MIR/HIR write structure `145 passed`；MirLowerer/LLVMCodeGen 完整 session 迁
 索引、外部依赖类型、module declarations、callable storage、type-object ABI table 与 vref/runtime metadata；root 只保留 typed property 和
 既有 `FunctionModuleState` snapshot/restore。独立 variant probe 的无 root 模块名兼容边界保留。BasedPyright `0/0`、Ruff/compileall、MIR EH +
 MIR/HIR write structure `145 passed`；function execution/global/exception state 与 LLVMCodeGen collaborator migration 仍未完成。
+2026-10-01 PRE-004 MIR global-state ownership increment：`_global_var_map` 与 `_global_init_stack` 已纳入同一 module session，保留 global
+registration、initializer cleanup、external-global lookup 的 key/顺序/ownership 语义；root 仅保留 typed property。Root BasedPyright `0/0`、
+Ruff/compileall、MIR EH + MIR/HIR write structure `145 passed`；standalone global fragment 的既有 open-host diagnostics 未通过 suppression 隐藏。
