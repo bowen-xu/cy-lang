@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from cyc.hir.exception_effects import (
@@ -76,12 +77,15 @@ class ExceptionEffectResolver(Protocol):
         expression: HirExpression,
     ) -> ExceptionEffectSummary:
         """返回表达式自身 effect，不包含子表达式。"""
+        ...
 
     def statement_leaf_effect(self, statement: object) -> ExceptionEffectSummary:
         """返回语句自身 effect，不包含子语句和子表达式。"""
+        ...
 
     def catches_all(self, exception_name: str) -> bool:
         """判断 except 类型是否消费所有 Cy 异常。"""
+        ...
 
 
 class DefaultExceptionEffectResolver:
@@ -118,7 +122,7 @@ class HirExceptionEffectAnalyzer:
     def __init__(self, resolver: ExceptionEffectResolver | None = None) -> None:
         self._resolver = resolver or DefaultExceptionEffectResolver()
 
-    def analyze_body(self, body: list[object]) -> ExceptionEffectSummary:
+    def analyze_body(self, body: Sequence[HirStatement]) -> ExceptionEffectSummary:
         """按源代码顺序组合一个 statement body。"""
 
         return ExceptionEffectSummary.sequence(
@@ -339,9 +343,9 @@ class HirExceptionEffectAnalyzer:
     def _with_call_arguments(
         self,
         summary: ExceptionEffectSummary,
-        args: list[HirExpression],
-        kwargs: dict[str, HirExpression],
-        kw_unpack_args: list[HirExpression],
+        args: Sequence[HirExpression],
+        kwargs: Mapping[str, HirExpression],
+        kw_unpack_args: Sequence[HirExpression],
     ) -> ExceptionEffectSummary:
         return self._with_expressions(
             summary,
@@ -351,7 +355,7 @@ class HirExceptionEffectAnalyzer:
     def _with_expressions(
         self,
         summary: ExceptionEffectSummary,
-        expressions: list[HirExpression],
+        expressions: Sequence[HirExpression],
     ) -> ExceptionEffectSummary:
         return ExceptionEffectSummary.sequence(
             summary,
@@ -361,7 +365,7 @@ class HirExceptionEffectAnalyzer:
     def _with_optional_expressions(
         self,
         summary: ExceptionEffectSummary,
-        expressions: list[HirExpression | None],
+        expressions: Sequence[HirExpression | None],
     ) -> ExceptionEffectSummary:
         return ExceptionEffectSummary.sequence(
             summary,

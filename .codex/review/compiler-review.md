@@ -2067,3 +2067,7 @@ coding-standard strict `944 modules / 0 findings`、feature ownership 通过。o
 2026-10-01 PRE-002 HIR builder core contract closure：修正 builder CST helper、top-level/parameter/generic/class-member cast 边界；新增运行时为空的
 `BuilderVisitorHost`，constructor/reference/type fragments 共享静态 visitor/type/arglist contract，保持 ANTLR 顺序与 HIR 节点形状。builder core
 四模块 BasedPyright `0 errors`、Ruff/compileall/coding-standard strict 通过；HIR 全包错误由 268 降至 205，全仓由 2,979 降至 2,916。
+2026-10-01 PRE-002 HIR exception-effect boundary typing closure：`ExceptionEffectResolver` protocol 补齐抽象体，effect analyzer 的 body、
+argument 与 optional-expression 遍历改用只读 `Sequence`/`Mapping`，消除 statement/keyword-unpack 列表 invariant 诊断；保持 effect sequence、
+catch-all 与 zero-cost EH 行为。目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，异常 effect 精准回归 `18 passed`；HIR 全包
+`205 -> 191 errors`，全仓 `cyc/` `2,916 -> 2,903 errors`。builder expression/statement、MIR 和 PRE-013 ABI/LLJIT/native 门禁仍未完成。

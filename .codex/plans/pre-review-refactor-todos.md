@@ -4049,3 +4049,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 ANTLR 访问顺序、默认参数、泛型参数、constructor/variant/reference 节点形状；目标 builder core 四模块 BasedPyright `0 errors`，
   Ruff/compileall/coding-standard strict 通过，HIR 全包错误由 268 降至 205，全仓错误由 2,979 降至 2,916。
 - `builder_expressions.py` 与 `builder_statements.py` 仍是下一批大块；生成 grammar/grounding 与 MIR 范围不在本批次内。
+
+### 2026-10-01 PRE-002 HIR exception-effect boundary typing closure
+
+- `exception_effect_analysis.py` 的 resolver protocol 补齐显式抽象体，body/argument/optional-expression 遍历统一改为只读协变
+  `Sequence`/`Mapping` 边界，消除 HIR statement 与 keyword-unpack 列表的不变容器诊断；不改变 effect 合并顺序、catch-all 判定或
+  zero-cost EH 语义。
+- 目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，异常 effect 精准回归 `18 passed`；HIR 全包由 `205` 降至
+  `191 errors`，全仓 `cyc/` 由 `2,916` 降至 `2,903 errors`。builder expression/statement、MIR、生成 grammar 与最终 ABI/LLJIT/native
+  长门禁仍登记为未完成。
