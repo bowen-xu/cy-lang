@@ -3473,3 +3473,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 完整 `test_codegen_eh.py` + structure 回归为 `857 passed / 50 subtests`，另有既有基线失败
   `test_array_callable_loop_target_in_catch_body_uses_clean_callable_abi`（`unsupported_body_or_dynamic_abi_boundary`）；该失败与本轮
   TypeFlow 改动无关，仍记录为 PRE-013 未闭合证据，不将 codegen EH 全量标为通过。
+
+### 2026-10-01 PRE-010 TypeFlow typed-index branch closure
+
+- 继续将单类型 index helper 按 ref-like、sequence、tuple、dict 与 fallback 分离；所有协作者均低于 50 行，保留 slice 先行处理、
+  invalid 累积、tuple 越界、dict key/hash 校验与 deleted-slot 收尾语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors），TypeFlow 单元全集 `2129 passed / 383 subtests`。

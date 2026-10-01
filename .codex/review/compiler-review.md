@@ -1822,3 +1822,7 @@ deleted-slot 收尾；slice/ref-like/container/tuple/dict/fallback 行为和 val
 `282 passed / 35 subtests`、MIR EH `143 passed`、callable/exception/vref ABI `229 passed / 3 subtests`。完整 codegen EH 为
 `857 passed / 50 subtests`，仍有既有 `unsupported_body_or_dynamic_abi_boundary` catch-body callable 基线失败，故 PRE-013 codegen
 EH 全量不计为通过。
+
+2026-10-01 PRE-010 TypeFlow typed-index branch closure：单类型 index dispatch 已进一步分为 ref-like、sequence、tuple、dict、fallback
+协作者，均低于 50 行；保留 slice-first、invalid 累积、tuple/dict 诊断和 deleted-slot/ownership 边界。compileall/Ruff/BasedPyright
+通过，TypeFlow `2129 passed / 383 subtests`。
