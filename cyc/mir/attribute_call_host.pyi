@@ -1,6 +1,6 @@
 """声明 attribute-call fragments 消费的静态宿主能力。"""
 
-from typing import Literal, overload
+from typing import Literal, Protocol, overload
 
 from cyc.hir.nodes import (
     HirCall,
@@ -16,7 +16,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
 
 __all__: list[str] = ["AttributeCallLoweringContext"]
 
-class AttributeCallLoweringContext:
+class AttributeCallLoweringContext(Protocol):
     """声明 attribute-call fragments 从宿主 lowerer 消费的能力。"""
 
     _current_func: MirFunction

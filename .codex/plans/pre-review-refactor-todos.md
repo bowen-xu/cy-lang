@@ -4265,3 +4265,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；MIR EH + exception integration `425 passed / 35 subtests`。
   callable-storage ABI 回归为 `623 passed / 38 subtests`，另有 4 个既有 `_hir_class_map` property setter 基线失败；MIR 当前快照为 `527 errors / 2,686 warnings`，
   其余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR attribute-call dispatch host contract closure
+
+- `attribute_call_dispatch.py` 通过 TYPE_CHECKING-only `_AttributeCallDispatchHost` 与 `AttributeCallLoweringContext` Protocol 收敛 module/static/variant/
+  vref/primitive/collection/class dispatch 编排；不改变 resolved metadata、call argument ownership、cleanup、zero-cost invoke 或 ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；attribute-call dependency、call-expression structure 与 MIR EH
+  回归 `160 passed / 42 subtests`；MIR 当前快照为 `482 errors / 2,636 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native
+  门禁仍列为未完成。

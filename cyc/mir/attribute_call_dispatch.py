@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol
+
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
@@ -16,9 +18,17 @@ from cyc.mir.attribute_call_contract import (
     AttributeCallResult,
     resolved_call_function,
 )
+from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.ir import MirOperand
 
 __all__: list[str] = ["AttributeCallDispatchAndStaticLoweringMixin"]
+
+if TYPE_CHECKING:
+
+    class _AttributeCallDispatchHost(AttributeCallLoweringContext, Protocol):
+        """声明 dispatch fragment 的内部 module-call 协作能力。"""
+
+        def _lower_module_attr_call(self, _expr: HirCall) -> AttributeCallResult: ...
 
 
 def _attribute_method_name(expr: HirCall) -> str:
@@ -47,7 +57,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
     """按 HIR 已解析 metadata 编排 attribute call 的具体 lowering。"""
 
     def _lower_attr_call_expr(
-        self, expr: HirCall
+        self: _AttributeCallDispatchHost, expr: HirCall
     ) -> AttributeCallResult:
         if expr.runtime_dispatch.class_static_method_call:
             return self._lower_class_staticmethod_call(expr)
@@ -89,7 +99,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         return self._lower_class_method_call(expr, obj, method_name)
 
     def _lower_module_attr_call(
-        self, expr: HirCall
+        self: _AttributeCallDispatchHost, expr: HirCall
     ) -> AttributeCallResult:
         resolved_func = resolved_call_function(expr)
         if resolved_func is None:
@@ -127,7 +137,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         return result, expr.resolved_type
 
     def _lower_class_staticmethod_call(
-        self, expr: HirCall
+        self: _AttributeCallDispatchHost, expr: HirCall
     ) -> AttributeCallResult:
         resolved_method = resolved_call_function(expr)
         if resolved_method is None:
