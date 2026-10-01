@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
@@ -26,10 +28,17 @@ from cyc.mir.assignment_lowering_contract import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    _AssignmentTargetStorageHostBase = AssignmentLoweringHost
+else:
+
+    class _AssignmentTargetStorageHostBase:
+        pass
+
 __all__: list[str] = ["AssignmentTargetStorageMixin"]
 
 
-class AssignmentTargetStorageMixin:
+class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase):
     """降低 assignment 目标定址、覆盖清理与写入。"""
 
     def _emit_constructor_assignment_to_target(

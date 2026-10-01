@@ -4082,3 +4082,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors / 23 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；HIR semantic package 达到
   `0 errors / 448 warnings`，HIR core 结构回归 `9 passed / 31 subtests`，相关 overload integration 定向回归通过。手写 `cyc/` 全包当前
   `2,712 errors / 10,955 warnings`；MIR、生成边界与最终 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR assignment-target storage contract closure
+
+- `AssignmentTargetStorageMixin` 改为 TYPE_CHECKING-only `AssignmentLoweringHost` base，并补齐 target-type、subscript store 与 dict-set 的宿主
+  contract；运行时不改变 lowerer MRO，保留 destructor/cleanup、callable-storage metadata、sequence protocol 与 DICT_SET 顺序。
+- 目标文件 BasedPyright `0 errors / 11 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；assignment/expression dependency
+  回归 `12 passed / 10 subtests`，MIR 全包由 `1,569` 降至 `1,560 errors`。其余 MIR feature、生成边界及最终 ABI/LLJIT/native 长门禁仍未完成。

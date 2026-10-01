@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirClass,
+    HirDictType,
     HirExpression,
     HirFunction,
     HirNameRef,
@@ -242,6 +243,21 @@ if TYPE_CHECKING:
         ) -> None:
             _ = cleanup_existing
 
+        def _store_to_subscript_target(
+            self,
+            _target: HirSubscript,
+            _value: MirVar,
+            *,
+            cleanup_existing: bool,
+        ) -> None: ...
+
+        def _emit_dict_set(
+            self,
+            _target: HirSubscript,
+            _value: MirVar,
+            _dict_type: HirDictType,
+        ) -> None: ...
+
         def _store_to_addr(
             self,
             _address: MirVar,
@@ -253,6 +269,8 @@ if TYPE_CHECKING:
             _ = cleanup_existing
 
         def _assign_target_alloc(self, _target: HirNameRef) -> MirVar | None: ...
+
+        def _required_target_type(self, _target: HirExpression) -> HirType: ...
 
         def _sync_assignment_callable_storage_metadata(
             self,
