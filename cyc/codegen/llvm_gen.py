@@ -13,6 +13,7 @@ from typing import cast, override
 from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.class_codegen_host import ClassCodegenHost
 from cyc.codegen.classes import ClassTypeCodegenMixin
+from cyc.codegen.codegen_state import CodegenModuleState
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.containers import ContainerCodegenMixin
@@ -76,7 +77,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     _module_name: str
     _ir_backend: IRBackendProvider | None
     _llvm_module: object
-    _mir_function_cache: dict[str, MirFunction]
+    _module_state: CodegenModuleState
     _declaration_context: CodegenDeclarationContext
     _grounding: GroundingSpace
     _int64: object
@@ -113,25 +114,8 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._ir_backend = ir_backend_provider
         self._llvm_module = self._create_module(module_name)
         self._set_module_triple(default_triple())
-        self._var_cache: dict[str, object] = {}
-        self._mir_var_cache: dict[int, object] = {}
-        self._block_cache: dict[str, object] = {}
-        self._func_cache: dict[str, object] = {}
-        self._mir_function_cache = {}
-        self._global_var_cache: dict[str, object] = {}
-        self._extra_personality_functions: dict[str, str] = {}
-        self._class_types: dict[str, object] = {}
+        self._module_state = CodegenModuleState()
         self._declaration_context = declaration_context or CodegenDeclarationContext()
-        self._callable_abi_metadata: MirCallableAbiMetadata = MirCallableAbiMetadata()
-        self._vref_witness_descriptors: dict[str, object] = {}
-        self._vref_witness_lookup_entries: dict[tuple[int, int], object] = {}
-        self._type_object_static_witness_table_descriptors: dict[str, object] = {}
-        self._type_object_constructor_table_descriptors: dict[str, object] = {}
-        self._type_object_result_layout_descriptors: dict[str, object] = {}
-        self._external_dependency_value_type_origins: dict[str, str] = {}
-        self._builder: object | None = None
-        self._global_strs: list[ContainerIRValueLike] = []
-        self._unsigned_values: set[str] = set()
         self._grounding = grounding_for_module(module_name)
 
         # 第二步：先创建 primitive 类型，作为 runtime aggregate ABI 的稳定叶节点。
@@ -151,6 +135,166 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         """为外部 probe 或装配边界设置当前 IR builder。"""
 
         self._set_codegen_builder(builder)
+
+    @property
+    @override
+    def _var_cache(self) -> dict[str, object]:
+        return self._module_state.var_cache
+
+    @_var_cache.setter
+    def _var_cache(self, value: dict[str, object]) -> None:
+        self._module_state.var_cache = value
+
+    @property
+    @override
+    def _mir_var_cache(self) -> dict[int, object]:
+        return self._module_state.mir_var_cache
+
+    @_mir_var_cache.setter
+    def _mir_var_cache(self, value: dict[int, object]) -> None:
+        self._module_state.mir_var_cache = value
+
+    @property
+    @override
+    def _block_cache(self) -> dict[str, object]:
+        return self._module_state.block_cache
+
+    @_block_cache.setter
+    def _block_cache(self, value: dict[str, object]) -> None:
+        self._module_state.block_cache = value
+
+    @property
+    @override
+    def _func_cache(self) -> dict[str, object]:
+        return self._module_state.func_cache
+
+    @_func_cache.setter
+    def _func_cache(self, value: dict[str, object]) -> None:
+        self._module_state.func_cache = value
+
+    @property
+    def _mir_function_cache(self) -> dict[str, MirFunction]:
+        return self._module_state.mir_function_cache
+
+    @_mir_function_cache.setter
+    def _mir_function_cache(self, value: dict[str, MirFunction]) -> None:
+        self._module_state.mir_function_cache = value
+
+    @property
+    @override
+    def _global_var_cache(self) -> dict[str, object]:
+        return self._module_state.global_var_cache
+
+    @_global_var_cache.setter
+    def _global_var_cache(self, value: dict[str, object]) -> None:
+        self._module_state.global_var_cache = value
+
+    @property
+    def _extra_personality_functions(self) -> dict[str, str]:
+        return self._module_state.extra_personality_functions
+
+    @_extra_personality_functions.setter
+    def _extra_personality_functions(self, value: dict[str, str]) -> None:
+        self._module_state.extra_personality_functions = value
+
+    @property
+    def _class_types(self) -> dict[str, object]:
+        return self._module_state.class_types
+
+    @_class_types.setter
+    def _class_types(self, value: dict[str, object]) -> None:
+        self._module_state.class_types = value
+
+    @property
+    def _callable_abi_metadata(self) -> MirCallableAbiMetadata:
+        return self._module_state.callable_abi_metadata
+
+    @_callable_abi_metadata.setter
+    def _callable_abi_metadata(self, value: MirCallableAbiMetadata) -> None:
+        self._module_state.callable_abi_metadata = value
+
+    @property
+    def _vref_witness_descriptors(self) -> dict[str, object]:
+        return self._module_state.vref_witness_descriptors
+
+    @_vref_witness_descriptors.setter
+    def _vref_witness_descriptors(self, value: dict[str, object]) -> None:
+        self._module_state.vref_witness_descriptors = value
+
+    @property
+    def _vref_witness_lookup_entries(self) -> dict[tuple[int, int], object]:
+        return self._module_state.vref_witness_lookup_entries
+
+    @_vref_witness_lookup_entries.setter
+    def _vref_witness_lookup_entries(
+        self, value: dict[tuple[int, int], object]
+    ) -> None:
+        self._module_state.vref_witness_lookup_entries = value
+
+    @property
+    def _type_object_static_witness_table_descriptors(self) -> dict[str, object]:
+        return self._module_state.type_object_static_witness_table_descriptors
+
+    @_type_object_static_witness_table_descriptors.setter
+    def _type_object_static_witness_table_descriptors(
+        self, value: dict[str, object]
+    ) -> None:
+        self._module_state.type_object_static_witness_table_descriptors = value
+
+    @property
+    def _type_object_constructor_table_descriptors(self) -> dict[str, object]:
+        return self._module_state.type_object_constructor_table_descriptors
+
+    @_type_object_constructor_table_descriptors.setter
+    def _type_object_constructor_table_descriptors(
+        self, value: dict[str, object]
+    ) -> None:
+        self._module_state.type_object_constructor_table_descriptors = value
+
+    @property
+    def _type_object_result_layout_descriptors(self) -> dict[str, object]:
+        return self._module_state.type_object_result_layout_descriptors
+
+    @_type_object_result_layout_descriptors.setter
+    def _type_object_result_layout_descriptors(
+        self, value: dict[str, object]
+    ) -> None:
+        self._module_state.type_object_result_layout_descriptors = value
+
+    @property
+    @override
+    def _external_dependency_value_type_origins(self) -> dict[str, str]:
+        return self._module_state.external_dependency_value_type_origins
+
+    @_external_dependency_value_type_origins.setter
+    def _external_dependency_value_type_origins(self, value: dict[str, str]) -> None:
+        self._module_state.external_dependency_value_type_origins = value
+
+    @property
+    @override
+    def _builder(self) -> object | None:
+        return self._module_state.builder
+
+    @_builder.setter
+    def _builder(self, value: object | None) -> None:
+        self._module_state.builder = value
+
+    @property
+    def _global_strs(self) -> list[ContainerIRValueLike]:
+        return self._module_state.global_strs
+
+    @_global_strs.setter
+    def _global_strs(self, value: list[ContainerIRValueLike]) -> None:
+        self._module_state.global_strs = value
+
+    @property
+    @override
+    def _unsigned_values(self) -> set[str]:
+        return self._module_state.unsigned_values
+
+    @_unsigned_values.setter
+    def _unsigned_values(self, value: set[str]) -> None:
+        self._module_state.unsigned_values = value
 
     @property
     def _hir_classes(self) -> list[HirClass]:

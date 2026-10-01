@@ -3753,3 +3753,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   级联 Unknown/Any 和 protected-member 边界为主。
 - 该快照确认 PRE-002 全仓静态类型尚未完成；此前 `925 modules / 0 findings` 仅是 coding-standard strict 结果，不能替代 BasedPyright 证明。
   本轮不以宽泛 suppression 或类型逃逸压低数字，继续按 feature contract 批次处理。
+
+### 2026-10-01 PRE-004 LLVM module-state ownership increment
+
+- 新增 `CodegenModuleState`，集中拥有 LLVM module generation 的 var/block/function/global caches、ABI metadata、vref/type-object descriptors、
+  external dependency metadata、builder、global strings 与 unsigned-name facts；`LLVMCodeGen` 只保留 typed property 兼容现有 fragments。
+- 未改变 primitive/runtime ABI type 初始化顺序、MIR declaration 顺序或 function-body cache reset 语义。目标 compileall、Ruff、BasedPyright
+  `0 errors / 0 warnings`，全 codegen structure `61 passed / 108 subtests`；LLVMCodeGen 其余 primitive type/session 与 PRE-013 长门禁仍未完成。

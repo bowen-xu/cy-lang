@@ -32,9 +32,20 @@ __all__: list[str] = ["ContainerCleanupHost"]
 class ContainerCleanupHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle capability。"""
 
-    _builder: object
-    _external_dependency_value_type_origins: dict[str, str]
-    _func_cache: dict[str, object]
+    @property
+    def _builder(self) -> object: ...
+    @_builder.setter
+    def _builder(self, value: object) -> None: ...
+    @property
+    def _external_dependency_value_type_origins(self) -> dict[str, str]: ...
+    @_external_dependency_value_type_origins.setter
+    def _external_dependency_value_type_origins(
+        self, value: dict[str, str]
+    ) -> None: ...
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
+    @_func_cache.setter
+    def _func_cache(self, value: dict[str, object]) -> None: ...
     _int64: object
     _int8: object
     _void: object

@@ -2118,3 +2118,6 @@ cleanup/ABI 边界；variant structure `8 passed / 16 subtests`，standalone mix
 unit/integration 与 ABI/LLJIT/native 长门禁未计入通过。
 全仓 BasedPyright 复核：`cyc typeflow tools` 当前 `4350 errors / 27605 warnings / 0 notes`，属于尚未闭合的静态 contract/typeflow/tools 库存；
 不能用 coding-standard 0 findings 代替该证据。
+2026-10-01 PRE-004 LLVM module-state ownership increment：codegen 语法单元的 caches、ABI/vref/type-object descriptor、builder 与 global metadata
+已由 `CodegenModuleState` 持有，保持 runtime ABI 初始化与 function cache 生命周期；目标 BasedPyright/Ruff/compileall 通过，codegen structure `61 passed /
+108 subtests`。LLVMCodeGen 剩余 session 与最终 ABI/LLJIT/native 验证仍未完成。

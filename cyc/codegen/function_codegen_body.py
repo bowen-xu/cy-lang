@@ -16,11 +16,6 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr
 
 __all__: list[str] = ["FunctionCodegenBodyMixin"]
 
-type _Builder = object | None
-type _VarCache = dict[str, object]
-type _MirCache = dict[int, object]
-type _Names = set[str]
-type _Blocks = dict[str, object]
 type _LandingBlocks = dict[str, MirLandingPad]
 type _Function = MirFunction | None
 
@@ -29,17 +24,12 @@ class FunctionCodegenBodyMixin:
     """建立逐 function 状态并按 MIR block 顺序生成 backend IR。"""
 
     # 这些字段由 function entry 统一初始化。
-    _builder: _Builder  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-    _var_cache: _VarCache  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-    _mir_var_cache: _MirCache  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-    _unsigned_values: _Names  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
     _current_landing_blocks: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
         _LandingBlocks
     )
     _current_mir_function: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
         _Function
     )
-    _block_cache: _Blocks  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
 
     def _generate_function(self: FunctionCodegenHost, function: MirFunction) -> None:
         """把一个 MIR function body 翻译为 backend IR。"""
@@ -52,16 +42,16 @@ class FunctionCodegenBodyMixin:
             return
 
         entry_block = self._append_basic_block(llvm_function, "entry")
-        self._builder: object | None = self._ir_builder_at(entry_block)
-        self._var_cache: dict[str, object] = {}
-        self._mir_var_cache: dict[int, object] = {}
-        self._unsigned_values: set[str] = set()
+        self._builder = self._ir_builder_at(entry_block)
+        self._var_cache = {}
+        self._mir_var_cache = {}
+        self._unsigned_values = set()
         self._current_landing_blocks = (
             function_landing_blocks(function)
         )
         self._current_mir_function: MirFunction | None = function
         self._seed_function_globals()
-        self._block_cache: dict[str, object] = {"entry": entry_block}
+        self._block_cache = {"entry": entry_block}
 
         arguments = self._function_args(llvm_function)
         for index, parameter in enumerate(function.params):

@@ -15,9 +15,6 @@ __all__: list[str] = ["GlobalCodegenMixin"]
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
 
-    # 该缓存由声明阶段初始化，mixin 本身不拥有其生命周期。
-    _global_var_cache: dict[str, object]  # pyright: ignore[reportUninitializedInstanceVariable]
-
     def _declare_global_var(
         self: GlobalCodegenHost,
         global_var: MirGlobalVar,
