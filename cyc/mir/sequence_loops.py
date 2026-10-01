@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Protocol, cast
+
 from cyc.hir.nodes import (
+    HirCall,
     HirCrefType,
     HirFor,
     HirFunction,
@@ -14,16 +17,107 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.exception_context import CleanVrefInvokeMixin
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+
+if TYPE_CHECKING:
+    from cyc.mir.exception_lowering_host import ExceptionLoweringHost
+else:
+
+    class ExceptionLoweringHost:
+        """运行时空宿主；静态 contract 仅在类型检查阶段生效。"""
 
 __all__: list[str] = ["SequenceLoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _SequenceLoopHost(ExceptionLoweringHost, Protocol):
+        """声明 sequence protocol fragment 消费的 host contract。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _class_fields: dict[str, dict[str, int]]
+        _loop_stack: list[object]
+
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> object: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+        def _lower_sequence_protocol_index_loop(
+            self,
+            stmt: HirFor,
+            obj_var: MirVar,
+            len_var: MirVar,
+            getitem_method: HirFunction,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _emit_sequence_protocol_len(
+            self, obj_var: MirVar, len_method: HirFunction
+        ) -> MirVar: ...
+        def _emit_sequence_protocol_getitem(
+            self,
+            obj_var: MirVar,
+            idx_var: MirVar,
+            getitem_method: HirFunction,
+            value_type: HirType,
+        ) -> MirVar: ...
+        def _emit_sequence_protocol_getitem_addr(
+            self,
+            obj_var: MirVar,
+            idx_var: MirVar,
+            getitem_method: HirFunction,
+        ) -> MirVar | None: ...
+        def _sequence_protocol_item_type(self, getitem_method: HirFunction) -> HirType: ...
+        def _emit_sequence_protocol_method_call(
+            self,
+            obj_var: MirVar,
+            method: HirFunction,
+            args: list[MirVar],
+            result: MirVar,
+        ) -> None: ...
+        def _sequence_vref_call_uses_clean_abi(self, method: HirFunction) -> bool: ...
+        def _mangle_method_name(self, method: HirFunction) -> str: ...
+        def _emit_clean_vref_method_invoke(
+            self,
+            obj_var: MirVar,
+            method: HirFunction,
+            args: list[MirVar],
+            result: MirVar,
+        ) -> bool: ...
+        def _call_may_unwind_for_function_cleanup(
+            self, resolved_func: HirFunction | None
+        ) -> bool: ...
+        def _current_function_can_use_clean_dynamic_dispatch(self) -> bool: ...
+
+else:
+
+    class _SequenceLoopHost:
+        """运行时空基类；静态检查阶段由 sequence contract 替代。"""
 
 
 class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
     """Lower 使用 `__len__`/`__getitem__` 的 sequence protocol 循环。"""
 
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
     def _lower_for_sequence_protocol(
-        self,
+        self: _SequenceLoopHost,
         stmt: HirFor,
         iterable_type: HirType,
     ) -> None:
@@ -52,13 +146,15 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
     def _lower_for_enumerate_sequence_protocol(
-        self,
+        self: _SequenceLoopHost,
         stmt: HirFor,
         iterable_type: HirType,
     ) -> None:
         del iterable_type
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(sequence protocol) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(sequence protocol) requires a call source")
         len_method = stmt.loop_dispatch.sequence_len_function
         getitem_method = stmt.loop_dispatch.sequence_getitem_function
         if not isinstance(len_method, HirFunction) or not isinstance(
@@ -83,7 +179,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
     def _lower_sequence_protocol_index_loop(
-        self,
+        self: _SequenceLoopHost,
         stmt: HirFor,
         obj_var: MirVar,
         len_var: MirVar,
@@ -224,7 +320,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             self._restore_loop_target(target_name, old_binding)
 
     def _emit_sequence_protocol_len(
-        self,
+        self: _SequenceLoopHost,
         obj_var: MirVar,
         len_method: HirFunction,
     ) -> MirVar:
@@ -234,7 +330,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         return result
 
     def _emit_sequence_protocol_getitem(
-        self,
+        self: _SequenceLoopHost,
         obj_var: MirVar,
         idx_var: MirVar,
         getitem_method: HirFunction,
@@ -264,7 +360,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         return result
 
     def _emit_sequence_protocol_getitem_addr(
-        self,
+        self: _SequenceLoopHost,
         obj_var: MirVar,
         idx_var: MirVar,
         getitem_method: HirFunction,
@@ -283,7 +379,9 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         return result
 
-    def _sequence_protocol_item_type(self, getitem_method: HirFunction) -> HirType:
+    def _sequence_protocol_item_type(
+        self: _SequenceLoopHost, getitem_method: HirFunction
+    ) -> HirType:
         raw_type = (
             self._canonical_type(getitem_method.return_type)
             if getitem_method.return_type
@@ -294,20 +392,22 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         return raw_type
 
     def _emit_sequence_protocol_method_call(
-        self,
+        self: _SequenceLoopHost,
         obj_var: MirVar,
         method: HirFunction,
         args: list[MirVar],
         result: MirVar,
     ) -> None:
-        if isinstance(self._canonical_type(obj_var.type), HirVrefType):
+        obj_type = cast(HirType | None, obj_var.type)
+        canonical_obj_type = self._canonical_type(obj_type)
+        if isinstance(canonical_obj_type, HirVrefType):
             if self._sequence_vref_call_uses_clean_abi(method):
                 if self._emit_clean_vref_method_invoke(obj_var, method, args, result):
                     return
                 meta = {
                     "method": method,
                     "args": args,
-                    "target_type": self._canonical_type(obj_var.type).inner,
+                    "target_type": canonical_obj_type.inner,
                     "vref_abi": "clean",
                 }
                 self._current_block.instructions.append(
@@ -329,16 +429,18 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
-            return_type=result.type,
+            return_type=cast(HirType | None, result.type),
             may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
 
-    def _sequence_vref_call_uses_clean_abi(self, method: HirFunction) -> bool:
+    def _sequence_vref_call_uses_clean_abi(
+        self: _SequenceLoopHost, method: HirFunction
+    ) -> bool:
         if not self._current_function_can_use_clean_dynamic_dispatch():
             return False
         return self._uses_zero_cost_exceptions()
 
-    def _mangle_method_name(self, method: HirFunction) -> str:
+    def _mangle_method_name(self: _SequenceLoopHost, method: HirFunction) -> str:
         owner_cls_name = method.symbol_identity.owner_name
         if owner_cls_name is None and method.params:
             self_type = (

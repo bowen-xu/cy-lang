@@ -2230,6 +2230,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `RangeLoopLoweringMixin` 通过窄 `_RangeLoopHost` contract 解耦 range 参数 lowering、方向条件、loop target binding、CFG 与 cleanup；range source 在 fragment 边界显式收窄为 `HirCall`，不改变 step=0 检查、正/负步进语义、ownership、zero-cost EH 或 ABI。
 - 目标文件 BasedPyright `0 errors / 36 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，range/typeflow 窄回归 `17 passed`。MIR 全包由 `1,050` 降至 `1,032 errors / 3,182 warnings`；其余 iterator/loop、composition-root 与最终 ABI/LLJIT/native 长门禁仍未完成。
 
+### 2026-10-02 PRE-002 MIR sequence-protocol loop host closure
+
+- `SequenceLoopLoweringMixin` 通过窄 `_SequenceLoopHost` contract 解耦 `__len__`/`__getitem__` receiver、method dispatch、index CFG、target binding 与 zero-cost unwind；`enumerate` source 在 fragment 边界显式收窄为 `HirCall`，不改变 sequence protocol 调用顺序、vref clean ABI、ownership、zero-cost EH 或 ABI。
+- 目标文件 BasedPyright `0 errors / 54 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，sequence/EH 窄回归 `54 passed`。MIR 全包由 `1,032` 降至 `1,004 errors / 3,071 warnings`；其余 iterator/loop、composition-root 与最终 ABI/LLJIT/native 长门禁仍未完成。
+
 ### 2026-09-30 PRE-002 expression/predicate/invoke host contracts
 
 - 为 `typeflow/engine_expression_dispatch.py`、`engine_expected_predicates.py` 与 `engine_invoke.py` 建立显式宿主
