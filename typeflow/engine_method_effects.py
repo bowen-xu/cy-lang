@@ -74,6 +74,8 @@ class _MethodEffectsHost(Protocol):
     _arg_storage_signature: Callable[..., tuple[str, ...]]
     _solve_method_summary: Callable[..., AbstractValue]
     _apply_positional_custom_method_effects: Callable[..., tuple[TypeEnv, bool]]
+    _apply_positional_builtin_effects: Callable[..., TypeEnv | None]
+    _apply_positional_builtin_type_effects: Callable[..., tuple[TypeEnv, bool]]
 
 
 class MethodEffects:
@@ -112,159 +114,33 @@ class MethodEffects:
                 call_site=call_site,
                 stop_iteration_only=stop_iteration_only,
             )
-        if self._infer_builtin_method(expr.method_name, receiver, args[1:]) is not None:
-            if self._builtin_method_mutates_receiver(expr.method_name, receiver):
-                if stop_iteration_only:
-                    if expr.method_name == "sort":
-                        key, reverse = self._list_sort_key_reverse_args(args[1:])
-                        branch = TypeEnv.unreachable()
-                        current = env
-                        if reverse is not None:
-                            reverse_expr = self._arg_expr_for_value_slot(
-                                args[1:], arg_exprs[1:], reverse
-                            )
-                            reverse_branch, current = (
-                                self._apply_bool_like_stop_prefix_and_normal_effects(
-                                    reverse_expr,
-                                    reverse,
-                                    current,
-                                    call_site=f"{call_site}:reverse",
-                                )
-                            )
-                            branch = branch.join(
-                                reverse_branch, max_members=self.max_variant_members
-                            )
-                        if self._sort_key_callback_may_raise_stop_iteration(
-                            "list.sort", key, receiver, current
-                        ):
-                            branch = branch.join(
-                                self._apply_sort_key_callback_effects(
-                                    "list.sort",
-                                    key,
-                                    receiver,
-                                    current,
-                                    call_site=call_site,
-                                    stop_iteration_only=True,
-                                ),
-                                max_members=self.max_variant_members,
-                            )
-                        return branch if branch.reachable else env
-                    return self._apply_builtin_method_iterable_consumption_effects(
-                        expr.method_name,
-                        arg_exprs[1:],
-                        receiver,
-                        args[1:],
-                        env,
-                        stop_iteration_only=True,
-                    )
-                root_name = self._field_assignment_root_name(expr.receiver)
-                if root_name is not None:
-                    self._record_param_mutation(root_name)
-                current = env
-                if expr.method_name == "sort":
-                    _, reverse = self._list_sort_key_reverse_args(args[1:])
-                    if reverse is not None:
-                        current = self._apply_bool_like_value_effects(
-                            self._arg_expr_for_value_slot(args[1:], arg_exprs[1:], reverse),
-                            reverse,
-                            current,
-                            call_site=f"{call_site}:reverse",
-                        )
-                current = current.invalidate_value_fields(receiver)
-                current = self._apply_builtin_method_iterable_consumption_effects(
-                    expr.method_name,
-                    arg_exprs[1:],
-                    receiver,
-                    args[1:],
-                    current,
-                )
-                if expr.method_name == "sort":
-                    key, _ = self._list_sort_key_reverse_args(args[1:])
-                    current = self._apply_sort_key_callback_effects(
-                        "list.sort",
-                        key,
-                        receiver,
-                        current,
-                        call_site=call_site,
-                    )
-                return self._update_static_builtin_method_fact(expr, receiver, args[1:], current)
-            return self._apply_builtin_readonly_method_effects(
-                expr.method_name,
-                expr.receiver,
-                arg_exprs[1:],
-                receiver,
-                args[1:],
-                env,
-                stop_iteration_only=stop_iteration_only,
-            )
+        builtin_effects = self._apply_positional_builtin_effects(
+            expr,
+            arg_exprs,
+            receiver,
+            args[1:],
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if builtin_effects is not None:
+            return builtin_effects
         current = TypeEnv.unreachable()
         matched = False
         for typ in self._method_receiver_dispatch_types(receiver):
             member_receiver = receiver.with_type_set(
                 TypeSet.of(typ), origin=f"builtin method effects {typ}"
             )
-            if self._infer_builtin_method(expr.method_name, member_receiver, args[1:]) is not None:
-                if self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
-                    if stop_iteration_only:
-                        branch = self._apply_builtin_method_iterable_consumption_effects(
-                            expr.method_name,
-                            arg_exprs[1:],
-                            member_receiver,
-                            args[1:],
-                            env,
-                            stop_iteration_only=True,
-                        )
-                        if expr.method_name == "sort":
-                            key, _ = self._list_sort_key_reverse_args(args[1:])
-                            branch = self._apply_sort_key_callback_effects(
-                                "list.sort",
-                                key,
-                                member_receiver,
-                                branch,
-                                call_site=call_site,
-                                stop_iteration_only=True,
-                            )
-                        current = current.join(branch, max_members=self.max_variant_members)
-                        matched = True
-                        continue
-                    root_name = self._field_assignment_root_name(expr.receiver)
-                    if root_name is not None:
-                        self._record_param_mutation(root_name)
-                    branch = env.invalidate_value_fields(member_receiver)
-                    branch = self._apply_builtin_method_iterable_consumption_effects(
-                        expr.method_name,
-                        arg_exprs[1:],
-                        member_receiver,
-                        args[1:],
-                        branch,
-                    )
-                    if expr.method_name == "sort":
-                        key, _ = self._list_sort_key_reverse_args(args[1:])
-                        branch = self._apply_sort_key_callback_effects(
-                            "list.sort",
-                            key,
-                            member_receiver,
-                            branch,
-                            call_site=call_site,
-                        )
-                    branch = self._clear_static_container_facts(
-                        expr.receiver,
-                        member_receiver,
-                        branch,
-                        extra_values=self._builtin_mutation_written_values(
-                            expr.method_name, args[1:]
-                        ),
-                    )
-                else:
-                    branch = self._apply_builtin_readonly_method_effects(
-                        expr.method_name,
-                        expr.receiver,
-                        arg_exprs[1:],
-                        member_receiver,
-                        args[1:],
-                        env,
-                        stop_iteration_only=stop_iteration_only,
-                    )
+            branch, branch_matched = self._apply_positional_builtin_type_effects(
+                expr,
+                arg_exprs,
+                member_receiver,
+                args[1:],
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
+            )
+            if branch_matched:
                 current = current.join(branch, max_members=self.max_variant_members)
                 matched = True
                 continue
@@ -284,6 +160,180 @@ class MethodEffects:
                 )
                 matched = True
         return current if matched else env
+
+    def _apply_positional_builtin_effects(
+        self: _MethodEffectsHost,
+        expr: MethodCall,
+        arg_exprs: tuple[Expr, ...],
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> TypeEnv | None:
+        """应用 receiver 已确定时的 builtin method effects。"""
+        if self._infer_builtin_method(expr.method_name, receiver, args) is None:
+            return None
+        if not self._builtin_method_mutates_receiver(expr.method_name, receiver):
+            return self._apply_builtin_readonly_method_effects(
+                expr.method_name,
+                expr.receiver,
+                arg_exprs[1:],
+                receiver,
+                args,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+        if stop_iteration_only:
+            if expr.method_name != "sort":
+                return self._apply_builtin_method_iterable_consumption_effects(
+                    expr.method_name,
+                    arg_exprs[1:],
+                    receiver,
+                    args,
+                    env,
+                    stop_iteration_only=True,
+                )
+            key, reverse = self._list_sort_key_reverse_args(args)
+            branch = TypeEnv.unreachable()
+            current = env
+            if reverse is not None:
+                reverse_expr = self._arg_expr_for_value_slot(
+                    args, arg_exprs[1:], reverse
+                )
+                reverse_branch, current = (
+                    self._apply_bool_like_stop_prefix_and_normal_effects(
+                        reverse_expr,
+                        reverse,
+                        current,
+                        call_site=f"{call_site}:reverse",
+                    )
+                )
+                branch = branch.join(
+                    reverse_branch, max_members=self.max_variant_members
+                )
+            if self._sort_key_callback_may_raise_stop_iteration(
+                "list.sort", key, receiver, current
+            ):
+                branch = branch.join(
+                    self._apply_sort_key_callback_effects(
+                        "list.sort",
+                        key,
+                        receiver,
+                        current,
+                        call_site=call_site,
+                        stop_iteration_only=True,
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            return branch if branch.reachable else env
+        root_name = self._field_assignment_root_name(expr.receiver)
+        if root_name is not None:
+            self._record_param_mutation(root_name)
+        current = env
+        if expr.method_name == "sort":
+            _, reverse = self._list_sort_key_reverse_args(args)
+            if reverse is not None:
+                current = self._apply_bool_like_value_effects(
+                    self._arg_expr_for_value_slot(args, arg_exprs[1:], reverse),
+                    reverse,
+                    current,
+                    call_site=f"{call_site}:reverse",
+                )
+        current = current.invalidate_value_fields(receiver)
+        current = self._apply_builtin_method_iterable_consumption_effects(
+            expr.method_name,
+            arg_exprs[1:],
+            receiver,
+            args,
+            current,
+        )
+        if expr.method_name == "sort":
+            key, _ = self._list_sort_key_reverse_args(args)
+            current = self._apply_sort_key_callback_effects(
+                "list.sort",
+                key,
+                receiver,
+                current,
+                call_site=call_site,
+            )
+        return self._update_static_builtin_method_fact(expr, receiver, args, current)
+
+    def _apply_positional_builtin_type_effects(
+        self: _MethodEffectsHost,
+        expr: MethodCall,
+        arg_exprs: tuple[Expr, ...],
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> tuple[TypeEnv, bool]:
+        """应用单一 receiver type 的 builtin method effects。"""
+        if self._infer_builtin_method(expr.method_name, receiver, args) is None:
+            return TypeEnv.unreachable(), False
+        if self._builtin_method_mutates_receiver(expr.method_name, receiver):
+            if stop_iteration_only:
+                branch = self._apply_builtin_method_iterable_consumption_effects(
+                    expr.method_name,
+                    arg_exprs[1:],
+                    receiver,
+                    args,
+                    env,
+                    stop_iteration_only=True,
+                )
+                if expr.method_name == "sort":
+                    key, _ = self._list_sort_key_reverse_args(args)
+                    branch = self._apply_sort_key_callback_effects(
+                        "list.sort",
+                        key,
+                        receiver,
+                        branch,
+                        call_site=call_site,
+                        stop_iteration_only=True,
+                    )
+                return branch, True
+            root_name = self._field_assignment_root_name(expr.receiver)
+            if root_name is not None:
+                self._record_param_mutation(root_name)
+            branch = env.invalidate_value_fields(receiver)
+            branch = self._apply_builtin_method_iterable_consumption_effects(
+                expr.method_name,
+                arg_exprs[1:],
+                receiver,
+                args,
+                branch,
+            )
+            if expr.method_name == "sort":
+                key, _ = self._list_sort_key_reverse_args(args)
+                branch = self._apply_sort_key_callback_effects(
+                    "list.sort",
+                    key,
+                    receiver,
+                    branch,
+                    call_site=call_site,
+                )
+            branch = self._clear_static_container_facts(
+                expr.receiver,
+                receiver,
+                branch,
+                extra_values=self._builtin_mutation_written_values(
+                    expr.method_name, args
+                ),
+            )
+        else:
+            branch = self._apply_builtin_readonly_method_effects(
+                expr.method_name,
+                expr.receiver,
+                arg_exprs[1:],
+                receiver,
+                args,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+        return branch, True
 
     def _apply_positional_custom_method_effects(
         self: _MethodEffectsHost,

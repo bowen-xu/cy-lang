@@ -1762,3 +1762,7 @@ summary materialization 语义保持不变。目标 compileall/Ruff/BasedPyright
 2026-10-01 PRE-010 TypeFlow positional custom-method dispatch closure：无 kwargs method-effects 的 class-layer lookup、generic
 specialization、interface receiver narrowing 与 summary materialization 已迁入独立协作者；stop-iteration 过滤、layer short-circuit 和
 effect join 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow positional builtin-effects closure：无 kwargs method-effects 的 direct builtin receiver effects 与单一
+receiver-type builtin dispatch 已迁入独立协作者；sort stop-iteration、callback effects、readonly path、mutation cleanup 和 static-facts
+更新语义保持不变。目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
