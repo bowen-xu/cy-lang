@@ -138,6 +138,7 @@ class _ExpressionInferenceHost(Protocol):
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_method_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_collection_literal_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_raise_value_for_statement: Callable[..., TypeEnv]
     _infer_call_args: Callable[..., list[AbstractValue]]
     _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
@@ -175,44 +176,8 @@ class ExpressionInference:
             return self._infer_placement_new_for_statement(expr, env)
         if isinstance(expr, PlacementArray):
             return self._infer_placement_array_for_statement(expr, env)
-        if isinstance(expr, ListLiteral):
-            current = env
-            element_values: list[AbstractValue] = []
-            for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(element, current)
-                element_values.append(element_value)
-            return self._list_literal_from_values(expr, element_values, env=current), current
-        if isinstance(expr, ArrayLiteral):
-            current = env
-            element_values: list[AbstractValue] = []
-            for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(element, current)
-                element_values.append(element_value)
-            return self._array_literal_from_values(
-                expr, tuple(element_values), env=current
-            ), current
-        if isinstance(expr, SetLiteral):
-            current = env
-            element_values: list[AbstractValue] = []
-            for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(element, current)
-                element_values.append(element_value)
-            return self._set_literal_from_values(expr, element_values, env=current), current
-        if isinstance(expr, TupleLiteral):
-            current = env
-            element_values: list[AbstractValue] = []
-            for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(element, current)
-                element_values.append(element_value)
-            return self._tuple_literal_from_values(element_values, env=current), current
-        if isinstance(expr, DictLiteral):
-            current = env
-            entries: list[tuple[AbstractValue, AbstractValue]] = []
-            for key_expr, value_expr in expr.entries:
-                key_value, current = self._infer_expr_for_statement(key_expr, current)
-                item_value, current = self._infer_expr_for_statement(value_expr, current)
-                entries.append((key_value, item_value))
-            return self._dict_literal_from_values(expr, entries, env=current), current
+        if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral, DictLiteral)):
+            return self._infer_collection_literal_for_statement(expr, env)
         if isinstance(expr, BinOp):
             left, current = self._infer_expr_for_statement(expr.left, env)
             right, current = self._infer_expr_for_statement(expr.right, current)
@@ -347,6 +312,41 @@ class ExpressionInference:
             ), current
         value = self.infer_expr(expr, env)
         return value, env
+
+    def _infer_collection_literal_for_statement(
+        self: _ExpressionInferenceHost,
+        expr: Expr,
+        env: TypeEnv,
+    ) -> tuple[AbstractValue, TypeEnv]:
+        """按容器语法单元推导 collection literal 及其子表达式。"""
+        current = env
+        if isinstance(expr, DictLiteral):
+            entries: list[tuple[AbstractValue, AbstractValue]] = []
+            for key_expr, value_expr in expr.entries:
+                key_value, current = self._infer_expr_for_statement(key_expr, current)
+                item_value, current = self._infer_expr_for_statement(
+                    value_expr, current
+                )
+                entries.append((key_value, item_value))
+            return self._dict_literal_from_values(expr, entries, env=current), current
+
+        if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral)):
+            element_values: list[AbstractValue] = []
+            for element in expr.elements:
+                element_value, current = self._infer_expr_for_statement(element, current)
+                element_values.append(element_value)
+            if isinstance(expr, ListLiteral):
+                return self._list_literal_from_values(
+                    expr, element_values, env=current
+                ), current
+            if isinstance(expr, ArrayLiteral):
+                return self._array_literal_from_values(
+                    expr, tuple(element_values), env=current
+                ), current
+            if isinstance(expr, SetLiteral):
+                return self._set_literal_from_values(expr, element_values, env=current), current
+            return self._tuple_literal_from_values(element_values, env=current), current
+        raise TypeFlowError("unsupported collection literal")
 
     def _infer_call_for_statement(
         self: _ExpressionInferenceHost, expr: Call, env: TypeEnv

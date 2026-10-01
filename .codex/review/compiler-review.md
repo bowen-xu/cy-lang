@@ -1706,3 +1706,7 @@ BasedPyright 通过，index/count 精准回归 `246 passed / 5 subtests`，TypeF
 dispatch 和 effect application 已拆为窄职责方法，expression root 只保留 grammar dispatch；iterator exhaustion、readonly receiver 与
 allocation metadata 顺序不变。目标 compileall/Ruff/BasedPyright 通过，调用/方法精准回归 `445 passed / 249 subtests`，TypeFlow 全集
 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow collection-literal closure：list/array/set/tuple/dict literal 的 child traversal 与 materialization 已迁入
+独立 grammar-family 方法，root 只做 collection dispatch；dict key/value 顺序、container effect 与 storage metadata 保持不变。目标
+compileall/Ruff/BasedPyright 通过，literal/collection `53 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
