@@ -2203,7 +2203,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 验证：目标 compileall、Ruff、BasedPyright `0 errors / 57 warnings`；完整 TypeFlow `2129 passed / 383 subtests`；
   全目录 TypeFlow 静态快照降至 `1408 errors / 9663 warnings`。
 - adapter、tools 其余静态债务、composition-root 完整迁移、长函数拆分以及 PRE-013 最终 ABI/LLJIT/native 门禁
-  仍未完成。
+仍未完成。
 
 ### 2026-10-02 PRE-002 MIR array-index loop host closure
 
@@ -4205,3 +4205,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   Ruff/compileall/coding-standard/feature ownership 通过，iterator/EH 回归 `212 passed / 10 subtests`，exception integration `282 passed /
   35 subtests`。MIR 全包由 `1,279` 降至 `1,227 errors`，其余 iterator/loop、composition-root、生成边界与最终 ABI/LLJIT/native 长门禁
  仍未完成。
+
+### 2026-10-02 PRE-002 MIR type-helper host contract closure
+
+- `type_helpers.py` 通过 TYPE_CHECKING-only `_TypeHelperHost` 明确类型归一化、协议/类接口判定、iterator metadata、variant index 与 primitive
+  grounding 能力；字段规范化使用显式 cast 保留原位 mutation 语义，不改变 runtime MRO、ownership 或 ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard 通过；type identity/ref/variant 与 attribute/EH 窄回归 `170 passed`，exception
+  integration `282 passed / 35 subtests`；MIR 全包由 `825` 降至 `788 errors / 2,886 warnings`。剩余 MIR、composition-root、生成边界与最终
+  ABI/LLJIT/native 门禁仍列为未完成。
