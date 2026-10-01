@@ -3553,3 +3553,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 主入口降至 46 行，协作者为 96/98 行；同步扩展 `ConstructorExpressionHost` 静态 contract。compileall/Ruff 通过，constructor/ABI 精准回归
   `217 passed / 23 subtests`，MIR EH `143 passed`。
 - BasedPyright 未新增未知成员/参数错误；目标文件仍保留原有 3 条 mixin-self 基线错误，未用 suppression 掩盖。
+
+### 2026-10-01 PRE-010 MIR call-expression lowering closure
+
+- 将 `cyc/mir/expression_calls.py::_lower_call_expr` 拆为 unpack temporary、special-form dispatch、direct target resolution、argument ABI
+  materialization 与 final call/invoke emission 五个职责；保留 deref/attribute/interface/variant/class constructor、grounded/builtin、zero-value
+  call、captured arguments、keyword completion、clean callable ownership 及 zero-cost unwind 语义。
+- 主入口降至 7 行，目标 compileall/Ruff 通过；call/ABI/owned-result 精准回归 `212 passed / 3 subtests`，MIR EH `143 passed`。
+- BasedPyright 直接扫描 mixin 文件会展开既有 composition-host unknown-member 债务；本批未新增 suppression，完整 gate 仍待最终批次统一复核。

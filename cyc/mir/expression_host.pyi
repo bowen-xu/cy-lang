@@ -57,6 +57,27 @@ class ExpressionLoweringContext:
     def _lower_binop_expr(self, _expr: HirBinOp) -> ExpressionLoweringResult: ...
     def _lower_unary_expr(self, _expr: HirUnaryOp) -> ExpressionLoweringResult: ...
     def _lower_call_expr(self, _expr: HirCall) -> ExpressionLoweringResult: ...
+    def _lower_call_special_cases(
+        self, _expr: HirCall
+    ) -> ExpressionLoweringResult | None: ...
+    def _resolve_direct_call_target(
+        self, _expr: HirCall
+    ) -> tuple[
+        str,
+        HirFunction | None,
+        MirVar | None,
+        HirType | None,
+        list[HirExpression],
+        set[int],
+    ]: ...
+    def _lower_call_arguments(
+        self,
+        _args: list[HirExpression],
+        _lvalue_argument_ids: set[int],
+        _resolved_func: HirFunction | None,
+        _callee_value: MirVar | None,
+    ) -> tuple[list[MirVar], bool]: ...
+    def _lower_direct_call_expr(self, _expr: HirCall) -> ExpressionLoweringResult: ...
     def _lower_attr_expr(self, _expr: HirAttr) -> ExpressionLoweringResult: ...
     def _lower_isinstance_expr(
         self, _expr: HirIsinstance

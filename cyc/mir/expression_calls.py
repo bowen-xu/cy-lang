@@ -41,7 +41,17 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
     """Lower direct calls, method calls, constructors, and call-like deref."""
 
     def _lower_call_expr(self, expr: HirCall) -> ExpressionLoweringResult:
+        """Lower a call after dispatching special forms and direct calls."""
         self._lower_call_unpack_temps(expr)
+        special = self._lower_call_special_cases(expr)
+        if special is not None:
+            return special
+        return self._lower_direct_call_expr(expr)
+
+    def _lower_call_special_cases(
+        self,
+        expr: HirCall,
+    ) -> ExpressionLoweringResult | None:
 
         deref_call = self._lower_explicit_deref_call(expr)
         if deref_call is not None:
@@ -97,18 +107,31 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 self._current_func, expr.resolved_type
             ), expr.resolved_type
 
+        if isinstance(expr.callee, HirNameRef):
+            callee_name = expr.callee.name
+            if self._grounding.is_function(callee_name):
+                return self._emit_grounded_call(callee_name, expr.args), None
+            builtin_call = self._lower_builtin_call_expr(expr, callee_name)
+            if builtin_call is not None:
+                return builtin_call
+
+        return None
+
+    def _resolve_direct_call_target(
+        self,
+        expr: HirCall,
+    ) -> tuple[
+        str,
+        HirFunction | None,
+        MirVar | None,
+        HirType | None,
+        list[HirExpression],
+        set[int],
+    ]:
         callee_name = "unknown"
         resolved_func = None
         if isinstance(expr.callee, HirNameRef):
             callee_name = expr.callee.name
-
-            # Grounded extern calls
-            if self._grounding.is_function(callee_name):
-                return self._emit_grounded_call(callee_name, expr.args), None
-
-            builtin_call = self._lower_builtin_call_expr(expr, callee_name)
-            if builtin_call is not None:
-                return builtin_call
 
             if expr.callee.resolved_def and isinstance(
                 expr.callee.resolved_def, HirVarDecl
@@ -158,6 +181,22 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         if resolved_func and len(args) < len(resolved_func.params):
             args = self._complete_call_args(resolved_func, args, {})
 
+        return (
+            callee_name,
+            resolved_func,
+            callee_value,
+            callee_func_type,
+            args,
+            lvalue_argument_ids,
+        )
+
+    def _lower_call_arguments(
+        self,
+        args: list[HirExpression],
+        lvalue_argument_ids: set[int],
+        resolved_func: HirFunction | None,
+        callee_value: MirVar | None,
+    ) -> tuple[list[MirVar], bool]:
         lowered_args = []
         callee_params = list(resolved_func.params) if resolved_func is not None else []
         allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(
@@ -205,6 +244,26 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     clean_callable_params=direct_call_uses_clean_params,
                 )
 
+        return lowered_args, clean_callable_call
+
+    def _lower_direct_call_expr(
+        self,
+        expr: HirCall,
+    ) -> ExpressionLoweringResult:
+        (
+            callee_name,
+            resolved_func,
+            callee_value,
+            callee_func_type,
+            args,
+            lvalue_argument_ids,
+        ) = self._resolve_direct_call_target(expr)
+        lowered_args, clean_callable_call = self._lower_call_arguments(
+            args,
+            lvalue_argument_ids,
+            resolved_func,
+            callee_value,
+        )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
         result_targets = self._call_result_static_targets(expr, resolved_func)

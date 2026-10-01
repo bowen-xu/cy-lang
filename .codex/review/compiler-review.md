@@ -1860,3 +1860,7 @@ TypeFlow `2129 passed / 383 subtests`，目标 compileall/Ruff/BasedPyright 通�
 2026-10-01 PRE-010 MIR tuple-literal lowering closure：tuple literal lowering 已拆为 callable metadata preparation 与 element GEP/STORE
 协作者；保留 clean ABI 收窄、metadata merge、address ownership、cleanup 和写入顺序。constructor/ABI `217 passed / 23 subtests`、MIR EH
 `143 passed`，compileall/Ruff 通过；BasedPyright 仅保留该 mixin 的既有 3 条 self-type 错误。
+2026-10-01 PRE-010 MIR call-expression lowering closure：call lowering 已拆为 special-form dispatch、direct target resolution、argument
+materialization 与 final call/invoke emission；保留 constructor/grounded/builtin/deref/attribute、captured/keyword 参数、clean callable
+ownership 与 zero-cost unwind。精准 call/ABI/owned-result `212 passed / 3 subtests`，MIR EH `143 passed`，compileall/Ruff 通过；直接扫描
+mixin 文件的 composition-host unknown-member 诊断属于既有静态边界债务，留待最终 gate 统一处理。

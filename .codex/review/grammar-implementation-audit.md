@@ -2045,3 +2045,6 @@ host 继承与静态 stub，保留失败证据供后续门禁修订，未改变 
 2026-10-01 PRE-010 MIR tuple-literal lowering closure：tuple 语法单元的 MIR lowering 已分离 metadata 投影与元素 lowering，ABI/ownership/
 cleanup 边界保持不变。constructor/ABI `217 passed / 23 subtests`、MIR EH `143 passed`，compileall/Ruff 通过；3 条既有 mixin-self 类型错误
 继续登记为类型债务。
+2026-10-01 PRE-010 MIR call-expression lowering closure：调用语法单元已按 special forms、direct target、argument ABI 和 final invoke/call
+分离，保留构造器、grounded/builtin、deref/attribute、captured/keyword 参数及 zero-cost cleanup 边界。精准回归 `212 passed / 3 subtests`、
+MIR EH `143 passed`，compileall/Ruff 通过；composition-root 静态 unknown-member 债务未在本批扩大。
