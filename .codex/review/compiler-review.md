@@ -1959,3 +1959,6 @@ BasedPyright/Ruff/compileall 与 HIR semantic/host/core structure `19 passed / 4
 2026-10-01 PRE-002 MIR constructor-expression static host closure：九个 constructor-expression fragments 使用 TYPE_CHECKING-only host base，静态
 `.pyi` 能力保留而运行时 `ConstructorExpressionHost` 不进入 `MirLowerer.__mro__`；补齐 owned-vref/construct contract 与 override 标注。目标
 BasedPyright/Ruff/compileall 通过，MIR EH + constructor/lowering capability `152 passed / 20 subtests`。
+2026-10-01 PRE-002 small static-type residual batch：const-eval operator table、CLI NoReturn/options typing 与 MIR dynamic/vref canonical-type
+narrowing 已收口；目标 BasedPyright/Ruff/compileall 通过，const-eval/LLJIT status/constructor metadata/clean-vref 精准回归 `24 passed`，未改变
+CLI、常量求值或 zero-cost ABI 行为。

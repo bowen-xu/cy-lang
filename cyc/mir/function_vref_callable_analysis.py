@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 __all__: list[str] = ["FunctionVrefCallableAnalysisMixin"]
 
 from cyc.hir.class_layout import class_linearization
@@ -169,7 +171,7 @@ class FunctionVrefCallableAnalysisMixin:
     def _new_receiver_class_value_requires_cleanup(
         self: FunctionLoweringHost, target_type: HirType
     ) -> bool:
-        target_type = self._canonical_type(target_type)
+        target_type = cast(HirType, self._canonical_type(target_type))
         if not isinstance(target_type, HirUnresolvedType):
             return self._type_needs_cleanup(target_type)
         cls = (self)._classes.get(target_type.name)

@@ -3795,3 +3795,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `ConstructorExpressionHost` 注入 `MirLowerer.__mro__`，但静态 `.pyi` contract 继续提供窄能力与 override 检查。
 - 补齐 vref owned-result/construct host contract 与必要 `@override` 标注；保持 callable-storage metadata、owned vref、cleanup 和 MIR opcode 顺序。
 - constructor-expression fragments BasedPyright/Ruff `0/0`，MIR EH + constructor/lowering capability 回归 `152 passed / 20 subtests`，compileall 通过。
+
+### 2026-10-01 PRE-002 small static-type residual batch
+
+- `const_eval` 的 operator table 使用显式 typed casts，CLI `_usage_error` 改为 `NoReturn` 并为 remaining 参数补齐 `list[str]`，关闭常量求值与
+  common-options 的静态类型残留；MIR dynamic/vref ABI 分析对 non-optional canonical type 使用显式 narrowing。
+- 目标 BasedPyright、Ruff、compileall 通过；const-eval/LLJIT status/constructor metadata/clean-vref 精准回归 `24 passed`。未改变 CLI 错误退出、
+  常量求值或 zero-cost ABI 判定行为。

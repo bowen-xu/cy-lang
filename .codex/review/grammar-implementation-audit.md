@@ -2135,3 +2135,5 @@ compileall 通过，相关 HIR structure `19 passed / 49 subtests`。
 2026-10-01 PRE-002 MIR constructor-expression static host closure：constructor expression 语法职责的 list/dict/tuple/set/array/ref/vref fragments
 改为静态 host contract，避免运行时 MRO 夹带 capability stub；保留 metadata、owned-vref、cleanup 与 opcode 顺序。目标 BasedPyright/Ruff/
 compileall 通过，MIR EH + constructor/lowering capability `152 passed / 20 subtests`。
+2026-10-01 PRE-002 small static-type residual batch：const 语法单元的 operator contract、CLI 选项错误退出类型和 MIR dynamic/vref 类型收窄已补齐，
+保持原有求值、退出码与 ABI 判定顺序。目标 BasedPyright/Ruff/compileall 通过，精准回归 `24 passed`。

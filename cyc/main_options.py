@@ -42,7 +42,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
         normalize_cy_typeflow_return_gate_mode,
     )
 
-    remaining = []
+    remaining: list[str] = []
     opt_level = 0
     profile_enabled = os.environ.get("CY_PROFILE") == "1"
     profile_dir = os.environ.get("CY_PROFILE_DIR", ".cy-profile")
@@ -141,7 +141,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
     )
 
 
-def _usage_error(message: str) -> None:
+def _usage_error(message: str) -> NoReturn:
     print(message, file=sys.stderr)
     print(__doc__, file=sys.stderr)
     sys.exit(1)

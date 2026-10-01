@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 __all__: list[str] = ["FunctionDynamicAbiTypeAnalysisMixin"]
 
 from cyc.hir.nodes import (
@@ -188,7 +190,7 @@ class FunctionDynamicAbiTypeAnalysisMixin:
     def _runtime_container_signature_supports_zero_cost_fast_path(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = cast(HirType, self._canonical_type(typ))
         if isinstance(typ, HirListType):
             return self._runtime_container_element_supports_zero_cost_fast_path(
                 typ.inner
@@ -276,7 +278,7 @@ class FunctionDynamicAbiTypeAnalysisMixin:
         *,
         allow_top_level_dynamic_data: bool = False,
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = cast(HirType, self._canonical_type(typ))
         if isinstance(typ, HirUnresolvedType) and typ.name in (self)._classes:
             return self._class_value_storage_supports_zero_cost_fast_path(
                 self._classes[typ.name]

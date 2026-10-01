@@ -6,7 +6,7 @@
 
 import operator
 from collections.abc import Callable
-from typing import Final
+from typing import Final, cast
 
 from cyc.hir.nodes import (
     HirBinOp,
@@ -33,28 +33,28 @@ type _BinaryOperator = Callable[[_ConstValue, _ConstValue], _ConstValue]
 type _UnaryOperator = Callable[[_ConstValue], _ConstValue]
 
 _BINARY_OPERATORS: Final[dict[str, _BinaryOperator]] = {
-    "+": operator.add,
-    "-": operator.sub,
-    "*": operator.mul,
-    "/": operator.truediv,
-    "//": operator.floordiv,
-    "%": operator.mod,
-    "**": operator.pow,
-    "==": operator.eq,
-    "!=": operator.ne,
-    "<": operator.lt,
-    "<=": operator.le,
-    ">": operator.gt,
-    ">=": operator.ge,
+    "+": cast(_BinaryOperator, operator.add),
+    "-": cast(_BinaryOperator, operator.sub),
+    "*": cast(_BinaryOperator, operator.mul),
+    "/": cast(_BinaryOperator, operator.truediv),
+    "//": cast(_BinaryOperator, operator.floordiv),
+    "%": cast(_BinaryOperator, operator.mod),
+    "**": cast(_BinaryOperator, operator.pow),
+    "==": cast(_BinaryOperator, operator.eq),
+    "!=": cast(_BinaryOperator, operator.ne),
+    "<": cast(_BinaryOperator, operator.lt),
+    "<=": cast(_BinaryOperator, operator.le),
+    ">": cast(_BinaryOperator, operator.gt),
+    ">=": cast(_BinaryOperator, operator.ge),
     "and": lambda left, right: bool(left) and bool(right),
     "or": lambda left, right: bool(left) or bool(right),
 }
 
 _UNARY_OPERATORS: Final[dict[str, _UnaryOperator]] = {
-    "-": operator.neg,
-    "+": operator.pos,
+    "-": cast(_UnaryOperator, operator.neg),
+    "+": cast(_UnaryOperator, operator.pos),
     "not": lambda value: not bool(value),
-    "~": operator.invert,
+    "~": cast(_UnaryOperator, operator.invert),
 }
 
 
