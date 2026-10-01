@@ -4096,3 +4096,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   lowering、narrowing、slice/tuple subscript 与 sequence getitem 能力；运行时不改变 `MirLowerer` MRO、临时变量/branch/cleanup 顺序或 ABI。
 - 目标文件 BasedPyright `0 errors / 2 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；assignment/expression dependency
   与 MIR EH 回归 `155 passed / 10 subtests`，MIR 全包由 `1,560` 降至 `1,539 errors`。其余 MIR、生成边界及最终 ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-01 PRE-002 MIR callable-child projection host closure
+
+- `ExpressionCallableChildProjectionMixin` 改为静态 `ExpressionHelperHost` contract base，统一 list/dict/set/array/tuple/variant child ABI
+  projection 与 metadata fallback；移除错误的跨 host `self` 注解，运行时不改变 callable-storage ownership 或递归 metadata 优先级。
+- 目标文件 BasedPyright `0 errors / 2 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；MIR assignment/EH 窄回归
+  `148 passed`。MIR 全包由 `1,539` 降至 `1,503 errors`。callable-storage 全套仍有一个已由基线复现的 codegen property-setter 失败，已登记为
+  独立遗留问题；其余 MIR、生成边界和最终 ABI/LLJIT/native 长门禁仍未完成。

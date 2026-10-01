@@ -2090,3 +2090,7 @@ expression dependency 回归 `12 passed / 10 subtests`；MIR `1,569 -> 1,560 err
 `ExpressionLoweringContext` 明确 current function/block、expression、narrowing、slice/tuple subscript 与 sequence getitem 能力；运行时 MRO、
 branch/temp/cleanup 顺序和 ABI 保持不变。目标文件 BasedPyright `0 errors / 2 warnings`，Ruff/compileall/coding-standard/feature ownership
 通过，assignment/expression dependency 与 MIR EH `155 passed / 10 subtests`；MIR `1,560 -> 1,539 errors`。
+2026-10-01 PRE-002 MIR callable-child projection host closure：`ExpressionCallableChildProjectionMixin` 使用静态 `ExpressionHelperHost` base，
+统一递归 child ABI 与 list/dict/set/array/tuple/variant metadata fallback；运行时 ownership 与优先级不变。目标文件 BasedPyright `0 errors /
+2 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，MIR assignment/EH `148 passed`；MIR `1,539 -> 1,503 errors`。callable-
+storage 全套的 `_hir_class_map` setter 失败已在基线复现，作为独立遗留项，不归因于本批。
