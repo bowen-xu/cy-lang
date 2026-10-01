@@ -1722,3 +1722,7 @@ dispatch 与 effect application 已迁入独立方法；membership read、operat
 2026-10-01 PRE-010 TypeFlow reference-expression closure：slice/deref/ref-of 的 bounds、deref、lvalue binding、getitem effect 与
 rvalue ref coercion 已迁入独立方法，expression root 只保留语法族 dispatch。目标 compileall/Ruff/BasedPyright 通过，精准回归
 `80 passed / 11 subtests`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow list-prefix pop closure：带未知尾部的 list-prefix `pop` 静态事实已迁入独立方法，保留常量正/负索引、
+dynamic index、tail metadata 和 fail-closed 清理语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `37 passed / 3 subtests`，
+TypeFlow 单元全集 `2129 passed / 383 subtests`。

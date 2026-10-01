@@ -42,6 +42,15 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_list_prefix_pop(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_prefix: tuple[AbstractValue, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_set_fact(
         self,
         expr: MethodCall,
@@ -498,61 +507,9 @@ class BuiltinMethodFacts:
                     extra_values=(args[0],),
                 )
             if expr.method_name == "pop":
-                if not args:
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(
-                            receiver, list_prefix[:-1]
-                        ),
-                        env,
-                    )
-                if (
-                    len(args) == 1
-                    and isinstance(args[0].const_value, int)
-                    and args[0].const_value >= 0
-                ):
-                    position = args[0].const_value
-                    if position < len(list_prefix):
-                        updated = list(list_prefix)
-                        updated.pop(position)
-                        return self._replace_static_container_facts(
-                            expr.receiver,
-                            receiver,
-                            self._list_prefix_const_preserving_tail(receiver, updated),
-                            env,
-                        )
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(receiver, list_prefix),
-                        env,
-                    )
-                if (
-                    len(args) == 1
-                    and isinstance(args[0].const_value, int)
-                    and args[0].const_value < 0
-                ):
-                    keep = max(0, len(list_prefix) + args[0].const_value)
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(
-                            receiver, list_prefix[:keep]
-                        ),
-                        env,
-                    )
-                if len(args) == 1 and self._type_set_assignable_to(
-                    args[0].type_set, "int64"
-                ):
-                    updated = self._dynamic_static_list_pop_entries(list_prefix)
-                    return self._replace_static_container_facts(
-                        expr.receiver,
-                        receiver,
-                        self._list_prefix_const_preserving_tail(receiver, updated),
-                        env,
-                    )
-                return self._clear_static_container_facts(expr.receiver, receiver, env)
+                return self._update_static_list_prefix_pop(
+                    expr, receiver, list_prefix, args, env
+                )
             if expr.method_name == "insert" and len(args) == 2:
                 list_element_type = self._single_container_element_storage(
                     receiver, TypeKind.LIST
@@ -627,6 +584,65 @@ class BuiltinMethodFacts:
                 return self._replace_static_container_facts(
                     expr.receiver, receiver, (), env
                 )
+
+    def _update_static_list_prefix_pop(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_prefix: tuple[AbstractValue, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """更新带未知尾部的 list prefix 的 pop 事实。"""
+        if not args:
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix[:-1]),
+                env,
+            )
+        if (
+            len(args) == 1
+            and isinstance(args[0].const_value, int)
+            and args[0].const_value >= 0
+        ):
+            position = args[0].const_value
+            if position < len(list_prefix):
+                updated = list(list_prefix)
+                updated.pop(position)
+                return self._replace_static_container_facts(
+                    expr.receiver,
+                    receiver,
+                    self._list_prefix_const_preserving_tail(receiver, updated),
+                    env,
+                )
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                env,
+            )
+        if (
+            len(args) == 1
+            and isinstance(args[0].const_value, int)
+            and args[0].const_value < 0
+        ):
+            keep = max(0, len(list_prefix) + args[0].const_value)
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                env,
+            )
+        if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+            updated = self._dynamic_static_list_pop_entries(list_prefix)
+            return self._replace_static_container_facts(
+                expr.receiver,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, updated),
+                env,
+            )
+        return self._clear_static_container_facts(expr.receiver, receiver, env)
 
     def _update_static_set_fact(
         self: _BuiltinMethodFactsHost,

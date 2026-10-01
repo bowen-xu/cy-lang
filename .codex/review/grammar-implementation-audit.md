@@ -1912,3 +1912,7 @@ TypeFlow 全集 `2129 passed / 383 subtests`。
 2026-10-01 PRE-010 TypeFlow reference-expression closure：slice/deref/ref-of 已与总表达式 dispatch 解耦，保留 bounds、lvalue owner、
 getitem effect、deref 和 ref coercion 边界。目标 compileall/Ruff/BasedPyright 通过，精准回归 `80 passed / 11 subtests`，TypeFlow 全集
 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow list-prefix pop closure：list-prefix `pop` 的索引判定、tail facts 与 cleanup 边界已与 builtin-facts 总控解耦，
+保留 positive/negative constant、dynamic index 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `37 passed / 3 subtests`，
+TypeFlow 全集 `2129 passed / 383 subtests`。

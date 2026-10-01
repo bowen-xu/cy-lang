@@ -3315,3 +3315,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   reference-expression 方法；表达式总入口只保留语法族 dispatch。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，slice/deref/ref-of 精准回归 `80 passed / 11 subtests`，TypeFlow 单元全集
   `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow list-prefix pop closure
+
+- 将 `engine_builtin_method_facts.py` 中带未知尾部的 list-prefix `pop` 静态事实更新抽为独立方法；保留正/负常量索引、动态
+  index、prefix tail metadata 和 fail-closed 清理语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，list-prefix/pop 精准回归 `37 passed / 3 subtests`，TypeFlow 单元全集
+  `2129 passed / 383 subtests`。
