@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
     resolve_call_overload,
@@ -20,10 +22,19 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.constructor_host import ConstructorInferenceHost
+
+    _ConstructorInferenceHostBase = ConstructorInferenceHost
+else:
+
+    class _ConstructorInferenceHostBase:
+        pass
+
 __all__: list[str] = ["ConstructorInferenceMixin"]
 
 
-class ConstructorInferenceMixin:
+class ConstructorInferenceMixin(_ConstructorInferenceHostBase):
     """Infer ``new`` expressions and resolve class constructor overloads."""
 
     def _infer_new_expr(self, expr: HirNewExpr) -> None:
@@ -50,7 +61,7 @@ class ConstructorInferenceMixin:
             self._infer_expr(arg)
         for arg in expr.kw_unpack_args:
             self._infer_expr(arg)
-        self._expand_kw_star_call_args(expr)
+        self._expand_kw_star_call_args(cast(HirCall, cast(object, expr)))
 
         try:
             ctor = self._resolve_constructor(cls, target_type.name, expr)
@@ -61,7 +72,7 @@ class ConstructorInferenceMixin:
             ctor = self._single_constructor_candidate(cls)
         if ctor is not None:
             self._expand_runtime_kw_star_call_args_for_function(
-                expr, ctor, skip_self=True
+                cast(HirCall, cast(object, expr)), ctor, skip_self=True
             )
             ctor = self._resolve_constructor(cls, target_type.name, expr)
         if ctor:
@@ -85,13 +96,16 @@ class ConstructorInferenceMixin:
                 "placement new currently supports only class types or array[T, N]"
             )
 
-        self._infer_expr(expr.placement)
-        placement_type = self._resolve_type(expr.placement.resolved_type)
+        placement = expr.placement
+        if placement is None:
+            raise self._type_error_cls("placement new target is missing")
+        self._infer_expr(placement)
+        placement_type = self._resolve_type(placement.resolved_type)
         if isinstance(placement_type, HirRefType):
             placement_inner = self._resolve_type(placement_type.inner)
             placement_ref_name = f"ref[{placement_inner}]"
-        elif self._is_lvalue_expr(expr.placement):
-            if self._is_readonly_expr(expr.placement):
+        elif self._is_lvalue_expr(placement):
+            if self._is_readonly_expr(placement):
                 raise self._type_error_cls("placement new target cannot be readonly")
             placement_inner = placement_type
             placement_ref_name = repr(placement_inner)
@@ -119,7 +133,7 @@ class ConstructorInferenceMixin:
             self._infer_expr(arg)
         for arg in expr.kw_unpack_args:
             self._infer_expr(arg)
-        self._expand_kw_star_call_args(expr)
+        self._expand_kw_star_call_args(cast(HirCall, cast(object, expr)))
 
         try:
             ctor = self._resolve_constructor(cls, target_type.name, expr)
@@ -130,7 +144,7 @@ class ConstructorInferenceMixin:
             ctor = self._single_constructor_candidate(cls)
         if ctor is not None:
             self._expand_runtime_kw_star_call_args_for_function(
-                expr, ctor, skip_self=True
+                cast(HirCall, cast(object, expr)), ctor, skip_self=True
             )
             ctor = self._resolve_constructor(cls, target_type.name, expr)
         if ctor:
@@ -145,12 +159,15 @@ class ConstructorInferenceMixin:
     def _infer_placement_new_array_expr(
         self, expr: HirNewExpr, target_type: HirArrayType
     ) -> None:
-        self._infer_expr(expr.placement)
-        placement_type = self._resolve_type(expr.placement.resolved_type)
+        placement = expr.placement
+        if placement is None:
+            raise self._type_error_cls("array placement new target is missing")
+        self._infer_expr(placement)
+        placement_type = self._resolve_type(placement.resolved_type)
         if isinstance(placement_type, HirRefType):
             placement_inner = self._resolve_type(placement_type.inner)
-        elif self._is_lvalue_expr(expr.placement):
-            if self._is_readonly_expr(expr.placement):
+        elif self._is_lvalue_expr(placement):
+            if self._is_readonly_expr(placement):
                 raise self._type_error_cls(
                     "array placement new target cannot be readonly"
                 )
@@ -208,9 +225,10 @@ class ConstructorInferenceMixin:
                 )
                 expr.args[arg_index] = arg
                 fake_call.args[arg_index] = arg
-                self._check_explicit_numeric_conversion_assignable(
-                    param_type, arg.resolved_type
-                )
+                if arg.resolved_type is not None:
+                    self._check_explicit_numeric_conversion_assignable(
+                        param_type, arg.resolved_type
+                    )
         self._check_call_kwargs(ctor, fake_call)
         if self._function_has_class_constraint_params(ctor, skip_self=True):
             ctor = (

@@ -1997,3 +1997,6 @@ snapshot/intersection、destructor assignment 与 class/tuple pattern capability
 2026-10-01 PRE-002 HIR variable-inference host closure：variable inference 语法单元通过运行时空的 `VariableInferenceHost` 明确 declaration/
 redefinition、protocol/variant storage、type-object/callable alias 与 destructor receiver capability；initializer/resolved type 在 assignability、
 cref binding 与 callable 检查前显式收窄。目标 BasedPyright/Ruff/compileall 通过，相关回归 `188 passed / 50 subtests`；手写 `cyc/` 为 `2,446 errors`。
+2026-10-01 PRE-002 HIR constructor-inference host closure：constructor 语法单元通过运行时空的 `ConstructorInferenceHost` 明确 new/placement-new、
+array construction、overload、keyword unpack 与 class-constraint specialization capability；placement/argument/array-size 类型边界显式收窄。
+目标 BasedPyright/Ruff/compileall 通过，constructor/call/typeflow adapter `186 passed / 42 subtests`；手写 `cyc/` 为 `2,376 errors`。
