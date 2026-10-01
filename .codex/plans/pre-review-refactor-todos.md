@@ -3962,3 +3962,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   删除 expression kw-unpack 的重复遍历，不改变解析结果顺序。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；name-resolution flow/body/statement 与 scope integration 回归 `249 passed / 20 subtests`。
   HIR semantic package 错误由 266 降至 235，loops/variant/calls/exceptions/operator 等大职责闭包仍待处理。
+
+### 2026-10-01 PRE-002 HIR flow contract and tuple residual closure
+
+- 将 flow state/if、reachability、loop-break 与 for/try 四个 fragment 的 TYPE_CHECKING base 对齐到 `FlowInferenceContext`，恢复 flow state、
+  narrowing、fallthrough 与 cleanup helper 的静态 override 关系；运行时 MRO 仍不承载 contract stub。
+- 修正 statement/function host 的 inherited overload/signature、interface signature 的 protocol state、tuple helper 的 type-checking host，并保留
+  `FlowInferenceContext` 的不可执行 contract 默认值不参与真实 TypeInferrer 初始化。
+- 目标 BasedPyright `0 errors`、Ruff/compileall、coding-standard 与 feature ownership 通过；flow/name-resolution/scope 回归 `268 passed / 51
+  subtests`。HIR semantic package 错误由 235 降至 196，loops/variant/calls/exceptions/operator 等主要职责闭包仍未完成。

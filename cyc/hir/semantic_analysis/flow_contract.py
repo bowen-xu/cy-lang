@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol, overload
+from typing import overload
 
 from cyc.hir.declaration_nodes import HirClass
 from cyc.hir.expression_nodes import HirBinOp, HirExpression
@@ -21,6 +21,15 @@ from cyc.hir.statement_nodes import (
 from cyc.hir.type_nodes import HirType, HirUnresolvedType
 
 __all__: list[str] = ["FlowInferenceContext", "FlowState"]
+
+
+def _unimplemented_check_assignable(
+    _declared: HirType,
+    _inferred: HirType,
+) -> None:
+    """为仅供静态宿主继承的 contract 提供不可执行默认值。"""
+
+    raise NotImplementedError
 
 
 @dataclass(slots=True)
@@ -65,17 +74,40 @@ class FlowState:
         return result
 
 
-class FlowInferenceContext(Protocol):
+class FlowInferenceContext:
     """声明 flow fragments 从语义推断宿主消费的强类型能力。"""
 
-    _assigned: set[str]
-    _classes: dict[str, HirClass]
-    _deleted_refs: set[str]
-    _destructor_local_constructor_receivers: set[str]
-    _destructor_self_ref_receivers: set[str]
-    _except_depth: int
-    _match_narrowing_stack: list[dict[str, HirType]]
-    _type_error_cls: type[Exception]
+    @property
+    def _assigned(self) -> set[str]: ...
+    @_assigned.setter
+    def _assigned(self, value: set[str]) -> None: ...
+    @property
+    def _classes(self) -> dict[str, HirClass]: ...
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None: ...
+    @property
+    def _deleted_refs(self) -> set[str]: ...
+    @_deleted_refs.setter
+    def _deleted_refs(self, value: set[str]) -> None: ...
+    @property
+    def _destructor_local_constructor_receivers(self) -> set[str]: ...
+    @_destructor_local_constructor_receivers.setter
+    def _destructor_local_constructor_receivers(self, value: set[str]) -> None: ...
+    @property
+    def _destructor_self_ref_receivers(self) -> set[str]: ...
+    @_destructor_self_ref_receivers.setter
+    def _destructor_self_ref_receivers(self, value: set[str]) -> None: ...
+    @property
+    def _except_depth(self) -> int: ...
+    @_except_depth.setter
+    def _except_depth(self, value: int) -> None: ...
+    @property
+    def _match_narrowing_stack(self) -> list[dict[str, HirType]]: ...
+    @_match_narrowing_stack.setter
+    def _match_narrowing_stack(
+        self, value: list[dict[str, HirType]]
+    ) -> None: ...
+    _type_error_cls: type[Exception] = Exception
 
     def _block_can_fallthrough(
         self: FlowInferenceContext,
@@ -87,11 +119,9 @@ class FlowInferenceContext(Protocol):
         expr: HirBinOp,
     ) -> HirType: ...
 
-    def _check_assignable(
-        self: FlowInferenceContext,
-        declared: HirType,
-        inferred: HirType,
-    ) -> None: ...
+    _check_assignable: Callable[[HirType, HirType], None] = (
+        _unimplemented_check_assignable
+    )
 
     def _check_except_exception_type(
         self: FlowInferenceContext,
@@ -319,16 +349,13 @@ class FlowInferenceContext(Protocol):
     ) -> list[list[HirStatement]]: ...
 
     @overload
-    def _resolve_type(
-        self: FlowInferenceContext,
-        typ: HirType,
-    ) -> HirType: ...
-
+    def _resolve_type(self: FlowInferenceContext, typ: HirType) -> HirType: ...
     @overload
+    def _resolve_type(self: FlowInferenceContext, typ: None) -> None: ...
     def _resolve_type(
-        self: FlowInferenceContext,
-        typ: None,
-    ) -> None: ...
+        self: FlowInferenceContext, typ: HirType | None
+    ) -> HirType | None:
+        raise NotImplementedError
 
     def _static_isinstance_bool(
         self: FlowInferenceContext,

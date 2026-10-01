@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from cyc.hir.nodes import (
     HirPrimitiveType,
     HirTupleType,
@@ -11,10 +13,19 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import semantic_types_equal
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.tuple_type_host import TupleTypeInferenceHost
+
+    _TupleTypeInferenceHostBase = TupleTypeInferenceHost
+else:
+
+    class _TupleTypeInferenceHostBase:
+        pass
+
 __all__: list[str] = ["TupleTypeSupportMixin"]
 
 
-class TupleTypeSupportMixin:
+class TupleTypeSupportMixin(_TupleTypeInferenceHostBase):
     """Shared tuple value/lvalue type helpers."""
 
     _type_error_cls = TypeError

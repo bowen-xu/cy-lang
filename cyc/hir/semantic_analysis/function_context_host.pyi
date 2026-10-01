@@ -1,6 +1,5 @@
 """声明函数推断上下文消费的最小静态宿主能力。"""
 
-from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import (
     HirClass,
     HirExpression,
@@ -83,8 +82,6 @@ class FunctionInferenceHost(SemanticInferenceHostBase):
     def _match_narrowing_stack(self, value: list[dict[str, HirType]]) -> None: ...
     @property
     def _current_class(self) -> HirClass | None: ...
-
-    _grounding: GroundingSpace
 
     def _coerce_argument_expr(self, expr: HirExpression, expected_type: HirType) -> HirExpression: ...
     def _coerce_protocol_value(self, expected_type: HirType, expr: HirExpression) -> HirExpression: ...

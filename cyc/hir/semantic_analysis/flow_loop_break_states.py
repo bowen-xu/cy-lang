@@ -22,7 +22,7 @@ from cyc.hir.statement_nodes import (
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext
 
-    class _FlowInferenceMixinBase(ABC):
+    class _FlowInferenceMixinBase(FlowInferenceContext, ABC):
         pass
 else:
 

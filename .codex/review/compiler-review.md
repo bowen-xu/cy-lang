@@ -2029,3 +2029,7 @@ base 仍为空。目标 name-resolution flow BasedPyright/Ruff/compileall 与 se
 `HirResolvedImport`/`ImportSemantics` binding mode 统一为 `BindingMode`，NameResolver 的 scope state 改为显式 property/backing owner，concrete
 scope view 转换集中 cast，重复 kw-unpack 遍历已移除。目标 BasedPyright/Ruff/compileall 通过，name-resolution flow/body/statement 与 scope
 integration `249 passed / 20 subtests`；HIR semantic package 错误由 266 降至 235。
+2026-10-01 PRE-002 HIR flow contract and tuple residual closure：四个 flow fragment 通过 TYPE_CHECKING-only `FlowInferenceContext` 对齐 state/
+narrowing/fallthrough/for-try override；statement/function/tuple host 与 interface protocol state 的残余签名已修正，contract 默认值不参与
+真实 TypeInferrer 初始化。目标 BasedPyright/Ruff/compileall/coding-standard/feature ownership 通过，flow/name-resolution/scope `268 passed /
+51 subtests`；HIR semantic package 错误由 235 降至 196。
