@@ -48,7 +48,7 @@ class VariantLoweringHost(Protocol):
     def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar: ...
     def _complete_call_args(
         self,
-        function: HirFunction,
+        func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
         *,

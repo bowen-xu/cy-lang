@@ -64,11 +64,11 @@ class ExpressionHelperHost(Protocol):
     def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult: ...
     def _callable_target_can_use_clean_abi(
         self,
-        function: HirFunction | None,
+        target: HirFunction | None,
     ) -> bool: ...
     def _expr_is_clean_callable_value(
         self,
-        expression: HirExpression | None,
+        expr: HirExpression | None,
         clean_locals: set[str] | None = None,
     ) -> bool: ...
     def _expr_storage_type_hint(self, expr: HirExpression) -> HirType | None: ...
@@ -86,35 +86,35 @@ class ExpressionHelperHost(Protocol):
     def _list_elem_dict_value_callable_abi_for_clean_signature(
         self, list_type: HirType | None
     ) -> str | None: ...
-    def _function_returns_clean_callable_value(self, function: HirFunction) -> bool: ...
+    def _function_returns_clean_callable_value(self, func: HirFunction) -> bool: ...
     def _function_returns_clean_callable_list_value(
         self,
-        function: HirFunction,
+        func: HirFunction,
     ) -> bool: ...
     def _function_returns_clean_callable_dict_value(
         self,
-        function: HirFunction,
+        func: HirFunction,
     ) -> bool: ...
     def _function_returns_clean_callable_set_value(
         self,
-        function: HirFunction,
+        func: HirFunction,
     ) -> bool: ...
     def _function_returns_clean_callable_tuple_value(
         self,
-        function: HirFunction,
+        func: HirFunction,
     ) -> bool: ...
     def _function_returns_clean_callable_array_value(
         self,
-        function: HirFunction,
+        func: HirFunction,
     ) -> bool: ...
     def _function_returns_clean_ref_callable_storage_value(
         self,
-        function: HirFunction,
+        func: HirFunction,
     ) -> bool: ...
     def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool: ...
     def _type_contains_runtime_callable_storage(
         self,
-        value_type: HirType | None,
+        typ: HirType | None,
     ) -> bool: ...
     def _class_field_clean_callable_storage_abi(
         self,

@@ -355,7 +355,7 @@ class ExceptionAnalysisHost(Protocol):
     ) -> bool: ...
     def _emit_class_fields_cleanup_for_addr(
         self,
-        object_reference: MirVar,
+        obj_ref: MirVar,
         class_name: str,
         initialized_fields: list[str] | None = None,
     ) -> None: ...
@@ -390,7 +390,7 @@ class ExceptionAnalysisHost(Protocol):
     def _function_is_exception_record_identity_return(
         self,
         func: HirFunction,
-        param_name: str,
+        parameter_name: str,
         visiting: set[tuple[int, str]] | None = None,
     ) -> bool: ...
     def _stmt_redefines_name(self, stmt: HirStatement, name: str) -> bool: ...
@@ -409,4 +409,4 @@ class ExceptionAnalysisHost(Protocol):
     def _expr_is_exception_record_container_aggregate_literal(
         self, expr: HirExpression | None, record_names: set[str]
     ) -> bool: ...
-    def _is_exception_record_type(self, typ: HirType | None) -> bool: ...
+    def _is_exception_record_type(self, value_type: HirType | None) -> bool: ...

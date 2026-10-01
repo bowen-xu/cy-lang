@@ -222,19 +222,19 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     def _discard_class_cleanup_for_var(self, variable: MirVar) -> None: ...
     def _mark_clean_callable_storage_abi(
         self,
-        variable: MirVar,
-        value_type: HirType | None,
+        result: MirVar,
+        typ: HirType | None,
     ) -> None: ...
     def _mark_ref_inner_clean_callable_storage_abi(
         self,
-        variable: MirVar,
+        result: MirVar,
         ref_type: HirType | None,
     ) -> None: ...
     def _apply_ref_inner_callable_storage_abi(
         self,
         target: MirVar,
         target_type: HirType | None,
-        source: MirVar,
+        ref_var: MirVar,
     ) -> None: ...
     def _apply_array_element_callable_storage_metadata(
         self,
@@ -304,7 +304,7 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     ) -> None: ...
     def _tuple_type_ref_inner_callable_abis_for_clean_signature(
         self,
-        typ: HirType | None,
+        tuple_type: HirType | None,
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_value_callable_abi_for_clean_signature(
         self,

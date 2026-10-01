@@ -91,7 +91,7 @@ class LifetimeArrayAllocationHost(LoweringHost, Protocol):
 
     def _complete_call_args(
         self,
-        function: HirFunction,
+        func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression],
         *,

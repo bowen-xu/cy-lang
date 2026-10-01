@@ -64,8 +64,9 @@ else:
 class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, ABC):
     """分派 HIR 表达式并降低 literal、名称与类型对象值。"""
 
-    def _lower_expr(self, expr: HirExpression) -> ExpressionLoweringResult:
+    def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult:
         """Lower expression, return ``(result_var, result_type)``."""
+        expr = expression
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:
             return self._lower_match_narrowed_expr_value(expr, narrowed)
