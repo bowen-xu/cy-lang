@@ -4256,3 +4256,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；match scope integration `132 passed / 109 deselected`，
   MIR EH + exception integration `425 passed / 35 subtests`；MIR 全包由 `646` 降至 `583 errors / 2,730 warnings`。剩余 MIR、composition-root、生成边界
   与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR callable tracking/result storage contract closure
+
+- `callable_tracking.py` 通过 TYPE_CHECKING-only `_CallableTrackingHost` 明确线性 clean-callable 名称证明、容器/iterator storage 分类与赋值更新能力；
+  `expression_result_storage.py` 统一通过 `FunctionLoweringHost` 传播结果 callable-storage ABI、ref-inner ABI 与递归 metadata，保持 ownership、cleanup、
+  zero-cost EH 与 native ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；MIR EH + exception integration `425 passed / 35 subtests`。
+  callable-storage ABI 回归为 `623 passed / 38 subtests`，另有 4 个既有 `_hir_class_map` property setter 基线失败；MIR 当前快照为 `527 errors / 2,686 warnings`，
+  其余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。

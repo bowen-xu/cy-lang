@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -15,6 +16,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirVarDecl,
 )
+from cyc.mir.function_host import FunctionLoweringHost
 
 __all__: list[str] = ["CallableTrackingMixin"]
 
@@ -40,11 +42,29 @@ class _CleanCallableContext:
     dict_view_iterator_names: set[str] | None
 
 
+if TYPE_CHECKING:
+
+    class _CallableTrackingHost(FunctionLoweringHost, Protocol):
+        """声明 callable tracking fragment 的宿主与内部协作能力。"""
+
+        def _update_clean_callable_decl_context(
+            self,
+            stmt: HirVarDecl,
+            context: _CleanCallableContext,
+        ) -> None: ...
+
+        def _update_clean_callable_assignment_context(
+            self,
+            stmt: HirAssign,
+            context: _CleanCallableContext,
+        ) -> None: ...
+
+
 class CallableTrackingMixin:
     """共享变量声明与赋值的 clean callable storage 状态迁移骨架。"""
 
     def _update_clean_callable_context_from_stmt(
-        self,
+        self: _CallableTrackingHost,
         stmt: HirStatement,
         clean_callable_names: set[str],
         *,
@@ -97,7 +117,7 @@ class CallableTrackingMixin:
         )
 
     def _update_clean_callable_decl_context(
-        self,
+        self: _CallableTrackingHost,
         stmt: HirVarDecl,
         context: _CleanCallableContext,
     ) -> None:
@@ -203,7 +223,7 @@ class CallableTrackingMixin:
                 context.dict_view_iterator_names.discard(stmt.name)
 
     def _update_clean_callable_assignment_context(
-        self,
+        self: _CallableTrackingHost,
         stmt: HirAssign,
         context: _CleanCallableContext,
     ) -> None:

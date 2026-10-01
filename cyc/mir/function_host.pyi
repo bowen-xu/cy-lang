@@ -25,11 +25,13 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirDel,
     HirDictLiteral,
+    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
     HirIf,
     HirListLiteral,
+    HirListType,
     HirMatch,
     HirMatchCase,
     HirModule,
@@ -42,6 +44,7 @@ from cyc.hir.nodes import (
     HirRaise,
     HirRefExpr,
     HirSetLiteral,
+    HirSetType,
     HirStatement,
     HirSubscript,
     HirTry,
@@ -249,6 +252,36 @@ class FunctionLoweringHost(Protocol):
     ) -> bool: ...
     def _mark_clean_callable_storage_abi(
         self, result: MirVar, typ: HirType | None
+    ) -> None: ...
+    def _mark_clean_callable_list_storage_abi(
+        self, result: MirVar, list_type: HirListType
+    ) -> None: ...
+    def _mark_clean_callable_dict_storage_abi(
+        self, result: MirVar, dict_type: HirDictType
+    ) -> None: ...
+    def _mark_clean_callable_set_storage_abi(
+        self, result: MirVar, set_type: HirSetType
+    ) -> None: ...
+    def _mark_clean_callable_tuple_storage_abi(
+        self, result: MirVar, tuple_type: HirTupleType
+    ) -> None: ...
+    def _mark_callable_result_storage_abi(
+        self,
+        result: MirVar,
+        result_type: HirType | None,
+        *,
+        returns_clean_callable: bool = False,
+        returns_clean_list: bool = False,
+        returns_clean_dict: bool = False,
+        returns_clean_set: bool = False,
+        returns_clean_tuple: bool = False,
+        returns_clean_array: bool = False,
+    ) -> None: ...
+    def _mark_ref_inner_callable_result_storage_abi_from_functions(
+        self,
+        result: MirVar,
+        result_type: HirType | None,
+        funcs: list[HirFunction],
     ) -> None: ...
     def _mark_ref_inner_clean_callable_storage_abi(
         self, result: MirVar, ref_type: HirType | None
@@ -1809,6 +1842,22 @@ class FunctionLoweringHost(Protocol):
     def _runtime_callable_assignment_target_type(
         self, target: HirExpression, current_func: HirFunction | None
     ) -> HirType | None: ...
+    def _update_clean_callable_names_from_stmt(
+        self,
+        stmt: HirStatement,
+        clean_callable_names: set[str],
+        *,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+    ) -> None: ...
     def _runtime_callable_local_names(self, func: HirFunction) -> set[str]: ...
     def _runtime_container_element_supports_zero_cost_fast_path(
         self, typ: HirType | None
