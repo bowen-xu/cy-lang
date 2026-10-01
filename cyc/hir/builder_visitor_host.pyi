@@ -5,7 +5,7 @@ from antlr4.tree.Tree import TerminalNode
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.builder_expressions import HirArgList
-from cyc.hir.nodes import HirNode, HirType
+from cyc.hir.nodes import HirFunction, HirLiteral, HirNode, HirType
 
 __all__: list[str] = ["BuilderVisitorHost"]
 
@@ -32,3 +32,9 @@ class BuilderVisitorHost:
         self, ctx: CyParser.Typed_assignmentContext
     ) -> HirNode: ...
     def visitAssignment(self, ctx: CyParser.AssignmentContext) -> HirNode: ...
+    def visitLiteral(self, ctx: CyParser.LiteralContext) -> HirLiteral: ...
+    def visitList_literal(self, ctx: CyParser.List_literalContext) -> HirNode: ...
+    def visitTuple_literal(self, ctx: CyParser.Tuple_literalContext) -> HirNode: ...
+    _lambda_prefix: str
+    _lambda_counter: int
+    _lambdas: list[HirFunction]

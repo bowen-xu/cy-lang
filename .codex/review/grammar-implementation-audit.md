@@ -2201,6 +2201,10 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 assignment capability；required-context、expression narrowing 和 parser text 均在 fragment 边界处理，没有修改生成 grammar。目标文件 BasedPyright
 `0 errors / 20 warnings`，Ruff/compileall/feature ownership 与 HIR core `9 passed / 31 subtests` 通过；HIR `191 -> 123 errors`，全仓手写
 `cyc/` `2,903 -> 2,835 errors`。expression builder、MIR 与最终 ABI/LLJIT/native 验证仍是待办。
+2026-10-01 PRE-002 HIR expression-builder contract closure：expression 语法单元的 operator/literal/container/lambda/argument/slice/assignment
+visitor 边界已完成，`_many` 只规范化 ANTLR accessor 形态，不改变节点顺序或 ownership；算术第二操作数回归已用基线对比和 overload integration 定向
+测试确认。目标文件 BasedPyright `0 errors / 23 warnings`，HIR semantic package `0 errors / 448 warnings`；手写 `cyc/` `2,835 -> 2,712 errors`。
+MIR、生成语法与最终 ABI/LLJIT/native 验证仍未完成。
 2026-10-01 PRE-002 HIR exception-effect boundary typing closure：异常 effect resolver protocol 与 analyzer 的只读遍历边界已完成，使用
 `Sequence`/`Mapping` 支持 statement body、keyword-unpack 与 optional expression 的协变传递；没有修改 grammar/generated source 或 EH 行为。
 目标文件 BasedPyright `0 errors / 3 warnings`、Ruff/compileall 通过，精准回归 `18 passed`；HIR `205 -> 191 errors`，全仓手写 `cyc/`

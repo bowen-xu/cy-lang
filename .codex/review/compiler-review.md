@@ -2078,3 +2078,7 @@ audit 通过；HIR `191 errors / 623 warnings`，手写 `cyc/` 全包 `2,903 err
 helper 处理 visitor result、required parser context、ANTLR text 和可空/多项 accessor；保持 statement/if/loop/try/match 构造顺序与 EH 形状。
 目标文件 BasedPyright `0 errors / 20 warnings`，Ruff/compileall/coding-standard/feature ownership 通过，HIR core `9 passed / 31 subtests`；HIR
 全包 `191 -> 123 errors`，手写 `cyc/` `2,903 -> 2,835 errors`。expression builder、MIR 与 PRE-013 长门禁仍未完成。
+2026-10-01 PRE-002 HIR expression-builder contract closure：expression fragment 的 operator folding、literal/container、lambda、argument、
+slice 与 assignment 边界统一使用窄 visitor/context/text contract；修复单项 operator 规范化后仍按 list 判断造成的第二操作数丢失，基线对比与
+定向 overload integration 通过。目标文件 BasedPyright `0 errors / 23 warnings`，Ruff/compileall/coding-standard/feature ownership 通过；HIR
+semantic package `0 errors / 448 warnings`，手写 `cyc/` `2,835 -> 2,712 errors`。MIR、生成边界和 PRE-013 长门禁仍未完成。

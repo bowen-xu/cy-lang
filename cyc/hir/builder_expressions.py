@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from typing import Protocol, TypeVar, cast
+
+from antlr4 import ParserRuleContext
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.builder_constructor_expressions import ConstructorExpressionBuilderMixin
@@ -26,6 +29,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirSlice,
     HirStarArg,
+    HirStatement,
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
@@ -33,6 +37,18 @@ from cyc.hir.nodes import (
 )
 
 __all__: list[str] = ["ExpressionBuilderMixin", "HirArgList"]
+
+_T = TypeVar("_T")
+
+
+def _many(value: _T | list[_T] | None) -> tuple[_T, ...]:
+    """Normalize ANTLR single-or-list accessors to a read-only sequence."""
+
+    if value is None:
+        return ()
+    if isinstance(value, list):
+        return tuple(value)
+    return (value,)
 
 
 @dataclass
@@ -50,17 +66,62 @@ class HirArgList:
         yield self.kwargs
 
 
+class _TextNode(Protocol):
+    def getText(self) -> str:
+        """Return parser-node source text."""
+
+        ...
+
+
+class _ArgumentNode(Protocol):
+    def expr(self) -> ParserRuleContext | None:
+        """Return an argument expression context."""
+
+        ...
+
+
+class _SubscriptExprProvider(Protocol):
+    def expr(self) -> ParserRuleContext | list[ParserRuleContext] | None:
+        """Return subscript expression contexts."""
+
+        ...
+
+
+def _text(node: object | None) -> str:
+    """Read parser text through a narrow generated-node boundary."""
+
+    if node is None:
+        raise ValueError("required parser token is missing")
+    return cast(_TextNode, node).getText()
+
+
 class ExpressionBuilderMixin(
     ConstructorExpressionBuilderMixin,
     ReferenceExpressionBuilderMixin,
 ):
     """Build HIR expression nodes from ANTLR expression contexts."""
 
+    @staticmethod
+    def _required_context(ctx: _T | None, context: str) -> _T:
+        """Return a grammar-required context through a typed boundary."""
+
+        if ctx is None:
+            raise ValueError(f"{context} is missing")
+        return ctx
+
+    def _visit_expression(self, ctx: object | None, context: str) -> HirExpression:
+        """Visit a grammar expression and narrow the visitor result."""
+
+        node = self.visit(
+            cast(ParserRuleContext, self._required_context(ctx, context))
+        )
+        return cast(HirExpression, node)
+
     def visitExpr(self, ctx: CyParser.ExprContext) -> HirExpression | None:
         """构造表达式规则的 HIR 根节点。"""
 
         t = ctx.ternary()
-        return self.visit(t) if t else None
+        return self._visit_expression(t, "expression") if t else None
 
     def visitTernary(self, ctx: CyParser.TernaryContext) -> HirExpression:
         """构造条件表达式或其非条件子表达式。"""
@@ -70,59 +131,66 @@ class ExpressionBuilderMixin(
             or_exprs = [or_exprs]
         else_tern = ctx.ternary()
         if len(or_exprs) >= 2 and else_tern is not None:
-            true_val = self.visit(or_exprs[0])
-            cond = self.visit(or_exprs[1])
-            false_val = self.visit(else_tern)
+            true_val = self._visit_expression(or_exprs[0], "true branch")
+            cond = self._visit_expression(or_exprs[1], "condition")
+            false_val = self._visit_expression(else_tern, "false branch")
             return HirTernary(cond=cond, true_val=true_val, false_val=false_val)
         if or_exprs:
-            return self.visit(or_exprs[0])
-        return self.visitChildren(ctx)
+            return self._visit_expression(or_exprs[0], "or expression")
+        return cast(HirExpression, self.visitChildren(ctx))
 
     def visitOr_expr(self, ctx: CyParser.Or_exprContext) -> HirExpression:
         """按源码顺序构造逻辑或表达式。"""
 
-        return self._fold_left_binops(ctx.and_expr(), "or")
+        return self._fold_left_binops(_many(ctx.and_expr()), "or")
 
     def visitAnd_expr(self, ctx: CyParser.And_exprContext) -> HirExpression:
         """按源码顺序构造逻辑与表达式。"""
 
-        return self._fold_left_binops(ctx.not_expr(), "and")
+        return self._fold_left_binops(_many(ctx.not_expr()), "and")
 
     def visitNot_expr(self, ctx: CyParser.Not_exprContext) -> HirExpression:
         """构造逻辑非或下一级比较表达式。"""
 
         if ctx.NOT() is not None:
-            return HirUnaryOp(op="not", operand=self.visit(ctx.not_expr()))
-        return self.visit(ctx.comparison())
+            return HirUnaryOp(
+                op="not",
+                operand=self._visit_expression(ctx.not_expr(), "not operand"),
+            )
+        return self._visit_expression(ctx.comparison(), "comparison")
 
     def visitComparison(self, ctx: CyParser.ComparisonContext) -> HirExpression:
         """按运算符顺序折叠比较表达式。"""
 
-        return self._fold_context_ops(ctx.bitwise(), ctx.comp_op())
+        return self._fold_context_ops(_many(ctx.bitwise()), _many(ctx.comp_op()))
 
     def visitBitwise(self, ctx: CyParser.BitwiseContext) -> HirExpression:
         """按运算符顺序折叠位运算表达式。"""
 
-        return self._fold_context_ops(ctx.arith(), ctx.bit_op())
+        return self._fold_context_ops(_many(ctx.arith()), _many(ctx.bit_op()))
 
     def visitArith(self, ctx: CyParser.ArithContext) -> HirExpression:
         """按运算符顺序折叠加减表达式。"""
 
-        return self._fold_context_ops(ctx.term(), ctx.add_op())
+        return self._fold_context_ops(_many(ctx.term()), _many(ctx.add_op()))
 
     def visitTerm(self, ctx: CyParser.TermContext) -> HirExpression:
         """按运算符顺序折叠乘除表达式。"""
 
-        return self._fold_context_ops(ctx.unary(), ctx.mul_op())
+        return self._fold_context_ops(_many(ctx.unary()), _many(ctx.mul_op()))
 
     def _fold_left_binops(
         self,
         exprs: Sequence[object],
         op: str,
     ) -> HirExpression:
-        result = self.visit(exprs[0])
+        result = self._visit_expression(exprs[0], "binary expression")
         for i in range(1, len(exprs)):
-            result = HirBinOp(op=op, left=result, right=self.visit(exprs[i]))
+            result = HirBinOp(
+                op=op,
+                left=result,
+                right=self._visit_expression(exprs[i], "binary expression"),
+            )
         return result
 
     def _fold_context_ops(
@@ -130,47 +198,47 @@ class ExpressionBuilderMixin(
         exprs: Sequence[object],
         ops: Sequence[object],
     ) -> HirExpression:
-        result = self.visit(exprs[0])
-        if isinstance(ops, list):
-            for i, op_ctx in enumerate(ops):
-                result = HirBinOp(
-                    op=op_ctx.getText(),
-                    left=result,
-                    right=self.visit(exprs[i + 1]),
-                )
+        result = self._visit_expression(exprs[0], "binary expression")
+        for i, op_ctx in enumerate(ops):
+            result = HirBinOp(
+                op=_text(op_ctx),
+                left=result,
+                right=self._visit_expression(exprs[i + 1], "binary expression"),
+            )
         return result
 
     def visitUnary(self, ctx: CyParser.UnaryContext) -> HirExpression:
         """构造一元表达式并折叠带符号数值字面量。"""
 
         if ctx.unary_op():
-            op = ctx.unary_op().getText()
-            operand = self.visit(ctx.unary())
+            op = _text(ctx.unary_op())
+            operand = self._visit_expression(ctx.unary(), "unary operand")
             if (
                 op in ("+", "-")
                 and isinstance(operand, HirLiteral)
                 and operand.kind in ("int", "float")
             ):
+                numeric_value = cast(int | float, operand.value)
                 return HirLiteral(
-                    value=operand.value if op == "+" else -operand.value,
+                    value=numeric_value if op == "+" else -numeric_value,
                     kind=operand.kind,
                 )
             return HirUnaryOp(op=op, operand=operand)
-        return self.visit(ctx.exponent())
+        return self._visit_expression(ctx.exponent(), "exponent")
 
     def visitExponent(self, ctx: CyParser.ExponentContext) -> HirExpression:
         """构造右结合的幂表达式。"""
 
-        base = self.visit(ctx.primary())
+        base = self._visit_expression(ctx.primary(), "exponent base")
         if ctx.exponent():
-            exp = self.visit(ctx.exponent())
+            exp = self._visit_expression(ctx.exponent(), "exponent operand")
             return HirBinOp(op="**", left=base, right=exp)
         return base
 
     def visitPrimary(self, ctx: CyParser.PrimaryContext) -> HirExpression:
         """依次把调用、下标和属性 trailer 应用到原子表达式。"""
 
-        atom = self.visit(ctx.atom())
+        atom = self._visit_expression(ctx.atom(), "atom")
         trailers = ctx.trailer()
         if isinstance(trailers, list):
             for trailer in trailers:
@@ -180,22 +248,24 @@ class ExpressionBuilderMixin(
     def visitAtom(self, ctx: CyParser.AtomContext) -> HirExpression:
         """分派原子表达式的具体语法形态。"""
 
-        return self.visitChildren(ctx)
+        return cast(HirExpression, self.visitChildren(ctx))
 
     def visitNameExpr(self, ctx: CyParser.NameExprContext) -> HirNameRef:
         """构造名称引用表达式。"""
 
-        return HirNameRef(name=ctx.NAME().getText())
+        return HirNameRef(name=_text(ctx.NAME()))
 
     def visitLitExpr(self, ctx: CyParser.LitExprContext) -> HirLiteral:
         """构造字面量表达式。"""
 
-        return self.visitLiteral(ctx.literal())
+        return self.visitLiteral(
+            self._required_context(ctx.literal(), "literal expression")
+        )
 
     def visitParenExpr(self, ctx: CyParser.ParenExprContext) -> HirExpression:
         """返回括号包裹的内部表达式。"""
 
-        return self.visit(ctx.expr())
+        return self._visit_expression(ctx.expr(), "parenthesized expression")
 
     def visitSelfExpr(self, ctx: CyParser.SelfExprContext) -> HirNameRef:
         """构造 ``self`` 名称引用。"""
@@ -206,7 +276,12 @@ class ExpressionBuilderMixin(
     def visitListLitExpr(self, ctx: CyParser.ListLitExprContext) -> HirListLiteral:
         """构造列表字面量表达式。"""
 
-        return self.visitList_literal(ctx.list_literal())
+        return cast(
+            HirListLiteral,
+            self.visitList_literal(
+                self._required_context(ctx.list_literal(), "list literal")
+            ),
+        )
 
     def visitTupleLitExpr(
         self,
@@ -214,17 +289,29 @@ class ExpressionBuilderMixin(
     ) -> HirTupleLiteral:
         """构造元组字面量表达式。"""
 
-        return self.visitTuple_literal(ctx.tuple_literal())
+        return cast(
+            HirTupleLiteral,
+            self.visitTuple_literal(
+                self._required_context(ctx.tuple_literal(), "tuple literal")
+            ),
+        )
 
     def visitDictLitExpr(self, ctx: CyParser.DictLitExprContext) -> HirDictLiteral:
         """构造字典字面量表达式。"""
 
         if ctx.dict_literal():
-            exprs = self._expr_list(ctx.dict_literal())
+            exprs = self._expr_list(
+                self._required_context(ctx.dict_literal(), "dict literal")
+            )
             entries = []
             for i in range(0, len(exprs), 2):
                 if i + 1 < len(exprs):
-                    entries.append((self.visit(exprs[i]), self.visit(exprs[i + 1])))
+                    entries.append(
+                        (
+                            self._visit_expression(exprs[i], "dictionary key"),
+                            self._visit_expression(exprs[i + 1], "dictionary value"),
+                        )
+                    )
             return HirDictLiteral(entries=entries)
         return HirDictLiteral(entries=[])
 
@@ -232,7 +319,12 @@ class ExpressionBuilderMixin(
         """构造集合字面量表达式。"""
 
         if ctx.set_literal():
-            elements = [self.visit(e) for e in self._expr_list(ctx.set_literal())]
+            elements = [
+                self._visit_expression(e, "set element")
+                for e in self._expr_list(
+                    self._required_context(ctx.set_literal(), "set literal")
+                )
+            ]
             return HirSetLiteral(elements=elements)
         return HirSetLiteral(elements=[])
 
@@ -249,20 +341,26 @@ class ExpressionBuilderMixin(
     def visitLambdaExpr(self, ctx: CyParser.LambdaExprContext) -> HirNameRef:
         """构造 lambda 并返回其合成函数名称引用。"""
 
-        return self._visit_lambda(ctx.lambda_expr())
+        return self._visit_lambda(
+            self._required_context(ctx.lambda_expr(), "lambda expression")
+        )
 
     def _visit_lambda(self, ctx: CyParser.Lambda_exprContext) -> HirNameRef:
         params = []
         if ctx.lambda_params():
-            for pc in ctx.lambda_params().lambda_param():
-                name = pc.NAME().getText() if pc.NAME() else "x"
+            params_ctx = ctx.lambda_params()
+            param_nodes = _many(params_ctx.lambda_param()) if params_ctx else ()
+            for pc in param_nodes:
+                name = _text(pc.NAME()) if pc.NAME() else "x"
                 type_ann = None
                 if pc.type_expr():
                     type_ann = self._visit_type(pc.type_expr())
                 params.append(HirParam(name=name, type_annotation=type_ann))
 
         body_expr = (
-            self.visit(ctx.expr()) if ctx.expr() else HirLiteral(value=0, kind="int")
+            self._visit_expression(ctx.expr(), "lambda body")
+            if ctx.expr()
+            else HirLiteral(value=0, kind="int")
         )
         func_name = f"{self._lambda_prefix}_{self._lambda_counter}"
         self._lambda_counter += 1
@@ -270,7 +368,7 @@ class ExpressionBuilderMixin(
             name=func_name,
             params=params,
             return_type=None,
-            body=[HirReturn(value=body_expr)],
+            body=[cast(HirStatement, HirReturn(value=body_expr))],
             is_template=False,
         )
         func.is_lambda_function = True
@@ -287,7 +385,7 @@ class ExpressionBuilderMixin(
         """构造显式 ``slice(...)`` 值。"""
 
         arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist
+        args, kwargs = arglist.args, arglist.kwargs
         self._reject_kw_unpack(arglist, "slice()")
         if kwargs:
             raise ValueError("slice() does not accept keyword arguments")
@@ -318,17 +416,20 @@ class ExpressionBuilderMixin(
     ) -> HirExpression:
         ttype = type(trailer).__name__
         if ttype == "CallTrailerContext":
-            return self._make_call(obj, self._visit_arglist(trailer.arglist()))
+            call_trailer = cast(CyParser.CallTrailerContext, trailer)
+            return self._make_call(obj, self._visit_arglist(call_trailer.arglist()))
         if ttype == "DerefTrailerContext":
             return HirCall(callee=obj, args=[])
         if ttype == "SubscriptTrailerContext":
-            sl = trailer.subscript_list()
+            subscript_trailer = cast(CyParser.SubscriptTrailerContext, trailer)
+            sl = subscript_trailer.subscript_list()
             if sl and self._is_slice_subscript(sl):
                 return self._build_slice(obj, sl)
             if sl:
                 return HirSubscript(obj=obj, index=self._first_subscript_expr(sl))
         if ttype == "AttrTrailerContext":
-            return HirAttr(obj=obj, name=trailer.NAME().getText())
+            attr_trailer = cast(CyParser.AttrTrailerContext, trailer)
+            return HirAttr(obj=obj, name=_text(attr_trailer.NAME()))
         return obj
 
     def _visit_arglist(
@@ -340,18 +441,28 @@ class ExpressionBuilderMixin(
         args = []
         kwargs = {}
         kw_unpack_args = []
-        arguments = ctx.argument()
-        if not isinstance(arguments, list):
-            arguments = [arguments]
+        arguments = _many(ctx.argument())
         for arg in arguments:
             if type(arg).__name__ == "KeywordArgumentContext":
-                kwargs[arg.NAME().getText()] = self.visit(arg.expr())
+                keyword_arg = cast(CyParser.KeywordArgumentContext, arg)
+                kwargs[_text(keyword_arg.NAME())] = self._visit_expression(
+                    keyword_arg.expr(), "keyword argument"
+                )
             elif type(arg).__name__ == "KwStarArgumentContext":
-                kw_unpack_args.append(HirKwStarArg(value=self.visit(arg.expr())))
+                kw_arg = cast(CyParser.KwStarArgumentContext, arg)
+                kw_unpack_args.append(
+                    HirKwStarArg(
+                        value=self._visit_expression(kw_arg.expr(), "keyword unpack")
+                    )
+                )
             elif type(arg).__name__ == "StarArgumentContext":
-                args.append(HirStarArg(value=self.visit(arg.expr())))
+                star_arg = cast(CyParser.StarArgumentContext, arg)
+                args.append(
+                    HirStarArg(value=self._visit_expression(star_arg.expr(), "star argument"))
+                )
             else:
-                args.append(self.visit(arg.expr()))
+                plain_arg = cast(_ArgumentNode, cast(object, arg))
+                args.append(self._visit_expression(plain_arg.expr(), "argument"))
         return HirArgList(args=args, kwargs=kwargs, kw_unpack_args=kw_unpack_args)
 
     def _make_call(
@@ -359,11 +470,10 @@ class ExpressionBuilderMixin(
         callee: HirExpression,
         arglist: HirArgList,
     ) -> HirCall:
-        args, kwargs = arglist
         return HirCall(
             callee=callee,
-            args=args,
-            kwargs=kwargs,
+            args=arglist.args,
+            kwargs=arglist.kwargs,
             kw_unpack_args=arglist.kw_unpack_args,
         )
 
@@ -379,23 +489,25 @@ class ExpressionBuilderMixin(
         obj: HirExpression,
         sl: CyParser.Subscript_listContext,
     ) -> HirSubscript:
-        parts = [None, None, None]
+        parts: list[HirExpression | None] = [None, None, None]
         part_idx = 0
         for child in sl.getChildren():
-            text = child.getText()
+            text = _text(child)
             if text == ":":
                 part_idx += 1
                 continue
             if part_idx < len(parts):
-                parts[part_idx] = self.visit(child)
+                parts[part_idx] = self._visit_expression(child, "slice expression")
         start, stop, step = parts
         return HirSubscript(obj=obj, index=HirSlice(start=start, stop=stop, step=step))
 
     def visitAssignment(self, ctx: CyParser.AssignmentContext) -> HirAssign:
         """构造普通或解构赋值。"""
 
-        value = self.visit(ctx.expr())
-        targets = [self._target_to_expr(t) for t in ctx.target_list().target()]
+        value = self._visit_expression(ctx.expr(), "assignment value")
+        target_list = self._required_context(ctx.target_list(), "assignment target list")
+        target_nodes = _many(target_list.target())
+        targets = [self._target_to_expr(t) for t in target_nodes]
         if len(targets) > 1:
             return HirAssign(target=HirTupleLiteral(elements=targets), value=value)
         return HirAssign(target=targets[0], value=value)
@@ -406,30 +518,49 @@ class ExpressionBuilderMixin(
     ) -> HirAssign:
         """构造携带显式目标类型的赋值。"""
 
-        target = self._target_to_expr(ctx.typed_target())
-        value = self.visit(ctx.expr())
+        target = self._target_to_expr(
+            cast(CyParser.Typed_targetContext, ctx.typed_target())
+        )
+        value = self._visit_expression(ctx.expr(), "typed assignment value")
         target.declared_target_type = self._visit_type(ctx.type_expr())
         assign = HirAssign(target=target, value=value)
         return assign
 
-    def _target_to_expr(self, target: CyParser.TargetContext) -> HirExpression:
+    def _target_to_expr(
+        self, target: CyParser.TargetContext | CyParser.Typed_targetContext
+    ) -> HirExpression:
         if target.primary():
-            return self.visit(target.primary())
-        if target.subscript():
-            sub = target.subscript()
-            obj = self.visit(sub.primary())
+            return self._visit_expression(target.primary(), "assignment primary")
+        sub = target.subscript()
+        if sub is not None:
+            obj = self._visit_expression(
+                self._required_context(sub.primary(), "subscript primary"),
+                "subscript object",
+            )
             sl = sub.subscript_list()
             if sl and self._is_slice_subscript(sl):
                 return self._build_slice(obj, sl)
-            return HirSubscript(obj=obj, index=self._first_subscript_expr(sl))
+            return HirSubscript(
+                obj=obj,
+                index=self._first_subscript_expr(
+                    self._required_context(sl, "subscript list")
+                ),
+            )
         if target.attr_access():
-            return self._target_attr_to_expr(target.attr_access())
+            return self._target_attr_to_expr(
+                self._required_context(target.attr_access(), "attribute target")
+            )
         if target.deref_expr():
-            deref_target = self.visit(target.deref_expr().primary())
+            deref_target = self._visit_expression(
+                self._required_context(
+                    target.deref_expr(), "dereference expression"
+                ).primary(),
+                "dereference target",
+            )
             return HirCall(callee=deref_target, args=[])
-        if target.NAME():
-            return HirNameRef(name=target.NAME().getText())
-        raise NotImplementedError(f"unsupported assignment target: {target.getText()}")
+        if isinstance(target, CyParser.TargetContext) and target.NAME():
+            return HirNameRef(name=_text(target.NAME()))
+        raise NotImplementedError(f"unsupported assignment target: {_text(target)}")
 
     def _target_attr_to_expr(
         self,
@@ -440,24 +571,23 @@ class ExpressionBuilderMixin(
         else:
             names = attr.NAME()
             obj_name = (
-                names.getText()
+                _text(names)
                 if not isinstance(names, list)
-                else (names[0].getText() if isinstance(names, list) else "?")
+                else (_text(names[0]) if names else "?")
             )
         field_token = attr.NAME()
         if isinstance(field_token, list):
-            field_name = field_token[-1].getText() if len(field_token) > 0 else "?"
+            field_name = _text(field_token[-1]) if field_token else "?"
         else:
-            field_name = field_token.getText() if field_token else "?"
+            field_name = _text(field_token) if field_token else "?"
         return HirAttr(obj=HirNameRef(name=obj_name), name=field_name)
 
     def _first_subscript_expr(
         self,
         sl: CyParser.Subscript_listContext,
     ) -> HirExpression:
-        exprs = sl.expr()
-        if isinstance(exprs, list) and exprs:
-            return self.visit(exprs[0])
-        if exprs:
-            return self.visit(exprs)
+        exprs = cast(_SubscriptExprProvider, cast(object, sl)).expr()
+        expr_nodes = _many(exprs)
+        if expr_nodes:
+            return self._visit_expression(expr_nodes[0], "subscript expression")
         return HirLiteral(value=0, kind="int")
