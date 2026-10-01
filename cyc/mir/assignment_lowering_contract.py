@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
+    Protocol,
     TypedDict,
     cast,
     overload,
@@ -19,7 +20,10 @@ from cyc.hir.nodes import (
     HirDictType,
     HirExpression,
     HirFunction,
+    HirFuncType,
+    HirListType,
     HirNameRef,
+    HirSetType,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -131,7 +135,7 @@ def resolved_sequence_setitem(target: HirSubscript) -> HirFunction | None:
 
 if TYPE_CHECKING:
 
-    class AssignmentLoweringHost:
+    class AssignmentLoweringHost(Protocol):
         """声明 assignment fragments 从宿主 lowerer 消费的强类型能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
@@ -424,6 +428,23 @@ if TYPE_CHECKING:
             self,
             address: MirVar,
             class_name: str,
+        ) -> None: ...
+
+        def _emit_assignment_tuple_destructor(
+            self, addr: MirVar, tuple_type: HirTupleType
+        ) -> None: ...
+        def _emit_assignment_array_destructor(
+            self, addr: MirVar, array_type: HirArrayType
+        ) -> None: ...
+        def _emit_assignment_container_destructor(
+            self,
+            addr: MirVar,
+            storage_type: HirType,
+            container_type: HirListType | HirDictType | HirSetType,
+            kind: str,
+        ) -> None: ...
+        def _emit_assignment_callable_destructor(
+            self, addr: MirVar, storage_type: HirType, callable_type: HirFuncType
         ) -> None: ...
 
 else:

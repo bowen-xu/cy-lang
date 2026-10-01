@@ -4310,3 +4310,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   resolved result type；保持 contains opcode、短路/容器语义、ownership、cleanup、zero-cost EH 与 ABI。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；attribute-call/MIR EH `150 passed`；MIR 当前快照为
   `392 errors / 2,488 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
+
+### 2026-10-02 PRE-002 MIR assignment overwrite cleanup contract closure
+
+- `assignment_lowering_contract.py` 将覆盖赋值的 tuple/array/container/callable destructor helpers 纳入 `AssignmentLoweringHost` Protocol，
+  `assignment_overwrite_cleanup.py` 的入口显式消费该 contract；保持递归 cleanup、callable metadata、variant/class destructor、zero-cost EH 与 ABI。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；assignment/cleanup/MIR EH `163 passed / 29 subtests`；MIR
+  当前快照为 `365 errors / 2,437 warnings`。剩余 composition-root、特殊长函数、生成边界与最终 ABI/LLJIT/native 门禁仍列为未完成。
