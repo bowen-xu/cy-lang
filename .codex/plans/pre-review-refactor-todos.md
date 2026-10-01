@@ -3689,7 +3689,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 ### 2026-10-01 PRE-004 MIR loop-state ownership closure
 
-- `_loop_stack` 与 `_for_depth` 已迁入显式 `MirLoopState`，loop cleanup 栈与 for 嵌套深度由单一 state owner 管理；保留既有 loop target、cleanup
-  edge、step/merge 控制流和静态 host contract。
+- `_loop_stack` 与 `_for_depth` 已迁入显式 `MirLoopState`，loop cleanup 栈与 for 嵌套深度由单一 state owner 管理；同时删除
+  `_zero_cost_support_stack` 的重复 root 初始化，统一由 analysis state owner 提供；保留既有 loop target、cleanup edge、step/merge 控制流和静态 host contract。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH + MIR/HIR write structure `145 passed`；MirLowerer/LLVMCodeGen 完整
   session/collaborator 迁移及 PRE-013 全量 ABI/LLJIT/native gate 仍未宣称完成。

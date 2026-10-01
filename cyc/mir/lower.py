@@ -164,7 +164,6 @@ class MirLowerer(
         self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
         self._current_hir_func: HirFunction | None = None
-        self._zero_cost_support_stack = set()
         self.function_runtime_vref_method_names: set[str] = set()
         self.function_runtime_vref_reachable_method_names: set[str] = set()
         self.function_class_callable_storage: dict[
