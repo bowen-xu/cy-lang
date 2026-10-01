@@ -1953,6 +1953,10 @@ effects 解耦，保留 scope/storage/join/version 和 materialization-site 边�
 入口解耦，保留 path lookup、static fallback、region deletion、maybe IDs 和 original lookup environment 边界。目标 compileall/Ruff/BasedPyright
 通过，阶段方法低于 125 行，TypeFlow 全集 `2129 passed / 383 subtests`。
 
+2026-10-01 PRE-010 TypeFlow generic expected collection closure：generic expected binding 的 collection literal materialization 已与
+静态表达式总控解耦，保留 recursive evaluation、array validation、dict pairing 和 fail-closed 错误边界。目标 compileall/Ruff/BasedPyright
+通过，TypeFlow 全集 `2129 passed / 383 subtests`。
+
 2026-10-01 PRE-010 TypeFlow static-dict update closure：dict update 的 source/constructor/prefix/dynamic 分支已与 builtin-facts 总控
 解耦，保留 entry merge、cleanup 和 fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，精准回归 `52 passed / 20 subtests`，TypeFlow
 全集 `2129 passed / 383 subtests`。

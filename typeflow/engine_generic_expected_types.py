@@ -110,6 +110,10 @@ class _GenericExpectedTypesHost(Protocol):
 
     def _dict_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
+    def _static_expected_binding_value_for_collection_literal(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
     def _check_int_index(self, *args: object, **kwargs: object) -> None: ...
 
     def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool: ...
@@ -401,58 +405,9 @@ class GenericExpectedTypes:
             if true_value is None or false_value is None:
                 return None
             return true_value.join(false_value, max_members=self.max_variant_members)
-        if isinstance(expr, TupleLiteral):
-            values = tuple(
-                self._static_expected_binding_value_for_expr(element, env)
-                for element in expr.elements
-            )
-            if any(value is None for value in values):
-                return None
-            return self._tuple_literal_from_values(
-                [value for value in values if value is not None], env=env
-            )
-        if isinstance(expr, ArrayLiteral):
-            values = tuple(
-                self._static_expected_binding_value_for_expr(element, env)
-                for element in expr.elements
-            )
-            if any(value is None for value in values):
-                return None
-            try:
-                return self._array_literal_from_values(
-                    expr, tuple(value for value in values if value is not None), env=env
-                )
-            except TypeFlowError:
-                return None
-        if isinstance(expr, ListLiteral):
-            values = tuple(
-                self._static_expected_binding_value_for_expr(element, env)
-                for element in expr.elements
-            )
-            if any(value is None for value in values):
-                return None
-            return self._list_literal_from_values(
-                expr, [value for value in values if value is not None], env=env
-            )
-        if isinstance(expr, SetLiteral):
-            values = tuple(
-                self._static_expected_binding_value_for_expr(element, env)
-                for element in expr.elements
-            )
-            if any(value is None for value in values):
-                return None
-            return self._set_literal_from_values(
-                expr, [value for value in values if value is not None], env=env
-            )
-        if isinstance(expr, DictLiteral):
-            entries: list[tuple[AbstractValue, AbstractValue]] = []
-            for key_expr, value_expr in expr.entries:
-                key = self._static_expected_binding_value_for_expr(key_expr, env)
-                value = self._static_expected_binding_value_for_expr(value_expr, env)
-                if key is None or value is None:
-                    return None
-                entries.append((key, value))
-            return self._dict_literal_from_values(expr, entries, env=env)
+        value = self._static_expected_binding_value_for_collection_literal(expr, env)
+        if value is not None:
+            return value
         if isinstance(expr, SliceExpr):
             for part_name, part in (
                 ("start", expr.start),
@@ -490,6 +445,49 @@ class GenericExpectedTypes:
             except TypeFlowError:
                 return None
         return None
+
+    def _static_expected_binding_value_for_collection_literal(
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
+        """物化静态 generic binding 所需的 collection literal。"""
+        if isinstance(expr, TupleLiteral):
+            values = tuple(
+                self._static_expected_binding_value_for_expr(element, env)
+                for element in expr.elements
+            )
+            if any(value is None for value in values):
+                return None
+            return self._tuple_literal_from_values(
+                [value for value in values if value is not None], env=env
+            )
+        if isinstance(expr, (ArrayLiteral, ListLiteral, SetLiteral)):
+            values = tuple(
+                self._static_expected_binding_value_for_expr(element, env)
+                for element in expr.elements
+            )
+            if any(value is None for value in values):
+                return None
+            concrete_values = [value for value in values if value is not None]
+            if isinstance(expr, ArrayLiteral):
+                try:
+                    return self._array_literal_from_values(
+                        expr, tuple(concrete_values), env=env
+                    )
+                except TypeFlowError:
+                    return None
+            if isinstance(expr, ListLiteral):
+                return self._list_literal_from_values(expr, concrete_values, env=env)
+            return self._set_literal_from_values(expr, concrete_values, env=env)
+        if not isinstance(expr, DictLiteral):
+            return None
+        entries: list[tuple[AbstractValue, AbstractValue]] = []
+        for key_expr, value_expr in expr.entries:
+            key = self._static_expected_binding_value_for_expr(key_expr, env)
+            value = self._static_expected_binding_value_for_expr(value_expr, env)
+            if key is None or value is None:
+                return None
+            entries.append((key, value))
+        return self._dict_literal_from_values(expr, entries, env=env)
 
     def _static_expected_binding_value_has_operator_overload_risk(
         self: _GenericExpectedTypesHost, value: AbstractValue

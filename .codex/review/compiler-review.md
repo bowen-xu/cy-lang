@@ -1783,3 +1783,7 @@ compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 s
 ownership facts 已分为独立协作者；field/index/container lookup、static index fallback、region deletion、maybe object IDs 和 original
 lookup environment 语义保持不变。目标 compileall/Ruff/BasedPyright 通过，阶段方法低于 125 行，TypeFlow 单元全集
 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow generic expected collection closure：静态 generic expected binding 的 tuple/array/list/set/dict literal
+materialization 已迁入独立协作者；recursive static evaluation、array validation、dict pairing 与 fail-closed TypeFlowError 语义保持不变。
+目标 compileall/Ruff/BasedPyright 通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。

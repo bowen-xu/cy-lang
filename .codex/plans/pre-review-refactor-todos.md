@@ -3414,3 +3414,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 summary binding phase 的 definite field/index deletes 与 maybe-deleted ownership facts 分为独立协作者；保留 field/index/container
   path lookup、static index fallback、region deletion、maybe object IDs 和 original lookup environment 语义。
 - 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，阶段方法均低于 125 行，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+### 2026-10-01 PRE-010 TypeFlow generic expected collection closure
+
+- 将静态 generic expected binding 的 tuple/array/list/set/dict literal value materialization 抽为独立协作者；保留 recursive static
+  evaluation、array validation、dict entry pairing 与 fail-closed TypeFlowError 语义。
+- 目标模块 compileall/Ruff/BasedPyright（0 errors）通过，TypeFlow 单元全集 `2129 passed / 383 subtests`。
