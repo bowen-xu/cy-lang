@@ -3,27 +3,163 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import (
+    HirCall,
     HirDictType,
+    HirExpression,
     HirFor,
     HirPrimitiveType,
     HirSetType,
     HirType,
     PrimitiveKind,
 )
+from cyc.hir.type_nodes import HirIteratorTypeMetadata
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
+if TYPE_CHECKING:
+    from cyc.mir.lower_host import LoweringHost
+
 __all__: list[str] = ["HashIteratorLoopLoweringMixin"]
+
+
+if TYPE_CHECKING:
+
+    class _HashIteratorLoopHost(LoweringHost, Protocol):
+        """声明 hash iterator fragment 消费的循环与 callable 能力。"""
+
+        _current_func: MirFunction
+        _current_block: MirBasicBlock
+        _loop_stack: list[CleanupLoopInfo]
+
+        def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
+        def _loop_value_target_specs(
+            self,
+            targets: list[str],
+            value_type: HirType,
+            error_message: str,
+        ) -> list[tuple[str, HirType, str]]: ...
+        def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        def _bind_loop_target(
+            self, name: str, target_type: HirType
+        ) -> tuple[MirVar | None, MirVar]: ...
+        def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
+        def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
+        def _increment_int64_slot(self, slot: MirVar, name: str) -> None: ...
+        def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None: ...
+        def _callable_storage_abi_for_clean_signature(
+            self, typ: HirType | None
+        ) -> CallableStorageAbi | None: ...
+        def _project_set_element_callable_metadata(
+            self,
+            value: MirVar | None,
+            storage_abi: CallableStorageAbi | None = None,
+        ) -> dict[str, object]: ...
+        def _set_element_callable_storage_abi(
+            self,
+            set_var: MirVar | None,
+            set_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> CallableStorageAbi | None: ...
+        def _apply_list_element_callable_metadata(
+            self, target: MirVar, element_type: HirType | None, **metadata: object
+        ) -> None: ...
+        def _store_loop_value_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            value: MirVar,
+            value_type: HirType,
+        ) -> None: ...
+        def _enter_scope(self) -> None: ...
+        def _leave_scope(self) -> None: ...
+        def _lower_stmt(self, statement: object) -> None: ...
+        def _is_dict_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _is_set_iterator_type(self, typ: HirType | None) -> bool: ...
+        def _dict_iterator_value_type(self, typ: HirType) -> HirType: ...
+        def _set_iterator_value_type(self, typ: HirType) -> HirType: ...
+        def _iterator_type_metadata(self, typ: HirType) -> HirIteratorTypeMetadata: ...
+        def _lower_hash_iterator_loop(
+            self,
+            *,
+            stmt: HirFor,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            target_specs: list[tuple[str, HirType, str]],
+        ) -> None: ...
+        def _lower_hash_iterator_condition(
+            self,
+            *,
+            iterator_type: HirType,
+            iter_var: MirVar,
+            spec: _HashIteratorSpec,
+            mf: MirFunction,
+            int64_type: HirType,
+            body_block: MirBasicBlock,
+            merge_block: MirBasicBlock,
+        ) -> tuple[
+            MirVar,
+            MirVar,
+            MirVar,
+            CallableStorageAbi | None,
+            CallableStorageMetadata,
+        ]: ...
+        def _prepare_hash_iterator_targets(
+            self,
+            target_specs: list[tuple[str, HirType, str]],
+            spec: _HashIteratorSpec,
+            mf: MirFunction,
+            int64_type: HirType,
+        ) -> tuple[
+            list[tuple[str, MirVar | None]], dict[str, MirVar], MirVar | None
+        ]: ...
+        def _lower_hash_iterator_body(
+            self,
+            *,
+            stmt: HirFor,
+            spec: _HashIteratorSpec,
+            mf: MirFunction,
+            iter_var: MirVar,
+            idx_addr: MirVar,
+            idx_val: MirVar,
+            collection_var: MirVar,
+            collection_callable_storage_abi: CallableStorageAbi | None,
+            elem_metadata: CallableStorageMetadata,
+            target_specs: list[tuple[str, HirType, str]],
+            target_allocs: dict[str, MirVar],
+            loop_index_alloc: MirVar | None,
+        ) -> None: ...
+        def _hash_iterator_collection_slot(
+            self, iter_var: MirVar, iterator_type: HirType, spec: _HashIteratorSpec
+        ) -> MirVar: ...
+        def _hash_iterator_index_slot(
+            self, iter_var: MirVar, spec: _HashIteratorSpec
+        ) -> MirVar: ...
+        def _hash_iterator_owned_slot(
+            self, iter_var: MirVar, spec: _HashIteratorSpec
+        ) -> MirVar: ...
+        def _hash_iterator_spec(self, iterator_type: HirType) -> _HashIteratorSpec: ...
+        def _hash_iterator_value_type(self, iterator_type: HirType) -> HirType: ...
+
+else:
+
+    class _HashIteratorLoopHost:
+        """运行时空基类；静态检查阶段由 loop contract 替代。"""
 
 
 class HashIteratorLoopLoweringMixin:
     """Lower loops over `iter(dict[K, V])` and `iter(set[T])` state objects."""
 
-    def _lower_for_hash_iterator(self, stmt: HirFor, iterator_type: HirType) -> None:
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_for_hash_iterator(
+        self: _HashIteratorLoopHost, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         iter_var, _ = self._lower_expr(stmt.iterable)
         value_type = self._hash_iterator_value_type(iterator_type)
         self._lower_hash_iterator_loop(
@@ -38,10 +174,12 @@ class HashIteratorLoopLoweringMixin:
         )
 
     def _lower_for_enumerate_hash_iterator(
-        self, stmt: HirFor, iterator_type: HirType
+        self: _HashIteratorLoopHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(hash iterator) expects two targets")
+        if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
+            raise TypeError("enumerate(hash iterator) requires a call source")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         value_type = self._hash_iterator_value_type(iterator_type)
@@ -56,7 +194,7 @@ class HashIteratorLoopLoweringMixin:
         )
 
     def _lower_hash_iterator_loop(
-        self,
+        self: _HashIteratorLoopHost,
         stmt: HirFor,
         iterator_type: HirType,
         iter_var: MirVar,
@@ -135,7 +273,7 @@ class HashIteratorLoopLoweringMixin:
             self._restore_loop_target(target_name, old_binding)
 
     def _lower_hash_iterator_condition(
-        self,
+        self: _HashIteratorLoopHost,
         *,
         iterator_type: HirType,
         iter_var: MirVar,
@@ -168,8 +306,11 @@ class HashIteratorLoopLoweringMixin:
         elem_metadata: CallableStorageMetadata = (
             cast(
                 CallableStorageMetadata,
-                self._project_set_element_callable_metadata(
-                    iter_var, collection_callable_storage_abi
+                cast(
+                    object,
+                    self._project_set_element_callable_metadata(
+                        iter_var, collection_callable_storage_abi
+                    ),
                 ),
             )
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
@@ -225,7 +366,7 @@ class HashIteratorLoopLoweringMixin:
         )
 
     def _prepare_hash_iterator_targets(
-        self,
+        self: _HashIteratorLoopHost,
         target_specs: list[tuple[str, HirType, str]],
         spec: _HashIteratorSpec,
         mf: MirFunction,
@@ -260,7 +401,7 @@ class HashIteratorLoopLoweringMixin:
         return old_bindings, target_allocs, loop_index_alloc
 
     def _lower_hash_iterator_body(
-        self,
+        self: _HashIteratorLoopHost,
         *,
         stmt: HirFor,
         spec: _HashIteratorSpec,
@@ -345,7 +486,7 @@ class HashIteratorLoopLoweringMixin:
         self._leave_scope()
 
     def _hash_iterator_collection_slot(
-        self,
+        self: _HashIteratorLoopHost,
         iter_var: MirVar,
         iterator_type: HirType,
         spec: _HashIteratorSpec,
@@ -363,7 +504,7 @@ class HashIteratorLoopLoweringMixin:
         return slot
 
     def _hash_iterator_index_slot(
-        self,
+        self: _HashIteratorLoopHost,
         iter_var: MirVar,
         spec: _HashIteratorSpec,
     ) -> MirVar:
@@ -380,7 +521,7 @@ class HashIteratorLoopLoweringMixin:
         return slot
 
     def _hash_iterator_owned_slot(
-        self,
+        self: _HashIteratorLoopHost,
         iter_var: MirVar,
         spec: _HashIteratorSpec,
     ) -> MirVar:
@@ -396,14 +537,18 @@ class HashIteratorLoopLoweringMixin:
         )
         return slot
 
-    def _hash_iterator_spec(self, iterator_type: HirType) -> _HashIteratorSpec:
+    def _hash_iterator_spec(
+        self: _HashIteratorLoopHost, iterator_type: HirType
+    ) -> _HashIteratorSpec:
         if self._is_dict_iterator_type(iterator_type):
             value_type = self._dict_iterator_value_type(iterator_type)
             return _HashIteratorSpec(
                 prefix="dict",
                 collection_type=HirDictType(
                     key=value_type,
-                    value=self._iterator_type_metadata(iterator_type).value,
+                    value=cast(
+                        HirType, self._iterator_type_metadata(iterator_type).value
+                    ),
                 ),
                 value_type=value_type,
                 len_opcode=Opcode.DICT_LEN,
@@ -422,7 +567,9 @@ class HashIteratorLoopLoweringMixin:
             )
         raise TypeError(f"Unsupported hash iterator type {iterator_type}")
 
-    def _hash_iterator_value_type(self, iterator_type: HirType) -> HirType:
+    def _hash_iterator_value_type(
+        self: _HashIteratorLoopHost, iterator_type: HirType
+    ) -> HirType:
         if self._is_dict_iterator_type(iterator_type):
             return self._dict_iterator_value_type(iterator_type)
         if self._is_set_iterator_type(iterator_type):
