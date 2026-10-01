@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NotRequired, TypedDict, cast, overload
+from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict, cast, overload
 
 from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
@@ -198,7 +198,7 @@ def typed_tuple_pattern_fixed_element_indexes(
 
 if TYPE_CHECKING:
 
-    class MatchPatternLoweringContext:
+    class MatchPatternLoweringContext(Protocol):
         """声明 match pattern fragments 从宿主 lowerer 消费的强类型能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
@@ -320,6 +320,64 @@ if TYPE_CHECKING:
             _subject_type: HirType,
             _case: HirMatchCase,
         ) -> HirUnresolvedType | None: ...
+
+        def _class_match_needs_vref_runtime_type_check(
+            self,
+            _subject_type: HirType,
+            _class_type: HirUnresolvedType,
+        ) -> bool: ...
+
+        def _lower_vref_runtime_class_pattern_condition(
+            self,
+            _subject_slot: MirVar,
+            _subject_type: HirType,
+            _class_type: HirUnresolvedType,
+            _case: HirMatchCase,
+        ) -> MirVar: ...
+
+        def _lower_class_pattern_condition(
+            self,
+            _class_addr: MirVar,
+            _class_type: HirUnresolvedType,
+            _case: HirMatchCase,
+        ) -> MirVar: ...
+
+        def _lower_class_match_variant_tag_condition(
+            self,
+            _subject_slot: MirVar,
+            _subject_type: HirType,
+            _class_type: HirUnresolvedType,
+        ) -> MirVar | None: ...
+
+        def _class_pattern_type_matches(
+            self, _subject_type: HirType, _pattern_type: HirType
+        ) -> bool: ...
+
+        def _class_variant_member_indexes(
+            self,
+            _subject_type: HirVariantType,
+            _class_type: HirUnresolvedType,
+        ) -> list[int]: ...
+
+        def _adjust_class_pattern_addr(
+            self,
+            _class_addr: MirVar,
+            _actual_type: HirType,
+            _pattern_type: HirUnresolvedType,
+        ) -> MirVar: ...
+
+        def _vref_extract_type_check_meta(
+            self,
+            _inner_type: HirType,
+            _class_type: HirUnresolvedType,
+        ) -> VrefExtractTypeCheckMetadata: ...
+
+        def _lower_class_match_vref_runtime_type_condition(
+            self,
+            _subject_slot: MirVar,
+            _subject_type: HirType,
+            _class_type: HirUnresolvedType,
+        ) -> MirVar: ...
 
         def _class_match_subject_addr(
             self,

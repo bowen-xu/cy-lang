@@ -4247,3 +4247,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；heap lifecycle control-flow 回归 `43 passed`，MIR EH +
   exception integration `425 passed / 35 subtests`；MIR 全包由 `681` 降至 `646 errors / 2,757 warnings`。vref 中一个 associated-type class-interface
   用例仍复现既有 HIR TypeInferrer 基线失败，未由本批 MIR 修改引入，已保留记录。
+
+### 2026-10-02 PRE-002 MIR class-match pattern host contract closure
+
+- `match_pattern_class_conditions.py` 与 `match_pattern_contract.py` 将 class-pattern 条件、variant member selection、vref runtime type-check、class-base
+  address adjustment 与 field/subpattern dispatch 收敛到静态 `MatchPatternLoweringContext` Protocol；不改变 match CFG、variant tag semantics、vref
+  ABI、ownership 或 cleanup。
+- 目标文件 BasedPyright `0 errors`、Ruff/compileall/coding-standard/feature ownership 通过；match scope integration `132 passed / 109 deselected`，
+  MIR EH + exception integration `425 passed / 35 subtests`；MIR 全包由 `646` 降至 `583 errors / 2,730 warnings`。剩余 MIR、composition-root、生成边界
+  与最终 ABI/LLJIT/native 门禁仍列为未完成。

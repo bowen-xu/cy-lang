@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 __all__: list[str] = ["MatchPatternClassConditionsMixin"]
 
 from cyc.hir.class_layout import class_base_field_offset
@@ -32,6 +34,8 @@ from cyc.mir.match_pattern_contract import (
 
 class MatchPatternClassConditionsMixin:
     """封装 match pattern 的 class_conditions 阶段。"""
+
+    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
 
     def _lower_class_match_case_condition(
         self: MatchPatternLoweringContext,
@@ -351,7 +355,7 @@ class MatchPatternClassConditionsMixin:
             rhs=MirOperand(kind="const", value=(type_block.label, done_block.label)),
         )
 
-        self._current_block: MirBasicBlock = type_block
+        self._current_block = type_block
         subject_addr = self._class_match_subject_addr(
             subject_slot, subject_type, class_type
         )
