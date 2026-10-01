@@ -3644,6 +3644,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `ExceptionLoweringStateMixin` 在 `super().__init__()` 中拥有；不改变 cleanup、zero-cost EH 或 exception transfer 行为。
 - 目标 compileall、Ruff、MIR EH `143 passed` 通过；cleanup/ownership 其余状态仍待完整 lowering session 迁移。
 
+### 2026-10-01 PRE-004 MIR analysis-cache ownership closure
+
+- 新增 `MirLoweringAnalysisState`，集中拥有 exception-effect 与 control-flow-effect 两个跨 feature cache；`MirLowerer` 仅通过 typed
+  property 暴露既有 host contract，避免分析缓存继续作为组合根散落字段。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR EH `143 passed`；未改变 zero-cost EH eligibility 或控制流分析结果。
+
 ### 2026-10-01 PRE-004 HIR structure-gate correction
 
 - 修正 semantic host 结构门禁，使 property getter/setter 不再被计为重复普通方法，并将 `_replace_class_bindings` 纳入共享 contract；GenericCall

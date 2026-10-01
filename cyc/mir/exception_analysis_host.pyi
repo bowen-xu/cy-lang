@@ -27,10 +27,20 @@ class ExceptionAnalysisHost(Protocol):
     """为静态检查提供异常纯分析所需的宿主能力。"""
 
     _class_fields: dict[str, dict[str, int]]
-    _control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
+    @property
+    def _control_flow_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]: ...
+    @_control_flow_effect_summary_cache.setter
+    def _control_flow_effect_summary_cache(
+        self, value: dict[int, ExceptionEffectSummary]
+    ) -> None: ...
     _current_block: MirBasicBlock
     _current_func: MirFunction
-    _exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
+    @property
+    def _exception_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]: ...
+    @_exception_effect_summary_cache.setter
+    def _exception_effect_summary_cache(
+        self, value: dict[int, ExceptionEffectSummary]
+    ) -> None: ...
 
     def activate_mir_block(self, block: MirBasicBlock) -> None: ...
     @overload

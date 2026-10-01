@@ -1,8 +1,11 @@
 """函数 lowering 的中性数据契约。"""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirClass,
     HirFunction,
@@ -30,6 +33,7 @@ __all__: list[str] = [
     "FunctionExecutionState",
     "FunctionModuleState",
     "LegacyCallableScanContext",
+    "MirLoweringAnalysisState",
 ]
 
 MODULE_INIT_FUNCTION_NAME = "__cy_module_init"
@@ -42,6 +46,23 @@ class FunctionCaptureParameterModes:
 
     by_ref_ids: frozenset[int] = frozenset()
     by_value_ids: frozenset[int] = frozenset()
+
+
+@dataclass(slots=True)
+class MirLoweringAnalysisState:
+    """拥有 MIR lowering 的跨 feature effect-analysis cache。"""
+
+    exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
+    control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
+
+    @classmethod
+    def create(cls) -> MirLoweringAnalysisState:
+        """创建空的 effect-analysis cache。"""
+
+        return cls(
+            exception_effect_summary_cache={},
+            control_flow_effect_summary_cache={},
+        )
 
 
 @dataclass(slots=True)

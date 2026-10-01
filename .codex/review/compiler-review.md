@@ -1899,5 +1899,7 @@ contract 与阶段编排；同步收窄相关 `.pyi` getter/setter 边界。Base
 全仓严格 coding-standard `925 modules / 0 findings`；MirLowerer/LLVMCodeGen 完整 session 迁移仍未宣称完成。
 2026-10-01 PRE-004 MIR exception-state ownership refinement：移除 `MirLowerer` 对 zero-cost EH region/cleanup-landing 状态的重复 root 初始化，
 统一由 `ExceptionLoweringStateMixin` 持有；compileall、Ruff、MIR EH `143 passed`，未改变 zero-cost EH 行为。
+2026-10-01 PRE-004 MIR analysis-cache ownership closure：exception-effect/control-flow-effect cache 已迁入 `MirLoweringAnalysisState`，root
+只保留 typed property contract；BasedPyright `0/0`、MIR EH `143 passed`，未改变分析或 zero-cost EH 行为。
 2026-10-01 PRE-004 HIR structure-gate correction：结构测试改为识别 property contract 与共享 `_replace_class_bindings`，GenericCall MRO/继承 stub
 断言对齐真实层次；HIR semantic/flow/generic-call structure `23 passed / 61 subtests`。

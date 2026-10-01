@@ -40,6 +40,7 @@ from cyc.mir.contains_calls import ContainsCallLoweringMixin
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringMixin
 from cyc.mir.dict_views import DictViewLoweringMixin
+from cyc.mir.eh import MirEHRegion
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
@@ -50,6 +51,7 @@ from cyc.mir.function_contract import (
     FunctionCaptureParameterModes,
     FunctionExecutionState,
     FunctionModuleState,
+    MirLoweringAnalysisState,
 )
 from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
@@ -126,6 +128,9 @@ class MirLowerer(
     cleanup stacks, exception context, and match narrowing maps.
     """
 
+    _zero_cost_eh_region_stack: list[MirEHRegion]
+    _analysis_state: MirLoweringAnalysisState
+
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
@@ -191,8 +196,31 @@ class MirLowerer(
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
-        self._exception_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
-        self._control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
+        self._analysis_state = MirLoweringAnalysisState.create()
+
+    @property
+    def _exception_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]:
+        """返回 effect summary 的共享缓存。"""
+
+        return self._analysis_state.exception_effect_summary_cache
+
+    @_exception_effect_summary_cache.setter
+    def _exception_effect_summary_cache(
+        self, value: dict[int, ExceptionEffectSummary]
+    ) -> None:
+        self._analysis_state.exception_effect_summary_cache = value
+
+    @property
+    def _control_flow_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]:
+        """返回 control-flow effect summary 的共享缓存。"""
+
+        return self._analysis_state.control_flow_effect_summary_cache
+
+    @_control_flow_effect_summary_cache.setter
+    def _control_flow_effect_summary_cache(
+        self, value: dict[int, ExceptionEffectSummary]
+    ) -> None:
+        self._analysis_state.control_flow_effect_summary_cache = value
 
     @property
     def _classes(self) -> dict[str, HirClass]:
