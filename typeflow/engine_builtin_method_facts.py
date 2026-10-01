@@ -54,6 +54,15 @@ class _BuiltinMethodFactsHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv | None: ...
 
+    def _update_static_list_ordered_mutation(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_entries: tuple[AbstractValue, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None: ...
+
     def _update_static_list_prefix_fact(
         self,
         expr: MethodCall,
@@ -380,50 +389,12 @@ class BuiltinMethodFacts:
                 )
                 if handled is not None:
                     return handled
-            if expr.method_name == "remove" and len(args) == 1:
-                updated = self._static_list_remove_entries(list_entries, args[0])
-                if updated is None:
-                    return self._clear_static_container_facts(
-                        expr.receiver, receiver, env
-                    )
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, updated, env
+            if expr.method_name in {"remove", "reverse", "sort", "clear"}:
+                handled = self._update_static_list_ordered_mutation(
+                    expr, receiver, list_entries, args, env
                 )
-            if expr.method_name == "reverse" and not args:
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, tuple(reversed(list_entries)), env
-                )
-            if expr.method_name == "sort" and len(args) <= 2:
-                key, reverse_arg = self._list_sort_key_reverse_args(args)
-                reverse = False
-                if reverse_arg is not None:
-                    if not isinstance(reverse_arg.const_value, bool):
-                        return self._clear_static_container_facts(
-                            expr.receiver, receiver, env
-                        )
-                    reverse = reverse_arg.const_value
-                updated = (
-                    self._static_list_sort_entries_by_key(
-                        list_entries,
-                        key,
-                        env,
-                        reverse=reverse,
-                        call_site=f"method:{id(expr)}",
-                    )
-                    if key is not None
-                    else self._static_list_sort_entries(list_entries, reverse=reverse)
-                )
-                if updated is None:
-                    return self._clear_static_container_facts(
-                        expr.receiver, receiver, env
-                    )
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, updated, env
-                )
-            if expr.method_name == "clear" and not args:
-                return self._replace_static_container_facts(
-                    expr.receiver, receiver, (), env
-                )
+                if handled is not None:
+                    return handled
 
     def _update_static_list_indexed_mutation(
         self: _BuiltinMethodFactsHost,
@@ -488,6 +459,49 @@ class BuiltinMethodFacts:
             return self._replace_static_container_facts(
                 expr.receiver, receiver, updated, env
             )
+        return None
+
+    def _update_static_list_ordered_mutation(
+        self: _BuiltinMethodFactsHost,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        list_entries: tuple[AbstractValue, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """处理静态 list 的 remove/reverse/sort/clear 变更。"""
+        if expr.method_name == "remove" and len(args) == 1:
+            updated = self._static_list_remove_entries(list_entries, args[0])
+            if updated is None:
+                return self._clear_static_container_facts(expr.receiver, receiver, env)
+            return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+        if expr.method_name == "reverse" and not args:
+            return self._replace_static_container_facts(
+                expr.receiver, receiver, tuple(reversed(list_entries)), env
+            )
+        if expr.method_name == "sort" and len(args) <= 2:
+            key, reverse_arg = self._list_sort_key_reverse_args(args)
+            reverse = False
+            if reverse_arg is not None:
+                if not isinstance(reverse_arg.const_value, bool):
+                    return self._clear_static_container_facts(expr.receiver, receiver, env)
+                reverse = reverse_arg.const_value
+            updated = (
+                self._static_list_sort_entries_by_key(
+                    list_entries,
+                    key,
+                    env,
+                    reverse=reverse,
+                    call_site=f"method:{id(expr)}",
+                )
+                if key is not None
+                else self._static_list_sort_entries(list_entries, reverse=reverse)
+            )
+            if updated is None:
+                return self._clear_static_container_facts(expr.receiver, receiver, env)
+            return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+        if expr.method_name == "clear" and not args:
+            return self._replace_static_container_facts(expr.receiver, receiver, (), env)
         return None
 
     def _update_static_list_entries_extend(

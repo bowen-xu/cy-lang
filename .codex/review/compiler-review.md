@@ -1746,3 +1746,7 @@ compileall/Ruff/BasedPyright 通过，list-extend/prefix 精准回归 `48 passed
 2026-10-01 PRE-010 TypeFlow static-list indexed mutation closure：静态 list 的 `insert`/`pop` 索引变更、空容器、动态 index、负索引和
 越界检查已迁入独立协作者；element storage coercion、dynamic pop/insert facts 与错误边界保持不变。目标 compileall/Ruff/BasedPyright
 通过，list insert/pop 精准回归 `59 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
+
+2026-10-01 PRE-010 TypeFlow static-list ordered mutation closure：静态 list 的 `remove`、`reverse`、`sort`、`clear` 变更与排序
+key/reverse、fail-closed 清理已迁入独立协作者；remove maybe-present、排序调用点 metadata 和静态 entries 语义保持不变。目标
+compileall/Ruff/BasedPyright 通过，list mutation 精准回归 `75 passed`，TypeFlow 单元全集 `2129 passed / 383 subtests`。
