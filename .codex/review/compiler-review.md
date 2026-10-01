@@ -2045,6 +2045,9 @@ subtests`；HIR semantic package 错误由 183 降至 159。
 type-object binding、call argument completion 与 method lookup contract；对 variant value、selected member、array size/inferred type 显式收窄，
 保持 member 顺序、静态方法筛选与 overload resolution。目标 BasedPyright/Ruff/compileall/feature ownership 通过，scope semantic `239 passed`；
 HIR semantic package 错误由 154 降至 117。
+2026-10-01 PRE-002 HIR exception raise host closure：新增运行时为空的 `ExceptionInferenceHost`，明确 raise 对 function context、constructor
+resolution、class registry 与 deleted-ref marker 的窄依赖；built-in/user exception 判定、destructor gate 与 metadata 顺序保持不变。目标
+BasedPyright/Ruff/compileall 通过，exception integration/feature `294 passed / 35 subtests`；HIR semantic package 错误由 117 降至 93。
 2026-10-01 PRE-002 HIR type-alias scope-view closure：type-alias fallback 生成节点通过显式 `SemanticScopeView` boundary 写入 scope，type-
 argument scope 回读仅在受控 `object` cast 后恢复 concrete `HirScope`；保持 alias lookup/fallback 顺序与 scope owner。目标
 BasedPyright/Ruff/compileall 通过，name-resolution/scope `267 passed / 53 subtests`；HIR semantic package 错误由 159 降至 154。

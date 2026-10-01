@@ -3997,6 +3997,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标 BasedPyright `0 errors`、Ruff/compileall/feature ownership 通过；scope semantic 回归 `239 passed`。HIR semantic package 错误由 154
   降至 117，loops/calls/exceptions 及最终 composition-root/ABI/LLJIT/native 验证仍待处理。
 
+### 2026-10-01 PRE-002 HIR exception raise host closure
+
+- 新增运行时为空的 `ExceptionInferenceHost` 静态契约，明确异常 raise 对 function context、constructor resolution、class registry 与 deleted-ref
+  标记的依赖；不改变 built-in/user exception 判定、destructor gate 或 exception metadata。
+- 对 built-in exception message 的 resolved type 做显式 narrowing，保持原诊断边界；目标 BasedPyright `0 errors`、Ruff/compileall 通过，异常
+  integration/feature 回归 `294 passed / 35 subtests`。HIR semantic package 错误由 117 降至 93，loops/calls 与最终 composition-root/ABI/
+  LLJIT/native 验证仍待处理。
+
 ### 2026-10-01 PRE-002 HIR type-alias scope-view closure
 
 - 对 type-alias fallback 生成的 name-ref、subscript 与 var-decl 统一使用显式 `SemanticScopeView` 边界；type-argument scope 回读通过受控

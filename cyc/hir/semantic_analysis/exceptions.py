@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, TypeIs
+from typing import TYPE_CHECKING, Literal, TypeIs
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches
 from cyc.features.exceptions import is_exception_record_type
@@ -21,10 +21,19 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.exception_host import ExceptionInferenceHost
+
+    _ExceptionInferenceHostBase = ExceptionInferenceHost
+else:
+
+    class _ExceptionInferenceHostBase:
+        pass
+
 __all__: list[str] = ["ExceptionInferenceMixin"]
 
 
-class ExceptionInferenceMixin:
+class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
     """校验当前异常 ABI 支持的 raise 表达式形态。"""
 
     def _infer_raise_stmt(self, stmt: HirRaise) -> None:
@@ -188,9 +197,14 @@ class ExceptionInferenceMixin:
                 "built-in exception constructor accepts at most one message"
             )
         if expr.args:
+            inferred_type = expr.args[0].resolved_type
+            if inferred_type is None:
+                raise self._type_error_cls(
+                    "built-in exception message has no resolved type"
+                )
             self._check_assignable(
                 HirPrimitiveType(kind=PrimitiveKind.STR),
-                expr.args[0].resolved_type,
+                inferred_type,
             )
 
     def _current_function_is_destructor(self) -> bool:

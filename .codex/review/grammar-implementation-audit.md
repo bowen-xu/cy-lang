@@ -2205,6 +2205,10 @@ package 错误由 183 降至 159，loops/variant/calls/exceptions 与最终 comp
 type-object binding、call argument completion 与 method lookup；运行时保持原 MRO，variant member 顺序与静态方法筛选不变。目标
 BasedPyright/Ruff/compileall/feature ownership 通过，scope semantic `239 passed`；HIR semantic package 错误由 154 降至 117，loops/calls/
 exceptions 及最终 composition-root/ABI/LLJIT/native 验证仍未完成。
+2026-10-01 PRE-002 HIR exception raise host closure：exception 语法职责通过静态 `ExceptionInferenceHost` 解耦 function context、constructor
+resolution、class registry 与 deleted-ref marker；保持 built-in/user 判定、destructor gate 和 raise metadata。目标 BasedPyright/Ruff/compileall
+通过，exception integration/feature `294 passed / 35 subtests`；HIR semantic package 错误由 117 降至 93，loops/calls 及最终
+composition-root/ABI/LLJIT/native 验证仍未完成。
 2026-10-01 PRE-002 HIR type-alias scope-view closure：type-alias fallback 节点的 scope 写入通过显式 `SemanticScopeView` boundary，type-
 argument scope 仅通过受控 `object` cast 还原 concrete `HirScope`，保持 alias lookup/fallback 顺序。目标 BasedPyright/Ruff/compileall 通过，
 name-resolution/scope `267 passed / 53 subtests`；HIR semantic package 错误由 159 降至 154，loops/variant/calls/exceptions 及最终
