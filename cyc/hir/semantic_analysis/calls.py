@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
     lookup_module_decl,
@@ -29,13 +31,25 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
     PrimitiveKind,
 )
+from cyc.hir.overloader import Overloads
 from cyc.hir.semantic_analysis.generic_calls import GenericCallInferenceMixin
 from cyc.hir.semantic_analysis.inference_state import InferenceStateResetMixin
+
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.call_host import CallInferenceHost
+
+    _CallInferenceHostBase = CallInferenceHost
+else:
+
+    class _CallInferenceHostBase:
+        pass
 
 __all__: list[str] = ["CallInferenceMixin"]
 
 
-class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
+class CallInferenceMixin(
+    _CallInferenceHostBase, GenericCallInferenceMixin, InferenceStateResetMixin
+):
     """Resolve calls, complete arguments, and build monomorphized instances."""
 
     def _resolve_function_call(self, expr: HirCall) -> HirFunction | None:
@@ -49,7 +63,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         if overloads is None:
             return None
         return resolve_call_overload(
-            overloads,
+            cast(Overloads, cast(object, overloads)),
             name,
             expr,
             resolve_type=self._resolve_type,
@@ -111,6 +125,8 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
     def _resolve_module_function_call(
         self, module: HirModule, expr: HirCall, fallback: HirFunction
     ) -> HirFunction:
+        if not isinstance(expr.callee, HirAttr):
+            return fallback
         scope = module.scope
         if scope is None:
             return fallback
@@ -125,7 +141,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         if runtime_kw_target is not None:
             self._expand_runtime_kw_star_call_args_for_function(expr, runtime_kw_target)
         return resolve_call_overload(
-            overloads,
+            cast(Overloads, cast(object, overloads)),
             f"{module.name}.{expr.callee.name}",
             expr,
             resolve_type=self._resolve_type,
@@ -167,6 +183,10 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 param_type = self._resolve_type(param.type_annotation)
                 coerced = self._coerce_argument_expr(value, param_type)
                 call.kwargs[name] = coerced
+                if coerced.resolved_type is None:
+                    raise self._type_error_cls(
+                        f"Argument {name} has no resolved type"
+                    )
                 self._check_explicit_numeric_conversion_assignable(
                     param_type, coerced.resolved_type
                 )
@@ -333,6 +353,10 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             self._check_function_value_runtime_escape(
                 param_type, arg, context="argument"
             )
+            if arg.resolved_type is None:
+                raise self._type_error_cls(
+                    f"Argument for {param.name} has no resolved type"
+                )
             self._check_explicit_numeric_conversion_assignable(
                 param_type, arg.resolved_type
             )

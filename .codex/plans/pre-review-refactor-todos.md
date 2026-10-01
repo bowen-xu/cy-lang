@@ -4005,6 +4005,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   integration/feature 回归 `294 passed / 35 subtests`。HIR semantic package 错误由 117 降至 93，loops/calls 与最终 composition-root/ABI/
   LLJIT/native 验证仍待处理。
 
+### 2026-10-01 PRE-002 HIR call resolution host closure
+
+- 新增运行时为空的 `CallInferenceHost` 静态契约，收窄 call overload、runtime keyword unpack、argument coercion、protocol/variant boxing 与
+  destructor boundary 协作；同步统一 generic call 的 inference-state sequence contract，不改变 overload candidate 顺序或参数补全顺序。
+- 对 scope overload view、callee kind 和 argument resolved type 做显式边界收窄；目标 BasedPyright `0 errors`、Ruff/compileall/feature ownership
+  通过，call/operator structure 回归 `25 passed / 79 subtests`。HIR semantic package 错误由 93 降至 70，loops 及最终 composition-root/ABI/
+  LLJIT/native 验证仍待处理。
+
 ### 2026-10-01 PRE-002 HIR type-alias scope-view closure
 
 - 对 type-alias fallback 生成的 name-ref、subscript 与 var-decl 统一使用显式 `SemanticScopeView` 边界；type-argument scope 回读通过受控

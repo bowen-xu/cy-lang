@@ -1,5 +1,6 @@
 """声明泛型调用职责依赖的最小静态宿主能力。"""
 
+from collections.abc import Sequence
 from typing import overload
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
@@ -27,8 +28,7 @@ class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
 
     def _class_interface_target_has_surface(self, interface_type: HirType) -> bool: ...
     def _clear_inference_state(
-        self,
-        node: HirNode | list[HirStatement],
+        self, node: HirNode | Sequence[HirNode] | None
     ) -> None: ...
     def _infer_function(self, func: HirFunction) -> None: ...
     def _bind_generic_arg_types(
