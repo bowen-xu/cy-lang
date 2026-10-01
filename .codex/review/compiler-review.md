@@ -2000,3 +2000,7 @@ cref binding 与 callable 检查前显式收窄。目标 BasedPyright/Ruff/compi
 2026-10-01 PRE-002 HIR constructor-inference host closure：constructor 语法单元通过运行时空的 `ConstructorInferenceHost` 明确 new/placement-new、
 array construction、overload、keyword unpack 与 class-constraint specialization capability；placement/argument/array-size 类型边界显式收窄。
 目标 BasedPyright/Ruff/compileall 通过，constructor/call/typeflow adapter `186 passed / 42 subtests`；手写 `cyc/` 为 `2,376 errors`。
+2026-10-01 PRE-002 HIR class-inference host closure：class inference 语法单元通过运行时空的 `ClassInferenceHost` 明确 protocol normalization、
+associated-type closure、field collection/conflict 与 interface default validation capability；inference sets 使用 property contract，保持递归
+guard/base linearization 顺序。目标 BasedPyright/Ruff/compileall 通过，protocol/type-check/typeflow adapter `188 passed / 42 subtests`；手写 `cyc/`
+为 `2,292 errors`。

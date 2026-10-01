@@ -3902,3 +3902,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   class-constraint specialization 能力显式化；placement target、constructor argument 和 array size 在调用协作者前收窄。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；constructor/call/typeflow adapter 回归 `186 passed / 42 subtests`。排除生成源后的手写
   `cyc/` 类型库存降至 `2,376 errors`。
+
+### 2026-10-01 PRE-002 HIR class-inference host closure
+
+- 新增运行时为空的 `ClassInferenceHost` 静态契约，class/protocol normalization、associated-type closure、field collection/conflict 检查与
+  interface default validation 能力显式化；class inference sets 改为 property contract，保持递归 guard 和 base linearization 顺序。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；protocol/type-check/typeflow adapter 回归 `188 passed / 42 subtests`。排除生成源后的手写
+  `cyc/` 类型库存降至 `2,292 errors`。

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from typing import TYPE_CHECKING
 
 from cyc.hir.class_layout import (
     class_init_functions,
@@ -29,10 +30,19 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import semantic_types_equal
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.class_host import ClassInferenceHost
+
+    _ClassInferenceHostBase = ClassInferenceHost
+else:
+
+    class _ClassInferenceHostBase:
+        pass
+
 __all__: list[str] = ["ClassInferenceMixin"]
 
 
-class ClassInferenceMixin:
+class ClassInferenceMixin(_ClassInferenceHostBase):
     """Infer class metadata shared by field access and method resolution."""
 
     def _infer_class(self, cls: HirClass) -> None:
@@ -290,12 +300,17 @@ class ClassInferenceMixin:
             return
         self._infer_expr(param.default)
         param_type = self._resolve_type(param_type)
+        if param_type is None:
+            raise self._type_error_cls("interface default parameter type is unresolved")
         protocol_type = param_type if self._is_protocol_type(param_type) else None
         if protocol_type is not None:
             param.default = self._coerce_protocol_value(protocol_type, param.default)
             param_type = self._resolve_type(self._protocol_storage_type(protocol_type))
         param.default = self._coerce_argument_expr(param.default, param_type)
-        self._check_assignable(param_type, param.default.resolved_type)
+        default_type = param.default.resolved_type
+        if default_type is None:
+            raise self._type_error_cls("interface default has no inferred type")
+        self._check_assignable(param_type, default_type)
 
     def _validate_closed_interface_signature_defaults(
         self, method: HirFunction
@@ -402,8 +417,10 @@ class ClassInferenceMixin:
             member.type_annotation = self._protocol_storage_type(
                 self._storage_type_context(member.type_annotation)
             )
-            member.resolved_type = member.type_annotation
-            fields[member.name] = member.resolved_type
+            field_type = member.type_annotation
+            assert field_type is not None
+            member.resolved_type = field_type
+            fields[member.name] = field_type
 
     def _collect_init_field_types(
         self,
