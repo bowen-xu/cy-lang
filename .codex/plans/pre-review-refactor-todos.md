@@ -3867,3 +3867,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `_TextNode`/`_text` 中性 token 文本边界，隔离生成 TerminalNode stub 的不完整 `getText` 表面；未修改任何生成文件。
 - builder Ruff/compileall 与 HIR core structure `7 passed / 26 subtests` 通过；排除生成源后该模块剩余 37 条 CST getter 可空/窄类型诊断，记录为后续
   ANTLR boundary contract 批次，不宣称 builder 类型门禁完成。
+
+### 2026-10-01 PRE-002 HIR expression-inference host closure
+
+- 新增运行时为空的 `ExpressionInferenceHost` 静态契约，`ExpressionInferenceMixin` 的 grounding、operator、sequence、literal 与 delegated
+  expression 能力改为窄 contract 消费；TypeInferrer 运行时 MRO 与 state owner 不变。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；semantic host/expression 精准回归 `14 passed / 55 subtests`。排除生成源后的手写 `cyc/`
+  类型库存降至 `2,707 errors`；MirLowerer、builder CST boundary、其余 HIR fragments 与 PRE-013 长门禁仍未完成。

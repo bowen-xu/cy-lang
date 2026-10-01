@@ -1984,3 +1984,7 @@ TypeInferrer MRO、closed-interface/variant boxing 与 sequence protocol 行为�
 2026-10-01 PRE-002 HIR builder/generated-visitor boundary closure：`HirBuilder` 类型检查分支改用最小静态 visitor contract，运行时仍保留真实
 ANTLR visitor；token 文本读取通过 `_TextNode` 边界隔离生成 stub。Ruff/compileall 与 HIR core structure `7 passed / 26 subtests` 通过，生成 CST
 getter 的 37 条剩余可空/窄类型诊断继续登记，未修改生成文件。
+2026-10-01 PRE-002 HIR expression-inference host closure：expression inference fragment 通过运行时空的 `ExpressionInferenceHost` 消费
+grounding、operator、sequence、literal 与 delegated expression capability；TypeInferrer MRO/state owner 不变。目标 BasedPyright/Ruff/compileall
+通过，semantic host/expression 精准回归 `14 passed / 55 subtests`；排除生成源后的手写 `cyc/` 类型库存为 `2,707 errors`，MirLowerer、builder
+CST boundary 与 PRE-013 长门禁仍未完成。

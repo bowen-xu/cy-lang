@@ -2159,3 +2159,6 @@ structure `37 passed / 105 subtests`；builder/MIR composition-root 与最终 AB
 2026-10-01 PRE-002 HIR builder/generated-visitor boundary closure：builder 的手写 visitor 与 ANTLR 生成 visitor 通过静态最小 contract 分离，运行时
 dispatch 保持真实生成基类；token `getText` 经中性边界访问，未改生成文件。HIR core structure `7 passed / 26 subtests`，CST getter 剩余 37 条静态
 诊断及完整 builder/ANTLR 门禁仍未完成。
+2026-10-01 PRE-002 HIR expression-inference host closure：expression inference 语法单元通过静态 `ExpressionInferenceHost` 解耦
+grounding/operator/sequence 与 delegated expression 协作者，运行时不注入 host MRO；目标 BasedPyright/Ruff/compileall 通过，semantic
+host/expression `14 passed / 55 subtests`，手写 `cyc/` 排除生成源后剩余 `2,707 errors`。

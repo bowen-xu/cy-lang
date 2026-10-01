@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.features.exceptions import is_exception_record_type
+from cyc.grounding.grounded import GroundedFunction
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -58,10 +59,19 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.call_expressions import BUILTIN_CALL_NAMES
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.expression_host import ExpressionInferenceHost
+
+    _ExpressionInferenceHostBase = ExpressionInferenceHost
+else:
+
+    class _ExpressionInferenceHostBase:
+        pass
+
 __all__: list[str] = ["ExpressionInferenceMixin"]
 
 
-class ExpressionInferenceMixin:
+class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
     """Infer types for HIR expressions and expression-local helper forms."""
 
     def _check_name_ref_definite_assignment(self, expr: HirExpression) -> None:
@@ -246,7 +256,7 @@ class ExpressionInferenceMixin:
             target = self._grounding.primitive_method_function(
                 type_name, method_name, ()
             )
-            if target is not False and target is not None:
+            if isinstance(target, GroundedFunction):
                 return self._resolve_type(HirUnresolvedType(name=target.return_type))
             raise self._type_error_cls(
                 f"Unsupported unary operator {expr.op} for {operand_type}"
@@ -358,6 +368,10 @@ class ExpressionInferenceMixin:
                 raise self._type_error_cls(
                     f"Unsupported primitive operator {lk} {expr.op} {rk}"
                 )
+            if not isinstance(target, GroundedFunction):
+                raise self._type_error_cls(
+                    f"Invalid primitive operator metadata for {lk} {expr.op} {rk}"
+                )
             return self._resolve_type(HirUnresolvedType(name=target.return_type))
 
         # Arithmetic → promote to wider type
@@ -385,14 +399,18 @@ class ExpressionInferenceMixin:
             if isinstance(container, HirDictType):
                 self._check_hashable_runtime_type(container.key, "dict key")
                 expr.left = self._coerce_storage_value(expr.left, container.key)
-                left_type = expr.left.resolved_type
+                coerced_left_type = expr.left.resolved_type
+                assert coerced_left_type is not None
+                left_type = coerced_left_type
                 self._check_assignable(container.key, left_type)
             elif isinstance(container, (HirArrayType, HirListType)):
                 self._check_assignable(container.inner, left_type)
             elif isinstance(container, HirSetType):
                 self._check_hashable_runtime_type(container.inner, "set element")
                 expr.left = self._coerce_storage_value(expr.left, container.inner)
-                left_type = expr.left.resolved_type
+                coerced_left_type = expr.left.resolved_type
+                assert coerced_left_type is not None
+                left_type = coerced_left_type
                 self._check_assignable(container.inner, left_type)
             elif isinstance(container, HirTupleType):
                 self._check_tuple_membership_comparable(left_type, container)
@@ -435,6 +453,7 @@ class ExpressionInferenceMixin:
             and right_kind != "str"
         ):
             method_name = self._operator_method_name(expr.op)
+            assert method_name is not None
             target = self._grounding.primitive_method_function(
                 left_kind, method_name, (right_kind,)
             )
