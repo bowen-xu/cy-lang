@@ -2501,3 +2501,5 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-02 producer-IR helper style follow-up：新增诊断字符串已通过 coding-standard strict `955 modules / 0 findings`，提交 `98e047aa`。
 
 2026-10-02 tools LLJIT migration-status checks：`cy_lljit_audit_cli.py` 由 `_run_migration_status_checks` 负责 status JSON/text 输出与 completion blocker；migration-status/completion 回归 `6 passed / 54 deselected`，提交 `42138cc6`。
+
+2026-10-02 tools LLJIT CLI typed arguments：`cy_lljit_audit_cli.py` 通过 `_Arguments` dataclass 明确 CLI 参数类型，并将解析与执行隔离；不改变 migration inventory、producer/support IR audit 或 completion gate 行为。目标 BasedPyright `0 errors / 37 existing warnings`，CLI 相关回归 `26 passed / 34 deselected`，提交 `024fd07b`。

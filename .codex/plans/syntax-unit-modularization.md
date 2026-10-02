@@ -417,3 +417,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 migration status 的 builder 调用、JSON/text 输出和 completion blocker 展示从 CLI `main` 提取为 `_run_migration_status_checks`，保留失败码和机器可读契约。
 - migration-status/completion 精准回归 `6 passed / 54 deselected`，Ruff/compileall/coding-standard `955/0`，提交 `42138cc6`。
+
+### 2026-10-02：tools LLJIT CLI typed arguments
+
+- 为 `cy_lljit_audit_cli.py` 引入 `_Arguments` typed dataclass 和 `_parse_args()`，让 support/producer/status 协作者只依赖显式参数契约，不再接收动态 `argparse.Namespace`。
+- 目标 BasedPyright `0 errors / 37 existing warnings`，CLI 相关回归 `26 passed / 34 deselected`，提交 `024fd07b`；未改变参数解析、JSON/text、allowlist 或 completion gate 行为。

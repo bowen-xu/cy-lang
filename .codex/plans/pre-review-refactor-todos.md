@@ -4801,3 +4801,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `tools/cy_lljit_audit_cli.py` 的 migration-status 输出、JSON 写入和 `--enforce-complete` blocker 展示提取为 `_run_migration_status_checks`；状态 builder、失败码和机器可读 blocker 内容保持不变。
 - Ruff、compileall、coding-standard strict `955/0`；migration-status/completion 精准回归 `6 passed / 54 deselected`；提交 `42138cc6`。
 - 其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。
+
+### 2026-10-02 PRE-010 tools LLJIT CLI typed arguments
+
+- `tools/cy_lljit_audit_cli.py` 新增不可变 `_Arguments` dataclass 与 `_parse_args()`，将 argparse Namespace 的动态属性传播收窄为显式类型；命令行选项、JSON/text 输出、completion gate 与退出码保持兼容。
+- Ruff、compileall、BasedPyright `0 errors / 37 existing warnings`，相关 CLI/producer/migration-status 回归 `26 passed / 34 deselected`，提交 `024fd07b`。
+- 该批次仅收口静态类型边界；三大 composition-root 完整 collaborator、特殊长模块/长函数、剩余 warning 与 PRE-013 最终门禁仍未完成。

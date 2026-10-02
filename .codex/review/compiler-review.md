@@ -2323,3 +2323,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 producer-IR helper style follow-up：分行并显式包裹新 helper 的诊断字符串，coding-standard strict 恢复 `955/0`，提交 `98e047aa`；无运行时行为变化。
 
 2026-10-02 tools LLJIT migration-status checks：将 migration status 输出、JSON 持久化和 completion blocker 展示提取为 `_run_migration_status_checks`；`6 passed / 54 deselected`，Ruff/compileall/coding-standard `955/0`，提交 `42138cc6`。不改变 status builder、completion gate 或 fail-closed 语义。
+
+2026-10-02 tools LLJIT CLI typed arguments：以不可变 `_Arguments` dataclass 和 `_parse_args()` 替代协作者间的 untyped argparse Namespace 传播；保留所有 CLI 选项、输出契约和 fail-closed gate。Ruff/compileall/BasedPyright `0 errors / 37 existing warnings`，相关回归 `26 passed / 34 deselected`，提交 `024fd07b`。
