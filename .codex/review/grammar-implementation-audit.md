@@ -2351,3 +2351,7 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 2026-10-02 HIR override contract 刷新：`TypeInferrer` 5 个 host override 补齐 `@override`，目标 BasedPyright `0 errors / 0 warnings`，HIR contract 结构测试 `9 passed / 34 subtests`，提交 `88c8d66c`；不改变 semantic inference 顺序或诊断行为。
 
 2026-10-02 MIR cleanup ownership 刷新：`MirFunctionContextState` 接管 cleanup entries；`MirLowerer`、异常 lowering state 与相关静态 host contract 统一通过 property + setter 访问唯一 cleanup 列表。独立 EH probe 的 MRO 初始化保留最小 context，compileall、Ruff、coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors` 与 MIR EH/capability/scope `385 passed` 均通过。未改变 cleanup 顺序、zero-cost EH、payload ownership、MIR/LLVM ABI 或生成语法；完整 composition-root session/collaborator 迁移仍待完成。
+
+2026-10-02 handwritten type-error boundary 刷新：`basedpyright cyc typeflow tools` 的 `1,073` 个 error 全部来自
+`cyc/grammar` 与 `cyc/grounding` 已登记生成/来源边界；手写实现 error-level 为 0，warning 库存为 `22,225`。审计继续
+区分生成产物与手写重构债务，不将 warning 清理、特殊长函数或 composition-root 完整迁移伪装为已完成。

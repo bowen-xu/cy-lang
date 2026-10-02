@@ -2174,3 +2174,7 @@ exception integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`�
 2026-10-02 PRE-004 TypeInferrer override contract tail：为 5 个真实 host 覆盖点补齐 `@override`，目标文件 BasedPyright `0 errors / 0 warnings`，HIR contract 结构测试 `9 passed / 34 subtests`，提交 `88c8d66c`；完整 semantic session/analyzer collaborator 迁移仍未完成。
 
 2026-10-02 MIR cleanup owner 刷新：`MirFunctionContextState` 接管 cleanup entries，`MirLowerer` 与 `ExceptionLoweringStateMixin` 通过受控 property 共享唯一列表；同步更新相关 host Protocol 与 cleanup contract，并覆盖独立 EH probe 的最小 context 初始化。coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors`、MIR/EH/capability/scope `385 passed`；不改变 cleanup 顺序、zero-cost EH、payload ownership 或 ABI。完整 lowerer session/collaborator 迁移仍未完成。
+
+2026-10-02 handwritten type-error boundary 刷新：全量 `basedpyright cyc typeflow tools --outputjson` 的 `1,073` 个 error
+全部位于 `cyc/grammar`（1,032）与 `cyc/grounding`（41）生成/来源边界；手写目录 error-level 为 0，warning 库存仍为
+`22,225`。该证据不替代 warning 清理或 composition-root 完整迁移，也不把生成文件计入人工重构债务。
