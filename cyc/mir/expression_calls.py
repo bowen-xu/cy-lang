@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirAttr,
@@ -66,12 +66,14 @@ class CallExpressionLoweringMixin(
 
     if TYPE_CHECKING:
 
+        @override
         def _lower_builtin_call_expr(
             self,
             expr: HirCall,
             callee_name: str,
         ) -> tuple[MirVar, HirType | None] | None: ...
 
+    @override
     def _lower_call_expr(self, expr: HirCall) -> ExpressionLoweringResult:
         """Lower a call after dispatching special forms and direct calls."""
         self._lower_call_unpack_temps(expr)
@@ -80,6 +82,7 @@ class CallExpressionLoweringMixin(
             return special
         return self._lower_direct_call_expr(expr)
 
+    @override
     def _lower_call_special_cases(
         self,
         expr: HirCall,
@@ -149,6 +152,7 @@ class CallExpressionLoweringMixin(
 
         return None
 
+    @override
     def _resolve_direct_call_target(
         self,
         expr: HirCall,
@@ -222,6 +226,7 @@ class CallExpressionLoweringMixin(
             lvalue_argument_ids,
         )
 
+    @override
     def _lower_call_arguments(
         self,
         args: list[HirExpression],
@@ -278,6 +283,7 @@ class CallExpressionLoweringMixin(
 
         return lowered_args, clean_callable_call
 
+    @override
     def _lower_direct_call_expr(
         self,
         expr: HirCall,
@@ -331,6 +337,7 @@ class CallExpressionLoweringMixin(
     ) -> bool:
         return self._expr_is_legacy_callable_boundary_source(expr)
 
+    @override
     def _materialize_owned_call_args(
         self,
         lowered_args: list[MirVar],
@@ -468,6 +475,7 @@ class CallExpressionLoweringMixin(
         )
         return v, expr.resolved_type
 
+    @override
     def _emit_zero_cost_invoke_call(
         self,
         *,
@@ -497,6 +505,7 @@ class CallExpressionLoweringMixin(
         self._current_block = normal_block
         return normal_block
 
+    @override
     def _emit_call_or_invoke(
         self,
         *,
@@ -530,6 +539,7 @@ class CallExpressionLoweringMixin(
         )
         return True
 
+    @override
     def _active_zero_cost_call_unwind_label(self) -> str | None:
         catch_cleanup_label = self._active_zero_cost_catch_cleanup_label()
         if catch_cleanup_label is not None:
@@ -543,6 +553,7 @@ class CallExpressionLoweringMixin(
             return active_unwind_label
         return self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
 
+    @override
     def _call_may_unwind_for_function_cleanup(
         self,
         function: HirFunction | None,
