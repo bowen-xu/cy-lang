@@ -4400,3 +4400,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `GlobalCodegenMixin._global_var_cache` 改为由 composition root 实现的 property contract；function body 初始化点、profiler Mapping/阶段摘要边界和 profile JSON writer 已收窄。
 - 目标文件 Ruff、compileall、BasedPyright `0 errors`；compiler/codegen 结构回归 `13 passed / 7 subtests`。未改变运行时 MRO、IR 生成、ownership、EH 或 ABI。
 - 明确 deferred：`profile_snapshots.py` 的动态 HIR/MIR 兼容读取、ANTLR/外部 lljit 边界、`TypeInferrer`/`MirLowerer`/`LLVMCodeGen` 完整 session 迁移、长函数拆分及最终 ABI/LLJIT/native gate；这些不计入本批完成。
+
+### 2026-10-02 PRE-013 收口快照
+
+- `basedpyright cyc` 当前为 `705 files / 1,132 errors / 8,512 warnings`；排除生成的 `cyc/grammar/antlr/` 与 `cyc/grounding/primitive_types.py` 后，手写残余为 `59 errors`：`profile_snapshots.py` 36、`cyc/tools/highlight.py` 15、lexer/grammar-base 5、grounding 2、外部 `lljit_loader.py` 1。
+- 以上残余涉及动态兼容读取、ANTLR parser 类型边界和外部子模块导入；本轮不作高风险静态伪修复，保留为下一专门批次。生成代码、registry、`lljit/` 子模块仍不计入人工重构债务。
