@@ -4429,3 +4429,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `typeflow/engine_summary_solver.py::_solve_function_summary` 的下一轮 summary 快照组装已提取为 `_build_next_summary`，主求解入口由约 145 行降至 93 行；写入、删除、return-field 与 effect 合并顺序保持不变。
 - 该批次未复制状态、未增加宽 host，仍由 `_SummaryWriteState`/`_SummaryDeleteState` 作为显式 collaborator 边界；TypeFlow `2,129 passed / 383 subtests`，Ruff、compileall 通过。
 - PRE-010 仍有 TypeFlow summary parameter/next-summary 余项、tools 长方法、三大 composition root 完整迁移和 PRE-013 最终全量门禁，继续列为未完成。
+
+### 2026-10-02 PRE-010 TypeFlow summary write-join closure
+
+- `_join_summary_writes` 已按 direct global/parameter writes 与 nested index/field/contained writes 提取为两个显式状态协作者，入口由 156 行降至 72 行；未改变 definite/maybe join 顺序或 summary 数据布局。
+- TypeFlow `2,129 passed / 383 subtests`、Ruff、compileall 通过；提交 `901ee497`。剩余 summary solver 的其它职责、tools 长方法、三大 composition root 完整迁移及 PRE-013 最终全量门禁仍未完成。
