@@ -2315,3 +2315,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 TypeFlow summary snapshot assembly：将 `SummarySolver._build_next_summary` 拆为 `build_next_summary()` 纯 helper；solver 仅保留兼容入口，write/delete state 通过只读 Protocol 注入。TypeFlow `2129 passed / 383 subtests`，coding-standard strict `955/0`，Ruff 与 compileall 全绿；提交 `24485fdc`。保持 effects、param writes/deletes、return-field facts 和收敛不变量；完整 composition-root collaborator、长函数/模块和最终 BasedPyright/ABI/LLJIT gate 仍开放。
 
 2026-10-02 tools TypeFlow report execution：将 `typeflow_report_cli.py` 的逐路径分析与聚合状态提取到 `_execute_reports` 及 `_ReportExecution`，保留历史 CLI 参数、JSON/text 输出、异常分类和退出门禁。`168 passed`，Ruff/compileall 全绿，BasedPyright `0 errors`；提交 `2d033bdb`。剩余 Namespace/unused-result warnings 与完整 composition-root/PRE-013 仍开放。
+
+2026-10-02 tools LLJIT support-IR checks：将 `cy_lljit_audit_cli.py` 的 support IR hot-path、cache API、file reference 扫描及门禁提取为 `_run_support_ir_checks`；`60 passed / 2 subtests`，Ruff/compileall 全绿，BasedPyright `0 errors`，提交 `bac9f4ef`。不改变 LLJIT/provider surface、JSON 输出或 fail-closed 语义。

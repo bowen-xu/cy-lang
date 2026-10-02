@@ -4781,3 +4781,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `tools/typeflow_report_cli.py` 的逐路径分析、summary 聚合和 fail-gate 状态迁入 `_ReportExecution`/`_execute_reports`；CLI 参数解析、输出格式、异常 fail-closed 语义和退出码保持兼容。
 - Ruff、compileall、BasedPyright `0 errors`，`tests/unit/test_typeflow_cy_hir_adapter.py` `168 passed`；提交 `2d033bdb`。
 - 仍有既有 Namespace/未使用返回值 warnings；`tools` 其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。
+
+### 2026-10-02 PRE-010 tools LLJIT support-IR checks
+
+- 将 `tools/cy_lljit_audit_cli.py` 的 support IR hot-path、cache API 与 file-reference 三类扫描和门禁提取为 `_run_support_ir_checks`；CLI 参数、输出、JSON 文件和 fail-closed 返回码保持不变。
+- Ruff、compileall、BasedPyright `0 errors`；LLJIT audit 回归 `60 passed / 2 subtests`；提交 `bac9f4ef`。
+- producer-IR surface、migration status、其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。

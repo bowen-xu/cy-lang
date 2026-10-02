@@ -2493,3 +2493,5 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-02 TypeFlow summary snapshot assembly：`engine_summary_next_state.py` 单独拥有 summary iteration 快照的纯组装职责；`SummarySolver` 只通过兼容 façade 调用，未改变外部 API、类型推断结果或 summary 收敛行为。TypeFlow `2129 passed / 383 subtests`，全仓手写 Python coding-standard `955 modules / 0 findings`；提交 `24485fdc`。composition-root/session 全量迁移、特殊长模块/长函数、warning 收口和最终 ABI/LLJIT/native 验证仍列为未完成。
 
 2026-10-02 tools TypeFlow report execution：`typeflow_report_cli.py` 现在由 `_execute_reports` 拥有逐路径分析、聚合和 fail-gate 状态，CLI facade 只保留参数/路径准备、输出与退出码；`168 passed`，BasedPyright `0 errors`，提交 `2d033bdb`。不改变 report JSON/text 契约、异常 fail-closed 行为或 TypeFlow 语义。
+
+2026-10-02 tools LLJIT support-IR checks：`cy_lljit_audit_cli.py` 现在由 `_run_support_ir_checks` 拥有 support IR 三类扫描的输出和门禁，CLI 主入口只保留总体扫描、producer surface、migration status 与退出编排；LLJIT audit `60 passed / 2 subtests`，提交 `bac9f4ef`。未修改 `lljit/` 子模块或 native/provider ABI。
