@@ -4914,3 +4914,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `typeflow_report_cli_args.py` 新增不可变 `ReportArguments` 与 `parse_args()`；`typeflow_report_cli.py` 的执行阶段不再消费 untyped `argparse.Namespace`，所有 CLI 字段通过显式类型模型传递。
 - Ruff/compileall/BasedPyright `0 errors / 0 warnings`；help、summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `865bf597`。
 - 其他 tools CLI/gate 的深层 payload、composition-root collaborator、全仓 warnings 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-002 tools exception ABI typed arguments
+
+- `exception_abi_audit_cli.py` 新增不可变 `ExceptionAbiAuditArguments` 与 `_parse_args()`；audit 主入口不再直接传播 untyped Namespace，保留 Cy file/glob、预算、summary JSON、keep-going 与退出码契约。
+- Ruff/compileall/BasedPyright `0 errors / 0 warnings`；exception ABI residual audit `47 passed`，CLI help smoke test，提交 `4be7b0e2`。
+- tools 其他深层 payload/长入口、composition-root collaborator、全仓 warnings 和 PRE-013 最终门禁仍未完成。

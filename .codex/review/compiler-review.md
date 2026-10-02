@@ -2363,3 +2363,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 TypeFlow summary delete effects：将 definite/maybe delete effect 的五类 field/index 路径迁入 `summary_delete_effects.py`，binding phase 只保留顺序编排；Ruff/compileall 通过，目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`，提交 `480a5b1b`。
 
 2026-10-02 tools TypeFlow report typed arguments：以不可变 `ReportArguments`/`parse_args()` 替代 report CLI 执行阶段的 untyped Namespace；Ruff/compileall/BasedPyright `0 errors / 0 warnings`，help/summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `865bf597`。
+
+2026-10-02 tools exception ABI typed arguments：以不可变 `ExceptionAbiAuditArguments`/`_parse_args()` 收窄 exception audit CLI 的 Namespace 边界；Ruff/compileall/BasedPyright `0 errors / 0 warnings`，exception ABI residual audit `47 passed`，提交 `4be7b0e2`。

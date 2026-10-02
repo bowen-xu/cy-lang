@@ -508,3 +508,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 以 `ReportArguments` dataclass 收窄 TypeFlow report CLI 的 Namespace 边界，保留 parser facade 与历史选项。
 - Ruff/compileall/BasedPyright 全绿，TypeFlow gate `19 passed`，提交 `865bf597`。
+
+### 2026-10-02：tools exception ABI typed arguments
+
+- 以 `ExceptionAbiAuditArguments` 收窄 exception ABI audit CLI 的参数 boundary，保留历史 parser 与 fail-closed 语义。
+- Ruff/compileall/BasedPyright 全绿，exception ABI residual audit `47 passed`，提交 `4be7b0e2`。
