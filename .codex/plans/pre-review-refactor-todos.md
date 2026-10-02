@@ -4641,3 +4641,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   生成/来源边界 `1,073`。提交 `97a2982c`。
 - 未改变 vref table emission、IR builder、native ABI、ownership、EH 或 descriptor layout；长模块、完整 codegen collaborator 与
   PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-02 PRE-002 MIR expression/lifetime + HIR statement contract closure
+
+- `expression_dispatch_values.py`、`expression_unary_attributes.py`、`lifetimes.py`、`match_binding_lowering.py`、
+  `numeric_codegen_host.pyi` 与 `statement_host.pyi` 共补齐 23 个低风险 `@override` 标注，覆盖表达式 dispatch、属性/一元运算、
+  lifetime cleanup、match binding、numeric codegen 与 statement inference host contract。
+- compileall、Ruff、目标 BasedPyright（0 errors；既有 protected/unused warnings 保持为库存）及 MIR/HIR 结构回归
+  `161 passed / 31 subtests` 通过；全量 BasedPyright 快照为 `1,073 errors / 21,893 warnings`，error 仍集中在已登记生成/来源边界。
+  提交 `9e3eba16`。
+- 该批次仅收口静态契约，不改变运行时 MRO、推导/降低顺序、cleanup、zero-cost EH、payload ownership、MIR/LLVM ABI 或生成物。
+  完整 TypeInferrer/MirLowerer/LLVMCodeGen feature collaborator 解耦、特殊长模块/长函数拆分及 PRE-013 最终门禁仍未完成。

@@ -2260,3 +2260,8 @@ Ruff、目标 BasedPyright 无 error，iterator metadata/MIR EH/scope/sequence �
 2026-10-02 codegen vref-table host closure：`vref_table_codegen_host.pyi` 的 30 个 `VrefWrapperCodegenHost` 覆盖点补齐
 `@override`；目标静态检查全绿，vref/LLVM structure 回归 `21 passed / 38 subtests`，全量 warning `21,950 -> 21,920`。提交
 `97a2982c`；未改变 vref table emission、IR builder、native ABI、ownership、EH 或 descriptor layout。
+
+2026-10-02 MIR expression/lifetime + HIR statement contract closure：6 个表达式、生命周期、match binding、numeric codegen 与 statement
+host 文件补齐 23 个低风险 `@override` 契约。compileall、Ruff、目标 BasedPyright 无 error，MIR/HIR 结构回归 `161 passed / 31 subtests`；
+全量快照为 `1,073 errors / 21,893 warnings`。提交 `9e3eba16`；仅收口静态契约，不改变 MRO、推导/降低顺序、cleanup、zero-cost EH、
+payload ownership、MIR/LLVM ABI 或生成物。完整三大 composition-root collaborator 解耦、长模块/长函数与 PRE-013 最终门禁仍未完成。

@@ -2440,3 +2440,8 @@ grammar、生成物或 `lljit/`，exception analysis、HIR inference、zero-cost
 2026-10-02 codegen vref-table host closure：`vref_table_codegen_host.pyi` 的 30 个 `VrefWrapperCodegenHost` 覆盖点补齐
 `@override`；目标无 error，vref/LLVM structure 回归 `21 passed / 38 subtests`，全量 warning `21,950 -> 21,920`。提交 `97a2982c`；
 未修改 grammar、生成物或 `lljit/`，vref table emission、descriptor layout、native ABI、ownership 与 EH 保持不变。
+
+2026-10-02 MIR expression/lifetime + HIR statement contract closure：6 个手写 host/contract 文件补齐 23 个低风险 `@override` 标注；目标
+BasedPyright 无 error，MIR/HIR 结构回归 `161 passed / 31 subtests`，全量快照 `1,073 errors / 21,893 warnings`。提交 `9e3eba16`；未修改
+ANTLR/registry/Unicode 生成物或 `lljit/`，未改变 grammar、MIR/LLVM ABI、zero-cost EH、payload ownership 与 cleanup。三大
+composition-root 的完整 feature collaborator 解耦、长模块/长函数与 PRE-013 最终门禁仍列为未完成。
