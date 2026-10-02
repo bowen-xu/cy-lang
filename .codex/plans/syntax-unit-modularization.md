@@ -412,3 +412,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - migration status 和其他 gate step 仍在 CLI，三大 composition-root 与全量 warning 门禁继续待办。
 
 2026-10-02 producer-IR helper style follow-up：修复新 helper 的行宽与隐式拼接规范问题，coding-standard strict `955/0`，提交 `98e047aa`。
+
+### 2026-10-02：tools LLJIT migration-status checks
+
+- 将 migration status 的 builder 调用、JSON/text 输出和 completion blocker 展示从 CLI `main` 提取为 `_run_migration_status_checks`，保留失败码和机器可读契约。
+- migration-status/completion 精准回归 `6 passed / 54 deselected`，Ruff/compileall/coding-standard `955/0`，提交 `42138cc6`。

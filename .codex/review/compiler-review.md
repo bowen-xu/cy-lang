@@ -2321,3 +2321,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 tools producer-IR audit checks：将 producer IR surface、shim、factory/provider migration allowlist 校验提取为 `_run_producer_ir_checks`；producer-IR/CLI 精准回归 `21 passed / 39 deselected`，目标 BasedPyright `0 errors`，提交 `eaeb3235`。不改变 native/provider surface、JSON 输出、allowlist 或 fail-closed 语义。
 
 2026-10-02 producer-IR helper style follow-up：分行并显式包裹新 helper 的诊断字符串，coding-standard strict 恢复 `955/0`，提交 `98e047aa`；无运行时行为变化。
+
+2026-10-02 tools LLJIT migration-status checks：将 migration status 输出、JSON 持久化和 completion blocker 展示提取为 `_run_migration_status_checks`；`6 passed / 54 deselected`，Ruff/compileall/coding-standard `955/0`，提交 `42138cc6`。不改变 status builder、completion gate 或 fail-closed 语义。

@@ -4795,3 +4795,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - migration status、其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。
 
 2026-10-02 producer-IR helper style follow-up：修复新 helper 的 8 条行宽与隐式字符串拼接问题；全仓 coding-standard strict 恢复 `955 modules / 0 findings`，提交 `98e047aa`。
+
+### 2026-10-02 PRE-010 tools LLJIT migration-status checks
+
+- 将 `tools/cy_lljit_audit_cli.py` 的 migration-status 输出、JSON 写入和 `--enforce-complete` blocker 展示提取为 `_run_migration_status_checks`；状态 builder、失败码和机器可读 blocker 内容保持不变。
+- Ruff、compileall、coding-standard strict `955/0`；migration-status/completion 精准回归 `6 passed / 54 deselected`；提交 `42138cc6`。
+- 其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。
