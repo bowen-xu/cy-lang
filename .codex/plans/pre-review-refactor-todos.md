@@ -4739,3 +4739,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `function_module_lifecycle.py` 新增 `FunctionModuleLifecycleOrchestrator`，接管 nested function lowering、capture parameter augmentation 与 open-block default return；其余 module init/fini 状态机仍由原 mixin 保留，旧入口继续由 façade 转发。
 - compileall、Ruff、目标 BasedPyright `0 errors`、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `44fb859e`。目标模块保留 6 条既有 optional-contract warnings。
 - 保持 nested name 分配、execution-state 保存/恢复、capture by-ref/by-value mode、默认 return terminator 与 MIR/LLVM ABI；完整 module lifecycle/function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 LLVM instruction dispatch collaborator
+
+- `llvm_instruction_dispatch.py` 新增 `LLVMInstructionDispatchOrchestrator`，通过窄 `LLVMInstructionDispatchHost` 统一 MIR opcode 到 memory/numeric/container/EH/call/vref/variant feature host 的分派；旧 `LLVMInstructionDispatchMixin` 仅保留兼容 façade。
+- compileall、Ruff、feature ownership audit 全绿；codegen/type/EH/vref/ABI 相关完整回归在协作者迁移版本为 `960 passed / 143 subtests`，静态边界修正后的窄结构回归为 `29 passed / 27 subtests`；BasedPyright `0 errors / 8 protected-access warnings`；提交 `e71f35a5`。
+- 保持 opcode dispatch 顺序、BITCAST 类型校验、throw/invoke、vref/type-object、container cleanup、native/provider 边界和 MIR/LLVM ABI；其余 LLVMCodeGen feature collaborator、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。

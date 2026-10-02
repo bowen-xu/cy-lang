@@ -356,3 +356,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - `function_module_lifecycle.py` 将 nested function lowering、capture parameter augmentation 与 open-block default return 迁入 `FunctionModuleLifecycleOrchestrator`；旧 mixin 只作为兼容 façade，module init/fini 状态机暂留原 owner。
 - 这是 M5 的 function lifecycle 增量证据：通过窄 `FunctionLoweringHost` 消费 lowerer 能力；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `44fb859e`，其余 lifecycle feature collaborator 仍待迁移。
+
+### 2026-10-02：LLVM instruction dispatch collaborator
+
+- `llvm_instruction_dispatch.py` 将 MIR opcode 分派迁入 `LLVMInstructionDispatchOrchestrator`，通过窄 `LLVMInstructionDispatchHost` 连接 memory、numeric、container、EH、call、vref 与 variant feature host；旧 mixin 只作为兼容 façade。
+- 这是 M6 的 codegen feature-unit 增量证据：compileall/Ruff/feature ownership 全绿，完整迁移回归 `960 passed / 143 subtests`，静态修正后的窄结构回归 `29 passed / 27 subtests`，提交 `e71f35a5`；BasedPyright 保持 `0 errors`，仅 8 条 protected-access warnings。
+- 未改变 opcode 顺序、BITCAST 类型校验、throw/invoke、cleanup、native/provider 边界或 MIR/LLVM ABI；其余 codegen feature collaborator、长模块/长函数与 PRE-013 最终门禁仍待完成。
