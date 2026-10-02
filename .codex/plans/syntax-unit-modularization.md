@@ -341,3 +341,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - `function_module_global_abi.py` 将模块全局 initializer/class lifecycle zero-cost 查询和 call target 收集迁入 `FunctionModuleGlobalAbiOrchestrator`；旧 mixin 只作为兼容 façade。
 - 这是 M5 的 function lifecycle 增量证据：通过窄 `FunctionLoweringHost` 消费 lowerer 能力；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `80e380cf`，其余 function feature collaborator 仍待迁移。
+
+### 2026-10-02：MIR zero-cost cache collaborator
+
+- `function_zero_cost_cache.py` 将 uncached zero-cost eligibility 的类型、生命周期、payload effect 与函数体证明汇总迁入 `FunctionZeroCostCacheOrchestrator`；旧 mixin 只作为兼容 façade。
+- 这是 M5 的 function zero-cost 增量证据：通过窄 `FunctionLoweringHost` 消费 lowerer 能力；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `71261a21`，其余 function feature collaborator 仍待迁移。

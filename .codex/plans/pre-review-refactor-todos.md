@@ -4721,3 +4721,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `function_module_global_abi.py` 新增 `FunctionModuleGlobalAbiOrchestrator`，接管模块全局 initializer/class lifecycle 的 zero-cost 查询与 call target 收集；`FunctionModuleGlobalAbiMixin` 仅保留兼容 façade。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `80e380cf`。
 - 保持全局初始化 fail-closed 判定、resolved target 去重、class storage/exception ABI 约束与 MIR/LLVM ABI；完整 function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR zero-cost cache collaborator
+
+- `function_zero_cost_cache.py` 新增 `FunctionZeroCostCacheOrchestrator`，接管 uncached zero-cost eligibility 的类型、生命周期、payload effect 与函数体证明汇总；`FunctionZeroCostCacheMixin` 仅保留兼容 façade。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `71261a21`。
+- 保持 fail-closed eligibility、函数 execution-state 保存/恢复、payload-borrow effect、callable/vref/container ABI 判定与 zero-cost EH 语义；完整 function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
