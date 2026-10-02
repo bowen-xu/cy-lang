@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.class_layout import (
     class_init_functions,
@@ -45,6 +45,7 @@ __all__: list[str] = ["ClassInferenceMixin"]
 class ClassInferenceMixin(_ClassInferenceHostBase):
     """Infer class metadata shared by field access and method resolution."""
 
+    @override
     def _infer_class(self, cls: HirClass) -> None:
         """Infer field types from ``__init__`` overloads and record methods."""
         if cls.generic_params and not cls.is_generic_class_instance:
@@ -195,6 +196,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
 
+    @override
     def _close_concrete_class_method_associated_types(
         self, cls: HirClass, bindings: dict[str, HirType]
     ) -> None:
@@ -224,6 +226,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                     bindings,
                 )
 
+    @override
     def _close_type_with_class_associated_bindings(
         self,
         typ: HirType,
@@ -238,6 +241,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             return typ
         return self._substitute_associated_types(typ, bindings)
 
+    @override
     def _validate_hard_protocol_class(
         self, cls: HirClass, base_classes: list[HirClass]
     ) -> None:
@@ -275,6 +279,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                     f"hard protocol class {cls.name} cannot define default method {source_name}"
                 )
 
+    @override
     def _validate_interface_signature_defaults(
         self, cls: HirClass, method: HirFunction
     ) -> None:
@@ -291,6 +296,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                 continue
             self._validate_interface_default_against_type(param, param_type)
 
+    @override
     def _validate_interface_default_against_type(
         self,
         param: HirParam,
@@ -312,6 +318,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             raise self._type_error_cls("interface default has no inferred type")
         self._check_assignable(param_type, default_type)
 
+    @override
     def _validate_closed_interface_signature_defaults(
         self, method: HirFunction
     ) -> None:
@@ -328,6 +335,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                 )
             self._validate_interface_default_against_type(param, param_type)
 
+    @override
     def _interface_signature_default_param_type(
         self, cls: HirClass, typ: HirType
     ) -> HirType | None:
@@ -346,6 +354,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             return None
         return self._substitute_associated_types(copy.deepcopy(typ), bindings)
 
+    @override
     def _inherited_field_types(
         self, base_classes: list[HirClass]
     ) -> dict[str, HirType]:
@@ -354,6 +363,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             fields.update(ordered_class_field_types(base_cls, self._classes))
         return fields
 
+    @override
     def _check_multiple_base_field_conflicts(
         self, cls: HirClass, base_classes: list[HirClass]
     ) -> None:
@@ -400,6 +410,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                     )
                 owner_by_field[name] = base_cls.name
 
+    @override
     def _collect_declared_field_types(
         self, cls: HirClass, fields: dict[str, HirType]
     ) -> None:
@@ -422,6 +433,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             member.resolved_type = field_type
             fields[member.name] = field_type
 
+    @override
     def _collect_init_field_types(
         self,
         member: HirFunction,
@@ -448,6 +460,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                     continue
                 fields[target.name] = assigned_type
 
+    @override
     def _existing_external_field_types(self, cls: HirClass) -> dict[str, HirType]:
         existing = cls.direct_field_types
         return {
@@ -456,6 +469,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             if name in existing
         }
 
+    @override
     def _collect_external_field_types(
         self,
         cls: HirClass,
@@ -472,6 +486,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                 continue
             fields[name] = typ
 
+    @override
     def _init_field_assignment_type(
         self,
         target: HirAttr,
@@ -485,6 +500,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             return value_type
         return None
 
+    @override
     def _record_external_class_field(
         self, cls: HirClass, name: str, typ: HirType
     ) -> HirType:
@@ -504,9 +520,11 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
         self._refresh_class_field_types()
         return typ
 
+    @override
     def _refresh_class_field_types(self) -> None:
         for cls in self._classes.values():
             cls.field_types = ordered_class_field_types(cls, self._classes)
 
+    @override
     def _is_unknown_type(self, typ: HirType | None) -> bool:
         return typ is None or (isinstance(typ, HirUnresolvedType) and typ.name == "?")
