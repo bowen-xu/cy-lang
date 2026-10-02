@@ -131,6 +131,7 @@ class MirLowerer(
     """
 
     @property
+    @override
     def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]:
         return self._function_context.zero_cost_regions
 
@@ -188,6 +189,7 @@ class MirLowerer(
         self._analysis_state.control_flow_effect_summary_cache = value
 
     @property
+    @override
     def _zero_cost_support_stack(self) -> set[int]:
         """返回 zero-cost eligibility 的共享支持集合。"""
 
@@ -198,6 +200,7 @@ class MirLowerer(
         self._analysis_state.zero_cost_support_stack = value
 
     @property
+    @override
     def _expected_clean_callable_type_stack(self) -> list[HirType | None]:
         return self._callable_storage_state.expected_clean_callable_type_stack
 
@@ -208,6 +211,7 @@ class MirLowerer(
         self._callable_storage_state.expected_clean_callable_type_stack = value
 
     @property
+    @override
     def _expected_clean_container_type_stack(self) -> list[HirType]:
         return self._callable_storage_state.expected_clean_container_type_stack
 
@@ -216,6 +220,7 @@ class MirLowerer(
         self._callable_storage_state.expected_clean_container_type_stack = value
 
     @property
+    @override
     def _expected_tuple_elem_callable_abis_stack(
         self,
     ) -> list[tuple[str | None, ...]]:
@@ -228,6 +233,7 @@ class MirLowerer(
         self._callable_storage_state.expected_tuple_elem_callable_abis_stack = value
 
     @property
+    @override
     def _force_legacy_callable_value_stack(self) -> list[bool]:
         return self._callable_storage_state.force_legacy_callable_value_stack
 
@@ -236,6 +242,7 @@ class MirLowerer(
         self._callable_storage_state.force_legacy_callable_value_stack = value
 
     @property
+    @override
     def _loop_stack(self) -> list[CleanupLoopInfo]:
         return self._loop_state.loop_stack
 
@@ -253,6 +260,7 @@ class MirLowerer(
         self._loop_state.for_depth = value
 
     @property
+    @override
     def _classes(self) -> dict[str, HirClass]:
         """返回当前模块的 class 声明索引。"""
 
@@ -263,6 +271,7 @@ class MirLowerer(
         self._module_session.classes = value
 
     @property
+    @override
     def _protocols(self) -> dict[str, HirProtocol]:
         """返回当前模块的 protocol 声明索引。"""
 
@@ -273,6 +282,7 @@ class MirLowerer(
         self._module_session.protocols = value
 
     @property
+    @override
     def _class_fields(self) -> dict[str, dict[str, int]]:
         """返回 class field 到 ABI index 的模块索引。"""
 
@@ -285,6 +295,7 @@ class MirLowerer(
         self._module_session.class_fields = value
 
     @property
+    @override
     def _class_methods(self) -> dict[str, set[str]]:
         """返回 class method 名称的模块索引。"""
 
@@ -306,6 +317,7 @@ class MirLowerer(
         self._module_session.module_name = value
 
     @property
+    @override
     def _lowered_class_ids(self) -> set[int]:
         return self._module_session.lowered_class_ids
 
@@ -314,6 +326,7 @@ class MirLowerer(
         self._module_session.lowered_class_ids = value
 
     @property
+    @override
     def _lowered_class_keys(self) -> set[tuple[str | None, str]]:
         return self._module_session.lowered_class_keys
 
@@ -322,6 +335,7 @@ class MirLowerer(
         self._module_session.lowered_class_keys = value
 
     @property
+    @override
     def _nested_functions(self) -> list[MirFunction]:
         return self._module_session.nested_functions
 
@@ -330,6 +344,7 @@ class MirLowerer(
         self._module_session.nested_functions = value
 
     @property
+    @override
     def _nested_function_names(self) -> dict[int, str]:
         return self._module_session.nested_function_names
 
@@ -338,6 +353,7 @@ class MirLowerer(
         self._module_session.nested_function_names = value
 
     @property
+    @override
     def _nested_function_counter(self) -> int:
         return self._module_session.nested_function_counter
 
@@ -346,6 +362,7 @@ class MirLowerer(
         self._module_session.nested_function_counter = value
 
     @property
+    @override
     def _lowered_protocol_default_names(self) -> set[str]:
         return self._module_session.lowered_protocol_default_names
 
@@ -354,6 +371,7 @@ class MirLowerer(
         self._module_session.lowered_protocol_default_names = value
 
     @property
+    @override
     def _module_global_decls(self) -> list[HirVarDecl]:
         return self._module_session.module_global_declarations
 
@@ -362,6 +380,7 @@ class MirLowerer(
         self._module_session.module_global_declarations = value
 
     @property
+    @override
     def _module_lifecycle_zero_cost_enabled(self) -> bool:
         return self._module_session.lifecycle_zero_cost_enabled
 
@@ -370,6 +389,7 @@ class MirLowerer(
         self._module_session.lifecycle_zero_cost_enabled = value
 
     @property
+    @override
     def _legacy_callable_storage_target_names(self) -> set[str]:
         return self._module_session.legacy_callable_storage_target_names
 
@@ -378,6 +398,7 @@ class MirLowerer(
         self._module_session.legacy_callable_storage_target_names = value
 
     @property
+    @override
     def _type_object_static_witness_tables(
         self,
     ) -> list[MirTypeObjectStaticWitnessTable]:
@@ -390,6 +411,7 @@ class MirLowerer(
         self._module_session.static_witness_tables = value
 
     @property
+    @override
     def _type_object_constructor_tables(
         self,
     ) -> list[MirTypeObjectConstructorTable]:
@@ -402,6 +424,7 @@ class MirLowerer(
         self._module_session.constructor_tables = value
 
     @property
+    @override
     def _type_object_static_witness_table_counter(self) -> int:
         return self._module_session.static_witness_table_counter
 
@@ -410,6 +433,7 @@ class MirLowerer(
         self._module_session.static_witness_table_counter = value
 
     @property
+    @override
     def _type_object_constructor_table_counter(self) -> int:
         return self._module_session.constructor_table_counter
 
@@ -418,6 +442,7 @@ class MirLowerer(
         self._module_session.constructor_table_counter = value
 
     @property
+    @override
     def _external_function_declaration_names(self) -> set[str]:
         return self._module_session.external_function_declaration_names
 
@@ -426,6 +451,7 @@ class MirLowerer(
         self._module_session.external_function_declaration_names = value
 
     @property
+    @override
     def _vref_clean_callable_param_indices(self) -> dict[int, frozenset[int]]:
         return self._module_session.vref_clean_callable_param_indices
 
@@ -436,6 +462,7 @@ class MirLowerer(
         self._module_session.vref_clean_callable_param_indices = value
 
     @property
+    @override
     def function_runtime_vref_method_names(self) -> set[str]:
         """返回当前函数使用的运行时 vref 方法名。"""
 
@@ -448,6 +475,7 @@ class MirLowerer(
         self._module_session.runtime_vref_method_names = value
 
     @property
+    @override
     def function_runtime_vref_reachable_method_names(self) -> set[str]:
         """返回当前函数可达的运行时 vref 方法名。"""
 
@@ -460,6 +488,7 @@ class MirLowerer(
         self._module_session.runtime_vref_reachable_method_names = value
 
     @property
+    @override
     def function_class_callable_storage(
         self,
     ) -> dict[str, ClassCallableFieldStorageMetadata]:
@@ -476,6 +505,7 @@ class MirLowerer(
         self._module_session.class_callable_storage = value
 
     @property
+    @override
     def _external_dependency_value_type_names(self) -> set[str]:
         return self._module_session.external_value_type_names
 
@@ -484,6 +514,7 @@ class MirLowerer(
         self._module_session.external_value_type_names = value
 
     @property
+    @override
     def _external_dependency_value_type_origins(self) -> dict[str, str]:
         return self._module_session.external_value_type_origins
 
@@ -510,6 +541,7 @@ class MirLowerer(
         self._module_session.global_init_stack = value
 
     @property
+    @override
     def _by_ref_capture_names(self) -> set[str]:
         return self._function_context.by_ref_capture_names
 
@@ -518,6 +550,7 @@ class MirLowerer(
         self._function_context.by_ref_capture_names = value
 
     @property
+    @override
     def _capture_parameter_modes(self) -> FunctionCaptureParameterModes:
         return self._function_context.capture_parameter_modes
 
@@ -526,6 +559,7 @@ class MirLowerer(
         self._function_context.capture_parameter_modes = value
 
     @property
+    @override
     def _current_function_origin_module(self) -> str | None:
         return self._function_context.current_origin_module
 
@@ -534,6 +568,7 @@ class MirLowerer(
         self._function_context.current_origin_module = value
 
     @property
+    @override
     def _current_hir_func(self) -> HirFunction | None:
         return self._function_context.current_hir_function
 
@@ -553,6 +588,7 @@ class MirLowerer(
         self._function_context.match_narrowing_stack = value
 
     @property
+    @override
     def _grounding(self) -> GroundingSpace:
         return self._function_context.grounding
 
@@ -570,6 +606,7 @@ class MirLowerer(
         self._function_context.current_function = value
 
     @property
+    @override
     def _current_block(self) -> MirBasicBlock:
         """返回当前函数 block 的受控非空视图。"""
 
@@ -580,6 +617,7 @@ class MirLowerer(
         self._function_context.current_block = value
 
     @property
+    @override
     def _var_map(self) -> dict[str, MirVar]:
         """返回当前函数变量表的受控视图。"""
 
@@ -590,6 +628,7 @@ class MirLowerer(
         self._function_context.variables = value
 
     @property
+    @override
     def _cleanup_vars(self) -> list[CleanupEntry]:
         """返回当前函数 cleanup ownership 的受控视图。"""
 
@@ -599,11 +638,13 @@ class MirLowerer(
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
         self._function_context.cleanup_entries = value
 
+    @override
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""
 
         self._current_block = block
 
+    @override
     def capture_function_execution_state(self) -> FunctionExecutionState:
         """返回完整函数执行状态快照。"""
 
@@ -621,6 +662,7 @@ class MirLowerer(
             grounding=self._grounding,
         )
 
+    @override
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
         """原子安装一份函数执行状态。"""
 
@@ -649,6 +691,7 @@ class MirLowerer(
         if variables is not None:
             self._var_map = variables
 
+    @override
     def capture_function_module_state(self) -> FunctionModuleState:
         """返回模块函数 lowering 状态快照。"""
 
@@ -685,6 +728,7 @@ class MirLowerer(
             class_callable_storage=self.function_class_callable_storage,
         )
 
+    @override
     def apply_function_module_state(self, state: FunctionModuleState) -> None:
         """原子安装一份模块函数 lowering 状态。"""
 
@@ -723,6 +767,7 @@ class MirLowerer(
         )
         self.function_class_callable_storage = state.class_callable_storage
 
+    @override
     def save_internal_module_execution_state(self) -> None:
         """保存进入内部模块函数前的执行状态。"""
 
@@ -730,6 +775,7 @@ class MirLowerer(
             raise RuntimeError("internal module lowering state is already active")
         self._saved_internal_module_state = self.capture_function_execution_state()
 
+    @override
     def restore_internal_module_execution_state(self) -> None:
         """恢复进入内部模块函数前的执行状态。"""
 
