@@ -2497,3 +2497,5 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-02 tools LLJIT support-IR checks：`cy_lljit_audit_cli.py` 现在由 `_run_support_ir_checks` 拥有 support IR 三类扫描的输出和门禁，CLI 主入口只保留总体扫描、producer surface、migration status 与退出编排；LLJIT audit `60 passed / 2 subtests`，提交 `bac9f4ef`。未修改 `lljit/` 子模块或 native/provider ABI。
 
 2026-10-02 tools producer-IR audit checks：`cy_lljit_audit_cli.py` 现在由 `_run_producer_ir_checks` 拥有 producer surface/shim/factory/provider 的扫描与门禁；CLI 入口只保留总体迁移摘要、support-IR、migration status 和退出编排。精准回归 `21 passed / 39 deselected`，提交 `eaeb3235`。
+
+2026-10-02 producer-IR helper style follow-up：新增诊断字符串已通过 coding-standard strict `955 modules / 0 findings`，提交 `98e047aa`。

@@ -410,3 +410,5 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 producer IR surface、shim import/export、factory/provider migration target/group 校验从 CLI `main` 提取为 `_run_producer_ir_checks`，保留 allowlist、JSON/text 和退出码契约。
 - producer-IR/CLI 精准回归 `21 passed / 39 deselected`，Ruff/compileall/目标 BasedPyright `0 errors`，提交 `eaeb3235`。
 - migration status 和其他 gate step 仍在 CLI，三大 composition-root 与全量 warning 门禁继续待办。
+
+2026-10-02 producer-IR helper style follow-up：修复新 helper 的行宽与隐式拼接规范问题，coding-standard strict `955/0`，提交 `98e047aa`。
