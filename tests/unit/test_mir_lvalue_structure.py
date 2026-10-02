@@ -40,7 +40,7 @@ class MirLvalueStructureTests(unittest.TestCase):
             if not (name.startswith("__") and name.endswith("__"))
         }
         self.assertEqual(set(), runtime_capabilities)
-        self.assertIs(LvalueLoweringHost, LvalueLoweringMixin.__mro__[1])
+        self.assertNotIn(LvalueLoweringHost, LvalueLoweringMixin.__mro__)
 
     def test_implementation_uses_no_dynamic_field_helpers(self) -> None:
         """验证 lvalue lowering 不再动态探测 HIR/MIR 字段。"""
