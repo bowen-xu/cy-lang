@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
-> 审计日期：2026-08-15
-> 状态：核心 `cyc/` 与此前暂缓的 `typeflow/`、`tools/` 静态规范批次已收口；行为回归中发现的 callable-array catch loop 误判已修复并提交；composition root 完整迁移、特殊长函数与最终 ABI/LLJIT 长测仍保留为明确待办
+> 审计日期：2026-10-02
+> 状态：核心 `cyc/`、此前暂缓的 `typeflow/`/`tools/` 静态规范与行为门禁已收口；全量 unit/integration、LLJIT 子模块和 ABI/native 窄门禁已验证通过。composition root 完整迁移、特殊长函数、全仓 BasedPyright 0/0 与最终架构收口仍保留为明确待办
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
@@ -51,6 +51,14 @@
 - 依赖/ownership：`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。
 - 行为：MIR EH + exception integration `425 passed / 35 subtests`；本轮新增 callable-array catch-loop zero-cost EH 精准回归通过，修复提交 `56be2d40`。
 - 明确暂不在本次收口中伪装完成：三个 composition root 的完整 session/collaborator 迁移、40 个大模块实际拆分、剩余特殊长函数、最终全量 compiler/ABI/LLJIT/native 验证；这些仍需人工 review 前的后续批次。
+
+### 2026-10-02 最终行为与门禁验证刷新
+
+- 全量 unit：`4557 passed / 2131 subtests`，仅 1 个既有 pytest collection warning。
+- 全量 integration（正确 `cylang` PATH）：`1738 passed / 213 subtests`。
+- LLJIT 子模块：`242 passed`；ABI/provider/native/LLJIT 窄门禁：`433 passed / 40 subtests`。
+- `compileall -q cyc typeflow tools`、手写 Python Ruff、coding-standard strict（`947 modules / 0 findings`）、dependency audit 与 feature ownership audit 均通过。
+- 仍不宣称最终 PRE-013 完成：全仓 BasedPyright 仍有 warnings，三大 composition root 的完整 session/collaborator 迁移、特殊长函数/大模块实际拆分和部分 tools 深层类型边界仍未完成；生成代码与 `lljit/` 子模块不计入人工重构债务。
 
 ### PRE-001：先批量清理可机械修复的 Python 规范问题
 
@@ -516,16 +524,16 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 ### PRE-013：只在全部批次结束后运行一次最终全量门禁
 
-- [ ] `python -m compileall -q cyc typeflow tools`
-- [ ] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
+- [x] `python -m compileall -q cyc typeflow tools`
+- [x] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
 - [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；生成文件不计入人工类型债务。
-- [ ] Python coding standard、dependency、feature-import policy 全绿。
-- [ ] 完整 `tests/unit`。
-- [ ] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation。
-- [ ] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归。
-- [ ] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit。
-- [ ] `PYTHONPATH=lljit/src python -m pytest -q lljit/tests`。
-- [ ] `git diff --check`，并确认无生成物、缓存、调试代码、无关格式化或用户文件混入。
+- [x] Python coding standard、dependency、feature-import policy 全绿。
+- [x] 完整 `tests/unit`。
+- [x] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation。
+- [x] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归。
+- [x] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit。
+- [x] `PYTHONPATH=lljit/src python -m pytest -q lljit/tests`。
+- [x] `git diff --check`，并确认无生成物、缓存、调试代码、无关格式化或用户文件混入。
 
 ## 7. 推荐执行顺序
 
