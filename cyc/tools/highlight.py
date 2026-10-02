@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 from antlr4 import CommonTokenStream, InputStream, ParseTreeWalker, Token
 from antlr4.error.ErrorListener import ErrorListener
+from antlr4.tree.Tree import ParseTree
 
 from cyc.grammar.antlr.CyLexer import CyLexer
 from cyc.grammar.antlr.CyListener import CyListener
@@ -65,6 +67,28 @@ class HighlightToken:
     text: str
 
 
+class _ParserNode(Protocol):
+    """声明高亮 adapter 消费的 ANTLR parser node 最小接口。"""
+
+    symbol: Token
+    children: list[object] | None
+
+    def getSymbol(self) -> Token:
+        """返回 terminal node 的 token。"""
+
+        ...
+
+    def getText(self) -> str:
+        """返回 parser node 的源码文本。"""
+
+        ...
+
+    def NAME(self) -> object | list[object]:
+        """返回 grammar NAME terminal。"""
+
+        ...
+
+
 SEMANTIC_TYPE_BY_SYMBOL_KIND = {
     "class": "class",
     "protocol": "interface",
@@ -99,18 +123,19 @@ class CollectingErrorListener(ErrorListener):
 def _terminal_token(node: object) -> Token | None:
     if node is None:
         return None
+    parser_node = cast(_ParserNode, node)
     try:
-        symbol = node.symbol
+        symbol = parser_node.symbol
     except AttributeError:
         symbol = None
     if symbol is not None:
         return cast(Token, symbol)
     try:
-        get_symbol = node.getSymbol
+        get_symbol = parser_node.getSymbol
     except AttributeError:
         get_symbol = None
     if callable(get_symbol):
-        return get_symbol()
+        return cast(Token, get_symbol())
     return None
 
 
@@ -120,8 +145,9 @@ def _first_terminal_token(node: object) -> Token | None:
     token = _terminal_token(node)
     if token is not None and token.type != Token.EOF and token.text:
         return token
+    parser_node = cast(_ParserNode, node)
     try:
-        children = node.children or []
+        children = parser_node.children or []
     except AttributeError:
         children = []
     for child in children:
@@ -143,8 +169,9 @@ def _first_name_token(node: object) -> Token | None:
     token = _terminal_token(node)
     if token is not None and token.text and token.text.isidentifier():
         return token
+    parser_node = cast(_ParserNode, node)
     try:
-        children = node.children or []
+        children = parser_node.children or []
     except AttributeError:
         children = []
     for child in children:
@@ -177,8 +204,9 @@ def _symbol_payload(token: Token, kind: str) -> Symbol:
 def _name_tokens(node: object) -> list[Token]:
     if node is None:
         return []
+    parser_node = cast(_ParserNode, node)
     try:
-        names = node.NAME()
+        names = parser_node.NAME()
     except AttributeError:
         return []
     if not isinstance(names, list):
@@ -188,6 +216,12 @@ def _name_tokens(node: object) -> list[Token]:
         for token in (_terminal_token(name) for name in names)
         if token is not None and token.text
     ]
+
+
+def _node_text(node: object) -> str:
+    """读取 parser node 文本；具体节点类型由 ANTLR 生成代码提供。"""
+
+    return cast(_ParserNode, node).getText()
 
 
 def _module_names_for_path(path: str) -> set[str]:
@@ -206,7 +240,7 @@ def _module_names_for_path(path: str) -> set[str]:
     return names
 
 
-def _parse_source(source: str) -> tuple[object, list[HighlightError]]:
+def _parse_source(source: str) -> tuple[ParseTree, list[HighlightError]]:
     input_stream = InputStream(source)
     lexer = CyLexer(input_stream)
     lexer_errors = CollectingErrorListener()
@@ -230,11 +264,11 @@ def _collect_declarations(source: str) -> SymbolDeclarationListener:
     return declaration_listener
 
 
-def _builtin_module_files() -> list[dict[str, str]]:
+def _builtin_module_files() -> list[dict[str, object]]:
     if not BUILTINS_DIR.is_dir():
         return []
 
-    module_files: list[dict[str, str]] = []
+    module_files: list[dict[str, object]] = []
     for path in sorted(BUILTINS_DIR.glob("*.cy")):
         try:
             source = path.read_text(encoding="utf8")
@@ -250,7 +284,7 @@ def _builtin_module_files() -> list[dict[str, str]]:
 
 
 def _build_module_symbol_index(
-    files: list[dict[str, object]],
+    files: Iterable[Mapping[str, object]],
 ) -> dict[str, dict[str, Symbol]]:
     modules: dict[str, dict[str, Symbol]] = {}
     for file in [*_builtin_module_files(), *files]:
@@ -272,11 +306,8 @@ class SymbolDeclarationListener(CyListener):
         self.tokens: dict[tuple[int, int, str], HighlightToken] = {}
 
     def _add_declaration(self, node: object, kind: str, semantic_type: str) -> None:
-        try:
-            name_node = node.NAME()
-        except AttributeError:
-            name_node = None
-        token = _terminal_token(name_node)
+        names = _name_tokens(node)
+        token = names[0] if names else None
         if token is None or not token.text:
             return
         self.symbols.setdefault(token.text, _symbol_payload(token, kind))
@@ -543,7 +574,7 @@ class SymbolUseListener(CyListener):
     def enterSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> None:
         """标记简单 raise 语句中的异常类型。"""
 
-        if not ctx.children or ctx.children[0].getText() != "raise":
+        if not ctx.children or _node_text(ctx.children[0]) != "raise":
             return
         try:
             expr = ctx.expr()
@@ -556,7 +587,7 @@ class SymbolUseListener(CyListener):
     ) -> None:
         """标记顶层 raise 语句中的异常类型。"""
 
-        if not ctx.children or ctx.children[0].getText() != "raise":
+        if not ctx.children or _node_text(ctx.children[0]) != "raise":
             return
         try:
             expr = ctx.expr()
