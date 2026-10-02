@@ -7,6 +7,8 @@ import json
 import os
 import sys
 import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 from cyc.hir.modules import ModuleLoadError
 from tools.json_contracts import int_value, object_map
@@ -34,6 +36,113 @@ __all__: list[str] = []
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@dataclass(slots=True)
+class _ReportExecution:
+    """保存逐路径 TypeFlow report 执行结果与 fail gate 状态。"""
+
+    json_reports: list[dict[str, object]]
+    summary_report: dict[str, object] | None
+    saw_bug: bool
+    saw_failure: bool
+    saw_annotation_suggestion: bool
+    saw_enforcement_violation: bool
+    saw_diagnostic: bool
+    saw_lowering_issue: bool
+    saw_annotation_apply_validation_failure: bool
+
+
+def _execute_reports(
+    args: argparse.Namespace,
+    paths: Sequence[str],
+    allowed_load_failure_paths: set[str],
+) -> _ReportExecution:
+    """分析选定路径并聚合 report 与退出门禁状态。"""
+
+    json_reports: list[dict[str, object]] = []
+    summary_report = new_summary_report() if args.summary_only else None
+    saw_bug = False
+    saw_failure = False
+    saw_annotation_suggestion = False
+    saw_enforcement_violation = False
+    saw_diagnostic = False
+    saw_lowering_issue = False
+    saw_annotation_apply_validation_failure = False
+    for path in paths:
+        abs_path = os.path.abspath(path)
+        search_paths = [os.path.dirname(abs_path), ROOT, *args.search_path]
+        try:
+            report_json = analyze_path_to_jsonable_with_timeout(
+                abs_path,
+                search_paths=search_paths,
+                functions=args.functions,
+                include_imported=not args.no_imports,
+                include_all_return_sites=args.all_return_sites,
+                strict=args.strict,
+                timeout=args.per_file_timeout,
+                include_annotation_suggestions=args.suggest_annotations,
+                include_enforcement=args.enforce_annotations,
+                include_diagnostics=args.include_typeflow_diagnostics
+                or args.fail_on_typeflow_diagnostic,
+                include_lowering_issues=args.include_lowering_issues
+                or args.fail_on_lowering_issue,
+                validate_annotation_apply=args.validate_annotation_apply,
+            )
+        except (
+            AttributeError,
+            KeyError,
+            ModuleLoadError,
+            OSError,
+            RuntimeError,
+            SyntaxError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            if args.strict:
+                raise
+            report_json = failure_to_jsonable(abs_path, exc)
+        counts = object_map(report_json.get("counts"))
+        report_json["failure_allowed"] = failure_is_allowed_load_failure(
+            report_json, allowed_load_failure_paths
+        )
+        saw_bug = saw_bug or int_value(counts.get(DifferentialCategory.BUG.value)) > 0
+        saw_failure = saw_failure or (
+            int_value(report_json.get("failure_count")) > 0
+            and report_json.get("failure_allowed") is not True
+        )
+        saw_annotation_suggestion = (
+            saw_annotation_suggestion
+            or has_non_unchanged_annotation_suggestion(report_json)
+        )
+        saw_enforcement_violation = saw_enforcement_violation or has_enforcement_violation(
+            report_json
+        )
+        saw_diagnostic = saw_diagnostic or int_value(report_json.get("diagnostic_count")) > 0
+        saw_lowering_issue = saw_lowering_issue or int_value(
+            report_json.get("lowering_issue_count")
+        ) > 0
+        saw_annotation_apply_validation_failure = (
+            saw_annotation_apply_validation_failure
+            or has_annotation_apply_validation_failure(report_json)
+        )
+        if summary_report is not None:
+            add_to_summary_report(summary_report, report_json)
+        elif args.json:
+            json_reports.append(report_json)
+        else:
+            print_jsonable_text_report(report_json)
+    return _ReportExecution(
+        json_reports=json_reports,
+        summary_report=summary_report,
+        saw_bug=saw_bug,
+        saw_failure=saw_failure,
+        saw_annotation_suggestion=saw_annotation_suggestion,
+        saw_enforcement_violation=saw_enforcement_violation,
+        saw_diagnostic=saw_diagnostic,
+        saw_lowering_issue=saw_lowering_issue,
+        saw_annotation_apply_validation_failure=saw_annotation_apply_validation_failure,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -242,99 +351,32 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("at least one Cy source path, directory, or --paths-from entry is required")
 
     allowed_load_failure_paths = {os.path.abspath(path) for path in args.allow_load_failure}
-    json_reports = []
-    summary_report = new_summary_report() if args.summary_only else None
-    saw_bug = False
-    saw_failure = False
-    saw_annotation_suggestion = False
-    saw_enforcement_violation = False
-    saw_diagnostic = False
-    saw_lowering_issue = False
-    saw_annotation_apply_validation_failure = False
-    for path in paths:
-        abs_path = os.path.abspath(path)
-        search_paths = [os.path.dirname(abs_path), ROOT, *args.search_path]
-        try:
-            report_json = analyze_path_to_jsonable_with_timeout(
-                abs_path,
-                search_paths=search_paths,
-                functions=args.functions,
-                include_imported=not args.no_imports,
-                include_all_return_sites=args.all_return_sites,
-                strict=args.strict,
-                timeout=args.per_file_timeout,
-                include_annotation_suggestions=args.suggest_annotations,
-                include_enforcement=args.enforce_annotations,
-                include_diagnostics=args.include_typeflow_diagnostics
-                or args.fail_on_typeflow_diagnostic,
-                include_lowering_issues=args.include_lowering_issues or args.fail_on_lowering_issue,
-                validate_annotation_apply=args.validate_annotation_apply,
-            )
-        except (
-            AttributeError,
-            KeyError,
-            ModuleLoadError,
-            OSError,
-            RuntimeError,
-            SyntaxError,
-            TypeError,
-            ValueError,
-        ) as exc:
-            if args.strict:
-                raise
-            report_json = failure_to_jsonable(abs_path, exc)
-        counts = object_map(report_json.get("counts"))
-        report_json["failure_allowed"] = failure_is_allowed_load_failure(
-            report_json, allowed_load_failure_paths
-        )
-        saw_bug = saw_bug or int_value(counts.get(DifferentialCategory.BUG.value)) > 0
-        saw_failure = saw_failure or (
-            int_value(report_json.get("failure_count")) > 0
-            and report_json.get("failure_allowed") is not True
-        )
-        saw_annotation_suggestion = (
-            saw_annotation_suggestion or has_non_unchanged_annotation_suggestion(report_json)
-        )
-        saw_enforcement_violation = saw_enforcement_violation or has_enforcement_violation(
-            report_json
-        )
-        saw_diagnostic = saw_diagnostic or int_value(report_json.get("diagnostic_count")) > 0
-        saw_lowering_issue = (
-            saw_lowering_issue or int_value(report_json.get("lowering_issue_count")) > 0
-        )
-        saw_annotation_apply_validation_failure = (
-            saw_annotation_apply_validation_failure
-            or has_annotation_apply_validation_failure(report_json)
-        )
-        if summary_report is not None:
-            add_to_summary_report(summary_report, report_json)
-        elif args.json:
-            json_reports.append(report_json)
-        else:
-            print_jsonable_text_report(report_json)
-
-    if summary_report is not None:
+    execution = _execute_reports(args, paths, allowed_load_failure_paths)
+    if execution.summary_report is not None:
         if args.json:
-            print(json.dumps(summary_report, indent=2, sort_keys=True))
+            print(json.dumps(execution.summary_report, indent=2, sort_keys=True))
         else:
-            print_summary_report(summary_report)
+            print_summary_report(execution.summary_report)
     elif args.json:
-        print(json.dumps(json_reports, indent=2, sort_keys=True))
+        print(json.dumps(execution.json_reports, indent=2, sort_keys=True))
     for tempdir in tempdirs:
         tempdir.cleanup()
-    if args.fail_on_bug and saw_bug:
+    if args.fail_on_bug and execution.saw_bug:
         return 1
-    if args.fail_on_failure and saw_failure:
+    if args.fail_on_failure and execution.saw_failure:
         return 1
-    if args.fail_on_annotation_suggestion and saw_annotation_suggestion:
+    if args.fail_on_annotation_suggestion and execution.saw_annotation_suggestion:
         return 1
-    if args.enforce_annotations and saw_enforcement_violation:
+    if args.enforce_annotations and execution.saw_enforcement_violation:
         return 1
-    if args.fail_on_typeflow_diagnostic and saw_diagnostic:
+    if args.fail_on_typeflow_diagnostic and execution.saw_diagnostic:
         return 1
-    if args.fail_on_lowering_issue and saw_lowering_issue:
+    if args.fail_on_lowering_issue and execution.saw_lowering_issue:
         return 1
-    if args.fail_on_annotation_apply_validation and saw_annotation_apply_validation_failure:
+    if (
+        args.fail_on_annotation_apply_validation
+        and execution.saw_annotation_apply_validation_failure
+    ):
         return 1
     return 0
 
