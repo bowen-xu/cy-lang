@@ -488,3 +488,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 cleanup family 的宿主 Protocol 与 range context 独立为 `cleanup_host.py`；`cleanup_contract.py` 只承载模型转口，fragment 继续依赖稳定兼容入口。
 - cleanup/MIR EH 回归 `150 passed / 12 subtests`，提交 `f7c0d4c1`。
+
+### 2026-10-02：MIR external dependency type analysis
+
+- 将 module orchestration 中的外部 runtime-container 类型来源递归查询迁入 `function_external_dependency_types.py`，通过显式 host contract 连接 lowering owner。
+- function/lowering 与 MIR EH 回归 `150 passed / 75 subtests`，提交 `d1a6d560`。

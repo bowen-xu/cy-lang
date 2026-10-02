@@ -2355,3 +2355,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 TypeFlow builtin mutation effect helper：将普通可变 builtin 的 receiver mutation、sort reverse/callback、iterable consumption、静态事实清理和参数 mutation 提取为 `_apply_builtin_mutation_effects`；stop-iteration 路径保持原编排。Ruff/compileall 通过，BasedPyright `0 errors / 63 existing protected-access/call-result warnings`，TypeFlow `2129 passed / 383 subtests`，提交 `d46a7823`。
 
 2026-10-02 MIR cleanup host contract split：将 `CleanupLoweringContext`/`CleanupRangeContext` 迁入 `cleanup_host.py`，`cleanup_contract.py` 保留 payload model 与兼容转口；compiler strict `597/0`，cleanup/runtime-gate `8 passed / 12 subtests`，MIR EH + cleanup `150 passed / 12 subtests`，feature ownership/dependency 全绿，提交 `f7c0d4c1`。
+
+2026-10-02 MIR external dependency type analysis：将 module orchestration 中 runtime-container 外部类型来源递归分析迁入 `function_external_dependency_types.py`，用窄 `ExternalDependencyTypeHost` 传入 canonical type 与 externalization 判定；function/lowering + MIR EH `150 passed / 75 subtests`，feature ownership/dependency 全绿，提交 `d1a6d560`。

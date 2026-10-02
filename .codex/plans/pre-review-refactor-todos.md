@@ -4890,3 +4890,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `CleanupLoweringContext` 与 `CleanupRangeContext` 从 `cleanup_contract.py` 拆到独立 `cleanup_host.py`；旧 contract 仅保留 cleanup models、兼容 re-export 与公共导入路径，避免宿主 Protocol 与 payload model 混在同一模块。
 - compiler coding-standard strict `597 modules / 0 findings`；cleanup structure/runtime-gate `8 passed / 12 subtests`，MIR EH + cleanup `150 passed / 12 subtests`；feature ownership/dependency `0 findings`，提交 `f7c0d4c1`。
 - 保持运行时空基类、MRO、cleanup ownership、zero-cost EH、payload ABI 与公共导入不变；其余 composition-root collaborator、长函数、BasedPyright warnings 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004/PRE-009 MIR external dependency type analysis
+
+- 将 `function_module_orchestration.py` 中外部函数 runtime-container 类型来源的递归分析迁入 `function_external_dependency_types.py`，通过 `ExternalDependencyTypeHost` 显式注入 canonical type 与 externalization 判定；模块 lowering 阶段顺序和 external declaration ABI 保持不变。
+- Ruff/compileall 通过；目标 BasedPyright `0 errors / 2 existing protected-access warnings`；function/lowering structure + MIR EH `150 passed / 75 subtests`，feature ownership/dependency 全绿，提交 `d1a6d560`。
+- 其余 function/MirLowerer collaborator、长函数、warning 收口和 PRE-013 最终门禁仍未完成。
