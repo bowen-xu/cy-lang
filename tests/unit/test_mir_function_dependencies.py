@@ -93,6 +93,10 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "FunctionModuleGlobalAbiMixin",
     "FunctionModuleLifecycleMixin",
 )
+_EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
+    ("FunctionModuleOrchestrationMixin", "MirModuleLoweringOrchestrator"),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[1:]),
+)
 
 
 def _module_path(module: str) -> Path:
@@ -150,7 +154,9 @@ class MirFunctionDependencyTests(unittest.TestCase):
     def test_fragments_export_mixins_without_facade_back_edges(self) -> None:
         """职责模块导出公开 mixin，且不导入 facade 或私有符号。"""
 
-        for module, class_name in zip(_FRAGMENTS, _PUBLIC_MIXINS, strict=True):
+        for module, expected_exports in zip(
+            _FRAGMENTS, _EXPECTED_EXPORTS, strict=True
+        ):
             with self.subTest(module=module):
                 tree = _tree(module)
                 imports = {
@@ -165,7 +171,7 @@ class MirFunctionDependencyTests(unittest.TestCase):
                     for alias in node.names
                     if alias.name.startswith("_")
                 }
-                self.assertEqual((class_name,), _exported_names(tree))
+                self.assertEqual(expected_exports, _exported_names(tree))
                 self.assertNotIn(_FACADE, imports)
                 self.assertEqual(set(), private_names)
 
