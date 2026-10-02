@@ -2208,3 +2208,9 @@ assignment/scope `387 passed`，全量 warning `22,130 -> 22,119`。剩余 6 个
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
 contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
 ownership 或 ABI。
+
+2026-10-02 MIR iterator-loop override closure：`iterator_loops.py` 的 `_IteratorLoopHost` 补齐 9 个跨宿主 `@override` 契约，
+覆盖 current function/block、class fields、zero-value/int64、scope、statement lowering 与 cleanup-unwind helper。compileall、Ruff、
+目标 BasedPyright 与 iterator/EH 定向回归 `384 passed`；全量 BasedPyright 为 `1,073 errors / 22,110 warnings`，生成/来源边界
+错误仍按审计规则排除。提交 `b36db854`；未改变 StopIteration zero-cost EH、payload ownership、cleanup 或 MIR/LLVM ABI，
+完整 composition-root/session 迁移、特殊长函数/大模块拆分和 PRE-013 最终门禁仍是未完成项。

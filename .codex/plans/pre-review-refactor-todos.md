@@ -4544,3 +4544,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `exception_lowering_host.pyi` 使用 property contract，独立 EH probe 仍可建立最小 context。
 - coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors`、MIR/EH/capability/scope
   `385 passed`；提交 `a7104b83`。完整 lowerer session/collaborator 迁移仍保留为未完成项。
+
+### 2026-10-02 PRE-002 MIR iterator-loop override closure
+
+- `iterator_loops.py` 的 `_IteratorLoopHost` 对 `ExceptionLoweringHost`/`FunctionLoweringHost` 的 9 个真实继承契约补齐
+  `@override`，包括 current function/block、class fields、zero-value/int64、scope、statement lowering 与 cleanup-unwind helper。
+- compileall、Ruff、目标 BasedPyright（0 errors；非 override warning 仍登记为后续边界）及 iterator/EH 定向回归
+  `384 passed` 通过；全量 BasedPyright 为 `1,073 errors / 22,110 warnings`，错误仍全部位于已登记生成/来源边界。
+- 提交 `b36db854`。未改变 iterator dispatch、StopIteration zero-cost EH、payload/ownership、cleanup 或 MIR/LLVM ABI；
+  composition-root 完整迁移、长函数/大模块拆分、剩余 warning 与 PRE-013 最终门禁仍未完成。
