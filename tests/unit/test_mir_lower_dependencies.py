@@ -33,6 +33,10 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ContainerReturnLoweringMixin",
     "AggregateReturnLoweringMixin",
 )
+_EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
+    ("StatementFinallyLoweringMixin", "StatementFinallyLoweringOrchestrator"),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[1:]),
+)
 _LEGACY_MODULES: Final[tuple[str, ...]] = (
     "_mir_lowerer_statements_and_finally.py",
     "_mir_lowerer_return_dispatch.py",
@@ -97,7 +101,9 @@ class MirLowerDependencyTests(unittest.TestCase):
     def test_fragments_export_mixins_without_facade_back_edges(self) -> None:
         """职责模块导出公开 mixin，且不反向导入 facade 或私有名称。"""
 
-        for module, class_name in zip(_FRAGMENTS, _PUBLIC_MIXINS, strict=True):
+        for module, expected_exports in zip(
+            _FRAGMENTS, _EXPECTED_EXPORTS, strict=True
+        ):
             with self.subTest(module=module):
                 tree = _tree(module)
                 imports = {
@@ -118,7 +124,7 @@ class MirLowerDependencyTests(unittest.TestCase):
                     if imported != "__future__"
                     and imported.rsplit(".", maxsplit=1)[-1].startswith("_")
                 }
-                self.assertEqual((class_name,), _exported_names(tree))
+                self.assertEqual(expected_exports, _exported_names(tree))
                 self.assertNotIn(_FACADE, imports)
                 self.assertEqual(set(), private_names)
                 self.assertEqual(set(), private_modules)
