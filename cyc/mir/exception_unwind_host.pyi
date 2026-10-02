@@ -179,6 +179,7 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         function: HirFunction,
     ) -> bool: ...
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool: ...
+    @override
     def _complete_call_args(
         self,
         func: HirFunction,
@@ -267,6 +268,7 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         call: HirCall,
         cases: Sequence[TypeObjectConstructorCase],
     ) -> ConstructorTableArguments | None: ...
+    @override
     def _exception_class_matches(
         self,
         raised_class: str,
@@ -716,6 +718,7 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
     ) -> bool: ...
     def _finally_body_always_exits(self, body: list[HirStatement]) -> bool: ...
+    @override
     def _zero_cost_payload_field_allowed_for_catch_binding(
         self,
         caught_name: str | None,
@@ -723,20 +726,24 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         body: list[HirStatement],
         thrown_names: set[str] | None,
     ) -> bool: ...
+    @override
     def _except_binding_alias_pair(
         self,
         stmt: HirStatement,
     ) -> tuple[str | None, str | None]: ...
+    @override
     def _stmt_redefines_name(
         self,
         stmt: HirStatement,
         name: str,
     ) -> bool: ...
+    @override
     def _expr_is_exception_record_container_aggregate_literal(
         self,
         expr: HirExpression | None,
         record_names: set[str],
     ) -> bool: ...
+    @override
     def _stmt_is_exception_record_view_reraise(
         self,
         stmt: HirStatement,
