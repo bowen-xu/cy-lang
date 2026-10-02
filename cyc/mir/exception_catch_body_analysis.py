@@ -322,18 +322,20 @@ class ExceptionCatchBodyAnalysisMixin:
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         for nested in body:
-            if isinstance(nested, (HirFor, HirWhile)) and not _catch_loop_supports(
-                self,
-                nested,
-                caught_name=caught_name,
-                as_name=as_name,
-                thrown_names=thrown_names,
-                record_view_aliases=record_view_aliases,
-                current_func=current_func,
-                visiting=visiting,
-                context=context.copy(),
-            ):
-                return False
+            if isinstance(nested, (HirFor, HirWhile)):
+                if not _catch_loop_supports(
+                    self,
+                    nested,
+                    caught_name=caught_name,
+                    as_name=as_name,
+                    thrown_names=thrown_names,
+                    record_view_aliases=record_view_aliases,
+                    current_func=current_func,
+                    visiting=visiting,
+                    context=context.copy(),
+                ):
+                    return False
+                continue
             if isinstance(nested, HirIf) and not _catch_conditional_supports(
                 self,
                 nested,
