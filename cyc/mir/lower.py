@@ -141,7 +141,6 @@ class MirLowerer(
     _callable_storage_state: MirCallableStorageState
     _function_context: MirFunctionContextState
     _loop_state: MirLoopState
-    _cleanup_vars: list[CleanupEntry]
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         # Exception state mixins initialize the zero-cost region stack during
@@ -589,6 +588,16 @@ class MirLowerer(
     @_var_map.setter
     def _var_map(self, value: dict[str, MirVar]) -> None:
         self._function_context.variables = value
+
+    @property
+    def _cleanup_vars(self) -> list[CleanupEntry]:
+        """返回当前函数 cleanup ownership 的受控视图。"""
+
+        return self._function_context.cleanup_entries
+
+    @_cleanup_vars.setter
+    def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
+        self._function_context.cleanup_entries = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""

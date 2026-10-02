@@ -16,6 +16,7 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionLoweringStateSlots,
     ExceptionTryTransferFrame,
 )
+from cyc.mir.function_contract import MirFunctionContextState
 from cyc.mir.ir import MirBasicBlock
 from cyc.mir.lower_contract import FinallyFrame
 
@@ -25,9 +26,21 @@ __all__: list[str] = ["ExceptionLoweringStateMixin"]
 class ExceptionLoweringStateMixin:
     """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
 
+    @property
+    def _cleanup_vars(self) -> list[CleanupEntry]:
+        """返回当前函数 cleanup ownership 的共享列表。"""
+
+        return self._function_context.cleanup_entries
+
+    @_cleanup_vars.setter
+    def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
+        self._function_context.cleanup_entries = value
+
     def __init__(self) -> None:
+        # 组合根会在委托 MRO 前安装 context；独立 EH probe 也需要最小 context。
+        self._function_context = MirFunctionContextState.create()
         self._current_block = cast(MirBasicBlock, cast(object, None))
-        self._cleanup_vars: list[CleanupEntry] = []
+        self._cleanup_vars = []
         self._scope_stack: list[int] = []
         self._active_cleanup_range_context: CleanupRangeContext | None = None
         self._constructor_initialized_fields_stack: list[set[str]] = []
