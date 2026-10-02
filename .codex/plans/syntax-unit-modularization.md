@@ -404,3 +404,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 support IR 热路径、缓存 API 和文件引用三类 audit 从 CLI `main` 提取为 `_run_support_ir_checks`，保留 JSON/text 与退出码契约。
 - LLJIT audit `60 passed / 2 subtests`，Ruff/compileall/目标 BasedPyright `0 errors`，提交 `bac9f4ef`。
 - producer-IR surface 与 migration-status 编排仍在 CLI，其他 gate step 和全量 warning 门禁继续待办。
+
+### 2026-10-02：tools producer-IR audit checks
+
+- 将 producer IR surface、shim import/export、factory/provider migration target/group 校验从 CLI `main` 提取为 `_run_producer_ir_checks`，保留 allowlist、JSON/text 和退出码契约。
+- producer-IR/CLI 精准回归 `21 passed / 39 deselected`，Ruff/compileall/目标 BasedPyright `0 errors`，提交 `eaeb3235`。
+- migration status 和其他 gate step 仍在 CLI，三大 composition-root 与全量 warning 门禁继续待办。

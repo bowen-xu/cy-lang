@@ -2317,3 +2317,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 tools TypeFlow report execution：将 `typeflow_report_cli.py` 的逐路径分析与聚合状态提取到 `_execute_reports` 及 `_ReportExecution`，保留历史 CLI 参数、JSON/text 输出、异常分类和退出门禁。`168 passed`，Ruff/compileall 全绿，BasedPyright `0 errors`；提交 `2d033bdb`。剩余 Namespace/unused-result warnings 与完整 composition-root/PRE-013 仍开放。
 
 2026-10-02 tools LLJIT support-IR checks：将 `cy_lljit_audit_cli.py` 的 support IR hot-path、cache API、file reference 扫描及门禁提取为 `_run_support_ir_checks`；`60 passed / 2 subtests`，Ruff/compileall 全绿，BasedPyright `0 errors`，提交 `bac9f4ef`。不改变 LLJIT/provider surface、JSON 输出或 fail-closed 语义。
+
+2026-10-02 tools producer-IR audit checks：将 producer IR surface、shim、factory/provider migration allowlist 校验提取为 `_run_producer_ir_checks`；producer-IR/CLI 精准回归 `21 passed / 39 deselected`，目标 BasedPyright `0 errors`，提交 `eaeb3235`。不改变 native/provider surface、JSON 输出、allowlist 或 fail-closed 语义。

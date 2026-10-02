@@ -4787,3 +4787,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `tools/cy_lljit_audit_cli.py` 的 support IR hot-path、cache API 与 file-reference 三类扫描和门禁提取为 `_run_support_ir_checks`；CLI 参数、输出、JSON 文件和 fail-closed 返回码保持不变。
 - Ruff、compileall、BasedPyright `0 errors`；LLJIT audit 回归 `60 passed / 2 subtests`；提交 `bac9f4ef`。
 - producer-IR surface、migration status、其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。
+
+### 2026-10-02 PRE-010 tools producer-IR audit checks
+
+- 将 `tools/cy_lljit_audit_cli.py` 的 producer IR surface、shim export/import、factory/provider migration target/group 检查提取为 `_run_producer_ir_checks`；保留 JSON/text 输出、allowlist 判定和 fail-closed 返回码。
+- Ruff、compileall、目标 BasedPyright `0 errors`；producer-IR/CLI 精准回归 `21 passed / 39 deselected`，完整 LLJIT audit 仍为 `60 passed / 2 subtests`；提交 `eaeb3235`。
+- migration status、其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。
