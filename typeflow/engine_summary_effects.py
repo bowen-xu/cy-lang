@@ -60,6 +60,49 @@ class _SummaryEffectApplicationHost(Protocol):
     _apply_summary_contained_and_return_field_writes: Callable[..., TypeEnv]
 
 
+def _summary_delete_write_slots(
+    summary: FunctionSummary,
+) -> tuple[
+    set[tuple[int, str]],
+    set[tuple[int, object]],
+    set[tuple[int, tuple[str, ...], object]],
+]:
+    """计算 summary 删除 effect 对应的写入屏蔽槽位。"""
+
+    deleted_param_field_write_slots = (
+        {
+            (index, field_path[0])
+            for index, field_path in summary.param_field_deletes
+            if field_path
+        }
+        | {
+            (index, field_path[0])
+            for index, field_path, _ in summary.param_field_index_deletes
+            if field_path
+        }
+        | {
+            (index, container_path[0])
+            for index, container_path, _, _ in summary.param_field_index_field_deletes
+            if container_path
+        }
+    )
+    deleted_param_index_write_slots = {
+        (index, index_value) for index, index_value in summary.param_index_deletes
+    } | {
+        (index, index_value)
+        for index, index_value, _ in summary.param_index_field_deletes
+    }
+    deleted_param_field_index_write_slots = {
+        (index, field_path, index_value)
+        for index, field_path, index_value in summary.param_field_index_deletes
+    }
+    return (
+        deleted_param_field_write_slots,
+        deleted_param_index_write_slots,
+        deleted_param_field_index_write_slots,
+    )
+
+
 class SummaryEffectApplication(SummaryEffectBindingPhase):
     """物化函数 summary 的 binding、mutation 和 cleanup effects。"""
 
@@ -78,30 +121,11 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         current = self._apply_summary_binding_effects(
             summary, arg_exprs, args, env, materialization_site=materialization_site
         )
-        deleted_param_field_write_slots = (
-            {
-                (index, field_path[0])
-                for index, field_path in summary.param_field_deletes
-                if field_path
-            }
-            | {
-                (index, field_path[0])
-                for index, field_path, _ in summary.param_field_index_deletes
-                if field_path
-            }
-            | {
-                (index, container_path[0])
-                for index, container_path, _, _ in summary.param_field_index_field_deletes
-                if container_path
-            }
-        )
-
-        deleted_param_index_write_slots = {
-            (index, index_value) for index, index_value in summary.param_index_deletes
-        } | {
-            (index, index_value)
-            for index, index_value, _ in summary.param_index_field_deletes
-        }
+        (
+            deleted_param_field_write_slots,
+            deleted_param_index_write_slots,
+            deleted_param_field_index_write_slots,
+        ) = _summary_delete_write_slots(summary)
 
         current = self._apply_summary_direct_field_writes(
             summary,
@@ -110,11 +134,6 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             deleted_param_field_write_slots,
             materialization_site=materialization_site,
         )
-
-        deleted_param_field_index_write_slots = {
-            (index, field_path, index_value)
-            for index, field_path, index_value in summary.param_field_index_deletes
-        }
 
         current = self._apply_summary_field_index_writes(
             summary,
