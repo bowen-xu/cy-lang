@@ -152,6 +152,120 @@ def _run_support_ir_checks(args: argparse.Namespace) -> bool:
     return True
 
 
+
+def _run_producer_ir_checks(args: argparse.Namespace) -> bool:
+    """执行 producer IR surface、shim 和 provider migration 门禁。"""
+
+    if not (
+        args.list_producer_ir_surface
+        or args.producer_ir_surface_json is not None
+        or args.producer_ir_migration_plan_json is not None
+        or args.print_producer_ir_migration_plan
+        or args.enforce_producer_ir_surface
+    ):
+        return True
+    producer_ir_uses = scan_producer_ir_surface(args.root)
+    producer_ir_imports = scan_producer_ir_shim_imports(args.root)
+    producer_ir_exports = producer_ir_shim_exports(args.root)
+    producer_ir_targets = producer_ir_shim_migration_targets(args.root)
+    producer_ir_groups = producer_ir_shim_migration_groups(args.root)
+    factory_methods = producer_ir_factory_methods(args.root)
+    factory_targets = producer_ir_factory_migration_targets(args.root)
+    factory_groups = producer_ir_factory_migration_groups(args.root)
+    provider_methods = producer_ir_provider_contract_methods(args.root)
+    provider_targets = producer_ir_provider_migration_targets(args.root)
+    provider_groups = producer_ir_provider_migration_groups(args.root)
+    if args.list_producer_ir_surface:
+        for use in producer_ir_uses:
+            print(
+                f"{use.path}:{use.line}:{use.column}: "
+                f"{use.symbol}: {use.access}: {use.text}"
+            )
+    if args.producer_ir_surface_json is not None:
+        data = producer_ir_surface_summary_dict(producer_ir_uses, root=args.root)
+        data["shim_imports"] = producer_ir_shim_import_summary_dict(producer_ir_imports)
+        data["shim_exports"] = list(producer_ir_exports)
+        data["shim_migration_targets"] = producer_ir_targets
+        data["shim_migration_groups"] = producer_ir_groups
+        args.producer_ir_surface_json.write_text(
+            json.dumps(data, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+    if args.producer_ir_migration_plan_json is not None:
+        args.producer_ir_migration_plan_json.write_text(
+            json.dumps(
+                producer_ir_migration_plan_dict(producer_ir_uses, root=args.root),
+                indent=2,
+                sort_keys=True,
+            ),
+            encoding="utf-8",
+        )
+    if args.print_producer_ir_migration_plan:
+        print(
+            format_producer_ir_migration_plan(
+                producer_ir_migration_plan_dict(producer_ir_uses, root=args.root),
+                top_files=args.producer_ir_plan_top_files,
+            )
+        )
+    if not args.enforce_producer_ir_surface:
+        return True
+    checks: tuple[tuple[bool, str], ...] = (
+        (
+            producer_ir_surface_allowed(producer_ir_uses),
+            "Producer IR surface check failed: unexpected cyc.codegen.ir symbol or star import.",
+        ),
+        (
+            producer_ir_shim_import_boundary_allowed(producer_ir_imports),
+            "Producer IR import boundary check failed: cyc.codegen.ir has active runtime imports; use provider-backed helpers or source/audit metadata instead.",
+        ),
+        (
+            producer_ir_shim_exports_allowed(producer_ir_exports),
+            "Producer IR shim export check failed: cyc.codegen.ir __all__ does not match the allowlist.",
+        ),
+        (
+            producer_ir_shim_migration_targets_allowed(
+                producer_ir_exports, producer_ir_targets
+            ),
+            "Producer IR shim migration target check failed: every exported symbol must map to a C++ LLVM API target.",
+        ),
+        (
+            producer_ir_shim_migration_groups_allowed(
+                producer_ir_exports, producer_ir_groups
+            ),
+            "Producer IR shim migration group check failed: every exported symbol must map to an allowed migration group.",
+        ),
+        (
+            producer_ir_factory_migration_targets_allowed(
+                factory_methods, factory_targets
+            ),
+            "Producer IR factory method target check failed: every factory helper must map to a C++ LLVM API target.",
+        ),
+        (
+            producer_ir_factory_migration_groups_allowed(
+                factory_methods, factory_groups
+            ),
+            "Producer IR factory method group check failed: every factory helper must map to an allowed migration group.",
+        ),
+        (
+            producer_ir_provider_migration_targets_allowed(
+                provider_methods, provider_targets
+            ),
+            "Producer IR provider contract target check failed: every provider method must map to a C++ LLVM API target.",
+        ),
+        (
+            producer_ir_provider_migration_groups_allowed(
+                provider_methods, provider_groups
+            ),
+            "Producer IR provider contract group check failed: every provider method must map to an allowed migration group.",
+        ),
+    )
+    for passed, message in checks:
+        if not passed:
+            print(message)
+            return False
+    return True
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -244,154 +358,8 @@ def main(
             ),
             encoding="utf-8",
         )
-    if (
-        args.list_producer_ir_surface
-        or args.producer_ir_surface_json is not None
-        or args.producer_ir_migration_plan_json is not None
-        or args.print_producer_ir_migration_plan
-        or args.enforce_producer_ir_surface
-    ):
-        producer_ir_uses = scan_producer_ir_surface(args.root)
-        producer_ir_imports = scan_producer_ir_shim_imports(args.root)
-        producer_ir_exports = producer_ir_shim_exports(args.root)
-        producer_ir_targets = producer_ir_shim_migration_targets(args.root)
-        producer_ir_groups = producer_ir_shim_migration_groups(args.root)
-        factory_methods = producer_ir_factory_methods(args.root)
-        factory_targets = producer_ir_factory_migration_targets(args.root)
-        factory_groups = producer_ir_factory_migration_groups(args.root)
-        provider_methods = producer_ir_provider_contract_methods(args.root)
-        provider_targets = producer_ir_provider_migration_targets(args.root)
-        provider_groups = producer_ir_provider_migration_groups(args.root)
-        if args.list_producer_ir_surface:
-            for use in producer_ir_uses:
-                print(
-                    f"{use.path}:{use.line}:{use.column}: {use.symbol}: {use.access}: {use.text}"
-                )
-        if args.producer_ir_surface_json is not None:
-            data = producer_ir_surface_summary_dict(producer_ir_uses, root=args.root)
-            data["shim_imports"] = producer_ir_shim_import_summary_dict(
-                producer_ir_imports
-            )
-            data["shim_exports"] = list(producer_ir_exports)
-            data["shim_migration_targets"] = producer_ir_targets
-            data["shim_migration_groups"] = producer_ir_groups
-            args.producer_ir_surface_json.write_text(
-                json.dumps(data, indent=2, sort_keys=True),
-                encoding="utf-8",
-            )
-        if args.producer_ir_migration_plan_json is not None:
-            args.producer_ir_migration_plan_json.write_text(
-                json.dumps(
-                    producer_ir_migration_plan_dict(producer_ir_uses, root=args.root),
-                    indent=2,
-                    sort_keys=True,
-                ),
-                encoding="utf-8",
-            )
-        if args.print_producer_ir_migration_plan:
-            print(
-                format_producer_ir_migration_plan(
-                    producer_ir_migration_plan_dict(producer_ir_uses, root=args.root),
-                    top_files=args.producer_ir_plan_top_files,
-                )
-            )
-        if args.enforce_producer_ir_surface and not producer_ir_surface_allowed(
-            producer_ir_uses
-        ):
-            print(
-                "Producer IR surface check failed: unexpected cyc.codegen.ir symbol or star import."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_shim_import_boundary_allowed(producer_ir_imports)
-        ):
-            print(
-                "Producer IR import boundary check failed: cyc.codegen.ir has active "
-                "runtime imports; "
-                "use provider-backed helpers or source/audit metadata instead."
-            )
-            return 1
-        if args.enforce_producer_ir_surface and not producer_ir_shim_exports_allowed(
-            producer_ir_exports
-        ):
-            print(
-                "Producer IR shim export check failed: cyc.codegen.ir __all__ does not "
-                "match the allowlist."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_shim_migration_targets_allowed(
-                producer_ir_exports,
-                producer_ir_targets,
-            )
-        ):
-            print(
-                "Producer IR shim migration target check failed: every exported symbol must"
-                " map to a C++ LLVM API target."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_shim_migration_groups_allowed(
-                producer_ir_exports,
-                producer_ir_groups,
-            )
-        ):
-            print(
-                "Producer IR shim migration group check failed: every exported symbol must "
-                "map to an allowed migration group."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_factory_migration_targets_allowed(
-                factory_methods,
-                factory_targets,
-            )
-        ):
-            print(
-                "Producer IR factory method target check failed: every factory helper must "
-                "map to a C++ LLVM API target."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_factory_migration_groups_allowed(
-                factory_methods,
-                factory_groups,
-            )
-        ):
-            print(
-                "Producer IR factory method group check failed: every factory helper must m"
-                "ap to an allowed migration group."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_provider_migration_targets_allowed(
-                provider_methods,
-                provider_targets,
-            )
-        ):
-            print(
-                "Producer IR provider contract target check failed: every provider method m"
-                "ust map to a C++ LLVM API target."
-            )
-            return 1
-        if (
-            args.enforce_producer_ir_surface
-            and not producer_ir_provider_migration_groups_allowed(
-                provider_methods,
-                provider_groups,
-            )
-        ):
-            print(
-                "Producer IR provider contract group check failed: every provider method mu"
-                "st map to an allowed migration group."
-            )
-            return 1
+    if not _run_producer_ir_checks(args):
+        return 1
     if not _run_support_ir_checks(args):
         return 1
     if (
