@@ -188,9 +188,6 @@ if TYPE_CHECKING:
         def _class_destructor_function_name(
             self, _class_name: str
         ) -> str | None: ...
-        def _class_has_cleanup_effect(
-            self, _class_name: str, _visiting: set[str] | None = None
-        ) -> bool: ...
         def _type_cleanup_has_effect(
             self, _value_type: HirType, _visiting: set[str]
         ) -> bool: ...
