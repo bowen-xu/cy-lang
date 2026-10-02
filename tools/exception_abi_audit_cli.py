@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from tools.exception_abi_audit_models import CyFileExceptionAbiAudit
 from tools.exception_abi_audit_scanning import (
@@ -44,19 +46,34 @@ from tools.exception_abi_cy_audit import (
 __all__: list[str] = []
 
 
-def main() -> int:
-    """执行命令行入口。
 
-    Returns:
-        进程退出码。"""
+@dataclass(frozen=True, slots=True)
+class ExceptionAbiAuditArguments:
+    """exception ABI audit CLI 的显式参数模型。"""
+
+    root: Path
+    cy_file: list[Path] | None
+    cy_glob: list[str] | None
+    keep_going: bool
+    search_path: list[str] | None
+    summary_only: bool
+    list_residuals: bool
+    summary_json: Path | None
+    enforce_source_budget: bool
+    source_budget: list[str] | None
+
+
+def _parse_args(argv: list[str] | None) -> ExceptionAbiAuditArguments:
+    """解析 exception ABI audit CLI 参数。"""
+
     parser = argparse.ArgumentParser()
-    parser.add_argument(
+    _ = parser.add_argument(
         "--root",
         type=Path,
         default=Path(__file__).resolve().parents[1],
         help="Repository root. Defaults to the parent of tools/.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--cy-file",
         action="append",
         type=Path,
@@ -65,7 +82,7 @@ def main() -> int:
             "Can be passed more than once."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--cy-glob",
         action="append",
         default=None,
@@ -74,25 +91,25 @@ def main() -> int:
             "more than once."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--keep-going",
         action="store_true",
         help="When auditing multiple Cy files, record per-file errors and continue.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--search-path",
         action="append",
         default=None,
         help="Extra Cy import search path for --cy-file. Can be passed more than once.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--summary-only",
         action="store_true",
         help=(
             "For Cy file audits, print only aggregate totals, fallback reasons, and marker counts."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--list-residuals",
         action="store_true",
         help=(
@@ -100,25 +117,45 @@ def main() -> int:
             "and category reason."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--summary-json",
         type=Path,
         default=None,
         help="Write a machine-readable exception ABI residual audit summary to this JSON file.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-source-budget",
         action="store_true",
         help="Fail if compiler-source residual counts exceed the current migration budget.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--source-budget",
         action="append",
         default=None,
         metavar="CATEGORY=COUNT",
         help="Override one compiler-source residual budget category. Can be passed more than once.",
     )
-    args = parser.parse_args()
+    values = parser.parse_args(argv)
+    return ExceptionAbiAuditArguments(
+        root=cast(Path, values.root),
+        cy_file=cast(list[Path] | None, values.cy_file),
+        cy_glob=cast(list[str] | None, values.cy_glob),
+        keep_going=cast(bool, values.keep_going),
+        search_path=cast(list[str] | None, values.search_path),
+        summary_only=cast(bool, values.summary_only),
+        list_residuals=cast(bool, values.list_residuals),
+        summary_json=cast(Path | None, values.summary_json),
+        enforce_source_budget=cast(bool, values.enforce_source_budget),
+        source_budget=cast(list[str] | None, values.source_budget),
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """执行命令行入口。
+
+    Returns:
+        进程退出码。"""
+    args = _parse_args(argv)
     try:
         source_budget = parse_source_residual_budget(args.source_budget)
     except ValueError as exc:
@@ -233,7 +270,7 @@ def main() -> int:
         )
     if args.summary_json is not None:
         args.summary_json.parent.mkdir(parents=True, exist_ok=True)
-        args.summary_json.write_text(
+        _ = args.summary_json.write_text(
             json.dumps(
                 {
                     "compiler_source": residual_summary_dict(hits),
