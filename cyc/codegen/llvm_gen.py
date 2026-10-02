@@ -115,7 +115,8 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         ir_backend_provider: IRBackendProvider | None = None,
         declaration_context: CodegenDeclarationContext | None = None,
     ) -> None:
-        # 第一步：固定 provider 与 module，后续所有 IR 对象必须来自同一个 backend context。
+        # 第一步：固定 provider 与 module，所有 IR 对象必须来自同一 backend
+        # context。
         self._module_name = module_name
         self._ir_backend = ir_backend_provider
         self._llvm_module = self._create_module(module_name)
@@ -128,10 +129,11 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
             cast(FunctionCodegenHost, cast(object, self)),
         )
 
-        # 第二步：先创建 primitive 类型，作为 runtime aggregate ABI 的稳定叶节点。
+        # 第二步：先创建 primitive 类型作为 runtime ABI 叶节点。
         self._initialize_primitive_types()
 
-        # 第三步：按依赖顺序创建 runtime aggregate，并在类型闭合后声明 extern symbols。
+        # 第三步：按依赖顺序创建 runtime aggregate，并在类型闭合后声明 extern
+        # symbols。
         self._initialize_runtime_abi_types()
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
 
@@ -160,6 +162,16 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._session.declaration_context = value
 
     @property
+    @override
+    def _external_dependency_value_type_origins(self) -> dict[str, str]:
+        return self._module_state.external_dependency_value_type_origins
+
+    @_external_dependency_value_type_origins.setter
+    @override
+    def _external_dependency_value_type_origins(self, value: dict[str, str]) -> None:
+        self._module_state.external_dependency_value_type_origins = value
+
+    @property
     def _grounding(self) -> GroundingSpace:
         """返回当前 codegen session 的 grounding 空间。"""
 
@@ -173,7 +185,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def _set_codegen_builder(self, builder: object | None) -> None:
         """切换当前 IR builder，并由 codegen session 维护状态所有权。"""
 
-        self._builder = builder  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
+        self._builder = builder  # pyright: ignore[reportUnannotatedClassAttribute]  # 会话属性
 
     def set_codegen_builder(self, builder: object | None) -> None:
         """为外部 probe 或装配边界设置当前 IR builder。"""
@@ -219,7 +231,9 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._type_object_static_witness_entry_type = (
             types.type_object_static_witness_entry_type
         )
-        self._type_object_constructor_entry_type = types.type_object_constructor_entry_type
+        self._type_object_constructor_entry_type = (
+            types.type_object_constructor_entry_type
+        )
         self._type_object_dispatch_table_descriptor_type = (
             types.type_object_dispatch_table_descriptor_type
         )
@@ -256,13 +270,18 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def _prepare_module_declarations(self, mir: MirModule) -> None:
         """安装 MIR metadata，并声明模块级类型、全局量与函数壳。"""
 
-        self._callable_abi_metadata = mir.callable_abi_metadata  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
-        self._external_dependency_value_type_origins = dict(  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
-            mir.external_dependency_value_type_origins
+        callable_abi_metadata = mir.callable_abi_metadata
+        # 会话 façade 属性由 composition root 的继承属性提供。
+        self._callable_abi_metadata = (  # pyright: ignore[reportUnannotatedClassAttribute]
+            callable_abi_metadata
         )
-        self._mir_function_cache = {  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
-            func.name: func for func in mir.functions
-        }
+        external_type_origins = dict(mir.external_dependency_value_type_origins)
+        self._external_dependency_value_type_origins = external_type_origins
+        mir_function_cache = {func.name: func for func in mir.functions}
+        # 会话 façade 属性由 composition root 的继承属性提供。
+        self._mir_function_cache = (  # pyright: ignore[reportUnannotatedClassAttribute]
+            mir_function_cache
+        )
         # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
         for cls in self._hir_classes:
             cast(ClassCodegenHost, cast(object, self))._declare_class_type(cls)
@@ -273,7 +292,9 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
             cast(FunctionCodegenHost, cast(object, self))._declare_function(func)
         cast(EHCodegenHost, cast(object, self))._declare_eh_personalities(mir.functions)
         # 每个 feature fragment 通过自己的窄 host view 消费 composition root。
-        cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(mir)
+        cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(
+            mir
+        )
 
     def _emit_module_abi_indexes(self) -> None:
         """发射 module-level vref/type-object ABI 索引与 manifest。"""

@@ -370,30 +370,42 @@ class MirLoweringSessionFacade:
 
     @property
     def function_runtime_vref_method_names(self) -> set[str]:
+        """Return runtime vref methods used by the current function."""
+
         return self._module_session.runtime_vref_method_names
 
     @function_runtime_vref_method_names.setter
     def function_runtime_vref_method_names(self, value: set[str]) -> None:
+        """Update runtime vref methods used by the current function."""
+
         self._module_session.runtime_vref_method_names = value
 
     @property
     def function_runtime_vref_reachable_method_names(self) -> set[str]:
+        """Return runtime vref methods reachable from the current function."""
+
         return self._module_session.runtime_vref_reachable_method_names
 
     @function_runtime_vref_reachable_method_names.setter
     def function_runtime_vref_reachable_method_names(self, value: set[str]) -> None:
+        """Update runtime vref methods reachable from the current function."""
+
         self._module_session.runtime_vref_reachable_method_names = value
 
     @property
     def function_class_callable_storage(
         self,
     ) -> dict[str, ClassCallableFieldStorageMetadata]:
+        """Return class callable-storage metadata used by the current function."""
+
         return self._module_session.class_callable_storage
 
     @function_class_callable_storage.setter
     def function_class_callable_storage(
         self, value: dict[str, ClassCallableFieldStorageMetadata]
     ) -> None:
+        """Update class callable-storage metadata for the current function."""
+
         self._module_session.class_callable_storage = value
 
     @property
