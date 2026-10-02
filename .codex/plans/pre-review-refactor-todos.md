@@ -4733,3 +4733,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `function_zero_cost_statements.py` 新增 `FunctionZeroCostStatementOrchestrator`，接管 match binding、for-loop target 与 linear statement 的 clean callable context 传播及表达式 fast-path proof；`FunctionZeroCostStatementMixin` 仅保留兼容 façade。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `f3fd2074`。
 - 保持 loop/iterator target propagation、dynamic-call/explicit exception ABI fail-closed 判定、clean callable context 与 zero-cost EH 语义；完整 function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR function lifecycle collaborator
+
+- `function_module_lifecycle.py` 新增 `FunctionModuleLifecycleOrchestrator`，接管 nested function lowering、capture parameter augmentation 与 open-block default return；其余 module init/fini 状态机仍由原 mixin 保留，旧入口继续由 façade 转发。
+- compileall、Ruff、目标 BasedPyright `0 errors`、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `44fb859e`。目标模块保留 6 条既有 optional-contract warnings。
+- 保持 nested name 分配、execution-state 保存/恢复、capture by-ref/by-value mode、默认 return terminator 与 MIR/LLVM ABI；完整 module lifecycle/function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
