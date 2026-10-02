@@ -4524,6 +4524,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   cleanup 与 zero-cost EH 编排不变。
 - 控制流/scope/match/MIR EH 回归 `496 passed`；全量 warning `22,158 -> 22,141`，提交 `5d224b0b`。
 
+### 2026-10-02 PRE-002 MIR assignment-target override closure
+
+- `assignment_target_storage.py` 的 11 个真实 `AssignmentLoweringHost` 覆盖点补齐 `@override`，保持 target address、subscript、
+  sequence/dict set、callable metadata 与 cleanup 语义不变。
+- assignment/lvalue/cleanup/class-assign 回归 `42 passed / 11 subtests`；全量 warning `22,141 -> 22,130`，目标模块 BasedPyright
+  `0 errors / 0 warnings`，提交 `39a48242`。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与
