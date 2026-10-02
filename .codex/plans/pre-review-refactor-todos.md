@@ -66,6 +66,11 @@
 - 相关 `.pyi`/Protocol 与 MIR fragment 已统一为 property + setter，未引入 runtime host 继承或宽泛 `self` 服务定位；新增结构测试锁定 owner 关系。
 - `basedpyright cyc/mir`：`0 errors`；Ruff/compileall 通过；MIR EH、capability、scope semantics：`385 passed`。完整 `MirLowerer` session/collaborator 拆分仍未完成，后续继续处理其余状态族。
 
+### 2026-10-02 PRE-004 TypeInferrer override contract tail
+
+- `TypeInferrer` 的 5 个真实宿主覆盖点补齐 `@override`，目标文件 BasedPyright 达到 `0 errors / 0 warnings`；HIR contract 结构测试 `9 passed / 34 subtests`。
+- 该批次只收口静态 contract 证据，完整 semantic session/analyzer collaborator 迁移仍保留为未完成项。
+
 ### PRE-001：先批量清理可机械修复的 Python 规范问题
 
 - [x] `cyc/` 已完成三组低风险规范批次：公开 HIR 边界、collections/typing/`__all__`、普通 import 与外部 capability 边界。
