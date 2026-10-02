@@ -498,3 +498,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 TypeFlow report CLI 的 argparse schema 迁入 `typeflow_report_cli_args.py`，保留历史选项和 fail gate；入口方法只负责路径、执行和输出编排。
 - help/summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `484c41cb`。
+
+### 2026-10-02：TypeFlow summary delete effects
+
+- 将 summary definite/maybe delete 的 field/index 路径迁入 `summary_delete_effects.py`，通过 typed host contract 消除 binding phase 对删除实现的混杂。
+- TypeFlow `2129 passed / 383 subtests`，提交 `480a5b1b`。

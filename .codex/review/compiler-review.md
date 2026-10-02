@@ -2359,3 +2359,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 MIR external dependency type analysis：将 module orchestration 中 runtime-container 外部类型来源递归分析迁入 `function_external_dependency_types.py`，用窄 `ExternalDependencyTypeHost` 传入 canonical type 与 externalization 判定；function/lowering + MIR EH `150 passed / 75 subtests`，feature ownership/dependency 全绿，提交 `d1a6d560`。
 
 2026-10-02 tools TypeFlow report CLI arguments：将 report CLI 的 argparse 声明迁入 `typeflow_report_cli_args.py::build_parser`，保留全部 CLI contract 与 fail gate；Ruff/compileall 通过，目标 BasedPyright `0 errors`，help/summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `484c41cb`。
+
+2026-10-02 TypeFlow summary delete effects：将 definite/maybe delete effect 的五类 field/index 路径迁入 `summary_delete_effects.py`，binding phase 只保留顺序编排；Ruff/compileall 通过，目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`，提交 `480a5b1b`。

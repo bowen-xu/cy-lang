@@ -4902,3 +4902,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `tools/typeflow_report_cli.py` 的 argparse 参数声明迁入 `typeflow_report_cli_args.py::build_parser`；保留全部选项、默认值、help 文本、summary/JSON 输出和 fail gate 语义，CLI `main` 只保留路径准备、执行和退出编排。
 - Ruff/compileall 通过；目标 BasedPyright `0 errors`（保留 argparse Namespace 的 53 条既有 Any warnings）；`python -m tools.typeflow_report_cli --help`、单文件 summary JSON smoke test 和 TypeFlow gate `19 passed`，提交 `484c41cb`。
 - tools 其余长入口、Typed argparse payload 完整收窄、composition-root collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-010 TypeFlow summary delete effects
+
+- 将 `summary_effect_binding_phase.py` 中 definite/maybe 的 field/index/field-index/index-field/field-index-field delete effect 物化迁入 `summary_delete_effects.py`，通过窄 `SummaryDeleteEffectsHost` 注入 lookup、static-fact、ownership 与 deletion marker 能力；阶段入口只保留 binding → delete 顺序编排。
+- Ruff/compileall 通过；目标 BasedPyright `0 errors / 65 existing protected-access warnings`；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `480a5b1b`。
+- summary write/materialization 其余职责、全仓 warnings、composition-root collaborator 和 PRE-013 最终门禁仍未完成。

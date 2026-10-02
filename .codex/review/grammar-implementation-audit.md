@@ -2534,6 +2534,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 
 2026-10-02 tools TypeFlow report CLI arguments：将 report CLI 参数 schema 独立为 `typeflow_report_cli_args.py`，主入口只保留路径、执行与 fail-gate 编排；help、summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `484c41cb`，未改变 CLI、JSON 或退出码契约。
 
+2026-10-02 TypeFlow summary delete effects：将 summary 删除 effect 的五类路径独立为 `summary_delete_effects.py`，保留 definite/maybe、unknown index、static fact 与 ownership 标记顺序；TypeFlow `2129 passed / 383 subtests`，提交 `480a5b1b`，未改变 TypeFlow 结果或 public API。
+
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。
