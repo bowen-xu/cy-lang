@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import cast, override
 
 from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.match_narrowing import match_narrowing_key
@@ -35,6 +35,7 @@ __all__: list[str] = ["ControlFlowLoweringMixin"]
 class ControlFlowLoweringMixin(MatchLoweringMixin):
     """Lower if/elif/else, while, and loop control statements."""
 
+    @override
     def _ensure_i1(self: MatchControlFlowHost, val: MirVar) -> MirVar:
         """Ensure a value is i1 by comparing with 0."""
         mf = self._current_func
@@ -49,6 +50,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         )
         return cmp_v
 
+    @override
     def _lower_if(self: MatchControlFlowHost, stmt: HirIf) -> None:
         mf = self._current_func
         self._preallocate_variant_union_locals(stmt)
@@ -142,6 +144,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         if merge_block is not None:
             self._current_block = merge_block
 
+    @override
     def _lower_if_body(self: MatchControlFlowHost, body: list[HirStatement]) -> None:
         self._enter_scope()
         for s in body:
@@ -150,6 +153,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 break
         self._leave_scope()
 
+    @override
     def _push_if_condition_narrowings(
         self: MatchControlFlowHost,
         conditions: list[HirExpression],
@@ -159,6 +163,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         for cond in conditions:
             self._push_if_isinstance_narrowing(cond, truthy=truthy)
 
+    @override
     def _push_if_isinstance_narrowing(
         self: MatchControlFlowHost,
         cond: HirExpression,
@@ -169,6 +174,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._if_isinstance_narrowing(cond, truthy=truthy) or {}
         )
 
+    @override
     def _if_isinstance_narrowing(
         self: MatchControlFlowHost,
         cond: HirExpression,
@@ -187,6 +193,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             return None
         return {key: narrowed_var}
 
+    @override
     def _lower_if_isinstance_narrowed_var(
         self: MatchControlFlowHost, cond: HirIsinstance, *, truthy: bool
     ) -> MirVar | None:
@@ -321,12 +328,14 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         )
         return narrowed_slot
 
+    @override
     def _static_condition_bool(
         self: MatchControlFlowHost, expr: HirExpression
     ) -> bool | None:
         host = cast(ControlFlowStaticConditionHost, cast(object, self))
         return static_condition_bool(host, expr)
 
+    @override
     def _lower_static_condition_effects(
         self: MatchControlFlowHost, expr: HirExpression
     ) -> None:
@@ -356,12 +365,14 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             return
         self._lower_expr(expr)
 
+    @override
     def _static_isinstance_bool(
         self: MatchControlFlowHost, expr: HirExpression
     ) -> bool | None:
         host = cast(ControlFlowStaticConditionHost, cast(object, self))
         return static_isinstance_bool(host, expr)
 
+    @override
     def _static_type_matches_isinstance(
         self: MatchControlFlowHost,
         subject_type: HirType,
@@ -370,6 +381,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         host = cast(ControlFlowStaticConditionHost, cast(object, self))
         return static_type_matches_isinstance(host, subject_type, target_type)
 
+    @override
     def _preallocate_variant_union_locals(
         self: MatchControlFlowHost, stmt: HirStatement
     ) -> None:
@@ -387,11 +399,13 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._var_map[decl.name] = alloc_var
             self._register_owned_variant(decl.name, decl_type)
 
+    @override
     def _preallocate_type_object_union_locals(
         self: MatchControlFlowHost, stmt: HirStatement
     ) -> None:
         self._preallocate_variant_union_locals(stmt)
 
+    @override
     def _lower_while(self: MatchControlFlowHost, stmt: HirWhile) -> None:
         cond_value = self._static_condition_bool(stmt.cond)
         if cond_value is False:
@@ -436,6 +450,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         self._current_block = merge_block
         self._loop_stack.pop()
 
+    @override
     def _lower_static_true_while(
         self: MatchControlFlowHost, stmt: HirWhile
     ) -> None:
@@ -478,6 +493,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             merge_block.terminator = MirInstr(opcode=Opcode.TRAP)
         self._current_block = merge_block
 
+    @override
     def _lower_break(self: MatchControlFlowHost) -> None:
         if self._loop_stack:
             info = self._loop_stack[-1]
@@ -496,6 +512,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 opcode=Opcode.BR, lhs=MirOperand(kind="const", value=info["merge"])
             )
 
+    @override
     def _lower_continue(self: MatchControlFlowHost) -> None:
         if self._loop_stack:
             info = self._loop_stack[-1]
