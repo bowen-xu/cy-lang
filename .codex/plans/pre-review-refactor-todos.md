@@ -4413,5 +4413,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - `basedpyright cyc` 当前为 `705 files / 1,073 errors`；错误全部来自已登记生成的 `cyc/grammar/antlr/` 与 `cyc/grounding/primitive_types.py`，手写 `cyc/` 残余为 0。`typeflow/`、`tools/` 均为 `0 errors`；warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照为 `583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges` 与 `0 ownership findings`。MIR EH + exception integration `425 passed / 35 subtests`。
-- `tests/unit/test_codegen_eh.py` 已完整通过 `854 passed / 50 subtests`。其余 unit 扫描在 `test_callable_storage_abi_guard_checks_recursive_metadata` 停止：callable-storage guard 当前 `passed=false`，无 error 文本，但有 11 个结构化源码证据检查为 false；该 gate 仍列为后续专门修复项。
-- 明确未完成：三个 composition root 的完整 session/collaborator 解耦、特殊长函数与大模块实际拆分、callable-storage gate 证据定位修复，以及最终 compiler/ABI/LLJIT/native 全量验证。生成代码、registry、`lljit/` 子模块仍不计入人工重构债务。
+- `tests/unit/test_codegen_eh.py` 已完整通过 `854 passed / 50 subtests`；callable-storage ABI gate `4 passed / 2 subtests`，destructor-policy gate 已恢复全绿，runtime-optimization gate 的相关组合回归通过。
+- 本轮修复了职责拆分后仍读取旧 facade/stub 的 gate 探针：补入 lifetime array allocation、expression/codegen projection owner，并让 destructor probe 聚合 loop/match helper；未放宽 ABI 或 EH 判定。
+- 明确未完成：三个 composition root 的完整 session/collaborator 解耦、特殊长函数与大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量验证。生成代码、registry、`lljit/` 子模块仍不计入人工重构债务。
+
+### 2026-10-02 PRE-013 audit-source and lvalue-contract follow-up
+
+- LLJIT producer IR provider 审计已改为扫描拆分后的 provider/builder Protocol 文件，88 个 provider 方法与迁移 target/group 全部对齐；专项审计全绿，提交 `f7cbb645`。
+- exception payload guard 审计已聚合 borrow/alias/record 的拆分实现源码，`--list-residuals` 返回 0，专项测试 `47 passed`，提交 `48a090c7`。
+- lvalue 结构测试已对齐当前组合式 host 契约：runtime host 保持空类且不进入 lowering mixin MRO；专项测试 `4 passed`，提交 `888f242c`。
+- unit 主回归曾在 `1,077 passed` 后暴露上述 lvalue 结构断言过时问题，修复后需继续完成全量 unit 重跑；最终 compiler/ABI/LLJIT/native 长门禁仍未完成。

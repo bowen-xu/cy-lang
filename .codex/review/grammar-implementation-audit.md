@@ -13,11 +13,12 @@
 - compiler/codegen 的缓存与组合根类型契约已收窄：lowerer/codegen 使用显式 factory cast，global cache 由 composition root property 提供，profiler/profile writer 使用 Mapping 边界；相关结构回归 `13 passed / 7 subtests`。
 - 该批次只修复静态职责边界，不改变语法行为、MIR/LLVM ABI、zero-cost EH、payload ownership、生成 grammar 或 `lljit/` 子模块。
 - callable-array catch-loop 的 zero-cost EH 误判已修复（提交 `56be2d40`）；精准回归通过，MIR EH + exception integration 保持 `425 passed / 35 subtests`。
-- 收口快照：`basedpyright cyc` `705 files / 1,073 errors` 全部来自已登记生成 parser/registry 边界，手写残余为 0；`typeflow/` 与 `tools/` 均为 `0 errors`。warnings、composition-root 完整迁移、特殊长函数拆分及最终 compiler/ABI/LLJIT/native 验证仍未完成。
+- 收口快照：`basedpyright cyc` `705 files / 1,073 errors` 全部来自已登记生成 parser/registry 边界，手写残余为 0；`typeflow/` 与 `tools/` 均为 `0 errors`。callable-storage/destructor-policy gate 已通过探针刷新恢复全绿；warnings、composition-root 完整迁移、特殊长函数拆分及最终 compiler/ABI/LLJIT/native 验证仍未完成。
 
 ### 2026-10-02 重构进度补记
 
 - assignment/iterator/cleanup 与 expression/attribute facade 的静态职责边界已补齐，未修改生成语法文件、`lljit/` 或 native ABI；MIR EH/exception integration `425 passed / 35 subtests`。
+- provider/payload 审计已跟随职责拆分：LLJIT provider 88 项迁移映射、exception payload guard 与 lvalue host 结构测试均通过；这些是审计与契约校正，不改变语法行为或 ABI。最终全量 unit、compiler/ABI/LLJIT/native 门禁，以及三大 composition root 的完整迁移仍未完成。
 - 未完成项明确保留：`lower.py` composition-root 的重复 Protocol 签名与 property facade、TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 解耦、特殊长函数、最终全量编译器及 LLJIT/native ABI 门禁。
 - 本轮继续收敛共享 host 参数与 callable-storage 类型边界；MIR 静态快照 `141 -> 118 errors`，行为回归保持 `425 passed / 35 subtests`。剩余静态契约已记录为 deferred，不视为语法实现或 ABI 已完成。
 - composition-root state/property closure 后，MIR 静态快照进一步为 `62 errors`，均集中于 `lower.py`；zero-cost region state 已纳入函数 context，行为回归保持 `425 passed / 35 subtests`。
