@@ -58,6 +58,12 @@ class _LLJITProbeModule(Protocol):
         ...
 
 
+class _LLJITErrorModule(Protocol):
+    """声明 LLJIT 错误模块在可选外部边界上的最小接口。"""
+
+    LLJITError: type[Exception]
+
+
 @dataclass(frozen=True, slots=True)
 class LLJITNativeBindings:
     """保存一组经过精确白名单选择的 LLJIT native 绑定。"""
@@ -177,10 +183,13 @@ def lljit_backend_error_types() -> tuple[type[Exception], ...]:
     """返回 native LLJIT backend 的统一错误基类（缺失时为空）。"""
 
     try:
-        from lljit.errors import LLJITError
+        error_module = cast(
+            _LLJITErrorModule,
+            cast(object, importlib.import_module("lljit.errors")),
+        )
     except (ImportError, OSError):
         return ()
-    return (LLJITError,)
+    return (error_module.LLJITError,)
 
 
 def load_lljit_native_bindings(symbols: Iterable[str]) -> LLJITNativeBindings:

@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from typing import Protocol, cast
 
 from antlr4 import Lexer, Token
 from antlr4.Token import CommonToken
@@ -22,6 +23,15 @@ __all__: list[str] = [
     "openBrace",
     "reset",
 ]
+
+
+class _TokenInput(Protocol):
+    """声明 ANTLR token input 在手写 lexer 适配边界上的最小接口。"""
+
+    def LA(self, offset: int) -> int:
+        """读取相对当前位置的 token。"""
+
+        ...
 
 
 def _generated_token(name: str, fallback: int) -> int:
@@ -48,7 +58,7 @@ def reset(self) -> None:
     self.tokens = []
     self.indents = []
     self.opened = 0
-    super(type(self), self).reset()
+    cast(Lexer, super(type(self), self)).reset()
 
 
 def emitToken(self, token: Token) -> None:
@@ -73,14 +83,15 @@ def nextToken(self) -> Token:
     """按缩进队列顺序返回下一个 token。"""
 
     _ensure_lexer_state(self)
-    if self._input.LA(1) == Token.EOF and self.indents:
+    token_input = cast(_TokenInput, self._input)
+    if token_input.LA(1) == Token.EOF and self.indents:
         self.tokens = [token for token in self.tokens if token.type != Token.EOF]
         self.emitToken(self.commonToken(self.NEWLINE, "\n"))
         while self.indents:
             self.emitToken(self.createDedent())
             self.indents.pop()
         self.emitToken(self.commonToken(Token.EOF, "<EOF>"))
-    next_token = super(type(self), self).nextToken()
+    next_token = cast(Token, cast(Lexer, super(type(self), self)).nextToken())
     return next_token if not self.tokens else self.tokens.pop(0)
 
 
@@ -142,8 +153,9 @@ def onNewLine(self) -> None:
     _ensure_lexer_state(self)
     new_line = self.NEW_LINE_PATTERN.sub("", self.text)
     spaces = self.SPACES_PATTERN.sub("", self.text)
-    next_char = self._input.LA(1)
-    next_next = self._input.LA(2)
+    token_input = cast(_TokenInput, self._input)
+    next_char = token_input.LA(1)
+    next_next = token_input.LA(2)
     if self.opened > 0 or (next_next != Token.EOF and next_char in (10, 13, 35)):
         self.skip()
         return

@@ -17,6 +17,7 @@ if _grammar_dir not in sys.path:
     sys.path.insert(0, _grammar_dir)
 
 from antlr4 import CommonTokenStream, InputStream
+from antlr4.error.ErrorListener import ErrorListener as AntlrErrorListener
 
 from .antlr.CyLexer import CyLexer as AntlrCyLexer
 from .antlr.CyParser import CyParser as AntlrCyParser
@@ -48,7 +49,7 @@ class ParseError(Exception):
         super().__init__(f"Parse error at line {line}:{col}: {msg}")
 
 
-class ErrorListener:
+class ErrorListener(AntlrErrorListener):
     """将 ANTLR 错误回调转换为 Cy 异常而不是直接打印。"""
 
     def syntaxError(
@@ -56,25 +57,50 @@ class ErrorListener:
         recognizer: object,
         offendingSymbol: object,
         line: int,
-        col: int,
+        column: int,
         msg: object,
         e: object,
     ) -> None:
         """将 lexer/parser 的语法错误转换为 ParseError。"""
 
-        raise ParseError(str(msg), line, col)
+        raise ParseError(str(msg), line, column)
 
-    def reportAmbiguity(self, *args: object) -> None:
+    def reportAmbiguity(
+        self,
+        recognizer: object,
+        dfa: object,
+        startIndex: int,
+        stopIndex: int,
+        exact: bool,
+        ambigAlts: object,
+        configs: object,
+    ) -> None:
         """忽略 ANTLR 的非致命 ambiguity 报告。"""
 
         return
 
-    def reportAttemptingFullContext(self, *args: object) -> None:
+    def reportAttemptingFullContext(
+        self,
+        recognizer: object,
+        dfa: object,
+        startIndex: int,
+        stopIndex: int,
+        conflictingAlts: object,
+        configs: object,
+    ) -> None:
         """忽略 ANTLR 的 full-context 回退报告。"""
 
         return
 
-    def reportContextSensitivity(self, *args: object) -> None:
+    def reportContextSensitivity(
+        self,
+        recognizer: object,
+        dfa: object,
+        startIndex: int,
+        stopIndex: int,
+        prediction: int,
+        configs: object,
+    ) -> None:
         """忽略 ANTLR 的 context-sensitivity 报告。"""
 
         return

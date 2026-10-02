@@ -180,11 +180,9 @@ class GroundingSpace:
         """返回 primitive 方法的 C 符号，或报告未知类型/方法。"""
 
         target = self.primitive_method_function(type_name, method_name)
-        if target is False:
-            return False
-        if target is None:
-            return None
-        return target.c_symbol or target.name
+        if isinstance(target, GroundedFunction):
+            return target.c_symbol or target.name
+        return target
 
     def primitive_method_function(
         self,
