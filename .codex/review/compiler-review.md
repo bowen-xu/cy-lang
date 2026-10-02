@@ -2256,3 +2256,7 @@ Ruff、目标 BasedPyright 无 error，iterator metadata/MIR EH/scope/sequence �
 2026-10-02 exception/unwind + HIR expression host closure：`exception_unwind_host.pyi` 的 7 个异常分析覆盖点和
 `expression_form_host.pyi` 的 8 个类型检查覆盖点补齐 `@override`；目标静态检查全绿，异常/语义回归 `318 passed / 122 subtests`，
 全量 warning `21,965 -> 21,950`。提交 `db65fb95`；未改变 exception analysis、HIR inference、zero-cost EH、payload ownership 或 ABI。
+
+2026-10-02 codegen vref-table host closure：`vref_table_codegen_host.pyi` 的 30 个 `VrefWrapperCodegenHost` 覆盖点补齐
+`@override`；目标静态检查全绿，vref/LLVM structure 回归 `21 passed / 38 subtests`，全量 warning `21,950 -> 21,920`。提交
+`97a2982c`；未改变 vref table emission、IR builder、native ABI、ownership、EH 或 descriptor layout。

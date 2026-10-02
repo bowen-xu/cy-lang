@@ -4632,3 +4632,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   生成/来源边界 `1,073`。提交 `db65fb95`。
 - 未改变 exception analysis、HIR expression inference、zero-cost EH、payload ownership 或 ABI；剩余 warning、长模块、完整
   composition-root collaborator 与 PRE-013 最终门禁继续列为未完成。
+
+### 2026-10-02 PRE-002 codegen vref-table host closure
+
+- `vref_table_codegen_host.pyi` 的 30 个 `VrefWrapperCodegenHost` 覆盖点补齐 `@override`，明确 vref table 对 IR builder、类型、
+  vtable lookup 与 descriptor helper 的静态依赖边界。
+- 目标 BasedPyright/Ruff 全绿；vref/LLVM structure 回归 `21 passed / 38 subtests`；全量 warning `21,950 -> 21,920`，error 仍为
+  生成/来源边界 `1,073`。提交 `97a2982c`。
+- 未改变 vref table emission、IR builder、native ABI、ownership、EH 或 descriptor layout；长模块、完整 codegen collaborator 与
+  PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。
