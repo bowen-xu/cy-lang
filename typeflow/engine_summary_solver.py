@@ -27,6 +27,7 @@ from typeflow.engine_model import (
     TypeFlowError,
 )
 from typeflow.engine_summary_joins import SummaryJoinsHost
+from typeflow.engine_summary_next_state import build_next_summary
 from typeflow.engine_summary_writes import SummaryWritesHost
 from typeflow.external_function_summary_phase import (
     ExternalFunctionSummaryHost,
@@ -465,55 +466,15 @@ class SummarySolver(ExternalFunctionSummaryPhase):
     ) -> FunctionSummary:
         """将一次 iteration 的写入与删除状态安装到 summary 快照。"""
 
-        next_summary = replace(summary)
-        next_summary.return_value = return_value
-        next_summary.effects = effects
-        next_summary.global_writes = write_state.next_global_writes
-        next_summary.captured_writes = write_state.next_captured_writes
-        next_summary.param_field_writes = write_state.next_param_field_writes
-        next_summary.maybe_param_field_writes = write_state.next_maybe_param_field_writes
-        next_summary.param_index_writes = write_state.next_param_index_writes
-        next_summary.maybe_param_index_writes = write_state.next_maybe_param_index_writes
-        next_summary.param_field_index_writes = write_state.next_param_field_index_writes
-        next_summary.maybe_param_field_index_writes = (
-            write_state.next_maybe_param_field_index_writes
+        return build_next_summary(
+            summary,
+            return_value,
+            effects,
+            write_state,
+            delete_state,
+            return_field_writes,
+            maybe_return_field_writes,
         )
-        next_summary.param_index_field_writes = write_state.next_param_index_field_writes
-        next_summary.maybe_param_index_field_writes = (
-            write_state.next_maybe_param_index_field_writes
-        )
-        next_summary.param_field_index_field_writes = (
-            write_state.next_param_field_index_field_writes
-        )
-        next_summary.maybe_param_field_index_field_writes = (
-            write_state.next_maybe_param_field_index_field_writes
-        )
-        next_summary.maybe_param_contained_field_writes = (
-            write_state.next_maybe_param_contained_field_writes
-        )
-        next_summary.return_field_writes = return_field_writes
-        next_summary.maybe_return_field_writes = maybe_return_field_writes
-        next_summary.param_deletes = delete_state.next_param_deletes
-        next_summary.maybe_param_deletes = delete_state.next_maybe_param_deletes
-        next_summary.param_field_deletes = delete_state.next_param_field_deletes
-        next_summary.param_index_deletes = delete_state.next_param_index_deletes
-        next_summary.param_field_index_deletes = delete_state.next_param_field_index_deletes
-        next_summary.param_index_field_deletes = delete_state.next_param_index_field_deletes
-        next_summary.param_field_index_field_deletes = (
-            delete_state.next_param_field_index_field_deletes
-        )
-        next_summary.maybe_param_field_deletes = delete_state.next_maybe_param_field_deletes
-        next_summary.maybe_param_index_deletes = delete_state.next_maybe_param_index_deletes
-        next_summary.maybe_param_field_index_deletes = (
-            delete_state.next_maybe_param_field_index_deletes
-        )
-        next_summary.maybe_param_index_field_deletes = (
-            delete_state.next_maybe_param_index_field_deletes
-        )
-        next_summary.maybe_param_field_index_field_deletes = (
-            delete_state.next_maybe_param_field_index_field_deletes
-        )
-        return next_summary
 
     def _join_summary_writes(
         self: _SummarySolverHost,
