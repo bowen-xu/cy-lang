@@ -380,3 +380,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 callable lifecycle 中的 closure release callback 生成、capture 类型资源判定和 slot cleanup 迁入 `CallCodegenClosureCaptureReleaseMixin`；callable copy/free/indirect call 保留在原 mixin，calls facade 只负责显式 MRO 顺序。
 - 这是 M6 的 ownership/cleanup 职责证据：compileall/Ruff/feature ownership 全绿，callable codegen/EH/integration 精准回归 `304 passed / 5 subtests`，提交 `0796fe38`；BasedPyright 无 error，warning 保持为已登记 host/protected-access 与 call-result 类别。
 - 未改变 closure environment ownership、container/variant/tuple cleanup、release callback ABI、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
+
+### 2026-10-02：codegen closure metadata family
+
+- 将 closure environment 的 capture source metadata、recursive callable ABI projection、capture type layout 与 lifecycle suffix 迁入 `CallCodegenClosureMetadataMixin`；environment allocation/store 保留在原 mixin，calls facade 只负责显式顺序组合。
+- 这是 M6 的 metadata/ownership 职责证据：compileall/Ruff/feature ownership 全绿，callable codegen/EH/integration 精准回归 `304 passed / 5 subtests`，提交 `e2e7e4a8`；BasedPyright 无 error，仅保留 3 条 environment call-result warnings。
+- 未改变 capture by-ref/by-value、recursive callable ABI、environment layout、cleanup、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。

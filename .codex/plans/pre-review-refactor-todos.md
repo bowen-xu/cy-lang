@@ -4763,3 +4763,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `call_codegen_callable_lifecycle.py` 中 closure capture release callback 生成、capture 类型资源判定和 slot cleanup 迁入 `CallCodegenClosureCaptureReleaseMixin`；callable copy/free/indirect call 保留在原 lifecycle family，calls facade 通过显式 MRO 组合。
 - compileall、Ruff、feature ownership 全绿；callable 相关 codegen/EH/integration 精准回归 `304 passed / 5 subtests`；BasedPyright `0 errors`，保留既有 host/protected-access 与 call-result warnings；提交 `0796fe38`。
 - 保持 closure environment ownership、container/variant/tuple cleanup、release callback ABI、zero-cost EH、native/provider 边界和 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-009 codegen closure metadata family
+
+- 将 `call_codegen_closure_environment.py` 中 capture source metadata、recursive callable ABI projection、capture type layout 与 lifecycle suffix 迁入 `CallCodegenClosureMetadataMixin`；environment allocation/store 保留在原模块，calls facade 通过显式 MRO 组合。
+- compileall、Ruff、feature ownership 全绿；callable codegen/EH/integration 精准回归 `304 passed / 5 subtests`；BasedPyright `0 errors / 3 call-result warnings`（environment storage 边界）；提交 `e2e7e4a8`。
+- 保持 capture by-ref/by-value、recursive callable ABI、environment layout、ownership、cleanup、zero-cost EH、native/provider 边界和 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。
