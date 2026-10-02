@@ -15,26 +15,18 @@ __all__: list[str] = [
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.nodes import (
-    HirArrayType,
     HirClass,
-    HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
-    HirFuncType,
-    HirListType,
     HirModule,
     HirNode,
     HirProtocol,
-    HirRefType,
-    HirSetType,
-    HirTupleType,
     HirType,
-    HirUnresolvedType,
     HirVarDecl,
-    HirVrefType,
 )
-from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.function_external_dependency_types import (
+    collect_external_dependency_value_type_origins,
+)
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirModule
 from cyc.mir.module_abi import MirCallableAbiMetadata
@@ -307,114 +299,7 @@ class FunctionModuleOrchestrationMixin:
     def _collect_external_dependency_value_type_origins(
         self: FunctionLoweringHost, hir_module: HirModule
     ) -> dict[str, str]:
-        origins: dict[str, str] = {}
-
-        def collect_type(
-            typ: HirType | None,
-            *,
-            origin_module: str | None,
-            in_runtime_container: bool = False,
-        ) -> None:
-            typ = self._canonical_type(typ)
-            if typ is None or origin_module is None:
-                return
-            if isinstance(typ, HirUnresolvedType):
-                if (
-                    in_runtime_container
-                    and typ.name
-                    not in {
-                        "int8",
-                        "int16",
-                        "int32",
-                        "int64",
-                        "uint8",
-                        "uint16",
-                        "uint32",
-                        "uint64",
-                        "float32",
-                        "float64",
-                        "bool",
-                        "str",
-                        "None",
-                        "NoneType",
-                        "ExceptionRecord",
-                        "slice",
-                    }
-                    and "." not in typ.name
-                ):
-                    _ = origins.setdefault(typ.name, origin_module)
-                return
-            if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
-                collect_type(
-                    typ.inner,
-                    origin_module=origin_module,
-                    in_runtime_container=in_runtime_container,
-                )
-                return
-            if isinstance(typ, HirArrayType):
-                collect_type(
-                    typ.inner,
-                    origin_module=origin_module,
-                    in_runtime_container=in_runtime_container,
-                )
-                return
-            if isinstance(typ, (HirListType, HirSetType)):
-                collect_type(
-                    typ.inner, origin_module=origin_module, in_runtime_container=True
-                )
-                return
-            if isinstance(typ, HirDictType):
-                collect_type(
-                    typ.key, origin_module=origin_module, in_runtime_container=True
-                )
-                collect_type(
-                    typ.value, origin_module=origin_module, in_runtime_container=True
-                )
-                return
-            if isinstance(typ, HirTupleType):
-                for element in typ.elements:
-                    collect_type(
-                        element,
-                        origin_module=origin_module,
-                        in_runtime_container=in_runtime_container,
-                    )
-                return
-            if is_variant_family_type(typ):
-                for member in typ.members:
-                    collect_type(
-                        member,
-                        origin_module=origin_module,
-                        in_runtime_container=in_runtime_container,
-                    )
-                return
-            if isinstance(typ, HirFuncType):
-                collect_type(
-                    typ.return_type,
-                    origin_module=origin_module,
-                    in_runtime_container=in_runtime_container,
-                )
-                for param in typ.params:
-                    collect_type(
-                        param,
-                        origin_module=origin_module,
-                        in_runtime_container=in_runtime_container,
-                    )
-
-        for decl in hir_module.declarations:
-            if not isinstance(
-                decl, HirFunction
-            ) or not self._should_externalize_imported_dependency(decl):
-                continue
-            origin_module = decl.provenance.origin_module_name
-            collect_type(
-                self._function_effective_return_type(decl), origin_module=origin_module
-            )
-            for param in (decl).params or []:
-                collect_type(
-                    param.type_annotation or (param).resolved_type,
-                    origin_module=origin_module,
-                )
-        return origins
+        return collect_external_dependency_value_type_origins(self, hir_module)
 
     def _append_external_function_declaration(
         self: FunctionLoweringHost, func: HirFunction, mir: MirModule
