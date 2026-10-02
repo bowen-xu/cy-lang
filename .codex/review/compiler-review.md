@@ -2270,3 +2270,9 @@ payload ownership、MIR/LLVM ABI 或生成物。完整三大 composition-root co
 模块绑定、声明推断、协议运行时缓存和单态化追加；`TypeInferrer.infer()` 仅保留 session reset 与协作者调用。目标 BasedPyright/Ruff/compileall
 全绿，HIR 结构/语义/类型回归 `288 passed / 42 subtests`，提交 `9e7d43a6`。声明顺序、协议缓存时点、单态化追加、HIR 输出和公共入口保持不变；
 完整 TypeInferrer semantic collaborator、其余两个 composition root、长模块/长函数及 PRE-013 最终门禁仍待完成。
+
+2026-10-02 MIR module-lowering orchestrator：新增 `MirModuleLoweringOrchestrator`，以 `FunctionLoweringHost` typed host 拥有 module
+preparation、声明 lowering、function-value 补集和 lifecycle/ABI table 收尾顺序；`lower_module()` 仅保留协作者调用。compileall/Ruff/生产模块
+BasedPyright 全绿，MIR dependency/EH/scope + scope integration 回归 `391 passed / 11 subtests`，提交 `0d4547a8`。未改变 class/dependency/
+lifecycle/vref metadata、函数补集、cleanup、zero-cost EH、payload ownership 或 MIR/LLVM ABI；其余 MIR feature collaborator、TypeInferrer/
+LLVMCodeGen 完整迁移、长模块/长函数与 PRE-013 最终门禁仍未完成。

@@ -291,3 +291,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   单态化追加的阶段顺序；`TypeInferrer` 不再直接导入并调用四个阶段函数。
 - 该批次是 M4 的增量证据：feature handler 仍通过既有 mixin host 提供具体语义，尚未宣称完整 TypeInferrer semantic service 迁移；
   HIR 结构/语义/类型回归 `288 passed / 42 subtests`，提交 `9e7d43a6`。
+
+### 2026-10-02：MIR module lowering collaborator
+
+- `function_module_orchestration.py` 新增 `MirModuleLoweringOrchestrator`，通过 `FunctionLoweringHost` 连接已有 module feature handlers，
+  将 preparation → declarations → function-value completion → lifecycle/ABI finalization 的顺序从 mixin 方法体移出。
+- 该批次是 M5 的增量证据：lowering feature 实现仍由既有 mixin 提供，尚未宣称 `MirLowerer` 全部 collaborator 化；MIR dependency/EH/scope +
+  scope integration `391 passed / 11 subtests`，提交 `0d4547a8`。

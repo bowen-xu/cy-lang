@@ -4660,3 +4660,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`；HIR 结构/语义/类型相关回归 `288 passed / 42 subtests`；提交 `9e7d43a6`。
 - 保持声明顺序、类型别名解析、协议缓存时点、单态化追加、HIR 输出及公共入口兼容；该批次只完成 module orchestration，TypeInferrer 其余
   semantic feature collaborator、MirLowerer/LLVMCodeGen 完整迁移、长模块/长函数及 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR module-lowering orchestrator
+
+- 新增 `MirModuleLoweringOrchestrator`，以 `FunctionLoweringHost` 为 typed host，拥有 module preparation、MIR declaration lowering、
+  function-value 补集和 lifecycle/ABI table 收尾顺序；`FunctionModuleOrchestrationMixin.lower_module()` 只保留显式协作者调用。
+- compileall、Ruff、目标 BasedPyright（生产模块 0 error；测试仅保留既有 protected-access warnings）及 MIR dependency/EH/scope 与 scope integration
+  回归 `391 passed / 11 subtests`；提交 `0d4547a8`。
+- 保持 class/dependency/lifecycle/vref metadata、函数补集去重、cleanup/EH、payload ownership、MIR/LLVM ABI 与公共 lowering 入口兼容；
+  MIR 其余 feature collaborator、TypeInferrer/LLVMCodeGen 完整迁移、长模块/长函数和 PRE-013 最终门禁仍未完成。

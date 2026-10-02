@@ -2450,3 +2450,8 @@ composition-root 的完整 feature collaborator 解耦、长模块/长函数与 
 `ModuleInferenceHost` contract 连接 feature handlers；目标静态检查全绿，HIR 结构/语义/类型回归 `288 passed / 42 subtests`，提交 `9e7d43a6`。
 未修改 grammar、生成物或 `lljit/`，未改变 HIR 输出、MIR/LLVM ABI、zero-cost EH、payload ownership 或 cleanup；TypeInferrer 其余 semantic
 collaborator、MirLowerer/LLVMCodeGen 完整迁移和最终门禁仍未完成。
+
+2026-10-02 MIR module-lowering orchestrator：`FunctionModuleOrchestrationMixin.lower_module()` 改由显式
+`MirModuleLoweringOrchestrator` 驱动，协作边界收窄为 `FunctionLoweringHost`；目标静态检查全绿，MIR dependency/EH/scope + scope integration
+回归 `391 passed / 11 subtests`，提交 `0d4547a8`。未修改 ANTLR/registry/Unicode 生成物或 `lljit/`，未改变 cleanup、zero-cost EH、payload
+ownership、MIR/LLVM ABI 或 grammar；剩余 MIR feature collaborator、三大 composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
