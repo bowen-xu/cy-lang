@@ -441,3 +441,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 TypeInferrer 的模块级可变索引（classes、aliases、protocols、module-assigned、grounding）从组合根迁入 `TypeInferenceModuleSessionFacade`，由 root 的 `TypeInferenceSession` 继续提供实际存储。
 - HIR module/flow/protocol/ref/host structure 回归 `67 passed / 102 subtests`，Ruff/compileall/目标 BasedPyright 全绿，提交 `6a22fb1f`；未改变 semantic inference 顺序或 HIR/MIR ABI。
+
+### 2026-10-02：HIR TypeInferrer function-session facade
+
+- 将函数级推断 state properties 从 TypeInferrer 组合根迁入 `TypeInferenceStateFacade`，继续由 root 的 `TypeInferenceSession.state` 作为唯一存储 owner。
+- HIR/TypeFlow bridge/host structure 回归 `249 passed / 66 subtests`，Ruff/compileall/目标 BasedPyright 全绿，提交 `509d9120`；未改变推断顺序、递归状态、ownership 或 ABI。

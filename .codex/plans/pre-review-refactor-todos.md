@@ -4832,3 +4832,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `type_inference_module_facade.py`，独立拥有 TypeInferrer 的 module/classes/aliases/protocols/grounding 可写 property façade；`TypeInferrer` 仅保留 session owner、模块 orchestrator 和语义协作者装配。
 - Ruff、compileall、目标 BasedPyright `0 errors / 0 warnings`；HIR module/flow/protocol/ref/host structure 回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 - 保持模块索引更新、type-alias witness lookup、grounding、推断顺序和公共 `TypeInferrer.infer()` 入口；semantic collaborator 完整迁移、特殊长函数与 PRE-013 仍未完成。
+
+### 2026-10-02 PRE-004 HIR TypeInferrer function-session facade
+
+- 新增 `type_inference_state_facade.py`，独立拥有 assigned/deleted、return inference、class/function/protocol recursion、generic instances、match narrowing 与 temporary counter 等函数级 state properties；`TypeInferrer` 只保留 `TypeInferenceSession` owner。
+- Ruff、compileall、BasedPyright `0 errors / 0 warnings`；HIR/TypeFlow bridge 与 host structure 回归 `249 passed / 66 subtests`，提交 `509d9120`。
+- 保持函数推断状态 reset、递归防护、return ABI flags、match narrowing、exception depth 和公共 semantic API；其余 semantic collaborator、MirLowerer/LLVMCodeGen 完整迁移、长模块/长函数和 PRE-013 仍未完成。

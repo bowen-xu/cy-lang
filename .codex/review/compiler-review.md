@@ -2335,3 +2335,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 补充验证：primitive/runtime ABI type split 后完整 codegen EH 回归 `854 passed / 50 subtests`。
 
 2026-10-02 HIR TypeInferrer module-session facade：将 module/classes/class-alias/type-alias/protocol/grounding property façade 移至 `type_inference_module_facade.py`，root 继续拥有 session object 并通过现有 ModuleInferenceOrchestrator 编排。目标 BasedPyright/Ruff/compileall 全绿，HIR 窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
+
+2026-10-02 HIR TypeInferrer function-session facade：将函数级 mutable inference state properties 迁入 `type_inference_state_facade.py`，root 只拥有 `TypeInferenceSession` 并保留现有 mixin MRO。目标 BasedPyright/Ruff/compileall 全绿，HIR/TypeFlow bridge/host structure 回归 `249 passed / 66 subtests`，提交 `509d9120`。
