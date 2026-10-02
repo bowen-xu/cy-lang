@@ -473,3 +473,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 ### 2026-10-02：TypeFlow summary delete-slot helper
 
 - 将 summary effect 的 field/index delete 屏蔽槽位计算迁入 `_summary_delete_write_slots`，总控只负责阶段编排；TypeFlow `2129 passed / 383 subtests`，提交 `c6044c26`。
+
+### 2026-10-02：TypeFlow summary field-index write helper
+
+- `engine_summary_effects.py` 将 required/maybe field-index-field 写入的重复流程收拢到单项 helper；保留删除屏蔽与 maybe join 语义，降低 summary effect 总控复杂度。
+- TypeFlow `2129 passed / 383 subtests`，提交 `fe06a21d`。
