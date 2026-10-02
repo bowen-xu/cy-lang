@@ -14,9 +14,9 @@ from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.class_codegen_host import ClassCodegenHost
 from cyc.codegen.classes import ClassTypeCodegenMixin
 from cyc.codegen.codegen_session import CodegenSession
+from cyc.codegen.codegen_session_facade import CodegenSessionFacade
 from cyc.codegen.codegen_state import CodegenModuleState
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.containers import ContainerCodegenMixin
 from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.eh import EHCodegenMixin
@@ -47,16 +47,15 @@ from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import HirClass, HirProtocol, HirType
 from cyc.mir.ir import (
-    MirFunction,
     MirModule,
 )
-from cyc.mir.module_abi import MirCallableAbiMetadata
 from cyc.target_info import default_triple
 
 __all__: list[str] = ["LLVMCodeGen"]
 
 
 class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组合根 host
+    CodegenSessionFacade,
     ABC,
     LLVMInstructionDispatchMixin,
     CallCodegenMixin,
@@ -137,22 +136,26 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
 
     @property
+    @override
     def _module_state(self) -> CodegenModuleState:
         """返回当前 codegen session 的模块缓存。"""
 
         return self._session.module_state
 
     @_module_state.setter
+    @override
     def _module_state(self, value: CodegenModuleState) -> None:
         self._session.module_state = value
 
     @property
+    @override
     def _declaration_context(self) -> CodegenDeclarationContext:
         """返回当前 codegen session 的 HIR 声明索引。"""
 
         return self._session.declaration_context
 
     @_declaration_context.setter
+    @override
     def _declaration_context(self, value: CodegenDeclarationContext) -> None:
         self._session.declaration_context = value
 
@@ -170,192 +173,12 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def _set_codegen_builder(self, builder: object | None) -> None:
         """切换当前 IR builder，并由 codegen session 维护状态所有权。"""
 
-        self._builder = builder
+        self._builder = builder  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
 
     def set_codegen_builder(self, builder: object | None) -> None:
         """为外部 probe 或装配边界设置当前 IR builder。"""
 
         self._set_codegen_builder(builder)
-
-    @property
-    @override
-    def _var_cache(self) -> dict[str, object]:
-        return self._module_state.var_cache
-
-    @_var_cache.setter
-    def _var_cache(self, value: dict[str, object]) -> None:
-        self._module_state.var_cache = value
-
-    @property
-    @override
-    def _mir_var_cache(self) -> dict[int, object]:
-        return self._module_state.mir_var_cache
-
-    @_mir_var_cache.setter
-    def _mir_var_cache(self, value: dict[int, object]) -> None:
-        self._module_state.mir_var_cache = value
-
-    @property
-    @override
-    def _block_cache(self) -> dict[str, object]:
-        return self._module_state.block_cache
-
-    @_block_cache.setter
-    def _block_cache(self, value: dict[str, object]) -> None:
-        self._module_state.block_cache = value
-
-    @property
-    @override
-    def _func_cache(self) -> dict[str, object]:
-        return self._module_state.func_cache
-
-    @_func_cache.setter
-    def _func_cache(self, value: dict[str, object]) -> None:
-        self._module_state.func_cache = value
-
-    @property
-    def _mir_function_cache(self) -> dict[str, MirFunction]:
-        return self._module_state.mir_function_cache
-
-    @_mir_function_cache.setter
-    def _mir_function_cache(self, value: dict[str, MirFunction]) -> None:
-        self._module_state.mir_function_cache = value
-
-    @property
-    @override
-    def _global_var_cache(
-        self,
-    ) -> dict[str, object]:
-        return self._module_state.global_var_cache
-
-    @_global_var_cache.setter
-    def _global_var_cache(self, value: dict[str, object]) -> None:
-        self._module_state.global_var_cache = value
-
-    @property
-    def _extra_personality_functions(self) -> dict[str, str]:
-        return self._module_state.extra_personality_functions
-
-    @_extra_personality_functions.setter
-    def _extra_personality_functions(self, value: dict[str, str]) -> None:
-        self._module_state.extra_personality_functions = value
-
-    @property
-    def _class_types(self) -> dict[str, object]:
-        return self._module_state.class_types
-
-    @_class_types.setter
-    def _class_types(self, value: dict[str, object]) -> None:
-        self._module_state.class_types = value
-
-    @property
-    def _callable_abi_metadata(self) -> MirCallableAbiMetadata:
-        return self._module_state.callable_abi_metadata
-
-    @_callable_abi_metadata.setter
-    def _callable_abi_metadata(self, value: MirCallableAbiMetadata) -> None:
-        self._module_state.callable_abi_metadata = value
-
-    @property
-    def _vref_witness_descriptors(self) -> dict[str, object]:
-        return self._module_state.vref_witness_descriptors
-
-    @_vref_witness_descriptors.setter
-    def _vref_witness_descriptors(self, value: dict[str, object]) -> None:
-        self._module_state.vref_witness_descriptors = value
-
-    @property
-    def _vref_witness_lookup_entries(self) -> dict[tuple[int, int], object]:
-        return self._module_state.vref_witness_lookup_entries
-
-    @_vref_witness_lookup_entries.setter
-    def _vref_witness_lookup_entries(
-        self, value: dict[tuple[int, int], object]
-    ) -> None:
-        self._module_state.vref_witness_lookup_entries = value
-
-    @property
-    def _type_object_static_witness_table_descriptors(self) -> dict[str, object]:
-        return self._module_state.type_object_static_witness_table_descriptors
-
-    @_type_object_static_witness_table_descriptors.setter
-    def _type_object_static_witness_table_descriptors(
-        self, value: dict[str, object]
-    ) -> None:
-        self._module_state.type_object_static_witness_table_descriptors = value
-
-    @property
-    def _type_object_constructor_table_descriptors(self) -> dict[str, object]:
-        return self._module_state.type_object_constructor_table_descriptors
-
-    @_type_object_constructor_table_descriptors.setter
-    def _type_object_constructor_table_descriptors(
-        self, value: dict[str, object]
-    ) -> None:
-        self._module_state.type_object_constructor_table_descriptors = value
-
-    @property
-    def _type_object_result_layout_descriptors(self) -> dict[str, object]:
-        return self._module_state.type_object_result_layout_descriptors
-
-    @_type_object_result_layout_descriptors.setter
-    def _type_object_result_layout_descriptors(
-        self, value: dict[str, object]
-    ) -> None:
-        self._module_state.type_object_result_layout_descriptors = value
-
-    @property
-    @override
-    def _external_dependency_value_type_origins(self) -> dict[str, str]:
-        return self._module_state.external_dependency_value_type_origins
-
-    @_external_dependency_value_type_origins.setter
-    def _external_dependency_value_type_origins(self, value: dict[str, str]) -> None:
-        self._module_state.external_dependency_value_type_origins = value
-
-    @property
-    @override
-    def _builder(self) -> object | None:
-        return self._module_state.builder
-
-    @_builder.setter
-    def _builder(self, value: object | None) -> None:
-        self._module_state.builder = value
-
-    @property
-    def _global_strs(self) -> list[ContainerIRValueLike]:
-        return self._module_state.global_strs
-
-    @_global_strs.setter
-    def _global_strs(self, value: list[ContainerIRValueLike]) -> None:
-        self._module_state.global_strs = value
-
-    @property
-    @override
-    def _unsigned_values(self) -> set[str]:
-        return self._module_state.unsigned_values
-
-    @_unsigned_values.setter
-    def _unsigned_values(self, value: set[str]) -> None:
-        self._module_state.unsigned_values = value
-
-    @property
-    def _hir_classes(self) -> list[HirClass]:
-        return self._declaration_context.classes
-
-    @property
-    def _hir_class_map(self) -> dict[str, HirClass]:
-        return self._declaration_context.class_map
-
-    @_hir_class_map.setter
-    def _hir_class_map(self, value: dict[str, HirClass]) -> None:
-        """更新兼容 class map，并同步声明顺序上下文。"""
-
-        self._declaration_context.set_classes(value.values())
-
-    @property
-    def _hir_protocol_map(self) -> dict[str, HirProtocol]:
-        return self._declaration_context.protocol_map
 
     def _initialize_primitive_types(self) -> None:
         """创建 codegen 全程复用的 primitive LLVM 类型。"""
@@ -433,11 +256,13 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def _prepare_module_declarations(self, mir: MirModule) -> None:
         """安装 MIR metadata，并声明模块级类型、全局量与函数壳。"""
 
-        self._callable_abi_metadata = mir.callable_abi_metadata
-        self._external_dependency_value_type_origins = dict(
+        self._callable_abi_metadata = mir.callable_abi_metadata  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
+        self._external_dependency_value_type_origins = dict(  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
             mir.external_dependency_value_type_origins
         )
-        self._mir_function_cache = {func.name: func for func in mir.functions}
+        self._mir_function_cache = {  # pyright: ignore[reportUnannotatedClassAttribute]  # session façade 属性
+            func.name: func for func in mir.functions
+        }
         # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
         for cls in self._hir_classes:
             cast(ClassCodegenHost, cast(object, self))._declare_class_type(cls)
