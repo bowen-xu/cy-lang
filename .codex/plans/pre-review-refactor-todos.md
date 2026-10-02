@@ -4652,3 +4652,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   提交 `9e3eba16`。
 - 该批次仅收口静态契约，不改变运行时 MRO、推导/降低顺序、cleanup、zero-cost EH、payload ownership、MIR/LLVM ABI 或生成物。
   完整 TypeInferrer/MirLowerer/LLVMCodeGen feature collaborator 解耦、特殊长模块/长函数拆分及 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 HIR module-inference orchestrator
+
+- 新增 `ModuleInferenceOrchestrator`，由 `ModuleInferenceHost` typed contract 驱动模块绑定、声明推断、协议运行时缓存和单态化追加四个稳定阶段；
+  `TypeInferrer.infer()` 只负责 session reset 与协作者调用，不再直接编排各阶段函数。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`；HIR 结构/语义/类型相关回归 `288 passed / 42 subtests`；提交 `9e7d43a6`。
+- 保持声明顺序、类型别名解析、协议缓存时点、单态化追加、HIR 输出及公共入口兼容；该批次只完成 module orchestration，TypeInferrer 其余
+  semantic feature collaborator、MirLowerer/LLVMCodeGen 完整迁移、长模块/长函数及 PRE-013 最终门禁仍未完成。

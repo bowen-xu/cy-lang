@@ -2265,3 +2265,8 @@ Ruff、目标 BasedPyright 无 error，iterator metadata/MIR EH/scope/sequence �
 host 文件补齐 23 个低风险 `@override` 契约。compileall、Ruff、目标 BasedPyright 无 error，MIR/HIR 结构回归 `161 passed / 31 subtests`；
 全量快照为 `1,073 errors / 21,893 warnings`。提交 `9e3eba16`；仅收口静态契约，不改变 MRO、推导/降低顺序、cleanup、zero-cost EH、
 payload ownership、MIR/LLVM ABI 或生成物。完整三大 composition-root collaborator 解耦、长模块/长函数与 PRE-013 最终门禁仍未完成。
+
+2026-10-02 HIR module-inference orchestrator：新增 `ModuleInferenceOrchestrator`，通过 `ModuleInferenceHost` typed contract 统一驱动
+模块绑定、声明推断、协议运行时缓存和单态化追加；`TypeInferrer.infer()` 仅保留 session reset 与协作者调用。目标 BasedPyright/Ruff/compileall
+全绿，HIR 结构/语义/类型回归 `288 passed / 42 subtests`，提交 `9e7d43a6`。声明顺序、协议缓存时点、单态化追加、HIR 输出和公共入口保持不变；
+完整 TypeInferrer semantic collaborator、其余两个 composition root、长模块/长函数及 PRE-013 最终门禁仍待完成。

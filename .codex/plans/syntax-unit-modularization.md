@@ -284,3 +284,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 | `ad5688f9` | HIR module-load context | 递归 import 的 cache/path/bootstrap/profiler 参数由显式 context 传递 |
 
 这些批次均未修改生成代码或 `lljit/`；PRE-013 全量 compiler、ABI、LLJIT/native 验证仍待完成。
+
+### 2026-10-02：HIR module orchestration collaborator
+
+- `module_inference.py` 新增 `ModuleInferenceOrchestrator`，以 `ModuleInferenceHost` 为唯一协作入口，拥有模块绑定、声明推断、协议运行时缓存和
+  单态化追加的阶段顺序；`TypeInferrer` 不再直接导入并调用四个阶段函数。
+- 该批次是 M4 的增量证据：feature handler 仍通过既有 mixin host 提供具体语义，尚未宣称完整 TypeInferrer semantic service 迁移；
+  HIR 结构/语义/类型回归 `288 passed / 42 subtests`，提交 `9e7d43a6`。

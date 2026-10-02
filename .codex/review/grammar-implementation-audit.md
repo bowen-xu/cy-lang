@@ -2445,3 +2445,8 @@ grammar、生成物或 `lljit/`，exception analysis、HIR inference、zero-cost
 BasedPyright 无 error，MIR/HIR 结构回归 `161 passed / 31 subtests`，全量快照 `1,073 errors / 21,893 warnings`。提交 `9e3eba16`；未修改
 ANTLR/registry/Unicode 生成物或 `lljit/`，未改变 grammar、MIR/LLVM ABI、zero-cost EH、payload ownership 与 cleanup。三大
 composition-root 的完整 feature collaborator 解耦、长模块/长函数与 PRE-013 最终门禁仍列为未完成。
+
+2026-10-02 HIR module-inference orchestrator：`TypeInferrer.infer()` 的模块阶段编排迁入 `ModuleInferenceOrchestrator`，通过窄的
+`ModuleInferenceHost` contract 连接 feature handlers；目标静态检查全绿，HIR 结构/语义/类型回归 `288 passed / 42 subtests`，提交 `9e7d43a6`。
+未修改 grammar、生成物或 `lljit/`，未改变 HIR 输出、MIR/LLVM ABI、zero-cost EH、payload ownership 或 cleanup；TypeInferrer 其余 semantic
+collaborator、MirLowerer/LLVMCodeGen 完整迁移和最终门禁仍未完成。
