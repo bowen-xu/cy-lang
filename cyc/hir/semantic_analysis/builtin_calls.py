@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.grounding.grounded import GroundedFunction
 from cyc.hir.nodes import (
@@ -131,6 +131,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             return True
         return False
 
+    @override
     def _infer_len_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("len expects exactly one positional argument")
@@ -166,6 +167,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             return
         raise self._type_error_cls(f"len is not supported for {arg_type}")
 
+    @override
     def _infer_enumerate_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls(
@@ -193,6 +195,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             + "objects, and iterator protocol objects"
         )
 
+    @override
     def _infer_iter_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("iter expects exactly one positional argument")
@@ -233,10 +236,11 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             return
         raise self._type_error_cls(
             "iter currently supports list[T], array[T, N], tuple[...], dict[K, V], "
-            "dict views, set[T], and class/ref/cref/vref objects with __iter__ "
-            "and __next__"
+            + "dict views, set[T], and class/ref/cref/vref objects with __iter__ "
+            + "and __next__"
         )
 
+    @override
     def _infer_range_call(self, expr: HirCall) -> None:
         if len(expr.args) not in (1, 2, 3) or expr.kwargs:
             raise self._type_error_cls(
@@ -250,6 +254,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             self._check_assignable(int64_type, arg_type)
         expr.resolved_type = HirUnresolvedType(name="range")
 
+    @override
     def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls(
@@ -262,6 +267,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         self._check_assignable(list_type.inner, arg_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
+    @override
     def _infer_set_add(self, expr: HirCall, set_type: HirSetType) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls(
@@ -319,6 +325,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             )
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
 
+    @override
     def _infer_remove(
         self, expr: HirCall, collection_type: HirDictType | HirSetType
     ) -> None:
@@ -343,12 +350,14 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         self._check_assignable(key_type, arg_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
 
+    @override
     def _infer_dict_view_call(self, expr: HirCall, dict_type: HirDictType) -> None:
         callee = cast(HirAttr, expr.callee)
         if expr.args or expr.kwargs:
             raise self._type_error_cls(f"dict.{callee.name} expects no arguments")
         expr.resolved_type = self._dict_view_type(dict_type, callee.name)
 
+    @override
     def _infer_alloc_call(self, expr: HirCall) -> None:
         if len(expr.args) != 2 or expr.kwargs:
             raise self._type_error_cls("alloc expects alloc(Type, count)")
@@ -361,11 +370,10 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             raise self._type_error_cls("alloc count has no inferred type")
         self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), count_type)
         elem_type = self._resolve_type(type_arg_type.inner)
-        if elem_type is None:
-            raise self._type_error_cls("alloc element type is unresolved")
         expr.alloc_element_type = elem_type
         expr.resolved_type = HirRefType(inner=elem_type)
 
+    @override
     def _infer_dealloc_call(self, expr: HirCall) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             raise self._type_error_cls("dealloc expects exactly one ref argument")
@@ -375,12 +383,14 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         expr.dealloc_reference_type = ref_type
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
+    @override
     def _grounded_call_type(self, name: str) -> HirPrimitiveType | None:
         grounded = self._grounding.function(name)
         if grounded is None:
             return None
         return self._grounded_return_type(grounded.return_type)
 
+    @override
     def _primitive_method_target(
         self,
         obj_type: HirType | None,
@@ -390,6 +400,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             return False
         return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)
 
+    @override
     def _primitive_method_function(
         self,
         obj_type: HirType | None,
@@ -398,7 +409,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
     ) -> GroundedFunction | None | bool:
         if not isinstance(obj_type, HirPrimitiveType):
             return False
-        arg_type_names = []
+        arg_type_names: list[str] = []
         for arg in args:
             arg_type = self._resolve_type(arg.resolved_type)
             if not isinstance(arg_type, HirPrimitiveType):
@@ -410,6 +421,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             tuple(arg_type_names),
         )
 
+    @override
     def _grounded_return_type(self, name: str) -> HirPrimitiveType | None:
         primitive = {
             "int8": PrimitiveKind.INT8,
