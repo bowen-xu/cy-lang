@@ -2281,3 +2281,5 @@ LLVMCodeGen 完整迁移、长模块/长函数与 PRE-013 最终门禁仍未完�
 module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目标 compileall/Ruff/BasedPyright 全绿，codegen/type/EH/vref/ABI
 回归 `258 passed / 82 subtests`，提交 `c988c05a`。函数 emitter 仍通过 `FunctionCodegenHost`，未改变 IR builder 生命周期、descriptor/index
 时点、native/provider、ownership、EH 或 MIR/LLVM ABI；完整 codegen collaborator、其余 composition root 与 PRE-013 最终门禁仍待完成。
+
+2026-10-02 PRE-013 gate recheck：三批 module orchestrator 后重新采样，coding-standard `950/0`、compileall/Ruff、dependency `586 modules / 2,222 edges / 0 SCC`、feature ownership `0 findings`；全量 BasedPyright `1,073 errors / 21,893 warnings`（error 仍限登记生成/来源边界）。unit 全量 `4,560 passed / 2,130 subtests`，仅 1 个既有 collection warning；integration `1,685 passed / 173 subtests / 93 failed`，主要因子进程使用系统 Python 3.12 而非项目目标 3.14，导致 `typing.TypeIs` 导入失败，另有既有 LLJIT status 基线断言。PRE-013 仍未宣称完成，需正确环境重跑 integration/ABI/LLJIT/native，并继续完成三大 root 的 feature collaborator、长模块/长函数及 warning 收口。

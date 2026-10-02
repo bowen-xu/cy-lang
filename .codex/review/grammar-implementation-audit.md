@@ -2460,3 +2460,5 @@ ownership、MIR/LLVM ABI 或 grammar；剩余 MIR feature collaborator、三大 
 `CodegenModuleHost`/`FunctionCodegenHost` 协作；目标静态检查全绿，codegen/type/EH/vref/ABI 回归 `258 passed / 82 subtests`，提交 `c988c05a`。
 未修改 ANTLR/registry/Unicode 生成物或 `lljit/`，未改变 grammar、native/provider 边界、ownership、EH 或 MIR/LLVM ABI；剩余 codegen feature
 collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE-013 最终门禁仍列为未完成。
+
+2026-10-02 PRE-013 gate recheck：静态门禁为 coding-standard `950 modules / 0 findings`、dependency `586/2,222/0`、feature ownership `0 findings`，全量 BasedPyright `1,073 errors / 21,893 warnings`；unit `4,560 passed / 2,130 subtests`。integration `1,685 passed / 173 subtests / 93 failed`，失败主要由系统 Python 3.12 子进程缺少目标 3.14 的 `typing.TypeIs`，并夹有既有 LLJIT status 断言；不能当作最终全绿证据。未修改生成物或 `lljit/`，三大 composition-root 完整 collaborator、长模块/长函数和正确 Python 3.14 环境下的最终 ABI/LLJIT/native 门禁仍未完成。

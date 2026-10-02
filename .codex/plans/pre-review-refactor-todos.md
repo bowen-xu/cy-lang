@@ -4677,3 +4677,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`；codegen/type/EH/vref/ABI 相关回归 `258 passed / 82 subtests`；提交 `c988c05a`。
 - 保持 IR builder 生命周期、函数声明可见性、descriptor/index 发射时点、native/provider 边界、ownership、EH 和 MIR/LLVM ABI；其余 codegen
   feature collaborator、TypeInferrer/MirLowerer 完整迁移、长模块/长函数与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-013 gate recheck after three module orchestrators
+
+- 当前静态快照：coding-standard strict `950 modules / 0 findings`；compileall/Ruff 全绿；dependency audit `586 modules / 2,222 edges / 0 SCC /
+  0 forbidden stage edges`；feature ownership `0 findings`；全量 BasedPyright `1,073 errors / 21,893 warnings`，error 仍为已登记生成/来源边界。
+- 全量 unit：`4,560 passed / 2,130 subtests`，1 个既有 collection warning；MIR export 结构断言已由提交 `8ea9ae56` 同步新 orchestrator 公共导出。
+- 全量 integration：`1,685 passed / 173 subtests / 93 failed`。失败主因是测试子进程走系统 Python 3.12，无法导入项目目标 Python 3.14 的 `typing.TypeIs`；另有既有 LLJIT status 基线断言失败。
+  该结果不能作为最终 PRE-013 全绿证明，需在正确的 `cylang` Python 3.14 子进程环境重跑。
+- 三个 module orchestrator 批次已完成，但完整 feature collaborator 迁移、特殊长模块/长函数拆分、BasedPyright warning 清理和正确环境的最终 ABI/LLJIT/native gate 仍未完成。

@@ -305,3 +305,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   ABI manifest 阶段；`LLVMCodeGen` 继续拥有 backend module 与 provider，只负责装配协作者。
 - 该批次是 M6 的增量证据：feature emitter 仍保留既有 host/mixin 实现，尚未宣称完整 codegen collaborator 迁移；codegen/type/EH/vref/ABI
   回归 `258 passed / 82 subtests`，提交 `c988c05a`。
+
+### 2026-10-02：三批 module orchestration 后的 gate 复核
+
+- unit 全量 `4,560 passed / 2,130 subtests`；静态门禁 coding-standard `950/0`、dependency `586/2,222/0`、feature ownership `0 findings`。
+- integration 在当前调用环境为 `1,685 passed / 173 subtests / 93 failed`，失败主要来自系统 Python 3.12 子进程与项目 Python 3.14 目标不一致（`typing.TypeIs`），
+  另有既有 LLJIT status 基线；需在正确 `cylang` 子进程环境重跑，才可完成 M7/PRE-013 验收。
