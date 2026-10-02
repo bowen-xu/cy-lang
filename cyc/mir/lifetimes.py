@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast, overload
+from typing import TYPE_CHECKING, Protocol, cast, overload, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -54,6 +54,7 @@ if TYPE_CHECKING:
         _current_func: MirFunction
         _var_map: dict[str, MirVar]
 
+        @override
         def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult: ...
 
         @overload
@@ -62,8 +63,10 @@ if TYPE_CHECKING:
         @overload
         def _canonical_type(self, typ: HirType) -> HirType: ...
 
+        @override
         def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
 
+        @override
         def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
 
         def _emit_constructor_call(
@@ -82,6 +85,7 @@ if TYPE_CHECKING:
 
         def _active_zero_cost_unwind_label(self) -> str | None: ...
 
+        @override
         def _uses_zero_cost_exceptions(self) -> bool: ...
 
         def _build_zero_cost_payload_ctor_cleanup_landing(
@@ -120,6 +124,7 @@ if TYPE_CHECKING:
             array_callable_storage_abi: CallableStorageAbi | None = None,
         ) -> MirVar: ...
 
+        @override
         def _emit_zero_cost_array_default_ctors(
             self, array_var: MirVar, meta: NewArrayMetadata, *, owns_storage: bool
         ) -> None: ...

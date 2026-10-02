@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
@@ -138,6 +138,7 @@ __all__: list[str] = ["MatchBindingLoweringMixin"]
 class MatchBindingLoweringMixin(MatchControlFlowHost):
     """Lower match bindings while consuming the shared control-flow host."""
 
+    @override
     def _bind_match_case_value(
         self: _MatchBindingHost,
         stmt: HirMatch,
@@ -257,6 +258,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         )
         self._var_map[bind_name] = class_addr
 
+    @override
     def _bind_match_case_narrowed_subject(
         self: _MatchBindingHost,
         stmt: HirMatch,
@@ -435,6 +437,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             return result
         return subject_value
 
+    @override
     def _match_binding_callable_storage_metadata(
         self: _MatchBindingHost,
         bind_type: HirType,
@@ -446,6 +449,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         metadata["callable_storage_abi"] = callable_storage_abi
         return metadata
 
+    @override
     def _mark_match_binding_clean_callable_value(
         self: _MatchBindingHost,
         var: MirVar,

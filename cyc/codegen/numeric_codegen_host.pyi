@@ -1,6 +1,6 @@
 """声明 numeric codegen fragments 消费的静态宿主能力。"""
 
-from typing import Protocol
+from typing import Protocol, override
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
@@ -34,7 +34,9 @@ class NumericCodegenHost(
         self, value: float | bool, hir_type: HirType | None = None
     ) -> ContainerIRValueLike: ...
     def _zero_constant_for_type(self, hir_type: HirType | None) -> object: ...
+    @override
     def _is_float_type(self, typ: object | None) -> bool: ...
+    @override
     def _is_float64_type(self, typ: object) -> bool: ...
     def _is_unsigned(self, value: object) -> bool: ...
     def _mark_llvm_unsigned(self, value: object) -> None: ...
@@ -68,6 +70,7 @@ class NumericCodegenHost(
     def _emit_str_copy_loop(
         self, dest_ptr: object, src_ptr: object, length: object, name: str
     ) -> None: ...
+    @override
     def _emit_str_equal(
         self, left: object, right: object, name: str
     ) -> ContainerIRValueLike: ...
@@ -162,6 +165,7 @@ class NumericCodegenHost(
     def _uitofp(
         self, value: object, target_type: object, *, name: str = ""
     ) -> ContainerIRValueLike: ...
+    @override
     def _xor(
         self, left: object, right: object, *, name: str = ""
     ) -> ContainerIRValueLike: ...

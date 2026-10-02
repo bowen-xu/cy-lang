@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 __all__: list[str] = ["ExpressionUnaryAndAttributeLoweringMixin"]
 
@@ -46,6 +46,7 @@ else:
 class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost, ABC):
     """降低一元表达式、属性读取与 match narrowing 值。"""
 
+    @override
     def _lower_unary_expr(self, expr: HirUnaryOp) -> ExpressionLoweringResult:
         ov, _ = self._lower_expr(expr.operand)
         primitive_target = self._primitive_unary_target(expr)
@@ -101,6 +102,7 @@ class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost,
             return False
         return self._type_requires_inline_primitive_operator(expr.operand.resolved_type)
 
+    @override
     def _type_requires_inline_primitive_operator(self, typ: HirType | None) -> bool:
         canonical = self._canonical_type(typ)
         return (
@@ -108,6 +110,7 @@ class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost,
             and canonical.kind in INLINE_PRIMITIVE_OPERATOR_KINDS
         )
 
+    @override
     def _lower_attr_expr(self, expr: HirAttr) -> ExpressionLoweringResult:
         function_target = expr.function_value_target
         if isinstance(function_target, HirFunction):
@@ -232,6 +235,7 @@ class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost,
             return field_name in self._class_fields.get(typ.name, {})
         return False
 
+    @override
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
         key = match_expr_key(expr)
         if key is None:
@@ -241,6 +245,7 @@ class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost,
                 return mapping[key]
         return None
 
+    @override
     def _lower_match_narrowed_expr_value(
         self,
         expr: HirExpression,

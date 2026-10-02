@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 __all__: list[str] = ["ExpressionDispatchAndValueLoweringMixin"]
 
@@ -64,6 +64,7 @@ else:
 class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, ABC):
     """分派 HIR 表达式并降低 literal、名称与类型对象值。"""
 
+    @override
     def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult:
         """Lower expression, return ``(result_var, result_type)``."""
         expr = expression
@@ -118,6 +119,7 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
             f"Unsupported expression during MIR lowering: {type(expr).__name__}"
         )
 
+    @override
     def _lower_slice_expr(self, expr: HirSlice) -> ExpressionLoweringResult:
         start_var = self._lower_slice_part(expr.start, 0)
         stop_var = self._lower_slice_part(expr.stop, 0)
@@ -144,6 +146,7 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
         )
         return v, result_type
 
+    @override
     def _lower_literal_expr(self, expr: HirLiteral) -> ExpressionLoweringResult:
         mf = self._current_func
         if expr.kind == "str":
@@ -174,6 +177,7 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
         )
         return v, expr.resolved_type
 
+    @override
     def _lower_name_ref_expr(self, expr: HirNameRef) -> ExpressionLoweringResult:
         resolved = expr.resolved_def
         if isinstance(resolved, HirFunction):
@@ -331,6 +335,7 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
         )
         return v, None
 
+    @override
     def _lower_type_object_value(self, typ: HirType | None) -> ExpressionLoweringResult:
         type_obj = self._canonical_type(typ)
         if not isinstance(type_obj, HirTypeObjectType):
