@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import override
+
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import tuple_pattern_matches_arity
 from cyc.hir.nodes import (
@@ -125,6 +127,7 @@ class MatchLoweringMixin(
         )
         self._current_block = merge_block
 
+    @override
     def _lower_match_case_body(
         self: MatchControlFlowHost,
         stmt: HirMatch,
@@ -171,6 +174,7 @@ class MatchLoweringMixin(
                     self._var_map[name] = old_pattern_binding
             self._leave_scope()
 
+    @override
     def _match_case_is_statically_unreachable(
         self: MatchControlFlowHost,
         subject_type: HirType,
@@ -185,6 +189,7 @@ class MatchLoweringMixin(
             case, len(canonical_subject_type.elements)
         )
 
+    @override
     def _lower_match_subject_slot(
         self: MatchControlFlowHost, stmt: HirMatch
     ) -> tuple[MirVar, HirType]:
@@ -212,12 +217,14 @@ class MatchLoweringMixin(
         )
         return subject_slot, subject_type
 
+    @override
     def _match_case_narrowed_subject_name(
         self: MatchControlFlowHost, case: HirMatchCase
     ) -> str | None:
         narrowed_decl = case.narrowed_subject_decl
         return narrowed_decl.name if narrowed_decl is not None else None
 
+    @override
     def _match_pattern_bind_names(self: MatchControlFlowHost, case: HirMatchCase) -> list[str]:
         names: list[str] = []
         for element in case.pattern_elements:
@@ -230,6 +237,7 @@ class MatchLoweringMixin(
             names.extend(self._match_pattern_bind_names(field))
         return names
 
+    @override
     def _push_match_case_narrowing(
         self: MatchControlFlowHost,
         stmt: HirMatch,
@@ -242,6 +250,7 @@ class MatchLoweringMixin(
         else:
             self._match_narrowing_stack.append({})
 
+    @override
     def _lower_match_case_condition(
         self: MatchControlFlowHost,
         subject_slot: MirVar,
@@ -280,6 +289,7 @@ class MatchLoweringMixin(
                 self._var_map[subject_expr.name] = old_binding
         raise TypeError(f"unsupported match case kind {case.kind}")
 
+    @override
     def _lower_literal_match_case_condition(
         self: MatchControlFlowHost,
         subject_slot: MirVar,
