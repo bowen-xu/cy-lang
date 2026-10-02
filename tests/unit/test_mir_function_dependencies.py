@@ -19,6 +19,7 @@ _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _FACADE: Final[str] = "cyc.mir.functions"
 _CONTRACT: Final[str] = "cyc.mir.function_contract"
 _HOST: Final[str] = "cyc.mir.function_host"
+_PARAM_FRAGMENT: Final[str] = "cyc.mir.function_params"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.function_module_orchestration",
     "cyc.mir.function_module_tables",
@@ -134,7 +135,7 @@ class MirFunctionDependencyTests(unittest.TestCase):
         """function family 的任一模块都不得属于非平凡 SCC。"""
 
         result = audit_compiler_dependencies(_ROOT)
-        family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
+        family = {_FACADE, _CONTRACT, _HOST, _PARAM_FRAGMENT, *_FRAGMENTS}
         offenders = [
             scc.members for scc in result.sccs if family.intersection(scc.members)
         ]
@@ -175,6 +176,27 @@ class MirFunctionDependencyTests(unittest.TestCase):
                 self.assertNotIn(_FACADE, imports)
                 self.assertEqual(set(), private_names)
 
+        with self.subTest(module=_PARAM_FRAGMENT):
+            tree = _tree(_PARAM_FRAGMENT)
+            imports = {
+                node.module
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom) and node.module is not None
+            }
+            private_names = {
+                alias.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom)
+                for alias in node.names
+                if alias.name.startswith("_")
+            }
+            self.assertEqual(
+                ("FunctionParamLoweringMixin", "FunctionParamLoweringOrchestrator"),
+                _exported_names(tree),
+            )
+            self.assertNotIn(_FACADE, imports)
+            self.assertEqual(set(), private_names)
+
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
         """运行时 host 为空，且不进入 facade MRO。"""
 
@@ -192,7 +214,7 @@ class MirFunctionDependencyTests(unittest.TestCase):
         """family 不得使用动态字段探测、宽泛 Any 或文件级抑制。"""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
-        for module in (_FACADE, _CONTRACT, _HOST, *_FRAGMENTS):
+        for module in (_FACADE, _CONTRACT, _HOST, _PARAM_FRAGMENT, *_FRAGMENTS):
             with self.subTest(module=module):
                 source = _module_path(module).read_text(encoding="utf-8")
                 names = {
@@ -207,7 +229,7 @@ class MirFunctionDependencyTests(unittest.TestCase):
         """function family 必须满足当前 Python 编码规范扫描。"""
 
         result = audit_python_coding_standard(_ROOT)
-        family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
+        family = {_FACADE, _CONTRACT, _HOST, _PARAM_FRAGMENT, *_FRAGMENTS}
         findings = {
             finding: count
             for finding, count in result.findings.items()
