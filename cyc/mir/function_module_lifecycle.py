@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
-__all__: list[str] = ["FunctionModuleLifecycleMixin"]
+__all__: list[str] = [
+    "FunctionModuleLifecycleMixin",
+    "FunctionModuleLifecycleOrchestrator",
+]
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -39,18 +42,27 @@ from cyc.mir.ir import (
 )
 
 
-class FunctionModuleLifecycleMixin:
-    """封装 module_lifecycle 相关的 MIR lowering 行为。"""
+@dataclass(slots=True)
+class FunctionModuleLifecycleOrchestrator:
+    """拥有 nested function 与函数生命周期边界协作。"""
 
-    def _lower_nested_function(
-        self: FunctionLoweringHost,
+    host: FunctionLoweringHost
+
+    def lower_nested_function(
+        self,
         func: HirFunction,
     ) -> None:
-        """Lower a nested function with captured variables."""
-        saved_execution_state = self.capture_function_execution_state()
+        """降低带捕获变量的 nested function。
+
+        Args:
+            func: 待降低的 nested HIR function。
+        """
+
+        host = self.host
+        saved_execution_state = host.capture_function_execution_state()
         original_name = func.name
 
-        module_state = self.capture_function_module_state()
+        module_state = host.capture_function_module_state()
         lowered_name = module_state.nested_function_names.get(id(func))
         if lowered_name is None:
             saved_func = saved_execution_state.current_function
@@ -61,7 +73,7 @@ class FunctionModuleLifecycleMixin:
             )
             nested_names = dict(module_state.nested_function_names)
             nested_names[id(func)] = lowered_name
-            self.apply_function_module_state(
+            host.apply_function_module_state(
                 replace(
                     module_state,
                     nested_function_counter=module_state.nested_function_counter + 1,
@@ -71,11 +83,84 @@ class FunctionModuleLifecycleMixin:
 
         try:
             func.name = lowered_name
-            mir_func = self._lower_function(func)
-            self._nested_functions.append(mir_func)
+            mir_func = host._lower_function(func)
+            host._nested_functions.append(mir_func)
         finally:
             func.name = original_name
-            self.apply_function_execution_state(saved_execution_state)
+            host.apply_function_execution_state(saved_execution_state)
+
+    def append_capture_params(self, func: HirFunction) -> None:
+        """将函数捕获变量追加为显式参数并记录传递模式。
+
+        Args:
+            func: 需要追加 capture 参数的 HIR function。
+        """
+
+        host = self.host
+        by_ref_ids = {id(captured) for captured in (func).captured_by_ref}
+        by_ref_param_ids: set[int] = set()
+        by_value_param_ids: set[int] = set()
+        for captured in (func).captured_vars:
+            if any(param.name == captured.name for param in func.params):
+                continue
+            captured_type = captured.type_annotation or captured.resolved_type
+            if captured_type is None:
+                raise TypeError(f"captured variable {captured.name!r} has no type")
+            if id(captured) in by_ref_ids:
+                captured_type = HirRefType(inner=captured_type)
+            param = HirParam(name=captured.name, type_annotation=captured_type)
+            if id(captured) in by_ref_ids:
+                by_ref_param_ids.add(id(param))
+            else:
+                by_value_param_ids.add(id(param))
+            func.params.append(param)
+        current_state = host.capture_function_execution_state()
+        host.apply_function_execution_state(
+            replace(
+                current_state,
+                capture_parameter_modes=FunctionCaptureParameterModes(
+                    by_ref_ids=frozenset(by_ref_param_ids),
+                    by_value_ids=frozenset(by_value_param_ids),
+                ),
+            )
+        )
+
+    def terminate_open_function_block(self) -> None:
+        """为仍未终止的函数 block 发射默认 return。"""
+
+        host = self.host
+        if host._current_block is None or host._current_block.terminator is not None:
+            return
+        if (
+            host._current_func is None
+            or host._current_func.return_type is None
+            or host._is_none_type(host._current_func.return_type)
+        ):
+            host._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+            return
+        default_value = host._zero_value(
+            host._current_func, host._current_func.return_type
+        )
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.RET,
+            lhs=MirOperand(kind="var", value=default_value),
+        )
+
+
+class FunctionModuleLifecycleMixin:
+    """兼容 façade，委托函数生命周期协作者。"""
+
+    def _lower_nested_function(
+        self: FunctionLoweringHost,
+        func: HirFunction,
+    ) -> None:
+        FunctionModuleLifecycleOrchestrator(self).lower_nested_function(func)
+
+    def _append_capture_params(self: FunctionLoweringHost, func: HirFunction) -> None:
+        FunctionModuleLifecycleOrchestrator(self).append_capture_params(func)
+
+    def _terminate_open_function_block(self: FunctionLoweringHost) -> None:
+        FunctionModuleLifecycleOrchestrator(self).terminate_open_function_block()
 
     def _emit_function_exit_cleanups(self: FunctionLoweringHost) -> None:
         self._emit_pending_destructors()
@@ -181,53 +266,6 @@ class FunctionModuleLifecycleMixin:
 
     def _end_internal_module_function(self: FunctionLoweringHost) -> None:
         self.restore_internal_module_execution_state()
-
-    def _terminate_open_function_block(self: FunctionLoweringHost) -> None:
-        if self._current_block is None or self._current_block.terminator is not None:
-            return
-        if (
-            self._current_func is None
-            or self._current_func.return_type is None
-            or self._is_none_type(self._current_func.return_type)
-        ):
-            self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
-            return
-        default_value = self._zero_value(
-            self._current_func, self._current_func.return_type
-        )
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.RET,
-            lhs=MirOperand(kind="var", value=default_value),
-        )
-
-    def _append_capture_params(self: FunctionLoweringHost, func: HirFunction) -> None:
-        by_ref_ids = {id(captured) for captured in (func).captured_by_ref}
-        by_ref_param_ids: set[int] = set()
-        by_value_param_ids: set[int] = set()
-        for captured in (func).captured_vars:
-            if any(param.name == captured.name for param in func.params):
-                continue
-            captured_type = captured.type_annotation or captured.resolved_type
-            if captured_type is None:
-                raise TypeError(f"captured variable {captured.name!r} has no type")
-            if id(captured) in by_ref_ids:
-                captured_type = HirRefType(inner=captured_type)
-            param = HirParam(name=captured.name, type_annotation=captured_type)
-            if id(captured) in by_ref_ids:
-                by_ref_param_ids.add(id(param))
-            else:
-                by_value_param_ids.add(id(param))
-            func.params.append(param)
-        current_state = self.capture_function_execution_state()
-        self.apply_function_execution_state(
-            replace(
-                current_state,
-                capture_parameter_modes=FunctionCaptureParameterModes(
-                    by_ref_ids=frozenset(by_ref_param_ids),
-                    by_value_ids=frozenset(by_value_param_ids),
-                ),
-            )
-        )
 
     def _preallocate_implicit_destructure_locals(
         self: FunctionLoweringHost, func: HirFunction

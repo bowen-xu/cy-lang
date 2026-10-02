@@ -102,7 +102,7 @@ _EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
     ("FunctionZeroCostStatementMixin", "FunctionZeroCostStatementOrchestrator"),
     *((mixin,) for mixin in _PUBLIC_MIXINS[19:33]),
     ("FunctionModuleGlobalAbiMixin", "FunctionModuleGlobalAbiOrchestrator"),
-    ("FunctionModuleLifecycleMixin",),
+    ("FunctionModuleLifecycleMixin", "FunctionModuleLifecycleOrchestrator"),
 )
 
 
