@@ -2345,3 +2345,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 cleanup payload model split：新增 `cleanup_models.py`，将 cleanup entry、payload metadata、MIR type/ABI 收窄 helper 与 required-state helper 从 `cleanup_contract.py` 拆出；旧模块继续 re-export 兼容名称并保留 host Protocol。Ruff/compileall 通过，目标 BasedPyright `0 errors`（1 条既有 contract redeclaration warning），cleanup/MIR dependency 回归 `24 passed / 43 subtests`，提交 `c9c92125`。未改变 cleanup metadata、ownership、zero-cost EH、payload ABI 或公共导入路径；cleanup host contract 与其他最终门禁仍待完成。
 
 2026-10-02 facade audit style follow-up：修复 `llvm_gen.py` 的 session façade 行宽与 pyright 说明，并补齐 lowering façade 的公共 property docstring；compiler coding-standard strict `596 modules / 0 findings`，提交 `3ac4a63b`。未改变 codegen/MIR 行为或 ABI。
+
+2026-10-02 cleanup contract duplicate declaration：删除 `CleanupLoweringContext` 重复的 `_class_has_cleanup_effect` 方法声明，保留唯一带完整 docstring 的 contract 定义。BasedPyright `0 errors / 0 warnings`，compiler strict `596/0`，cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`。

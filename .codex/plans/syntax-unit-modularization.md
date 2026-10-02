@@ -465,3 +465,7 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 ### 2026-10-02：facade audit style follow-up
 
 - 修复 LLVMCodeGen/MirLowerer façade 的行宽、pyright 说明和公共属性 docstring；compiler coding-standard strict `596 modules / 0 findings`，提交 `3ac4a63b`。
+
+### 2026-10-02：cleanup contract duplicate declaration
+
+- 删除 cleanup host Protocol 中重复的 `_class_has_cleanup_effect` 声明，保留唯一语义完整的 contract surface；BasedPyright 与 compiler strict 全绿，cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`。

@@ -4861,3 +4861,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 修复 LLVMCodeGen session façade 的行宽/静态诊断说明，并补齐 MIR lowering session façade 的公共 property docstring。
 - compiler coding-standard strict 恢复为 `596 modules / 0 findings`；codegen type-object/vref/EH 与 cleanup/MIR 窄回归保持通过，提交 `3ac4a63b`。
+
+### 2026-10-02 cleanup contract duplicate declaration
+
+- 删除 `CleanupLoweringContext` 中重复的 `_class_has_cleanup_effect` 声明，保留带完整语义说明的唯一 contract surface。
+- cleanup contract BasedPyright `0 errors / 0 warnings`，compiler strict `596 modules / 0 findings`，cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`。
