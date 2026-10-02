@@ -4623,3 +4623,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `22,006 -> 21,965`，生成/来源边界 error 仍为 `1,073`。提交 `4a5d16e9`。
 - 未改变 loop CFG、迭代顺序、callable-storage ownership、cleanup、zero-cost EH 或 ABI；剩余非 override warning、长模块拆分、
   composition-root feature collaborator 与 PRE-013 最终门禁继续列为未完成。
+
+### 2026-10-02 PRE-002 exception/unwind and HIR expression host closure
+
+- `exception_unwind_host.pyi` 的 7 个 `ExceptionAnalysisHost` 覆盖点与 `expression_form_host.pyi` 的 8 个 `TypeCheckMixinBase`
+  覆盖点补齐 `@override`，消除异常分析与 expression-form 静态 contract 的隐式继承。
+- 目标 BasedPyright/Ruff 全绿；异常/语义定向回归 `318 passed / 122 subtests`；全量 warning `21,965 -> 21,950`，error 仍为已登记
+  生成/来源边界 `1,073`。提交 `db65fb95`。
+- 未改变 exception analysis、HIR expression inference、zero-cost EH、payload ownership 或 ABI；剩余 warning、长模块、完整
+  composition-root collaborator 与 PRE-013 最终门禁继续列为未完成。

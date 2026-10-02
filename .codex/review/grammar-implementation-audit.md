@@ -2432,3 +2432,7 @@ native provider、ownership、EH 或 ABI。完整 codegen collaborator、长模�
 metadata/MIR EH/scope/sequence 回归 `450 passed`，全量 warning `22,006 -> 21,965`。提交 `4a5d16e9`；未修改 grammar、生成物或
 `lljit/`，loop CFG、ownership、cleanup、zero-cost EH 与 MIR/LLVM ABI 保持不变。剩余 warning、长模块、composition-root collaborator
 和 PRE-013 最终门禁继续列为未完成。
+
+2026-10-02 exception/unwind + HIR expression host closure：异常 unwind contract 7 项、HIR expression-form contract 8 项补齐
+`@override`；目标无 error，异常/语义回归 `318 passed / 122 subtests`，全量 warning `21,965 -> 21,950`。提交 `db65fb95`；未修改
+grammar、生成物或 `lljit/`，exception analysis、HIR inference、zero-cost EH、payload ownership 与 ABI 保持不变，剩余结构债务仍未完成。
