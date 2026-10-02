@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from tools.cy_lljit_audit_scanning import scan_cy_lljit_backend_migration
 from tools.cy_lljit_migration_inventory import (
@@ -60,7 +62,37 @@ from tools.json_contracts import object_items, object_map
 __all__: list[str] = []
 
 
-def _run_support_ir_checks(args: argparse.Namespace) -> bool:
+@dataclass(frozen=True, slots=True)
+class _Arguments:
+    """Typed command-line options shared by audit collaborators."""
+
+    root: Path
+    summary_json: Path | None
+    producer_ir_surface_json: Path | None
+    producer_ir_migration_plan_json: Path | None
+    external_build_tools_json: Path | None
+    support_ir_hot_path_json: Path | None
+    support_ir_file_reference_json: Path | None
+    support_ir_cache_api_json: Path | None
+    migration_status_json: Path | None
+    print_migration_status: bool
+    list_hits: bool
+    list_producer_ir_surface: bool
+    print_producer_ir_migration_plan: bool
+    producer_ir_plan_top_files: int
+    list_support_ir_hot_path: bool
+    list_support_ir_file_references: bool
+    list_support_ir_cache_api: bool
+    enforce_producer_ir_surface: bool
+    enforce_current_inventory: bool
+    enforce_no_external_build_tools: bool
+    enforce_no_support_ir_hot_path: bool
+    enforce_no_support_ir_file_references: bool
+    enforce_no_support_ir_cache_api: bool
+    enforce_complete: bool
+
+
+def _run_support_ir_checks(args: _Arguments) -> bool:
     """执行 support IR 热路径、缓存 API 与文件引用门禁。"""
 
     if (
@@ -153,7 +185,7 @@ def _run_support_ir_checks(args: argparse.Namespace) -> bool:
 
 
 
-def _run_producer_ir_checks(args: argparse.Namespace) -> bool:
+def _run_producer_ir_checks(args: _Arguments) -> bool:
     """执行 producer IR surface、shim 和 provider migration 门禁。"""
 
     if not (
@@ -291,7 +323,7 @@ def _run_producer_ir_checks(args: argparse.Namespace) -> bool:
 
 
 def _run_migration_status_checks(
-    args: argparse.Namespace,
+    args: _Arguments,
     migration_status_builder: Callable[[Path], dict[str, object]],
 ) -> bool:
     """输出 migration status 并执行 completion gate。"""
@@ -329,17 +361,9 @@ def _run_migration_status_checks(
     return False
 
 
-def main(
-    argv: list[str] | None = None,
-    *,
-    migration_status_builder: Callable[[Path], dict[str, object]] = (
-        cy_lljit_migration_status_dict
-    ),
-) -> int:
-    """执行命令行入口。
+def _parse_args(argv: list[str] | None) -> _Arguments:
+    """解析命令行参数并收窄为审计协作者使用的类型。"""
 
-    Returns:
-        进程退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--root", type=Path, default=Path(__file__).resolve().parents[1]
@@ -398,7 +422,63 @@ def main(
         action="store_true",
         help="fail unless all Cy LLJIT migration status gates prove completion",
     )
-    args = parser.parse_args(argv)
+    values = parser.parse_args(argv)
+    return _Arguments(
+        root=cast(Path, values.root),
+        summary_json=cast(Path | None, values.summary_json),
+        producer_ir_surface_json=cast(Path | None, values.producer_ir_surface_json),
+        producer_ir_migration_plan_json=cast(
+            Path | None, values.producer_ir_migration_plan_json
+        ),
+        external_build_tools_json=cast(Path | None, values.external_build_tools_json),
+        support_ir_hot_path_json=cast(Path | None, values.support_ir_hot_path_json),
+        support_ir_file_reference_json=cast(
+            Path | None, values.support_ir_file_reference_json
+        ),
+        support_ir_cache_api_json=cast(Path | None, values.support_ir_cache_api_json),
+        migration_status_json=cast(Path | None, values.migration_status_json),
+        print_migration_status=cast(bool, values.print_migration_status),
+        list_hits=cast(bool, values.list_hits),
+        list_producer_ir_surface=cast(bool, values.list_producer_ir_surface),
+        print_producer_ir_migration_plan=cast(
+            bool, values.print_producer_ir_migration_plan
+        ),
+        producer_ir_plan_top_files=cast(int, values.producer_ir_plan_top_files),
+        list_support_ir_hot_path=cast(bool, values.list_support_ir_hot_path),
+        list_support_ir_file_references=cast(
+            bool, values.list_support_ir_file_references
+        ),
+        list_support_ir_cache_api=cast(bool, values.list_support_ir_cache_api),
+        enforce_producer_ir_surface=cast(bool, values.enforce_producer_ir_surface),
+        enforce_current_inventory=cast(bool, values.enforce_current_inventory),
+        enforce_no_external_build_tools=cast(
+            bool, values.enforce_no_external_build_tools
+        ),
+        enforce_no_support_ir_hot_path=cast(
+            bool, values.enforce_no_support_ir_hot_path
+        ),
+        enforce_no_support_ir_file_references=cast(
+            bool, values.enforce_no_support_ir_file_references
+        ),
+        enforce_no_support_ir_cache_api=cast(
+            bool, values.enforce_no_support_ir_cache_api
+        ),
+        enforce_complete=cast(bool, values.enforce_complete),
+    )
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    migration_status_builder: Callable[[Path], dict[str, object]] = (
+        cy_lljit_migration_status_dict
+    ),
+) -> int:
+    """执行命令行入口。
+
+    Returns:
+        进程退出码。"""
+    args = _parse_args(argv)
 
     hits = scan_cy_lljit_backend_migration(args.root)
     print(format_migration_summary(hits))
