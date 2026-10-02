@@ -4580,3 +4580,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `151 passed / 11 subtests` 通过；全量 warning `22,014 -> 22,006`，error 仍为生成/来源边界 `1,073`。提交 `bebae111`。
 - 未改变 match CFG、narrowing、binding cleanup、zero-cost EH、payload ownership 或 ABI；剩余 1 个非 override warning、完整
   composition-root/session 迁移、特殊长函数/大模块及 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 TypeInferrer semantic-session state closure
+
+- 新增 `TypeInferenceSession`，统一拥有 `TypeInferenceModuleSession` 与 `TypeInferenceState`；`TypeInferrer` 仅持有一个
+  semantic session，并通过兼容属性向既有 feature host 暴露模块/函数状态，`infer()` 的阶段顺序保持不变。
+- 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；semantic/metadata/scope 定向回归
+  `249 passed / 13 subtests`；全量 BasedPyright 保持 `1,073 errors / 22,006 warnings`（未新增诊断）。提交 `c6d94043`。
+- 该批次完成状态 owner 的一层收拢，但 feature analyzer/service 迁移、唯一表达式/语句 dispatch 外的完整 semantic
+  collaborator 解耦仍未完成；未改变 HIR 推断顺序、公共 API、ownership 或 ABI。

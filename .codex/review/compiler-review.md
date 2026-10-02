@@ -2229,3 +2229,8 @@ ownership 或 ABI，完整 composition-root collaborator 迁移及 PRE-013 最�
 `@override`；compileall、Ruff、目标 BasedPyright 无 error（另有 1 个既有 class-attribute warning）与 MIR/EH/依赖回归
 `151 passed / 11 subtests`，全量 warning `22,014 -> 22,006`。提交 `bebae111`；未改变 match CFG、narrowing、binding cleanup、
 zero-cost EH、payload ownership 或 ABI，剩余结构迁移与最终门禁仍未完成。
+
+2026-10-02 HIR TypeInferrer semantic-session state closure：新增 `TypeInferenceSession` 统一拥有模块级与函数级推断状态，
+`TypeInferrer` 改为只直接持有该 session，并保留兼容 property contract。目标模块 compileall、Ruff、BasedPyright `0/0`；
+semantic/metadata/scope 回归 `249 passed / 13 subtests`；全量静态快照保持 `1,073 errors / 22,006 warnings`。提交 `c6d94043`；
+推断阶段顺序、公共 API、ownership 与 ABI 不变，完整 semantic analyzer/service collaborator 迁移仍待完成。

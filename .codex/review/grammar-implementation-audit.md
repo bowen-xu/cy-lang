@@ -2408,3 +2408,8 @@ cleanup、MIR/LLVM ABI 或 `lljit/`；剩余 composition-root、特殊长函数/
 `@override`；目标无 error，保留 1 个既有 class-attribute warning；MIR/EH/依赖回归 `151 passed / 11 subtests`，全量 warning
 `22,014 -> 22,006`。提交 `bebae111`；未修改 grammar、生成物或 `lljit/`，match CFG、narrowing、cleanup、zero-cost EH、payload
 ownership 与 MIR/LLVM ABI 保持不变。剩余 composition-root、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 门禁未完成。
+
+2026-10-02 HIR TypeInferrer semantic-session state closure：新增 `TypeInferenceSession`，统一持有模块绑定 session 与函数推断
+state；目标 BasedPyright `0 errors / 0 warnings`，semantic/metadata/scope 回归 `249 passed / 13 subtests`，全量快照保持
+`1,073 errors / 22,006 warnings`。提交 `c6d94043`；未修改 grammar、生成物或 `lljit/`，未改变推断顺序、公共 API、ownership 或 ABI。
+feature analyzer/service 与完整 semantic collaborator 解耦继续列为未完成。
