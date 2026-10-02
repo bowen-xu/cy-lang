@@ -4813,3 +4813,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `typeflow/engine_summary_parameters.py`，独立拥有 summary 参数占位环境准备与 declared-return 归一化；`SummarySolver` 仅装配窄的 `SummaryParameterCallbacks` 并保留兼容入口。
 - compileall、Ruff、目标 BasedPyright `0 errors / 84 existing warnings`，TypeFlow 相关回归 `2143 passed / 587 subtests`，提交 `8476fa5b`。
 - 保持参数 annotation/coercion、object/contained placeholder、borrow/ref/lvalue 清理、const value、return assignability 与 summary 收敛语义；三大 composition-root、特殊长函数、全仓 warning 与 PRE-013 仍未完成。
+
+### 2026-10-02 PRE-009 codegen runtime ABI type construction
+
+- 新增 `cyc/codegen/runtime_abi_types.py`，由 `RuntimeAbiTypeCallbacks`/`RuntimeAbiTypeSet` 独立拥有 runtime、vref、type-object 与 module-manifest aggregate type 的依赖顺序；`LLVMCodeGen` 仅装配 provider callbacks 并安装结果。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`，codegen type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`。
+- 保持所有 aggregate 字段顺序、pointer nesting、ABI descriptor layout、provider context 与 MIR/LLVM ABI；其余 codegen collaborator、三大 composition-root、长函数和 PRE-013 仍未完成。

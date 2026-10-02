@@ -427,3 +427,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 summary 参数占位环境准备与 declared-return 归一化迁入 `engine_summary_parameters.py`；通过 `SummaryParameterCallbacks` 传入解析、可赋值性、coercion、const/ref boundary 和 type-member 能力，避免新模块依赖 solver 具体实现。
 - TypeFlow `2143 passed / 587 subtests`，Ruff/compileall/目标 BasedPyright `0 errors`，提交 `8476fa5b`；未改变 summary effects、borrow/ref/lvalue ownership、return normalization 或收敛顺序。
+
+### 2026-10-02：codegen runtime ABI type construction
+
+- 将 runtime aggregate、vref witness、type-object descriptor 和 interface module manifest 的类型构造迁入 `runtime_abi_types.py`，通过 `RuntimeAbiTypeCallbacks` 注入 backend type factory，并以 `RuntimeAbiTypeSet` 返回完整布局。
+- 目标 BasedPyright/Ruff/compileall 全绿，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`；未改变 ABI 字段顺序、所有权或 native/provider 边界。

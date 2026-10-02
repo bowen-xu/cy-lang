@@ -2327,3 +2327,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 tools LLJIT CLI typed arguments：以不可变 `_Arguments` dataclass 和 `_parse_args()` 替代协作者间的 untyped argparse Namespace 传播；保留所有 CLI 选项、输出契约和 fail-closed gate。Ruff/compileall/BasedPyright `0 errors / 37 existing warnings`，相关回归 `26 passed / 34 deselected`，提交 `024fd07b`。
 
 2026-10-02 TypeFlow summary parameter boundary：新增 `engine_summary_parameters.py`，以 `SummaryParameterCallbacks` 明确参数占位/返回归一化所需能力；solver 兼容入口只负责回调装配。TypeFlow `2143 passed / 587 subtests`，Ruff/compileall/目标 BasedPyright `0 errors / 84 existing warnings`，提交 `8476fa5b`。
+
+2026-10-02 codegen runtime ABI type construction：将 primitive 之后的 runtime/vref/type-object/module-manifest aggregate 类型构造迁入 `runtime_abi_types.py`，codegen root 仅保留 provider callback 装配与 session 安装。目标 BasedPyright/Ruff/compileall 全绿，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`。
