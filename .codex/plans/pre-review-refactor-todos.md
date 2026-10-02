@@ -4571,3 +4571,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   全量 warning `22,060 -> 22,014`，错误仍为已登记生成/来源边界 `1,073`。提交 `045716a0`。
 - 仅收口静态继承标注，不改变 MirLowerer MRO、session/context owner、cleanup、zero-cost EH、payload ownership 或 ABI；
   完整 composition-root collaborator 迁移、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-002 MIR match-control-flow override closure
+
+- `match_control_flow.py` 的 8 个 `MatchControlFlowHost` 覆盖点补齐 `@override`，显式标记 match body、静态不可达判断、subject
+  slot、narrowing/binding 与 literal condition 的职责边界。
+- compileall、Ruff、目标 BasedPyright（0 errors；另有 1 个既有 class-attribute warning）及 MIR/EH/依赖回归
+  `151 passed / 11 subtests` 通过；全量 warning `22,014 -> 22,006`，error 仍为生成/来源边界 `1,073`。提交 `bebae111`。
+- 未改变 match CFG、narrowing、binding cleanup、zero-cost EH、payload ownership 或 ABI；剩余 1 个非 override warning、完整
+  composition-root/session 迁移、特殊长函数/大模块及 PRE-013 最终门禁仍未完成。

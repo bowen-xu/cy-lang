@@ -2224,3 +2224,8 @@ ownership 或 ABI。
 `@override`；compileall、Ruff、目标 BasedPyright `0/0` 与 lowerer/能力/EH 结构回归 `164 passed / 32 subtests`，全量 warning
 `22,060 -> 22,014`。提交 `045716a0`；只收口静态继承标注，不改变 MRO、session/context owner、cleanup、zero-cost EH、payload
 ownership 或 ABI，完整 composition-root collaborator 迁移及 PRE-013 最终门禁仍未完成。
+
+2026-10-02 MIR match-control-flow override closure：`match_control_flow.py` 的 8 个 `MatchControlFlowHost` 覆盖点补齐
+`@override`；compileall、Ruff、目标 BasedPyright 无 error（另有 1 个既有 class-attribute warning）与 MIR/EH/依赖回归
+`151 passed / 11 subtests`，全量 warning `22,014 -> 22,006`。提交 `bebae111`；未改变 match CFG、narrowing、binding cleanup、
+zero-cost EH、payload ownership 或 ABI，剩余结构迁移与最终门禁仍未完成。

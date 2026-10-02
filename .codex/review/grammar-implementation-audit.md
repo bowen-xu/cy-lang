@@ -2403,3 +2403,8 @@ cleanup、MIR/LLVM ABI 或 `lljit/`；剩余 composition-root、特殊长函数/
 `0 errors / 0 warnings`、lowerer/能力/EH 结构回归 `164 passed / 32 subtests`，全量 warning `22,060 -> 22,014`。提交
 `045716a0`；未修改 grammar、生成物或 `lljit/`，未改变 MRO、cleanup、zero-cost EH、payload ownership 或 MIR/LLVM ABI。
 完整 composition-root/session 解耦、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 最终门禁继续列为未完成。
+
+2026-10-02 MIR match-control-flow override closure：`match_control_flow.py` 的 8 个 `MatchControlFlowHost` 覆盖点补齐
+`@override`；目标无 error，保留 1 个既有 class-attribute warning；MIR/EH/依赖回归 `151 passed / 11 subtests`，全量 warning
+`22,014 -> 22,006`。提交 `bebae111`；未修改 grammar、生成物或 `lljit/`，match CFG、narrowing、cleanup、zero-cost EH、payload
+ownership 与 MIR/LLVM ABI 保持不变。剩余 composition-root、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 门禁未完成。
