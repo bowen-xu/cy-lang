@@ -2202,6 +2202,9 @@ match/MIR EH 回归 `496 passed`，全量 warning `22,158 -> 22,141`，不改变
 `@override`；assignment/lvalue/cleanup/class-assign 回归 `42 passed / 11 subtests`，目标模块 BasedPyright `0/0`，全量 warning
 `22,141 -> 22,130`。
 
+2026-10-02 MIR call-expression override closure：`expression_calls.py` 的 11 个 call/attribute host 覆盖点补齐 `@override`；MIR EH/
+assignment/scope `387 passed`，全量 warning `22,130 -> 22,119`。剩余 6 个非 override warning 保留为独立类型/状态边界。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
 contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
 ownership 或 ABI。

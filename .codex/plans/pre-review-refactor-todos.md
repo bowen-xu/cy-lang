@@ -4531,6 +4531,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - assignment/lvalue/cleanup/class-assign 回归 `42 passed / 11 subtests`；全量 warning `22,141 -> 22,130`，目标模块 BasedPyright
   `0 errors / 0 warnings`，提交 `39a48242`。
 
+### 2026-10-02 PRE-002 MIR call-expression override closure
+
+- `expression_calls.py` 的 11 个真实 call/attribute host override 补齐 `@override`，不改变 direct call、owned argument、invoke、
+  unwind label 或 cleanup 语义。
+- MIR EH/assignment/scope 回归 `387 passed`；全量 warning `22,130 -> 22,119`，提交 `2f4c8ce3`；目标文件剩余 6 个非 override
+  类型/状态 warning 单独登记。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与
