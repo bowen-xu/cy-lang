@@ -2178,3 +2178,7 @@ exception integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`�
 2026-10-02 handwritten type-error boundary 刷新：全量 `basedpyright cyc typeflow tools --outputjson` 的 `1,073` 个 error
 全部位于 `cyc/grammar`（1,032）与 `cyc/grounding`（41）生成/来源边界；手写目录 error-level 为 0，warning 库存仍为
 `22,225`。该证据不替代 warning 清理或 composition-root 完整迁移，也不把生成文件计入人工重构债务。
+
+2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
+contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
+ownership 或 ABI。

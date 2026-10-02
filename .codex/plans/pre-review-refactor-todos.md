@@ -4484,3 +4484,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   与其余 `cyc/` 目录没有 error。
 - 这只证明手写代码的 error-level 类型边界已收口，不把 warning 库存或三大 composition-root 的完整
   session/collaborator 迁移误报为完成；生成边界仍按既定规则排除，warning 清理继续作为后续低风险批次。
+
+### 2026-10-02 PRE-004 MIR cleanup scope owner closure
+
+- `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与
+  `exception_lowering_host.pyi` 使用 property contract，独立 EH probe 仍可建立最小 context。
+- coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors`、MIR/EH/capability/scope
+  `385 passed`；提交 `a7104b83`。完整 lowerer session/collaborator 迁移仍保留为未完成项。
