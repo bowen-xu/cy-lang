@@ -4775,3 +4775,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `typeflow/engine_summary_next_state.py`，将 `_build_next_summary` 的纯快照组装逻辑移出 `engine_summary_solver.py`；原方法保留为兼容 façade，并通过只读 structural Protocol 接收 write/delete 状态。
 - Ruff、compileall、全仓 coding-standard strict `955 modules / 0 findings`、TypeFlow 单测 `2129 passed / 383 subtests`；提交 `24485fdc`。
 - 保持 summary 收敛顺序、写入/删除集合、return-field facts、effects、公共 solver 入口和类型行为；三大 composition-root 完整 collaborator 迁移、特殊长模块/长函数、全仓 BasedPyright warning 与 PRE-013 最终 ABI/LLJIT/native gate 仍未完成。
+
+### 2026-10-02 PRE-010 tools TypeFlow report execution
+
+- 将 `tools/typeflow_report_cli.py` 的逐路径分析、summary 聚合和 fail-gate 状态迁入 `_ReportExecution`/`_execute_reports`；CLI 参数解析、输出格式、异常 fail-closed 语义和退出码保持兼容。
+- Ruff、compileall、BasedPyright `0 errors`，`tests/unit/test_typeflow_cy_hir_adapter.py` `168 passed`；提交 `2d033bdb`。
+- 仍有既有 Namespace/未使用返回值 warnings；`tools` 其他 gate step、三大 composition root 和 PRE-013 全量 warning 门禁仍未完成。

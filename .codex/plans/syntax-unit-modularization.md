@@ -392,3 +392,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 summary iteration 的纯快照组装从 `engine_summary_solver.py` 提取至 `engine_summary_next_state.py`；通过只读 state Protocol 保持 solver 状态拥有权与模块边界。
 - TypeFlow `2129 passed / 383 subtests`，coding-standard strict `955/0`，提交 `24485fdc`。
 - 不改变 summary effects、write/delete facts、return-field facts、收敛判断或 public solver API；剩余 TypeFlow 大方法与三大 composition-root 完整迁移仍在待办中。
+
+### 2026-10-02：tools TypeFlow report execution
+
+- 将 CLI 的逐路径分析、summary 聚合和 fail-gate 状态迁入 `_ReportExecution`/`_execute_reports`，保留参数、输出、异常和退出码契约。
+- `tests/unit/test_typeflow_cy_hir_adapter.py` `168 passed`，Ruff/compileall/目标 BasedPyright `0 errors`，提交 `2d033bdb`。
+- 这是 tools gate 的职责闭包增量；其他 gate step、全量 BasedPyright warning 和三大 composition-root 仍在待办。
