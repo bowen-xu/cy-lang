@@ -2522,6 +2522,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 
 2026-10-02 cleanup contract duplicate declaration：清除 cleanup host contract 的重复 `_class_has_cleanup_effect` 声明；cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`，未改变 cleanup ownership、zero-cost EH 或 payload ABI。
 
+2026-10-02 TypeFlow summary delete-slot helper：将 summary delete/write 屏蔽槽位的无状态集合计算迁入独立 helper；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `c6044c26`，未改变 summary effects、ownership 或收敛顺序。
+
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。

@@ -4866,3 +4866,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 删除 `CleanupLoweringContext` 中重复的 `_class_has_cleanup_effect` 声明，保留带完整语义说明的唯一 contract surface。
 - cleanup contract BasedPyright `0 errors / 0 warnings`，compiler strict `596 modules / 0 findings`，cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`。
+
+### 2026-10-02 PRE-010 TypeFlow summary delete-slot helper
+
+- 将 `engine_summary_effects.py::_apply_summary_effects` 中三类 delete/write 屏蔽槽位的纯集合计算迁入 `_summary_delete_write_slots`，保留 binding、field/index write、contained/return write 与 delete 的原顺序。
+- Ruff、compileall 通过；BasedPyright `0 errors / 77 existing protected-access warnings`；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `c6044c26`。
+- 未改变 summary effect、ownership、static-fact restore 或 public TypeFlow API；summary/builtin 其余长方法、全仓 warning 与最终门禁仍未完成。

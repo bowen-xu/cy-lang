@@ -2347,3 +2347,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 facade audit style follow-up：修复 `llvm_gen.py` 的 session façade 行宽与 pyright 说明，并补齐 lowering façade 的公共 property docstring；compiler coding-standard strict `596 modules / 0 findings`，提交 `3ac4a63b`。未改变 codegen/MIR 行为或 ABI。
 
 2026-10-02 cleanup contract duplicate declaration：删除 `CleanupLoweringContext` 重复的 `_class_has_cleanup_effect` 方法声明，保留唯一带完整 docstring 的 contract 定义。BasedPyright `0 errors / 0 warnings`，compiler strict `596/0`，cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`。
+
+2026-10-02 TypeFlow summary delete-slot helper：将 summary effect application 中 field/index delete 对应的屏蔽槽位计算提取为纯 `_summary_delete_write_slots`，保持 effect 应用顺序与 TypeFlow API。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（77 条既有 protected-access warnings），提交 `c6044c26`。

@@ -469,3 +469,7 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 ### 2026-10-02：cleanup contract duplicate declaration
 
 - 删除 cleanup host Protocol 中重复的 `_class_has_cleanup_effect` 声明，保留唯一语义完整的 contract surface；BasedPyright 与 compiler strict 全绿，cleanup/MIR 结构回归 `16 passed / 22 subtests`，提交 `34b27ca0`。
+
+### 2026-10-02：TypeFlow summary delete-slot helper
+
+- 将 summary effect 的 field/index delete 屏蔽槽位计算迁入 `_summary_delete_write_slots`，总控只负责阶段编排；TypeFlow `2129 passed / 383 subtests`，提交 `c6044c26`。
