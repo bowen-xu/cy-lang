@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lower_contract import (
     ReturnCopyPayload,
@@ -10,27 +12,34 @@ from cyc.mir.lower_contract import (
 )
 from cyc.mir.lower_host import LoweringHost
 
-__all__: list[str] = ["ContainerReturnLoweringMixin"]
+__all__: list[str] = [
+    "ContainerReturnLoweringMixin",
+    "ContainerReturnLoweringOrchestrator",
+]
 
 
-class ContainerReturnLoweringMixin:
-    """降低 callable、list、dict 与 set 返回值的 copy/move 语义。"""
+@dataclass(slots=True)
+class ContainerReturnLoweringOrchestrator:
+    """拥有 callable、list、dict 与 set 返回值的 copy/move 语义。"""
 
-    def _prepare_callable_return_value(
-        self: LoweringHost,
+    host: LoweringHost
+
+    def prepare_callable_value(
+        self,
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
         """移动自有 callable 环境；借用值则复制环境后再返回。"""
 
+        host = self.host
         if value.consume_callable_environment_ownership():
             return value
 
         copied_value = mir_function.new_var("callable_ret")
         return_type = required_mir_function_return_type(mir_function)
         copied_value.type = return_type
-        self._copy_callable_storage_abi(copied_value, value)
-        self._current_block.instructions.append(
+        host._copy_callable_storage_abi(copied_value, value)
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.CALLABLE_COPY,
                 dest=copied_value,
@@ -47,13 +56,14 @@ class ContainerReturnLoweringMixin:
         )
         return copied_value
 
-    def _prepare_list_return_value(
-        self: LoweringHost,
+    def prepare_list_value(
+        self,
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
         """移动自有 list；借用值则复制 storage 与元素 ABI metadata。"""
 
+        host = self.host
         if value.owns_cleanup_resource("list"):
             value.mark_cleanup_ownership_moved("list")
             return value
@@ -63,20 +73,20 @@ class ContainerReturnLoweringMixin:
             value.callable_storage_abi
             or mir_function_return_callable_storage_abi(mir_function)
         )
-        return_metadata = self._project_list_element_callable_metadata(
+        return_metadata = host._project_list_element_callable_metadata(
             value,
             return_storage_abi,
         )
         copied_value = mir_function.new_var("list_ret")
         copied_value.type = return_type
-        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        host._copy_callable_storage_abi_preserving_existing(copied_value, value)
         copied_value.callable_storage_abi = return_storage_abi
-        self._apply_projected_callable_storage_metadata(
+        host._apply_projected_callable_storage_metadata(
             copied_value,
             return_type,
             return_metadata,
         )
-        self._current_block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.LIST_COPY,
                 dest=copied_value,
@@ -93,13 +103,14 @@ class ContainerReturnLoweringMixin:
         )
         return copied_value
 
-    def _prepare_dict_return_value(
-        self: LoweringHost,
+    def prepare_dict_value(
+        self,
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
         """移动自有 dict；借用值则复制 storage 与 value ABI metadata。"""
 
+        host = self.host
         if value.owns_cleanup_resource("dict"):
             value.mark_cleanup_ownership_moved("dict")
             return value
@@ -109,20 +120,20 @@ class ContainerReturnLoweringMixin:
             value.callable_storage_abi
             or mir_function_return_callable_storage_abi(mir_function)
         )
-        return_metadata = self._project_dict_value_callable_metadata(
+        return_metadata = host._project_dict_value_callable_metadata(
             value,
             return_storage_abi,
         )
         copied_value = mir_function.new_var("dict_ret")
         copied_value.type = return_type
-        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        host._copy_callable_storage_abi_preserving_existing(copied_value, value)
         copied_value.callable_storage_abi = return_storage_abi
-        self._apply_projected_callable_storage_metadata(
+        host._apply_projected_callable_storage_metadata(
             copied_value,
             return_type,
             return_metadata,
         )
-        self._current_block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.DICT_COPY,
                 dest=copied_value,
@@ -139,13 +150,14 @@ class ContainerReturnLoweringMixin:
         )
         return copied_value
 
-    def _prepare_set_return_value(
-        self: LoweringHost,
+    def prepare_set_value(
+        self,
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
         """移动自有 set；借用值则复制 storage 与元素 ABI metadata。"""
 
+        host = self.host
         if value.owns_cleanup_resource("set"):
             value.mark_cleanup_ownership_moved("set")
             return value
@@ -155,20 +167,20 @@ class ContainerReturnLoweringMixin:
             value.callable_storage_abi
             or mir_function_return_callable_storage_abi(mir_function)
         )
-        return_metadata = self._project_set_element_callable_metadata(
+        return_metadata = host._project_set_element_callable_metadata(
             value,
             return_storage_abi,
         )
         copied_value = mir_function.new_var("set_ret")
         copied_value.type = return_type
-        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        host._copy_callable_storage_abi_preserving_existing(copied_value, value)
         copied_value.callable_storage_abi = return_storage_abi
-        self._apply_projected_callable_storage_metadata(
+        host._apply_projected_callable_storage_metadata(
             copied_value,
             return_type,
             return_metadata,
         )
-        self._current_block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.SET_COPY,
                 dest=copied_value,
@@ -184,3 +196,47 @@ class ContainerReturnLoweringMixin:
             )
         )
         return copied_value
+
+
+class ContainerReturnLoweringMixin:
+    """兼容 façade，委托 container return ownership 协作者。"""
+
+    def _prepare_callable_return_value(
+        self: LoweringHost,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        return ContainerReturnLoweringOrchestrator(self).prepare_callable_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_list_return_value(
+        self: LoweringHost,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        return ContainerReturnLoweringOrchestrator(self).prepare_list_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_dict_return_value(
+        self: LoweringHost,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        return ContainerReturnLoweringOrchestrator(self).prepare_dict_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_set_return_value(
+        self: LoweringHost,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        return ContainerReturnLoweringOrchestrator(self).prepare_set_value(
+            value,
+            mir_function,
+        )
