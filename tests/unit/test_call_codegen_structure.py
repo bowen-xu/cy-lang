@@ -29,6 +29,7 @@ _FRAGMENT_EXPORTS: Final[dict[str, str]] = {
         "CallCodegenDispatchAndStringBuiltinsMixin"
     ),
     "call_codegen_string_builtins.py": "CallCodegenStringBuiltinsMixin",
+    "call_codegen_utf8_operations.py": "CallCodegenUtf8OperationsMixin",
     "call_codegen_unicode_operations.py": "CallCodegenUnicodeOperationsMixin",
     "call_codegen_union_thunk_dispatch.py": "CallCodegenUnionThunkDispatchMixin",
 }
@@ -42,6 +43,7 @@ _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
 )
 _EXPECTED_FRAGMENT_ORDER: Final[tuple[str, ...]] = (
     "CallCodegenDispatchAndStringBuiltinsMixin",
+    "CallCodegenUtf8OperationsMixin",
     "CallCodegenStringBuiltinsMixin",
     "CallCodegenUnicodeOperationsMixin",
     "CallCodegenDirectInvocationMixin",
@@ -150,9 +152,9 @@ class CallCodegenStructureTests(unittest.TestCase):
         self.assertEqual(set(), runtime_capabilities)
         self.assertEqual(
             _EXPECTED_FRAGMENT_ORDER,
-            tuple(base.__name__ for base in CallCodegenMixin.__mro__[1:10]),
+            tuple(base.__name__ for base in CallCodegenMixin.__mro__[1:11]),
         )
-        self.assertIs(CallCodegenHost, CallCodegenMixin.__mro__[10])
+        self.assertIs(CallCodegenHost, CallCodegenMixin.__mro__[11])
 
     def test_host_stub_declares_static_capabilities_only(self) -> None:
         """验证静态 capability 只存在于公开 host stub。"""

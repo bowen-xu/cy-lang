@@ -26,6 +26,7 @@ from cyc.codegen.call_codegen_unicode_operations import (
 from cyc.codegen.call_codegen_union_thunk_dispatch import (
     CallCodegenUnionThunkDispatchMixin,
 )
+from cyc.codegen.call_codegen_utf8_operations import CallCodegenUtf8OperationsMixin
 
 if TYPE_CHECKING:
     class _CallCodegenHostBase:
@@ -38,6 +39,7 @@ __all__: list[str] = ["CallCodegenMixin"]
 
 class CallCodegenMixin(
     CallCodegenDispatchAndStringBuiltinsMixin,
+    CallCodegenUtf8OperationsMixin,
     CallCodegenStringBuiltinsMixin,
     CallCodegenUnicodeOperationsMixin,
     CallCodegenDirectInvocationMixin,
