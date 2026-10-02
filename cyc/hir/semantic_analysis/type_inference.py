@@ -266,6 +266,7 @@ class TypeInferrer(
         self._state.current_generic_params = value
 
     @property
+    @override
     def _inferred_functions(self) -> set[int]:
         return self._state.inferred_functions
 
@@ -274,6 +275,7 @@ class TypeInferrer(
         self._state.inferred_functions = value
 
     @property
+    @override
     def _inferring_functions(self) -> set[int]:
         return self._state.inferring_functions
 
@@ -282,6 +284,7 @@ class TypeInferrer(
         self._state.inferring_functions = value
 
     @property
+    @override
     def _inferred_classes(self) -> set[int]:
         return self._state.inferred_classes
 
@@ -290,6 +293,7 @@ class TypeInferrer(
         self._state.inferred_classes = value
 
     @property
+    @override
     def _inferring_classes(self) -> set[int]:
         return self._state.inferring_classes
 
@@ -548,6 +552,7 @@ class TypeInferrer(
             raise TypeError("required HIR type resolved to None")
         return resolved
 
+    @override
     def _attach_type_alias_constructor_metadata(self, alias: HirTypeAlias) -> None:
         """为类型别名保留泛型类构造器模板元数据。"""
 
