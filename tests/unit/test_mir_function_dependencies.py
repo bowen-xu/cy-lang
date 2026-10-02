@@ -96,7 +96,9 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
 )
 _EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
     ("FunctionModuleOrchestrationMixin", "MirModuleLoweringOrchestrator"),
-    *((mixin,) for mixin in _PUBLIC_MIXINS[1:33]),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[1:16]),
+    ("FunctionZeroCostCacheMixin", "FunctionZeroCostCacheOrchestrator"),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[17:33]),
     ("FunctionModuleGlobalAbiMixin", "FunctionModuleGlobalAbiOrchestrator"),
     ("FunctionModuleLifecycleMixin",),
 )
