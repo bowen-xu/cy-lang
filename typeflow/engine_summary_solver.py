@@ -5,21 +5,15 @@ from __future__ import annotations
 __all__ = ["SummarySolver"]
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Protocol
 
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
     TypeEnv,
-    TypeSet,
 )
 from typeflow.engine_analysis import AnalysisOrchestrationHost
-from typeflow.engine_helpers import (
-    summary_param_contained_object_id,
-    summary_param_local_ref_id,
-    summary_param_object_id,
-)
 from typeflow.engine_initialization import EngineInitializationHost
 from typeflow.engine_model import (
     BlockResult,
@@ -28,6 +22,11 @@ from typeflow.engine_model import (
 )
 from typeflow.engine_summary_joins import SummaryJoinsHost
 from typeflow.engine_summary_next_state import build_next_summary
+from typeflow.engine_summary_parameters import (
+    SummaryParameterCallbacks,
+    normalize_summary_return_value,
+    prepare_summary_parameters,
+)
 from typeflow.engine_summary_writes import SummaryWritesHost
 from typeflow.external_function_summary_phase import (
     ExternalFunctionSummaryHost,
@@ -218,6 +217,7 @@ class _SummarySolverHost(
     _prepare_summary_parameters: Callable[
         [FunctionDef, FunctionKey, list[AbstractValue], TypeEnv], TypeEnv
     ]
+    _summary_parameter_callbacks: Callable[[], SummaryParameterCallbacks]
     _copy_summary_effect_state: Callable[[FunctionSummary, FunctionSummary], None]
     _build_next_summary: Callable[
         [
@@ -1068,53 +1068,24 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         env: TypeEnv,
     ) -> TypeEnv:
         """将调用参数规范化为 summary 的占位对象与局部环境。"""
-        current = env
-        for index, (param, arg) in enumerate(zip(function.params, args, strict=True)):
-            original_arg = arg
-            param_annotation = self._resolve_annotation(
-                self._effective_param_annotation(param, arg)
-            )
-            if param_annotation is not None:
-                self._check_assignable(param_annotation, arg)
-                arg = self._coerce_value_for_declared_storage(param_annotation, arg)
-            object_placeholder_ids = (
-                frozenset({summary_param_object_id(key, index)})
-                if arg.object_ids
-                else frozenset()
-            )
-            contained_placeholder_ids = (
-                frozenset({summary_param_contained_object_id(key, index)})
-                if arg.contained_object_ids
-                else frozenset()
-            )
-            const_source = original_arg if param.is_args or param.is_kwargs else arg
-            const_value = self._param_const_value(param, param_annotation, const_source)
-            param_ref_targets = (
-                frozenset({param.name})
-                if self._is_param_ref_boundary(param_annotation, arg)
-                else frozenset()
-            )
-            arg = replace(
-                arg,
-                const_value=const_value,
-                object_ids=object_placeholder_ids,
-                contained_object_ids=contained_placeholder_ids,
-                ref_targets=frozenset(),
-                borrow_targets=frozenset(),
-                lvalue_targets=frozenset(),
-                local_ref_targets=frozenset({summary_param_local_ref_id(key, index)}),
-                param_ref_targets=param_ref_targets,
-            )
-            current = current.assign(
-                param.name,
-                arg,
-                declared_type=param_annotation,
-                storage_type=param_annotation
-                or arg.storage_type
-                or arg.type_set.to_storage_type(),
-                scope="local",
-            )
-        return current
+        return prepare_summary_parameters(
+            self._summary_parameter_callbacks(), function, key, args, env
+        )
+
+    def _summary_parameter_callbacks(
+        self: _SummarySolverHost,
+    ) -> SummaryParameterCallbacks:
+        """组装 summary 参数/返回值共享的语义回调。"""
+
+        return SummaryParameterCallbacks(
+            resolve_annotation=self._resolve_annotation,
+            effective_param_annotation=self._effective_param_annotation,
+            check_assignable=self._check_assignable,
+            coerce_value_for_declared_storage=self._coerce_value_for_declared_storage,
+            param_const_value=self._param_const_value,
+            is_param_ref_boundary=self._is_param_ref_boundary,
+            annotation_members=self._annotation_members,
+        )
 
     def _normalize_summary_return_value(
         self: _SummarySolverHost,
@@ -1123,17 +1094,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return_annotation: str | None,
     ) -> AbstractValue:
         """按 declared return annotation 归一化 CFG 返回值。"""
-        return_value = result.returns
-        if return_annotation is None:
-            return return_value
-        if return_value.type_set.is_bottom:
-            return_value = AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(return_annotation)),
-                storage_type=return_annotation,
-                origin=f"return {function.name}",
-            )
-        self._check_assignable(return_annotation, return_value)
-        return self._coerce_value_for_declared_storage(return_annotation, return_value)
+        return normalize_summary_return_value(
+            self._summary_parameter_callbacks(), function, result, return_annotation
+        )
 
     def _analyze_summary_iteration(
         self: _SummarySolverHost,
