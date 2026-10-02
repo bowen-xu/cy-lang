@@ -14,7 +14,6 @@ from tools.cy_lljit_audit_models import (
     CURRENT_ALLOWED_PRODUCER_IR_GROUPS,
     CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS,
     PRODUCER_IR_FACTORY_CLASS_NAMES,
-    PRODUCER_IR_PROVIDER_PROTOCOL_CLASS_NAME,
     ProducerIRShimImport,
     ProducerIRSurfaceUse,
     SupportIRCacheAPIHit,
@@ -118,47 +117,38 @@ def _is_factory_boundary_method(node: ast.stmt) -> bool:
 
 
 def producer_ir_provider_contract_methods(root: Path) -> tuple[str, ...]:
-    """Return method names required by the IR backend provider protocol."""
+    """Return methods required by the split IR backend provider protocols.
 
-    provider_path = root.resolve() / "cyc" / "codegen" / "ir_backend_provider.py"
-    if not provider_path.exists():
+    The provider contract is deliberately split across ``ir_backend_*_provider``
+    modules.  Inspecting only the aggregate facade misses those imported base
+    protocols and makes the migration-target gate report every method as
+    unmapped.  Discover the provider-owned protocol classes from the same
+    package, then union their public methods.
+    """
+
+    provider_dir = root.resolve() / "cyc" / "codegen"
+    provider_paths = sorted(provider_dir.glob("ir_backend_*.py"))
+    if not provider_paths:
         return ()
-    source = provider_path.read_text(encoding="utf-8")
-    try:
-        tree = ast.parse(source, filename=str(provider_path))
-    except SyntaxError:
-        return ()
-    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
-
-    def base_class_names(node: ast.ClassDef) -> tuple[str, ...]:
-        """提供工具层的 base_class_names 操作。"""
-        names: list[str] = []
-        for base in node.bases:
-            if isinstance(base, ast.Name):
-                names.append(base.id)
-            elif isinstance(base, ast.Attribute):
-                names.append(base.attr)
-        return tuple(names)
-
-    def collect_methods(class_name: str, visiting: set[str] | None = None) -> set[str]:
-        """提供工具层的 collect_methods 操作。"""
-        visiting = visiting or set()
-        if class_name in visiting:
-            return set()
-        visiting.add(class_name)
-        node = classes.get(class_name)
-        if node is None:
-            return set()
-        methods = {
-            item.name
-            for item in node.body
-            if isinstance(item, ast.FunctionDef) and not item.name.startswith("_")
-        }
-        for base_name in base_class_names(node):
-            methods.update(collect_methods(base_name, visiting))
-        return methods
-
-    methods = collect_methods(PRODUCER_IR_PROVIDER_PROTOCOL_CLASS_NAME)
+    methods: set[str] = set()
+    for provider_path in provider_paths:
+        try:
+            tree = ast.parse(
+                provider_path.read_text(encoding="utf-8"), filename=str(provider_path)
+            )
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef) or not node.name.startswith(
+                "IRBackend"
+            ):
+                continue
+            methods.update(
+                item.name
+                for item in node.body
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and not item.name.startswith("_")
+            )
     return tuple(sorted(methods))
 
 
