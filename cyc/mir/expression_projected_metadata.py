@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import cast
 
 from cyc.hir.nodes import (
@@ -302,25 +303,26 @@ class ExpressionProjectedMetadataMixin:
         self,
         target: MirVar,
         target_type: HirType | None,
-        metadata: CallableStorageMetadata,
+        metadata: Mapping[str, object],
     ) -> None:
         host = cast(ExpressionHelperHost, cast(object, self))
+        typed_metadata = cast(CallableStorageMetadata, metadata)
         target_type = host._canonical_type(target_type)
         if (
-            metadata.get("callable_storage_abi") is not None
+            typed_metadata.get("callable_storage_abi") is not None
             and target.callable_storage_abi is None
         ):
-            target.callable_storage_abi = metadata.get("callable_storage_abi")
-        if metadata.get("callable_abi") is not None:
-            target.callable_abi = metadata.get("callable_abi")
+            target.callable_storage_abi = typed_metadata.get("callable_storage_abi")
+        if typed_metadata.get("callable_abi") is not None:
+            target.callable_abi = typed_metadata.get("callable_abi")
         host._apply_projected_ref_callable_storage_metadata(
-            target, target_type, metadata
+            target, target_type, typed_metadata
         )
         host._apply_projected_collection_callable_storage_metadata(
-            target, target_type, metadata
+            target, target_type, typed_metadata
         )
         host._apply_projected_tuple_callable_storage_metadata(
-            target, target_type, metadata
+            target, target_type, typed_metadata
         )
 
     def _apply_class_field_callable_storage_metadata(

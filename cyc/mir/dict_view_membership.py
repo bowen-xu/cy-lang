@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import cast
 
 from cyc.hir.nodes import (
@@ -12,21 +11,11 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.mir.dict_view_membership_contract import DictViewMembershipBlocks
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["DictViewMembershipLoweringMixin"]
-
-
-@dataclass(slots=True)
-class _DictViewMembershipBlocks:
-    """保存一次 dict-view membership 扫描的控制流 block。"""
-
-    cond: MirBasicBlock
-    body: MirBasicBlock
-    found: MirBasicBlock
-    step: MirBasicBlock
-    merge: MirBasicBlock
 
 
 def _set_current_block(host: FunctionLoweringHost, block: MirBasicBlock) -> None:
@@ -74,7 +63,7 @@ class DictViewMembershipLoweringMixin:
         idx_alloc = self._alloc_initialized_slot("dict_values_idx_addr", int64_type)
         len_var = self._lower_dict_values_len(dict_var)
 
-        blocks = cast(_DictViewMembershipBlocks, self._new_dict_values_membership_blocks())
+        blocks = cast(DictViewMembershipBlocks, self._new_dict_values_membership_blocks())
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=blocks.cond.label),
@@ -145,7 +134,7 @@ class DictViewMembershipLoweringMixin:
         len_var = self._lower_dict_view_len(dict_var, "dict_items_len")
 
         blocks = cast(
-            _DictViewMembershipBlocks,
+            DictViewMembershipBlocks,
             self._new_dict_view_membership_blocks("dict_items_contains"),
         )
         self._current_block.terminator = MirInstr(
@@ -204,9 +193,9 @@ class DictViewMembershipLoweringMixin:
 
     def _new_dict_view_membership_blocks(
         self: FunctionLoweringHost, prefix: str
-    ) -> _DictViewMembershipBlocks:
+    ) -> DictViewMembershipBlocks:
         mf = self._current_func
-        return _DictViewMembershipBlocks(
+        return DictViewMembershipBlocks(
             cond=mf.new_block(f"{prefix}_cond"),
             body=mf.new_block(f"{prefix}_body"),
             found=mf.new_block(f"{prefix}_found"),
@@ -216,9 +205,9 @@ class DictViewMembershipLoweringMixin:
 
     def _new_dict_values_membership_blocks(
         self: FunctionLoweringHost,
-    ) -> _DictViewMembershipBlocks:
+    ) -> DictViewMembershipBlocks:
         return cast(
-            _DictViewMembershipBlocks,
+            DictViewMembershipBlocks,
             self._new_dict_view_membership_blocks("dict_values_contains"),
         )
 
@@ -227,7 +216,7 @@ class DictViewMembershipLoweringMixin:
         idx_alloc: MirVar,
         len_var: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
+        blocks: DictViewMembershipBlocks,
         prefix: str,
     ) -> MirVar:
         mf = self._current_func
@@ -267,7 +256,7 @@ class DictViewMembershipLoweringMixin:
         idx_alloc: MirVar,
         len_var: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
+        blocks: DictViewMembershipBlocks,
     ) -> MirVar:
         return self._lower_dict_view_membership_cond(
             idx_alloc, len_var, bool_type, blocks, "dict_values"
@@ -280,7 +269,7 @@ class DictViewMembershipLoweringMixin:
         idx_val: MirVar,
         needle_var: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
+        blocks: DictViewMembershipBlocks,
     ) -> None:
         view_type = cast(HirUnresolvedType, self._canonical_type(expr.resolved_type))
         value_type = self._dict_view_value_type(view_type)
@@ -308,14 +297,16 @@ class DictViewMembershipLoweringMixin:
 
     def _lower_dict_items_membership_body(
         self: FunctionLoweringHost,
-        view_type: HirUnresolvedType,
+        view_type: HirType,
         dict_var: MirVar,
         idx_val: MirVar,
         needle_key: MirVar,
         needle_value: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
+        blocks: DictViewMembershipBlocks,
     ) -> None:
+        if not isinstance(view_type, HirUnresolvedType):
+            raise TypeError("dict items membership requires a resolved view type")
         key_type = self._dict_view_key_type(view_type)
         value_type = self._dict_view_value_type(view_type)
         mf = self._current_func
@@ -367,7 +358,7 @@ class DictViewMembershipLoweringMixin:
         self: FunctionLoweringHost,
         result_alloc: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
+        blocks: DictViewMembershipBlocks,
     ) -> None:
         true_var = self._current_func.new_var("true")
         true_var.type = bool_type
@@ -396,7 +387,7 @@ class DictViewMembershipLoweringMixin:
         self: FunctionLoweringHost,
         result_alloc: MirVar,
         bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
+        blocks: DictViewMembershipBlocks,
     ) -> None:
         self._lower_dict_view_membership_found(result_alloc, bool_type, blocks)
 

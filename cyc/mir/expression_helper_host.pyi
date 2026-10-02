@@ -1,5 +1,6 @@
 """声明 expression helper fragments 消费的完整 lowerer 能力。"""
 
+from collections.abc import Mapping
 from typing import Protocol, overload
 
 from cyc.hir.nodes import (
@@ -316,7 +317,7 @@ class ExpressionHelperHost(Protocol):
         self,
         target: MirVar,
         target_type: HirType | None,
-        metadata: CallableStorageMetadata,
+        metadata: Mapping[str, object],
     ) -> None: ...
     def _expr_lowers_to_clean_callable(
         self,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import (
@@ -19,6 +18,7 @@ from cyc.hir.type_nodes import HirIteratorTypeMetadata
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.expression_helper_contract import CallableStorageMetadata
+from cyc.mir.hash_iterator_contract import HashIteratorSpec
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
@@ -96,7 +96,7 @@ if TYPE_CHECKING:
             *,
             iterator_type: HirType,
             iter_var: MirVar,
-            spec: _HashIteratorSpec,
+            spec: HashIteratorSpec,
             mf: MirFunction,
             int64_type: HirType,
             body_block: MirBasicBlock,
@@ -111,7 +111,7 @@ if TYPE_CHECKING:
         def _prepare_hash_iterator_targets(
             self,
             target_specs: list[tuple[str, HirType, str]],
-            spec: _HashIteratorSpec,
+            spec: HashIteratorSpec,
             mf: MirFunction,
             int64_type: HirType,
         ) -> tuple[
@@ -121,7 +121,7 @@ if TYPE_CHECKING:
             self,
             *,
             stmt: HirFor,
-            spec: _HashIteratorSpec,
+            spec: HashIteratorSpec,
             mf: MirFunction,
             iter_var: MirVar,
             idx_addr: MirVar,
@@ -134,15 +134,15 @@ if TYPE_CHECKING:
             loop_index_alloc: MirVar | None,
         ) -> None: ...
         def _hash_iterator_collection_slot(
-            self, iter_var: MirVar, iterator_type: HirType, spec: _HashIteratorSpec
+            self, iter_var: MirVar, iterator_type: HirType, spec: HashIteratorSpec
         ) -> MirVar: ...
         def _hash_iterator_index_slot(
-            self, iter_var: MirVar, spec: _HashIteratorSpec
+            self, iter_var: MirVar, spec: HashIteratorSpec
         ) -> MirVar: ...
         def _hash_iterator_owned_slot(
-            self, iter_var: MirVar, spec: _HashIteratorSpec
+            self, iter_var: MirVar, spec: HashIteratorSpec
         ) -> MirVar: ...
-        def _hash_iterator_spec(self, iterator_type: HirType) -> _HashIteratorSpec: ...
+        def _hash_iterator_spec(self, iterator_type: HirType) -> HashIteratorSpec: ...
         def _hash_iterator_value_type(self, iterator_type: HirType) -> HirType: ...
 
 else:
@@ -277,7 +277,7 @@ class HashIteratorLoopLoweringMixin:
         *,
         iterator_type: HirType,
         iter_var: MirVar,
-        spec: _HashIteratorSpec,
+        spec: HashIteratorSpec,
         mf: MirFunction,
         int64_type: HirType,
         body_block: MirBasicBlock,
@@ -368,7 +368,7 @@ class HashIteratorLoopLoweringMixin:
     def _prepare_hash_iterator_targets(
         self: _HashIteratorLoopHost,
         target_specs: list[tuple[str, HirType, str]],
-        spec: _HashIteratorSpec,
+        spec: HashIteratorSpec,
         mf: MirFunction,
         int64_type: HirType,
     ) -> tuple[
@@ -404,7 +404,7 @@ class HashIteratorLoopLoweringMixin:
         self: _HashIteratorLoopHost,
         *,
         stmt: HirFor,
-        spec: _HashIteratorSpec,
+        spec: HashIteratorSpec,
         mf: MirFunction,
         iter_var: MirVar,
         idx_addr: MirVar,
@@ -489,7 +489,7 @@ class HashIteratorLoopLoweringMixin:
         self: _HashIteratorLoopHost,
         iter_var: MirVar,
         iterator_type: HirType,
-        spec: _HashIteratorSpec,
+        spec: HashIteratorSpec,
     ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_collection_slot")
         slot.type = spec.collection_type
@@ -506,7 +506,7 @@ class HashIteratorLoopLoweringMixin:
     def _hash_iterator_index_slot(
         self: _HashIteratorLoopHost,
         iter_var: MirVar,
-        spec: _HashIteratorSpec,
+        spec: HashIteratorSpec,
     ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -523,7 +523,7 @@ class HashIteratorLoopLoweringMixin:
     def _hash_iterator_owned_slot(
         self: _HashIteratorLoopHost,
         iter_var: MirVar,
-        spec: _HashIteratorSpec,
+        spec: HashIteratorSpec,
     ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -539,10 +539,10 @@ class HashIteratorLoopLoweringMixin:
 
     def _hash_iterator_spec(
         self: _HashIteratorLoopHost, iterator_type: HirType
-    ) -> _HashIteratorSpec:
+    ) -> HashIteratorSpec:
         if self._is_dict_iterator_type(iterator_type):
             value_type = self._dict_iterator_value_type(iterator_type)
-            return _HashIteratorSpec(
+            return HashIteratorSpec(
                 prefix="dict",
                 collection_type=HirDictType(
                     key=value_type,
@@ -557,7 +557,7 @@ class HashIteratorLoopLoweringMixin:
             )
         if self._is_set_iterator_type(iterator_type):
             value_type = self._set_iterator_value_type(iterator_type)
-            return _HashIteratorSpec(
+            return HashIteratorSpec(
                 prefix="set",
                 collection_type=HirSetType(inner=value_type),
                 value_type=value_type,
@@ -575,13 +575,3 @@ class HashIteratorLoopLoweringMixin:
         if self._is_set_iterator_type(iterator_type):
             return self._set_iterator_value_type(iterator_type)
         raise TypeError(f"Unsupported hash iterator type {iterator_type}")
-
-
-@dataclass(frozen=True)
-class _HashIteratorSpec:
-    prefix: str
-    collection_type: HirType
-    value_type: HirType
-    len_opcode: Opcode
-    addr_opcode: Opcode
-    addr_meta_key: str

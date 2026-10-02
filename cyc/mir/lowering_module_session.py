@@ -59,7 +59,7 @@ class MirLoweringModuleSession:
         default_factory=dict
     )
     global_var_map: dict[tuple[str | None, str], MirVar] = field(default_factory=dict)
-    global_init_stack: list[tuple[MirVar, HirType]] = field(default_factory=list)
+    global_init_stack: list[tuple[MirVar, HirType | None]] = field(default_factory=list)
 
     @classmethod
     def create(cls) -> MirLoweringModuleSession:

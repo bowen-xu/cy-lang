@@ -59,6 +59,7 @@ from cyc.hir.nodes import (
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.dict_view_membership_contract import DictViewMembershipBlocks
 from cyc.mir.eh import MirEHRegion
 from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
@@ -79,6 +80,7 @@ from cyc.mir.function_contract import (
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
 )
+from cyc.mir.hash_iterator_contract import HashIteratorSpec
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -95,25 +97,8 @@ from cyc.mir.ir import (
 __all__: list[str] = ["FunctionLoweringHost"]
 
 
-class _HashIteratorSpec(Protocol):
-    """描述 hash iterator lowering 需要的静态规格。"""
-
-    prefix: str
-    collection_type: HirType
-    value_type: HirType
-    len_opcode: Opcode
-    addr_opcode: Opcode
-    addr_meta_key: str
-
-
-class _DictViewMembershipBlocks(Protocol):
-    """描述 dict-view membership 扫描的控制流 block。"""
-
-    cond: MirBasicBlock
-    body: MirBasicBlock
-    found: MirBasicBlock
-    step: MirBasicBlock
-    merge: MirBasicBlock
+_HashIteratorSpec = HashIteratorSpec
+_DictViewMembershipBlocks = DictViewMembershipBlocks
 
 class FunctionLoweringHost(Protocol):
     """声明函数 fragments 从完整 MIR lowerer 消费的能力。"""

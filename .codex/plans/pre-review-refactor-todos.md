@@ -4382,3 +4382,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 批量统一 lower/expression/attribute/constructor/exception/iterator/cleanup host 的私有参数名称与可选类型边界，补齐 dict-view storage、owned-value、destructor、sequence getitem 与 zero-cost region 的静态声明；仅调整静态协作契约，不改变运行时 MRO、cleanup、zero-cost EH、payload ownership 或 ABI。
 - `ruff check --fix cyc/mir`、`python -m compileall -q cyc/mir` 通过；`tests/unit/test_mir_eh.py` 与 `tests/integration/test_exception_integration.py` 为 `425 passed / 35 subtests`。MIR BasedPyright 由 `62` 降至 `16 errors / 2,149 warnings`。
 - 剩余 16 条集中在重复 `_DictViewMembershipBlocks`/`_HashIteratorSpec`、callable metadata Mapping/TypedDict 边界及两处 module-session 容器类型收窄；本批不宣称完整静态门禁、长函数拆分或 ABI/LLJIT/native 完成，后续统一处理。
+
+### 2026-10-02 PRE-002 MIR shared contract extraction
+
+- 新增 `hash_iterator_contract.py` 与 `dict_view_membership_contract.py`，由实现 fragment 与 `FunctionLoweringHost` 共同消费唯一的 `HashIteratorSpec`/`DictViewMembershipBlocks`；同时统一 callable metadata Mapping 边界，并将 module global-init stack 的 optional type 写回 session owner。
+- MIR BasedPyright 达到 `0 errors / 2,149 warnings`；Ruff、compileall 与 MIR EH/exception integration `425 passed / 35 subtests` 通过。运行时 MRO、loop CFG、membership short-circuit、cleanup、zero-cost EH、payload ownership 与 ABI 未改变。
+- 全仓 strict、TypeInferrer/LLVMCodeGen composition-root、长函数拆分以及最终 ABI/LLJIT/native gate 仍未完成，继续作为后续待办。
