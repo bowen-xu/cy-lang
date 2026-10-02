@@ -1,0 +1,647 @@
+"""Session-owned property facade for MIR lowering collaborators."""
+
+from __future__ import annotations
+
+from typing import cast
+
+from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.exception_effects import ExceptionEffectSummary
+from cyc.hir.nodes import (
+    HirClass,
+    HirFunction,
+    HirProtocol,
+    HirType,
+    HirVarDecl,
+)
+from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo
+from cyc.mir.eh import MirEHRegion
+from cyc.mir.function_contract import (
+    ClassCallableFieldStorageMetadata,
+    FunctionCaptureParameterModes,
+    FunctionExecutionState,
+    FunctionModuleState,
+    MirCallableStorageState,
+    MirFunctionContextState,
+    MirLoopState,
+    MirLoweringAnalysisState,
+)
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirTypeObjectConstructorTable,
+    MirTypeObjectStaticWitnessTable,
+    MirVar,
+)
+from cyc.mir.lowering_module_session import MirLoweringModuleSession
+
+__all__: list[str] = ["MirLoweringSessionFacade"]
+
+
+class MirLoweringSessionFacade:
+    """Expose lowering state owned by the composition root's session."""
+
+    @property
+    def _saved_internal_module_state(self) -> FunctionExecutionState | None:
+        """Return the optional internal-module execution snapshot."""
+
+        raise NotImplementedError
+
+    @_saved_internal_module_state.setter
+    def _saved_internal_module_state(
+        self, value: FunctionExecutionState | None
+    ) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _module_session(self) -> MirLoweringModuleSession:
+        """Return the module session supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_module_session.setter
+    def _module_session(self, value: MirLoweringModuleSession) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _function_context(self) -> MirFunctionContextState:
+        """Return the function context supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_function_context.setter
+    def _function_context(self, value: MirFunctionContextState) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _analysis_state(self) -> MirLoweringAnalysisState:
+        """Return analysis state supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_analysis_state.setter
+    def _analysis_state(self, value: MirLoweringAnalysisState) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _callable_storage_state(self) -> MirCallableStorageState:
+        """Return callable-storage state supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_callable_storage_state.setter
+    def _callable_storage_state(self, value: MirCallableStorageState) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _loop_state(self) -> MirLoopState:
+        """Return loop state supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_loop_state.setter
+    def _loop_state(self, value: MirLoopState) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]:
+        return self._function_context.zero_cost_regions
+
+    @_zero_cost_eh_region_stack.setter
+    def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None:
+        self._function_context.zero_cost_regions = value
+
+    @property
+    def _exception_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]:
+        return self._analysis_state.exception_effect_summary_cache
+
+    @_exception_effect_summary_cache.setter
+    def _exception_effect_summary_cache(
+        self, value: dict[int, ExceptionEffectSummary]
+    ) -> None:
+        self._analysis_state.exception_effect_summary_cache = value
+
+    @property
+    def _control_flow_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]:
+        return self._analysis_state.control_flow_effect_summary_cache
+
+    @_control_flow_effect_summary_cache.setter
+    def _control_flow_effect_summary_cache(
+        self, value: dict[int, ExceptionEffectSummary]
+    ) -> None:
+        self._analysis_state.control_flow_effect_summary_cache = value
+
+    @property
+    def _zero_cost_support_stack(self) -> set[int]:
+        return self._analysis_state.zero_cost_support_stack
+
+    @_zero_cost_support_stack.setter
+    def _zero_cost_support_stack(self, value: set[int]) -> None:
+        self._analysis_state.zero_cost_support_stack = value
+
+    @property
+    def _expected_clean_callable_type_stack(self) -> list[HirType | None]:
+        return self._callable_storage_state.expected_clean_callable_type_stack
+
+    @_expected_clean_callable_type_stack.setter
+    def _expected_clean_callable_type_stack(
+        self, value: list[HirType | None]
+    ) -> None:
+        self._callable_storage_state.expected_clean_callable_type_stack = value
+
+    @property
+    def _expected_clean_container_type_stack(self) -> list[HirType]:
+        return self._callable_storage_state.expected_clean_container_type_stack
+
+    @_expected_clean_container_type_stack.setter
+    def _expected_clean_container_type_stack(self, value: list[HirType]) -> None:
+        self._callable_storage_state.expected_clean_container_type_stack = value
+
+    @property
+    def _expected_tuple_elem_callable_abis_stack(
+        self,
+    ) -> list[tuple[str | None, ...]]:
+        return self._callable_storage_state.expected_tuple_elem_callable_abis_stack
+
+    @_expected_tuple_elem_callable_abis_stack.setter
+    def _expected_tuple_elem_callable_abis_stack(
+        self, value: list[tuple[str | None, ...]]
+    ) -> None:
+        self._callable_storage_state.expected_tuple_elem_callable_abis_stack = value
+
+    @property
+    def _force_legacy_callable_value_stack(self) -> list[bool]:
+        return self._callable_storage_state.force_legacy_callable_value_stack
+
+    @_force_legacy_callable_value_stack.setter
+    def _force_legacy_callable_value_stack(self, value: list[bool]) -> None:
+        self._callable_storage_state.force_legacy_callable_value_stack = value
+
+    @property
+    def _loop_stack(self) -> list[CleanupLoopInfo]:
+        return self._loop_state.loop_stack
+
+    @_loop_stack.setter
+    def _loop_stack(self, value: list[CleanupLoopInfo]) -> None:
+        self._loop_state.loop_stack = value
+
+    @property
+    def _for_depth(self) -> int:
+        return self._loop_state.for_depth
+
+    @_for_depth.setter
+    def _for_depth(self, value: int) -> None:
+        self._loop_state.for_depth = value
+
+    @property
+    def _classes(self) -> dict[str, HirClass]:
+        return self._module_session.classes
+
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None:
+        self._module_session.classes = value
+
+    @property
+    def _protocols(self) -> dict[str, HirProtocol]:
+        return self._module_session.protocols
+
+    @_protocols.setter
+    def _protocols(self, value: dict[str, HirProtocol]) -> None:
+        self._module_session.protocols = value
+
+    @property
+    def _class_fields(self) -> dict[str, dict[str, int]]:
+        return self._module_session.class_fields
+
+    @_class_fields.setter
+    def _class_fields(self, value: dict[str, dict[str, int]]) -> None:
+        self._module_session.class_fields = value
+
+    @property
+    def _class_methods(self) -> dict[str, set[str]]:
+        return self._module_session.class_methods
+
+    @_class_methods.setter
+    def _class_methods(self, value: dict[str, set[str]]) -> None:
+        self._module_session.class_methods = value
+
+    @property
+    def _module_name(self) -> str | None:
+        return self._module_session.module_name
+
+    @_module_name.setter
+    def _module_name(self, value: str | None) -> None:
+        self._module_session.module_name = value
+
+    @property
+    def _lowered_class_ids(self) -> set[int]:
+        return self._module_session.lowered_class_ids
+
+    @_lowered_class_ids.setter
+    def _lowered_class_ids(self, value: set[int]) -> None:
+        self._module_session.lowered_class_ids = value
+
+    @property
+    def _lowered_class_keys(self) -> set[tuple[str | None, str]]:
+        return self._module_session.lowered_class_keys
+
+    @_lowered_class_keys.setter
+    def _lowered_class_keys(self, value: set[tuple[str | None, str]]) -> None:
+        self._module_session.lowered_class_keys = value
+
+    @property
+    def _nested_functions(self) -> list[MirFunction]:
+        return self._module_session.nested_functions
+
+    @_nested_functions.setter
+    def _nested_functions(self, value: list[MirFunction]) -> None:
+        self._module_session.nested_functions = value
+
+    @property
+    def _nested_function_names(self) -> dict[int, str]:
+        return self._module_session.nested_function_names
+
+    @_nested_function_names.setter
+    def _nested_function_names(self, value: dict[int, str]) -> None:
+        self._module_session.nested_function_names = value
+
+    @property
+    def _nested_function_counter(self) -> int:
+        return self._module_session.nested_function_counter
+
+    @_nested_function_counter.setter
+    def _nested_function_counter(self, value: int) -> None:
+        self._module_session.nested_function_counter = value
+
+    @property
+    def _lowered_protocol_default_names(self) -> set[str]:
+        return self._module_session.lowered_protocol_default_names
+
+    @_lowered_protocol_default_names.setter
+    def _lowered_protocol_default_names(self, value: set[str]) -> None:
+        self._module_session.lowered_protocol_default_names = value
+
+    @property
+    def _module_global_decls(self) -> list[HirVarDecl]:
+        return self._module_session.module_global_declarations
+
+    @_module_global_decls.setter
+    def _module_global_decls(self, value: list[HirVarDecl]) -> None:
+        self._module_session.module_global_declarations = value
+
+    @property
+    def _module_lifecycle_zero_cost_enabled(self) -> bool:
+        return self._module_session.lifecycle_zero_cost_enabled
+
+    @_module_lifecycle_zero_cost_enabled.setter
+    def _module_lifecycle_zero_cost_enabled(self, value: bool) -> None:
+        self._module_session.lifecycle_zero_cost_enabled = value
+
+    @property
+    def _legacy_callable_storage_target_names(self) -> set[str]:
+        return self._module_session.legacy_callable_storage_target_names
+
+    @_legacy_callable_storage_target_names.setter
+    def _legacy_callable_storage_target_names(self, value: set[str]) -> None:
+        self._module_session.legacy_callable_storage_target_names = value
+
+    @property
+    def _type_object_static_witness_tables(
+        self,
+    ) -> list[MirTypeObjectStaticWitnessTable]:
+        return self._module_session.static_witness_tables
+
+    @_type_object_static_witness_tables.setter
+    def _type_object_static_witness_tables(
+        self, value: list[MirTypeObjectStaticWitnessTable]
+    ) -> None:
+        self._module_session.static_witness_tables = value
+
+    @property
+    def _type_object_constructor_tables(
+        self,
+    ) -> list[MirTypeObjectConstructorTable]:
+        return self._module_session.constructor_tables
+
+    @_type_object_constructor_tables.setter
+    def _type_object_constructor_tables(
+        self, value: list[MirTypeObjectConstructorTable]
+    ) -> None:
+        self._module_session.constructor_tables = value
+
+    @property
+    def _type_object_static_witness_table_counter(self) -> int:
+        return self._module_session.static_witness_table_counter
+
+    @_type_object_static_witness_table_counter.setter
+    def _type_object_static_witness_table_counter(self, value: int) -> None:
+        self._module_session.static_witness_table_counter = value
+
+    @property
+    def _type_object_constructor_table_counter(self) -> int:
+        return self._module_session.constructor_table_counter
+
+    @_type_object_constructor_table_counter.setter
+    def _type_object_constructor_table_counter(self, value: int) -> None:
+        self._module_session.constructor_table_counter = value
+
+    @property
+    def _external_function_declaration_names(self) -> set[str]:
+        return self._module_session.external_function_declaration_names
+
+    @_external_function_declaration_names.setter
+    def _external_function_declaration_names(self, value: set[str]) -> None:
+        self._module_session.external_function_declaration_names = value
+
+    @property
+    def _vref_clean_callable_param_indices(self) -> dict[int, frozenset[int]]:
+        return self._module_session.vref_clean_callable_param_indices
+
+    @_vref_clean_callable_param_indices.setter
+    def _vref_clean_callable_param_indices(
+        self, value: dict[int, frozenset[int]]
+    ) -> None:
+        self._module_session.vref_clean_callable_param_indices = value
+
+    @property
+    def function_runtime_vref_method_names(self) -> set[str]:
+        return self._module_session.runtime_vref_method_names
+
+    @function_runtime_vref_method_names.setter
+    def function_runtime_vref_method_names(self, value: set[str]) -> None:
+        self._module_session.runtime_vref_method_names = value
+
+    @property
+    def function_runtime_vref_reachable_method_names(self) -> set[str]:
+        return self._module_session.runtime_vref_reachable_method_names
+
+    @function_runtime_vref_reachable_method_names.setter
+    def function_runtime_vref_reachable_method_names(self, value: set[str]) -> None:
+        self._module_session.runtime_vref_reachable_method_names = value
+
+    @property
+    def function_class_callable_storage(
+        self,
+    ) -> dict[str, ClassCallableFieldStorageMetadata]:
+        return self._module_session.class_callable_storage
+
+    @function_class_callable_storage.setter
+    def function_class_callable_storage(
+        self, value: dict[str, ClassCallableFieldStorageMetadata]
+    ) -> None:
+        self._module_session.class_callable_storage = value
+
+    @property
+    def _external_dependency_value_type_names(self) -> set[str]:
+        return self._module_session.external_value_type_names
+
+    @_external_dependency_value_type_names.setter
+    def _external_dependency_value_type_names(self, value: set[str]) -> None:
+        self._module_session.external_value_type_names = value
+
+    @property
+    def _external_dependency_value_type_origins(self) -> dict[str, str]:
+        return self._module_session.external_value_type_origins
+
+    @_external_dependency_value_type_origins.setter
+    def _external_dependency_value_type_origins(self, value: dict[str, str]) -> None:
+        self._module_session.external_value_type_origins = value
+
+    @property
+    def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]:
+        return self._module_session.global_var_map
+
+    @_global_var_map.setter
+    def _global_var_map(self, value: dict[tuple[str | None, str], MirVar]) -> None:
+        self._module_session.global_var_map = value
+
+    @property
+    def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]:
+        return self._module_session.global_init_stack
+
+    @_global_init_stack.setter
+    def _global_init_stack(self, value: list[tuple[MirVar, HirType | None]]) -> None:
+        self._module_session.global_init_stack = value
+
+    @property
+    def _by_ref_capture_names(self) -> set[str]:
+        return self._function_context.by_ref_capture_names
+
+    @_by_ref_capture_names.setter
+    def _by_ref_capture_names(self, value: set[str]) -> None:
+        self._function_context.by_ref_capture_names = value
+
+    @property
+    def _capture_parameter_modes(self) -> FunctionCaptureParameterModes:
+        return self._function_context.capture_parameter_modes
+
+    @_capture_parameter_modes.setter
+    def _capture_parameter_modes(self, value: FunctionCaptureParameterModes) -> None:
+        self._function_context.capture_parameter_modes = value
+
+    @property
+    def _current_function_origin_module(self) -> str | None:
+        return self._function_context.current_origin_module
+
+    @_current_function_origin_module.setter
+    def _current_function_origin_module(self, value: str | None) -> None:
+        self._function_context.current_origin_module = value
+
+    @property
+    def _current_hir_func(self) -> HirFunction | None:
+        return self._function_context.current_hir_function
+
+    @_current_hir_func.setter
+    def _current_hir_func(self, value: HirFunction | None) -> None:
+        self._function_context.current_hir_function = value
+
+    @property
+    def _match_narrowing_stack(self) -> list[dict[str, MirVar | None]]:
+        return self._function_context.match_narrowing_stack
+
+    @_match_narrowing_stack.setter
+    def _match_narrowing_stack(
+        self, value: list[dict[str, MirVar | None]]
+    ) -> None:
+        self._function_context.match_narrowing_stack = value
+
+    @property
+    def _grounding(self) -> GroundingSpace:
+        return self._function_context.grounding
+
+    @_grounding.setter
+    def _grounding(self, value: GroundingSpace) -> None:
+        self._function_context.grounding = value
+
+    @property
+    def _current_func(self) -> MirFunction:
+        return cast(MirFunction, self._function_context.current_function)
+
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None:
+        self._function_context.current_function = value
+
+    @property
+    def _current_block(self) -> MirBasicBlock:
+        return cast(MirBasicBlock, self._function_context.current_block)
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self._function_context.current_block = value
+
+    @property
+    def _var_map(self) -> dict[str, MirVar]:
+        return self._function_context.variables
+
+    @_var_map.setter
+    def _var_map(self, value: dict[str, MirVar]) -> None:
+        self._function_context.variables = value
+
+    @property
+    def _cleanup_vars(self) -> list[CleanupEntry]:
+        return self._function_context.cleanup_entries
+
+    @_cleanup_vars.setter
+    def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
+        self._function_context.cleanup_entries = value
+
+    def _set_current_block(self, block: MirBasicBlock) -> None:
+        """Switch the active block through the controlled session boundary."""
+
+        self._current_block = block
+
+    def capture_function_execution_state(self) -> FunctionExecutionState:
+        """Return an atomic snapshot of function execution state."""
+
+        return FunctionExecutionState(
+            current_function=cast(MirFunction | None, self._current_func),
+            current_block=cast(MirBasicBlock | None, self._current_block),
+            variables=self._var_map,
+            cleanup_entries=self._cleanup_vars,
+            by_ref_capture_names=self._by_ref_capture_names,
+            capture_parameter_modes=self._capture_parameter_modes,
+            current_origin_module=self._current_function_origin_module,
+            current_hir_function=self._current_hir_func,
+            match_narrowing_stack=self._match_narrowing_stack,
+            zero_cost_regions=self._zero_cost_eh_region_stack,
+            grounding=self._grounding,
+        )
+
+    def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
+        """Install one function execution state snapshot atomically."""
+
+        self._current_func = cast(MirFunction, state.current_function)
+        self._current_block = cast(MirBasicBlock, state.current_block)
+        self._var_map = state.variables
+        self._cleanup_vars = state.cleanup_entries
+        self._by_ref_capture_names = state.by_ref_capture_names
+        self._capture_parameter_modes = state.capture_parameter_modes
+        self._current_function_origin_module = state.current_origin_module
+        self._current_hir_func = state.current_hir_function
+        self._match_narrowing_stack = state.match_narrowing_stack
+        self._zero_cost_eh_region_stack = state.zero_cost_regions
+        self._grounding = state.grounding
+
+    def set_probe_function_state(
+        self,
+        current_func: MirFunction | None,
+        current_block: MirBasicBlock | None,
+        variables: dict[str, MirVar] | None = None,
+    ) -> None:
+        """Install the minimal function state needed by structure/ABI probes."""
+
+        self._current_func = cast(MirFunction, current_func)
+        self._current_block = cast(MirBasicBlock, current_block)
+        if variables is not None:
+            self._var_map = variables
+
+    def capture_function_module_state(self) -> FunctionModuleState:
+        """Return a snapshot of module-level function lowering state."""
+
+        return FunctionModuleState(
+            module_name=self._module_name,
+            classes=self._classes,
+            protocols=self._protocols,
+            lowered_class_ids=self._lowered_class_ids,
+            lowered_class_keys=self._lowered_class_keys,
+            external_value_type_origins=self._external_dependency_value_type_origins,
+            external_value_type_names=self._external_dependency_value_type_names,
+            nested_functions=self._nested_functions,
+            nested_function_names=self._nested_function_names,
+            nested_function_counter=self._nested_function_counter,
+            lowered_protocol_default_names=self._lowered_protocol_default_names,
+            module_global_declarations=self._module_global_decls,
+            lifecycle_zero_cost_enabled=self._module_lifecycle_zero_cost_enabled,
+            legacy_callable_storage_target_names=self._legacy_callable_storage_target_names,
+            static_witness_tables=self._type_object_static_witness_tables,
+            constructor_tables=self._type_object_constructor_tables,
+            static_witness_table_counter=self._type_object_static_witness_table_counter,
+            constructor_table_counter=self._type_object_constructor_table_counter,
+            external_function_declaration_names=self._external_function_declaration_names,
+            vref_clean_callable_param_indices=self._vref_clean_callable_param_indices,
+            zero_cost_support_stack=self._zero_cost_support_stack,
+            runtime_vref_method_names=self.function_runtime_vref_method_names,
+            runtime_vref_reachable_method_names=(
+                self.function_runtime_vref_reachable_method_names
+            ),
+            class_callable_storage=self.function_class_callable_storage,
+        )
+
+    def apply_function_module_state(self, state: FunctionModuleState) -> None:
+        """Install one module-level function lowering state atomically."""
+
+        self._module_name = state.module_name
+        self._classes = state.classes
+        self._protocols = state.protocols
+        self._lowered_class_ids = state.lowered_class_ids
+        self._lowered_class_keys = state.lowered_class_keys
+        self._external_dependency_value_type_origins = state.external_value_type_origins
+        self._external_dependency_value_type_names = state.external_value_type_names
+        self._nested_functions = state.nested_functions
+        self._nested_function_names = state.nested_function_names
+        self._nested_function_counter = state.nested_function_counter
+        self._lowered_protocol_default_names = state.lowered_protocol_default_names
+        self._module_global_decls = state.module_global_declarations
+        self._module_lifecycle_zero_cost_enabled = state.lifecycle_zero_cost_enabled
+        self._legacy_callable_storage_target_names = (
+            state.legacy_callable_storage_target_names
+        )
+        self._type_object_static_witness_tables = state.static_witness_tables
+        self._type_object_constructor_tables = state.constructor_tables
+        self._type_object_static_witness_table_counter = (
+            state.static_witness_table_counter
+        )
+        self._type_object_constructor_table_counter = state.constructor_table_counter
+        self._external_function_declaration_names = (
+            state.external_function_declaration_names
+        )
+        self._vref_clean_callable_param_indices = (
+            state.vref_clean_callable_param_indices
+        )
+        self._zero_cost_support_stack = state.zero_cost_support_stack
+        self.function_runtime_vref_method_names = state.runtime_vref_method_names
+        self.function_runtime_vref_reachable_method_names = (
+            state.runtime_vref_reachable_method_names
+        )
+        self.function_class_callable_storage = state.class_callable_storage
+
+    def save_internal_module_execution_state(self) -> None:
+        """Save function state while lowering an internal module function."""
+
+        if self._saved_internal_module_state is not None:
+            raise RuntimeError("internal module lowering state is already active")
+        self._saved_internal_module_state = self.capture_function_execution_state()
+
+    def restore_internal_module_execution_state(self) -> None:
+        """Restore function state after lowering an internal module function."""
+
+        saved = self._saved_internal_module_state
+        if saved is None:
+            raise RuntimeError("internal module lowering state is not active")
+        self.apply_function_execution_state(saved)
+        self._saved_internal_module_state = None
