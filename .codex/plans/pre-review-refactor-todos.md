@@ -4844,3 +4844,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `cyc/codegen/codegen_session_facade.py`，集中承载 LLVMCodeGen 的 module cache、ABI metadata、vref/type-object descriptor、builder 和 HIR declaration index 属性；root 仅保留 session owner、provider 初始化与 orchestrator 装配。
 - Ruff、compileall、BasedPyright `0 errors / 0 warnings`；codegen type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `9596e02c`。
 - 保持 codegen session ownership、descriptor/layout、native/provider、zero-cost EH、payload ownership 与 MIR/LLVM ABI；MirLowerer/LLVMCodeGen 其余 feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR lowering session facade
+
+- 新增 `cyc/mir/lowering_session_facade.py`，集中承载 module declaration、analysis cache、callable-storage、loop、函数执行快照与模块执行快照属性；`MirLowerer` 只保留 session owner、受控 backing property 和 feature dispatch。
+- Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，提交 `6f6fa592`。
+- 保持 state snapshot 原子安装、cleanup/EH、callable ownership、MIR ABI 与既有 MRO 顺序；其余 lowerer feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。

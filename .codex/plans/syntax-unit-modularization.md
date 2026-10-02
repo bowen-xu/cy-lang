@@ -451,3 +451,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 LLVMCodeGen 的 session-owned cache、ABI metadata、vref/type-object descriptor、builder 和 HIR declaration index 属性迁入 `codegen_session_facade.py`；root 只保留真实 session、provider 初始化和 module orchestrator 装配。
 - 窄 codegen type-object/vref/EH 回归 `29 passed / 825 deselected`，Ruff/compileall/BasedPyright 全绿，提交 `9596e02c`；未改变 native/provider、zero-cost EH、payload ownership 或 MIR/LLVM ABI。
+
+### 2026-10-02：MIR lowering session facade
+
+- 将 MirLowerer 的 module declaration、analysis cache、callable-storage、loop state、函数执行快照与模块执行快照迁入 `lowering_session_facade.py`；root 只保留 `MirLoweringSession` owner、backing property 和 feature dispatch。
+- MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，Ruff/compileall/BasedPyright 全绿，提交 `6f6fa592`；保留原 feature MRO 顺序，不改变 cleanup、zero-cost EH、payload ownership 或 MIR ABI。
