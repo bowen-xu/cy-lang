@@ -4,7 +4,7 @@
 > 状态：核心 `cyc/` 规范批次已收口；用户已确认此前暂缓的 `typeflow/` 与 `tools/` 可以继续处理；composition root 与职责拆分库存仍在
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
-> 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。
+> 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
 本次统计明确排除：
 
@@ -4393,3 +4393,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - TypeFlow 当前 `basedpyright typeflow` 快照为 `0 errors / 7,772 warnings`；tools 两处工具层抽象实例化错误已通过显式 `type[_ModuleLowerer]` 工厂修复，目标文件 BasedPyright `0 errors`、Ruff 通过。
 - `tests/unit/test_compiler_runtime_optimization_gate.py` 在当前窄验证窗口内未返回结果，未计入通过项；后续需单独完成该 gate 及全量工具测试。全仓 warnings、composition-root session、长函数和 PRE-013 仍未完成。
+
+### 2026-10-02 PRE-002 compiler/codegen cache contract closure
+
+- `compiler.py` 的 `MirLowerer`/`LLVMCodeGen` 组合根实例化改为显式类型工厂；`_CompilerProfiler.stage()` 补齐 Protocol 返回契约。
+- `GlobalCodegenMixin._global_var_cache` 改为由 composition root 实现的 property contract；function body 初始化点、profiler Mapping/阶段摘要边界和 profile JSON writer 已收窄。
+- 目标文件 Ruff、compileall、BasedPyright `0 errors`；compiler/codegen 结构回归 `13 passed / 7 subtests`。未改变运行时 MRO、IR 生成、ownership、EH 或 ABI。
+- 明确 deferred：`profile_snapshots.py` 的动态 HIR/MIR 兼容读取、ANTLR/外部 lljit 边界、`TypeInferrer`/`MirLowerer`/`LLVMCodeGen` 完整 session 迁移、长函数拆分及最终 ABI/LLJIT/native gate；这些不计入本批完成。

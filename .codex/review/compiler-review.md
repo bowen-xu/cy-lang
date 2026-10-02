@@ -13,8 +13,8 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-09-29
-- 当前阶段：全仓手写 Python coding-standard strict 已绿；继续按真实职责闭包收口 dict view/HIR 初始化与 composition-root session，最终 PRE-013 尚未执行
+- 最近更新：2026-10-02
+- 当前阶段：全仓手写 Python coding-standard strict 已绿；MIR/TypeFlow/tools 的窄静态批次已收口，继续记录少量复杂边界为 deferred，最终 PRE-013 尚未执行
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
