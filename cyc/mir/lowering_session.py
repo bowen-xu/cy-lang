@@ -1,0 +1,38 @@
+"""MIR lowering composition root 的统一状态容器。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from cyc.mir.function_contract import (
+    MirCallableStorageState,
+    MirFunctionContextState,
+    MirLoopState,
+    MirLoweringAnalysisState,
+)
+from cyc.mir.lowering_module_session import MirLoweringModuleSession
+
+__all__: list[str] = ["MirLoweringSession"]
+
+
+@dataclass(slots=True)
+class MirLoweringSession:
+    """统一拥有一个 MIR lowering 实例的模块与函数状态。"""
+
+    module: MirLoweringModuleSession
+    function: MirFunctionContextState
+    analysis: MirLoweringAnalysisState
+    callable_storage: MirCallableStorageState
+    loop: MirLoopState
+
+    @classmethod
+    def create(cls) -> MirLoweringSession:
+        """创建一个空的 MIR lowering session。"""
+
+        return cls(
+            module=MirLoweringModuleSession.create(),
+            function=MirFunctionContextState.create(),
+            analysis=MirLoweringAnalysisState.create(),
+            callable_storage=MirCallableStorageState.create(),
+            loop=MirLoopState.create(),
+        )

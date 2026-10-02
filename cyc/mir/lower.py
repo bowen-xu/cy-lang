@@ -74,6 +74,7 @@ from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringMixin
 from cyc.mir.lower_statement_finally import StatementFinallyLoweringMixin
 from cyc.mir.lowering_capabilities import validate_mir_lowering_capabilities
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
+from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.lvalues import LvalueLoweringMixin
 from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.reflection import ReflectionLoweringMixin
@@ -138,24 +139,68 @@ class MirLowerer(
     @_zero_cost_eh_region_stack.setter
     def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None:
         self._function_context.zero_cost_regions = value
-    _analysis_state: MirLoweringAnalysisState
-    _callable_storage_state: MirCallableStorageState
-    _function_context: MirFunctionContextState
-    _loop_state: MirLoopState
+    _session: MirLoweringSession
+
+    @property
+    def _module_session(self) -> MirLoweringModuleSession:
+        """返回当前 lowering session 的模块状态。"""
+
+        return self._session.module
+
+    @_module_session.setter
+    def _module_session(self, value: MirLoweringModuleSession) -> None:
+        self._session.module = value
+
+    @property
+    @override
+    def _function_context(self) -> MirFunctionContextState:
+        """返回当前 lowering session 的函数状态。"""
+
+        return self._session.function
+
+    @_function_context.setter
+    def _function_context(self, value: MirFunctionContextState) -> None:
+        self._session.function = value
+
+    @property
+    def _analysis_state(self) -> MirLoweringAnalysisState:
+        """返回当前 lowering session 的分析状态。"""
+
+        return self._session.analysis
+
+    @_analysis_state.setter
+    def _analysis_state(self, value: MirLoweringAnalysisState) -> None:
+        self._session.analysis = value
+
+    @property
+    def _callable_storage_state(self) -> MirCallableStorageState:
+        """返回当前 lowering session 的 callable-storage 状态。"""
+
+        return self._session.callable_storage
+
+    @_callable_storage_state.setter
+    def _callable_storage_state(self, value: MirCallableStorageState) -> None:
+        self._session.callable_storage = value
+
+    @property
+    def _loop_state(self) -> MirLoopState:
+        """返回当前 lowering session 的循环状态。"""
+
+        return self._session.loop
+
+    @_loop_state.setter
+    def _loop_state(self, value: MirLoopState) -> None:
+        self._session.loop = value
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         # Exception state mixins initialize the zero-cost region stack during
         # ``super().__init__``; install its backing session before that call so
         # the delegated property remains valid throughout MRO construction.
-        self._function_context = MirFunctionContextState.create()
+        self._session = MirLoweringSession.create()
         super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
-        self._module_session: MirLoweringModuleSession = MirLoweringModuleSession.create()
-        self._analysis_state = MirLoweringAnalysisState.create()
-        self._callable_storage_state = MirCallableStorageState.create()
-        self._function_context = MirFunctionContextState.create()
-        self._loop_state = MirLoopState.create()
+        self._session = MirLoweringSession.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         # 函数/block/变量由 function context 统一拥有；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
