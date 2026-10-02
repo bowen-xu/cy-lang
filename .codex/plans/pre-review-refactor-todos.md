@@ -4697,3 +4697,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `lower_statement_finally.py` 新增 `StatementFinallyLoweringOrchestrator`，拥有 HIR statement dispatch、active finally body transfer 与 isolated finally scope 三项职责；`StatementFinallyLoweringMixin` 保留为兼容 façade，仅转发到协作者。
 - compileall、Ruff、目标生产模块 BasedPyright `0 errors / 0 warnings`；MIR dependency/EH/exception integration 回归 `441 passed / 48 subtests`；提交 `61127f11`。
 - 保持 statement dispatch 顺序、StopIteration break、finally stack 保存/恢复、scope cleanup、zero-cost EH、payload ownership 与 ABI；其余 MIR feature collaborator、TypeInferrer/LLVMCodeGen 完整迁移、长模块/长函数和全仓 warning 清理仍未完成。
+
+### 2026-10-02 PRE-004 MIR return dispatch collaborator
+
+- `lower_return_dispatch.py` 新增 `ReturnDispatchLoweringOrchestrator`，接管 return cleanup、值物化、按返回类型选择 copy/move 以及递归 callable-storage ABI metadata 投影；`ReturnDispatchLoweringMixin` 仅保留兼容 façade。
+- compileall、Ruff、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；return/callable-storage/MIR EH/exception integration 回归 `636 passed / 49 subtests`，提交 `317de73b`。
+- 保持 return terminator 顺序、finally/exception cleanup、array copy、payload ownership、MIR/LLVM ABI 与公共 lowering 入口；完整 `MirLowerer` feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。

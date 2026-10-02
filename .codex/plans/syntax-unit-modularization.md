@@ -321,3 +321,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - `lower_statement_finally.py` 将语句分派、finally transfer 和 scope 隔离迁入 `StatementFinallyLoweringOrchestrator`；旧 mixin 只作为兼容 façade，继续提供原始私有入口和 MRO 形状。
 - 这是 M5 的 feature-unit 增量证据：`LoweringHost` 成为唯一静态协作边界；MIR dependency/EH/exception integration `441 passed / 48 subtests`，提交 `61127f11`，其余 feature collaborator 仍待迁移。
+
+### 2026-10-02：MIR return dispatch collaborator
+
+- `lower_return_dispatch.py` 将 return cleanup、值物化、copy/move 选择和 callable-storage ABI metadata 投影迁入 `ReturnDispatchLoweringOrchestrator`；旧 mixin 只作为兼容 façade。
+- 这是 M5 的 feature-unit 增量证据：return implementation 只通过 `LoweringHost` 消费 lowerer 能力；return/callable-storage/MIR EH/exception integration `636 passed / 49 subtests`，提交 `317de73b`，其余 feature collaborator 仍待迁移。
