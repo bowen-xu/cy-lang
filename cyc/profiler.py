@@ -5,11 +5,12 @@ from __future__ import annotations
 import os
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 from cyc.profile_snapshots import (
     SCHEMA_VERSION,
@@ -299,7 +300,7 @@ class CompilerProfiler:
         except OSError:
             latest.write_text(str(self.run_dir), encoding="utf-8")
 
-    def _write_text_summary(self, profile: dict[str, object]) -> None:
+    def _write_text_summary(self, profile: Mapping[str, object]) -> None:
         lines = [
             f"command: {profile['command']}",
             f"input: {profile['input']}",
@@ -308,7 +309,7 @@ class CompilerProfiler:
             "",
             "stages:",
         ]
-        for stage in profile["stages"]:
+        for stage in cast(list[dict[str, object]], profile["stages"]):
             indent = "  " if stage["parent_id"] is not None else ""
             lines.append(f"{indent}- {stage['name']}: {stage['duration_ms']} ms")
         (self.run_dir / "profile.txt").write_text(

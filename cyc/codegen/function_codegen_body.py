@@ -42,16 +42,20 @@ class FunctionCodegenBodyMixin:
             return
 
         entry_block = self._append_basic_block(llvm_function, "entry")
-        self._builder = self._ir_builder_at(entry_block)
-        self._var_cache = {}
-        self._mir_var_cache = {}
-        self._unsigned_values = set()
+        self._builder = (
+            self._ir_builder_at(entry_block)
+        )  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._var_cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._mir_var_cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._unsigned_values = set()  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
         self._current_landing_blocks = (
             function_landing_blocks(function)
         )
         self._current_mir_function: MirFunction | None = function
         self._seed_function_globals()
-        self._block_cache = {"entry": entry_block}
+        self._block_cache = {
+            "entry": entry_block
+        }  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
 
         arguments = self._function_args(llvm_function)
         for index, parameter in enumerate(function.params):

@@ -48,7 +48,7 @@ from cyc.target_info import default_triple
 __all__: list[str] = ["LLVMCodeGen"]
 
 
-class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组合根 host
+class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride, reportIncompatibleVariableOverride]  # 组合根 host
     ABC,
     LLVMInstructionDispatchMixin,
     CallCodegenMixin,
@@ -182,10 +182,10 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
 
     @property
     @override
-    def _global_var_cache(self) -> dict[str, object]:
+    def _global_var_cache(self) -> dict[str, object]:  # pyright: ignore[reportIncompatibleVariableOverride]  # module-state property implements mixin field
         return self._module_state.global_var_cache
 
-    @_global_var_cache.setter
+    @_global_var_cache.setter  # pyright: ignore[reportIncompatibleVariableOverride]  # module-state property implements mixin field
     def _global_var_cache(self, value: dict[str, object]) -> None:
         self._module_state.global_var_cache = value
 

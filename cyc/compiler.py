@@ -54,6 +54,8 @@ class _CompilerProfiler(Protocol):
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
         """返回编译阶段上下文。"""
 
+        ...
+
     def event(self, name: str, **meta: object) -> None:
         """记录编译事件。"""
 
@@ -176,7 +178,8 @@ def compile_file(
         with profiler.stage("mir.lower", module=module_name):
             # split-object 构建把 imported definition 外部化，使主模块链接
             # dependency object，而不是再次生成相同定义。
-            lowerer = MirLowerer(
+            lowerer_type = cast(type[MirLowerer], MirLowerer)
+            lowerer = lowerer_type(
                 externalize_imported_dependencies=externalize_imported_dependencies
             )
             mir_module = lowerer.lower_module(hir_module)
@@ -195,7 +198,8 @@ def compile_file(
             if isinstance(declaration, HirProtocol)
         ),
     )
-    codegen = LLVMCodeGen(
+    codegen_type = cast(type[LLVMCodeGen], LLVMCodeGen)
+    codegen = codegen_type(
         module_name,
         ir_backend_provider=ir_backend_provider,
         declaration_context=declaration_context,

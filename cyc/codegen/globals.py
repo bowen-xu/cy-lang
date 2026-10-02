@@ -17,8 +17,18 @@ type _Cache = dict[str, object]
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
 
-    # 该字段由 composition root 的 module-state property 提供。
-    _global_var_cache: _Cache  # pyright: ignore[reportUninitializedInstanceVariable]  # 组合根注入
+    # 该属性由 composition root 的 module-state property 提供。
+    @property
+    def _global_var_cache(self) -> _Cache:
+        """返回 module global cache；具体存储由 composition root 提供。"""
+
+        raise NotImplementedError("composition root must provide global cache")
+
+    @_global_var_cache.setter
+    def _global_var_cache(self, value: _Cache) -> None:
+        """更新 module global cache；具体存储由 composition root 提供。"""
+
+        raise NotImplementedError("composition root must provide global cache")
 
     def _declare_global_var(
         self: GlobalCodegenHost,
