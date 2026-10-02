@@ -31,9 +31,7 @@ from cyc.hir.semantic_analysis.function_context import FunctionInferenceMixin
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 from cyc.hir.semantic_analysis.module_inference import (
-    append_monomorphized_functions,
-    infer_module_declarations,
-    prepare_module_bindings,
+    ModuleInferenceOrchestrator,
 )
 from cyc.hir.semantic_analysis.operator_calls import OperatorInferenceMixin
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
@@ -104,9 +102,11 @@ class TypeInferrer(
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
     _session: TypeInferenceSession
+    _module_orchestrator: ModuleInferenceOrchestrator
 
     def __init__(self) -> None:
         self._session = TypeInferenceSession()
+        self._module_orchestrator = ModuleInferenceOrchestrator(self)
         self._type_error_cls: type[Exception] = TypeInferError
 
     @property
@@ -474,11 +474,12 @@ class TypeInferrer(
         ```
         """
         self._reset_inference_session(module)
-        prepare_module_bindings(self, module)
-        infer_module_declarations(self, module)
+        return self._module_orchestrator.run(module)
+
+    def cache_protocol_runtime_classes(self) -> None:
+        """缓存当前模块的协议运行时类，供模块编排协作者调用。"""
+
         self._cache_protocol_runtime_classes()
-        append_monomorphized_functions(self, module)
-        return module
 
     def configure_module_bindings(
         self,

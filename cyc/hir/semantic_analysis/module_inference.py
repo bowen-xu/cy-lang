@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
@@ -23,6 +24,7 @@ from cyc.hir.semantic_analysis.type_alias_inference import (
 
 __all__: list[str] = [
     "ModuleInferenceHost",
+    "ModuleInferenceOrchestrator",
     "append_monomorphized_functions",
     "infer_module_declarations",
     "prepare_module_bindings",
@@ -70,6 +72,26 @@ class ModuleInferenceHost(Protocol):
     def infer_monomorphized_function(self, func: HirFunction) -> None:
         """推断一个待追加的单态化函数。"""
         ...
+
+    def cache_protocol_runtime_classes(self) -> None:
+        """缓存当前模块的协议运行时类。"""
+        ...
+
+
+@dataclass(slots=True)
+class ModuleInferenceOrchestrator:
+    """拥有模块级 HIR 推断的稳定阶段顺序。"""
+
+    host: ModuleInferenceHost
+
+    def run(self, module: HirModule) -> HirModule:
+        """按绑定、声明、协议缓存和单态化顺序完成模块推断。"""
+
+        prepare_module_bindings(self.host, module)
+        infer_module_declarations(self.host, module)
+        self.host.cache_protocol_runtime_classes()
+        append_monomorphized_functions(self.host, module)
+        return module
 
 
 def prepare_module_bindings(host: ModuleInferenceHost, module: HirModule) -> None:
