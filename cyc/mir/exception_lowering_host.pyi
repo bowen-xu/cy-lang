@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator, Sequence
 from contextlib import AbstractContextManager
-from typing import Protocol, TypeGuard
+from typing import Protocol, TypeGuard, override
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
@@ -50,28 +50,34 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     """汇总异常 lowering 对完整 MIR lowerer 的静态能力需求。"""
 
     @property
+    @override
     def _class_fields(self) -> dict[str, dict[str, int]]: ...
     @_class_fields.setter
     def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
     @property
+    @override
     def _classes(self) -> dict[str, HirClass]: ...
     @_classes.setter
     def _classes(self, value: dict[str, HirClass]) -> None: ...
     @property
+    @override
     def _cleanup_vars(self) -> list[CleanupEntry]: ...
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None: ...
     _constructor_cleanup_context_stack: list[ConstructorCleanupContext]
     _constructor_initialized_fields_stack: list[set[str]]
     @property
+    @override
     def _current_block(self) -> MirBasicBlock: ...
     @_current_block.setter
     def _current_block(self, value: MirBasicBlock) -> None: ...
     @property
+    @override
     def _current_func(self) -> MirFunction: ...
     @_current_func.setter
     def _current_func(self, value: MirFunction) -> None: ...
     @property
+    @override
     def _current_hir_func(self) -> HirFunction | None: ...
     @_current_hir_func.setter
     def _current_hir_func(self, value: HirFunction | None) -> None: ...
@@ -86,6 +92,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     _finally_pending_exception_stack: list[ExceptionLoweringStateSlots | None]
     _finally_stack: list[FinallyFrame]
     @property
+    @override
     def _nested_functions(self) -> list[MirFunction]: ...
     @_nested_functions.setter
     def _nested_functions(self, value: list[MirFunction]) -> None: ...
@@ -96,6 +103,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     _suppress_zero_cost_catch_body_consumption: bool
     _try_stack: list[ExceptionTryTransferFrame]
     @property
+    @override
     def _var_map(self) -> dict[str, MirVar]: ...
     @_var_map.setter
     def _var_map(self, value: dict[str, MirVar]) -> None: ...
@@ -106,6 +114,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     _zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout]
     _zero_cost_catch_sequence_stack: list[MirCatchLandingSequence]
     @property
+    @override
     def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]: ...
     @_zero_cost_eh_region_stack.setter
     def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None: ...
@@ -114,7 +123,9 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
 
     def _reset_exception_lowering_state(self) -> None: ...
     def activate_mir_block(self, block: MirBasicBlock) -> None: ...
+    @override
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None: ...
+    @override
     def capture_function_execution_state(self) -> FunctionExecutionState: ...
     def replace_cleanup_entries(self, entries: list[CleanupEntry]) -> None: ...
     def replace_zero_cost_catch_cleanup_stack(
@@ -130,36 +141,45 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         caught_name: str,
         landing_sequence: MirCatchLandingSequence,
     ) -> None: ...
+    @override
     def _call_target_functions(
         self: FunctionLoweringHost,
         expr: HirCall,
     ) -> list[HirFunction]: ...
+    @override
     def _call_target_uses_unbridgeable_explicit_exception_abi(
         self,
         call: HirCall,
         resolved: HirFunction | None,
     ) -> bool: ...
+    @override
     def _class_name_from_type(
         self: FunctionLoweringHost,
         typ: HirType | None,
     ) -> str | None: ...
+    @override
     def _clean_callable_param_names(
         self: FunctionLoweringHost,
         func: HirFunction | None,
     ) -> set[str]: ...
+    @override
     def _clean_callable_list_param_names(
         self: FunctionLoweringHost,
         func: HirFunction | None,
     ) -> set[str]: ...
+    @override
     def _clean_callable_dict_param_names(
         self, func: HirFunction | None
     ) -> set[str]: ...
+    @override
     def _clean_callable_set_param_names(
         self, func: HirFunction | None
     ) -> set[str]: ...
+    @override
     def _clean_callable_tuple_param_names(
         self, func: HirFunction | None
     ) -> set[str]: ...
+    @override
     def _clean_callable_array_param_names(
         self, func: HirFunction | None
     ) -> set[str]: ...
@@ -175,14 +195,18 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         self,
         payload_value: MirVar,
     ) -> None: ...
+    @override
     def _emit_pending_destructors(self) -> None: ...
+    @override
     def _legacy_callable_boundary_param_names(
         self, func: HirFunction | None
     ) -> set[str]: ...
+    @override
     def _legacy_thrown_names_from_summary(
         self,
         summary: ExceptionEffectSummary,
     ) -> set[str] | None: ...
+    @override
     def _lower_stmt(self, statement: HirStatement) -> None: ...
     def _lower_zero_cost_catch_bodies(
         self,
@@ -192,6 +216,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         transferred_cleanup_names: set[str],
         thrown_names: set[str] | None,
     ) -> None: ...
+    @override
     def _mir_function_uses_zero_cost_exception_abi(
         self,
         func: MirFunction,
@@ -203,18 +228,22 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         *,
         flag_name: str = "exc_on",
     ) -> None: ...
+    @override
     def _walk_expressions(
         self,
         expr: HirExpression,
     ) -> Iterator[HirExpression]: ...
+    @override
     def _walk_statements(
         self,
         body: Sequence[HirStatement],
     ) -> Iterator[HirStatement]: ...
+    @override
     def _zero_cost_eh_region(
         self,
         region: MirEHRegion,
     ) -> AbstractContextManager[MirEHRegion]: ...
+    @override
     def _zero_cost_try_body_effect_summary(
         self,
         stmt: HirTry,
@@ -238,6 +267,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     ) -> ExceptionEffectSummary: ...
     def _active_except_binding_decl(self) -> HirVarDecl | None: ...
     def _active_zero_cost_catch_cleanup_label(self) -> str | None: ...
+    @override
     def _active_zero_cost_unwind_label(self) -> str | None: ...
     def _alloc_bool(self, _prefix: str) -> MirVar: ...
     def _apply_class_field_callable_storage_metadata(
@@ -329,6 +359,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _build_zero_cost_user_exception_object_raise_object(
         self, stmt: HirRaise
     ) -> ExceptionObjectSlots: ...
+    @override
     def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
     def _clean_callable_context_for_function(
         self, func: HirFunction | None
@@ -342,6 +373,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _compare_exception_type(
         self, exc_type_value: MirVar, expected_type_id: int
     ) -> MirVar: ...
+    @override
     def _complete_call_args(
         self,
         func: HirFunction,
@@ -378,6 +410,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         _initialized_fields: list[str] | None = None,
     ) -> None: ...
     def _emit_cleanup_range(self, _start: int, _end: int) -> None: ...
+    @override
     def _emit_constructor_call(
         self,
         *,
@@ -389,6 +422,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     ) -> None: ...
     def _emit_constructor_initialized_fields_cleanup(self) -> None: ...
     def _emit_current_scope_cleanups_for_exception(self) -> None: ...
+    @override
     def _emit_destructor_for_address(
         self, addr: MirVar, typ: HirType | None
     ) -> None: ...
@@ -405,6 +439,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _emit_exception_payload_dynamic_cleanup(
         self, payload_slot: MirVar, type_slot: MirVar
     ) -> None: ...
+    @override
     def _emit_exception_payload_dynamic_value_cleanup(
         self, payload_value: MirVar, type_value: MirVar
     ) -> None: ...
@@ -478,6 +513,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _explicit_catch_new_exception_can_store_before_cleanup(
         self, stmt: HirRaise
     ) -> bool: ...
+    @override
     def _expr_calls_explicit_exception_abi_function(
         self,
         expr: HirExpression,
@@ -496,9 +532,11 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool: ...
+    @override
     def _expr_may_unwind_before_assignment_completes(
         self, expression: HirExpression, visiting: set[int]
     ) -> bool: ...
+    @override
     def _expr_uses_dynamic_exception_abi_call(
         self,
         expr: HirExpression,
@@ -531,24 +569,30 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _function_exception_effect_summary(
         self, _function: HirFunction, _visiting: set[int] | None = None
     ) -> ExceptionEffectSummary: ...
+    @override
     def _is_array_iterator_type(
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_builtin_exception_raise(self, stmt: HirRaise) -> bool: ...
     def _is_current_except_record_view_alias_reraise(self, stmt: HirRaise) -> bool: ...
+    @override
     def _is_dict_view_iterator_type(
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_except_binding_reraise(self, stmt: HirRaise) -> bool: ...
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool: ...
+    @override
     def _is_list_iterator_type(
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
+    @override
     def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool: ...
+    @override
     def _is_set_iterator_type(
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_subclass_name(self, cls_name: str, base_name: str) -> bool: ...
+    @override
     def _is_tuple_iterator_type(
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
@@ -576,12 +620,15 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
     def _load_payload(self, slot: MirVar, name: str) -> MirVar: ...
     def _lower_bare_raise(self) -> None: ...
+    @override
     def _lower_constructor_arg_exprs(
         self, ctor: HirFunction | None, call: HirCall
     ) -> list[MirVar]: ...
     def _lower_except_binding_reraise(self, stmt: HirRaise) -> None: ...
     def _lower_exception_record_raise(self, stmt: HirRaise) -> None: ...
+    @override
     def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult: ...
+    @override
     def _lower_lvalue_addr(
         self, expression: HirExpression, *, use_narrowing: bool = True
     ) -> MirVar: ...
@@ -634,12 +681,14 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         class_name: str,
         payload_value: MirVar,
     ) -> None: ...
+    @override
     def _store_var(self, slot: MirVar, value: MirVar) -> None: ...
     def _store_var_int64(self, slot: MirVar, value: MirVar) -> None: ...
     def _try_body_may_unwind_in_current_zero_cost_context(
         self, stmt: HirTry
     ) -> bool: ...
     def _type_id(self, _typ: HirType | None) -> int: ...
+    @override
     def _uses_zero_cost_exceptions(
         self, _function: HirFunction | None = None
     ) -> bool: ...
@@ -746,6 +795,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _zero_cost_user_exception_raise_parts(
         self, statement: HirRaise
     ) -> tuple[str, HirFunction | None, HirCall]: ...
+    @override
     def _zero_value(
         self, function: MirFunction, value_type: HirType | None
     ) -> MirVar: ...
