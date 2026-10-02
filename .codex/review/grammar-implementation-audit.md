@@ -2427,3 +2427,8 @@ native provider、ownership、EH 或 ABI。完整 codegen collaborator、长模�
 2026-10-02 all-scope coding-standard refresh：规范审计覆盖 `949 modules / 0 findings`，全量 compileall 与手写范围 Ruff 通过；
 `typeflow/`、`tools/` 不再有 coding-standard 遗留。该证据不等于 BasedPyright warning 清零或三大 composition-root 完整迁移，
 也不替代最终 ABI/LLJIT/native 门禁；这些仍列为未完成。
+
+2026-10-02 MIR iterator-family override closure：7 个 iterator/loop fragment 共 35 个 `@override` 契约补齐；目标无 error，iterator
+metadata/MIR EH/scope/sequence 回归 `450 passed`，全量 warning `22,006 -> 21,965`。提交 `4a5d16e9`；未修改 grammar、生成物或
+`lljit/`，loop CFG、ownership、cleanup、zero-cost EH 与 MIR/LLVM ABI 保持不变。剩余 warning、长模块、composition-root collaborator
+和 PRE-013 最终门禁继续列为未完成。

@@ -4614,3 +4614,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   与手写范围 Ruff 也全绿。
 - 这项证据覆盖此前暂缓的 `typeflow/`、`tools/` 规范门禁，后续不再把 coding-standard 作为未完成项；BasedPyright warning 库存、
   长模块/长函数拆分、三个 composition-root 的完整 collaborator 迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-02 PRE-002 MIR iterator-family override closure
+
+- `hash_iterator_loops.py`、`array_iterator_loops.py`、`list_iterator_loops.py`、`tuple_iterator_loops.py`、`sequence_loops.py`、
+  `dict_views.py` 与 `range_loops.py` 共 35 个真实 host 覆盖点补齐 `@override`，统一 iterator/loop fragment 的静态继承边界。
+- compileall、Ruff、目标 BasedPyright 无 error；iterator metadata/MIR EH/scope/sequence integration 回归 `450 passed`；全量 warning
+  `22,006 -> 21,965`，生成/来源边界 error 仍为 `1,073`。提交 `4a5d16e9`。
+- 未改变 loop CFG、迭代顺序、callable-storage ownership、cleanup、zero-cost EH 或 ABI；剩余非 override warning、长模块拆分、
+  composition-root feature collaborator 与 PRE-013 最终门禁继续列为未完成。

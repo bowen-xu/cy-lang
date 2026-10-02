@@ -2248,3 +2248,7 @@ IR builder、LLVM 类型初始化、native provider、ownership、EH 或 ABI，�
 2026-10-02 all-scope coding-standard refresh：`audit_python_coding_standard.py --scope all --strict` 覆盖 `949 modules / 0 findings`；
 `compileall -q cyc typeflow tools` 与手写范围 Ruff 全绿。此前暂缓的 `typeflow/`、`tools/` Python 规范门禁已完成；剩余为 BasedPyright
 warning、完整 composition-root/collaborator 解耦、长模块/长函数及最终 ABI/LLJIT/native 门禁。
+
+2026-10-02 MIR iterator-family override closure：7 个 iterator/loop fragment 共 35 个真实 host 覆盖点补齐 `@override`；compileall、
+Ruff、目标 BasedPyright 无 error，iterator metadata/MIR EH/scope/sequence 回归 `450 passed`，全量 warning `22,006 -> 21,965`。
+提交 `4a5d16e9`；未改变 loop CFG、迭代顺序、callable-storage ownership、cleanup、zero-cost EH 或 ABI，剩余结构拆分与最终门禁仍待完成。
