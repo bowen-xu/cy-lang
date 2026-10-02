@@ -4745,3 +4745,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `llvm_instruction_dispatch.py` 新增 `LLVMInstructionDispatchOrchestrator`，通过窄 `LLVMInstructionDispatchHost` 统一 MIR opcode 到 memory/numeric/container/EH/call/vref/variant feature host 的分派；旧 `LLVMInstructionDispatchMixin` 仅保留兼容 façade。
 - compileall、Ruff、feature ownership audit 全绿；codegen/type/EH/vref/ABI 相关完整回归在协作者迁移版本为 `960 passed / 143 subtests`，静态边界修正后的窄结构回归为 `29 passed / 27 subtests`；BasedPyright `0 errors / 8 protected-access warnings`；提交 `e71f35a5`。
 - 保持 opcode dispatch 顺序、BITCAST 类型校验、throw/invoke、vref/type-object、container cleanup、native/provider 边界和 MIR/LLVM ABI；其余 LLVMCodeGen feature collaborator、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-009 codegen string builtin family
+
+- 将 `call_codegen_dispatch_and_string_builtins.py` 中的 `_emit_str_literal_call`、byte/string slice、codepoint 和 grapheme length emitter 迁入独立 `CallCodegenStringBuiltinsMixin`；CALL/callable 分派保留在原模块，`CallCodegenMixin` 通过显式 MRO 组合两项职责。
+- compileall、Ruff、feature ownership audit 全绿；codegen/EH/type/function 回归 `868 passed / 89 subtests`，异常/string integration `282 passed / 35 subtests`；BasedPyright `0 errors / 32 call-result warnings`；提交 `96ecdbcb`。
+- 保持 string borrowed-view、UTF-8/trap、Unicode grapheme、CALL opcode dispatch、zero-cost EH、native/provider 边界与 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。

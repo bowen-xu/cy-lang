@@ -362,3 +362,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - `llvm_instruction_dispatch.py` 将 MIR opcode 分派迁入 `LLVMInstructionDispatchOrchestrator`，通过窄 `LLVMInstructionDispatchHost` 连接 memory、numeric、container、EH、call、vref 与 variant feature host；旧 mixin 只作为兼容 façade。
 - 这是 M6 的 codegen feature-unit 增量证据：compileall/Ruff/feature ownership 全绿，完整迁移回归 `960 passed / 143 subtests`，静态修正后的窄结构回归 `29 passed / 27 subtests`，提交 `e71f35a5`；BasedPyright 保持 `0 errors`，仅 8 条 protected-access warnings。
 - 未改变 opcode 顺序、BITCAST 类型校验、throw/invoke、cleanup、native/provider 边界或 MIR/LLVM ABI；其余 codegen feature collaborator、长模块/长函数与 PRE-013 最终门禁仍待完成。
+
+### 2026-10-02：codegen string builtin family
+
+- 将 call family 的 string literal、byte/slice、codepoint 和 grapheme length emitter 迁入 `CallCodegenStringBuiltinsMixin`；CALL/callable dispatch 留在 `CallCodegenDispatchAndStringBuiltinsMixin`，`CallCodegenMixin` 仅负责明确的 feature 顺序组合。
+- 这是 M6 的职责拆分证据：codegen/EH/type/function 回归 `868 passed / 89 subtests`，exception/string integration `282 passed / 35 subtests`，compileall/Ruff/feature ownership 全绿，提交 `96ecdbcb`；BasedPyright `0 errors`，保留 32 条 call-result warnings。
+- 未改变 borrowed string view、UTF-8/trap、Unicode grapheme、CALL dispatch、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
