@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-__all__: list[str] = ["FunctionModuleGlobalAbiMixin"]
+from dataclasses import dataclass
+
+__all__: list[str] = [
+    "FunctionModuleGlobalAbiMixin",
+    "FunctionModuleGlobalAbiOrchestrator",
+]
 
 from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.nodes import (
@@ -21,32 +26,40 @@ from cyc.mir.variant_contract import (
 )
 
 
-class FunctionModuleGlobalAbiMixin:
-    """封装 dynamic_abi_analysis 相关的 MIR lowering 行为。"""
+@dataclass(slots=True)
+class FunctionModuleGlobalAbiOrchestrator:
+    """拥有模块全局初始化的 zero-cost ABI 查询。"""
 
-    def _module_global_initializer_is_zero_cost_safe(
-        self: FunctionLoweringHost, initializer: HirExpression
+    host: FunctionLoweringHost
+
+    def module_global_initializer_is_zero_cost_safe(
+        self,
+        initializer: HirExpression,
     ) -> bool:
-        for node in self._walk_expressions(initializer):
-            if self._expr_uses_dynamic_exception_abi_call(node):
+        """判断模块全局 initializer 是否可走 zero-cost ABI。"""
+
+        host = self.host
+        for node in host._walk_expressions(initializer):
+            if host._expr_uses_dynamic_exception_abi_call(node):
                 return False
             if not isinstance(node, HirCall):
                 continue
-            targets = self._call_target_functions(node)
+            targets = self.call_target_functions(node)
             if not targets:
-                if self._module_global_call_is_zero_cost_data_construction(node):
+                if self.module_global_call_is_zero_cost_data_construction(node):
                     continue
                 return False
             for resolved in targets:
-                if self._call_target_uses_unbridgeable_explicit_exception_abi(
+                if host._call_target_uses_unbridgeable_explicit_exception_abi(
                     node, resolved
                 ):
                     return False
         return True
 
-    def _module_global_call_is_zero_cost_data_construction(
-        self: FunctionLoweringHost, call: HirCall
-    ) -> bool:
+    def module_global_call_is_zero_cost_data_construction(self, call: HirCall) -> bool:
+        """判断调用是否只是可安全构造的模块级 class value。"""
+
+        host = self.host
         callee = (call).callee
         if not isinstance(callee, HirNameRef):
             return False
@@ -61,18 +74,16 @@ class FunctionModuleGlobalAbiMixin:
             return False
         if (call).kwargs:
             return False
-        return self._class_value_storage_supports_zero_cost_fast_path(target)
+        return host._class_value_storage_supports_zero_cost_fast_path(target)
 
-    def _call_target_functions(
-        self: FunctionLoweringHost, expr: HirCall
-    ) -> list[HirFunction]:
+    def call_target_functions(self, expr: HirCall) -> list[HirFunction]:
+        """收集调用表达式解析出的唯一目标函数。"""
+
         targets: list[HirFunction] = []
         resolved = (expr).resolved_func
         if isinstance(resolved, HirFunction):
             targets.append(resolved)
-        for case in resolved_variant_method_cases(
-            expr.runtime_dispatch.variant_method_cases
-        ):
+        for case in resolved_variant_method_cases(expr.runtime_dispatch.variant_method_cases):
             targets.append(case.method)
         for (
             _actual_type,
@@ -105,11 +116,16 @@ class FunctionModuleGlobalAbiMixin:
             unique.append(target)
         return unique
 
-    def _module_global_class_initializer_is_zero_cost_safe(
-        self: FunctionLoweringHost, decl: HirVarDecl, class_name: str
+    def module_global_class_initializer_is_zero_cost_safe(
+        self,
+        decl: HirVarDecl,
+        class_name: str,
     ) -> bool:
-        cls = self._classes.get(class_name)
-        if cls is None or not self._module_global_class_supports_zero_cost_lifecycle(
+        """判断 class 全局初始化是否满足 zero-cost 生命周期约束。"""
+
+        host = self.host
+        cls = host._classes.get(class_name)
+        if cls is None or not self.module_global_class_supports_zero_cost_lifecycle(
             cls
         ):
             return False
@@ -118,11 +134,11 @@ class FunctionModuleGlobalAbiMixin:
             return True
         assign_func = resolved_class_assign_function(decl)
         if isinstance(assign_func, HirFunction):
-            if self._static_function_uses_unbridgeable_explicit_exception_abi(
+            if host._static_function_uses_unbridgeable_explicit_exception_abi(
                 assign_func
             ):
                 return False
-            return self._module_global_initializer_is_zero_cost_safe(initializer)
+            return self.module_global_initializer_is_zero_cost_safe(initializer)
         if not isinstance(initializer, HirCall) or not isinstance(
             initializer.callee, HirNameRef
         ):
@@ -132,19 +148,69 @@ class FunctionModuleGlobalAbiMixin:
             target = target.class_alias_target
         if not isinstance(target, HirClass) or target.name != class_name:
             return False
-        ctor = self._resolved_constructor_for_call(initializer)
-        if self._static_function_uses_unbridgeable_explicit_exception_abi(ctor):
+        ctor = host._resolved_constructor_for_call(initializer)
+        if host._static_function_uses_unbridgeable_explicit_exception_abi(ctor):
             return False
-        return self._module_global_initializer_is_zero_cost_safe(initializer)
+        return self.module_global_initializer_is_zero_cost_safe(initializer)
 
-    def _module_global_class_supports_zero_cost_lifecycle(
-        self: FunctionLoweringHost, cls: HirClass
+    def module_global_class_supports_zero_cost_lifecycle(
+        self,
+        cls: HirClass,
     ) -> bool:
-        if self._is_generic_class_template(cls):
+        """判断 class 的字段与继承布局是否支持 zero-cost 生命周期。"""
+
+        host = self.host
+        if host._is_generic_class_template(cls):
             return False
-        if not self._exception_class_matches_builtin_base(cls.name):
-            if not self._class_nominal_bases_support_zero_cost_storage(cls):
+        if not host._exception_class_matches_builtin_base(cls.name):
+            if not host._class_nominal_bases_support_zero_cost_storage(cls):
                 return False
-            if not self._class_fields_support_zero_cost_fast_path(cls):
+            if not host._class_fields_support_zero_cost_fast_path(cls):
                 return False
         return True
+
+
+class FunctionModuleGlobalAbiMixin:
+    """兼容 façade，委托模块全局 ABI 查询协作者。"""
+
+    def _module_global_initializer_is_zero_cost_safe(
+        self: FunctionLoweringHost,
+        initializer: HirExpression,
+    ) -> bool:
+        return FunctionModuleGlobalAbiOrchestrator(
+            self
+        ).module_global_initializer_is_zero_cost_safe(initializer)
+
+    def _module_global_call_is_zero_cost_data_construction(
+        self: FunctionLoweringHost,
+        call: HirCall,
+    ) -> bool:
+        return FunctionModuleGlobalAbiOrchestrator(
+            self
+        ).module_global_call_is_zero_cost_data_construction(call)
+
+    def _call_target_functions(
+        self: FunctionLoweringHost,
+        expr: HirCall,
+    ) -> list[HirFunction]:
+        return FunctionModuleGlobalAbiOrchestrator(self).call_target_functions(expr)
+
+    def _module_global_class_initializer_is_zero_cost_safe(
+        self: FunctionLoweringHost,
+        decl: HirVarDecl,
+        class_name: str,
+    ) -> bool:
+        return FunctionModuleGlobalAbiOrchestrator(
+            self
+        ).module_global_class_initializer_is_zero_cost_safe(
+            decl,
+            class_name,
+        )
+
+    def _module_global_class_supports_zero_cost_lifecycle(
+        self: FunctionLoweringHost,
+        cls: HirClass,
+    ) -> bool:
+        return FunctionModuleGlobalAbiOrchestrator(
+            self
+        ).module_global_class_supports_zero_cost_lifecycle(cls)
