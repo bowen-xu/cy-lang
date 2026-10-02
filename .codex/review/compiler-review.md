@@ -2325,3 +2325,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 tools LLJIT migration-status checks：将 migration status 输出、JSON 持久化和 completion blocker 展示提取为 `_run_migration_status_checks`；`6 passed / 54 deselected`，Ruff/compileall/coding-standard `955/0`，提交 `42138cc6`。不改变 status builder、completion gate 或 fail-closed 语义。
 
 2026-10-02 tools LLJIT CLI typed arguments：以不可变 `_Arguments` dataclass 和 `_parse_args()` 替代协作者间的 untyped argparse Namespace 传播；保留所有 CLI 选项、输出契约和 fail-closed gate。Ruff/compileall/BasedPyright `0 errors / 37 existing warnings`，相关回归 `26 passed / 34 deselected`，提交 `024fd07b`。
+
+2026-10-02 TypeFlow summary parameter boundary：新增 `engine_summary_parameters.py`，以 `SummaryParameterCallbacks` 明确参数占位/返回归一化所需能力；solver 兼容入口只负责回调装配。TypeFlow `2143 passed / 587 subtests`，Ruff/compileall/目标 BasedPyright `0 errors / 84 existing warnings`，提交 `8476fa5b`。

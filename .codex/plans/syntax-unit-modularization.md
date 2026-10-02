@@ -422,3 +422,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 为 `cy_lljit_audit_cli.py` 引入 `_Arguments` typed dataclass 和 `_parse_args()`，让 support/producer/status 协作者只依赖显式参数契约，不再接收动态 `argparse.Namespace`。
 - 目标 BasedPyright `0 errors / 37 existing warnings`，CLI 相关回归 `26 passed / 34 deselected`，提交 `024fd07b`；未改变参数解析、JSON/text、allowlist 或 completion gate 行为。
+
+### 2026-10-02：TypeFlow summary parameter boundary
+
+- 将 summary 参数占位环境准备与 declared-return 归一化迁入 `engine_summary_parameters.py`；通过 `SummaryParameterCallbacks` 传入解析、可赋值性、coercion、const/ref boundary 和 type-member 能力，避免新模块依赖 solver 具体实现。
+- TypeFlow `2143 passed / 587 subtests`，Ruff/compileall/目标 BasedPyright `0 errors`，提交 `8476fa5b`；未改变 summary effects、borrow/ref/lvalue ownership、return normalization 或收敛顺序。

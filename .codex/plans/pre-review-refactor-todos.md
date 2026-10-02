@@ -4807,3 +4807,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tools/cy_lljit_audit_cli.py` 新增不可变 `_Arguments` dataclass 与 `_parse_args()`，将 argparse Namespace 的动态属性传播收窄为显式类型；命令行选项、JSON/text 输出、completion gate 与退出码保持兼容。
 - Ruff、compileall、BasedPyright `0 errors / 37 existing warnings`，相关 CLI/producer/migration-status 回归 `26 passed / 34 deselected`，提交 `024fd07b`。
 - 该批次仅收口静态类型边界；三大 composition-root 完整 collaborator、特殊长模块/长函数、剩余 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-010 TypeFlow summary parameter boundary
+
+- 新增 `typeflow/engine_summary_parameters.py`，独立拥有 summary 参数占位环境准备与 declared-return 归一化；`SummarySolver` 仅装配窄的 `SummaryParameterCallbacks` 并保留兼容入口。
+- compileall、Ruff、目标 BasedPyright `0 errors / 84 existing warnings`，TypeFlow 相关回归 `2143 passed / 587 subtests`，提交 `8476fa5b`。
+- 保持参数 annotation/coercion、object/contained placeholder、borrow/ref/lvalue 清理、const value、return assignability 与 summary 收敛语义；三大 composition-root、特殊长函数、全仓 warning 与 PRE-013 仍未完成。

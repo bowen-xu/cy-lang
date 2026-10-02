@@ -2503,3 +2503,5 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-02 tools LLJIT migration-status checks：`cy_lljit_audit_cli.py` 由 `_run_migration_status_checks` 负责 status JSON/text 输出与 completion blocker；migration-status/completion 回归 `6 passed / 54 deselected`，提交 `42138cc6`。
 
 2026-10-02 tools LLJIT CLI typed arguments：`cy_lljit_audit_cli.py` 通过 `_Arguments` dataclass 明确 CLI 参数类型，并将解析与执行隔离；不改变 migration inventory、producer/support IR audit 或 completion gate 行为。目标 BasedPyright `0 errors / 37 existing warnings`，CLI 相关回归 `26 passed / 34 deselected`，提交 `024fd07b`。
+
+2026-10-02 TypeFlow summary parameter boundary：`engine_summary_parameters.py` 独立承载参数 placeholder/local environment 与 declared-return normalization，solver 通过 typed callback bundle 调用；不改变 TypeFlow summary ownership、effect/borrow/ref facts 或收敛顺序。`2143 passed / 587 subtests`，提交 `8476fa5b`。
