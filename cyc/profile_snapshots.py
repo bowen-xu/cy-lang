@@ -7,11 +7,11 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sized
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__: list[str] = [
     "SCHEMA_VERSION",
@@ -40,6 +40,35 @@ def _optional_attribute(node: object, name: str, default: object = None) -> obje
         return getattr(node, name)
     except AttributeError:
         return default
+
+
+def _as_list(value: object) -> list[object]:
+    """把外部 HIR/MIR 容器收窄为可遍历列表。"""
+
+    if value is None:
+        return []
+    return list(cast(Iterable[object], value))
+
+
+def _as_mapping(value: object) -> Mapping[object, object]:
+    """把外部 HIR/MIR 映射收窄为只读 mapping 视图。"""
+
+    if value is None:
+        return {}
+    return cast(Mapping[object, object], value)
+
+
+def _safe_len(value: object, *, fallback: int = 0) -> int:
+    """读取兼容对象长度；非 sized 外部字段使用稳定 fallback。"""
+
+    return len(value) if isinstance(value, Sized) else fallback
+
+
+def _optional_text(node: object, name: str, default: str | None = None) -> str | None:
+    """读取应为文本的兼容字段，并保留缺失值语义。"""
+
+    value = _optional_attribute(node, name, default)
+    return value if isinstance(value, str) else default
 
 
 class _SnapshotArtifactWriter(Protocol):
@@ -104,27 +133,32 @@ def _snapshot_hir(name: str, hir_module: object, *, level: str) -> dict[str, obj
         "is_entry": _optional_attribute(hir_module, "include_entry_declarations", None),
     }
     data = _base_snapshot(kind="hir", stage=name, module=module)
-    declarations = list(_optional_attribute(hir_module, "declarations", []) or [])
-    body = list(_optional_attribute(hir_module, "body", []) or [])
-    imports = list(_optional_attribute(hir_module, "imports", []) or [])
-    nodes = []
-    edges = []
+    declarations = _as_list(_optional_attribute(hir_module, "declarations", []))
+    body = _as_list(_optional_attribute(hir_module, "body", []))
+    imports = _as_list(_optional_attribute(hir_module, "imports", []))
+    nodes: list[dict[str, object]] = []
+    edges: list[dict[str, object]] = []
     by_kind: dict[str, list[str]] = {}
     by_name: dict[str, list[str]] = {}
 
     for index, decl in enumerate(declarations):
         node = _hir_decl_node(hir_module, decl, index)
         nodes.append(node)
-        by_kind.setdefault(node["kind"], []).append(node["id"])
-        if node.get("name"):
-            by_name.setdefault(node["name"], []).append(node["id"])
-        if node.get("parent_id"):
+        kind = cast(str, node["kind"])
+        node_id = cast(str, node["id"])
+        by_kind.setdefault(kind, []).append(node_id)
+        node_name = node.get("name")
+        if isinstance(node_name, str) and node_name:
+            by_name.setdefault(node_name, []).append(node_id)
+        parent_id = node.get("parent_id")
+        if isinstance(parent_id, str) and parent_id:
             edges.append(
-                {"from": node["parent_id"], "to": node["id"], "kind": "contains"}
+                {"from": parent_id, "to": node_id, "kind": "contains"}
             )
 
-    if _optional_attribute(hir_module, "scope", None) is not None:
-        scope_node, scope_edges = _hir_scope_summary(hir_module, hir_module.scope)
+    scope = _optional_attribute(hir_module, "scope", None)
+    if scope is not None:
+        scope_node, scope_edges = _hir_scope_summary(hir_module, scope)
         nodes.append(scope_node)
         edges.extend(scope_edges)
 
@@ -133,16 +167,10 @@ def _snapshot_hir(name: str, hir_module: object, *, level: str) -> dict[str, obj
         "body_count": len(body),
         "import_count": len(imports),
         "scope_symbol_count": len(
-            _optional_attribute(
-                _optional_attribute(hir_module, "scope", None), "symbols", {}
-            )
-            or {}
+            _as_mapping(_optional_attribute(scope, "symbols", {}))
         ),
         "scope_overload_count": len(
-            _optional_attribute(
-                _optional_attribute(hir_module, "scope", None), "overloads", {}
-            )
-            or {}
+            _as_mapping(_optional_attribute(scope, "overloads", {}))
         ),
     }
     data["nodes"] = nodes
@@ -154,11 +182,16 @@ def _snapshot_hir(name: str, hir_module: object, *, level: str) -> dict[str, obj
 
 
 def _hir_decl_node(hir_module: object, decl: object, index: int) -> dict[str, object]:
-    module_name = _optional_attribute(hir_module, "name", "module")
-    provenance = decl.provenance
-    origin = provenance.origin_module_name or module_name
+    module_name = _optional_text(hir_module, "name", "module") or "module"
+    provenance = _optional_attribute(decl, "provenance", None)
+    origin = (
+        _optional_text(provenance, "origin_module_name", None)
+        or module_name
+    )
     module_order = (
-        provenance.module_order if provenance.module_order is not None else index
+        _optional_attribute(provenance, "module_order", None)
+        if _optional_attribute(provenance, "module_order", None) is not None
+        else index
     )
     name = (
         _optional_attribute(decl, "source_name", None)
@@ -177,13 +210,15 @@ def _hir_decl_node(hir_module: object, decl: object, index: int) -> dict[str, ob
             _optional_attribute(decl, "resolved_type", None)
             or _optional_attribute(decl, "type_annotation", None)
         ),
-        "decorators": _simple_names(_optional_attribute(decl, "decorators", []) or []),
+        "decorators": _simple_names(
+            _as_list(_optional_attribute(decl, "decorators", []))
+        ),
         "generic_params": _json_safe(
             _optional_attribute(decl, "generic_params", []) or []
         ),
     }
     try:
-        params = decl.params
+        params = _optional_attribute(decl, "params", None)
     except AttributeError:
         params = None
     if params is not None:
@@ -195,41 +230,44 @@ def _hir_decl_node(hir_module: object, decl: object, index: int) -> dict[str, ob
                     or _optional_attribute(param, "type_annotation", None)
                 ),
             }
-            for param in params or []
+            for param in _as_list(params)
         ]
         node["return_type"] = _type_text(_optional_attribute(decl, "return_type", None))
         node["is_overload"] = bool(_optional_attribute(decl, "is_overload", False))
     try:
-        members = decl.members
+        members = _optional_attribute(decl, "members", None)
     except AttributeError:
         members = None
     if members is not None:
-        node["member_count"] = len(members or [])
+        member_list = _as_list(members)
+        node["member_count"] = len(member_list)
         node["fields"] = [
             _optional_attribute(member, "name", None)
-            for member in members or []
+            for member in member_list
             if _hir_decl_kind(member) == "var"
         ]
         node["methods"] = [
             _optional_attribute(member, "source_name", None)
             or _optional_attribute(member, "name", None)
-            for member in members or []
+            for member in member_list
             if _hir_decl_kind(member) == "function"
         ]
     import_metadata = _optional_attribute(decl, "import_metadata", None)
     if import_metadata is not None:
-        node["resolved_imports"] = _simple_names(import_metadata.resolved_imports)
+        node["resolved_imports"] = _simple_names(
+            _as_list(_optional_attribute(import_metadata, "resolved_imports", []))
+        )
     return node
 
 
 def _hir_scope_summary(
     hir_module: object, scope: object
-) -> tuple[dict[str, object], list[dict[str, str]]]:
+) -> tuple[dict[str, object], list[dict[str, object]]]:
     module_name = _optional_attribute(hir_module, "name", "module")
     scope_id = f"hir:{module_name}:scope:module"
-    symbols = _optional_attribute(scope, "symbols", {}) or {}
-    overloads = _optional_attribute(scope, "overloads", {}) or {}
-    node = {
+    symbols = _as_mapping(_optional_attribute(scope, "symbols", {}))
+    overloads = _as_mapping(_optional_attribute(scope, "overloads", {}))
+    node: dict[str, object] = {
         "id": scope_id,
         "kind": "scope",
         "name": "module",
@@ -247,7 +285,7 @@ def _hir_scope_summary(
             )
         },
     }
-    edges = []
+    edges: list[dict[str, object]] = []
     for name, target in symbols.items():
         target_name = _optional_attribute(
             target, "source_name", None
@@ -267,11 +305,8 @@ def _hir_scope_summary(
 def _overload_count(value: object) -> int:
     funcs = _optional_attribute(value, "funcs", None)
     if funcs is not None:
-        return len(funcs)
-    try:
-        return len(value or [])
-    except TypeError:
-        return 1
+        return _safe_len(funcs, fallback=1)
+    return _safe_len(value, fallback=1)
 
 
 def _snapshot_mir(name: str, mir_module: object, *, level: str) -> dict[str, object]:
@@ -279,27 +314,29 @@ def _snapshot_mir(name: str, mir_module: object, *, level: str) -> dict[str, obj
     data = _base_snapshot(kind="mir", stage=name, module=module)
     nodes = []
     edges = []
-    functions = list(_optional_attribute(mir_module, "functions", []) or [])
-    global_vars = list(_optional_attribute(mir_module, "global_vars", []) or [])
+    functions = _as_list(_optional_attribute(mir_module, "functions", []))
+    global_vars = _as_list(_optional_attribute(mir_module, "global_vars", []))
     instruction_count = 0
     block_count = 0
     eh_region_count = 0
     for func in functions:
-        func_id = f"mir:{mir_module.name}:func:{func.name}"
-        blocks = _optional_attribute(func, "blocks", {}) or {}
+        module_name = _optional_text(mir_module, "name", "module") or "module"
+        function_name = _optional_text(func, "name", "function") or "function"
+        func_id = f"mir:{module_name}:func:{function_name}"
+        blocks = _as_mapping(_optional_attribute(func, "blocks", {}))
         exception_mode = _optional_attribute(func, "exception_lowering_mode", None)
         uses_legacy_exception_state = _optional_attribute(
             exception_mode, "name", None
         ) == "LEGACY_STATE" and any(
             _optional_attribute(param, "name", None) == "%__cy_legacy_exc_state"
-            for param in _optional_attribute(func, "params", []) or []
+            for param in _as_list(_optional_attribute(func, "params", []))
         )
         nodes.append(
             {
                 "id": func_id,
                 "kind": "function",
-                "name": _optional_attribute(func, "name", None),
-                "param_count": len(_optional_attribute(func, "params", []) or []),
+                "name": function_name,
+                "param_count": len(_as_list(_optional_attribute(func, "params", []))),
                 "return_type": _type_text(
                     _optional_attribute(func, "return_type", None)
                 ),
@@ -308,15 +345,17 @@ def _snapshot_mir(name: str, mir_module: object, *, level: str) -> dict[str, obj
                 "personality": _optional_attribute(func, "personality", None),
                 "block_count": len(blocks),
                 "eh_region_count": len(
-                    _optional_attribute(func, "eh_regions", []) or []
+                    _as_list(_optional_attribute(func, "eh_regions", []))
                 ),
             }
         )
-        eh_region_count += len(_optional_attribute(func, "eh_regions", []) or [])
+        eh_region_count += len(
+            _as_list(_optional_attribute(func, "eh_regions", []))
+        )
         for block_label, block in blocks.items():
             block_count += 1
             block_id = f"{func_id}:block:{block_label}"
-            instructions = list(_optional_attribute(block, "instructions", []) or [])
+            instructions = _as_list(_optional_attribute(block, "instructions", []))
             terminator = _optional_attribute(block, "terminator", None)
             instruction_count += len(instructions) + (
                 1 if terminator is not None else 0
@@ -326,16 +365,16 @@ def _snapshot_mir(name: str, mir_module: object, *, level: str) -> dict[str, obj
                     "id": block_id,
                     "kind": "basic_block",
                     "name": block_label,
-                    "function": _optional_attribute(func, "name", None),
+                        "function": function_name,
                     "instruction_count": len(instructions),
                     "terminator": _mir_instr_summary(terminator),
                     "predecessors": list(
-                        _optional_attribute(block, "predecessors", []) or []
+                        _as_list(_optional_attribute(block, "predecessors", []))
                     ),
                 }
             )
             edges.append({"from": func_id, "to": block_id, "kind": "contains"})
-            for pred in _optional_attribute(block, "predecessors", []) or []:
+            for pred in _as_list(_optional_attribute(block, "predecessors", [])):
                 edges.append(
                     {"from": f"{func_id}:block:{pred}", "to": block_id, "kind": "cfg"}
                 )
@@ -464,7 +503,8 @@ def _type_text(value: object) -> str | None:
 def _mir_var_name(value: object) -> str | None:
     if value is None:
         return None
-    return _optional_attribute(value, "name", None) or _type_text(value)
+    name = _optional_attribute(value, "name", None)
+    return name if isinstance(name, str) else _type_text(value)
 
 
 def _mir_operand_summary(value: object) -> dict[str, object] | None:
@@ -510,7 +550,7 @@ def _json_safe(
     _seen.add(object_id)
     try:
         if dataclasses.is_dataclass(value):
-            result = {"type": type(value).__name__}
+            result: dict[str, object] = {"type": type(value).__name__}
             for field in dataclasses.fields(value):
                 if field.name.startswith("_"):
                     continue
