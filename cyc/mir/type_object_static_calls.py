@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 __all__: list[str] = ["TypeObjectStaticCallLoweringMixin"]
 
@@ -26,7 +26,10 @@ class TypeObjectStaticCallLoweringMixin:
     """封装 static_method 相关的 MIR tag dispatch。"""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_type_object_static_method_call(
         self: VariantLoweringHost,

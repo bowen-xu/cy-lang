@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 __all__: list[str] = ["VariantMethodCallLoweringMixin"]
 
@@ -21,7 +21,10 @@ class VariantMethodCallLoweringMixin:
     """封装 variant_method 相关的 MIR tag dispatch。"""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_variant_method_call(
         self: VariantLoweringHost,

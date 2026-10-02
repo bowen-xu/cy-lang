@@ -25,7 +25,6 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import (
-    MirBasicBlock,
     MirInstr,
     MirOperand,
     Opcode,
@@ -37,8 +36,6 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
     ABC,
 ):
     """降低控制流三元表达式与 sequence/subscript 读取。"""
-
-    _current_block: MirBasicBlock
 
     def _lower_ternary_expr(
         self, expr: HirTernary

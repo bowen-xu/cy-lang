@@ -29,7 +29,10 @@ class VariantLoweringHost(Protocol):
     """声明 variant fragments 从完整 MIR lowerer 消费的能力。"""
 
     _current_func: MirFunction
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
     _cleanup_vars: list[CleanupEntry]
     _class_fields: Mapping[str, object]
     _module_name: str | None

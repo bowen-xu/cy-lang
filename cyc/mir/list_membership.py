@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+from typing import TYPE_CHECKING, Protocol, TypedDict
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -36,7 +36,10 @@ if TYPE_CHECKING:
         """声明 list membership fragment 消费的 lowering 能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _alloc_zeroed_membership_slot(self, name: str, typ: HirType) -> MirVar: ...
@@ -84,7 +87,10 @@ class ListMembershipLoweringMixin:
     """Lower ``value in list`` as an index scan over the list runtime."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_list_membership(
         self: _ListMembershipHost,

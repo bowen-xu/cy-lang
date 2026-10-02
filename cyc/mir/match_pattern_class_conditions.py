@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING
 
 __all__: list[str] = ["MatchPatternClassConditionsMixin"]
 
@@ -35,7 +35,11 @@ from cyc.mir.match_pattern_contract import (
 class MatchPatternClassConditionsMixin:
     """封装 match pattern 的 class_conditions 阶段。"""
 
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_class_match_case_condition(
         self: MatchPatternLoweringContext,

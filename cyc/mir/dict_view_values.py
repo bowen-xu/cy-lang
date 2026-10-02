@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import HirDictType, HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -22,7 +22,10 @@ __all__: list[str] = ["DictViewValueLoweringMixin"]
 class DictViewValueLoweringHost(LoweringHost, Protocol):
     """声明 dict view 元素物化所需的宿主能力。"""
 
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType: ...
 
@@ -58,8 +61,6 @@ class DictViewValueLoweringHost(LoweringHost, Protocol):
 
 class DictViewValueLoweringMixin:
     """Lower dict-view keys, values and item tuples."""
-
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
 
     def _lower_dict_view_key(
         self: DictViewValueLoweringHost,

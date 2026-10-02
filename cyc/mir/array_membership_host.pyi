@@ -11,7 +11,10 @@ __all__: list[str] = ["ArrayMembershipLoweringHost"]
 class ArrayMembershipLoweringHost(Protocol):
     """声明 array 元素地址、表达式与 callable metadata 能力。"""
 
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
     _current_func: MirFunction
 
     def _apply_array_element_callable_storage_metadata(

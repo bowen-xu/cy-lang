@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import (
     HirCall,
@@ -28,7 +28,10 @@ if TYPE_CHECKING:
         """声明 range loop fragment 消费的宿主能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
 
         def _make_const_0(self, function: MirFunction) -> MirVar: ...
@@ -60,7 +63,10 @@ class RangeLoopLoweringMixin:
     """Lower `for x in range(...)` loops."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_range(self: _RangeLoopHost, stmt: HirFor) -> None:
         """Optimized range-based for loop."""

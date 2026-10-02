@@ -88,7 +88,10 @@ class HashLoopLoweringMixin:
     """Lower dict/set loops over occupied hash slots."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_dict(
         self: _HashLoopHost, stmt: HirFor, dict_type: HirDictType

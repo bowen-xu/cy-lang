@@ -42,8 +42,14 @@ if TYPE_CHECKING:
         """声明 loop composition fragment 消费的宿主能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
-        _var_map: dict[str, MirVar]
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
+        @property
+        def _var_map(self) -> dict[str, MirVar]: ...
+        @_var_map.setter
+        def _var_map(self, value: dict[str, MirVar]) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
 
         def _lower_for_range(self, stmt: HirFor) -> None: ...

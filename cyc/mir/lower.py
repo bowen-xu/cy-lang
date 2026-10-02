@@ -157,13 +157,8 @@ class MirLowerer(
         self._function_context = MirFunctionContextState.create()
         self._loop_state = MirLoopState.create()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
-        # 函数/block 在进入 lowering 前运行时为 None；feature fragment 只消费
+        # 函数/block/变量由 function context 统一拥有；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
-        self._current_block: MirBasicBlock = cast(
-            MirBasicBlock,
-            cast(object, None),
-        )
-        self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
         self._saved_internal_module_state: FunctionExecutionState | None = None
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
@@ -574,6 +569,26 @@ class MirLowerer(
     @_current_func.setter
     def _current_func(self, value: MirFunction) -> None:
         self._function_context.current_function = value
+
+    @property
+    def _current_block(self) -> MirBasicBlock:
+        """返回当前函数 block 的受控非空视图。"""
+
+        return cast(MirBasicBlock, self._function_context.current_block)
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self._function_context.current_block = value
+
+    @property
+    def _var_map(self) -> dict[str, MirVar]:
+        """返回当前函数变量表的受控视图。"""
+
+        return self._function_context.variables
+
+    @_var_map.setter
+    def _var_map(self, value: dict[str, MirVar]) -> None:
+        self._function_context.variables = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """为 feature fragment 提供受控的当前 block 切换边界。"""

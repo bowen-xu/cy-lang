@@ -40,7 +40,10 @@ if TYPE_CHECKING:
         """声明 dict-view fragment 消费的存储、循环与 metadata 能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
 
         def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
@@ -179,7 +182,10 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     """Lower ``dict.values()`` / ``dict.items()`` borrowed views."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _is_dict_view_type(self: _DictViewHost, typ: HirType | None) -> bool:
         return is_dict_view_type(typ)

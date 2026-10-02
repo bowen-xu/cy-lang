@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import (
     HirBinOp,
@@ -42,7 +42,11 @@ if TYPE_CHECKING:
 class SequenceMembershipLoweringMixin:
     """Lower ``value in obj`` for ``__len__``/``__getitem__`` sequence objects."""
 
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_sequence_protocol_membership(
         self: _SequenceMembershipHost, expr: HirBinOp

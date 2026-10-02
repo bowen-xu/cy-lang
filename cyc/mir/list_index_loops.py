@@ -44,7 +44,10 @@ if TYPE_CHECKING:
         """声明 index loop 阶段消费的循环与 callable 能力。"""
 
         _loop_stack: list[CleanupLoopInfo]
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
         def _lower_list_index_loop(
             self,
@@ -175,7 +178,11 @@ else:
 class ListIndexLoopLoweringMixin:
     """Lower list iteration to index loops over the list runtime."""
 
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_list(
         self: _ListIndexLoopHost, stmt: HirFor, list_type: HirListType

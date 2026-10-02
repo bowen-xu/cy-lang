@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+from typing import TYPE_CHECKING, Protocol, TypedDict
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -45,7 +45,10 @@ class NewArrayMetadata(TypedDict):
 class LifetimeArrayAllocationHost(LoweringHost, Protocol):
     """声明 array allocation lowering 所需的宿主能力。"""
 
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _type_can_use_clean_callable_storage_context(self, typ: HirType) -> bool: ...
 
@@ -105,8 +108,6 @@ class LifetimeArrayAllocationHost(LoweringHost, Protocol):
 
 class LifetimeArrayAllocationMixin:
     """Lower array allocation and placement construction."""
-
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
 
     def _lower_new_array_expr(
         self: LifetimeArrayAllocationHost,

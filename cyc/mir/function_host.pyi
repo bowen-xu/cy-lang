@@ -122,7 +122,10 @@ class FunctionLoweringHost(Protocol):
     _cleanup_vars: list[CleanupEntry]
     _constructor_cleanup_context_stack: list[ConstructorCleanupContext]
     _constructor_initialized_fields_stack: list[set[str]]
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
     @property
     def _current_func(self) -> MirFunction: ...
     @_current_func.setter

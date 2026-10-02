@@ -45,7 +45,10 @@ if TYPE_CHECKING:
         def _current_func(self) -> MirFunction: ...
         @_current_func.setter
         def _current_func(self, value: MirFunction) -> None: ...
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
         @property
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
@@ -170,7 +173,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     """Lower 使用 `__iter__`/`__next__` 且以 StopIteration 结束的循环。"""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_iterator_protocol(
         self: _IteratorLoopHost, stmt: HirFor, iterable_type: HirType

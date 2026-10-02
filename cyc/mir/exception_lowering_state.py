@@ -25,8 +25,6 @@ __all__: list[str] = ["ExceptionLoweringStateMixin"]
 class ExceptionLoweringStateMixin:
     """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
 
-    _current_block: MirBasicBlock
-
     def __init__(self) -> None:
         self._current_block = cast(MirBasicBlock, cast(object, None))
         self._cleanup_vars: list[CleanupEntry] = []

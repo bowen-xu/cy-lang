@@ -30,7 +30,10 @@ class LoweringHost(Protocol):
     """声明 composition fragments 从完整 MIR lowerer 消费的能力。"""
 
     _current_func: MirFunction
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
     @property
     def _for_depth(self) -> int: ...
     @_for_depth.setter

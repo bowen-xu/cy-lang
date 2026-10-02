@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import HirPrimitiveType, HirType, HirVariantType, PrimitiveKind
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
@@ -13,7 +13,10 @@ if TYPE_CHECKING:
         """声明 variant subset lowering 所需的最小 host 能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
         def _canonical_type(self, typ: HirType) -> HirType: ...
 
@@ -45,7 +48,11 @@ __all__: list[str] = ["MatchVariantSubsetLoweringMixin"]
 class MatchVariantSubsetLoweringMixin:
     """Lower variant-to-variant subset bindings and their dispatch blocks."""
 
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_variant_subset_binding_value(
         self: _MatchVariantSubsetHost,

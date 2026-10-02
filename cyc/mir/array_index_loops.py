@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -77,7 +77,10 @@ class ArrayIndexLoopLoweringMixin:
     """Lower array iteration to fixed-size index loops."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_array(
         self: _ArrayIndexLoopHost, stmt: HirFor, array_type: HirArrayType

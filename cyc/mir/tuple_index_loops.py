@@ -79,7 +79,11 @@ __all__: list[str] = ["TupleIndexLoopLoweringMixin"]
 class TupleIndexLoopLoweringMixin:
     """Lower tuple iteration by statically replaying the loop body."""
 
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_tuple(
         self: _TupleIndexLoopHost, stmt: HirFor, tuple_type: HirTupleType

@@ -33,7 +33,10 @@ if TYPE_CHECKING:
         """声明 hash iterator fragment 消费的循环与 callable 能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
 
         def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
@@ -155,7 +158,10 @@ class HashIteratorLoopLoweringMixin:
     """Lower loops over `iter(dict[K, V])` and `iter(set[T])` state objects."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_hash_iterator(
         self: _HashIteratorLoopHost, stmt: HirFor, iterator_type: HirType

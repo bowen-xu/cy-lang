@@ -38,7 +38,10 @@ if TYPE_CHECKING:
         def _current_func(self) -> MirFunction: ...
         @_current_func.setter
         def _current_func(self, value: MirFunction) -> None: ...
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         @property
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
         @_class_fields.setter
@@ -120,7 +123,10 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
     """Lower 使用 `__len__`/`__getitem__` 的 sequence protocol 循环。"""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_sequence_protocol(
         self: _SequenceLoopHost,

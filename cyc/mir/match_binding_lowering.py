@@ -29,8 +29,14 @@ if TYPE_CHECKING:
         """声明 match binding 所需的最小静态协作能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
-        _var_map: dict[str, MirVar]
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
+        @property
+        def _var_map(self) -> dict[str, MirVar]: ...
+        @_var_map.setter
+        def _var_map(self, value: dict[str, MirVar]) -> None: ...
 
         def _bind_match_tuple_case_value(
             self,
@@ -131,8 +137,6 @@ __all__: list[str] = ["MatchBindingLoweringMixin"]
 
 class MatchBindingLoweringMixin(MatchControlFlowHost):
     """Lower match bindings while consuming the shared control-flow host."""
-
-    _current_block: MirBasicBlock
 
     def _bind_match_case_value(
         self: _MatchBindingHost,

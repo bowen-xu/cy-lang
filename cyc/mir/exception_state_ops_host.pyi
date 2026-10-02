@@ -15,7 +15,10 @@ __all__: list[str] = ["ExplicitExceptionOpsHost"]
 class ExplicitExceptionOpsHost(Protocol):
     """声明异常状态 slot load/store 所需能力。"""
 
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
     _current_func: MirFunction
 
     def _exception_type_id(self, name: str) -> int: ...

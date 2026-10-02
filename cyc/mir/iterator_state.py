@@ -14,7 +14,10 @@ class _IteratorStateHost(Protocol):
     """声明 iterator cursor 更新所需的最小宿主能力。"""
 
     _current_func: MirFunction
-    _current_block: MirBasicBlock
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from cyc.mir.ir import MirFunction, MirVar
 from cyc.mir.lower import MirLowerer
 from cyc.mir.lowering_capabilities import (
     MirLoweringCapabilityError,
@@ -23,6 +24,19 @@ class MirLoweringCapabilityTests(unittest.TestCase):
             "_canonical_type",
         ):
             validate_mir_lowering_capabilities(object())
+
+    def test_function_context_owns_current_block_and_variables(self) -> None:
+        lowerer = MirLowerer()
+        function = MirFunction(name="probe")
+        block = function.new_block("entry")
+        variables = {"value": MirVar(name="%value")}
+
+        lowerer._current_func = function
+        lowerer._current_block = block
+        lowerer._var_map = variables
+
+        self.assertIs(lowerer._function_context.current_block, block)
+        self.assertIs(lowerer._function_context.variables, variables)
 
 
 if __name__ == "__main__":

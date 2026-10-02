@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING
 
 from cyc.hir.nodes import (
     HirLiteral,
@@ -28,7 +28,11 @@ __all__: list[str] = ["TupleSubscriptLoweringMixin"]
 class TupleSubscriptLoweringMixin:
     """Lower tuple value and lvalue subscripting."""
 
-    _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_tuple_subscript_value(
         self: TupleLoweringHost, expr: HirSubscript, tuple_type: HirTupleType

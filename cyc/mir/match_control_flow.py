@@ -14,7 +14,7 @@ from cyc.hir.nodes import (
     HirType,
     PrimitiveKind,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_binding_lowering import MatchBindingLoweringMixin
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
 from cyc.mir.match_pattern_lowering import MatchPatternLoweringMixin
@@ -29,8 +29,6 @@ class MatchLoweringMixin(
     MatchVariantSubsetLoweringMixin,
 ):
     """Lower match/case statements, pattern conditions, and case bindings."""
-
-    _current_block: MirBasicBlock
 
     def _lower_match(self: MatchControlFlowHost, stmt: HirMatch) -> None:
         mf = self._current_func

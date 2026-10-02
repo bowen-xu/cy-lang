@@ -202,8 +202,14 @@ if TYPE_CHECKING:
         """声明 match pattern fragments 从宿主 lowerer 消费的强类型能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
-        _var_map: dict[str, MirVar] = cast(dict[str, MirVar], object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
+        @property
+        def _var_map(self) -> dict[str, MirVar]: ...
+        @_var_map.setter
+        def _var_map(self, value: dict[str, MirVar]) -> None: ...
         _class_fields: dict[str, dict[str, int]] = cast(
             dict[str, dict[str, int]],
             object(),

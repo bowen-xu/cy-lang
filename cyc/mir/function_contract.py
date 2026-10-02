@@ -53,9 +53,11 @@ class FunctionCaptureParameterModes:
 
 @dataclass(slots=True)
 class MirFunctionContextState:
-    """拥有 MIR 函数 lowering 的 capture、HIR 与 narrowing 上下文。"""
+    """拥有 MIR 函数 lowering 的 block、变量、capture 与 HIR 上下文。"""
 
     current_function: MirFunction | None
+    current_block: MirBasicBlock | None
+    variables: dict[str, MirVar]
     by_ref_capture_names: set[str]
     capture_parameter_modes: FunctionCaptureParameterModes
     current_origin_module: str | None
@@ -70,6 +72,8 @@ class MirFunctionContextState:
 
         return cls(
             current_function=None,
+            current_block=None,
+            variables={},
             by_ref_capture_names=set(),
             capture_parameter_modes=FunctionCaptureParameterModes(),
             current_origin_module=None,

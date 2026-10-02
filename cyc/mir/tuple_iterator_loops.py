@@ -31,7 +31,10 @@ if TYPE_CHECKING:
         """声明 tuple iterator fragment 消费的宿主能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
 
         def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
@@ -111,7 +114,10 @@ class TupleIteratorLoweringMixin:
     """Lower loops over `iter(tuple[...])` state objects."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_tuple_iterator(
         self: _TupleIteratorLoopHost, stmt: HirFor, iterator_type: HirType

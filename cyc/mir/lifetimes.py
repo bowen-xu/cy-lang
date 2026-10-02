@@ -174,6 +174,12 @@ else:
 class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     """Lower ``new`` and ``del`` into lifetime-specific MIR opcodes."""
 
+    if TYPE_CHECKING:
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
+
     def _lower_del(self: LifetimeLoweringHost, stmt: HirDel) -> None:
         target_var, _ = self._lower_expr(stmt.target)
         target_type = self._canonical_type(stmt.target.resolved_type)

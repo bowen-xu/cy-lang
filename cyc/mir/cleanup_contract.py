@@ -271,7 +271,10 @@ if TYPE_CHECKING:
         """声明 cleanup fragments 从宿主 lowerer 消费的稳定能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _cleanup_vars: list[CleanupEntry] = cast(list[CleanupEntry], object())
         _scope_stack: list[int] = cast(list[int], object())
         _active_cleanup_range_context: CleanupRangeContext | None = None

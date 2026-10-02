@@ -39,7 +39,10 @@ if TYPE_CHECKING:
         """声明 dict-view iterator fragment 消费的循环与 metadata 能力。"""
 
         _current_func: MirFunction
-        _current_block: MirBasicBlock
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
         _cleanup_vars: list[object]
         _loop_stack: list[CleanupLoopInfo]
 
@@ -154,7 +157,10 @@ class DictViewIteratorLoweringMixin:
     """Lower loops over `iter(dict.values())` and `iter(dict.items())`."""
 
     if TYPE_CHECKING:
-        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_dict_view_iterator(
         self: _DictViewIteratorHost, stmt: HirFor, iterator_type: HirType
