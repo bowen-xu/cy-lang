@@ -4692,3 +4692,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 使用 `cylang` Python 3.14 PATH 重新运行全量 integration：`1,738 passed / 213 subtests`；前一轮 `93 failed` 仅由错误的 system Python 3.12 子进程造成，已从有效基线中剔除。
 - LLJIT 子模块：`242 passed`；ABI/native/provider/exception/vref/callable 窄回归：`784 passed / 42 subtests`；exception ABI residual `Total: 0`；LLJIT backend source audit 仅剩 2 条已登记 tests/tooling `llvmlite_ir_import`。
 - 该证据闭合行为、zero-cost EH、payload ownership、cleanup、ABI 和 LLJIT 窄门禁，但不改变架构完成条件：完整三大 composition-root feature collaborator、特殊长模块/长函数、全仓 BasedPyright warning 清理仍未完成。
+### 2026-10-02 PRE-004 MIR statement/finally collaborator
+
+- `lower_statement_finally.py` 新增 `StatementFinallyLoweringOrchestrator`，拥有 HIR statement dispatch、active finally body transfer 与 isolated finally scope 三项职责；`StatementFinallyLoweringMixin` 保留为兼容 façade，仅转发到协作者。
+- compileall、Ruff、目标生产模块 BasedPyright `0 errors / 0 warnings`；MIR dependency/EH/exception integration 回归 `441 passed / 48 subtests`；提交 `61127f11`。
+- 保持 statement dispatch 顺序、StopIteration break、finally stack 保存/恢复、scope cleanup、zero-cost EH、payload ownership 与 ABI；其余 MIR feature collaborator、TypeInferrer/LLVMCodeGen 完整迁移、长模块/长函数和全仓 warning 清理仍未完成。

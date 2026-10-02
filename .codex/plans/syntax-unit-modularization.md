@@ -316,3 +316,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 全量 integration 在正确 PATH 下 `1,738 passed / 213 subtests`；LLJIT 子模块 `242 passed`，ABI/native/provider/exception/vref/callable 窄回归 `784 passed / 42 subtests`，exception ABI residual 为 0。
 - 这些证据确认三个 module orchestration 批次没有破坏行为、ABI、zero-cost EH、payload ownership、cleanup 或 LLJIT/native 边界；M7 仍因完整 feature collaborator 迁移、特殊长模块/长函数和全仓 warning 清理未完成而保持开放。
+
+### 2026-10-02：MIR statement/finally collaborator
+
+- `lower_statement_finally.py` 将语句分派、finally transfer 和 scope 隔离迁入 `StatementFinallyLoweringOrchestrator`；旧 mixin 只作为兼容 façade，继续提供原始私有入口和 MRO 形状。
+- 这是 M5 的 feature-unit 增量证据：`LoweringHost` 成为唯一静态协作边界；MIR dependency/EH/exception integration `441 passed / 48 subtests`，提交 `61127f11`，其余 feature collaborator 仍待迁移。
