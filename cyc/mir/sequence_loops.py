@@ -48,7 +48,7 @@ if TYPE_CHECKING:
         def _loop_value_target_specs(
             self,
             targets: list[str],
-            value_type: HirType,
+            value_type: HirType | None,
             error_message: str,
         ) -> list[tuple[str, HirType, str]]: ...
         def _bind_loop_target(
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
             target_specs: list[tuple[str, HirType, str]],
             target_allocs: dict[str, MirVar],
             value: MirVar,
-            value_type: HirType,
+            value_type: HirType | None,
         ) -> None: ...
         def _lower_sequence_protocol_index_loop(
             self,
@@ -80,7 +80,7 @@ if TYPE_CHECKING:
             obj_var: MirVar,
             idx_var: MirVar,
             getitem_method: HirFunction,
-            value_type: HirType,
+            value_type: HirType | None,
         ) -> MirVar: ...
         def _emit_sequence_protocol_getitem_addr(
             self,
@@ -340,7 +340,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         obj_var: MirVar,
         idx_var: MirVar,
         getitem_method: HirFunction,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> MirVar:
         raw_type = (
             self._canonical_type(getitem_method.return_type)
@@ -354,7 +354,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         if isinstance(raw_type, (HirRefType, HirCrefType)):
             loaded = self._current_func.new_var("seq_item_load")
-            loaded.type = value_type
+            loaded.type = value_type or raw_type
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.LOAD,

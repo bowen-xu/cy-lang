@@ -180,8 +180,10 @@ class CleanupOwnedValueDestructorLoweringMixin:
     def _emit_variant_destructor_for_addr(
         self: CleanupLoweringContext,
         address: MirVar,
-        variant_type: HirVariantType | HirUnionType,
+        variant_type: HirType | None,
     ) -> None:
+        if not isinstance(variant_type, (HirVariantType, HirUnionType)):
+            raise TypeError("variant destructor requires a resolved variant type")
         payload = VariantCleanupPayload(
             variant_type=variant_type,
             member_callable_storage_abis=tuple(

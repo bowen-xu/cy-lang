@@ -313,9 +313,9 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
     def _list_literal_elements_support_clean_tuple_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> bool:
-        list_type = self._canonical_type(list_type)
+        list_type = self._canonical_type(typ)
         if not isinstance(list_type, HirListType):
             return False
         inner_type = self._canonical_type(list_type.inner)
@@ -344,9 +344,9 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
     def _list_literal_elements_support_clean_tuple_list_elem_callable_abis(
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> bool:
-        list_type = self._canonical_type(list_type)
+        list_type = self._canonical_type(typ)
         if not isinstance(list_type, HirListType):
             return False
         inner_type = self._canonical_type(list_type.inner)

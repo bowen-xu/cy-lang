@@ -28,9 +28,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirVarDecl,
-    HirVariantType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.constructor_cleanup_state import (
@@ -388,7 +386,7 @@ if TYPE_CHECKING:
         def _emit_destructor_for_address(
             self,
             addr: MirVar,
-            typ: HirType,
+            typ: HirType | None,
         ) -> None: ...
 
         def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
@@ -423,7 +421,7 @@ if TYPE_CHECKING:
 
         def _lower_lvalue_addr(
             self,
-            expr: HirExpression,
+            expression: HirExpression,
             *,
             use_narrowing: bool = True,
         ) -> MirVar:
@@ -436,7 +434,7 @@ if TYPE_CHECKING:
             source: MirVar | None,
         ) -> None: ...
 
-        def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None: ...
+        def _module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None: ...
 
         def _emit_sequence_protocol_method_call(
             self,
@@ -453,7 +451,7 @@ if TYPE_CHECKING:
         def _emit_variant_destructor_for_addr(
             self,
             address: MirVar,
-            variant_type: HirVariantType | HirUnionType,
+            variant_type: HirType | None,
         ) -> None: ...
 
         def _callable_storage_abi_for_clean_signature(

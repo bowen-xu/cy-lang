@@ -269,9 +269,9 @@ class ExpressionResultStorageMixin:
 
     def _tuple_type_ref_inner_callable_abis_for_clean_signature(
         self: FunctionLoweringHost,
-        tuple_type: HirType | None,
+        typ: HirType | None,
     ) -> tuple[str | None, ...] | None:
-        tuple_type = self._canonical_type(tuple_type)
+        tuple_type = self._canonical_type(typ)
         if not isinstance(tuple_type, HirTupleType):
             return None
         values: list[str | None] = []

@@ -313,11 +313,15 @@ class ExpressionProjectedMetadataMixin:
             target.callable_storage_abi = metadata.get("callable_storage_abi")
         if metadata.get("callable_abi") is not None:
             target.callable_abi = metadata.get("callable_abi")
-        host._apply_projected_ref_callable_storage_metadata(target, target_type, metadata)
+        host._apply_projected_ref_callable_storage_metadata(
+            target, target_type, metadata
+        )
         host._apply_projected_collection_callable_storage_metadata(
             target, target_type, metadata
         )
-        host._apply_projected_tuple_callable_storage_metadata(target, target_type, metadata)
+        host._apply_projected_tuple_callable_storage_metadata(
+            target, target_type, metadata
+        )
 
     def _apply_class_field_callable_storage_metadata(
         self,

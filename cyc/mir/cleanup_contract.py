@@ -713,7 +713,7 @@ if TYPE_CHECKING:
         def _emit_variant_destructor(
             self,
             _variable_name: str,
-            _variant_type: HirVariantType | HirUnionType,
+            _variant_type: HirType | None,
         ) -> None:
             """发出 variant destructor。"""
 
@@ -722,7 +722,7 @@ if TYPE_CHECKING:
         def _emit_variant_destructor_for_addr(
             self,
             _address: MirVar,
-            _variant_type: HirVariantType | HirUnionType,
+            _variant_type: HirType | None,
         ) -> None:
             """发出指定地址的 variant destructor。"""
 

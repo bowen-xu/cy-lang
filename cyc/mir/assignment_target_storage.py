@@ -237,9 +237,9 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
     def _sync_assignment_callable_storage_metadata(
         self: AssignmentLoweringHost,
         alloc: MirVar,
-        val: MirVar,
+        value: MirVar,
     ) -> None:
-        self._copy_callable_storage_abi(alloc, val)
+        self._copy_callable_storage_abi(alloc, value)
 
     def _is_slice_assignment_target(self: AssignmentLoweringHost, target: HirSubscript) -> bool:
         if isinstance(target.index, HirSlice):

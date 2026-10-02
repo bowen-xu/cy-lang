@@ -39,7 +39,7 @@ class VariantLoweringHost(Protocol):
     def _lower_expr(self, expression: HirExpression) -> VariantLoweringResult: ...
     def _lower_expr_with_callable_abi_context(
         self,
-        expression: HirExpression,
+        expr: HirExpression,
         *,
         expected_type: HirType | None,
         allow_clean_callable: bool,

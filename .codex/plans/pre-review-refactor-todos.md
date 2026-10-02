@@ -4376,3 +4376,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `FunctionLoweringHost` 及 expression/attribute/exception/loop/global fragments 的共享可变状态统一声明为可写 property，`MirLowerer` 的 zero-cost region stack 纳入 `MirFunctionContextState`；同时统一 callable metadata 的 typed contract 与 destructor/ownership 边界。
 - 组合根 MIR 静态错误由 `118` 降至 `62`，全部集中在 `lower.py` 的剩余方法签名与少量重复 Protocol；unit/integration `425 passed / 35 subtests`，Ruff/compileall 通过。
 - 这批曾出现一次初始化顺序回归，已通过在 `super().__init__` 前安装函数 context 修复并回归验证；未改变 zero-cost EH、payload ownership、cleanup 或 ABI。
+
+### 2026-10-02 PRE-002 MIR shared signature tail
+
+- 批量统一 lower/expression/attribute/constructor/exception/iterator/cleanup host 的私有参数名称与可选类型边界，补齐 dict-view storage、owned-value、destructor、sequence getitem 与 zero-cost region 的静态声明；仅调整静态协作契约，不改变运行时 MRO、cleanup、zero-cost EH、payload ownership 或 ABI。
+- `ruff check --fix cyc/mir`、`python -m compileall -q cyc/mir` 通过；`tests/unit/test_mir_eh.py` 与 `tests/integration/test_exception_integration.py` 为 `425 passed / 35 subtests`。MIR BasedPyright 由 `62` 降至 `19 errors / 2,149 warnings`。
+- 剩余 19 条集中在重复 `_DictViewMembershipBlocks`/`_HashIteratorSpec`、callable metadata Mapping/TypedDict 边界及少量既有容器类型收窄；本批不宣称完整静态门禁、长函数拆分或 ABI/LLJIT/native 完成，后续统一处理。

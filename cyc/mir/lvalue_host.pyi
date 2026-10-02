@@ -31,7 +31,7 @@ class LvalueLoweringHost(ExpressionLoweringContext, Protocol):
     ) -> MirVar: ...
     def _tuple_elem_addr(
         self,
-        tuple_pointer: MirVar,
+        tuple_ptr: MirVar,
         element_type: HirType,
         index: int,
         name: str,

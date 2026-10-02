@@ -545,9 +545,9 @@ class CallExpressionLoweringMixin(
 
     def _call_may_unwind_for_function_cleanup(
         self,
-        resolved_func: HirFunction | None,
+        function: HirFunction | None,
     ) -> bool:
-        if not isinstance(resolved_func, HirFunction):
+        if not isinstance(function, HirFunction):
             return False
         if self._active_zero_cost_unwind_label() is not None:
             return False
@@ -556,7 +556,7 @@ class CallExpressionLoweringMixin(
         if not self._zero_cost_function_needs_cleanup():
             return False
         return self._function_exception_effect_summary(
-            resolved_func,
+            function,
             set(),
         ).may_unwind
 

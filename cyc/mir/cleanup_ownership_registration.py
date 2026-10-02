@@ -86,7 +86,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_container(
         self: FunctionLoweringHost,
         name: str,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirListType):
@@ -99,7 +99,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_array(
         self: FunctionLoweringHost,
         name: str,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirArrayType) and self._type_needs_cleanup(
@@ -110,7 +110,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_variant(
         self: FunctionLoweringHost,
         name: str,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if self._variant_needs_cleanup(canonical_type):
@@ -119,7 +119,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_tuple(
         self: FunctionLoweringHost,
         name: str,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirTupleType) and self._tuple_needs_cleanup(
@@ -130,14 +130,14 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_callable(
         self: FunctionLoweringHost,
         name: str,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirFuncType):
             self._cleanup_vars.append(CleanupEntry("callable", name, canonical_type))
 
     def _register_owned_iterator(
-        self: CleanupLoweringContext, name: str, value_type: HirType
+        self: CleanupLoweringContext, name: str, value_type: HirType | None
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if (
@@ -148,7 +148,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
             self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))
 
     def _register_owned_dict_view(
-        self: CleanupLoweringContext, name: str, value_type: HirType
+        self: CleanupLoweringContext, name: str, value_type: HirType | None
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if self._is_dict_view_type(canonical_type):
@@ -157,7 +157,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_type_object_result(
         self: CleanupLoweringContext,
         name: str,
-        value_type: HirType,
+        value_type: HirType | None,
     ) -> None:
         if self._is_type_object_owned_result_type(value_type):
             self._cleanup_vars.append(

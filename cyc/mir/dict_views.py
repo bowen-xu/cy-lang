@@ -51,9 +51,9 @@ if TYPE_CHECKING:
             self,
             expr: HirCall,
             view_var: MirVar,
-            view_type: HirUnresolvedType | None = None,
+            view_type: HirType | None = None,
         ) -> None: ...
-        def _lower_lvalue_addr(self, expr: HirExpression) -> MirVar: ...
+        def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar: ...
         def _dict_view_target_uses_clean_callable_value(
             self, view_type: HirUnresolvedType, target_type: HirType, source: str
         ) -> bool: ...
@@ -208,7 +208,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         self: _DictViewHost,
         expr: HirCall,
         view_var: MirVar,
-        view_type: HirUnresolvedType | None = None,
+        view_type: HirType | None = None,
     ) -> None:
         candidate_type = view_type or self._canonical_type(expr.resolved_type)
         view_type = (
@@ -253,8 +253,11 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             view_var, view_type
         )
 
-    def _dict_view_storage_type(self: _DictViewHost, typ: HirType) -> HirType:
-        return dict_view_storage_type(self._canonical_type(typ))
+    def _dict_view_storage_type(self: _DictViewHost, typ: HirType | None) -> HirType:
+        canonical_type = self._canonical_type(typ)
+        if canonical_type is None:
+            raise TypeError("dict view storage requires a resolved type")
+        return dict_view_storage_type(canonical_type)
 
     def _dict_view_dict_slot(
         self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType

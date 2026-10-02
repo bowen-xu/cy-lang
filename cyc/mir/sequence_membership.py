@@ -34,7 +34,7 @@ if TYPE_CHECKING:
             _obj: MirVar,
             _index: MirVar,
             _method: HirFunction,
-            _item_type: HirType,
+            _item_type: HirType | None,
         ) -> MirVar: ...
         def _increment_int64_slot(self, _slot: MirVar, _prefix: str) -> None: ...
 

@@ -82,12 +82,12 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     def _list_literal_elements_support_clean_tuple_callable_abis(
         self,
         expr: HirListLiteral,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> bool: ...
     def _list_literal_elements_support_clean_tuple_list_elem_callable_abis(
         self,
         expr: HirListLiteral,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> bool: ...
     def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
         self,
@@ -205,7 +205,7 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     def _force_legacy_callable_value_active(self) -> bool: ...
     def _lower_lvalue_addr(
         self,
-        expr: HirExpression,
+        expression: HirExpression,
         *,
         use_narrowing: bool = True,
     ) -> MirVar: ...
@@ -304,11 +304,11 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     ) -> None: ...
     def _tuple_type_ref_inner_callable_abis_for_clean_signature(
         self,
-        tuple_type: HirType | None,
+        typ: HirType | None,
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_value_callable_abi_for_clean_signature(
         self,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> str | None: ...
     def _list_elem_dict_tuple_callable_abis_for_clean_signature(
         self,
@@ -316,11 +316,11 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
         self,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> NestedCallableAbis | None: ...
     def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
         self,
-        list_type: HirType | None,
+        typ: HirType | None,
     ) -> OptionalCallableAbis | None: ...
     def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
         self,

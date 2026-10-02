@@ -321,15 +321,15 @@ class ExceptionFlowHost(Protocol):
     ) -> bool: ...
     def _is_list_iterator_type(
         self,
-        value_type: HirType | None,
+        typ: HirType | None,
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_set_iterator_type(
         self,
-        value_type: HirType | None,
+        typ: HirType | None,
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_tuple_iterator_type(
         self,
-        value_type: HirType | None,
+        typ: HirType | None,
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_array_iterator_type(
         self,

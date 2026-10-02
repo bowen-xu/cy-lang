@@ -32,8 +32,10 @@ class AssignmentOverwriteCleanupMixin:
     """按目标 HIR 类型生成覆盖写入前的递归析构。"""
 
     def _emit_destructor_for_address(
-        self: AssignmentLoweringHost, addr: MirVar, typ: HirType
+        self: AssignmentLoweringHost, addr: MirVar, typ: HirType | None
     ) -> None:
+        if typ is None:
+            return
         canonical_type = self._canonical_type(typ)
         if self._variant_needs_cleanup(canonical_type):
             if not isinstance(canonical_type, (HirVariantType, HirUnionType)):

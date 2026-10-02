@@ -301,7 +301,7 @@ class ExceptionCatchBindingAnalysisMixin:
 
     def _function_is_exception_record_identity_return(
         self: ExceptionAnalysisHost,
-        function: HirFunction,
+        func: HirFunction,
         parameter_name: str,
         visiting: set[tuple[int, str]] | None = None,
     ) -> bool:
@@ -310,7 +310,7 @@ class ExceptionCatchBindingAnalysisMixin:
         return _catch_binding_analyzer(
             self
         ).flow.function_is_exception_record_identity_return(
-            function,
+            func,
             parameter_name,
             visiting,
         )
