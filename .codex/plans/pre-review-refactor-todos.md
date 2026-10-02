@@ -60,6 +60,12 @@
 - `compileall -q cyc typeflow tools`、手写 Python Ruff、coding-standard strict（`947 modules / 0 findings`）、dependency audit 与 feature ownership audit 均通过。
 - 仍不宣称最终 PRE-013 完成：全仓 BasedPyright 仍有 warnings，三大 composition root 的完整 session/collaborator 迁移、特殊长函数/大模块实际拆分和部分 tools 深层类型边界仍未完成；生成代码与 `lljit/` 子模块不计入人工重构债务。
 
+### 2026-10-02 PRE-004 MIR function-context owner closure
+
+- `MirFunctionContextState` 现在统一拥有 `current_block` 与函数变量表；`MirLowerer` 仅通过受控 property 暴露 fragment contract，避免 composition root 与各 mixin 同时声明可变字段。
+- 相关 `.pyi`/Protocol 与 MIR fragment 已统一为 property + setter，未引入 runtime host 继承或宽泛 `self` 服务定位；新增结构测试锁定 owner 关系。
+- `basedpyright cyc/mir`：`0 errors`；Ruff/compileall 通过；MIR EH、capability、scope semantics：`385 passed`。完整 `MirLowerer` session/collaborator 拆分仍未完成，后续继续处理其余状态族。
+
 ### PRE-001：先批量清理可机械修复的 Python 规范问题
 
 - [x] `cyc/` 已完成三组低风险规范批次：公开 HIR 边界、collections/typing/`__all__`、普通 import 与外部 capability 边界。
