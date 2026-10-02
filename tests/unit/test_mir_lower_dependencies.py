@@ -35,7 +35,8 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
 )
 _EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
     ("StatementFinallyLoweringMixin", "StatementFinallyLoweringOrchestrator"),
-    *((mixin,) for mixin in _PUBLIC_MIXINS[1:]),
+    ("ReturnDispatchLoweringMixin", "ReturnDispatchLoweringOrchestrator"),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[2:]),
 )
 _LEGACY_MODULES: Final[tuple[str, ...]] = (
     "_mir_lowerer_statements_and_finally.py",
