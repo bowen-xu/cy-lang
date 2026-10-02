@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -42,15 +42,18 @@ if TYPE_CHECKING:
         """声明 iterator protocol fragment 消费的 loop/EH 能力。"""
 
         @property
+        @override
         def _current_func(self) -> MirFunction: ...
         @_current_func.setter
         def _current_func(self, value: MirFunction) -> None: ...
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
         @property
+        @override
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
         @_class_fields.setter
         def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
@@ -141,6 +144,7 @@ if TYPE_CHECKING:
             args: list[MirVar],
             result: MirVar,
         ) -> bool: ...
+        @override
         def _call_may_unwind_for_function_cleanup(
             self, function: HirFunction | None
         ) -> bool: ...
@@ -149,8 +153,10 @@ if TYPE_CHECKING:
             self, name: str, target_type: HirType
         ) -> tuple[MirVar | None, MirVar]: ...
         def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
+        @override
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _loop_info(self, merge_label: str, continue_label: str) -> CleanupLoopInfo: ...
+        @override
         def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
         def _store_loop_value_targets(
             self,
@@ -159,8 +165,11 @@ if TYPE_CHECKING:
             value: MirVar,
             value_type: HirType,
         ) -> None: ...
+        @override
         def _enter_scope(self) -> None: ...
+        @override
         def _leave_scope(self) -> None: ...
+        @override
         def _lower_stmt(self, statement: object) -> None: ...
 
 else:
