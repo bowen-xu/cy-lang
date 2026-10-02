@@ -4848,5 +4848,5 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-10-02 PRE-004 MIR lowering session facade
 
 - 新增 `cyc/mir/lowering_session_facade.py`，集中承载 module declaration、analysis cache、callable-storage、loop、函数执行快照与模块执行快照属性；`MirLowerer` 只保留 session owner、受控 backing property 和 feature dispatch。
-- Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，提交 `6f6fa592`。
+- Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，cleanup/exception dependency 回归 `40 passed / 59 subtests`，提交 `6f6fa592`。
 - 保持 state snapshot 原子安装、cleanup/EH、callable ownership、MIR ABI 与既有 MRO 顺序；其余 lowerer feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。

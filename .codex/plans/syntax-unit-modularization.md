@@ -455,4 +455,4 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 ### 2026-10-02：MIR lowering session facade
 
 - 将 MirLowerer 的 module declaration、analysis cache、callable-storage、loop state、函数执行快照与模块执行快照迁入 `lowering_session_facade.py`；root 只保留 `MirLoweringSession` owner、backing property 和 feature dispatch。
-- MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，Ruff/compileall/BasedPyright 全绿，提交 `6f6fa592`；保留原 feature MRO 顺序，不改变 cleanup、zero-cost EH、payload ownership 或 MIR ABI。
+- MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，cleanup/exception dependency 回归 `40 passed / 59 subtests`，Ruff/compileall/BasedPyright 全绿，提交 `6f6fa592`；保留原 feature MRO 顺序，不改变 cleanup、zero-cost EH、payload ownership 或 MIR ABI。
