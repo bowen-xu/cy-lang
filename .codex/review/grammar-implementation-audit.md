@@ -23,6 +23,7 @@
 - TypeFlow summary 的 direct/nested write join 已按职责闭包拆分，仍保持 definite/maybe effect 传播与返回字段合并顺序；该项不改变语法行为、MIR/LLVM ABI 或异常语义。
 - 当前 unit 主回归已达 `3,703 passed / 2,081 subtests`，codegen EH 另有 `854 passed / 50 subtests`；这证明现有语法实现回归稳定，但不替代尚未完成的 ABI/LLJIT/native 与 composition-root 全量验收。
 - 正确运行环境下 integration 全集为 `1,718 passed / 213 subtests`，20 个失败集中在既有 vref associated-type/class-interface 与 const-eval/scope-overloader 语义基线；这些仍需人工 review 前单独处理。
+- class-interface vref 的 constrained target 现已保留 explicit associated-type bindings 并通过 runtime surface 校验；reflection/vref `303 passed`，const evaluator 契约测试 `112 passed`。语法语义未改变，剩余 scope-semantics dict-view 边界另行处理。
 - 未完成项明确保留：`lower.py` composition-root 的重复 Protocol 签名与 property facade、TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 解耦、特殊长函数、最终全量编译器及 LLJIT/native ABI 门禁。
 - 本轮继续收敛共享 host 参数与 callable-storage 类型边界；MIR 静态快照 `141 -> 118 errors`，行为回归保持 `425 passed / 35 subtests`。剩余静态契约已记录为 deferred，不视为语法实现或 ABI 已完成。
 - composition-root state/property closure 后，MIR 静态快照进一步为 `62 errors`，均集中于 `lower.py`；zero-cost region state 已纳入函数 context，行为回归保持 `425 passed / 35 subtests`。
