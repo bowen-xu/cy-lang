@@ -4388,3 +4388,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `hash_iterator_contract.py` 与 `dict_view_membership_contract.py`，由实现 fragment 与 `FunctionLoweringHost` 共同消费唯一的 `HashIteratorSpec`/`DictViewMembershipBlocks`；同时统一 callable metadata Mapping 边界，并将 module global-init stack 的 optional type 写回 session owner。
 - MIR BasedPyright 达到 `0 errors / 2,149 warnings`；Ruff、compileall 与 MIR EH/exception integration `425 passed / 35 subtests` 通过。运行时 MRO、loop CFG、membership short-circuit、cleanup、zero-cost EH、payload ownership 与 ABI 未改变。
 - 全仓 strict、TypeInferrer/LLVMCodeGen composition-root、长函数拆分以及最终 ABI/LLJIT/native gate 仍未完成，继续作为后续待办。
+
+### 2026-10-02 PRE-002 TypeFlow/tools residual type boundary
+
+- TypeFlow 当前 `basedpyright typeflow` 快照为 `0 errors / 7,772 warnings`；tools 两处工具层抽象实例化错误已通过显式 `type[_ModuleLowerer]` 工厂修复，目标文件 BasedPyright `0 errors`、Ruff 通过。
+- `tests/unit/test_compiler_runtime_optimization_gate.py` 在当前窄验证窗口内未返回结果，未计入通过项；后续需单独完成该 gate 及全量工具测试。全仓 warnings、composition-root session、长函数和 PRE-013 仍未完成。

@@ -78,7 +78,8 @@ def lower_cy_file_to_mir(
         include_entry_declarations=True,
     )
     hir_module = run_post_inference_hir_passes(hir_module)
-    mir_module = cast(_ModuleLowerer, cast(object, MirLowerer())).lower_module(hir_module)
+    lowerer_type = cast(type[_ModuleLowerer], MirLowerer)
+    mir_module = lowerer_type().lower_module(hir_module)
     return mir_module
 
 
