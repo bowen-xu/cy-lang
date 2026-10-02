@@ -437,7 +437,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | 拆分 | `cyc/hir/semantic_analysis/match_flow.py`（532） | match flow、narrowing 和 reachability 混合；按 query/flow orchestration 拆分。 |
 | 拆分 | `cyc/mir/variables.py`（517） | variable declaration、scope storage 和 cleanup registration 混合；按 declaration/storage 拆分。 |
 | 拆分 | `cyc/mir/exception_payload_guard_analyzer.py`（511） | payload guard query 与 alias/escape 规则混合；按 query/ownership contract 拆分。 |
-| 保留 | `cyc/mir/cleanup_contract.py`（766） | cleanup contract 是 MIR 阶段权威数据模型与协议集合；拆分会破坏同一不变量，先保留并补结构测试。 |
+| 拆分增量 | `cyc/mir/cleanup_contract.py`（807 → 607；payload models 已迁入 `cleanup_models.py`） | cleanup host Protocol 与阶段权威 contract 仍集中保留；payload/metadata model 已按所有权拆出，兼容 re-export 保持不变量与旧导入路径。 |
 | 保留 | `cyc/mir/exception_payload_borrow_solver.py`（733） | 真实 10-method 递归 SCC，递归必须保持在同一 solver 内；禁止机械拆环。 |
 | 保留 | `cyc/codegen/call_codegen_callable_lifecycle.py`（575） | callable lifecycle 是同一 ownership/ABI 闭包，当前已有 host/contract 分层；按职责证据继续收敛后再拆。 |
 | 保留 | `cyc/codegen/call_codegen_unicode_operations.py`（571） | Unicode operations 是稳定 backend feature family，生成数据边界已独立；暂不按行数机械拆分。 |
