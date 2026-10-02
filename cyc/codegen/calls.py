@@ -11,6 +11,9 @@ from cyc.codegen.call_codegen_callable_thunks import CallCodegenCallableThunksMi
 from cyc.codegen.call_codegen_closure_capture_lifecycle import (
     CallCodegenClosureCaptureLifecycleMixin,
 )
+from cyc.codegen.call_codegen_closure_capture_release import (
+    CallCodegenClosureCaptureReleaseMixin,
+)
 from cyc.codegen.call_codegen_closure_environment import (
     CallCodegenClosureEnvironmentMixin,
 )
@@ -46,6 +49,7 @@ class CallCodegenMixin(
     CallCodegenCallableThunksMixin,
     CallCodegenUnionThunkDispatchMixin,
     CallCodegenClosureEnvironmentMixin,
+    CallCodegenClosureCaptureReleaseMixin,
     CallCodegenCallableLifecycleMixin,
     CallCodegenClosureCaptureLifecycleMixin,
     _CallCodegenHostBase,
