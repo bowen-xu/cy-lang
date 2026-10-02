@@ -2398,3 +2398,8 @@ session/collaborator 解耦、特殊长函数/大模块拆分、warning 清理�
 `@override`；目标 BasedPyright `0 errors / 0 warnings`、异常/EH 回归 `473 passed / 119 subtests`，全量 warning
 `22,110 -> 22,060`。本批只更新静态 `.pyi` contract，未修改 grammar、生成物、runtime MRO、zero-cost EH、payload ownership、
 cleanup、MIR/LLVM ABI 或 `lljit/`；剩余 composition-root、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 门禁保持未完成。
+
+2026-10-02 MIR lowerer override closure：`lower.py` 的 46 个 `MirLowerer` host 继承契约补齐 `@override`；目标 BasedPyright
+`0 errors / 0 warnings`、lowerer/能力/EH 结构回归 `164 passed / 32 subtests`，全量 warning `22,060 -> 22,014`。提交
+`045716a0`；未修改 grammar、生成物或 `lljit/`，未改变 MRO、cleanup、zero-cost EH、payload ownership 或 MIR/LLVM ABI。
+完整 composition-root/session 解耦、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 最终门禁继续列为未完成。

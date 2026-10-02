@@ -4562,3 +4562,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `22,110 -> 22,060`，error 仍为已登记生成/来源边界 `1,073`。提交 `50bb8d4c`。
 - 未改变异常控制流、payload ownership、cleanup、MIR/LLVM ABI 或运行时 MRO；composition-root 完整迁移、特殊长函数/大模块、
   typeflow/tools warning 与 PRE-013 最终门禁继续列为未完成。
+
+### 2026-10-02 PRE-002 MIR lowerer override closure
+
+- `lower.py` 的 46 个 `MirLowerer` 静态属性/状态快照/模块会话继承契约补齐 `@override`，显式标记其来自
+  `ExceptionLoweringStateMixin`、`FunctionLoweringHost`、`ExpressionLoweringContext`、`AssignmentLoweringHost` 等 host。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与 lowerer/能力/EH 结构回归 `164 passed / 32 subtests` 通过；
+  全量 warning `22,060 -> 22,014`，错误仍为已登记生成/来源边界 `1,073`。提交 `045716a0`。
+- 仅收口静态继承标注，不改变 MirLowerer MRO、session/context owner、cleanup、zero-cost EH、payload ownership 或 ABI；
+  完整 composition-root collaborator 迁移、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 最终门禁仍未完成。

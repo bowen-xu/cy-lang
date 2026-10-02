@@ -2219,3 +2219,8 @@ ownership 或 ABI。
 `@override`；目标 BasedPyright `0/0`、Ruff 与异常/EH 回归 `473 passed / 119 subtests`，全量 warning
 `22,110 -> 22,060`。提交 `50bb8d4c`；只改变静态 contract，不改变 runtime MRO、zero-cost EH、payload ownership、cleanup 或 ABI。
 完整 composition-root/session 迁移、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 最终门禁仍未完成。
+
+2026-10-02 MIR lowerer override closure：`lower.py` 的 46 个 `MirLowerer` 静态属性、状态快照和模块会话继承点补齐
+`@override`；compileall、Ruff、目标 BasedPyright `0/0` 与 lowerer/能力/EH 结构回归 `164 passed / 32 subtests`，全量 warning
+`22,060 -> 22,014`。提交 `045716a0`；只收口静态继承标注，不改变 MRO、session/context owner、cleanup、zero-cost EH、payload
+ownership 或 ABI，完整 composition-root collaborator 迁移及 PRE-013 最终门禁仍未完成。
