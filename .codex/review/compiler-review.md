@@ -2239,3 +2239,8 @@ semantic/metadata/scope 回归 `249 passed / 13 subtests`；全量静态快照�
 loop 五组状态统一纳入单一 session；`MirLowerer` 仅通过兼容 property 向 fragments 暴露能力。目标静态检查 `0/0`，lowerer/能力/EH/
 exception 回归 `438 passed / 46 subtests`，全量快照保持 `1,073 errors / 22,006 warnings`。提交 `f34b07df`；未改变 MRO、
 初始化顺序、cleanup、zero-cost EH、payload ownership 或 ABI，完整 feature collaborator 拆分仍未完成。
+
+2026-10-02 LLVMCodeGen session state closure：新增 `codegen_session.py`，将 module cache、HIR declaration context 与 grounding 统一纳入
+显式 session；`LLVMCodeGen` 通过 property contract 保持现有 fragment API。codegen 结构/IR factory/type/EH/function/call/memory/vref
+回归 `52 passed / 106 subtests`，目标静态检查 `0/0`，全量快照保持 `1,073 errors / 22,006 warnings`。提交 `510225e6`；未改变
+IR builder、LLVM 类型初始化、native provider、ownership、EH 或 ABI，完整 feature collaborator 与最终门禁仍待完成。

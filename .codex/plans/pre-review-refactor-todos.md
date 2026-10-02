@@ -4598,3 +4598,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   全量静态快照保持 `1,073 errors / 22,006 warnings`。提交 `f34b07df`。
 - 未改变 MRO、初始化顺序、cleanup、zero-cost EH、payload ownership、MIR/LLVM ABI 或现有 fragment API；完整 feature lowerer
   collaborator 拆分、长函数/大模块实际拆分与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 LLVMCodeGen session state closure
+
+- 新增 `cyc/codegen/codegen_session.py`，统一拥有 `CodegenModuleState`、`CodegenDeclarationContext` 与 module grounding；
+  `LLVMCodeGen` 通过显式 session + property contract 向各 codegen fragment 暴露现有能力。
+- codegen 结构/IR factory/type/EH/function/call/memory/vref 回归 `52 passed / 106 subtests`，目标模块 compileall、Ruff、BasedPyright
+  `0 errors / 0 warnings`；全量静态快照保持 `1,073 errors / 22,006 warnings`。提交 `510225e6`。
+- 未改变 IR builder 生命周期、LLVM 类型初始化、native provider、ownership、EH 或 ABI；完整 codegen feature collaborator 拆分、
+  长模块拆分与 PRE-013 最终 ABI/LLJIT/native 门禁仍未完成。

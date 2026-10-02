@@ -2418,3 +2418,8 @@ feature analyzer/service 与完整 semantic collaborator 解耦继续列为未�
 loop 状态；目标 BasedPyright `0 errors / 0 warnings`，lowerer/能力/EH/exception 回归 `438 passed / 46 subtests`，全量快照保持
 `1,073 errors / 22,006 warnings`。提交 `f34b07df`；未修改 grammar、生成物或 `lljit/`，未改变 MRO、初始化顺序、cleanup、zero-cost EH、
 payload ownership、MIR/LLVM ABI 或 fragment API。完整 feature collaborator、长模块拆分与 PRE-013 门禁仍未完成。
+
+2026-10-02 LLVMCodeGen session state closure：新增 `codegen_session.py`，统一拥有 module cache、声明 context 与 grounding；目标
+BasedPyright `0 errors / 0 warnings`，codegen 结构/IR factory/type/EH/function/call/memory/vref 回归 `52 passed / 106 subtests`，
+全量快照保持 `1,073 errors / 22,006 warnings`。提交 `510225e6`；未修改 grammar、生成物或 `lljit/`，未改变 IR builder、LLVM 类型、
+native provider、ownership、EH 或 ABI。完整 codegen collaborator、长模块拆分及 PRE-013 最终门禁继续未完成。
