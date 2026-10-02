@@ -2512,6 +2512,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 
 补充验证：完整 `tests/unit/test_codegen_eh.py` `854 passed / 50 subtests`，确认 type-object/vref/EH 行为保持。
 
+2026-10-02 codegen session facade：将 LLVMCodeGen 的 session/module cache、ABI metadata、vref/type-object descriptor、builder 与 HIR declaration index 属性迁入 `codegen_session_facade.py`；组合根继续拥有唯一 `CodegenSession`，未改变 provider/native、zero-cost EH、payload ownership 或 MIR/LLVM ABI。静态检查全绿，窄回归 `29 passed / 825 deselected`，提交 `9596e02c`。
+
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。

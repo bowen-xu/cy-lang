@@ -446,3 +446,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将函数级推断 state properties 从 TypeInferrer 组合根迁入 `TypeInferenceStateFacade`，继续由 root 的 `TypeInferenceSession.state` 作为唯一存储 owner。
 - HIR/TypeFlow bridge/host structure 回归 `249 passed / 66 subtests`，Ruff/compileall/目标 BasedPyright 全绿，提交 `509d9120`；未改变推断顺序、递归状态、ownership 或 ABI。
+
+### 2026-10-02：codegen session facade
+
+- 将 LLVMCodeGen 的 session-owned cache、ABI metadata、vref/type-object descriptor、builder 和 HIR declaration index 属性迁入 `codegen_session_facade.py`；root 只保留真实 session、provider 初始化和 module orchestrator 装配。
+- 窄 codegen type-object/vref/EH 回归 `29 passed / 825 deselected`，Ruff/compileall/BasedPyright 全绿，提交 `9596e02c`；未改变 native/provider、zero-cost EH、payload ownership 或 MIR/LLVM ABI。

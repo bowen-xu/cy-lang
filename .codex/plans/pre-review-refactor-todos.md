@@ -4838,3 +4838,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `type_inference_state_facade.py`，独立拥有 assigned/deleted、return inference、class/function/protocol recursion、generic instances、match narrowing 与 temporary counter 等函数级 state properties；`TypeInferrer` 只保留 `TypeInferenceSession` owner。
 - Ruff、compileall、BasedPyright `0 errors / 0 warnings`；HIR/TypeFlow bridge 与 host structure 回归 `249 passed / 66 subtests`，提交 `509d9120`。
 - 保持函数推断状态 reset、递归防护、return ABI flags、match narrowing、exception depth 和公共 semantic API；其余 semantic collaborator、MirLowerer/LLVMCodeGen 完整迁移、长模块/长函数和 PRE-013 仍未完成。
+
+### 2026-10-02 PRE-009 codegen session facade
+
+- 新增 `cyc/codegen/codegen_session_facade.py`，集中承载 LLVMCodeGen 的 module cache、ABI metadata、vref/type-object descriptor、builder 和 HIR declaration index 属性；root 仅保留 session owner、provider 初始化与 orchestrator 装配。
+- Ruff、compileall、BasedPyright `0 errors / 0 warnings`；codegen type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `9596e02c`。
+- 保持 codegen session ownership、descriptor/layout、native/provider、zero-cost EH、payload ownership 与 MIR/LLVM ABI；MirLowerer/LLVMCodeGen 其余 feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
