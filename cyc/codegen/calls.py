@@ -19,6 +19,7 @@ from cyc.codegen.call_codegen_dispatch_and_string_builtins import (
     CallCodegenDispatchAndStringBuiltinsMixin,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.call_codegen_string_builtins import CallCodegenStringBuiltinsMixin
 from cyc.codegen.call_codegen_unicode_operations import (
     CallCodegenUnicodeOperationsMixin,
 )
@@ -37,6 +38,7 @@ __all__: list[str] = ["CallCodegenMixin"]
 
 class CallCodegenMixin(
     CallCodegenDispatchAndStringBuiltinsMixin,
+    CallCodegenStringBuiltinsMixin,
     CallCodegenUnicodeOperationsMixin,
     CallCodegenDirectInvocationMixin,
     CallCodegenCallableThunksMixin,
