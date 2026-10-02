@@ -14,8 +14,10 @@
 ## 1. 当前状态
 
 - 最近更新：2026-10-02
-- 当前阶段：全仓手写 Python coding-standard strict 已绿；MIR/TypeFlow/tools 的窄静态批次已收口，继续记录少量复杂边界为 deferred，最终 PRE-013 尚未执行
-- 最新静态收口快照：`basedpyright cyc` 为 `1,132 errors`，排除生成 parser/primitive registry 后手写残余 `59 errors`；这些集中在 profile snapshot 动态边界、ANTLR helper 与外部 lljit 导入，已登记为 deferred。
+- 当前阶段：全仓手写 Python coding-standard strict 已绿；MIR/TypeFlow/tools 的窄静态批次已收口；callable-array catch-loop 的 zero-cost EH 误判已修复，最终 PRE-013 长测仍待执行
+- 最新静态收口快照（2026-10-02）：`basedpyright cyc` 为 `705 files / 1,073 errors`，错误全部来自已登记生成 parser/registry 边界，手写 `cyc/` 残余为 0；`typeflow/` 与 `tools/` 均为 `0 errors`。warnings 仍有库存，不宣称全仓 0/0。
+- 依赖/ownership 快照：`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration `425 passed / 35 subtests`；callable-array catch-loop 精准回归由提交 `56be2d40` 修复并通过。
+- 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
@@ -2158,3 +2160,4 @@ exception integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`�
 2026-10-02 PRE-002 MIR composition-root state/property closure：共享可变状态改为可写 property contract，zero-cost region stack 纳入 `MirFunctionContextState`，并统一 callable metadata/destructor/ownership 类型边界；MIR `118 -> 62 errors`，unit/integration `425 passed / 35 subtests`，Ruff/compileall 通过。初始化顺序回归已修复并验证。
 2026-10-02 PRE-002 MIR shared signature tail：批量统一 lower/expression/attribute/constructor/exception/iterator/cleanup host 的私有参数名称与可选类型边界；MIR `62 -> 16 errors / 2,149 warnings`，`425 passed / 35 subtests`，Ruff/compileall 通过。剩余为重复 dict-view/hash-iterator protocol、metadata Mapping/TypedDict 与两处 module-session 类型收窄，未宣称最终静态/ABI/LLJIT 门禁完成。
 2026-10-02 PRE-002 MIR shared contract extraction：将 `HashIteratorSpec` 与 `DictViewMembershipBlocks` 提取到独立 contract 模块，统一 metadata Mapping 边界与 global-init stack optional type；MIR `16 -> 0 errors / 2,149 warnings`，`425 passed / 35 subtests`，Ruff/compileall 通过。全仓 strict、长函数与 ABI/LLJIT/native gate 仍未完成。
+2026-10-02 PRE-013 callable-array catch-loop 回归修复：catch body 的 `for/while` 专用分析通过后立即结束该语句处理，避免再次落入通用动态调用判定；保持 clean callable proof、zero-cost EH、payload/cleanup 与 ABI。提交 `56be2d40`；`test_codegen_eh.py` `854 passed / 50 subtests`。其余 unit 在 callable-storage ABI guard 的 11 个源码证据检查处停止，后续需单独修复 gate 证据定位。

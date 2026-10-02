@@ -12,8 +12,8 @@
 
 - compiler/codegen 的缓存与组合根类型契约已收窄：lowerer/codegen 使用显式 factory cast，global cache 由 composition root property 提供，profiler/profile writer 使用 Mapping 边界；相关结构回归 `13 passed / 7 subtests`。
 - 该批次只修复静态职责边界，不改变语法行为、MIR/LLVM ABI、zero-cost EH、payload ownership、生成 grammar 或 `lljit/` 子模块。
-- 仍未完成并已保留待办：动态 HIR/MIR profile snapshot 兼容读取的完整建模、三个 composition root 的完整 session/collaborator 解耦、特殊长函数拆分，以及最终 compiler/ABI/LLJIT/native 验证。
-- 收口快照：`basedpyright cyc` `1,132 errors` 中 `1,073` 来自生成 parser/registry 或已排除边界，手写残余 `59 errors`；不把这些静态兼容边界误报为语法行为缺陷，也不修改生成代码。
+- callable-array catch-loop 的 zero-cost EH 误判已修复（提交 `56be2d40`）；精准回归通过，MIR EH + exception integration 保持 `425 passed / 35 subtests`。
+- 收口快照：`basedpyright cyc` `705 files / 1,073 errors` 全部来自已登记生成 parser/registry 边界，手写残余为 0；`typeflow/` 与 `tools/` 均为 `0 errors`。warnings、composition-root 完整迁移、特殊长函数拆分及最终 compiler/ABI/LLJIT/native 验证仍未完成。
 
 ### 2026-10-02 重构进度补记
 

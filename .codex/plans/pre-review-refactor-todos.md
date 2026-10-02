@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
 > 审计日期：2026-08-15
-> 状态：核心 `cyc/` 规范批次已收口；用户已确认此前暂缓的 `typeflow/` 与 `tools/` 可以继续处理；composition root 与职责拆分库存仍在
+> 状态：核心 `cyc/` 与此前暂缓的 `typeflow/`、`tools/` 静态规范批次已收口；行为回归中发现的 callable-array catch loop 误判已修复并提交；composition root 完整迁移、特殊长函数与最终 ABI/LLJIT 长测仍保留为明确待办
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
@@ -43,6 +43,14 @@
 注意：上述专项审计只覆盖 HIR/MIR/codegen 的既定规则，不等价于全仓 Ruff、BasedPyright 或语法单元依赖策略已经通过。
 
 ## 3. P0：人工 Review 前必须处理
+
+### 2026-10-02 收口快照（覆盖历史采样）
+
+- coding-standard strict：`947 modules / 0 findings`。
+- BasedPyright：`typeflow/` `0 errors`、`tools/` `0 errors`；`cyc/` `705 files / 1,073 errors`，全部来自已登记生成 parser/registry 边界，手写 `cyc/` 误报残余为 0。warnings 仍有库存，不将其误报为 0/0。
+- 依赖/ownership：`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。
+- 行为：MIR EH + exception integration `425 passed / 35 subtests`；本轮新增 callable-array catch-loop zero-cost EH 精准回归通过，修复提交 `56be2d40`。
+- 明确暂不在本次收口中伪装完成：三个 composition root 的完整 session/collaborator 迁移、40 个大模块实际拆分、剩余特殊长函数、最终全量 compiler/ABI/LLJIT/native 验证；这些仍需人工 review 前的后续批次。
 
 ### PRE-001：先批量清理可机械修复的 Python 规范问题
 
@@ -4403,5 +4411,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 ### 2026-10-02 PRE-013 收口快照
 
-- `basedpyright cyc` 当前为 `705 files / 1,132 errors / 8,512 warnings`；排除生成的 `cyc/grammar/antlr/` 与 `cyc/grounding/primitive_types.py` 后，手写残余为 `59 errors`：`profile_snapshots.py` 36、`cyc/tools/highlight.py` 15、lexer/grammar-base 5、grounding 2、外部 `lljit_loader.py` 1。
-- 以上残余涉及动态兼容读取、ANTLR parser 类型边界和外部子模块导入；本轮不作高风险静态伪修复，保留为下一专门批次。生成代码、registry、`lljit/` 子模块仍不计入人工重构债务。
+- `basedpyright cyc` 当前为 `705 files / 1,073 errors`；错误全部来自已登记生成的 `cyc/grammar/antlr/` 与 `cyc/grounding/primitive_types.py`，手写 `cyc/` 残余为 0。`typeflow/`、`tools/` 均为 `0 errors`；warnings 仍有库存，不宣称全仓 0/0。
+- 依赖/ownership 快照为 `583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges` 与 `0 ownership findings`。MIR EH + exception integration `425 passed / 35 subtests`。
+- `tests/unit/test_codegen_eh.py` 已完整通过 `854 passed / 50 subtests`。其余 unit 扫描在 `test_callable_storage_abi_guard_checks_recursive_metadata` 停止：callable-storage guard 当前 `passed=false`，无 error 文本，但有 11 个结构化源码证据检查为 false；该 gate 仍列为后续专门修复项。
+- 明确未完成：三个 composition root 的完整 session/collaborator 解耦、特殊长函数与大模块实际拆分、callable-storage gate 证据定位修复，以及最终 compiler/ABI/LLJIT/native 全量验证。生成代码、registry、`lljit/` 子模块仍不计入人工重构债务。
