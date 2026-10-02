@@ -4669,3 +4669,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   回归 `391 passed / 11 subtests`；提交 `0d4547a8`。
 - 保持 class/dependency/lifecycle/vref metadata、函数补集去重、cleanup/EH、payload ownership、MIR/LLVM ABI 与公共 lowering 入口兼容；
   MIR 其余 feature collaborator、TypeInferrer/LLVMCodeGen 完整迁移、长模块/长函数和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 codegen module orchestration
+
+- 新增 `CodegenModuleOrchestrator` 与最小 `CodegenModuleHost` contract，拥有声明准备、非外部函数体生成和 module-level ABI index/manifest 发射顺序；
+  `LLVMCodeGen.generate()` 只保留显式协作者调用，函数 emitter 通过 `FunctionCodegenHost` 传入。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`；codegen/type/EH/vref/ABI 相关回归 `258 passed / 82 subtests`；提交 `c988c05a`。
+- 保持 IR builder 生命周期、函数声明可见性、descriptor/index 发射时点、native/provider 边界、ownership、EH 和 MIR/LLVM ABI；其余 codegen
+  feature collaborator、TypeInferrer/MirLowerer 完整迁移、长模块/长函数与 PRE-013 最终门禁仍未完成。

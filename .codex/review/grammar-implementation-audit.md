@@ -2455,3 +2455,8 @@ collaborator、MirLowerer/LLVMCodeGen 完整迁移和最终门禁仍未完成。
 `MirModuleLoweringOrchestrator` 驱动，协作边界收窄为 `FunctionLoweringHost`；目标静态检查全绿，MIR dependency/EH/scope + scope integration
 回归 `391 passed / 11 subtests`，提交 `0d4547a8`。未修改 ANTLR/registry/Unicode 生成物或 `lljit/`，未改变 cleanup、zero-cost EH、payload
 ownership、MIR/LLVM ABI 或 grammar；剩余 MIR feature collaborator、三大 composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
+
+2026-10-02 codegen module orchestration：`LLVMCodeGen.generate()` 改由 `CodegenModuleOrchestrator` 驱动，root 与函数 emitter 分别通过
+`CodegenModuleHost`/`FunctionCodegenHost` 协作；目标静态检查全绿，codegen/type/EH/vref/ABI 回归 `258 passed / 82 subtests`，提交 `c988c05a`。
+未修改 ANTLR/registry/Unicode 生成物或 `lljit/`，未改变 grammar、native/provider 边界、ownership、EH 或 MIR/LLVM ABI；剩余 codegen feature
+collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE-013 最终门禁仍列为未完成。

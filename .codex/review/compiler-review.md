@@ -2276,3 +2276,8 @@ preparation、声明 lowering、function-value 补集和 lifecycle/ABI table 收
 BasedPyright 全绿，MIR dependency/EH/scope + scope integration 回归 `391 passed / 11 subtests`，提交 `0d4547a8`。未改变 class/dependency/
 lifecycle/vref metadata、函数补集、cleanup、zero-cost EH、payload ownership 或 MIR/LLVM ABI；其余 MIR feature collaborator、TypeInferrer/
 LLVMCodeGen 完整迁移、长模块/长函数与 PRE-013 最终门禁仍未完成。
+
+2026-10-02 codegen module orchestration：新增 `CodegenModuleOrchestrator` 与最小 `CodegenModuleHost` contract，将声明准备→非外部函数体→
+module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目标 compileall/Ruff/BasedPyright 全绿，codegen/type/EH/vref/ABI
+回归 `258 passed / 82 subtests`，提交 `c988c05a`。函数 emitter 仍通过 `FunctionCodegenHost`，未改变 IR builder 生命周期、descriptor/index
+时点、native/provider、ownership、EH 或 MIR/LLVM ABI；完整 codegen collaborator、其余 composition root 与 PRE-013 最终门禁仍待完成。

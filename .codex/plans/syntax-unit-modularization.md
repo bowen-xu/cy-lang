@@ -298,3 +298,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   将 preparation → declarations → function-value completion → lifecycle/ABI finalization 的顺序从 mixin 方法体移出。
 - 该批次是 M5 的增量证据：lowering feature 实现仍由既有 mixin 提供，尚未宣称 `MirLowerer` 全部 collaborator 化；MIR dependency/EH/scope +
   scope integration `391 passed / 11 subtests`，提交 `0d4547a8`。
+
+### 2026-10-02：codegen module orchestration collaborator
+
+- `module_orchestration.py` 新增 `CodegenModuleOrchestrator`，通过窄 `CodegenModuleHost` 与 `FunctionCodegenHost` 组合声明阶段、函数体阶段和
+  ABI manifest 阶段；`LLVMCodeGen` 继续拥有 backend module 与 provider，只负责装配协作者。
+- 该批次是 M6 的增量证据：feature emitter 仍保留既有 host/mixin 实现，尚未宣称完整 codegen collaborator 迁移；codegen/type/EH/vref/ABI
+  回归 `258 passed / 82 subtests`，提交 `c988c05a`。
