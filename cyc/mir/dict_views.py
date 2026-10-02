@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 
         _current_func: MirFunction
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
@@ -137,6 +138,7 @@ if TYPE_CHECKING:
         def _restore_loop_target(
             self, name: str, old_binding: MirVar | None
         ) -> None: ...
+        @override
         def _project_dict_value_callable_metadata(
             self,
             value: MirVar | None,
@@ -168,8 +170,11 @@ if TYPE_CHECKING:
             value: MirVar,
             value_type: HirType,
         ) -> None: ...
+        @override
         def _enter_scope(self) -> None: ...
+        @override
         def _leave_scope(self) -> None: ...
+        @override
         def _lower_stmt(self, statement: object) -> None: ...
 
 else:

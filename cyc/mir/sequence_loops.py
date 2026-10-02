@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -35,14 +35,17 @@ if TYPE_CHECKING:
         """声明 sequence protocol fragment 消费的 host contract。"""
 
         @property
+        @override
         def _current_func(self) -> MirFunction: ...
         @_current_func.setter
         def _current_func(self, value: MirFunction) -> None: ...
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
         @property
+        @override
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
         @_class_fields.setter
         def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
@@ -57,6 +60,7 @@ if TYPE_CHECKING:
         def _bind_loop_target(
             self, name: str, target_type: HirType
         ) -> tuple[MirVar | None, MirVar]: ...
+        @override
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _loop_info(self, merge_label: str, continue_label: str) -> object: ...
         def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
@@ -92,6 +96,7 @@ if TYPE_CHECKING:
             getitem_method: HirFunction,
         ) -> MirVar | None: ...
         def _sequence_protocol_item_type(self, getitem_method: HirFunction) -> HirType: ...
+        @override
         def _emit_sequence_protocol_method_call(
             self,
             obj_var: MirVar,
@@ -108,6 +113,7 @@ if TYPE_CHECKING:
             args: list[MirVar],
             result: MirVar,
         ) -> bool: ...
+        @override
         def _call_may_unwind_for_function_cleanup(
             self, function: HirFunction | None
         ) -> bool: ...

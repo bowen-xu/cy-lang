@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -34,11 +34,13 @@ if TYPE_CHECKING:
 
         _current_func: MirFunction
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
 
+        @override
         def _lower_expr(self, expression: HirExpression) -> tuple[MirVar, HirType | None]: ...
         def _loop_value_target_specs(
             self,
@@ -54,10 +56,12 @@ if TYPE_CHECKING:
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
         def _increment_int64_slot(self, slot: MirVar, name: str) -> None: ...
+        @override
         def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None: ...
         def _callable_storage_abi_for_clean_signature(
             self, typ: HirType | None
         ) -> CallableStorageAbi | None: ...
+        @override
         def _project_set_element_callable_metadata(
             self,
             value: MirVar | None,
@@ -78,8 +82,11 @@ if TYPE_CHECKING:
             value: MirVar,
             value_type: HirType,
         ) -> None: ...
+        @override
         def _enter_scope(self) -> None: ...
+        @override
         def _leave_scope(self) -> None: ...
+        @override
         def _lower_stmt(self, statement: object) -> None: ...
         def _is_dict_iterator_type(self, typ: HirType | None) -> bool: ...
         def _is_set_iterator_type(self, typ: HirType | None) -> bool: ...
