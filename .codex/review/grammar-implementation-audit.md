@@ -2423,3 +2423,7 @@ payload ownership、MIR/LLVM ABI 或 fragment API。完整 feature collaborator�
 BasedPyright `0 errors / 0 warnings`，codegen 结构/IR factory/type/EH/function/call/memory/vref 回归 `52 passed / 106 subtests`，
 全量快照保持 `1,073 errors / 22,006 warnings`。提交 `510225e6`；未修改 grammar、生成物或 `lljit/`，未改变 IR builder、LLVM 类型、
 native provider、ownership、EH 或 ABI。完整 codegen collaborator、长模块拆分及 PRE-013 最终门禁继续未完成。
+
+2026-10-02 all-scope coding-standard refresh：规范审计覆盖 `949 modules / 0 findings`，全量 compileall 与手写范围 Ruff 通过；
+`typeflow/`、`tools/` 不再有 coding-standard 遗留。该证据不等于 BasedPyright warning 清零或三大 composition-root 完整迁移，
+也不替代最终 ABI/LLJIT/native 门禁；这些仍列为未完成。

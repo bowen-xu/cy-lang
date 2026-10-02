@@ -2244,3 +2244,7 @@ exception 回归 `438 passed / 46 subtests`，全量快照保持 `1,073 errors /
 显式 session；`LLVMCodeGen` 通过 property contract 保持现有 fragment API。codegen 结构/IR factory/type/EH/function/call/memory/vref
 回归 `52 passed / 106 subtests`，目标静态检查 `0/0`，全量快照保持 `1,073 errors / 22,006 warnings`。提交 `510225e6`；未改变
 IR builder、LLVM 类型初始化、native provider、ownership、EH 或 ABI，完整 feature collaborator 与最终门禁仍待完成。
+
+2026-10-02 all-scope coding-standard refresh：`audit_python_coding_standard.py --scope all --strict` 覆盖 `949 modules / 0 findings`；
+`compileall -q cyc typeflow tools` 与手写范围 Ruff 全绿。此前暂缓的 `typeflow/`、`tools/` Python 规范门禁已完成；剩余为 BasedPyright
+warning、完整 composition-root/collaborator 解耦、长模块/长函数及最终 ABI/LLJIT/native 门禁。
