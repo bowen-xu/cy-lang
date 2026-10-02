@@ -4896,3 +4896,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `function_module_orchestration.py` 中外部函数 runtime-container 类型来源的递归分析迁入 `function_external_dependency_types.py`，通过 `ExternalDependencyTypeHost` 显式注入 canonical type 与 externalization 判定；模块 lowering 阶段顺序和 external declaration ABI 保持不变。
 - Ruff/compileall 通过；目标 BasedPyright `0 errors / 2 existing protected-access warnings`；function/lowering structure + MIR EH `150 passed / 75 subtests`，feature ownership/dependency 全绿，提交 `d1a6d560`。
 - 其余 function/MirLowerer collaborator、长函数、warning 收口和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-010 tools TypeFlow report CLI arguments
+
+- 将 `tools/typeflow_report_cli.py` 的 argparse 参数声明迁入 `typeflow_report_cli_args.py::build_parser`；保留全部选项、默认值、help 文本、summary/JSON 输出和 fail gate 语义，CLI `main` 只保留路径准备、执行和退出编排。
+- Ruff/compileall 通过；目标 BasedPyright `0 errors`（保留 argparse Namespace 的 53 条既有 Any warnings）；`python -m tools.typeflow_report_cli --help`、单文件 summary JSON smoke test 和 TypeFlow gate `19 passed`，提交 `484c41cb`。
+- tools 其余长入口、Typed argparse payload 完整收窄、composition-root collaborator 和 PRE-013 最终门禁仍未完成。

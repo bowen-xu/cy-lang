@@ -2532,6 +2532,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 
 2026-10-02 MIR external dependency type analysis：将外部函数 runtime-container 类型来源分析独立为 `function_external_dependency_types.py`，保留 canonicalization、容器递归与 origin 去重规则；function/lowering 结构与 MIR EH `150 passed / 75 subtests`，提交 `d1a6d560`，未改变 external declaration、ownership 或 ABI。
 
+2026-10-02 tools TypeFlow report CLI arguments：将 report CLI 参数 schema 独立为 `typeflow_report_cli_args.py`，主入口只保留路径、执行与 fail-gate 编排；help、summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `484c41cb`，未改变 CLI、JSON 或退出码契约。
+
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。

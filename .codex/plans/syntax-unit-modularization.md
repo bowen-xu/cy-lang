@@ -493,3 +493,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 module orchestration 中的外部 runtime-container 类型来源递归查询迁入 `function_external_dependency_types.py`，通过显式 host contract 连接 lowering owner。
 - function/lowering 与 MIR EH 回归 `150 passed / 75 subtests`，提交 `d1a6d560`。
+
+### 2026-10-02：tools TypeFlow report CLI arguments
+
+- 将 TypeFlow report CLI 的 argparse schema 迁入 `typeflow_report_cli_args.py`，保留历史选项和 fail gate；入口方法只负责路径、执行和输出编排。
+- help/summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `484c41cb`。
