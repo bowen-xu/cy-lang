@@ -4826,3 +4826,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - Ruff、compileall、BasedPyright `0 errors / 0 warnings`，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `af7b1a22`；未改变 primitive 类型宽度、pointer ABI 或 runtime aggregate 布局。
 
 补充验证：在 `af7b1a22` 后完整运行 `tests/unit/test_codegen_eh.py`，结果为 `854 passed / 50 subtests`；未发现 runtime ABI type 初始化回归。
+
+### 2026-10-02 PRE-004 HIR TypeInferrer module-session facade
+
+- 新增 `type_inference_module_facade.py`，独立拥有 TypeInferrer 的 module/classes/aliases/protocols/grounding 可写 property façade；`TypeInferrer` 仅保留 session owner、模块 orchestrator 和语义协作者装配。
+- Ruff、compileall、目标 BasedPyright `0 errors / 0 warnings`；HIR module/flow/protocol/ref/host structure 回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
+- 保持模块索引更新、type-alias witness lookup、grounding、推断顺序和公共 `TypeInferrer.infer()` 入口；semantic collaborator 完整迁移、特殊长函数与 PRE-013 仍未完成。

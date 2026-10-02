@@ -436,3 +436,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 2026-10-02 primitive ABI type construction follow-up：将 primitive type factory 调用纳入 `PrimitiveCodegenTypeCallbacks` 与 `PrimitiveCodegenTypeSet`，与 runtime aggregate 初始化共享显式类型边界；窄回归保持 `29 passed / 825 deselected`，提交 `af7b1a22`。
 
 补充验证：该批次后完整 codegen EH 单测 `854 passed / 50 subtests`。
+
+### 2026-10-02：HIR TypeInferrer module-session facade
+
+- 将 TypeInferrer 的模块级可变索引（classes、aliases、protocols、module-assigned、grounding）从组合根迁入 `TypeInferenceModuleSessionFacade`，由 root 的 `TypeInferenceSession` 继续提供实际存储。
+- HIR module/flow/protocol/ref/host structure 回归 `67 passed / 102 subtests`，Ruff/compileall/目标 BasedPyright 全绿，提交 `6a22fb1f`；未改变 semantic inference 顺序或 HIR/MIR ABI。

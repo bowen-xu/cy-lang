@@ -2333,3 +2333,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 codegen primitive ABI type construction：将 integer/float/void/pointer 类型初始化也收口到 `runtime_abi_types.py`，root 只注入 backend factories。BasedPyright/Ruff/compileall 全绿，相关窄回归仍为 `29 passed / 825 deselected`，提交 `af7b1a22`。
 
 补充验证：primitive/runtime ABI type split 后完整 codegen EH 回归 `854 passed / 50 subtests`。
+
+2026-10-02 HIR TypeInferrer module-session facade：将 module/classes/class-alias/type-alias/protocol/grounding property façade 移至 `type_inference_module_facade.py`，root 继续拥有 session object 并通过现有 ModuleInferenceOrchestrator 编排。目标 BasedPyright/Ruff/compileall 全绿，HIR 窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
