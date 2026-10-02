@@ -47,6 +47,7 @@ from cyc.hir.semantic_analysis.type_alias_inference import (
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
 from cyc.hir.semantic_analysis.type_inference_session import (
     TypeInferenceModuleSession,
+    TypeInferenceSession,
     TypeInferenceState,
 )
 from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
@@ -102,13 +103,31 @@ class TypeInferrer(
     }
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
-    _module_session: TypeInferenceModuleSession
-    _state: TypeInferenceState
+    _session: TypeInferenceSession
 
     def __init__(self) -> None:
-        self._module_session = TypeInferenceModuleSession()
-        self._state = TypeInferenceState()
+        self._session = TypeInferenceSession()
         self._type_error_cls: type[Exception] = TypeInferError
+
+    @property
+    def _module_session(self) -> TypeInferenceModuleSession:
+        """返回当前 semantic session 的模块级状态。"""
+
+        return self._session.module
+
+    @_module_session.setter
+    def _module_session(self, value: TypeInferenceModuleSession) -> None:
+        self._session.module = value
+
+    @property
+    def _state(self) -> TypeInferenceState:
+        """返回当前 semantic session 的函数级状态。"""
+
+        return self._session.state
+
+    @_state.setter
+    def _state(self, value: TypeInferenceState) -> None:
+        self._session.state = value
 
     @property
     @override
@@ -517,8 +536,7 @@ class TypeInferrer(
     def _reset_inference_session(self, module: HirModule) -> None:
         """重置一次模块推断的可变 session 状态。"""
 
-        self._state.reset()
-        self._module_session.reset(module)
+        self._session.reset(module)
 
     def _infer_decl(self, node: HirNode) -> None:
         if isinstance(node, HirFunction):

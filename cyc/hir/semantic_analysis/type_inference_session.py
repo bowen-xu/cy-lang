@@ -15,7 +15,11 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
 
-__all__: list[str] = ["TypeInferenceModuleSession", "TypeInferenceState"]
+__all__: list[str] = [
+    "TypeInferenceModuleSession",
+    "TypeInferenceSession",
+    "TypeInferenceState",
+]
 
 
 @dataclass(slots=True)
@@ -124,3 +128,19 @@ class TypeInferenceModuleSession:
         self.grounding = grounding
         self.module_assigned = module_assigned
         self.resolving_type_aliases = set()
+
+
+@dataclass(slots=True)
+class TypeInferenceSession:
+    """统一拥有一次类型推断的模块输入与函数级可变状态。"""
+
+    module: TypeInferenceModuleSession = field(
+        default_factory=TypeInferenceModuleSession
+    )
+    state: TypeInferenceState = field(default_factory=TypeInferenceState)
+
+    def reset(self, module: HirModule) -> None:
+        """开始新的模块推断并清空上一轮状态。"""
+
+        self.state.reset()
+        self.module.reset(module)
