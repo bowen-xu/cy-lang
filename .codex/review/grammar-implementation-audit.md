@@ -2363,6 +2363,10 @@ codegen/vref/profiler/primitive gate 精准回归 `240 passed / 49 subtests`，B
 2026-10-02 explicit diagnostic-string cleanup：build backend、linker capability、module-load 与 builtin-call 的错误消息改为显式
 字符串拼接，build backend `24 passed`；BasedPyright warning `22,215 -> 22,209`，未改变 grammar、MIR/LLVM ABI、zero-cost EH 或生成物。
 
+2026-10-02 HIR builtin-call override closure：`builtin_calls.py` 的 14 个真实 `BuiltinCallInferenceHost` 覆盖点补齐 `@override`，
+并收窄 primitive argument metadata；目标模块 BasedPyright `0 errors / 0 warnings`，iterator/container 回归 `195 passed`，全量 warning
+`22,209 -> 22,190`。未改变语义推导顺序、grammar、MIR/LLVM ABI 或生成文件。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与 host contract
 通过 property 访问唯一 owner；compileall、Ruff、coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors` 与 MIR EH/
 capability/scope `385 passed` 通过。提交 `a7104b83`；未改变 cleanup、zero-cost EH、payload ownership、MIR/LLVM ABI 或生成语法。

@@ -4498,6 +4498,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   与异常类型不变；build backend 回归 `24 passed`，compileall/Ruff/目标 BasedPyright 通过。
 - 全量 BasedPyright warning 从 `22,215` 降至 `22,209`；`1,073` 个 error 仍全部位于已登记生成/来源边界。
 
+### 2026-10-02 PRE-002 HIR builtin-call override closure
+
+- `builtin_calls.py` 的 14 个真实 `BuiltinCallInferenceHost` 覆盖点补齐 `@override`；同时收窄 primitive
+  argument name 列表、移除不可能的 `None` 分支并显式化 iterator 诊断字符串。
+- 目标模块 BasedPyright `0 errors / 0 warnings`；iterator/container 相关回归 `195 passed`；全量 warning
+  `22,209 -> 22,190`，提交 `bd29e33e`。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与
