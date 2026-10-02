@@ -4423,3 +4423,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - exception payload guard 审计已聚合 borrow/alias/record 的拆分实现源码，`--list-residuals` 返回 0，专项测试 `47 passed`，提交 `48a090c7`。
 - lvalue 结构测试已对齐当前组合式 host 契约：runtime host 保持空类且不进入 lowering mixin MRO；专项测试 `4 passed`，提交 `888f242c`。
 - unit 主回归曾在 `1,077 passed` 后暴露上述 lvalue 结构断言过时问题，修复后需继续完成全量 unit 重跑；最终 compiler/ABI/LLJIT/native 长门禁仍未完成。
+
+### 2026-10-02 PRE-010 TypeFlow summary snapshot assembly closure
+
+- `typeflow/engine_summary_solver.py::_solve_function_summary` 的下一轮 summary 快照组装已提取为 `_build_next_summary`，主求解入口由约 145 行降至 93 行；写入、删除、return-field 与 effect 合并顺序保持不变。
+- 该批次未复制状态、未增加宽 host，仍由 `_SummaryWriteState`/`_SummaryDeleteState` 作为显式 collaborator 边界；TypeFlow `2,129 passed / 383 subtests`，Ruff、compileall 通过。
+- PRE-010 仍有 TypeFlow summary parameter/next-summary 余项、tools 长方法、三大 composition root 完整迁移和 PRE-013 最终全量门禁，继续列为未完成。
