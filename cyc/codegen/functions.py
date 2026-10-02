@@ -23,7 +23,7 @@ __all__: list[str] = ["FunctionCodegenMixin"]
 
 
 # LLVMCodeGen 会在组合根补齐 FunctionCodegenHost 的运行时能力。
-class FunctionCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
+class FunctionCodegenMixin(
     FunctionCodegenDeclarationsMixin,
     FunctionCodegenBodyMixin,
     FunctionCodegenTerminatorsMixin,

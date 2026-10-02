@@ -291,10 +291,8 @@ def primitive_operator_optimized_residual_summary(
 ) -> dict[str, object]:
     """检查优化级别下 inline primitive residual 是否清零。"""
     from cyc.compiler import compile_file
-    from cyc.optimization import (
-        assert_no_inline_primitive_calls,
-        inline_primitive_symbols,
-    )
+    from cyc.optimization import assert_no_inline_primitive_calls
+    from cyc.support_runtime_policy import inline_primitive_symbols
 
     symbols = inline_primitive_symbols()
     checks: list[dict[str, object]] = []

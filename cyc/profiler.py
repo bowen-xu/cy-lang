@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -49,7 +49,7 @@ class NullCompilerProfiler:
     enabled = False
 
     @contextmanager
-    def stage(self, name: str, **meta: object) -> Iterator[None]:
+    def stage(self, name: str, **meta: object) -> Generator[None, None, None]:
         """提供与真实 profiler 兼容的空阶段上下文。"""
 
         yield
@@ -156,7 +156,7 @@ class CompilerProfiler:
         self._update_latest_link()
 
     @contextmanager
-    def stage(self, name: str, **meta: object) -> Iterator[None]:
+    def stage(self, name: str, **meta: object) -> Generator[None, None, None]:
         """记录一个可嵌套的编译阶段及其耗时和错误状态。"""
 
         stage_id = self._stage_counter

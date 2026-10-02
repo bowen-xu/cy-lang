@@ -141,7 +141,7 @@ def _vref_call_arguments(meta: dict[str, object]) -> tuple[MirVar, ...]:
     return cast(tuple[MirVar, ...], tuple(values))
 
 
-class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 实例由 LLVMCodeGen 装配
+class VrefCodegenMixin(
     VrefTableCodegenMixin,
     _VrefCodegenHostBase,
 ):

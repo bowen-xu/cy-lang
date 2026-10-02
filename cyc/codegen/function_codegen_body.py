@@ -44,7 +44,7 @@ class FunctionCodegenBodyMixin:
         entry_block = self._append_basic_block(llvm_function, "entry")
         self._builder = (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
             self._ir_builder_at(entry_block)
-        )  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        )
         self._var_cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
         self._mir_var_cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
         self._unsigned_values = set()  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
@@ -55,7 +55,7 @@ class FunctionCodegenBodyMixin:
         self._seed_function_globals()
         self._block_cache = {  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
             "entry": entry_block
-        }  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        }
 
         arguments = self._function_args(llvm_function)
         for index, parameter in enumerate(function.params):

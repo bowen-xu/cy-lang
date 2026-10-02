@@ -501,8 +501,6 @@ class FunctionSpecialization:
                 updated = self._substitute_ir_type_annotations(current, bindings)
                 if updated is not current:
                     updates[item.name] = updated
-        # pyright: ignore[reportArgumentType] - dataclasses.is_dataclass 已在运行时完成判定，
-        # 但递归 object 类型无法向静态分析器保留具体 dataclass 实例类型。
         if updates:
             return replace(value, **updates)  # pyright: ignore[reportArgumentType]  # 上游契约已收窄
         return value

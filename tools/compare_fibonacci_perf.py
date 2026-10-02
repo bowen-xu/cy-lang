@@ -20,10 +20,10 @@ if str(ROOT) not in sys.path:
 
 from cyc.optimization import (
     assert_no_inline_primitive_calls,
-    inline_primitive_symbols,
     llvm_global_name_reference_pattern,
     matched_llvm_global_name,
 )
+from cyc.support_runtime_policy import inline_primitive_symbols
 
 __all__: list[str] = [
     "DIRECT_FIBONACCI_CALL_RE",

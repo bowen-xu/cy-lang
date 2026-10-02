@@ -57,8 +57,10 @@ def primitive_support_guard_summary() -> dict[str, object]:
     """提供工具层的 primitive_support_guard_summary 操作。"""
     from cyc.grounding.grounding_space import support_sources
     from cyc.lljit_loader import load_lljit
-    from cyc.optimization import inline_primitive_symbols
-    from cyc.support_runtime_policy import inline_primitive_functions
+    from cyc.support_runtime_policy import (
+        inline_primitive_functions,
+        inline_primitive_symbols,
+    )
 
     errors: list[str] = []
     inline_primitives = inline_primitive_functions()
