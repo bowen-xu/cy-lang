@@ -2907,7 +2907,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         const_x = next(decl for decl in module.declarations if getattr(decl, "name", None) == "x")
         self.assertTrue(const_x.is_const)
-        self.assertEqual(getattr(const_x, "_const_value", None), 3)
+        self.assertEqual(getattr(const_x, "const_value", None), 3)
 
     def test_const_type_annotation_rejects_runtime_initializer(self):
         source = textwrap.dedent("""
@@ -2955,7 +2955,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         const_x = next(stmt for stmt in main.body if getattr(stmt, "name", None) == "x")
         self.assertTrue(const_x.is_const)
-        self.assertEqual(getattr(const_x, "_const_value", None), 3)
+        self.assertEqual(getattr(const_x, "const_value", None), 3)
 
     def test_const_eval_supports_pure_comparison_and_boolean_expressions(self):
         source = textwrap.dedent("""
@@ -2985,9 +2985,9 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         flag = next(decl for decl in module.declarations if getattr(decl, "name", None) == "FLAG")
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         local = next(stmt for stmt in main.body if getattr(stmt, "name", None) == "local")
-        self.assertEqual(getattr(base, "_const_value", None), 8)
-        self.assertEqual(getattr(flag, "_const_value", None), True)
-        self.assertEqual(getattr(local, "_const_value", None), True)
+        self.assertEqual(getattr(base, "const_value", None), 8)
+        self.assertEqual(getattr(flag, "const_value", None), True)
+        self.assertEqual(getattr(local, "const_value", None), True)
 
     def test_nested_local_const_rejects_runtime_initializer(self):
         source = textwrap.dedent("""
