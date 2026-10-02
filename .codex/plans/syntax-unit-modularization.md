@@ -1,6 +1,6 @@
 # Cy 语法单元模块化重构计划
 
-最近更新：2026-10-01
+最近更新：2026-10-02
 
 ## 1. 目标
 
@@ -126,6 +126,14 @@ codegen composition root
 - HIR module-load context、MirLowerer declaration session 和 zero-cost catch-body closure 已形成独立提交并通过窄回归；
   TypeInferrer、MirLowerer、LLVMCodeGen 的完整 session/collaborator 迁移仍未完成。
 - 上述快照取代本文件 2026-08-11 的历史下界，不改变其审计方法、架构不变量和未完成项记录。
+
+### 2026-10-02 最终验证快照
+
+- Python coding-standard strict：`947` 个手写模块、`0` findings；Ruff、compileall、dependency 与 feature ownership audit 全绿。
+- 全量 unit：`4557 passed / 2131 subtests`；全量 integration：`1738 passed / 213 subtests`。
+- LLJIT 子模块：`242 passed`；ABI/provider/native/LLJIT 窄门禁：`433 passed / 40 subtests`。
+- static-true `while` 无 `break` 的 MIR 不可达 merge 修复已提交为 `43a947cf`；cleanup、zero-cost EH、payload ownership 与 ABI 回归保持通过。
+- 三个 composition root 的完整 session/collaborator owner 迁移、特殊长函数/大模块实际拆分和全仓 BasedPyright 0 errors/0 warnings 仍未完成；本快照不把行为门禁绿误写为架构完成。
 
 ### M0：依赖与规范门禁
 
