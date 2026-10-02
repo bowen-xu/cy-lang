@@ -336,3 +336,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - `function_params.py` 将 method self/user parameter 登记、参数槽物化、class cleanup 槽和参数类型解析迁入 `FunctionParamLoweringOrchestrator`；旧 mixin 只作为兼容 façade。
 - 这是 M5 的 function ABI 增量证据：实现通过窄 `FunctionLoweringHost` 协作；结构与 MIR EH 参数回归 `150 passed / 75 subtests`，提交 `22598fe0`，其余 function feature collaborator 仍待迁移。
+
+### 2026-10-02：MIR module-global ABI collaborator
+
+- `function_module_global_abi.py` 将模块全局 initializer/class lifecycle zero-cost 查询和 call target 收集迁入 `FunctionModuleGlobalAbiOrchestrator`；旧 mixin 只作为兼容 façade。
+- 这是 M5 的 function lifecycle 增量证据：通过窄 `FunctionLoweringHost` 消费 lowerer 能力；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `80e380cf`，其余 function feature collaborator 仍待迁移。

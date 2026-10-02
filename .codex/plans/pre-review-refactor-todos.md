@@ -4715,3 +4715,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `function_params.py` 新增 `FunctionParamLoweringOrchestrator`，接管 method self/user parameter 登记、参数槽物化、class parameter cleanup 槽与参数类型解析；`FunctionParamLoweringMixin` 仅保留兼容 façade。
 - compileall、Ruff、结构测试与 MIR EH 参数回归 `150 passed / 75 subtests`；compiler coding-standard 对该模块无 findings，提交 `22598fe0`。BasedPyright 保持 `0 errors`，仅有既有 `MirFunction`/`MirBasicBlock` optional-contract 的 2 条 unnecessary-comparison warnings。
 - 保持参数顺序、capture by-ref/by-value ownership、clean callable ABI 标记、class assignment、cleanup registration、MIR/LLVM ABI 与现有 private entrypoints；完整 `MirLowerer`/function feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR module-global ABI collaborator
+
+- `function_module_global_abi.py` 新增 `FunctionModuleGlobalAbiOrchestrator`，接管模块全局 initializer/class lifecycle 的 zero-cost 查询与 call target 收集；`FunctionModuleGlobalAbiMixin` 仅保留兼容 façade。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `80e380cf`。
+- 保持全局初始化 fail-closed 判定、resolved target 去重、class storage/exception ABI 约束与 MIR/LLVM ABI；完整 function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
