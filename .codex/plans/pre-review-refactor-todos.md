@@ -4709,3 +4709,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `lower_container_returns.py` 与 `lower_aggregate_returns.py` 分别新增 `ContainerReturnLoweringOrchestrator`、`AggregateReturnLoweringOrchestrator`；callable/list/dict/set/tuple/variant copy-or-move、递归 callable metadata 与 return-exit cleanup 不再由 mixin 直接拥有，旧 mixin 仅做兼容转发。
 - 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；return/callable-storage/MIR EH/exception integration `636 passed / 49 subtests`，提交 `1ead98e9`。
 - 保持 cleanup 顺序、container/aggregate ownership、callable-storage metadata、zero-cost EH、payload ownership、MIR/LLVM ABI 与公共 lowering 入口；完整 `MirLowerer` feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR function-parameter collaborator
+
+- `function_params.py` 新增 `FunctionParamLoweringOrchestrator`，接管 method self/user parameter 登记、参数槽物化、class parameter cleanup 槽与参数类型解析；`FunctionParamLoweringMixin` 仅保留兼容 façade。
+- compileall、Ruff、结构测试与 MIR EH 参数回归 `150 passed / 75 subtests`；compiler coding-standard 对该模块无 findings，提交 `22598fe0`。BasedPyright 保持 `0 errors`，仅有既有 `MirFunction`/`MirBasicBlock` optional-contract 的 2 条 unnecessary-comparison warnings。
+- 保持参数顺序、capture by-ref/by-value ownership、clean callable ABI 标记、class assignment、cleanup registration、MIR/LLVM ABI 与现有 private entrypoints；完整 `MirLowerer`/function feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
