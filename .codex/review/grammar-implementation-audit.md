@@ -21,6 +21,7 @@
 - provider/payload 审计已跟随职责拆分：LLJIT provider 88 项迁移映射、exception payload guard 与 lvalue host 结构测试均通过；这些是审计与契约校正，不改变语法行为或 ABI。最终全量 unit、compiler/ABI/LLJIT/native 门禁，以及三大 composition root 的完整迁移仍未完成。
 - TypeFlow summary solver 的下一轮状态组装已从主求解函数中提取，保持 summary effect/write/delete 与返回字段合并语义；该项属于实现结构收敛，不改变语法或 HIR 语义。
 - TypeFlow summary 的 direct/nested write join 已按职责闭包拆分，仍保持 definite/maybe effect 传播与返回字段合并顺序；该项不改变语法行为、MIR/LLVM ABI 或异常语义。
+- 当前 unit 主回归已达 `3,703 passed / 2,081 subtests`，codegen EH 另有 `854 passed / 50 subtests`；这证明现有语法实现回归稳定，但不替代尚未完成的 ABI/LLJIT/native 与 composition-root 全量验收。
 - 未完成项明确保留：`lower.py` composition-root 的重复 Protocol 签名与 property facade、TypeInferrer/MirLowerer/LLVMCodeGen 的完整 session/collaborator 解耦、特殊长函数、最终全量编译器及 LLJIT/native ABI 门禁。
 - 本轮继续收敛共享 host 参数与 callable-storage 类型边界；MIR 静态快照 `141 -> 118 errors`，行为回归保持 `425 passed / 35 subtests`。剩余静态契约已记录为 deferred，不视为语法实现或 ABI 已完成。
 - composition-root state/property closure 后，MIR 静态快照进一步为 `62 errors`，均集中于 `lower.py`；zero-cost region state 已纳入函数 context，行为回归保持 `425 passed / 35 subtests`。

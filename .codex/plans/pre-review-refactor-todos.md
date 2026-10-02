@@ -4434,3 +4434,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - `_join_summary_writes` 已按 direct global/parameter writes 与 nested index/field/contained writes 提取为两个显式状态协作者，入口由 156 行降至 72 行；未改变 definite/maybe join 顺序或 summary 数据布局。
 - TypeFlow `2,129 passed / 383 subtests`、Ruff、compileall 通过；提交 `901ee497`。剩余 summary solver 的其它职责、tools 长方法、三大 composition root 完整迁移及 PRE-013 最终全量门禁仍未完成。
+
+### 2026-10-02 PRE-013 verification refresh
+
+- `tests/unit`（排除已单独验证的 `test_codegen_eh.py`）完整通过：`3,703 passed / 2,081 subtests`，仅 1 个既有 pytest collection warning；加上 codegen EH 已有 `854 passed / 50 subtests`。
+- `compileall -q cyc typeflow tools`、全范围 Ruff、coding-standard（当前手写 compiler scope `583 modules / 0 findings`）、compiler dependency（`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`）与 feature ownership（0 findings）通过。
+- 当前仍未宣称 PRE-013 完成：完整 integration 分组、BasedPyright 全仓 warning/error 清零、ABI/LLJIT/native 长门禁及三大 composition root/大模块实际解耦仍需后续批次。
