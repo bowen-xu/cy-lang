@@ -202,7 +202,11 @@ def read_gate_source(root: Path, relative_path: str) -> str:
             if path.name not in {"vref_table_codegen_contracts.py", "vref_table_codegen_host.py"}
         )
     if relative_path == "cyc/mir/cleanup.py":
-        fragments = tuple(path for path in fragments if path.name != "cleanup_contract.py")
+        fragments = tuple(
+            path
+            for path in fragments
+            if path.name not in {"cleanup_contract.py", "cleanup_host.py"}
+        )
     if relative_path == "cyc/codegen/container_utils.py":
         fragments = tuple(
             path

@@ -18,6 +18,7 @@ __all__: list[str] = ["MirCleanupDependencyTests"]
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _FACADE: Final[str] = "cyc.mir.cleanup"
 _CONTRACT: Final[str] = "cyc.mir.cleanup_contract"
+_HOST: Final[str] = "cyc.mir.cleanup_host"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.cleanup_scope_stack",
     "cyc.mir.cleanup_class_destructors",
@@ -70,7 +71,7 @@ class MirCleanupDependencyTests(unittest.TestCase):
         """cleanup family 的任一模块都不得属于非平凡 SCC。"""
 
         result = audit_compiler_dependencies(_ROOT)
-        family = {_FACADE, _CONTRACT, *_FRAGMENTS}
+        family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
         offenders = [
             scc.members for scc in result.sccs if family.intersection(scc.members)
         ]
@@ -142,7 +143,7 @@ class MirCleanupDependencyTests(unittest.TestCase):
         """cleanup 职责模块不得恢复动态字段探测或宽泛 ``Any``。"""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
-        for module in (_CONTRACT, *_FRAGMENTS):
+        for module in (_CONTRACT, _HOST, *_FRAGMENTS):
             with self.subTest(module=module):
                 names = {
                     node.id
@@ -155,7 +156,7 @@ class MirCleanupDependencyTests(unittest.TestCase):
         """cleanup family 必须满足当前 Python 编码规范扫描。"""
 
         result = audit_python_coding_standard(_ROOT)
-        family = {_FACADE, _CONTRACT, *_FRAGMENTS}
+        family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
         findings = {
             finding: count
             for finding, count in result.findings.items()

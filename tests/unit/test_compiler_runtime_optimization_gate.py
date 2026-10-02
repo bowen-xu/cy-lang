@@ -4867,7 +4867,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn('path.name != "llvm_type_contracts.py"', reader_source)
         self.assertIn('"cyc/codegen/memory.py": "memory_*.py"', reader_source)
         self.assertIn('"cyc/mir/cleanup.py": "cleanup_*.py"', reader_source)
-        self.assertIn('path.name != "cleanup_contract.py"', reader_source)
+        self.assertIn(
+            'path.name not in {"cleanup_contract.py", "cleanup_host.py"}',
+            reader_source,
+        )
         self.assertNotIn("_llvm_type_codegen_", reader_source)
         self.assertNotIn("_memory_codegen_", reader_source)
         self.assertNotIn("_cleanup_lowering_", reader_source)
