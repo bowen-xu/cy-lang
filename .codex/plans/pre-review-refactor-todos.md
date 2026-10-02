@@ -4686,3 +4686,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 全量 integration：`1,685 passed / 173 subtests / 93 failed`。失败主因是测试子进程走系统 Python 3.12，无法导入项目目标 Python 3.14 的 `typing.TypeIs`；另有既有 LLJIT status 基线断言失败。
   该结果不能作为最终 PRE-013 全绿证明，需在正确的 `cylang` Python 3.14 子进程环境重跑。
 - 三个 module orchestrator 批次已完成，但完整 feature collaborator 迁移、特殊长模块/长函数拆分、BasedPyright warning 清理和正确环境的最终 ABI/LLJIT/native gate 仍未完成。
+
+### 2026-10-02 PRE-013 correct-runtime verification refresh
+
+- 使用 `cylang` Python 3.14 PATH 重新运行全量 integration：`1,738 passed / 213 subtests`；前一轮 `93 failed` 仅由错误的 system Python 3.12 子进程造成，已从有效基线中剔除。
+- LLJIT 子模块：`242 passed`；ABI/native/provider/exception/vref/callable 窄回归：`784 passed / 42 subtests`；exception ABI residual `Total: 0`；LLJIT backend source audit 仅剩 2 条已登记 tests/tooling `llvmlite_ir_import`。
+- 该证据闭合行为、zero-cost EH、payload ownership、cleanup、ABI 和 LLJIT 窄门禁，但不改变架构完成条件：完整三大 composition-root feature collaborator、特殊长模块/长函数、全仓 BasedPyright warning 清理仍未完成。

@@ -311,3 +311,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - unit 全量 `4,560 passed / 2,130 subtests`；静态门禁 coding-standard `950/0`、dependency `586/2,222/0`、feature ownership `0 findings`。
 - integration 在当前调用环境为 `1,685 passed / 173 subtests / 93 failed`，失败主要来自系统 Python 3.12 子进程与项目 Python 3.14 目标不一致（`typing.TypeIs`），
   另有既有 LLJIT status 基线；需在正确 `cylang` 子进程环境重跑，才可完成 M7/PRE-013 验收。
+
+### 2026-10-02：正确 Python 3.14 环境的最终行为门禁
+
+- 全量 integration 在正确 PATH 下 `1,738 passed / 213 subtests`；LLJIT 子模块 `242 passed`，ABI/native/provider/exception/vref/callable 窄回归 `784 passed / 42 subtests`，exception ABI residual 为 0。
+- 这些证据确认三个 module orchestration 批次没有破坏行为、ABI、zero-cost EH、payload ownership、cleanup 或 LLJIT/native 边界；M7 仍因完整 feature collaborator 迁移、特殊长模块/长函数和全仓 warning 清理未完成而保持开放。
