@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -42,6 +42,7 @@ __all__: list[str] = ["AssignmentTargetStorageMixin"]
 class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
     """降低 assignment 目标定址、覆盖清理与写入。"""
 
+    @override
     def _emit_constructor_assignment_to_target(
         self: AssignmentLoweringHost,
         stmt: HirAssign,
@@ -101,6 +102,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         self._mark_constructor_self_field_runtime_initialized(stmt)
         return True
 
+    @override
     def _assignment_target_addr(
         self, target: HirExpression
     ) -> MirVar | None:
@@ -118,6 +120,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             return self._lower_subscript_addr(target)
         return None
 
+    @override
     def _store_to_existing_target(
         self: AssignmentLoweringHost,
         target: HirExpression,
@@ -172,6 +175,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
 
         raise TypeError(f"unsupported assignment target: {type(target).__name__}")
 
+    @override
     def _store_to_subscript_target(
         self: AssignmentLoweringHost,
         target: HirSubscript,
@@ -205,6 +209,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         )
         self._invalidate_match_narrowing_for_assignment_target(target, addr)
 
+    @override
     def _emit_dict_set(
         self: AssignmentLoweringHost,
         target: HirSubscript,
@@ -234,6 +239,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             )
         )
 
+    @override
     def _sync_assignment_callable_storage_metadata(
         self: AssignmentLoweringHost,
         alloc: MirVar,
@@ -241,12 +247,14 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
     ) -> None:
         self._copy_callable_storage_abi(alloc, value)
 
+    @override
     def _is_slice_assignment_target(self: AssignmentLoweringHost, target: HirSubscript) -> bool:
         if isinstance(target.index, HirSlice):
             return True
         index_type = self._canonical_type(target.index.resolved_type)
         return isinstance(index_type, HirUnresolvedType) and index_type.name == "slice"
 
+    @override
     def _emit_sequence_protocol_setitem(
         self: AssignmentLoweringHost,
         target: HirSubscript,
@@ -268,6 +276,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             result,
         )
 
+    @override
     def _store_to_addr(
         self: AssignmentLoweringHost,
         addr: MirVar,
@@ -286,6 +295,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             )
         )
 
+    @override
     def _assign_target_alloc(self: AssignmentLoweringHost, target: HirNameRef) -> MirVar | None:
         alloc = self._var_map.get(target.name)
         if alloc is not None:
@@ -295,6 +305,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             return self._module_global_for_decl(resolved)
         return None
 
+    @override
     def _required_target_type(self: AssignmentLoweringHost, target: HirExpression) -> HirType:
         target_type = self._canonical_type(
             target.resolved_type or self._expr_storage_type_hint(target)
