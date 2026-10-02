@@ -4884,3 +4884,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `engine_builtin_method_effects.py::_apply_named_builtin_type_effects` 的普通可变 builtin 路径提取为 `_apply_builtin_mutation_effects`；保留 sort reverse、iterable consumption、callback、静态事实清理与参数 mutation 的原顺序，stop-iteration 特殊路径不变。
 - Ruff/compileall 通过；BasedPyright `0 errors / 63 existing protected-access/call-result warnings`；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `d46a7823`。
 - summary/builtin 其余长方法、warning 收口与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-009 MIR cleanup host contract split
+
+- 将 `CleanupLoweringContext` 与 `CleanupRangeContext` 从 `cleanup_contract.py` 拆到独立 `cleanup_host.py`；旧 contract 仅保留 cleanup models、兼容 re-export 与公共导入路径，避免宿主 Protocol 与 payload model 混在同一模块。
+- compiler coding-standard strict `597 modules / 0 findings`；cleanup structure/runtime-gate `8 passed / 12 subtests`，MIR EH + cleanup `150 passed / 12 subtests`；feature ownership/dependency `0 findings`，提交 `f7c0d4c1`。
+- 保持运行时空基类、MRO、cleanup ownership、zero-cost EH、payload ABI 与公共导入不变；其余 composition-root collaborator、长函数、BasedPyright warnings 和 PRE-013 最终门禁仍未完成。

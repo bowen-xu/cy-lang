@@ -483,3 +483,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 builtin mutation 的普通路径从总控拆出为 `_apply_builtin_mutation_effects`，以显式参数承载 receiver、normalized args 和 call site；保留 stop-iteration 特殊分支与所有 effect 顺序。
 - TypeFlow `2129 passed / 383 subtests`，提交 `d46a7823`。
+
+### 2026-10-02：MIR cleanup host contract split
+
+- 将 cleanup family 的宿主 Protocol 与 range context 独立为 `cleanup_host.py`；`cleanup_contract.py` 只承载模型转口，fragment 继续依赖稳定兼容入口。
+- cleanup/MIR EH 回归 `150 passed / 12 subtests`，提交 `f7c0d4c1`。

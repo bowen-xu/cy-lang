@@ -2353,3 +2353,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 TypeFlow summary field-index write helper：将 required/maybe field-index-field 单项物化、unknown-index 分支与 owner 更新抽出为 `_apply_summary_field_index_field_write`，保持 delete 屏蔽、join 和 effect 顺序。Ruff/compileall 通过，BasedPyright `0 errors / 71 existing protected-access warnings`，TypeFlow `2129 passed / 383 subtests`，提交 `fe06a21d`。
 
 2026-10-02 TypeFlow builtin mutation effect helper：将普通可变 builtin 的 receiver mutation、sort reverse/callback、iterable consumption、静态事实清理和参数 mutation 提取为 `_apply_builtin_mutation_effects`；stop-iteration 路径保持原编排。Ruff/compileall 通过，BasedPyright `0 errors / 63 existing protected-access/call-result warnings`，TypeFlow `2129 passed / 383 subtests`，提交 `d46a7823`。
+
+2026-10-02 MIR cleanup host contract split：将 `CleanupLoweringContext`/`CleanupRangeContext` 迁入 `cleanup_host.py`，`cleanup_contract.py` 保留 payload model 与兼容转口；compiler strict `597/0`，cleanup/runtime-gate `8 passed / 12 subtests`，MIR EH + cleanup `150 passed / 12 subtests`，feature ownership/dependency 全绿，提交 `f7c0d4c1`。
