@@ -290,6 +290,45 @@ def _run_producer_ir_checks(args: argparse.Namespace) -> bool:
     return True
 
 
+def _run_migration_status_checks(
+    args: argparse.Namespace,
+    migration_status_builder: Callable[[Path], dict[str, object]],
+) -> bool:
+    """输出 migration status 并执行 completion gate。"""
+
+    if not (
+        args.print_migration_status
+        or args.migration_status_json is not None
+        or args.enforce_complete
+    ):
+        return True
+    migration_status = migration_status_builder(args.root)
+    if args.print_migration_status:
+        print(json.dumps(migration_status, indent=2, sort_keys=True))
+    if args.migration_status_json is not None:
+        args.migration_status_json.write_text(
+            json.dumps(migration_status, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+    if not args.enforce_complete:
+        return True
+    completion = object_map(migration_status["completion"])
+    if bool(completion.get("complete")):
+        return True
+    gaps = ", ".join(
+        str(gap) for gap in object_items(completion.get("remaining_major_gaps"))
+    )
+    print(f"Cy LLJIT migration is incomplete: {gaps}")
+    for blocker_value in object_items(completion.get("blockers")):
+        blocker = object_map(blocker_value)
+        gap = blocker.get("gap", "unknown")
+        message = blocker.get("message", "")
+        hint = blocker.get("diagnostic_hint", "")
+        suffix = f" hint={hint}" if hint else ""
+        print(f"  - {gap}: {message}{suffix}")
+    return False
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -362,7 +401,6 @@ def main(
     args = parser.parse_args(argv)
 
     hits = scan_cy_lljit_backend_migration(args.root)
-    migration_status: dict[str, object] | None = None
     print(format_migration_summary(hits))
     if args.list_hits:
         for hit in hits:
@@ -386,19 +424,8 @@ def main(
         return 1
     if not _run_support_ir_checks(args):
         return 1
-    if (
-        args.print_migration_status
-        or args.migration_status_json is not None
-        or args.enforce_complete
-    ):
-        migration_status = migration_status_builder(args.root)
-        if args.print_migration_status:
-            print(json.dumps(migration_status, indent=2, sort_keys=True))
-        if args.migration_status_json is not None:
-            args.migration_status_json.write_text(
-                json.dumps(migration_status, indent=2, sort_keys=True),
-                encoding="utf-8",
-            )
+    if not _run_migration_status_checks(args, migration_status_builder):
+        return 1
     if args.enforce_current_inventory and not current_allowed_inventory(hits):
         print("Current inventory check failed: unexpected backend migration hit set.")
         return 1
@@ -407,22 +434,6 @@ def main(
             "External build-tool check failed: compiler/linker/archive subprocess use remains."
         )
         return 1
-    if args.enforce_complete:
-        assert migration_status is not None
-        completion = object_map(migration_status["completion"])
-        if not bool(completion.get("complete")):
-            gaps = ", ".join(
-                str(gap) for gap in object_items(completion.get("remaining_major_gaps"))
-            )
-            print(f"Cy LLJIT migration is incomplete: {gaps}")
-            for blocker_value in object_items(completion.get("blockers")):
-                blocker = object_map(blocker_value)
-                gap = blocker.get("gap", "unknown")
-                message = blocker.get("message", "")
-                hint = blocker.get("diagnostic_hint", "")
-                suffix = f" hint={hint}" if hint else ""
-                print(f"  - {gap}: {message}{suffix}")
-            return 1
     return 0
 
 
