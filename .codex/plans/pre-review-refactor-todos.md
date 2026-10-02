@@ -4440,3 +4440,4 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tests/unit`（排除已单独验证的 `test_codegen_eh.py`）完整通过：`3,703 passed / 2,081 subtests`，仅 1 个既有 pytest collection warning；加上 codegen EH 已有 `854 passed / 50 subtests`。
 - `compileall -q cyc typeflow tools`、全范围 Ruff、coding-standard（当前手写 compiler scope `583 modules / 0 findings`）、compiler dependency（`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`）与 feature ownership（0 findings）通过。
 - 当前仍未宣称 PRE-013 完成：完整 integration 分组、BasedPyright 全仓 warning/error 清零、ABI/LLJIT/native 长门禁及三大 composition root/大模块实际解耦仍需后续批次。
+- 正确 `cylang` PATH 下 integration 全集结果为 `1,718 passed / 213 subtests`、20 个既有失败；失败集中在 vref associated-type/class-interface、const-eval 与 scope overloader 语义基线，未涉及本轮 TypeFlow summary 修改。未将该全集标记为全绿。
