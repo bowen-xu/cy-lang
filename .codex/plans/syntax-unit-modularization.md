@@ -478,3 +478,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - `engine_summary_effects.py` 将 required/maybe field-index-field 写入的重复流程收拢到单项 helper；保留删除屏蔽与 maybe join 语义，降低 summary effect 总控复杂度。
 - TypeFlow `2129 passed / 383 subtests`，提交 `fe06a21d`。
+
+### 2026-10-02：TypeFlow builtin mutation effect helper
+
+- 将 builtin mutation 的普通路径从总控拆出为 `_apply_builtin_mutation_effects`，以显式参数承载 receiver、normalized args 和 call site；保留 stop-iteration 特殊分支与所有 effect 顺序。
+- TypeFlow `2129 passed / 383 subtests`，提交 `d46a7823`。

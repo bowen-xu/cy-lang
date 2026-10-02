@@ -4878,3 +4878,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `_apply_summary_field_index_field_writes` 的 required/maybe 单项物化、静态事实恢复、unknown-index 与 owner 更新提取为 `_apply_summary_field_index_field_write`，保留删除屏蔽、join 规则和 effect 顺序。
 - Ruff/compileall 通过；BasedPyright `0 errors / 71 existing protected-access warnings`；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `fe06a21d`。
 - 其余 summary/builtin 长方法、warning 收口与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-010 TypeFlow builtin mutation effect helper
+
+- 将 `engine_builtin_method_effects.py::_apply_named_builtin_type_effects` 的普通可变 builtin 路径提取为 `_apply_builtin_mutation_effects`；保留 sort reverse、iterable consumption、callback、静态事实清理与参数 mutation 的原顺序，stop-iteration 特殊路径不变。
+- Ruff/compileall 通过；BasedPyright `0 errors / 63 existing protected-access/call-result warnings`；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `d46a7823`。
+- summary/builtin 其余长方法、warning 收口与 PRE-013 最终门禁仍未完成。

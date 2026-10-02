@@ -2526,6 +2526,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 
 2026-10-02 TypeFlow summary field-index write helper：将 field-index-field summary 写入的单项处理迁入 `_apply_summary_field_index_field_write`；required 与 maybe 两条路径共享 receiver lookup、静态事实恢复、unknown-index 和 owner 更新逻辑。TypeFlow `2129 passed / 383 subtests`，提交 `fe06a21d`，未改变语义、ownership 或 public API。
 
+2026-10-02 TypeFlow builtin mutation effect helper：将普通可变 builtin 的 mutation effect 收拢到 `_apply_builtin_mutation_effects`，保留 sort、迭代器消费、callback、静态容器事实和 ownership 记录顺序。TypeFlow `2129 passed / 383 subtests`，提交 `d46a7823`，未改变 stop-iteration、ownership 或 public API。
+
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。
