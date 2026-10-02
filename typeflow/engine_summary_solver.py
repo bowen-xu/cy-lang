@@ -180,6 +180,18 @@ class _SummarySolverHost(
         [FunctionDef, FunctionKey, list[AbstractValue], TypeEnv], TypeEnv
     ]
     _copy_summary_effect_state: Callable[[FunctionSummary, FunctionSummary], None]
+    _build_next_summary: Callable[
+        [
+            FunctionSummary,
+            AbstractValue,
+            EffectSet,
+            _SummaryWriteState,
+            _SummaryDeleteState,
+            dict[tuple[str, str], AbstractValue],
+            dict[tuple[str, str], AbstractValue],
+        ],
+        FunctionSummary,
+    ]
 
     _check_assignable: Callable[[str, AbstractValue], None]
     _coerce_value_for_declared_storage: Callable[
@@ -367,13 +379,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                             f"function '{function.name}' effects exceed declared effect contract"
                         )
                     summary_effects = function.declared_effects
-                next_value = previous.join(
-                    return_value, max_members=self.max_variant_members
-                )
-                next_effects = summary.effects.join(summary_effects)
                 (
-                    next_return_field_writes,
-                    next_maybe_return_field_writes,
+                    return_field_writes,
+                    maybe_return_field_writes,
                 ) = self._join_summary_return_field_writes(
                     key=key,
                     return_value=return_value,
@@ -381,87 +389,91 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     summary=summary,
                     write_state=write_state,
                 )
-                next_summary = replace(summary)
-                next_summary.return_value = next_value
-                next_summary.effects = next_effects
-                next_summary.global_writes = write_state.next_global_writes
-                next_summary.captured_writes = write_state.next_captured_writes
-                next_summary.param_field_writes = write_state.next_param_field_writes
-                next_summary.maybe_param_field_writes = (
-                    write_state.next_maybe_param_field_writes
-                )
-                next_summary.param_index_writes = write_state.next_param_index_writes
-                next_summary.maybe_param_index_writes = (
-                    write_state.next_maybe_param_index_writes
-                )
-                next_summary.param_field_index_writes = (
-                    write_state.next_param_field_index_writes
-                )
-                next_summary.maybe_param_field_index_writes = (
-                    write_state.next_maybe_param_field_index_writes
-                )
-                next_summary.param_index_field_writes = (
-                    write_state.next_param_index_field_writes
-                )
-                next_summary.maybe_param_index_field_writes = (
-                    write_state.next_maybe_param_index_field_writes
-                )
-                next_summary.param_field_index_field_writes = (
-                    write_state.next_param_field_index_field_writes
-                )
-                next_summary.maybe_param_field_index_field_writes = (
-                    write_state.next_maybe_param_field_index_field_writes
-                )
-                next_summary.maybe_param_contained_field_writes = (
-                    write_state.next_maybe_param_contained_field_writes
-                )
-                next_summary.return_field_writes = next_return_field_writes
-                next_summary.maybe_return_field_writes = next_maybe_return_field_writes
-                next_summary.param_deletes = delete_state.next_param_deletes
-                next_summary.maybe_param_deletes = (
-                    delete_state.next_maybe_param_deletes
-                )
-                next_summary.param_field_deletes = (
-                    delete_state.next_param_field_deletes
-                )
-                next_summary.param_index_deletes = (
-                    delete_state.next_param_index_deletes
-                )
-                next_summary.param_field_index_deletes = (
-                    delete_state.next_param_field_index_deletes
-                )
-                next_summary.param_index_field_deletes = (
-                    delete_state.next_param_index_field_deletes
-                )
-                next_summary.param_field_index_field_deletes = (
-                    delete_state.next_param_field_index_field_deletes
-                )
-                next_summary.maybe_param_field_deletes = (
-                    delete_state.next_maybe_param_field_deletes
-                )
-                next_summary.maybe_param_index_deletes = (
-                    delete_state.next_maybe_param_index_deletes
-                )
-                next_summary.maybe_param_field_index_deletes = (
-                    delete_state.next_maybe_param_field_index_deletes
-                )
-                next_summary.maybe_param_index_field_deletes = (
-                    delete_state.next_maybe_param_index_field_deletes
-                )
-                next_summary.maybe_param_field_index_field_deletes = (
-                    delete_state.next_maybe_param_field_index_field_deletes
+                next_summary = self._build_next_summary(
+                    summary,
+                    previous.join(
+                        return_value, max_members=self.max_variant_members
+                    ),
+                    summary.effects.join(summary_effects),
+                    write_state,
+                    delete_state,
+                    return_field_writes,
+                    maybe_return_field_writes,
                 )
                 if next_summary == summary:
                     summary.status = SummaryStatus.SOLVED
                     return summary.return_value
                 self._copy_summary_effect_state(summary, next_summary)
             summary.status = SummaryStatus.FAILED
-            raise TypeFlowError(
+            message = (
                 f"function summary '{function.name}' did not converge after "
-                f"{self.max_summary_iterations} iteration(s)"
+                + f"{self.max_summary_iterations} iteration(s)"
             )
+            raise TypeFlowError(message)
         finally:
             self.current_module = previous_module
+
+    def _build_next_summary(
+        self,
+        summary: FunctionSummary,
+        return_value: AbstractValue,
+        effects: EffectSet,
+        write_state: _SummaryWriteState,
+        delete_state: _SummaryDeleteState,
+        return_field_writes: dict[tuple[str, str], AbstractValue],
+        maybe_return_field_writes: dict[tuple[str, str], AbstractValue],
+    ) -> FunctionSummary:
+        """将一次 iteration 的写入与删除状态安装到 summary 快照。"""
+
+        next_summary = replace(summary)
+        next_summary.return_value = return_value
+        next_summary.effects = effects
+        next_summary.global_writes = write_state.next_global_writes
+        next_summary.captured_writes = write_state.next_captured_writes
+        next_summary.param_field_writes = write_state.next_param_field_writes
+        next_summary.maybe_param_field_writes = write_state.next_maybe_param_field_writes
+        next_summary.param_index_writes = write_state.next_param_index_writes
+        next_summary.maybe_param_index_writes = write_state.next_maybe_param_index_writes
+        next_summary.param_field_index_writes = write_state.next_param_field_index_writes
+        next_summary.maybe_param_field_index_writes = (
+            write_state.next_maybe_param_field_index_writes
+        )
+        next_summary.param_index_field_writes = write_state.next_param_index_field_writes
+        next_summary.maybe_param_index_field_writes = (
+            write_state.next_maybe_param_index_field_writes
+        )
+        next_summary.param_field_index_field_writes = (
+            write_state.next_param_field_index_field_writes
+        )
+        next_summary.maybe_param_field_index_field_writes = (
+            write_state.next_maybe_param_field_index_field_writes
+        )
+        next_summary.maybe_param_contained_field_writes = (
+            write_state.next_maybe_param_contained_field_writes
+        )
+        next_summary.return_field_writes = return_field_writes
+        next_summary.maybe_return_field_writes = maybe_return_field_writes
+        next_summary.param_deletes = delete_state.next_param_deletes
+        next_summary.maybe_param_deletes = delete_state.next_maybe_param_deletes
+        next_summary.param_field_deletes = delete_state.next_param_field_deletes
+        next_summary.param_index_deletes = delete_state.next_param_index_deletes
+        next_summary.param_field_index_deletes = delete_state.next_param_field_index_deletes
+        next_summary.param_index_field_deletes = delete_state.next_param_index_field_deletes
+        next_summary.param_field_index_field_deletes = (
+            delete_state.next_param_field_index_field_deletes
+        )
+        next_summary.maybe_param_field_deletes = delete_state.next_maybe_param_field_deletes
+        next_summary.maybe_param_index_deletes = delete_state.next_maybe_param_index_deletes
+        next_summary.maybe_param_field_index_deletes = (
+            delete_state.next_maybe_param_field_index_deletes
+        )
+        next_summary.maybe_param_index_field_deletes = (
+            delete_state.next_maybe_param_index_field_deletes
+        )
+        next_summary.maybe_param_field_index_field_deletes = (
+            delete_state.next_maybe_param_field_index_field_deletes
+        )
+        return next_summary
 
     def _join_summary_writes(
         self: _SummarySolverHost,
