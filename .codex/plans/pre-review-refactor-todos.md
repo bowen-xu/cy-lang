@@ -4380,5 +4380,5 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-10-02 PRE-002 MIR shared signature tail
 
 - 批量统一 lower/expression/attribute/constructor/exception/iterator/cleanup host 的私有参数名称与可选类型边界，补齐 dict-view storage、owned-value、destructor、sequence getitem 与 zero-cost region 的静态声明；仅调整静态协作契约，不改变运行时 MRO、cleanup、zero-cost EH、payload ownership 或 ABI。
-- `ruff check --fix cyc/mir`、`python -m compileall -q cyc/mir` 通过；`tests/unit/test_mir_eh.py` 与 `tests/integration/test_exception_integration.py` 为 `425 passed / 35 subtests`。MIR BasedPyright 由 `62` 降至 `19 errors / 2,149 warnings`。
-- 剩余 19 条集中在重复 `_DictViewMembershipBlocks`/`_HashIteratorSpec`、callable metadata Mapping/TypedDict 边界及少量既有容器类型收窄；本批不宣称完整静态门禁、长函数拆分或 ABI/LLJIT/native 完成，后续统一处理。
+- `ruff check --fix cyc/mir`、`python -m compileall -q cyc/mir` 通过；`tests/unit/test_mir_eh.py` 与 `tests/integration/test_exception_integration.py` 为 `425 passed / 35 subtests`。MIR BasedPyright 由 `62` 降至 `16 errors / 2,149 warnings`。
+- 剩余 16 条集中在重复 `_DictViewMembershipBlocks`/`_HashIteratorSpec`、callable metadata Mapping/TypedDict 边界及两处 module-session 容器类型收窄；本批不宣称完整静态门禁、长函数拆分或 ABI/LLJIT/native 完成，后续统一处理。
