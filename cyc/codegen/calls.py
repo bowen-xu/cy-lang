@@ -17,6 +17,9 @@ from cyc.codegen.call_codegen_closure_capture_release import (
 from cyc.codegen.call_codegen_closure_environment import (
     CallCodegenClosureEnvironmentMixin,
 )
+from cyc.codegen.call_codegen_closure_metadata import (
+    CallCodegenClosureMetadataMixin,
+)
 from cyc.codegen.call_codegen_direct_invocation import CallCodegenDirectInvocationMixin
 from cyc.codegen.call_codegen_dispatch_and_string_builtins import (
     CallCodegenDispatchAndStringBuiltinsMixin,
@@ -49,6 +52,7 @@ class CallCodegenMixin(
     CallCodegenCallableThunksMixin,
     CallCodegenUnionThunkDispatchMixin,
     CallCodegenClosureEnvironmentMixin,
+    CallCodegenClosureMetadataMixin,
     CallCodegenClosureCaptureReleaseMixin,
     CallCodegenCallableLifecycleMixin,
     CallCodegenClosureCaptureLifecycleMixin,
