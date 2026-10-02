@@ -2195,6 +2195,9 @@ class-assign 回归 `277 passed / 35 subtests`，全量 warning `22,190 -> 22,17
 `@override`，两个目标模块 BasedPyright `0 errors / 0 warnings`；semantic/scope 回归 `243 passed / 13 subtests`，全量 warning
 `22,172 -> 22,158`。
 
+2026-10-02 MIR control-flow override closure：`control_flow.py` 的 17 个 `MatchControlFlowHost` 覆盖点补齐 `@override`；控制流/scope/
+match/MIR EH 回归 `496 passed`，全量 warning `22,158 -> 22,141`，不改变 CFG、narrowing、cleanup 或 zero-cost EH。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
 contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
 ownership 或 ABI。

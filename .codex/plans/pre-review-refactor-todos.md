@@ -4518,6 +4518,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   BasedPyright 均为 `0 errors / 0 warnings`。
 - semantic/scope 精准回归 `243 passed / 13 subtests`；全量 warning `22,172 -> 22,158`，提交 `4357ccd6`。
 
+### 2026-10-02 PRE-002 MIR control-flow override closure
+
+- `control_flow.py` 的 17 个真实 `MatchControlFlowHost` 覆盖点补齐 `@override`，保持 if/while、narrowing、break/continue、
+  cleanup 与 zero-cost EH 编排不变。
+- 控制流/scope/match/MIR EH 回归 `496 passed`；全量 warning `22,158 -> 22,141`，提交 `5d224b0b`。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与
