@@ -4492,6 +4492,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 针对性 codegen/vref/profiler/primitive gate 回归 `240 passed / 49 subtests`；compileall、Ruff（排除已登记生成文件）
   与 coding-standard `947 modules / 0 findings` 通过。BasedPyright warning `22,225 -> 22,215`，error 仍为生成/来源边界 `1,073`。
 
+### 2026-10-02 PRE-002 explicit diagnostic-string cleanup
+
+- 对 build backend、linker capability、module-load 与 builtin-call 的安全字符串拼接点改为显式 `+`，保持错误消息文本
+  与异常类型不变；build backend 回归 `24 passed`，compileall/Ruff/目标 BasedPyright 通过。
+- 全量 BasedPyright warning 从 `22,215` 降至 `22,209`；`1,073` 个 error 仍全部位于已登记生成/来源边界。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与

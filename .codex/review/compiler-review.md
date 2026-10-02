@@ -2182,6 +2182,9 @@ exception integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`�
 2026-10-02 low-risk warning cleanup：移除无效类型忽略、修正 profiler contextmanager 的 `Generator` 标注，并收窄 primitive
 symbol 的公开导入边界；针对性回归 `240 passed / 49 subtests`，BasedPyright warning `22,225 -> 22,215`，不改变 runtime/ABI。
 
+2026-10-02 explicit diagnostic-string cleanup：build backend/linker capability/module-load/builtin-call 的安全隐式拼接改为显式
+`+`，build backend `24 passed`；全量 warning `22,215 -> 22,209`，error-level 生成边界不变。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
 contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
 ownership 或 ABI。
