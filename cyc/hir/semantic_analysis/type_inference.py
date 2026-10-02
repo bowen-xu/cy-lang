@@ -43,6 +43,9 @@ from cyc.hir.semantic_analysis.type_alias_inference import (
     resolve_type_alias,
 )
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
+from cyc.hir.semantic_analysis.type_inference_module_facade import (
+    TypeInferenceModuleSessionFacade,
+)
 from cyc.hir.semantic_analysis.type_inference_session import (
     TypeInferenceModuleSession,
     TypeInferenceSession,
@@ -62,6 +65,7 @@ class TypeInferError(CandidateMismatch):
 
 
 class TypeInferrer(
+    TypeInferenceModuleSessionFacade,
     BuiltinCallInferenceMixin,
     CallExpressionInferenceMixin,
     CallInferenceMixin,
@@ -110,12 +114,14 @@ class TypeInferrer(
         self._type_error_cls: type[Exception] = TypeInferError
 
     @property
+    @override
     def _module_session(self) -> TypeInferenceModuleSession:
         """返回当前 semantic session 的模块级状态。"""
 
         return self._session.module
 
     @_module_session.setter
+    @override
     def _module_session(self, value: TypeInferenceModuleSession) -> None:
         self._session.module = value
 
@@ -364,105 +370,6 @@ class TypeInferrer(
     @_unpack_temp_counter.setter
     def _unpack_temp_counter(self, value: int) -> None:
         self._state.unpack_temp_counter = value
-
-    # 属性实现静态 host 的可写字段契约，避免 session owner 被 MRO 字段遮蔽。
-    @property
-    @override
-    def _module(self) -> HirModule | None:
-        """返回当前模块。"""
-
-        return self._module_session.module
-
-    @_module.setter
-    def _module(self, value: HirModule | None) -> None:
-        self._module_session.module = value
-
-    @property
-    @override
-    def _classes(self) -> dict[str, HirClass]:
-        """返回当前模块的类索引。"""
-
-        return self._module_session.classes
-
-    @_classes.setter
-    def _classes(self, value: dict[str, HirClass]) -> None:
-        self._module_session.classes = value
-
-    @override
-    def _replace_class_bindings(
-        self, classes: dict[str, HirClass]
-    ) -> dict[str, HirClass]:
-        """替换当前类索引并返回旧值，用于受控的 witness lookup。"""
-
-        original = self._module_session.classes
-        self._module_session.classes = classes
-        return original
-
-    @property
-    @override
-    def _class_aliases(self) -> dict[str, HirClass]:
-        """返回当前模块的类别名索引。"""
-
-        return self._module_session.class_aliases
-
-    @_class_aliases.setter
-    def _class_aliases(self, value: dict[str, HirClass]) -> None:
-        self._module_session.class_aliases = value
-
-    @property
-    @override
-    def _type_aliases(self) -> dict[str, HirType]:
-        """返回当前模块的类型别名索引。"""
-
-        return self._module_session.type_aliases
-
-    @_type_aliases.setter
-    def _type_aliases(self, value: dict[str, HirType]) -> None:
-        self._module_session.type_aliases = value
-
-    @property
-    @override
-    def _protocols(self) -> dict[str, HirProtocol]:
-        """返回当前模块的协议索引。"""
-
-        return self._module_session.protocols
-
-    @_protocols.setter
-    def _protocols(self, value: dict[str, HirProtocol]) -> None:
-        self._module_session.protocols = value
-
-    @property
-    @override
-    def _resolving_type_aliases(self) -> set[str]:
-        """返回正在解析的类型别名集合。"""
-
-        return self._module_session.resolving_type_aliases
-
-    @_resolving_type_aliases.setter
-    def _resolving_type_aliases(self, value: set[str]) -> None:
-        self._module_session.resolving_type_aliases = value
-
-    @property
-    @override
-    def _module_assigned(self) -> set[str]:
-        """返回模块级确定赋值名称集合。"""
-
-        return self._module_session.module_assigned
-
-    @_module_assigned.setter
-    def _module_assigned(self, value: set[str]) -> None:
-        self._module_session.module_assigned = value
-
-    @property
-    @override
-    def _grounding(self) -> GroundingSpace:
-        """返回当前模块的 grounding 空间。"""
-
-        return self._module_session.grounding
-
-    @_grounding.setter
-    def _grounding(self, value: GroundingSpace) -> None:
-        self._module_session.grounding = value
 
     def infer(self, module: HirModule) -> HirModule:
         """
