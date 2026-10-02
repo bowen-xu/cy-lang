@@ -386,7 +386,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 
 - [x] `cyc/mir/exception_record_flow_analyzer.py`（1,055 → 179；identity-call、identity-flow、use-kind 与 container-flow 已按职责闭包拆出，facade 仅负责协作对象装配和兼容委派）
 - [x] `cyc/codegen/ir_backend_provider.py`（833 → 271；type/module、narrow provider 与 builder family 已拆出，facade 仅保留聚合 contract/manifest）
-- [ ] `cyc/mir/cleanup_contract.py`（766）
+- [x] `cyc/mir/cleanup_contract.py`（766 → 46；宿主 Protocol/range context 已迁入 `cleanup_host.py`，保留兼容模型转口）
 - [x] `cyc/mir/match_control_flow.py`（619 → 298；case binding/storage 已迁出）
 - [x] `cyc/codegen/callable_storage_meta.py`（693）
 - [x] `cyc/hir/modules.py`（647 → 455，设置/后分析与 typed load context 已拆出；公开 loader API 保持兼容）
