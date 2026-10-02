@@ -57,6 +57,7 @@ class _SummaryEffectApplicationHost(Protocol):
     _apply_summary_field_index_writes: Callable[..., TypeEnv]
     _apply_summary_index_field_writes: Callable[..., TypeEnv]
     _apply_summary_field_index_field_writes: Callable[..., TypeEnv]
+    _apply_summary_field_index_field_write: Callable[..., TypeEnv]
     _apply_summary_contained_and_return_field_writes: Callable[..., TypeEnv]
 
 
@@ -515,6 +516,86 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             )
         return current
 
+    def _apply_summary_field_index_field_write(
+        self: _SummaryEffectApplicationHost,
+        summary: FunctionSummary,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        delete_lookup_env: TypeEnv,
+        index: int,
+        container_path: tuple[str, ...],
+        index_value: object,
+        field_path: tuple[str, ...],
+        value: AbstractValue,
+        deleted_param_field_write_slots: set[tuple[int, str]],
+        deleted_param_field_index_write_slots: set[
+            tuple[int, tuple[str, ...], object]
+        ],
+        *,
+        maybe: bool,
+        materialization_site: str | None,
+    ) -> TypeEnv:
+        """应用一条嵌套 field-index-field summary 写入。"""
+
+        if index >= len(args) or not container_path or not field_path:
+            return env
+        if not maybe:
+            if (index, container_path[0]) in deleted_param_field_write_slots:
+                return env
+            if (
+                index,
+                container_path,
+                index_value,
+            ) in deleted_param_field_index_write_slots:
+                return env
+
+        receiver_expr = (
+            arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+        )
+        receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+        container = self._lookup_value_field_path(
+            receiver, container_path, delete_lookup_env
+        )
+        if container is None:
+            return env
+        container_expr = self._field_path_expr(receiver_expr, container_path)
+        current = self._restore_static_container_fact(
+            container_expr, container, env
+        )
+        materialized = self._materialize_summary_return(
+            value,
+            summary.key,
+            args,
+            env=current,
+            materialization_site=materialization_site,
+        )
+        index_fact = self._summary_effect_index_value(summary, index_value, args)
+        if self._summary_effect_index_is_unknown(index_fact):
+            return self._maybe_update_unknown_index_field_static_facts(
+                container,
+                field_path,
+                materialized,
+                current,
+                lookup_env=delete_lookup_env,
+            )
+        owner = self._existing_static_index_fact(container, index_fact)
+        if owner is None:
+            return current
+        if not maybe:
+            return self._assign_value_field_path(
+                owner, field_path, materialized, current
+            )
+        existing = self._lookup_value_field_path(owner, field_path, delete_lookup_env)
+        if existing is None:
+            return current
+        return self._assign_value_field_path(
+            owner,
+            field_path,
+            existing.join(materialized, max_members=self.max_variant_members),
+            current,
+        )
+
     def _apply_summary_field_index_field_writes(
         self: _SummaryEffectApplicationHost,
         summary: FunctionSummary,
@@ -535,51 +616,21 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             index_value,
             field_path,
         ), value in summary.param_field_index_field_writes.items():
-            if index >= len(args) or not container_path or not field_path:
-                continue
-            if (index, container_path[0]) in deleted_param_field_write_slots:
-                continue
-            if (
+            current = self._apply_summary_field_index_field_write(
+                summary,
+                arg_exprs,
+                args,
+                current,
+                delete_lookup_env,
                 index,
                 container_path,
                 index_value,
-            ) in deleted_param_field_index_write_slots:
-                continue
-            receiver_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
-            )
-            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            container = self._lookup_value_field_path(
-                receiver, container_path, delete_lookup_env
-            )
-            if container is None:
-                continue
-            container_expr = self._field_path_expr(receiver_expr, container_path)
-            current = self._restore_static_container_fact(
-                container_expr, container, current
-            )
-            materialized = self._materialize_summary_return(
+                field_path,
                 value,
-                summary.key,
-                args,
-                env=current,
+                deleted_param_field_write_slots,
+                deleted_param_field_index_write_slots,
+                maybe=False,
                 materialization_site=materialization_site,
-            )
-            index_fact = self._summary_effect_index_value(summary, index_value, args)
-            if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_field_static_facts(
-                    container,
-                    field_path,
-                    materialized,
-                    current,
-                    lookup_env=delete_lookup_env,
-                )
-                continue
-            owner = self._existing_static_index_fact(container, index_fact)
-            if owner is None:
-                continue
-            current = self._assign_value_field_path(
-                owner, field_path, materialized, current
             )
 
         for (
@@ -588,51 +639,21 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             index_value,
             field_path,
         ), value in summary.maybe_param_field_index_field_writes.items():
-            if index >= len(args) or not container_path or not field_path:
-                continue
-            receiver_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
-            )
-            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            container = self._lookup_value_field_path(
-                receiver, container_path, delete_lookup_env
-            )
-            if container is None:
-                continue
-            container_expr = self._field_path_expr(receiver_expr, container_path)
-            current = self._restore_static_container_fact(
-                container_expr, container, current
-            )
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
+            current = self._apply_summary_field_index_field_write(
+                summary,
+                arg_exprs,
                 args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            index_fact = self._summary_effect_index_value(summary, index_value, args)
-            if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_field_static_facts(
-                    container,
-                    field_path,
-                    materialized,
-                    current,
-                    lookup_env=delete_lookup_env,
-                )
-                continue
-            owner = self._existing_static_index_fact(container, index_fact)
-            if owner is None:
-                continue
-            existing = self._lookup_value_field_path(
-                owner, field_path, delete_lookup_env
-            )
-            if existing is None:
-                continue
-            current = self._assign_value_field_path(
-                owner,
-                field_path,
-                existing.join(materialized, max_members=self.max_variant_members),
                 current,
+                delete_lookup_env,
+                index,
+                container_path,
+                index_value,
+                field_path,
+                value,
+                deleted_param_field_write_slots,
+                deleted_param_field_index_write_slots,
+                maybe=True,
+                materialization_site=materialization_site,
             )
         return current
 
