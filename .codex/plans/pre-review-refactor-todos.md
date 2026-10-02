@@ -4751,3 +4751,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `call_codegen_dispatch_and_string_builtins.py` 中的 `_emit_str_literal_call`、byte/string slice、codepoint 和 grapheme length emitter 迁入独立 `CallCodegenStringBuiltinsMixin`；CALL/callable 分派保留在原模块，`CallCodegenMixin` 通过显式 MRO 组合两项职责。
 - compileall、Ruff、feature ownership audit 全绿；codegen/EH/type/function 回归 `868 passed / 89 subtests`，异常/string integration `282 passed / 35 subtests`；BasedPyright `0 errors / 32 call-result warnings`；提交 `96ecdbcb`。
 - 保持 string borrowed-view、UTF-8/trap、Unicode grapheme、CALL opcode dispatch、zero-cost EH、native/provider 边界与 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-009 codegen UTF-8 operation family
+
+- 将 `call_codegen_unicode_operations.py` 中的 UTF-8 codepoint 解码、byte load/range、continuation 与特殊 lead-byte 校验迁入 `CallCodegenUtf8OperationsMixin`；grapheme range/category/边界规则保留在 Unicode family，calls facade 通过显式 MRO 组合。
+- compiler coding-standard `588 modules / 0 findings`、Ruff、compileall、feature ownership 全绿；exception/string 与 codegen EH/type 结构回归 `287 passed / 35 subtests`；提交 `30d782f7`。
+- 保持 UTF-8 invalid/truncated trap、borrowed string view、Unicode grapheme、zero-cost EH、native/provider 边界和 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。

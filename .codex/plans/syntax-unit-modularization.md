@@ -368,3 +368,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 call family 的 string literal、byte/slice、codepoint 和 grapheme length emitter 迁入 `CallCodegenStringBuiltinsMixin`；CALL/callable dispatch 留在 `CallCodegenDispatchAndStringBuiltinsMixin`，`CallCodegenMixin` 仅负责明确的 feature 顺序组合。
 - 这是 M6 的职责拆分证据：codegen/EH/type/function 回归 `868 passed / 89 subtests`，exception/string integration `282 passed / 35 subtests`，compileall/Ruff/feature ownership 全绿，提交 `96ecdbcb`；BasedPyright `0 errors`，保留 32 条 call-result warnings。
 - 未改变 borrowed string view、UTF-8/trap、Unicode grapheme、CALL dispatch、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
+
+### 2026-10-02：codegen UTF-8 operation family
+
+- 将 Unicode call family 的 UTF-8 codepoint 解码、byte load/range、continuation 与 lead-byte special-range 校验迁入 `CallCodegenUtf8OperationsMixin`；grapheme range/category/boundary 规则保留在 `CallCodegenUnicodeOperationsMixin`，calls facade 仅负责显式顺序组合。
+- 这是 M6 的职责闭包证据：compiler coding-standard `588 modules / 0 findings`，Ruff/compileall/feature ownership 全绿，exception/string 与 codegen EH/type 结构回归 `287 passed / 35 subtests`，提交 `30d782f7`。
+- 未改变 UTF-8 invalid/truncated trap、borrowed string view、Unicode grapheme、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
