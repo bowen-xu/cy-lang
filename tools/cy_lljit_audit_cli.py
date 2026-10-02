@@ -216,47 +216,71 @@ def _run_producer_ir_checks(args: argparse.Namespace) -> bool:
         ),
         (
             producer_ir_shim_import_boundary_allowed(producer_ir_imports),
-            "Producer IR import boundary check failed: cyc.codegen.ir has active runtime imports; use provider-backed helpers or source/audit metadata instead.",
+            (
+                "Producer IR import boundary check failed: cyc.codegen.ir has active runtime "
+                "imports; use provider-backed helpers or source/audit metadata instead."
+            ),
         ),
         (
             producer_ir_shim_exports_allowed(producer_ir_exports),
-            "Producer IR shim export check failed: cyc.codegen.ir __all__ does not match the allowlist.",
+            (
+                "Producer IR shim export check failed: cyc.codegen.ir __all__ does not "
+                "match the allowlist."
+            ),
         ),
         (
             producer_ir_shim_migration_targets_allowed(
                 producer_ir_exports, producer_ir_targets
             ),
-            "Producer IR shim migration target check failed: every exported symbol must map to a C++ LLVM API target.",
+            (
+                "Producer IR shim migration target check failed: every exported symbol must "
+                "map to a C++ LLVM API target."
+            ),
         ),
         (
             producer_ir_shim_migration_groups_allowed(
                 producer_ir_exports, producer_ir_groups
             ),
-            "Producer IR shim migration group check failed: every exported symbol must map to an allowed migration group.",
+            (
+                "Producer IR shim migration group check failed: every exported symbol must "
+                "map to an allowed migration group."
+            ),
         ),
         (
             producer_ir_factory_migration_targets_allowed(
                 factory_methods, factory_targets
             ),
-            "Producer IR factory method target check failed: every factory helper must map to a C++ LLVM API target.",
+            (
+                "Producer IR factory method target check failed: every factory helper must "
+                "map to a C++ LLVM API target."
+            ),
         ),
         (
             producer_ir_factory_migration_groups_allowed(
                 factory_methods, factory_groups
             ),
-            "Producer IR factory method group check failed: every factory helper must map to an allowed migration group.",
+            (
+                "Producer IR factory method group check failed: every factory helper must "
+                "map to an allowed migration group."
+            ),
         ),
         (
             producer_ir_provider_migration_targets_allowed(
                 provider_methods, provider_targets
             ),
-            "Producer IR provider contract target check failed: every provider method must map to a C++ LLVM API target.",
+            (
+                "Producer IR provider contract target check failed: every provider method "
+                "must map to a C++ LLVM API target."
+            ),
         ),
         (
             producer_ir_provider_migration_groups_allowed(
                 provider_methods, provider_groups
             ),
-            "Producer IR provider contract group check failed: every provider method must map to an allowed migration group.",
+            (
+                "Producer IR provider contract group check failed: every provider method "
+                "must map to an allowed migration group."
+            ),
         ),
     )
     for passed, message in checks:
