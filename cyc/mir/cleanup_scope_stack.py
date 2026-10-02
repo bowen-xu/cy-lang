@@ -79,6 +79,7 @@ class CleanupScopeStackLoweringMixin:
             "merge": merge_label,
             "continue": continue_label,
             "cleanup_start": len(self._cleanup_vars),
+            "break_emitted": False,
         }
 
     def _emit_control_flow_cleanup(

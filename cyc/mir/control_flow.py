@@ -444,7 +444,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         body_block = mf.new_block("while_body")
         merge_block = mf.new_block("while_merge")
 
-        self._loop_stack.append(self._loop_info(merge_block.label, cond_block.label))
+        loop_info = self._loop_info(merge_block.label, cond_block.label)
+        self._loop_stack.append(loop_info)
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
@@ -472,8 +473,10 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 lhs=MirOperand(kind="const", value=cond_block.label),
             )
 
-        self._current_block = merge_block
         self._loop_stack.pop()
+        if not loop_info["break_emitted"]:
+            merge_block.terminator = MirInstr(opcode=Opcode.TRAP)
+        self._current_block = merge_block
 
     def _lower_break(self: MatchControlFlowHost) -> None:
         if self._loop_stack:
@@ -488,6 +491,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             # break 可能直接离开 except handler；先消费当前异常，再跳出循环。
             self._emit_active_zero_cost_end_catch()
             self._emit_control_flow_cleanup(info)
+            info["break_emitted"] = True
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind="const", value=info["merge"])
             )

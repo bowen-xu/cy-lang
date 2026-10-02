@@ -94,6 +94,7 @@ CleanupLoopInfo = TypedDict(
         "merge": str,
         "continue": str,
         "cleanup_start": int,
+        "break_emitted": bool,
     },
 )
 
