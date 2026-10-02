@@ -2413,3 +2413,8 @@ ownership 与 MIR/LLVM ABI 保持不变。剩余 composition-root、特殊长函
 state；目标 BasedPyright `0 errors / 0 warnings`，semantic/metadata/scope 回归 `249 passed / 13 subtests`，全量快照保持
 `1,073 errors / 22,006 warnings`。提交 `c6d94043`；未修改 grammar、生成物或 `lljit/`，未改变推断顺序、公共 API、ownership 或 ABI。
 feature analyzer/service 与完整 semantic collaborator 解耦继续列为未完成。
+
+2026-10-02 MIR MirLoweringSession state-owner closure：新增 `lowering_session.py`，统一拥有 module/function/analysis/callable-storage/
+loop 状态；目标 BasedPyright `0 errors / 0 warnings`，lowerer/能力/EH/exception 回归 `438 passed / 46 subtests`，全量快照保持
+`1,073 errors / 22,006 warnings`。提交 `f34b07df`；未修改 grammar、生成物或 `lljit/`，未改变 MRO、初始化顺序、cleanup、zero-cost EH、
+payload ownership、MIR/LLVM ABI 或 fragment API。完整 feature collaborator、长模块拆分与 PRE-013 门禁仍未完成。

@@ -2234,3 +2234,8 @@ zero-cost EH、payload ownership 或 ABI，剩余结构迁移与最终门禁仍�
 `TypeInferrer` 改为只直接持有该 session，并保留兼容 property contract。目标模块 compileall、Ruff、BasedPyright `0/0`；
 semantic/metadata/scope 回归 `249 passed / 13 subtests`；全量静态快照保持 `1,073 errors / 22,006 warnings`。提交 `c6d94043`；
 推断阶段顺序、公共 API、ownership 与 ABI 不变，完整 semantic analyzer/service collaborator 迁移仍待完成。
+
+2026-10-02 MIR MirLoweringSession state-owner closure：新增 `lowering_session.py`，将 module、function、analysis、callable-storage、
+loop 五组状态统一纳入单一 session；`MirLowerer` 仅通过兼容 property 向 fragments 暴露能力。目标静态检查 `0/0`，lowerer/能力/EH/
+exception 回归 `438 passed / 46 subtests`，全量快照保持 `1,073 errors / 22,006 warnings`。提交 `f34b07df`；未改变 MRO、
+初始化顺序、cleanup、zero-cost EH、payload ownership 或 ABI，完整 feature collaborator 拆分仍未完成。

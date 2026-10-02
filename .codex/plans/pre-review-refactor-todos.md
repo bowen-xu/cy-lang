@@ -4589,3 +4589,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `249 passed / 13 subtests`；全量 BasedPyright 保持 `1,073 errors / 22,006 warnings`（未新增诊断）。提交 `c6d94043`。
 - 该批次完成状态 owner 的一层收拢，但 feature analyzer/service 迁移、唯一表达式/语句 dispatch 外的完整 semantic
   collaborator 解耦仍未完成；未改变 HIR 推断顺序、公共 API、ownership 或 ABI。
+
+### 2026-10-02 PRE-004 MirLoweringSession state-owner closure
+
+- 新增 `cyc/mir/lowering_session.py`，统一拥有 module、function context、effect-analysis、callable-storage 与 loop 五组
+  已存在状态对象；`MirLowerer` 改为只直接持有该 session，既有 property contract 保留为 feature facade。
+- lowerer/能力/EH/exception 回归 `438 passed / 46 subtests`，目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；
+  全量静态快照保持 `1,073 errors / 22,006 warnings`。提交 `f34b07df`。
+- 未改变 MRO、初始化顺序、cleanup、zero-cost EH、payload ownership、MIR/LLVM ABI 或现有 fragment API；完整 feature lowerer
+  collaborator 拆分、长函数/大模块实际拆分与 PRE-013 最终门禁仍未完成。
