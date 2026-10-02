@@ -2507,3 +2507,5 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-02 TypeFlow summary parameter boundary：`engine_summary_parameters.py` 独立承载参数 placeholder/local environment 与 declared-return normalization，solver 通过 typed callback bundle 调用；不改变 TypeFlow summary ownership、effect/borrow/ref facts 或收敛顺序。`2143 passed / 587 subtests`，提交 `8476fa5b`。
 
 2026-10-02 codegen runtime ABI type construction：`LLVMCodeGen._initialize_runtime_abi_types()` 改由 `runtime_abi_types.py` 的显式 callback/结果模型驱动；字段顺序、pointer nesting、descriptor layout 与 provider/native ABI 保持不变。窄回归 `29 passed / 825 deselected`，提交 `825591a3`。
+
+2026-10-02 codegen primitive ABI type construction：primitive integer/float/void/pointer 初始化纳入同一 typed callback/result 边界；未改变 backend context、类型宽度或 ABI layout，提交 `af7b1a22`。

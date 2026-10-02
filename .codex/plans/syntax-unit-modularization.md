@@ -432,3 +432,5 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 runtime aggregate、vref witness、type-object descriptor 和 interface module manifest 的类型构造迁入 `runtime_abi_types.py`，通过 `RuntimeAbiTypeCallbacks` 注入 backend type factory，并以 `RuntimeAbiTypeSet` 返回完整布局。
 - 目标 BasedPyright/Ruff/compileall 全绿，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`；未改变 ABI 字段顺序、所有权或 native/provider 边界。
+
+2026-10-02 primitive ABI type construction follow-up：将 primitive type factory 调用纳入 `PrimitiveCodegenTypeCallbacks` 与 `PrimitiveCodegenTypeSet`，与 runtime aggregate 初始化共享显式类型边界；窄回归保持 `29 passed / 825 deselected`，提交 `af7b1a22`。

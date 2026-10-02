@@ -4819,3 +4819,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `cyc/codegen/runtime_abi_types.py`，由 `RuntimeAbiTypeCallbacks`/`RuntimeAbiTypeSet` 独立拥有 runtime、vref、type-object 与 module-manifest aggregate type 的依赖顺序；`LLVMCodeGen` 仅装配 provider callbacks 并安装结果。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`，codegen type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`。
 - 保持所有 aggregate 字段顺序、pointer nesting、ABI descriptor layout、provider context 与 MIR/LLVM ABI；其余 codegen collaborator、三大 composition-root、长函数和 PRE-013 仍未完成。
+
+### 2026-10-02 PRE-009 codegen primitive ABI type construction
+
+- `runtime_abi_types.py` 同时拥有 primitive integer/float/void/pointer 类型初始化；`LLVMCodeGen` 通过 `PrimitiveCodegenTypeCallbacks` 安装结果，进一步缩小 root 的 provider factory 责任。
+- Ruff、compileall、BasedPyright `0 errors / 0 warnings`，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `af7b1a22`；未改变 primitive 类型宽度、pointer ABI 或 runtime aggregate 布局。
