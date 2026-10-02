@@ -4908,3 +4908,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `summary_effect_binding_phase.py` 中 definite/maybe 的 field/index/field-index/index-field/field-index-field delete effect 物化迁入 `summary_delete_effects.py`，通过窄 `SummaryDeleteEffectsHost` 注入 lookup、static-fact、ownership 与 deletion marker 能力；阶段入口只保留 binding → delete 顺序编排。
 - Ruff/compileall 通过；目标 BasedPyright `0 errors / 65 existing protected-access warnings`；TypeFlow 全集 `2129 passed / 383 subtests`，提交 `480a5b1b`。
 - summary write/materialization 其余职责、全仓 warnings、composition-root collaborator 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-002 tools TypeFlow report typed arguments
+
+- `typeflow_report_cli_args.py` 新增不可变 `ReportArguments` 与 `parse_args()`；`typeflow_report_cli.py` 的执行阶段不再消费 untyped `argparse.Namespace`，所有 CLI 字段通过显式类型模型传递。
+- Ruff/compileall/BasedPyright `0 errors / 0 warnings`；help、summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `865bf597`。
+- 其他 tools CLI/gate 的深层 payload、composition-root collaborator、全仓 warnings 和 PRE-013 最终门禁仍未完成。

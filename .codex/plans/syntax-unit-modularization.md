@@ -503,3 +503,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 summary definite/maybe delete 的 field/index 路径迁入 `summary_delete_effects.py`，通过 typed host contract 消除 binding phase 对删除实现的混杂。
 - TypeFlow `2129 passed / 383 subtests`，提交 `480a5b1b`。
+
+### 2026-10-02：tools TypeFlow report typed arguments
+
+- 以 `ReportArguments` dataclass 收窄 TypeFlow report CLI 的 Namespace 边界，保留 parser facade 与历史选项。
+- Ruff/compileall/BasedPyright 全绿，TypeFlow gate `19 passed`，提交 `865bf597`。
