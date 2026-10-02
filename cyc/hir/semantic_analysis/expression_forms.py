@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirClass,
+    HirConstrainedProtocolType,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirCrefType,
@@ -217,7 +218,9 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                         f"Cannot construct vref[{target_type}] from {source_type}"
                     )
             elif self._is_class_interface_type(target_type):
-                if not isinstance(target_type, HirUnresolvedType):
+                if not isinstance(
+                    target_type, (HirUnresolvedType, HirConstrainedProtocolType)
+                ):
                     raise self._type_error_cls("class interface target must be named")
                 source_resolved = self._resolve_type(source_type)
                 if (
