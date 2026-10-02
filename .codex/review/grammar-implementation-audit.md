@@ -2349,3 +2349,5 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 本轮审计边界保持不变：ANTLR、生成 registry/Unicode 数据和 `lljit/` 子模块未修改；三大 composition root 的完整 session/collaborator 解耦、特殊长函数/大模块实际拆分、全仓 BasedPyright 0/0 仍记录为未完成，不以行为门禁绿替代结构性完成证明。
 2026-10-02 MIR owner 边界刷新：`MirFunctionContextState` 接管 current block/变量表，54 个 MIR fragment/Protocol 统一 property + setter；`basedpyright cyc/mir` `0 errors`，MIR EH/capability/scope `385 passed`，提交 `12b57af5`。运行时 MRO、cleanup、zero-cost EH、payload ownership 与 ABI 未改变；完整 composition-root session 迁移仍列为待办。
 2026-10-02 HIR override contract 刷新：`TypeInferrer` 5 个 host override 补齐 `@override`，目标 BasedPyright `0 errors / 0 warnings`，HIR contract 结构测试 `9 passed / 34 subtests`，提交 `88c8d66c`；不改变 semantic inference 顺序或诊断行为。
+
+2026-10-02 MIR cleanup ownership 刷新：`MirFunctionContextState` 接管 cleanup entries；`MirLowerer`、异常 lowering state 与相关静态 host contract 统一通过 property + setter 访问唯一 cleanup 列表。独立 EH probe 的 MRO 初始化保留最小 context，compileall、Ruff、coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors` 与 MIR EH/capability/scope `385 passed` 均通过。未改变 cleanup 顺序、zero-cost EH、payload ownership、MIR/LLVM ABI 或生成语法；完整 composition-root session/collaborator 迁移仍待完成。

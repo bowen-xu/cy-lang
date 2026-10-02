@@ -4466,3 +4466,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `HirVrefExpr` 现在接受带 explicit associated-type bindings 的 `HirConstrainedProtocolType` class-interface target，继续复用 class-interface runtime surface、hard requirement 与 associated-type completeness 校验；不改变 vref ABI、vtable key 或 ownership。
 - reflection + vref integration `303 passed / 4 subtests`；提交 `e42376b9`。scope-overloader 中过时的 `_const_value` 测试断言改为公开 `const_value` 字段后专项 `112 passed`，提交 `81512d89`。
 - 剩余 scope-semantics 的 unreachable outer-write 用例仍在 MIR dict-view resolved-type 边界失败，已保留为独立风险，不与本批 vref 修复混淆。
+
+### 2026-10-02 PRE-004 MIR cleanup ownership closure
+
+- `MirFunctionContextState` 现在同时拥有当前函数的 cleanup entries；`MirLowerer` 与
+  `ExceptionLoweringStateMixin` 通过 property + setter 共享同一列表，独立 EH probe 在
+  MRO 初始化时建立最小 context，避免 cleanup 状态在 composition root 与异常 mixin 间重复拥有。
+- 相关 host Protocol 与 `CleanupLoweringContext` 已同步为 property contract；coding-standard
+  `947 modules / 0 findings`，目标 BasedPyright `0 errors`，MIR/EH/capability/scope 回归
+  `385 passed`。
+- 该批次只收敛 cleanup state owner，不代表 `MirLowerer` 完整 session/collaborator 迁移完成。
