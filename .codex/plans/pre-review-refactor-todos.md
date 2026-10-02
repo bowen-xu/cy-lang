@@ -4757,3 +4757,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `call_codegen_unicode_operations.py` 中的 UTF-8 codepoint 解码、byte load/range、continuation 与特殊 lead-byte 校验迁入 `CallCodegenUtf8OperationsMixin`；grapheme range/category/边界规则保留在 Unicode family，calls facade 通过显式 MRO 组合。
 - compiler coding-standard `588 modules / 0 findings`、Ruff、compileall、feature ownership 全绿；exception/string 与 codegen EH/type 结构回归 `287 passed / 35 subtests`；提交 `30d782f7`。
 - 保持 UTF-8 invalid/truncated trap、borrowed string view、Unicode grapheme、zero-cost EH、native/provider 边界和 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-009 codegen closure capture release family
+
+- 将 `call_codegen_callable_lifecycle.py` 中 closure capture release callback 生成、capture 类型资源判定和 slot cleanup 迁入 `CallCodegenClosureCaptureReleaseMixin`；callable copy/free/indirect call 保留在原 lifecycle family，calls facade 通过显式 MRO 组合。
+- compileall、Ruff、feature ownership 全绿；callable 相关 codegen/EH/integration 精准回归 `304 passed / 5 subtests`；BasedPyright `0 errors`，保留既有 host/protected-access 与 call-result warnings；提交 `0796fe38`。
+- 保持 closure environment ownership、container/variant/tuple cleanup、release callback ABI、zero-cost EH、native/provider 边界和 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。

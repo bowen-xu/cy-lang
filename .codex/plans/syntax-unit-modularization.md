@@ -374,3 +374,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 Unicode call family 的 UTF-8 codepoint 解码、byte load/range、continuation 与 lead-byte special-range 校验迁入 `CallCodegenUtf8OperationsMixin`；grapheme range/category/boundary 规则保留在 `CallCodegenUnicodeOperationsMixin`，calls facade 仅负责显式顺序组合。
 - 这是 M6 的职责闭包证据：compiler coding-standard `588 modules / 0 findings`，Ruff/compileall/feature ownership 全绿，exception/string 与 codegen EH/type 结构回归 `287 passed / 35 subtests`，提交 `30d782f7`。
 - 未改变 UTF-8 invalid/truncated trap、borrowed string view、Unicode grapheme、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
+
+### 2026-10-02：codegen closure capture release family
+
+- 将 callable lifecycle 中的 closure release callback 生成、capture 类型资源判定和 slot cleanup 迁入 `CallCodegenClosureCaptureReleaseMixin`；callable copy/free/indirect call 保留在原 mixin，calls facade 只负责显式 MRO 顺序。
+- 这是 M6 的 ownership/cleanup 职责证据：compileall/Ruff/feature ownership 全绿，callable codegen/EH/integration 精准回归 `304 passed / 5 subtests`，提交 `0796fe38`；BasedPyright 无 error，warning 保持为已登记 host/protected-access 与 call-result 类别。
+- 未改变 closure environment ownership、container/variant/tuple cleanup、release callback ABI、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
