@@ -3,8 +3,42 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
+from typing import cast
 
-__all__: list[str] = ["build_parser"]
+__all__: list[str] = ["ReportArguments", "build_parser", "parse_args"]
+
+
+@dataclass(frozen=True, slots=True)
+class ReportArguments:
+    """TypeFlow report CLI 的显式参数模型。"""
+
+    paths: list[str]
+    paths_from: list[str]
+    python_test_corpus: list[list[str]]
+    skip_unsafe_python_tests: bool
+    offset: int
+    limit: int | None
+    per_file_timeout: float | None
+    search_path: list[str]
+    functions: list[str] | None
+    no_imports: bool
+    all_return_sites: bool
+    strict: bool
+    json: bool
+    summary_only: bool
+    suggest_annotations: bool
+    fail_on_annotation_suggestion: bool
+    enforce_annotations: bool
+    validate_annotation_apply: bool
+    fail_on_annotation_apply_validation: bool
+    include_typeflow_diagnostics: bool
+    include_lowering_issues: bool
+    fail_on_typeflow_diagnostic: bool
+    fail_on_lowering_issue: bool
+    fail_on_bug: bool
+    fail_on_failure: bool
+    allow_load_failure: list[str]
 
 
 def build_parser(description: str) -> argparse.ArgumentParser:
@@ -183,3 +217,44 @@ def build_parser(description: str) -> argparse.ArgumentParser:
         ),
     )
     return parser
+
+
+def parse_args(
+    argv: list[str] | None,
+    *,
+    description: str,
+    parser: argparse.ArgumentParser | None = None,
+) -> ReportArguments:
+    """解析参数并收窄为 report 执行阶段使用的显式类型。"""
+
+    values = (parser or build_parser(description)).parse_args(argv)
+    return ReportArguments(
+        paths=cast(list[str], values.paths),
+        paths_from=cast(list[str], values.paths_from),
+        python_test_corpus=cast(list[list[str]], values.python_test_corpus),
+        skip_unsafe_python_tests=cast(bool, values.skip_unsafe_python_tests),
+        offset=cast(int, values.offset),
+        limit=cast(int | None, values.limit),
+        per_file_timeout=cast(float | None, values.per_file_timeout),
+        search_path=cast(list[str], values.search_path),
+        functions=cast(list[str] | None, values.functions),
+        no_imports=cast(bool, values.no_imports),
+        all_return_sites=cast(bool, values.all_return_sites),
+        strict=cast(bool, values.strict),
+        json=cast(bool, values.json),
+        summary_only=cast(bool, values.summary_only),
+        suggest_annotations=cast(bool, values.suggest_annotations),
+        fail_on_annotation_suggestion=cast(bool, values.fail_on_annotation_suggestion),
+        enforce_annotations=cast(bool, values.enforce_annotations),
+        validate_annotation_apply=cast(bool, values.validate_annotation_apply),
+        fail_on_annotation_apply_validation=cast(
+            bool, values.fail_on_annotation_apply_validation
+        ),
+        include_typeflow_diagnostics=cast(bool, values.include_typeflow_diagnostics),
+        include_lowering_issues=cast(bool, values.include_lowering_issues),
+        fail_on_typeflow_diagnostic=cast(bool, values.fail_on_typeflow_diagnostic),
+        fail_on_lowering_issue=cast(bool, values.fail_on_lowering_issue),
+        fail_on_bug=cast(bool, values.fail_on_bug),
+        fail_on_failure=cast(bool, values.fail_on_failure),
+        allow_load_failure=cast(list[str], values.allow_load_failure),
+    )

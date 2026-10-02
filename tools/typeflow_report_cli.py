@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys
@@ -13,7 +12,7 @@ from dataclasses import dataclass
 from cyc.hir.modules import ModuleLoadError
 from tools.json_contracts import int_value, object_map
 from tools.typeflow_report_analysis import analyze_path_to_jsonable_with_timeout
-from tools.typeflow_report_cli_args import build_parser
+from tools.typeflow_report_cli_args import ReportArguments, build_parser, parse_args
 from tools.typeflow_report_core import (
     expand_cy_paths,
     failure_is_allowed_load_failure,
@@ -55,7 +54,7 @@ class _ReportExecution:
 
 
 def _execute_reports(
-    args: argparse.Namespace,
+    args: ReportArguments,
     paths: Sequence[str],
     allowed_load_failure_paths: set[str],
 ) -> _ReportExecution:
@@ -152,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         进程退出码。"""
     parser = build_parser(__doc__ or "")
-    args = parser.parse_args(argv)
+    args = parse_args(argv, description=__doc__ or "", parser=parser)
 
     requested_paths = list(args.paths)
     for path_list in args.paths_from:
@@ -178,7 +177,9 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--limit must be non-negative")
         paths = paths[: args.limit]
     if not paths:
-        parser.error("at least one Cy source path, directory, or --paths-from entry is required")
+        parser.error(
+            "at least one Cy source path, directory, or --paths-from entry is required"
+        )
 
     allowed_load_failure_paths = {os.path.abspath(path) for path in args.allow_load_failure}
     execution = _execute_reports(args, paths, allowed_load_failure_paths)
