@@ -4856,3 +4856,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `cyc/mir/cleanup_models.py`，独立拥有 cleanup entry、container/iterator/array/tuple/variant payload、MIR type/ABI 收窄与 required-state helpers；`cleanup_contract.py` 保留 host Protocol，并继续提供兼容转口导出。
 - Ruff、compileall、目标 BasedPyright `0 errors`（保留 1 条既有 contract redeclaration warning）；cleanup/MIR dependency 回归 `24 passed / 43 subtests`，提交 `c9c92125`。
 - 保持 cleanup metadata 键、ownership、zero-cost EH、payload ABI 和公共 import 路径；剩余 cleanup host contract、长模块/长函数、composition-root feature collaborator、warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 facade audit style follow-up
+
+- 修复 LLVMCodeGen session façade 的行宽/静态诊断说明，并补齐 MIR lowering session façade 的公共 property docstring。
+- compiler coding-standard strict 恢复为 `596 modules / 0 findings`；codegen type-object/vref/EH 与 cleanup/MIR 窄回归保持通过，提交 `3ac4a63b`。

@@ -461,3 +461,7 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 cleanup entry、container/iterator/array/tuple/variant payload、MIR type/ABI 收窄 helper 拆到 `cleanup_models.py`；`cleanup_contract.py` 保留 host Protocol 和兼容转口。
 - cleanup/MIR dependency 回归 `24 passed / 43 subtests`，Ruff/compileall/目标 BasedPyright 无 error，提交 `c9c92125`；不改变 metadata 键、ownership、zero-cost EH、payload ABI 或导入路径。
+
+### 2026-10-02：facade audit style follow-up
+
+- 修复 LLVMCodeGen/MirLowerer façade 的行宽、pyright 说明和公共属性 docstring；compiler coding-standard strict `596 modules / 0 findings`，提交 `3ac4a63b`。
