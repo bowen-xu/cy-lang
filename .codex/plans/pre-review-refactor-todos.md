@@ -4727,3 +4727,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `function_zero_cost_cache.py` 新增 `FunctionZeroCostCacheOrchestrator`，接管 uncached zero-cost eligibility 的类型、生命周期、payload effect 与函数体证明汇总；`FunctionZeroCostCacheMixin` 仅保留兼容 façade。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `71261a21`。
 - 保持 fail-closed eligibility、函数 execution-state 保存/恢复、payload-borrow effect、callable/vref/container ABI 判定与 zero-cost EH 语义；完整 function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR zero-cost statement collaborator
+
+- `function_zero_cost_statements.py` 新增 `FunctionZeroCostStatementOrchestrator`，接管 match binding、for-loop target 与 linear statement 的 clean callable context 传播及表达式 fast-path proof；`FunctionZeroCostStatementMixin` 仅保留兼容 façade。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；function dependency/MIR EH/exception integration `432 passed / 110 subtests`，提交 `f3fd2074`。
+- 保持 loop/iterator target propagation、dynamic-call/explicit exception ABI fail-closed 判定、clean callable context 与 zero-cost EH 语义；完整 function/MirLowerer collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
