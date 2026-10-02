@@ -4703,3 +4703,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `lower_return_dispatch.py` 新增 `ReturnDispatchLoweringOrchestrator`，接管 return cleanup、值物化、按返回类型选择 copy/move 以及递归 callable-storage ABI metadata 投影；`ReturnDispatchLoweringMixin` 仅保留兼容 façade。
 - compileall、Ruff、compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；return/callable-storage/MIR EH/exception integration 回归 `636 passed / 49 subtests`，提交 `317de73b`。
 - 保持 return terminator 顺序、finally/exception cleanup、array copy、payload ownership、MIR/LLVM ABI 与公共 lowering 入口；完整 `MirLowerer` feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-004 MIR return ownership collaborators
+
+- `lower_container_returns.py` 与 `lower_aggregate_returns.py` 分别新增 `ContainerReturnLoweringOrchestrator`、`AggregateReturnLoweringOrchestrator`；callable/list/dict/set/tuple/variant copy-or-move、递归 callable metadata 与 return-exit cleanup 不再由 mixin 直接拥有，旧 mixin 仅做兼容转发。
+- 目标模块 compileall、Ruff、BasedPyright `0 errors / 0 warnings`；compiler coding-standard `586 modules / 0 findings`、feature ownership/dependency audit 全绿；return/callable-storage/MIR EH/exception integration `636 passed / 49 subtests`，提交 `1ead98e9`。
+- 保持 cleanup 顺序、container/aggregate ownership、callable-storage metadata、zero-cost EH、payload ownership、MIR/LLVM ABI 与公共 lowering 入口；完整 `MirLowerer` feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。

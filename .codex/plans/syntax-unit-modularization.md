@@ -326,3 +326,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - `lower_return_dispatch.py` 将 return cleanup、值物化、copy/move 选择和 callable-storage ABI metadata 投影迁入 `ReturnDispatchLoweringOrchestrator`；旧 mixin 只作为兼容 façade。
 - 这是 M5 的 feature-unit 增量证据：return implementation 只通过 `LoweringHost` 消费 lowerer 能力；return/callable-storage/MIR EH/exception integration `636 passed / 49 subtests`，提交 `317de73b`，其余 feature collaborator 仍待迁移。
+
+### 2026-10-02：MIR return ownership collaborators
+
+- `lower_container_returns.py` 与 `lower_aggregate_returns.py` 将 callable/list/dict/set/tuple/variant copy-or-move、递归 callable metadata 和 return-exit cleanup 迁入显式 orchestrator；旧 mixin 只作为兼容 façade。
+- 这是 M5 的 return ownership 增量证据：两个实现均只通过 `LoweringHost` 消费 lowerer 能力；return/callable-storage/MIR EH/exception integration `636 passed / 49 subtests`，提交 `1ead98e9`，其余 feature collaborator 仍待迁移。
