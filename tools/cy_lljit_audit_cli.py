@@ -60,6 +60,98 @@ from tools.json_contracts import object_items, object_map
 __all__: list[str] = []
 
 
+def _run_support_ir_checks(args: argparse.Namespace) -> bool:
+    """执行 support IR 热路径、缓存 API 与文件引用门禁。"""
+
+    if (
+        args.list_support_ir_hot_path
+        or args.support_ir_hot_path_json is not None
+        or args.enforce_no_support_ir_hot_path
+    ):
+        support_ir_hits = scan_support_ir_hot_path(args.root)
+        if args.list_support_ir_hot_path:
+            for hit in support_ir_hits:
+                print(
+                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.call}: {hit.text}"
+                )
+        if args.support_ir_hot_path_json is not None:
+            args.support_ir_hot_path_json.write_text(
+                json.dumps(
+                    support_ir_hot_path_summary_dict(support_ir_hits),
+                    indent=2,
+                    sort_keys=True,
+                ),
+                encoding="utf-8",
+            )
+        if args.enforce_no_support_ir_hot_path and not support_ir_hot_path_allowed(
+            support_ir_hits
+        ):
+            print(
+                "Support IR hot-path check failed: non-test code calls ensure_support_ir()."
+            )
+            return False
+    if (
+        args.list_support_ir_cache_api
+        or args.support_ir_cache_api_json is not None
+        or args.enforce_no_support_ir_cache_api
+    ):
+        support_ir_api_hits = scan_support_ir_cache_api_definitions(args.root)
+        if args.list_support_ir_cache_api:
+            for hit in support_ir_api_hits:
+                print(
+                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.name}: {hit.text}"
+                )
+        if args.support_ir_cache_api_json is not None:
+            args.support_ir_cache_api_json.write_text(
+                json.dumps(
+                    support_ir_cache_api_summary_dict(support_ir_api_hits),
+                    indent=2,
+                    sort_keys=True,
+                ),
+                encoding="utf-8",
+            )
+        if (
+            args.enforce_no_support_ir_cache_api
+            and not support_ir_cache_api_definitions_allowed(support_ir_api_hits)
+        ):
+            print(
+                "Support IR cache API check failed: non-test code defines removed support "
+                "IR cache APIs."
+            )
+            return False
+    if (
+        args.list_support_ir_file_references
+        or args.support_ir_file_reference_json is not None
+        or args.enforce_no_support_ir_file_references
+    ):
+        support_ir_file_hits = scan_support_ir_file_references(args.root)
+        if args.list_support_ir_file_references:
+            for hit in support_ir_file_hits:
+                print(
+                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.function}: "
+                    f"{hit.literal}: {hit.text}"
+                )
+        if args.support_ir_file_reference_json is not None:
+            args.support_ir_file_reference_json.write_text(
+                json.dumps(
+                    support_ir_file_reference_summary_dict(support_ir_file_hits),
+                    indent=2,
+                    sort_keys=True,
+                ),
+                encoding="utf-8",
+            )
+        if (
+            args.enforce_no_support_ir_file_references
+            and not support_ir_file_references_allowed(support_ir_file_hits)
+        ):
+            print(
+                "Support IR file-reference check failed: non-test code directly references "
+                "support/support.ll."
+            )
+            return False
+    return True
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -300,92 +392,8 @@ def main(
                 "st map to an allowed migration group."
             )
             return 1
-    if (
-        args.list_support_ir_hot_path
-        or args.support_ir_hot_path_json is not None
-        or args.enforce_no_support_ir_hot_path
-    ):
-        support_ir_hits = scan_support_ir_hot_path(args.root)
-        if args.list_support_ir_hot_path:
-            for hit in support_ir_hits:
-                print(
-                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.call}: {hit.text}"
-                )
-        if args.support_ir_hot_path_json is not None:
-            args.support_ir_hot_path_json.write_text(
-                json.dumps(
-                    support_ir_hot_path_summary_dict(support_ir_hits),
-                    indent=2,
-                    sort_keys=True,
-                ),
-                encoding="utf-8",
-            )
-        if args.enforce_no_support_ir_hot_path and not support_ir_hot_path_allowed(
-            support_ir_hits
-        ):
-            print(
-                "Support IR hot-path check failed: non-test code calls ensure_support_ir()."
-            )
-            return 1
-    if (
-        args.list_support_ir_cache_api
-        or args.support_ir_cache_api_json is not None
-        or args.enforce_no_support_ir_cache_api
-    ):
-        support_ir_api_hits = scan_support_ir_cache_api_definitions(args.root)
-        if args.list_support_ir_cache_api:
-            for hit in support_ir_api_hits:
-                print(
-                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.name}: {hit.text}"
-                )
-        if args.support_ir_cache_api_json is not None:
-            args.support_ir_cache_api_json.write_text(
-                json.dumps(
-                    support_ir_cache_api_summary_dict(support_ir_api_hits),
-                    indent=2,
-                    sort_keys=True,
-                ),
-                encoding="utf-8",
-            )
-        if (
-            args.enforce_no_support_ir_cache_api
-            and not support_ir_cache_api_definitions_allowed(support_ir_api_hits)
-        ):
-            print(
-                "Support IR cache API check failed: non-test code defines removed support "
-                "IR cache APIs."
-            )
-            return 1
-    if (
-        args.list_support_ir_file_references
-        or args.support_ir_file_reference_json is not None
-        or args.enforce_no_support_ir_file_references
-    ):
-        support_ir_file_hits = scan_support_ir_file_references(args.root)
-        if args.list_support_ir_file_references:
-            for hit in support_ir_file_hits:
-                print(
-                    f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.function}: "
-                    f"{hit.literal}: {hit.text}"
-                )
-        if args.support_ir_file_reference_json is not None:
-            args.support_ir_file_reference_json.write_text(
-                json.dumps(
-                    support_ir_file_reference_summary_dict(support_ir_file_hits),
-                    indent=2,
-                    sort_keys=True,
-                ),
-                encoding="utf-8",
-            )
-        if (
-            args.enforce_no_support_ir_file_references
-            and not support_ir_file_references_allowed(support_ir_file_hits)
-        ):
-            print(
-                "Support IR file-reference check failed: non-test code directly references "
-                "support/support.ll."
-            )
-            return 1
+    if not _run_support_ir_checks(args):
+        return 1
     if (
         args.print_migration_status
         or args.migration_status_json is not None
