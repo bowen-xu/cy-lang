@@ -2188,6 +2188,9 @@ symbol 的公开导入边界；针对性回归 `240 passed / 49 subtests`，Base
 2026-10-02 HIR builtin-call override closure：`builtin_calls.py` 的 14 个真实 host override 补齐 `@override`，目标模块达到
 BasedPyright `0 errors / 0 warnings`；iterator/container 回归 `195 passed`，全量 warning `22,209 -> 22,190`，不改变推导顺序或 ABI。
 
+2026-10-02 HIR class-inference override closure：`classes.py` 的 18 个真实 `ClassInferenceHost` 覆盖点补齐 `@override`；结构/scope/
+class-assign 回归 `277 passed / 35 subtests`，全量 warning `22,190 -> 22,172`，不改变 class/protocol/associated-type 语义。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
 contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
 ownership 或 ABI。

@@ -4505,6 +4505,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 目标模块 BasedPyright `0 errors / 0 warnings`；iterator/container 相关回归 `195 passed`；全量 warning
   `22,209 -> 22,190`，提交 `bd29e33e`。
 
+### 2026-10-02 PRE-002 HIR class-inference override closure
+
+- `classes.py` 的 18 个真实 `ClassInferenceHost` 覆盖点补齐 `@override`，不改变 class field、protocol
+  validation 或 associated-type 推导顺序。
+- 结构/scope/class-assign 回归 `277 passed / 35 subtests`；全量 BasedPyright warning `22,190 -> 22,172`，
+  error-level 仍仅来自生成/来源边界；提交 `ef5fca54`。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与
