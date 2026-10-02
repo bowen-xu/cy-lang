@@ -4553,3 +4553,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `384 passed` 通过；全量 BasedPyright 为 `1,073 errors / 22,110 warnings`，错误仍全部位于已登记生成/来源边界。
 - 提交 `b36db854`。未改变 iterator dispatch、StopIteration zero-cost EH、payload/ownership、cleanup 或 MIR/LLVM ABI；
   composition-root 完整迁移、长函数/大模块拆分、剩余 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-002 MIR exception-host override closure
+
+- `exception_lowering_host.pyi` 的 50 个真实 `FunctionLoweringHost` 覆盖点补齐 `@override`，将异常 lowering 对 function、
+  expression、cleanup、iterator 与 zero-cost EH 能力的继承关系显式化；该批次只修改静态 `.pyi` contract。
+- 目标 BasedPyright `0 errors / 0 warnings`、Ruff 与异常/EH 定向回归 `473 passed / 119 subtests`；全量 warning
+  `22,110 -> 22,060`，error 仍为已登记生成/来源边界 `1,073`。提交 `50bb8d4c`。
+- 未改变异常控制流、payload ownership、cleanup、MIR/LLVM ABI 或运行时 MRO；composition-root 完整迁移、特殊长函数/大模块、
+  typeflow/tools warning 与 PRE-013 最终门禁继续列为未完成。

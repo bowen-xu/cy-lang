@@ -2214,3 +2214,8 @@ ownership 或 ABI。
 目标 BasedPyright 与 iterator/EH 定向回归 `384 passed`；全量 BasedPyright 为 `1,073 errors / 22,110 warnings`，生成/来源边界
 错误仍按审计规则排除。提交 `b36db854`；未改变 StopIteration zero-cost EH、payload ownership、cleanup 或 MIR/LLVM ABI，
 完整 composition-root/session 迁移、特殊长函数/大模块拆分和 PRE-013 最终门禁仍是未完成项。
+
+2026-10-02 MIR exception-host override closure：`exception_lowering_host.pyi` 的 50 个真实 `FunctionLoweringHost` 覆盖点补齐
+`@override`；目标 BasedPyright `0/0`、Ruff 与异常/EH 回归 `473 passed / 119 subtests`，全量 warning
+`22,110 -> 22,060`。提交 `50bb8d4c`；只改变静态 contract，不改变 runtime MRO、zero-cost EH、payload ownership、cleanup 或 ABI。
+完整 composition-root/session 迁移、特殊长函数/大模块、typeflow/tools warning 与 PRE-013 最终门禁仍未完成。
