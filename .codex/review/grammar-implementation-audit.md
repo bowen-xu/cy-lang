@@ -2516,6 +2516,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 
 2026-10-02 MIR lowering session facade：将 MirLowerer 的 module/function/analysis/callable/loop session property 与执行状态快照迁入 `lowering_session_facade.py`；组合根继续拥有唯一 `MirLoweringSession`，保留 feature MRO 和受控 backing property。静态检查全绿，MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，cleanup/exception dependency 回归 `40 passed / 59 subtests`，提交 `6f6fa592`；未改变 cleanup、zero-cost EH、payload ownership 或 MIR ABI。
 
+2026-10-02 cleanup payload model split：cleanup 的 payload/metadata 模型及 MIR type/ABI 收窄 helper 已迁入 `cleanup_models.py`；`cleanup_contract.py` 仅保留 host contract 和兼容 re-export。cleanup/MIR dependency 回归 `24 passed / 43 subtests`，提交 `c9c92125`；未改变 cleanup ownership、zero-cost EH、payload ABI 或公共导入路径。
+
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。

@@ -456,3 +456,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 将 MirLowerer 的 module declaration、analysis cache、callable-storage、loop state、函数执行快照与模块执行快照迁入 `lowering_session_facade.py`；root 只保留 `MirLoweringSession` owner、backing property 和 feature dispatch。
 - MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，cleanup/exception dependency 回归 `40 passed / 59 subtests`，Ruff/compileall/BasedPyright 全绿，提交 `6f6fa592`；保留原 feature MRO 顺序，不改变 cleanup、zero-cost EH、payload ownership 或 MIR ABI。
+
+### 2026-10-02：cleanup payload model split
+
+- 将 cleanup entry、container/iterator/array/tuple/variant payload、MIR type/ABI 收窄 helper 拆到 `cleanup_models.py`；`cleanup_contract.py` 保留 host Protocol 和兼容转口。
+- cleanup/MIR dependency 回归 `24 passed / 43 subtests`，Ruff/compileall/目标 BasedPyright 无 error，提交 `c9c92125`；不改变 metadata 键、ownership、zero-cost EH、payload ABI 或导入路径。

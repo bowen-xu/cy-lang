@@ -4850,3 +4850,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 新增 `cyc/mir/lowering_session_facade.py`，集中承载 module declaration、analysis cache、callable-storage、loop、函数执行快照与模块执行快照属性；`MirLowerer` 只保留 session owner、受控 backing property 和 feature dispatch。
 - Ruff、compileall、BasedPyright `0 errors / 0 warnings`；MIR dependency/capability/function/EH 回归 `162 passed / 86 subtests`，cleanup/exception dependency 回归 `40 passed / 59 subtests`，提交 `6f6fa592`。
 - 保持 state snapshot 原子安装、cleanup/EH、callable ownership、MIR ABI 与既有 MRO 顺序；其余 lowerer feature collaborator、长模块/长函数、全仓 warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-009 cleanup payload model split
+
+- 新增 `cyc/mir/cleanup_models.py`，独立拥有 cleanup entry、container/iterator/array/tuple/variant payload、MIR type/ABI 收窄与 required-state helpers；`cleanup_contract.py` 保留 host Protocol，并继续提供兼容转口导出。
+- Ruff、compileall、目标 BasedPyright `0 errors`（保留 1 条既有 contract redeclaration warning）；cleanup/MIR dependency 回归 `24 passed / 43 subtests`，提交 `c9c92125`。
+- 保持 cleanup metadata 键、ownership、zero-cost EH、payload ABI 和公共 import 路径；剩余 cleanup host contract、长模块/长函数、composition-root feature collaborator、warning 与 PRE-013 最终门禁仍未完成。
