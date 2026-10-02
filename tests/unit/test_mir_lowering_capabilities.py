@@ -36,10 +36,13 @@ class MirLoweringCapabilityTests(unittest.TestCase):
         lowerer._var_map = variables
         cleanup_entries = []
         lowerer._cleanup_vars = cleanup_entries
+        scope_stack = [0]
+        lowerer._scope_stack = scope_stack
 
         self.assertIs(lowerer._function_context.current_block, block)
         self.assertIs(lowerer._function_context.variables, variables)
         self.assertIs(lowerer._function_context.cleanup_entries, cleanup_entries)
+        self.assertIs(lowerer._function_context.scope_stack, scope_stack)
 
 
 if __name__ == "__main__":

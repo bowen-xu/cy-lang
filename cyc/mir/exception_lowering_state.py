@@ -36,12 +36,22 @@ class ExceptionLoweringStateMixin:
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
         self._function_context.cleanup_entries = value
 
+    @property
+    def _scope_stack(self) -> list[int]:
+        """返回当前函数 cleanup scope 的共享栈。"""
+
+        return self._function_context.scope_stack
+
+    @_scope_stack.setter
+    def _scope_stack(self, value: list[int]) -> None:
+        self._function_context.scope_stack = value
+
     def __init__(self) -> None:
         # 组合根会在委托 MRO 前安装 context；独立 EH probe 也需要最小 context。
         self._function_context = MirFunctionContextState.create()
         self._current_block = cast(MirBasicBlock, cast(object, None))
         self._cleanup_vars = []
-        self._scope_stack: list[int] = []
+        self._scope_stack = []
         self._active_cleanup_range_context: CleanupRangeContext | None = None
         self._constructor_initialized_fields_stack: list[set[str]] = []
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
