@@ -34,6 +34,10 @@ from cyc.codegen.memory import MemoryCodegenMixin
 from cyc.codegen.module_orchestration import CodegenModuleOrchestrator
 from cyc.codegen.numeric import NumericCodegenMixin
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
+from cyc.codegen.runtime_abi_types import (
+    RuntimeAbiTypeCallbacks,
+    initialize_runtime_abi_types,
+)
 from cyc.codegen.types import LLVMTypeCodegenMixin
 from cyc.codegen.variant import VariantCodegenMixin
 from cyc.codegen.vref import VrefCodegenMixin
@@ -366,91 +370,34 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
 
     def _initialize_runtime_abi_types(self) -> None:
         """按字段依赖顺序创建 runtime 与 interface ABI aggregate 类型。"""
-
-        self._str_type = self._struct_type([self._ptr_to(self._int8), self._int64])
-        self._vfn_ptr_type = self._ptr_to(self._int8)
-        # vtable 同时保存 legacy/clean erased slots、slot 数量与 concrete type id。
-        self._vtable_type = self._struct_type(
-            [
-                self._ptr_to(self._vfn_ptr_type),
-                self._ptr_to(self._vfn_ptr_type),
-                self._int64,
-                self._int64,
-            ]
+        types = initialize_runtime_abi_types(
+            RuntimeAbiTypeCallbacks(
+                ptr_to=self._ptr_to,
+                struct_type=self._struct_type,
+                int8=self._int8,
+                int64=self._int64,
+            )
         )
-        self._vref_witness_descriptor_type = self._struct_type(
-            [
-                self._int64,  # ABI version
-                self._int64,  # target interface key hash
-                self._int64,  # slot count
-                self._int64,  # concrete runtime type id
-                self._ptr_to(self._vfn_ptr_type),
-                self._ptr_to(self._vfn_ptr_type),
-                self._ptr_to(self._vtable_type),
-            ]
+        self._str_type = types.str_type
+        self._vfn_ptr_type = types.vfn_ptr_type
+        self._vtable_type = types.vtable_type
+        self._vref_witness_descriptor_type = types.vref_witness_descriptor_type
+        self._vref_witness_lookup_entry_type = types.vref_witness_lookup_entry_type
+        self._type_object_static_witness_entry_type = (
+            types.type_object_static_witness_entry_type
         )
-        self._vref_witness_lookup_entry_type = self._struct_type(
-            [
-                self._int64,  # target interface key hash
-                self._int64,  # concrete runtime type id
-                self._ptr_to(self._vtable_type),
-            ]
+        self._type_object_constructor_entry_type = types.type_object_constructor_entry_type
+        self._type_object_dispatch_table_descriptor_type = (
+            types.type_object_dispatch_table_descriptor_type
         )
-        self._type_object_static_witness_entry_type = self._struct_type(
-            [
-                self._int64,
-                self._ptr_to(self._int8),
-            ]
+        self._type_object_result_layout_descriptor_type = (
+            types.type_object_result_layout_descriptor_type
         )
-        self._type_object_constructor_entry_type = self._struct_type(
-            [
-                self._int64,
-                self._int64,
-                self._ptr_to(self._int8),
-            ]
+        self._type_object_owned_result_type = types.type_object_owned_result_type
+        self._interface_abi_module_manifest_type = (
+            types.interface_abi_module_manifest_type
         )
-        self._type_object_dispatch_table_descriptor_type = self._struct_type(
-            [
-                self._int64,
-                self._int64,
-                self._int64,
-                self._int64,
-                self._ptr_to(self._int8),
-            ]
-        )
-        self._type_object_result_layout_descriptor_type = self._struct_type(
-            [
-                self._int64,  # layout ABI version
-                self._int64,  # actual type id
-                self._int64,  # ABI size in bytes
-                self._int64,  # ABI alignment in bytes
-                self._ptr_to(self._int8),  # void(i8*) drop-value helper
-            ]
-        )
-        self._type_object_owned_result_type = self._struct_type(
-            [
-                self._int64,  # actual type id
-                self._ptr_to(self._int8),  # owned erased data pointer
-                self._ptr_to(
-                    self._type_object_result_layout_descriptor_type
-                ),  # layout descriptor
-            ]
-        )
-        self._interface_abi_module_manifest_type = self._struct_type(
-            [
-                self._int64,  # manifest ABI version
-                self._int64,  # module identity hash
-                self._int64,  # vref witness descriptor count
-                self._ptr_to(self._int8),
-                self._int64,  # static witness table descriptor count
-                self._ptr_to(self._int8),
-                self._int64,  # constructor table descriptor count
-                self._ptr_to(self._int8),
-            ]
-        )
-        self._vref_type = self._struct_type(
-            [self._ptr_to(self._int8), self._ptr_to(self._vtable_type)]
-        )
+        self._vref_type = types.vref_type
 
     @property
     def module(self) -> object:
