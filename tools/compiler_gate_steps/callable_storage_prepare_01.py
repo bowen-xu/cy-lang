@@ -158,8 +158,13 @@ def run(state: CompilerGateState) -> object:
     state.mir_variables_source = (COMPILER_GATE_ROOT / "cyc/mir/variables.py").read_text(
         encoding="utf-8"
     )
-    state.mir_lifetimes_source = (COMPILER_GATE_ROOT / "cyc/mir/lifetimes.py").read_text(
-        encoding="utf-8"
+    state.mir_lifetimes_source = "\n".join(
+        (
+            (COMPILER_GATE_ROOT / "cyc/mir/lifetimes.py").read_text(encoding="utf-8"),
+            (COMPILER_GATE_ROOT / "cyc/mir/lifetime_array_allocations.py").read_text(
+                encoding="utf-8"
+            ),
+        )
     )
     state.mir_sequence_loops_source = (COMPILER_GATE_ROOT / "cyc/mir/sequence_loops.py").read_text(
         encoding="utf-8"

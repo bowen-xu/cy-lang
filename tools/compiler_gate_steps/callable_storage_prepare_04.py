@@ -83,10 +83,14 @@ def run(state: CompilerGateState) -> object:
         for pattern in (
             "elem_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(",
             "value_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(",
-            'target.callable_storage_abi = metadata.get("callable_storage_abi")',
             'metadata.get("elem_ref_inner_callable_abi")',
             'metadata.get("value_ref_inner_callable_abi")',
         )
+    ) and (
+        'target.callable_storage_abi = metadata.get("callable_storage_abi")'
+        in state.expr_utils_text
+        or 'target.callable_storage_abi = typed_metadata.get("callable_storage_abi")'
+        in state.expr_utils_text
     )
     state.dict_items_ref_inner_metadata_sources = (
         "cyc/mir/dict_views.py",
@@ -147,6 +151,9 @@ def run(state: CompilerGateState) -> object:
     state.codegen_callable_storage_meta_text = (
         COMPILER_GATE_ROOT / "cyc/codegen/callable_storage_meta.py"
     ).read_text()
+    codegen_callable_storage_projection_text = (
+        COMPILER_GATE_ROOT / "cyc/codegen/callable_storage_projection.py"
+    ).read_text(encoding="utf-8")
     state.codegen_calls_text = state.codegen_calls_source
     state.codegen_container_dict_text = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_dict.py"
@@ -168,7 +175,7 @@ def run(state: CompilerGateState) -> object:
     state.mir_expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
     state.recursive_child_accessor_is_centralized = (
         "def child(self, expected_kind: str)" in state.callable_storage_abi_text
-        and "return abi.child(expected_kind)" in state.codegen_callable_storage_meta_text
+        and "child_callable_storage_abi(" in state.codegen_callable_storage_meta_text
         and ("abi.child(expected_kind)" in state.mir_expr_utils_text)
     )
     recursive_child_accessor_external_violations: list[str] = []
@@ -310,12 +317,20 @@ def run(state: CompilerGateState) -> object:
         and ("tuple_elem_callable_abis[index]" not in state.codegen_memory_text)
     )
     state.codegen_variant_member_metadata_uses_shared_helper = (
-        "def variant_member_callable_storage_abi(" in state.codegen_callable_storage_meta_text
-        and "def variant_member_callable_storage_abis(" in state.codegen_callable_storage_meta_text
-        and ("variant_member_callable_storage_abi(" in state.codegen_container_utils_text)
-        and ("variant_member_callable_storage_abis(" in state.codegen_container_utils_text)
-        and ("variant_member_callable_storage_abi(" in state.codegen_variant_text)
-        and ("variant_member_callable_storage_abis(" in state.codegen_variant_text)
+        "def variant_member_callable_storage_abi("
+        in codegen_callable_storage_projection_text
+        and "def variant_member_callable_storage_abis("
+        in codegen_callable_storage_projection_text
+        and (
+            "variant_instruction_metadata(" in state.codegen_variant_text
+            or "variant_member_callable_storage_abi(" in state.codegen_variant_text
+        )
+        and (
+            "variant_member_callable_storage_abi"
+            in state.codegen_callable_storage_meta_text
+            and "variant_member_callable_storage_abis"
+            in state.codegen_callable_storage_meta_text
+        )
         and (not state.codegen_variant_member_direct_access_violations)
         and ('children_for("variant")' not in state.codegen_container_utils_text)
         and ('children_for("variant")' not in state.codegen_variant_text)

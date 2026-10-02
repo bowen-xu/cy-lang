@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
+from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 
 __all__: list[str] = []
 
@@ -119,6 +120,9 @@ def run(state: _CallableStoragePrepareState) -> object:
 
     Returns:
         更新后的 gate 状态。"""
+    codegen_callable_storage_projection_text = (
+        COMPILER_GATE_ROOT / "cyc/codegen/callable_storage_projection.py"
+    ).read_text(encoding="utf-8")
     state.codegen_helper_symbols_use_stable_abi_hash = (
         "abi_identity_hash" in state.codegen_calls_source
         and "abi_identity_hash" in state.codegen_container_utils_text
@@ -147,8 +151,15 @@ def run(state: _CallableStoragePrepareState) -> object:
         )
     )
     state.codegen_ref_array_child_metadata_uses_shared_helpers = (
-        "def ref_inner_callable_storage_abi(" in state.codegen_callable_storage_meta_text
-        and ("array_element_callable_storage_abi(" in state.codegen_types_source)
+        "def ref_inner_callable_storage_abi("
+        in codegen_callable_storage_projection_text
+        and "def array_element_callable_storage_abi("
+        in codegen_callable_storage_projection_text
+        and (
+            "from cyc.codegen.callable_storage_projection import"
+            in state.codegen_callable_storage_meta_text
+            and "array_element_callable_storage_abi" in state.codegen_callable_storage_meta_text
+        )
         and ('child("ref")' not in state.codegen_types_source)
         and ('child("array")' not in state.codegen_types_source)
     )

@@ -76,10 +76,15 @@ def run(state: CompilerGateState) -> object:
             state.mir_expr_utils_source,
             "_apply_class_field_callable_storage_metadata",
         )
-        and "self._apply_projected_callable_storage_metadata("
-        in state.method_source(
-            state.mir_expr_utils_source,
-            "_apply_class_field_callable_storage_metadata",
+        and (
+            "self._apply_projected_callable_storage_metadata(" in state.method_source(
+                state.mir_expr_utils_source,
+                "_apply_class_field_callable_storage_metadata",
+            )
+            or "host._apply_projected_callable_storage_metadata(" in state.method_source(
+                state.mir_expr_utils_source,
+                "_apply_class_field_callable_storage_metadata",
+            )
         )
     )
     _entry_07 = state.function_array_signature_abis.count("array(tuple(callable(clean)))") >= 2
@@ -232,6 +237,8 @@ def run(state: CompilerGateState) -> object:
             ),
             "ref_array_initializer_uses_recursive_clean_context": (
                 "self._type_can_use_clean_callable_storage_context(decl_type)"
+                in state.method_source(state.mir_variables_source, "_lower_var_decl")
+                or "declared_storage_abi = self._callable_storage_abi_for_clean_signature("
                 in state.method_source(state.mir_variables_source, "_lower_var_decl")
             )
             and "allow_clean_elem =" in state.mir_lifetimes_source

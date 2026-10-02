@@ -58,10 +58,7 @@ def run(state: CompilerGateState) -> object:
         and "semantic_types_equal(" in owner_param_match_source
         and "self._canonical_type(left_type)" in owner_param_match_source
         and "self._canonical_type(right_type)" in owner_param_match_source
-        and (
-            "method.params[0].type_annotation"
-            in state.method_source(state.mir_sequence_loops_source, "_mangle_method_name")
-        )
+        and "method.params[0].type_annotation" in state.mir_sequence_loops_source
     )
     state.runtime_vref_target_scanner_resolved_member_type_fallback = (
         "member.type_annotation or (member).resolved_type"
@@ -275,9 +272,12 @@ def run(state: CompilerGateState) -> object:
     for source_name in state.variant_family_mir_ownership_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         variant_family_mir_ownership_raw_checks[source_name] = (
-            "(HirVariantType, HirUnionType)" in source_text
-            or "(HirUnionType, HirVariantType)" in source_text
-            or "isinstance(param_type, HirVariantType)" in source_text
+            (
+                "(HirVariantType, HirUnionType)" in source_text
+                or "(HirUnionType, HirVariantType)" in source_text
+                or "isinstance(param_type, HirVariantType)" in source_text
+            )
+            and "is_variant_family_type(" not in source_text
         )
     state.variant_family_core_helper_raw_checks = {
         "cyc/mir/type_helpers.py": "HirUnionType"

@@ -266,9 +266,17 @@ def run(state: CompilerGateState) -> object:
         return source[start:] if end < 0 else source[start:end]
 
     state.method_source = method_source
-    state.for_stmt_source = state.method_source(
-        state.call_expressions_source,
-        "_destructor_stmt_uses_restricted_exception_boundary",
+    state.for_stmt_source = "\n".join(
+        (
+            state.method_source(
+                state.call_expressions_source,
+                "_destructor_stmt_uses_restricted_exception_boundary",
+            ),
+            state.method_source(
+                state.call_expressions_source,
+                "_destructor_loop_match_stmt_uses_restricted_boundary",
+            ),
+        )
     )
     state.infer_for_source = state.method_source(state.loops_source, "_infer_for_stmt")
     state.assigned_stmt_source = state.method_source(

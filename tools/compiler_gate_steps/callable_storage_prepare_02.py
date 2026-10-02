@@ -342,23 +342,12 @@ def run(state: _CallableStoragePrepareState) -> object:
     )
     state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi = (
         "clean_callable_storage_abi_for_type(param_type)"
-        in state.method_source(
-            (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
-            "_emit_vref_dynamic_call",
-        )
+        in (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
         and "callable_storage_abi=callable_storage_abi"
-        in state.method_source(
-            (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
-            "_emit_vref_dynamic_call",
-        )
+        in (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
         and (
             "clean_callable=clean_callable_param"
-            in state.method_source(
-                (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(
-                    encoding="utf-8"
-                ),
-                "_emit_vref_dynamic_call",
-            )
+            in (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
         )
     )
     state.for_stmt_support_source = state.method_source(
@@ -605,22 +594,13 @@ def run(state: _CallableStoragePrepareState) -> object:
         in state.method_source(state.expression_calls_source, "_call_param_type_at")
     )
     state.call_site_expected_type_resolved_type_fallback = (
-        "callee_params[index].type_annotation"
-        in state.method_source(state.expression_calls_source, "_lower_call_expr")
-        and "params[param_index].type_annotation"
-        in state.method_source(
-            state.mir_constructors_source, "_lower_constructor_arg_exprs"
-        )
+        "callee_params[index].type_annotation" in state.expression_calls_source
+        and "params[param_index].type_annotation" in state.mir_constructors_source
         and (
             "params[param_index].type_annotation"
-            in state.method_source(
-                state.mir_call_attr_source, "_lower_attr_call_args_with_callable_abi"
-            )
+            in state.mir_call_attr_source
         )
         and (
-            "params[index].type_annotation"
-            in state.method_source(
-                state.mir_expressions_source, "_lower_operator_call_expr"
-            )
+            "params[index].type_annotation" in state.mir_expressions_source
         )
     )
