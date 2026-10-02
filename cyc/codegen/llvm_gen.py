@@ -35,7 +35,9 @@ from cyc.codegen.module_orchestration import CodegenModuleOrchestrator
 from cyc.codegen.numeric import NumericCodegenMixin
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
 from cyc.codegen.runtime_abi_types import (
+    PrimitiveCodegenTypeCallbacks,
     RuntimeAbiTypeCallbacks,
+    initialize_primitive_types,
     initialize_runtime_abi_types,
 )
 from cyc.codegen.types import LLVMTypeCodegenMixin
@@ -357,16 +359,24 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
 
     def _initialize_primitive_types(self) -> None:
         """创建 codegen 全程复用的 primitive LLVM 类型。"""
-
-        self._int64 = self._int_type(64)
-        self._int32 = self._int_type(32)
-        self._int16 = self._int_type(16)
-        self._int8 = self._int_type(8)
-        self._int1 = self._int_type(1)
-        self._float = self._float_type()
-        self._double = self._double_type()
-        self._void = self._void_type()
-        self._ptr = self._ptr_to(self._int64)
+        types = initialize_primitive_types(
+            PrimitiveCodegenTypeCallbacks(
+                int_type=self._int_type,
+                float_type=self._float_type,
+                double_type=self._double_type,
+                void_type=self._void_type,
+                ptr_to=self._ptr_to,
+            )
+        )
+        self._int64 = types.int64
+        self._int32 = types.int32
+        self._int16 = types.int16
+        self._int8 = types.int8
+        self._int1 = types.int1
+        self._float = types.float
+        self._double = types.double
+        self._void = types.void
+        self._ptr = types.ptr
 
     def _initialize_runtime_abi_types(self) -> None:
         """按字段依赖顺序创建 runtime 与 interface ABI aggregate 类型。"""
