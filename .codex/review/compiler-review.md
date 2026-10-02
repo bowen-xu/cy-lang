@@ -2331,3 +2331,5 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 codegen runtime ABI type construction：将 primitive 之后的 runtime/vref/type-object/module-manifest aggregate 类型构造迁入 `runtime_abi_types.py`，codegen root 仅保留 provider callback 装配与 session 安装。目标 BasedPyright/Ruff/compileall 全绿，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`。
 
 2026-10-02 codegen primitive ABI type construction：将 integer/float/void/pointer 类型初始化也收口到 `runtime_abi_types.py`，root 只注入 backend factories。BasedPyright/Ruff/compileall 全绿，相关窄回归仍为 `29 passed / 825 deselected`，提交 `af7b1a22`。
+
+补充验证：primitive/runtime ABI type split 后完整 codegen EH 回归 `854 passed / 50 subtests`。

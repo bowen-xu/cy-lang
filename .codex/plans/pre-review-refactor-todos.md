@@ -4824,3 +4824,5 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - `runtime_abi_types.py` 同时拥有 primitive integer/float/void/pointer 类型初始化；`LLVMCodeGen` 通过 `PrimitiveCodegenTypeCallbacks` 安装结果，进一步缩小 root 的 provider factory 责任。
 - Ruff、compileall、BasedPyright `0 errors / 0 warnings`，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `af7b1a22`；未改变 primitive 类型宽度、pointer ABI 或 runtime aggregate 布局。
+
+补充验证：在 `af7b1a22` 后完整运行 `tests/unit/test_codegen_eh.py`，结果为 `854 passed / 50 subtests`；未发现 runtime ABI type 初始化回归。

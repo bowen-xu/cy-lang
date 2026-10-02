@@ -434,3 +434,5 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 目标 BasedPyright/Ruff/compileall 全绿，type-object/vref/EH 窄回归 `29 passed / 825 deselected`，提交 `825591a3`；未改变 ABI 字段顺序、所有权或 native/provider 边界。
 
 2026-10-02 primitive ABI type construction follow-up：将 primitive type factory 调用纳入 `PrimitiveCodegenTypeCallbacks` 与 `PrimitiveCodegenTypeSet`，与 runtime aggregate 初始化共享显式类型边界；窄回归保持 `29 passed / 825 deselected`，提交 `af7b1a22`。
+
+补充验证：该批次后完整 codegen EH 单测 `854 passed / 50 subtests`。
