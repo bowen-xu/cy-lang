@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, override
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.features.exceptions import is_exception_record_type
@@ -83,6 +83,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         if expr.name not in self._assigned:
             raise self._type_error_cls(f"Variable used before assignment: {expr.name}")
 
+    @override
     def _infer_expr(self, expr: HirExpression) -> None:
         # resolved_type 是跨 flow 分支复用的类型缓存，不能绕过当前路径的
         # definite-assignment 检查；同一个 NameRef 可能已在另一条路径推导过。
@@ -382,6 +383,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         # Fallback: return left type
         return lt
 
+    @override
     def _comparison_binop_type(
         self,
         expr: HirBinOp,
@@ -466,6 +468,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
     def _is_exception_record_type(self, typ: HirType | None) -> bool:
         return is_exception_record_type(typ)
 
+    @override
     def _is_except_exception_binding_expr(self, expr: HirExpression) -> bool:
         return (
             isinstance(expr, HirNameRef)
@@ -473,6 +476,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             and expr.resolved_def.is_exception_binding
         )
 
+    @override
     def _check_tuple_comparable(self, left: HirType, right: HirType) -> None:
         if not isinstance(left, HirTupleType) or not isinstance(right, HirTupleType):
             raise self._type_error_cls(
@@ -488,6 +492,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             except self._type_error_cls:
                 self._check_assignable(right_elem, left_elem)
 
+    @override
     def _check_tuple_membership_comparable(
         self, value_type: HirType, tuple_type: HirTupleType
     ) -> None:
@@ -507,11 +512,13 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             f"Cannot compare {value_type} with any element of {tuple_type}"
         )
 
+    @override
     def _kind_name(self, t: HirType) -> str:
         if isinstance(t, HirPrimitiveType):
             return t.kind.name.lower()
         return "int64"
 
+    @override
     def _redefined_var_type(self, decl: HirVarDecl) -> HirType | None:
         seen: set[int] = set()
         target = decl.redefined_target
@@ -563,6 +570,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         )
         return by_width[max(left_width, right_width)]
 
+    @override
     def _infer_slice(self, expr: HirSlice) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         for part in (expr.start, expr.stop, expr.step):
@@ -573,5 +581,6 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
                 self._check_assignable(int64_type, part.resolved_type)
         expr.resolved_type = HirUnresolvedType(name="slice")
 
+    @override
     def _check_simple_slice_assignment(self, expr: HirSlice) -> None:
         del expr

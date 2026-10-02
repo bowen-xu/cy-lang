@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
@@ -149,6 +149,7 @@ class CallInferenceMixin(
             error_type=self._type_error_cls,
         )
 
+    @override
     def _resolve_method_by_call(
         self, cls: HirClass, method_name: str, call: HirCall
     ) -> HirFunction | None:
@@ -191,6 +192,7 @@ class CallInferenceMixin(
                     param_type, coerced.resolved_type
                 )
 
+    @override
     def _coerce_call_args(
         self, call: HirCall, func: HirFunction, *, skip_self: bool = False
     ) -> None:
@@ -207,6 +209,7 @@ class CallInferenceMixin(
                 param_type = self._resolve_type(param.type_annotation)
                 call.args[index] = self._coerce_argument_expr(arg, param_type)
 
+    @override
     def _complete_and_coerce_call_args(
         self,
         call: HirCall,
@@ -325,6 +328,7 @@ class CallInferenceMixin(
             return params[:-strip_count]
         return params
 
+    @override
     def _coerce_argument_for_param(
         self,
         arg: HirExpression,
@@ -362,6 +366,7 @@ class CallInferenceMixin(
             )
         return arg
 
+    @override
     def _coerce_argument_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
