@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from cyc.hir.symbol_identity import function_owner_symbol_name, set_function_owner
 
-__all__: list[str] = ["FunctionModuleOrchestrationMixin"]
+__all__: list[str] = [
+    "FunctionModuleOrchestrationMixin",
+    "MirModuleLoweringOrchestrator",
+]
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.class_layout import ordered_class_field_names
@@ -35,6 +38,40 @@ from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirModule
 from cyc.mir.module_abi import MirCallableAbiMetadata
+
+
+@dataclass(slots=True)
+class MirModuleLoweringOrchestrator:
+    """拥有 MIR 模块 lowering 的稳定阶段顺序。"""
+
+    host: FunctionLoweringHost
+
+    def run(self, hir_module: HirModule) -> MirModule:
+        """按准备、声明、function-value 补集和收尾顺序生成 MIR。"""
+
+        self.host._prepare_module_lowering(hir_module)
+        mir = MirModule(
+            name=hir_module.name,
+            callable_abi_metadata=MirCallableAbiMetadata(
+                class_callable_field_storage=dict(
+                    self.host.function_class_callable_storage
+                ),
+                vref_clean_callable_param_indices=dict(
+                    self.host._vref_clean_callable_param_indices
+                ),
+            ),
+            legacy_callable_storage_target_names=tuple(
+                sorted(self.host._legacy_callable_storage_target_names)
+            ),
+            external_dependency_value_type_origins=tuple(
+                sorted(self.host._external_dependency_value_type_origins.items())
+            ),
+        )
+        mir.global_vars.extend(self.host._collect_module_globals(hir_module))
+        self.host._lower_module_declarations(hir_module, mir)
+        self.host._lower_module_function_values(hir_module, mir)
+        self.host._finalize_module_lowering(mir)
+        return mir
 
 
 class FunctionModuleOrchestrationMixin:
@@ -168,27 +205,7 @@ class FunctionModuleOrchestrationMixin:
             保持函数、生命周期与 ABI 元数据的 MIR 模块。
         """
 
-        self._prepare_module_lowering(hir_module)
-        mir = MirModule(
-            name=hir_module.name,
-            callable_abi_metadata=MirCallableAbiMetadata(
-                class_callable_field_storage=dict(self.function_class_callable_storage),
-                vref_clean_callable_param_indices=dict(
-                    self._vref_clean_callable_param_indices
-                ),
-            ),
-            legacy_callable_storage_target_names=tuple(
-                sorted(self._legacy_callable_storage_target_names)
-            ),
-            external_dependency_value_type_origins=tuple(
-                sorted(self._external_dependency_value_type_origins.items())
-            ),
-        )
-        mir.global_vars.extend(self._collect_module_globals(hir_module))
-        self._lower_module_declarations(hir_module, mir)
-        self._lower_module_function_values(hir_module, mir)
-        self._finalize_module_lowering(mir)
-        return mir
+        return MirModuleLoweringOrchestrator(self).run(hir_module)
 
     def _lower_module_function_values(
         self: FunctionLoweringHost,

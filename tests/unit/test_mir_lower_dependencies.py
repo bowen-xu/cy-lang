@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final, cast
 
@@ -138,12 +139,38 @@ class MirLowerDependencyTests(unittest.TestCase):
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:
         """模块声明索引应通过显式 session 暴露给 feature fragments。"""
 
-        lowerer = MirLowerer()
+        lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
+        lowerer = lowerer_factory()
         self.assertIsInstance(lowerer._module_session, MirLoweringModuleSession)
         self.assertIs(lowerer._module_session.classes, lowerer._classes)
         self.assertIs(lowerer._module_session.protocols, lowerer._protocols)
         self.assertIs(lowerer._module_session.class_fields, lowerer._class_fields)
         self.assertIs(lowerer._module_session.class_methods, lowerer._class_methods)
+
+    def test_module_lowering_uses_explicit_orchestrator(self) -> None:
+        """模块 lowering 阶段顺序应由独立协作者拥有。"""
+
+        tree = _tree("cyc.mir.function_module_orchestration")
+        lower_module = next(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "lower_module"
+        )
+        calls = [
+            node
+            for node in ast.walk(lower_module)
+            if isinstance(node, ast.Call)
+        ]
+        self.assertTrue(
+            any(
+                isinstance(call.func, ast.Attribute)
+                and call.func.attr == "run"
+                and isinstance(call.func.value, ast.Call)
+                and isinstance(call.func.value.func, ast.Name)
+                and call.func.value.func.id == "MirModuleLoweringOrchestrator"
+                for call in calls
+            )
+        )
 
     def test_family_has_no_dynamic_probes_any_or_suppression(self) -> None:
         """target family 不得恢复动态字段探测、宽泛 Any 或文件级抑制。"""
