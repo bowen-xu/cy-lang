@@ -306,6 +306,12 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def _hir_class_map(self) -> dict[str, HirClass]:
         return self._declaration_context.class_map
 
+    @_hir_class_map.setter
+    def _hir_class_map(self, value: dict[str, HirClass]) -> None:
+        """更新兼容 class map，并同步声明顺序上下文。"""
+
+        self._declaration_context.set_classes(value.values())
+
     @property
     def _hir_protocol_map(self) -> dict[str, HirProtocol]:
         return self._declaration_context.protocol_map
