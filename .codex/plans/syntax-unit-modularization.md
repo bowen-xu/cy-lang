@@ -386,3 +386,9 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 - 将 closure environment 的 capture source metadata、recursive callable ABI projection、capture type layout 与 lifecycle suffix 迁入 `CallCodegenClosureMetadataMixin`；environment allocation/store 保留在原 mixin，calls facade 只负责显式顺序组合。
 - 这是 M6 的 metadata/ownership 职责证据：compileall/Ruff/feature ownership 全绿，callable codegen/EH/integration 精准回归 `304 passed / 5 subtests`，提交 `e2e7e4a8`；BasedPyright 无 error，仅保留 3 条 environment call-result warnings。
 - 未改变 capture by-ref/by-value、recursive callable ABI、environment layout、cleanup、zero-cost EH、native/provider 边界或 MIR/LLVM ABI；其余 codegen family、长模块/长函数与 PRE-013 最终门禁仍待完成。
+
+### 2026-10-02：TypeFlow summary snapshot assembly
+
+- 将 summary iteration 的纯快照组装从 `engine_summary_solver.py` 提取至 `engine_summary_next_state.py`；通过只读 state Protocol 保持 solver 状态拥有权与模块边界。
+- TypeFlow `2129 passed / 383 subtests`，coding-standard strict `955/0`，提交 `24485fdc`。
+- 不改变 summary effects、write/delete facts、return-field facts、收敛判断或 public solver API；剩余 TypeFlow 大方法与三大 composition-root 完整迁移仍在待办中。

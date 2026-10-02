@@ -4769,3 +4769,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `call_codegen_closure_environment.py` 中 capture source metadata、recursive callable ABI projection、capture type layout 与 lifecycle suffix 迁入 `CallCodegenClosureMetadataMixin`；environment allocation/store 保留在原模块，calls facade 通过显式 MRO 组合。
 - compileall、Ruff、feature ownership 全绿；callable codegen/EH/integration 精准回归 `304 passed / 5 subtests`；BasedPyright `0 errors / 3 call-result warnings`（environment storage 边界）；提交 `e2e7e4a8`。
 - 保持 capture by-ref/by-value、recursive callable ABI、environment layout、ownership、cleanup、zero-cost EH、native/provider 边界和 MIR/LLVM ABI；其余 codegen family、长模块/长函数、warning 与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-02 PRE-010 TypeFlow summary snapshot assembly
+
+- 新增 `typeflow/engine_summary_next_state.py`，将 `_build_next_summary` 的纯快照组装逻辑移出 `engine_summary_solver.py`；原方法保留为兼容 façade，并通过只读 structural Protocol 接收 write/delete 状态。
+- Ruff、compileall、全仓 coding-standard strict `955 modules / 0 findings`、TypeFlow 单测 `2129 passed / 383 subtests`；提交 `24485fdc`。
+- 保持 summary 收敛顺序、写入/删除集合、return-field facts、effects、公共 solver 入口和类型行为；三大 composition-root 完整 collaborator 迁移、特殊长模块/长函数、全仓 BasedPyright warning 与 PRE-013 最终 ABI/LLJIT/native gate 仍未完成。
