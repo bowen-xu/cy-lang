@@ -31,6 +31,7 @@ from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_instruction_dispatch import LLVMInstructionDispatchMixin
 from cyc.codegen.memory import MemoryCodegenMixin
+from cyc.codegen.module_orchestration import CodegenModuleOrchestrator
 from cyc.codegen.numeric import NumericCodegenMixin
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
 from cyc.codegen.types import LLVMTypeCodegenMixin
@@ -79,6 +80,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     _ir_backend: IRBackendProvider | None
     _llvm_module: object
     _session: CodegenSession
+    _module_orchestrator: CodegenModuleOrchestrator
     _int64: object
     _int32: object
     _int16: object
@@ -116,6 +118,10 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._session = CodegenSession.create(module_name)
         if declaration_context is not None:
             self._session.declaration_context = declaration_context
+        self._module_orchestrator = CodegenModuleOrchestrator(
+            self,
+            cast(FunctionCodegenHost, cast(object, self)),
+        )
 
         # 第二步：先创建 primitive 类型，作为 runtime aggregate ABI 的稳定叶节点。
         self._initialize_primitive_types()
@@ -455,17 +461,17 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def generate(self, mir: MirModule) -> object:
         """生成完整 MIR module 对应的 backend module。"""
 
+        return self._module_orchestrator.run(mir)
+
+    def prepare_module_declarations(self, mir: MirModule) -> None:
+        """为 module orchestrator 准备类型、全局变量和函数声明。"""
+
         self._prepare_module_declarations(mir)
 
-        # 第二步：仅在所有 symbol 可见后生成函数体，确保递归与跨函数引用稳定。
-        for func in mir.functions:
-            if func.is_external_declaration:
-                continue
-            cast(FunctionCodegenHost, cast(object, self))._generate_function(func)
+    def emit_module_abi_indexes(self) -> None:
+        """为 module orchestrator 发射 module-level ABI 索引与 manifest。"""
 
-        # 第三步：函数体收集完 descriptor 后，再生成 module-level ABI 索引与 manifest。
         self._emit_module_abi_indexes()
-        return self._llvm_module
 
     def _prepare_module_declarations(self, mir: MirModule) -> None:
         """安装 MIR metadata，并声明模块级类型、全局量与函数壳。"""
