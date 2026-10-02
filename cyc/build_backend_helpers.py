@@ -87,7 +87,7 @@ def _reject_source_like_link_inputs(
     )
     raise RuntimeError(
         f"in-process {artifact_kind} linking requires prebuilt object/archive inputs; "
-        f"got source or IR input {bad_path!r}"
+        + f"got source or IR input {bad_path!r}"
     )
 
 
@@ -107,7 +107,7 @@ def _reject_source_like_archive_inputs(
     )
     raise RuntimeError(
         "static archive creation requires prebuilt object inputs; "
-        f"got source or IR input {bad_path!r}"
+        + f"got source or IR input {bad_path!r}"
     )
 
 

@@ -68,5 +68,5 @@ def check_global_initialization_cycles(hir_module: HirModule) -> None:
         for module_name in loading_module_refs(decl.initializer):
             raise ModuleLoadError(
                 f"Initialization cycle: global variable {decl.name} depends on "
-                f"module {module_name} while it is still loading"
+                + f"module {module_name} while it is still loading"
             )

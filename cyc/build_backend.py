@@ -304,7 +304,7 @@ def require_in_process_linker(
         return report
     raise RuntimeError(
         f"{context} requires in-process executable linking: "
-        f"{format_unavailable_linker_message(report)}"
+        + f"{format_unavailable_linker_message(report)}"
     )
 
 
@@ -318,7 +318,7 @@ def require_in_process_shared_library_linker(
         return report
     raise RuntimeError(
         f"{context} requires in-process shared-library linking: "
-        f"{format_unavailable_linker_message(report)}"
+        + f"{format_unavailable_linker_message(report)}"
     )
 
 

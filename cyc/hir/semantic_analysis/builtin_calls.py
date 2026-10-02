@@ -189,8 +189,8 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             return
         raise self._type_error_cls(
             "enumerate currently supports list[T], array[T, N], tuple[...], "
-            "dict[K, V], dict.values(), dict.items(), set[T], sequence protocol "
-            "objects, and iterator protocol objects"
+            + "dict[K, V], dict.values(), dict.items(), set[T], sequence protocol "
+            + "objects, and iterator protocol objects"
         )
 
     def _infer_iter_call(self, expr: HirCall) -> None:
