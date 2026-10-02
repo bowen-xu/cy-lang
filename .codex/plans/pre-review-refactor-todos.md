@@ -4485,6 +4485,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 这只证明手写代码的 error-level 类型边界已收口，不把 warning 库存或三大 composition-root 的完整
   session/collaborator 迁移误报为完成；生成边界仍按既定规则排除，warning 清理继续作为后续低风险批次。
 
+### 2026-10-02 PRE-002 low-risk warning cleanup
+
+- 移除 5 个无效 pyright ignore、修正 profiler `contextmanager` 的 `Generator` 返回类型，并将
+  primitive symbol 读取改为从公开 `support_runtime_policy` 导入；未修改生成 registry。
+- 针对性 codegen/vref/profiler/primitive gate 回归 `240 passed / 49 subtests`；compileall、Ruff（排除已登记生成文件）
+  与 coding-standard `947 modules / 0 findings` 通过。BasedPyright warning `22,225 -> 22,215`，error 仍为生成/来源边界 `1,073`。
+
 ### 2026-10-02 PRE-004 MIR cleanup scope owner closure
 
 - `MirFunctionContextState` 进一步接管 cleanup scope stack；`ExceptionLoweringStateMixin` 与

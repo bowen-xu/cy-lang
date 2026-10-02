@@ -2356,6 +2356,10 @@ composition-root/ABI/LLJIT/native 验证仍未完成。
 `cyc/grammar` 与 `cyc/grounding` 已登记生成/来源边界；手写实现 error-level 为 0，warning 库存为 `22,225`。审计继续
 区分生成产物与手写重构债务，不将 warning 清理、特殊长函数或 composition-root 完整迁移伪装为已完成。
 
+2026-10-02 low-risk warning cleanup：移除无效 pyright ignore、修正 profiler `Generator` 类型与 primitive symbol 公开导入；
+codegen/vref/profiler/primitive gate 精准回归 `240 passed / 49 subtests`，BasedPyright warning `22,225 -> 22,215`，未修改 ANTLR、
+生成 registry/Unicode 数据或 `lljit/` 子模块。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与 host contract
 通过 property 访问唯一 owner；compileall、Ruff、coding-standard `947 modules / 0 findings`、目标 BasedPyright `0 errors` 与 MIR EH/
 capability/scope `385 passed` 通过。提交 `a7104b83`；未改变 cleanup、zero-cost EH、payload ownership、MIR/LLVM ABI 或生成语法。

@@ -2179,6 +2179,9 @@ exception integration `282 passed / 35 subtests`；MIR `1,187 -> 1,164 errors`�
 全部位于 `cyc/grammar`（1,032）与 `cyc/grounding`（41）生成/来源边界；手写目录 error-level 为 0，warning 库存仍为
 `22,225`。该证据不替代 warning 清理或 composition-root 完整迁移，也不把生成文件计入人工重构债务。
 
+2026-10-02 low-risk warning cleanup：移除无效类型忽略、修正 profiler contextmanager 的 `Generator` 标注，并收窄 primitive
+symbol 的公开导入边界；针对性回归 `240 passed / 49 subtests`，BasedPyright warning `22,225 -> 22,215`，不改变 runtime/ABI。
+
 2026-10-02 MIR cleanup scope owner 刷新：`MirFunctionContextState` 接管 cleanup scope stack，异常 lowering state 与静态 host
 contract 统一通过 property 访问；MIR/EH/capability/scope `385 passed`，提交 `a7104b83`，不改变 cleanup 顺序、zero-cost EH、payload
 ownership 或 ABI。
