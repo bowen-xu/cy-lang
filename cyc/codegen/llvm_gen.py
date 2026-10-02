@@ -13,6 +13,7 @@ from typing import cast, override
 from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.class_codegen_host import ClassCodegenHost
 from cyc.codegen.classes import ClassTypeCodegenMixin
+from cyc.codegen.codegen_session import CodegenSession
 from cyc.codegen.codegen_state import CodegenModuleState
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
@@ -36,7 +37,7 @@ from cyc.codegen.types import LLVMTypeCodegenMixin
 from cyc.codegen.variant import VariantCodegenMixin
 from cyc.codegen.vref import VrefCodegenMixin
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
-from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import HirClass, HirProtocol, HirType
 from cyc.mir.ir import (
     MirFunction,
@@ -77,9 +78,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     _module_name: str
     _ir_backend: IRBackendProvider | None
     _llvm_module: object
-    _module_state: CodegenModuleState
-    _declaration_context: CodegenDeclarationContext
-    _grounding: GroundingSpace
+    _session: CodegenSession
     _int64: object
     _int32: object
     _int16: object
@@ -114,9 +113,9 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._ir_backend = ir_backend_provider
         self._llvm_module = self._create_module(module_name)
         self._set_module_triple(default_triple())
-        self._module_state = CodegenModuleState()
-        self._declaration_context = declaration_context or CodegenDeclarationContext()
-        self._grounding = grounding_for_module(module_name)
+        self._session = CodegenSession.create(module_name)
+        if declaration_context is not None:
+            self._session.declaration_context = declaration_context
 
         # 第二步：先创建 primitive 类型，作为 runtime aggregate ABI 的稳定叶节点。
         self._initialize_primitive_types()
@@ -124,6 +123,36 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         # 第三步：按依赖顺序创建 runtime aggregate，并在类型闭合后声明 extern symbols。
         self._initialize_runtime_abi_types()
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
+
+    @property
+    def _module_state(self) -> CodegenModuleState:
+        """返回当前 codegen session 的模块缓存。"""
+
+        return self._session.module_state
+
+    @_module_state.setter
+    def _module_state(self, value: CodegenModuleState) -> None:
+        self._session.module_state = value
+
+    @property
+    def _declaration_context(self) -> CodegenDeclarationContext:
+        """返回当前 codegen session 的 HIR 声明索引。"""
+
+        return self._session.declaration_context
+
+    @_declaration_context.setter
+    def _declaration_context(self, value: CodegenDeclarationContext) -> None:
+        self._session.declaration_context = value
+
+    @property
+    def _grounding(self) -> GroundingSpace:
+        """返回当前 codegen session 的 grounding 空间。"""
+
+        return self._session.grounding
+
+    @_grounding.setter
+    def _grounding(self, value: GroundingSpace) -> None:
+        self._session.grounding = value
 
     @override
     def _set_codegen_builder(self, builder: object | None) -> None:
