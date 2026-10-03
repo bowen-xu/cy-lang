@@ -115,21 +115,28 @@ class StopIterationCalls:
     def _dunder_backed_builtin_call_may_raise_stop_iteration(
         self: _StopIterationCallsHost, expr: Call, env: TypeEnv | None
     ) -> bool:
-        method_name = self._dunder_backed_builtin_method_name(expr.name)
+        method_name_fn = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_parts = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        needs_method = self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        methods_may_raise = self._operator_methods_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_name = method_name_fn(expr.name)
         if method_name is None:
             return False
         if env is None:
             return True
         current = env
         try:
-            args, _, kwargs, _, current = self._infer_call_parts_for_statement(
+            args, _, kwargs, _, current = infer_parts(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
                 current,
             )
             ordered = (
-                self._normalize_builtin_call_kwargs(expr.name, args, kwargs)
+                normalize_kwargs(expr.name, args, kwargs)
                 if kwargs
                 else args
             )
@@ -137,16 +144,16 @@ class StopIterationCalls:
             return False
         if ordered is None or len(ordered) != 1:
             return False
-        value = self._read_cref_value(ordered[0], current)
+        value = read_cref(ordered[0], current)
         if value.type_set.is_top:
             return False
         for member in value.type_set.members:
-            for operand_type in self._binop_candidate_types(member):
-                if not self._dunder_backed_builtin_needs_method(
+            for operand_type in candidate_types(member):
+                if not needs_method(
                     expr.name, operand_type
                 ):
                     continue
-                if self._operator_methods_may_raise_stop_iteration(
+                if methods_may_raise(
                     (method_name,),
                     value.with_type_set(
                         TypeSet.of(operand_type), origin=f"{expr.name} receiver"
@@ -159,20 +166,25 @@ class StopIterationCalls:
     def _print_call_may_raise_stop_iteration(
         self: _StopIterationCallsHost, expr: Call, env: TypeEnv | None
     ) -> bool:
+        infer_parts = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        print_parts = self._print_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_may_raise = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin = self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.name != "print":
             return False
         if env is None:
             return True
         current = env
         try:
-            args, _, kwargs, _, current = self._infer_call_parts_for_statement(
+            args, _, kwargs, _, current = infer_parts(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
                 current,
             )
             ordered = (
-                self._normalize_builtin_call_kwargs("print", args, kwargs)
+                normalize_kwargs("print", args, kwargs)
                 if kwargs
                 else args
             )
@@ -180,13 +192,13 @@ class StopIterationCalls:
             return False
         if ordered is None:
             return False
-        ordinary_args, _, _ = self._print_call_parts(ordered)
+        ordinary_args, _, _ = print_parts(ordered)
         for arg in ordinary_args:
-            if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+            if value_may_raise(
                 "str", arg, current
             ):
                 return True
-            current = self._apply_dunder_backed_builtin_call_effects(
+            current = apply_builtin(
                 "str", (Literal(0),), [arg], current
             )
         return False
@@ -194,10 +206,25 @@ class StopIterationCalls:
     def _builtin_iterable_consumption_call_may_raise_stop_iteration(
         self: _StopIterationCallsHost, expr: Call, env: TypeEnv | None
     ) -> bool:
+        infer_parts = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zip_parts = self._zip_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_may_raise = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bool_reduction_may_raise = self._iterable_bool_reduction_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sorted_parts = self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        consumption_may_raise = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sorted_key_may_raise = self._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        min_max_parts = self._min_max_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        min_max_key_may_raise = self._min_max_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        consumed_indices = self._builtin_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_consumption = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         try:
             args, arg_exprs, kwargs, kwarg_exprs, current = (
-                self._infer_call_parts_for_statement(
+                infer_parts(
                     expr.args,
                     expr.kwargs,
                     expr.kwarg_unpacks,
@@ -205,12 +232,12 @@ class StopIterationCalls:
                 )
             )
             ordered = (
-                self._normalize_builtin_call_kwargs(expr.name, args, kwargs)
+                normalize_kwargs(expr.name, args, kwargs)
                 if kwargs
                 else args
             )
             ordered_exprs = (
-                self._normalize_builtin_call_expr_kwargs(
+                normalize_expr_kwargs(
                     expr.name, tuple(arg_exprs), kwarg_exprs
                 )
                 if kwargs
@@ -221,70 +248,70 @@ class StopIterationCalls:
         if ordered is None or ordered_exprs is None:
             return False
         if expr.name == "zip":
-            _, strict = self._zip_call_parts(ordered)
+            _, strict = zip_parts(ordered)
             return (
                 strict is not None
-                and self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                and value_may_raise(
                     "bool", strict, current
                 )
             )
         if expr.name in {"all", "any"} and len(ordered) == 1:
-            return self._iterable_bool_reduction_may_raise_stop_iteration(
+            return bool_reduction_may_raise(
                 expr.name,
-                self._read_ref_like_value(ordered[0], current),
+                read_ref_like(ordered[0], current),
                 current,
             )
         if expr.name == "sorted":
             try:
-                iterable, key, reverse = self._sorted_key_reverse_args(ordered)
+                iterable, key, reverse = sorted_parts(ordered)
             except TypeFlowError:
                 return env is None
             if (
                 reverse is not None
-                and self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                and value_may_raise(
                     "bool", reverse, current
                 )
             ):
                 return True
             if reverse is not None:
-                current = self._apply_bool_like_value_effects(
+                current = apply_bool(
                     Literal(0), reverse, current
                 )
-            iterable = self._read_ref_like_value(iterable, current)
-            if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
+            iterable = read_ref_like(iterable, current)
+            if consumption_may_raise(iterable, current):
                 return True
-            return self._sort_key_callback_may_raise_stop_iteration(
+            return sorted_key_may_raise(
                 "sorted", key, iterable, current
             )
         if expr.name in {"min", "max"}:
             try:
-                candidates, key, _, is_single_iterable = self._min_max_call_parts(
+                candidates, key, _, is_single_iterable = min_max_parts(
                     expr.name, ordered
                 )
             except TypeFlowError:
                 return env is None
             if is_single_iterable and candidates:
-                iterable = self._read_ref_like_value(candidates[0], current)
-                if self._iterable_consumption_may_raise_stop_iteration(
+                iterable = read_ref_like(candidates[0], current)
+                if consumption_may_raise(
                     iterable, current
                 ):
                     return True
-                return self._min_max_key_callback_may_raise_stop_iteration(
+                return min_max_key_may_raise(
                     expr.name, key, [iterable], True, current
                 )
-            return self._min_max_key_callback_may_raise_stop_iteration(
+            return min_max_key_may_raise(
                 expr.name, key, candidates, False, current
             )
-        for index in self._builtin_consumed_iterable_indices(expr.name, ordered):
+        for index in consumed_indices(expr.name, ordered):
             if index >= len(ordered):
                 continue
-            iterable = self._read_ref_like_value(ordered[index], current)
-            if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
+            iterable = read_ref_like(ordered[index], current)
+            if consumption_may_raise(iterable, current):
                 return True
             iterable_expr = (
                 ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
             )
-            current = self._apply_iterable_consumption_effects(
+            current = apply_consumption(
                 iterable_expr, iterable, current
             )
         return False
@@ -295,30 +322,37 @@ class StopIterationCalls:
         iterable: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
+        consumption_may_raise = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reduction_plans = self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_may_raise = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
-        if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
+        if consumption_may_raise(iterable, current):
             return True
-        entries = self._static_iterable_entries(iterable)
+        entries = static_iterable_entries(iterable)
         if entries is None:
-            entries = self._static_iter_entries(iterable)
+            entries = static_iter_entries(iterable)
         if entries is not None:
-            plans = self._lazy_iterator_static_bool_reduction_plans(
+            plans = reduction_plans(
                 name, entries, len(entries)
             )
             max_checked = max((count for count, _ in plans), default=0)
             prefix = current
             for entry in entries[:max_checked]:
-                if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                if value_may_raise(
                     "bool", entry, prefix
                 ):
                     return True
-                prefix = self._apply_bool_like_value_effects(Literal(0), entry, prefix)
+                prefix = apply_bool(Literal(0), entry, prefix)
             return False
         try:
-            item = self._iter_element_value_from_storage(iterable, f"{name} item")
+            item = iter_element(iterable, f"{name} item")
         except TypeFlowError:
             return env is None
-        return self._dunder_backed_builtin_value_may_raise_stop_iteration(
+        return value_may_raise(
             "bool", item, current
         )
 
@@ -327,11 +361,24 @@ class StopIterationCalls:
         iterable: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
+        lazy_effect_may_raise = self._lazy_iterator_effect_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_iterable = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_element_set = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_len_may_raise = self._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_len = self._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_getitem_may_raise = self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_may_raise = self._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterator = self._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_may_raise = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        consumption_may_raise = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterable.type_set.is_top:
             return True
         if iterable.lazy_iterator_effects:
             return any(
-                self._lazy_iterator_effect_may_raise_stop_iteration(effect, env)
+                lazy_effect_may_raise(effect, env)
                 for effect in iterable.lazy_iterator_effects
             )
         current = env or TypeEnv()
@@ -339,45 +386,45 @@ class StopIterationCalls:
             member_iterable = iterable.with_type_set(
                 TypeSet.of(iterable_type), origin="iterable consumption"
             )
-            if self._is_builtin_iterable_type(iterable_type):
+            if is_builtin_iterable(iterable_type):
                 continue
-            if self._is_ref_like_type(iterable_type):
-                inner = self._read_ref_like_value(member_iterable)
-                if self._iterable_consumption_may_raise_stop_iteration(inner, current):
+            if is_ref_like(iterable_type):
+                inner = read_ref_like(member_iterable)
+                if consumption_may_raise(inner, current):
                     return True
                 continue
             if (
-                self._sequence_protocol_element_type_set(member_iterable, iterable_type)
+                sequence_element_set(member_iterable, iterable_type)
                 is not None
             ):
                 index = AbstractValue.of_type(
                     "int64", origin="iterable consumption sequence index"
                 )
-                if self._sequence_len_may_raise_stop_iteration(
+                if sequence_len_may_raise(
                     member_iterable, current
                 ):
                     return True
-                len_current = self._apply_sequence_len_effects(
+                len_current = apply_sequence_len(
                     Literal(0), member_iterable, current
                 )
-                if self._sequence_getitem_may_raise_stop_iteration(
+                if sequence_getitem_may_raise(
                     member_iterable, index, len_current
                 ):
                     return True
                 continue
-            iterator = self._iterator_protocol_iter_value(
+            iterator = iterator_value(
                 member_iterable, iterable_type
             )
             if iterator is None:
                 continue
-            if self._iterator_iter_may_raise_stop_iteration(
+            if iterator_may_raise(
                 member_iterable, iterable_type, current
             ):
                 return True
-            iter_current = self._apply_iterator_iter_effects(
+            iter_current = apply_iterator(
                 Literal(0), member_iterable, current
             )
-            if self._iterator_next_may_raise_stop_iteration(iterator, iter_current):
+            if next_may_raise(iterator, iter_current):
                 return True
         return False
 
@@ -386,27 +433,36 @@ class StopIterationCalls:
         iterator: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
+        lazy_next_may_raise = self._lazy_iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_len = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterator.type_set.is_top:
             return True
         if iterator.lazy_iterator_effects:
-            return self._lazy_iterator_next_may_raise_stop_iteration(iterator, env)
+            return lazy_next_may_raise(iterator, env)
         current = env or TypeEnv()
         saw_applicable = False
         for typ in iterator.type_set.members:
             if typ.kind == TypeKind.ITER and typ.args:
-                entries = self._static_iter_entries(iterator)
+                entries = static_iter_entries(iterator)
                 if entries is not None:
                     if not entries:
                         return True
                     saw_applicable = True
                     continue
-                prefix_entries = self._static_iter_prefix_entries(iterator)
+                prefix_entries = static_prefix_entries(iterator)
                 if prefix_entries is not None:
                     if not prefix_entries:
                         return True
                     saw_applicable = True
                     continue
-                length = self._static_iter_len_value(iterator)
+                length = static_len(iterator)
                 if length is not None:
                     if length <= 0:
                         return True
@@ -416,21 +472,21 @@ class StopIterationCalls:
             narrowed_iterator = iterator.with_type_set(
                 TypeSet.of(typ), origin="iterator __next__ receiver"
             )
-            dispatch_receiver = self._read_ref_like_value(narrowed_iterator)
+            dispatch_receiver = read_ref_like(narrowed_iterator)
             for dispatch_type in dispatch_receiver.type_set.members:
                 receiver_value = dispatch_receiver.with_type_set(
                     TypeSet.of(dispatch_type), origin="iterator __next__ receiver"
                 )
-                for class_def in self._dispatch_classes_for_type(dispatch_type):
-                    for method in self._lookup_methods(class_def, "__next__"):
-                        prepared = self._prepare_method_call(
+                for class_def in dispatch_classes(dispatch_type):
+                    for method in lookup_methods(class_def, "__next__"):
+                        prepared = prepare_method(
                             method, receiver_value, [], (), current, class_def=class_def
                         )
                         if prepared is None:
                             continue
                         specialized, _narrowed_receiver, _ = prepared
                         saw_applicable = True
-                        if self._function_may_raise_stop_iteration(specialized):
+                        if function_may_raise(specialized):
                             return True
         return env is None and not saw_applicable
 
@@ -442,10 +498,20 @@ class StopIterationCalls:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_lazy_next = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterator.type_set.is_top:
             return env.invalidate_value_fields(iterator, preserve_possible=True)
         if iterator.lazy_iterator_effects:
-            return self._apply_lazy_iterator_next_effects(
+            return apply_lazy_next(
                 iterator_expr,
                 iterator,
                 env,
@@ -458,14 +524,14 @@ class StopIterationCalls:
             narrowed_iterator = iterator.with_type_set(
                 TypeSet.of(typ), origin="iterator __next__ receiver"
             )
-            dispatch_receiver = self._read_ref_like_value(narrowed_iterator)
+            dispatch_receiver = read_ref_like(narrowed_iterator)
             for dispatch_type in dispatch_receiver.type_set.members:
                 receiver_value = dispatch_receiver.with_type_set(
                     TypeSet.of(dispatch_type), origin="iterator __next__ receiver"
                 )
-                for class_def in self._dispatch_classes_for_type(dispatch_type):
-                    for method in self._lookup_methods(class_def, "__next__"):
-                        prepared = self._prepare_method_call(
+                for class_def in dispatch_classes(dispatch_type):
+                    for method in lookup_methods(class_def, "__next__"):
+                        prepared = prepare_method(
                             method, receiver_value, [], (), current, class_def=class_def
                         )
                         if prepared is None:
@@ -473,26 +539,26 @@ class StopIterationCalls:
                         specialized, narrowed_receiver, _ = prepared
                         if (
                             stop_iteration_only
-                            and not self._function_may_raise_stop_iteration(specialized)
+                            and not function_may_raise(specialized)
                         ):
                             continue
                         call_args = [narrowed_receiver]
                         key = FunctionKey(
                             name=f"{class_def.name}.{specialized.name}",
-                            arg_storage_types=self._arg_storage_signature(call_args),
+                            arg_storage_types=arg_storage_signature(call_args),
                             module=specialized.module,
                             param_signature=tuple(
                                 param.annotation for param in specialized.params
                             ),
                         )
-                        summary = self._summaries.get(key)
+                        summary = summaries.get(key)
                         if summary is None:
-                            self._solve_method_summary(
+                            _ = solve_summary(
                                 class_def, specialized, narrowed_receiver, []
                             )
-                            summary = self._summaries.get(key)
+                            summary = summaries.get(key)
                         if summary is not None:
-                            current = self._apply_summary_effects(
+                            current = apply_summary(
                                 summary,
                                 (iterator_expr,),
                                 call_args,
@@ -506,17 +572,23 @@ class StopIterationCalls:
         iterator: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
-        entries = self._static_iter_entries(iterator)
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        current_batch = self._lazy_iterator_current_arg_group_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        consumption_may_raise = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iter_entries(iterator)
         if entries is None:
-            entries = self._static_iter_prefix_entries(iterator)
+            entries = static_prefix_entries(iterator)
         if entries is None or not entries:
             return True
         if iterator.lazy_iterator_effects:
             current = env or TypeEnv()
             for effect in iterator.lazy_iterator_effects:
-                batch = self._lazy_iterator_current_arg_group_batch(effect)
+                batch = current_batch(effect)
                 if effect.arg_group_batches:
-                    if self._apply_lazy_iterator_effect_batch(
+                    if apply_batch(
                         Literal(0),
                         effect,
                         current,
@@ -527,7 +599,7 @@ class StopIterationCalls:
                         return True
                     continue
                 callback_args = effect.arg_groups[0] if effect.arg_groups else None
-                if self._apply_lazy_iterator_effect(
+                if apply_effect(
                     Literal(0),
                     effect,
                     current,
@@ -537,7 +609,7 @@ class StopIterationCalls:
                 ).reachable:
                     return True
             return False
-        return self._iterable_consumption_may_raise_stop_iteration(iterator, env)
+        return consumption_may_raise(iterator, env)
 
     def _apply_lazy_iterator_next_effects(
         self: _StopIterationCallsHost,
@@ -547,9 +619,10 @@ class StopIterationCalls:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_next_effect = self._apply_lazy_iterator_next_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = TypeEnv.unreachable()
         for effect in iterator.lazy_iterator_effects:
-            branch = self._apply_lazy_iterator_next_effect(
+            branch = apply_next_effect(
                 iterator_expr,
                 effect,
                 env,
