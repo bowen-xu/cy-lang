@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow StopIteration prefix collaborator boundary
+
+- `typeflow/engine_stop_iteration_prefix.py` 的递归 dispatch、call/method/invoke/constructor、condition/operator、index 和 subexpression 分支已显式绑定 host collaborators，移除 113 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `fd63fc70`。
+- 本批次只收窄 StopIteration prefix 的跨职责调用边界，不改变递归环境传播、StopIteration effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-004 TypeInferrer semantic session ownership
 
 - 新增 `TypeInferenceSemanticSession`，统一拥有 `TypeInferenceSession`、模块编排器与声明编排器；`TypeInferrer` 保留兼容入口，HIR BasedPyright、

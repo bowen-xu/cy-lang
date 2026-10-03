@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,479 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,366 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -586,7 +586,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `cyc/mir/match_control_flow.py::_lower_variant_subset_binding_value`（133 行）：将单 variant case 的解包、重包、写回与 merge 跳转抽为独立 emitter；tag dispatch、trap 和 ownership metadata 顺序保持不变。
 - [x] `typeflow/engine_sequence_methods.py::_infer_builtin_method`（约 790 行）：按 search/pop/dict/views/contains/set/mutator/sort/clear
   九个真实职责 helper 拆分，保留原有分派顺序和 `dict.pop` 回落路径。
-- [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分，保留递归环境传播。
+- [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分；各 helper 通过显式局部 host contract 绑定协作者，保留递归环境传播。
 - [x] `typeflow/engine_builtin_method_facts.py::_update_static_builtin_method_fact`（456 行）：按已知 list、list prefix、set、dict 与 clear 事实更新拆分，根入口降至 29 行。
 - [ ] TypeFlow summary/builtin 其余大方法。
 - [x] `engine_summary_solver.py` 的 parameter delete join（definite/maybe 与 field/index child delete 合并）已迁入
