@@ -524,6 +524,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `summary_const_mapping.py`；宿主仅注入 value materialization callback。
 - [x] `summary_delete_effects.py` 的 definite parameter-field delete 已迁为独立 helper；总编排保留
   delete phase 顺序与 lookup/ownership 语义。
+- [x] `summary_field_index_writes.py` 与 `summary_index_field_writes.py` 的 definite/maybe 写入循环已按
+  shape helper 拆分；入口仅保留顺序编排，保留删除屏蔽、unknown-index、ownership 与 join 语义。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5301,6 +5303,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   materialization、ownership 与 region deletion 语义不变。
 - delete-effects 精准回归 `38 passed`，Ruff/compileall 通过，提交 `c99446eb`；其余 maybe delete、
   summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow summary field/index write helpers
+
+- 将 `summary_field_index_writes.py` 与 `summary_index_field_writes.py` 的 definite/maybe 写入循环分别提取为
+  shape helper；入口仅负责 definite → maybe 顺序，保持删除屏蔽、unknown-index、静态事实恢复、ownership 与 join 语义。
+- TypeFlow 完整回归 `2129 passed / 383 subtests`，精准 summary 回归 `386 passed / 64 subtests`，Ruff/compileall 通过，
+  提交 `61017964`；TypeFlow 其余大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 

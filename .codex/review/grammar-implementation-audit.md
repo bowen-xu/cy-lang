@@ -2688,3 +2688,8 @@ Ruff 通过，提交 `92b9a91f`。
 field-index-field shape loop 拆为独立 helper（提交 `c99446eb`）；精准回归 `38 passed`，Ruff/compileall 通过。
 该纯编排拆分不改变语法行为、summary ownership、异常/容器语义、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR
 边界；maybe delete、其他长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `summary_field_index_writes.py` 与 `summary_index_field_writes.py` 的 definite/maybe 写入循环按 shape
+拆为独立 helper（提交 `61017964`）；TypeFlow `2129 passed / 383 subtests`，精准 summary 回归 `386 passed / 64 subtests`，
+Ruff/compileall 通过。该纯职责拆分不改变语法行为、summary ownership、容器事实、HIR/MIR/LLVM ABI、zero-cost EH 或
+LLJIT/native IR 边界；TypeFlow 其余大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。

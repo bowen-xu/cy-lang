@@ -2594,6 +2594,11 @@ field-index-field 四组 shape loop 分别提取为独立 helper；`apply_summar
 Ruff/compileall 通过，提交 `c99446eb`；maybe delete、其余 summary/builtin 长方法、composition-root 完整迁移和
 PRE-013 最终门禁仍未完成。
 
+随后将 `summary_field_index_writes.py` 与 `summary_index_field_writes.py` 的 definite/maybe 写入循环按 shape
+拆为独立 helper；入口仅保留 definite → maybe 顺序，保持删除屏蔽、unknown-index、静态事实恢复、ownership 与 join
+语义。TypeFlow 完整回归 `2129 passed / 383 subtests`、精准 summary 回归 `386 passed / 64 subtests`、Ruff/compileall
+通过，提交 `61017964`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。
