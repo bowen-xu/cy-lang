@@ -2783,3 +2783,7 @@ Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29
 生命周期、source guard 与 raw-check summary 映射；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与 callable-storage 精准
 回归 `1 passed / 94 deselected / 29 subtests`，提交 `ef1e7929`。该变更只收窄 gate summary 边界，不改变 grammar、HIR/MIR/LLVM、
 payload ownership、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage continuation typing：为 `callable_storage_verify_10.py` 建立显式 state Protocol，收窄递归
+child accessor、MIR/codegen metadata、type-object/vref/variant IR evidence 与 capture ABI 映射；验证 BasedPyright `0 errors / 0 warnings`、
+Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `6e22b563`。该变更只收窄 gate summary
+边界，不改变 grammar、HIR/MIR/LLVM、payload ownership、zero-cost EH 或 LLJIT/native ABI。
