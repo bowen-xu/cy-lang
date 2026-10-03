@@ -127,7 +127,9 @@ def build_parser(description: str) -> argparse.ArgumentParser:
         action="store_true",
         help="Abort on the first TypeFlow report failure.",
     )
-    _ = parser.add_argument("--json", action="store_true", help="Emit a machine-readable JSON report.")
+    _ = parser.add_argument(
+        "--json", action="store_true", help="Emit a machine-readable JSON report."
+    )
     _ = parser.add_argument(
         "--summary-only",
         action="store_true",

@@ -142,7 +142,9 @@ def collect_external_dependency_value_type_origins(
                 )
 
     for decl in hir_module.declarations:
-        if not isinstance(decl, HirFunction) or not host._should_externalize_imported_dependency(decl):
+        if not isinstance(
+            decl, HirFunction
+        ) or not host._should_externalize_imported_dependency(decl):
             continue
         origin_module = decl.provenance.origin_module_name
         collect_type(
