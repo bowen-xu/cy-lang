@@ -5007,6 +5007,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   TypeFlow `2129 passed / 383 subtests` 通过，提交 `b0d56927`。
 - 该批次继续只处理无状态表驱动逻辑；递归算法、三大 composition root 完整迁移和 PRE-013 最终全量门禁仍未完成。
 
+### 2026-10-03 PRE-010 TypeFlow builtin sequence dispatch split
+
+- 将 `BuiltinSequenceMethodPhase._infer_builtin_sequence_method` 按 copy、字符串和 list mutation 三个真实职责拆成
+  独立 helper；入口只保留 sentinel 分派，确保 tuple/array/range 的后续 index/count analyzer 仍可接管未处理调用。
+- 保持静态常量、object identity、字符串调用、list 参数校验与错误文本；TypeFlow `2129 passed / 383 subtests`、目标
+  BasedPyright `0 errors / 17 existing warnings`、coding-standard strict `979 modules / 0 findings`、Ruff/compileall 通过，
+  提交 `acec7354`。
+- 中途发现并修复非字符串 receiver 的 sentinel 回归；最终窄回归全绿。递归算法、三大 composition root 完整迁移和 PRE-013
+  最终全量门禁仍未完成。
+
 ### 2026-10-03 PRE-010 TypeFlow nested field-index-field orchestration
 
 - 将 `SummaryEffectApplication._apply_summary_field_index_field_writes` 的 required/maybe 两个循环迁入

@@ -2443,6 +2443,11 @@ dispatch 顺序、ownership 或 HIR/MIR/LLVM ABI。
 判定已分别提取为纯 helper，入口只保留 type-object、contains/copy 优先级与 family 顺序编排；目标 BasedPyright `0 errors / 0 warnings`、
 TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，提交 `b0d56927`。未改变 builtin 参数契约、ownership 或 HIR/MIR/LLVM ABI。
 
+2026-10-03 TypeFlow builtin sequence dispatch split：`BuiltinSequenceMethodPhase._infer_builtin_sequence_method` 已按 copy、
+字符串和 list mutation 三个职责拆成 helper，入口通过 sentinel 保留 tuple/array/range 后续 analyzer 的接管路径；中途暴露的
+非字符串 receiver sentinel 回归已修复。TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 17 existing warnings`、
+coding-standard strict `979/0`、Ruff/compileall 通过，提交 `acec7354`。
+
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
 `builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow

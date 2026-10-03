@@ -2626,3 +2626,7 @@ coding-standard strict `978 modules / 0 findings`，提交 `c2105ed6`；随后�
 2026-10-03 TypeFlow builtin signature family split：字符串、序列/range、字典和集合 keyword signature 已拆为纯 helper，
 保留 type-object 与 contains/copy 的原有优先级；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 0 warnings`、
 Ruff/compileall 通过，提交 `b0d56927`。未改变 builtin 参数契约或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow builtin sequence dispatch split：copy、字符串和 list mutation 已从 sequence 总入口拆为独立 helper，
+并保留未处理 sentinel 以维持 tuple/array/range index/count 分派；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
+`0 errors / 17 existing warnings`、coding-standard strict `979 modules / 0 findings`、Ruff/compileall 通过，提交 `acec7354`。
