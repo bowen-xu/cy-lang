@@ -1,0 +1,142 @@
+"""TypeFlow summary field-path/index materialization responsibilities."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.domain import AbstractValue, TypeEnv
+from typeflow.functions import FunctionSummary
+from typeflow.model import Expr, Literal
+
+__all__: list[str] = [
+    "SummaryFieldIndexWritesHost",
+    "apply_summary_field_index_writes",
+]
+
+
+class SummaryFieldIndexWritesHost(Protocol):
+    """summary 字段路径下 index 写入所需的最小宿主能力。"""
+
+    max_variant_members: int
+    infer_expr: Callable[..., AbstractValue]
+
+    _materialize_summary_return: Callable[..., AbstractValue]
+    _summary_effect_index_value: Callable[..., AbstractValue]
+    _summary_effect_index_is_unknown: Callable[..., bool]
+    _maybe_update_unknown_index_static_facts: Callable[..., TypeEnv]
+    _lookup_value_field_path: Callable[..., AbstractValue | None]
+    _field_path_expr: Callable[..., Expr]
+    _update_static_index_fact: Callable[..., TypeEnv]
+    _existing_static_index_fact: Callable[..., AbstractValue | None]
+
+
+def apply_summary_field_index_writes(
+    host: SummaryFieldIndexWritesHost,
+    summary: FunctionSummary,
+    arg_exprs: tuple[Expr, ...],
+    args: list[AbstractValue],
+    env: TypeEnv,
+    delete_lookup_env: TypeEnv,
+    deleted_param_field_write_slots: set[tuple[int, str]],
+    deleted_param_field_index_write_slots: set[tuple[int, tuple[str, ...], object]],
+    *,
+    materialization_site: str | None,
+) -> TypeEnv:
+    """物化参数字段路径下的 index 必写与可能写。"""
+
+    current = env
+    materialize_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+    for (
+        index,
+        field_path,
+        index_value,
+    ), value in summary.param_field_index_writes.items():
+        if index >= len(args) or not field_path:
+            continue
+        if (index, field_path[0]) in deleted_param_field_write_slots:
+            continue
+        if (
+            index,
+            field_path,
+            index_value,
+        ) in deleted_param_field_index_write_slots:
+            continue
+        receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+        receiver = host.infer_expr(receiver_expr, delete_lookup_env)
+        container = host._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage]
+            receiver, field_path, delete_lookup_env
+        )
+        if container is None:
+            continue
+        container_expr = host._field_path_expr(  # pyright: ignore[reportPrivateUsage]
+            receiver_expr, field_path
+        )
+        materialized = materialize_return(
+            value,
+            summary.key,
+            args,
+            env=current,
+            materialization_site=materialization_site,
+        )
+        index_fact = host._summary_effect_index_value(  # pyright: ignore[reportPrivateUsage]
+            summary, index_value, args
+        )
+        if host._summary_effect_index_is_unknown(  # pyright: ignore[reportPrivateUsage]
+            index_fact
+        ):
+            current = host._maybe_update_unknown_index_static_facts(  # pyright: ignore[reportPrivateUsage]
+                container_expr, container, materialized, current
+            )
+            continue
+        current = host._update_static_index_fact(  # pyright: ignore[reportPrivateUsage]
+            container_expr, container, index_fact, materialized, current
+        )
+
+    for (
+        index,
+        field_path,
+        index_value,
+    ), value in summary.maybe_param_field_index_writes.items():
+        if index >= len(args) or not field_path:
+            continue
+        receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+        receiver = host.infer_expr(receiver_expr, delete_lookup_env)
+        container = host._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage]
+            receiver, field_path, delete_lookup_env
+        )
+        if container is None:
+            continue
+        container_expr = host._field_path_expr(  # pyright: ignore[reportPrivateUsage]
+            receiver_expr, field_path
+        )
+        materialized = materialize_return(
+            value,
+            summary.key,
+            args,
+            env=current,
+            materialization_site=materialization_site,
+        )
+        index_fact = host._summary_effect_index_value(  # pyright: ignore[reportPrivateUsage]
+            summary, index_value, args
+        )
+        if host._summary_effect_index_is_unknown(  # pyright: ignore[reportPrivateUsage]
+            index_fact
+        ):
+            current = host._maybe_update_unknown_index_static_facts(  # pyright: ignore[reportPrivateUsage]
+                container_expr, container, materialized, current
+            )
+            continue
+        existing = host._existing_static_index_fact(  # pyright: ignore[reportPrivateUsage]
+            container, index_fact
+        )
+        if existing is None:
+            continue
+        current = host._update_static_index_fact(  # pyright: ignore[reportPrivateUsage]
+            container_expr,
+            container,
+            index_fact,
+            existing.join(materialized, max_members=host.max_variant_members),
+            current,
+        )
+    return current
