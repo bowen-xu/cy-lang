@@ -2874,6 +2874,9 @@ alias-scope 协作者并明确 scope pop 返回值；验证 BasedPyright、Ruff�
 container-fact 替换、类型重叠、排序 callback 和 search result 协作者收敛为显式局部 host contract；移除已知为真的 `isinstance` 判断并明确消费
 list `pop` 返回值。目标 BasedPyright、Ruff、compileall 均通过，序列/切片/搜索精准回归 `242 passed / 26 subtests`，提交 `4caecd7a`。
 不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow method expected-types collaborator boundary：将 `engine_method_expected_types.py` 的容器元素、dict source、call layout、
+method dispatch 和 expected annotation 协作者显式绑定；目标 BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归
+`2143 passed / 587 subtests`，提交 `fbcd459f`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow conditional boolops collaborator boundary：将 `engine_conditional_boolops.py` 的 conditional/short-circuit refinement、
 statement inference 和 dynamic `**kwargs` 协作者显式绑定，为 dict literal tuple 建立 `object` 边界并清理隐式字符串拼接。目标 BasedPyright、
 Ruff、compileall 均通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `ef6109c8`。
