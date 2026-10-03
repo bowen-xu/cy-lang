@@ -2757,3 +2757,6 @@ cleanup/active-unwind IR 和检查映射边界；BasedPyright `0 errors / 0 warn
 2026-10-04 PRE-002 tools external lifecycle probe typing：为 `external_lifecycle_prepare_08.py` 建立局部 Protocol，收窄生命周期源码、
 编译回调、IR reader 和 evidence helper；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，依赖结构精准回归 `1 passed /
 19 subtests`，提交 `d2746d70`。
+2026-10-04 PRE-002 tools destructor self/field probe typing：为 `destructor_policy_workspace_03.py` 建立局部 Protocol，收窄 self/ref/
+cref/field/local-constructor destructor 探针的路径、IR checks 和错误传播；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
+通过，精准回归 `1 passed / 94 deselected / 8 subtests`，提交 `7c24125f`。

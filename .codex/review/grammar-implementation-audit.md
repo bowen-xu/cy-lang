@@ -2868,3 +2868,6 @@ type-object 证据和 clean-context scanner 的 contract；验证 BasedPyright `
 2026-10-04 PRE-002 tools external lifecycle probe typing：为 `external_lifecycle_prepare_08.py` 明确生命周期探针的源码/编译/IR
 contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与依赖结构精准回归 `1 passed / 19 subtests`，提交 `d2746d70`。
 该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、cleanup、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools destructor self/field probe typing：为 `destructor_policy_workspace_03.py` 明确 self/ref/cref/field 探针的
+IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 8 subtests`，
+提交 `7c24125f`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
