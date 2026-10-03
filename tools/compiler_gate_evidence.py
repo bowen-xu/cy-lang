@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from tools.compiler_gate_policy import (
     DESTRUCTOR_POLICY_COMPLETION_MATRIX,
@@ -38,7 +38,11 @@ class GateEvidence(TypedDict, total=False):
 def _guard_check_evidence(summary: dict[str, object] | None) -> GateEvidence:
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
-    checks = object_map(checks_value) if isinstance(checks_value, dict) else None
+    checks = (
+        object_map(cast(object, checks_value))
+        if isinstance(checks_value, dict)
+        else None
+    )
     failing_checks = (
         sorted(name for name, value in checks.items() if value is not True)
         if isinstance(checks, dict)
@@ -60,7 +64,11 @@ def payload_guard_stage_evidence(
     guard = object_map(object_map(exception_summary).get("user_exception_payload_escape_guard"))
     evidence = _guard_check_evidence(guard)
     checks_value = guard.get("checks")
-    checks = object_map(checks_value) if isinstance(checks_value, dict) else None
+    checks = (
+        object_map(cast(object, checks_value))
+        if isinstance(checks_value, dict)
+        else None
+    )
     if isinstance(checks, dict):
         categorized_checks = {
             check_name
@@ -102,7 +110,11 @@ def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> GateE
     evidence = _guard_check_evidence(summary)
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
-    checks = object_map(checks_value) if isinstance(checks_value, dict) else None
+    checks = (
+        object_map(cast(object, checks_value))
+        if isinstance(checks_value, dict)
+        else None
+    )
     if isinstance(checks, dict):
         categorized_checks = {
             check_name
@@ -235,8 +247,14 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
 def callable_storage_stage_evidence(summary: dict[str, object] | None) -> GateEvidence:
     """整理 callable storage gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
-    checks = (summary or {}).get("checks")
-    categories = {
+    summary_map = object_map(summary)
+    checks_value = summary_map.get("checks")
+    checks = (
+        object_map(cast(object, checks_value))
+        if isinstance(checks_value, dict)
+        else None
+    )
+    categories: dict[str, list[str]] = {
         "recursive_model_core": [],
         "array_ref_storage": [],
         "variant_union_storage": [],
@@ -281,7 +299,7 @@ def external_lifecycle_stage_evidence(
 ) -> GateEvidence:
     """整理 external lifecycle gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
-    categories = {
+    categories: dict[str, list[str]] = {
         "normal_scope_exit": [],
         "unwind_scope_exit": [],
         "normal_by_value_parameter": [],
@@ -310,14 +328,14 @@ def external_lifecycle_stage_evidence(
             uncategorized_fields.append(field)
     matrix: dict[str, object] = {}
     for category, fields in categories.items():
-        failing_fields = []
+        failing_fields: list[str] = []
         nested_check_count = 0
         for field in sorted(fields):
             nested_value = summary_map.get(field)
             if not isinstance(nested_value, dict):
                 failing_fields.append(field)
                 continue
-            nested = object_map(nested_value)
+            nested = object_map(cast(object, nested_value))
             nested_check_count += len(nested)
             if failing_strict_true_checks(nested):
                 failing_fields.append(field)
