@@ -2861,3 +2861,6 @@ substitution 与 slice/index access 显式绑定 host collaborators；验证 Bas
 2026-10-04 PRE-002 TypeFlow summary value collaborator boundary：为 `engine_summary_values.py` 显式绑定 static container/index、field-path、
 summary param-ref/return/const 协作者；验证 BasedPyright、Ruff、compileall 与 TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交
 `c13b4fa9`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow type-object method collaborator boundary：为 `engine_type_object_method_values.py` 显式绑定 type-object dispatch、
+method lookup/specialization 和 static-summary 协作者，并将错误文案拼接显式化；验证 BasedPyright、Ruff、compileall 与 type-object 精准回归
+`81 passed`，提交 `5bd11e15`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

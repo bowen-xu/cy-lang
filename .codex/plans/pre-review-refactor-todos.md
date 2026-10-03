@@ -181,6 +181,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/builtin_sequence_method_phase.py` 已将 copy/string/list mutation 的 host collaborators 显式绑定并清理 3 处隐式拼接；BasedPyright、Ruff、compileall 通过，sequence 精准回归 `414 passed / 47 subtests`。
 - [x] `typeflow/engine_callable_and_index.py` 已将 cref、callable generic、type substitution、slice/index 的 host collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，callable/index 精准回归 `457 passed / 229 subtests`。
 - [x] `typeflow/engine_summary_values.py` 已将 static container/index、field path、summary param-ref/return/const 的 host collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_type_object_method_values.py` 已将 type-object dispatch、method lookup/specialization 和 static-summary collaborators 显式绑定并清理错误文案拼接；BasedPyright、Ruff、compileall 通过，type-object 精准回归 `81 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5688,3 +5689,6 @@ Ruff、compileall 通过，callable/index 精准回归 `457 passed / 229 subtest
 2026-10-04 PRE-002 TypeFlow summary value collaborator boundary：为 `engine_summary_values.py` 显式绑定 static container/index、field-path、
 summary param-ref/return/const 协作者；不改变 static fact 恢复、maybe-deleted 标记、lvalue mapping 或 summary materialization。BasedPyright、Ruff、
 compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `c13b4fa9`。
+2026-10-04 PRE-002 TypeFlow type-object method collaborator boundary：为 `engine_type_object_method_values.py` 显式绑定 type-object dispatch、
+method lookup/specialization 和 static-summary 协作者，并将错误文案拼接显式化；不改变静态方法分派、泛型特化或 invalid target 诊断。BasedPyright、
+Ruff、compileall 通过，type-object 精准回归 `81 passed`，提交 `5bd11e15`。
