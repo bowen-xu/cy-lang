@@ -515,6 +515,9 @@ field-index-field 路径统一迁入 `_SummaryDeleteState` 和 `_join_summary_pa
 的 definite/maybe write 聚合迁入 `_SummaryWriteState` 与 `_join_summary_writes`；return-field helper 改为消费状态对象，ownership roots 和
 join 顺序保持不变。主求解函数 255→155 行，目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
+- [x] `external_lifecycle_prepare_07.py` 的七组模块生命周期 IR 检查初始状态已迁入独立
+  `ExternalLifecyclePrepare07Checks` 工厂；阶段入口只负责安装状态与后续 probe 编排，fail-closed 默认值和可变字典隔离
+  已由单元测试锁定；其余 gate `run`/`validate` 长方法仍待分批处理。
 
 验收：提取的是命名明确的纯查询、策略对象或步骤方法；不得通过复制状态或增加宽 host 来“缩短”函数。
 

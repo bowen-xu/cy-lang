@@ -2498,3 +2498,10 @@ BasedPyright `0 errors / 13 existing warnings`、Ruff 通过，提交 `92b9a91f`
 `TypeInferenceSession`、`TypeInferenceState` 与 `TypeInferenceModuleSession`，只更新当前模块输入；结构测试 `4 passed`，
 Ruff 与目标 BasedPyright `0 errors / 0 warnings` 通过，提交 `efd988be`。该证据只收敛 session ownership 增量，
 不宣称完整 semantic session/feature collaborator 迁移已完成。
+
+2026-10-04 PRE-010 external lifecycle check-state boundary：将
+`external_lifecycle_prepare_07.py` 的七组模块生命周期 IR 检查初始状态迁入
+`external_lifecycle_prepare_07_checks.py` 的 `ExternalLifecyclePrepare07Checks` 工厂；阶段 `run` 仅安装显式状态并继续
+probe 编排，fail-closed 默认值和各场景字典隔离保持不变。新增状态工厂单元回归 `2 passed / 7 subtests`，目标模块
+compileall、Ruff、BasedPyright `0 errors / 0 warnings` 通过，提交 `4e17b378`；其余 gate `run`/`validate` 长方法、
+全量 runtime optimization gate 与 PRE-013 最终门禁仍待完成。
