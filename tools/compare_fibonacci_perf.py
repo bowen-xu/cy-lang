@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -83,7 +83,7 @@ def _run(cmd: list[str]) -> str:
 
 
 def _run_quiet(cmd: list[str]) -> None:
-    subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, check=True)
+    _ = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, check=True)
 
 
 def _reported_time(output: str) -> float:
@@ -107,8 +107,8 @@ def resolve_cpp_baseline_exe(cpp_exe: Path | None) -> Path:
     if not selected.is_file():
         raise FileNotFoundError(
             f"C++ fibonacci baseline executable not found: {selected}. "
-            "Build it outside this benchmark script and pass "
-            "--cpp-exe, or set CY_FIBONACCI_CPP_EXE."
+            + "Build it outside this benchmark script and pass "
+            + "--cpp-exe, or set CY_FIBONACCI_CPP_EXE."
         )
     return selected
 
@@ -277,7 +277,7 @@ def inline_primitive_o0_body_summary(
         more = "" if len(bad_defs) <= 8 else f", ... ({len(bad_defs)} total)"
         raise RuntimeError(
             f"Inline primitive O0 definition is missing required attrs {required_attrs}: "
-            f"{preview}{more}"
+            + f"{preview}{more}"
         )
 
     return {
@@ -536,15 +536,26 @@ def run_fibonacci_guards(
 def main() -> int:
     """Run the benchmark comparison and emit a machine-readable summary."""
 
+    class _Arguments(Protocol):
+        runs: int
+        cy_opt: str
+        ir_guard_opt: str
+        extra_ir_guard_opt: list[str]
+        skip_ir_guard: bool
+        skip_native_guard: bool
+        max_ratio: float | None
+        cpp_exe: Path | None
+        summary_json: Path | None
+
     parser = argparse.ArgumentParser()
-    parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--cy-opt", default="-O3")
-    parser.add_argument(
+    _ = parser.add_argument("--runs", type=int, default=3)
+    _ = parser.add_argument("--cy-opt", default="-O3")
+    _ = parser.add_argument(
         "--ir-guard-opt",
         default="-O3",
         help="Optimization level used for the fibonacci hot-path IR cleanliness check.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--extra-ir-guard-opt",
         action="append",
         default=[],
@@ -552,17 +563,17 @@ def main() -> int:
             "Additional optimization level for the fibonacci IR cleanliness check. Can be repeated."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--skip-ir-guard",
         action="store_true",
         help="Skip the optimized fibonacci hot-path IR cleanliness check.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--skip-native-guard",
         action="store_true",
         help="Skip the native fibonacci assembly direct-call check.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--max-ratio",
         type=float,
         default=None,
@@ -571,7 +582,7 @@ def main() -> int:
             "exceeds this value."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--cpp-exe",
         type=Path,
         default=None,
@@ -580,18 +591,18 @@ def main() -> int:
             "CY_FIBONACCI_CPP_EXE or ./fibonacci_cpp. This script does not invoke clang++."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--summary-json",
         type=Path,
         default=None,
         help="Write a machine-readable benchmark summary to this JSON file.",
     )
-    args = parser.parse_args()
+    args = cast(_Arguments, cast(object, parser.parse_args()))
 
     if args.runs <= 0:
         raise SystemExit("--runs must be positive")
     try:
-        ratio_limit_violation(1.0, args.max_ratio)
+        _ = ratio_limit_violation(1.0, args.max_ratio)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
@@ -625,7 +636,7 @@ def main() -> int:
 
     if args.summary_json is not None:
         args.summary_json.parent.mkdir(parents=True, exist_ok=True)
-        args.summary_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+        _ = args.summary_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
     print(f"C++ -O2 reported times: {cpp}")
     print(f"Cy {args.cy_opt} reported times: {cy}")
