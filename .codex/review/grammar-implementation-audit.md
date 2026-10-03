@@ -2718,3 +2718,8 @@ Ruff/compileall 通过。该纯编排拆分不改变语法行为、receiver fall
 TypeFlow `2129 passed / 383 subtests`，精准 lazy/iterator/stop_iteration 回归 `232 passed / 24 subtests`，Ruff/compileall 通过。
 该纯职责拆分不改变语法行为、StopIteration/ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；其余
 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `engine_field_assignment.py` 的 slice 与 tuple static index fact 更新迁入独立 helper（提交 `7f250b59`）；TypeFlow
+`2129 passed / 383 subtests`，精准 assign/index/slice 回归 `341 passed / 16 subtests`，Ruff/compileall 通过。该纯职责拆分
+不改变语法行为、容器 ownership、out-of-range 诊断、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；其余 TypeFlow
+大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。

@@ -2624,6 +2624,11 @@ helper；入口仅保留无 kwargs、unknown receiver、type-object 和 normaliz
 精准 lazy/iterator/stop_iteration 回归 `232 passed / 24 subtests`、Ruff/compileall 通过，提交 `eee77e79`；其他 TypeFlow 大方法、
 composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
 
+随后将 `engine_field_assignment.py` 的 slice 与 tuple static index fact 更新迁入独立 helper；`_update_static_index_fact`
+仅保留 slice → tuple → list/prefix → dict 的 family 顺序，保持 out-of-range、prefix tail 与 unknown value 语义。TypeFlow
+完整回归 `2129 passed / 383 subtests`、精准 assign/index/slice 回归 `341 passed / 16 subtests`、Ruff/compileall 通过，
+提交 `7f250b59`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。
