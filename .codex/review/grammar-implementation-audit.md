@@ -52,6 +52,11 @@
 - `compiler_gate_primitive_support.py` 达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归 `2 passed / 3 subtests`，
   提交 `0066dfe1`；未改变语法定义、生成 parser、primitive registry、zero-cost EH 或 LLJIT/native IR。
 
+### 2026-10-04 PRE-002 tools residual audit typing
+
+- 两个 external lifecycle/exception audit 模块达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，异常审计 summary/format
+  精准回归 `14 passed`，提交 `5bdc2f93`；未改变语法定义、生成 parser、exception ABI、zero-cost EH 或 LLJIT/native IR。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；

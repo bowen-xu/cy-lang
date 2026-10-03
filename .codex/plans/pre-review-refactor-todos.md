@@ -133,6 +133,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/cy_lljit_audit_cli.py` 的 argparse、JSON 写入与诊断输出边界已完成显式返回值处理；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_cli.py` 的 argparse Namespace、延迟 gate facade 与 JSON/诊断输出边界已完成显式类型建模；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_primitive_support.py` 的 LLJIT runtime capability、探针 summary 与生成器返回值边界已完成显式类型建模；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_steps/external_lifecycle_prepare_01.py` 与 `tools/exception_abi_audit_summary.py` 的 root/source、summary mapping 与格式化列表边界已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/json_contracts.py`、`tools/codegen_ir_helpers.py`、`tools/cy_lljit_migration_inventory.py` 的低风险工具类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/cy_lljit_producer_plan.py`、`cy_lljit_status_blockers.py`、`typeflow_report_core.py`、`compiler_gate_primitives.py`、`cy_lljit_status.py` 的低 warning 类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
@@ -5510,6 +5511,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 为 `compiler_gate_primitive_support.py` 建立 LLJIT runtime capability Protocol，收口探针 summary 与生成器返回值；BasedPyright 达到
   `0 errors / 0 warnings`，Ruff/compileall 通过，primitive-support 精准回归 `2 passed / 3 subtests`，提交 `0066dfe1`。
+
+### 2026-10-04 PRE-002 tools residual audit typing
+
+- 收口 `external_lifecycle_prepare_01.py` 的 root/source 边界与 `exception_abi_audit_summary.py` 的 summary mapping/格式化列表；
+  两个模块均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，异常审计 summary/format 精准回归 `14 passed`，提交 `5bdc2f93`。
 
 ### 2026-10-04 PRE-002 tools callable storage schema typing
 

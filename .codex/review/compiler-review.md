@@ -2711,6 +2711,10 @@ native ABI 或 producer migration 判定。
 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，primitive-support 精准回归 `2 passed / 3 subtests`，提交
 `0066dfe1`。未改变 primitive registry、LLJIT provider、gate schema 或 compiler/runtime ABI。
 
+随后收口 `external_lifecycle_prepare_01.py` 的 root/source 边界与 `exception_abi_audit_summary.py` 的 summary mapping/格式化列表；
+两个模块均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，异常审计 summary/format 精准回归 `14 passed`，提交
+`5bdc2f93`。未改变 external lifecycle gate、exception ABI、zero-cost EH 或 compiler/runtime ABI。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
