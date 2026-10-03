@@ -2448,6 +2448,11 @@ TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，提交 `b0d5692
 非字符串 receiver sentinel 回归已修复。TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 17 existing warnings`、
 coding-standard strict `979/0`、Ruff/compileall 通过，提交 `acec7354`。
 
+2026-10-03 TypeFlow custom method effects boundary：新增 `builtin_method_custom_effects.py`，承接用户方法 summary 的
+class/method layer 遍历、泛型特化、receiver narrowing 和 summary join；engine root 仅保留兼容入口。TypeFlow
+`2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 41 existing warnings`、coding-standard strict `980/0`、
+Ruff/compileall 通过，提交 `1c51922d`；未改变 interface receiver、stop-iteration、summary materialization 或 HIR/MIR/LLVM ABI。
+
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
 `builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow

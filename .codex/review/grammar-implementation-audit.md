@@ -2630,3 +2630,8 @@ Ruff/compileall 通过，提交 `b0d56927`。未改变 builtin 参数契约或 H
 2026-10-03 TypeFlow builtin sequence dispatch split：copy、字符串和 list mutation 已从 sequence 总入口拆为独立 helper，
 并保留未处理 sentinel 以维持 tuple/array/range index/count 分派；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
 `0 errors / 17 existing warnings`、coding-standard strict `979 modules / 0 findings`、Ruff/compileall 通过，提交 `acec7354`。
+
+2026-10-03 TypeFlow custom method effects boundary：用户方法 summary 的 layer dispatch、generic specialization、receiver
+narrowing 与 summary join 已迁入 `builtin_method_custom_effects.py`，engine 保留兼容入口；TypeFlow `2129 passed / 383 subtests`、
+目标 BasedPyright `0 errors / 41 existing warnings`、coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，
+提交 `1c51922d`。未改变 interface/stop-iteration/materialization 语义或 HIR/MIR/LLVM ABI。

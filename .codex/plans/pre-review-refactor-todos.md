@@ -5017,6 +5017,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 中途发现并修复非字符串 receiver 的 sentinel 回归；最终窄回归全绿。递归算法、三大 composition root 完整迁移和 PRE-013
   最终全量门禁仍未完成。
 
+### 2026-10-03 PRE-010 TypeFlow custom method effects boundary
+
+- 新增 `typeflow/builtin_method_custom_effects.py`，将用户方法 summary effect 的 class/method layer 遍历、泛型特化、
+  receiver narrowing 和 summary join 从 `engine_builtin_method_effects.py` 迁出；engine root 仅保留兼容入口。
+- 保持无 receiver/有 receiver 两条调用路径、interface receiver 映射、stop-iteration 过滤、summary 求解与 materialization-site
+  传递；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 41 existing warnings`、coding-standard strict
+  `980 modules / 0 findings`、Ruff/compileall 通过，提交 `1c51922d`。
+- 该批次保留递归 summary analyzer，不做机械算法拆分；三大 composition root 完整迁移和 PRE-013 最终全量门禁仍未完成。
+
 ### 2026-10-03 PRE-010 TypeFlow nested field-index-field orchestration
 
 - 将 `SummaryEffectApplication._apply_summary_field_index_field_writes` 的 required/maybe 两个循环迁入
