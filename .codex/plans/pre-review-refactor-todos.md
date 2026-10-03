@@ -402,6 +402,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   unknown 类型传播；目标 BasedPyright 达到 `0 errors / 0 warnings`。
 - [x] `compiler_gate_schema_runtime.py` 的动态 schema validator、Fibonacci timing/IR guard 和 summary ratio 已完成显式
   Protocol/JSON object 收窄；目标 BasedPyright 达到 `0 errors / 0 warnings`。
+- [x] `compiler_gate_schema/external_lifecycle_01..04.py` 与 `external_lifecycle_final.py` 的 nested summary、checks 与
+  errors payload 已完成显式类型收窄；目标 BasedPyright 均为 `0 errors / 0 warnings`。
 - [x] 不按编号机械一对一改名；TypeFlow 按真实职责批次拆分并在每批运行窄回归后再继续。
 
 验收：旧机械路径生产 import 为 0；每个职责 family 有结构测试、Ruff/BasedPyright 0/0 和窄行为测试。
@@ -5414,6 +5416,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - BasedPyright `tools/compiler_gate_schema_runtime.py` 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归
   `8 passed / 654 subtests` 通过，提交 `56d3422f`；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和
   PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-002 tools external lifecycle schema typing
+
+- 收口 `compiler_gate_schema/external_lifecycle_01..04.py` 与 `external_lifecycle_final.py` 的 nested summary、checks、
+  errors 与 dynamic IR payload 类型，保持 schema 错误前缀、fail-closed 字段检查和通过顺序。
+- 五个 validator 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `8 passed / 654 subtests`
+  通过，提交 `b5a19dd6`；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 

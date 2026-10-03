@@ -2746,3 +2746,8 @@ BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency struc
 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `8 passed / 654 subtests` 通过。该类型边界收口不改变
 schema 错误契约、gate 判定或语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013
 最终门禁仍未完成。
+
+随后收口 `compiler_gate_schema/external_lifecycle_01..04.py` 与 `external_lifecycle_final.py` 的 nested summary/checks/errors
+类型（提交 `b5a19dd6`）；五个 validator 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归
+`8 passed / 654 subtests` 通过。该类型收窄不改变 schema 错误契约、fail-closed 字段检查或语法/ABI/LLJIT 边界；tools 其他
+动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。

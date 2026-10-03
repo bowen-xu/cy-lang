@@ -2652,6 +2652,11 @@ summary ratio 与 command runner 的 JSON object 边界；目标 BasedPyright �
 精准回归 `8 passed / 654 subtests` 通过，提交 `56d3422f`。tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和
 PRE-013 最终门禁仍未完成。
 
+随后收口 `compiler_gate_schema/external_lifecycle_01..04.py` 与 `external_lifecycle_final.py` 的 nested summary、checks、errors
+与 dynamic IR payload 类型；五个 validator 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归
+`8 passed / 654 subtests` 通过，提交 `b5a19dd6`。tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013
+最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。
