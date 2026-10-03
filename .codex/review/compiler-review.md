@@ -2726,3 +2726,6 @@ callable-storage 结构精准回归 `2 passed / 93 deselected`，提交 `ee8526d
 2026-10-04 PRE-002 tools callable-storage probe state typing：为 `callable_storage_prepare_07.py` 与 `callable_storage_workspace_09.py`
 建立局部 Protocol，收窄编译/链接/JIT 回调、临时目录、错误列表和 IR evidence 映射；不改变 gate 探针或 fail-closed 判定。
 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `e06992e7`。
+2026-10-04 PRE-002 tools callable-storage workspace state typing：为 `callable_storage_workspace_01.py` 建立局部 Protocol，收窄
+type-object callable probe 的临时路径、回调、错误列表和 IR evidence 映射；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
+通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `1b41c754`。

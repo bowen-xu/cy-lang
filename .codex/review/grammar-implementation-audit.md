@@ -2834,3 +2834,7 @@ schema 错误契约、gate 判定或语法/ABI/LLJIT 边界；tools 其他动态
 建立局部 Protocol，明确执行回调、临时工作区和 vref/variant IR evidence 容器；验证 BasedPyright `0 errors / 0 warnings`、
 Ruff/compileall 与精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `e06992e7`。只收窄工具边界，不改变 grammar、
 HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage workspace state typing：为 `callable_storage_workspace_01.py` 建立局部 Protocol，明确
+type-object callable probe 的工作目录和 IR evidence 容器；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归
+`1 passed / 94 deselected / 29 subtests`，提交 `1b41c754`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM 或
+LLJIT/native ABI。
