@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `7 errors / 6,062 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `7 errors / 6,021 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2955,3 +2955,7 @@ iterator/zip/enumerate 精准回归 `477 passed / 50 subtests`，提交 `b7dd171
 effect 和 pending-group 处理显式绑定 host collaborators，移除 41 个 protected-use warnings；目标 BasedPyright、Ruff、compileall 通过，bool/lazy-iterator
 精准回归 `90 passed / 10 subtests`，提交 `ec32c78a`；当前 TypeFlow 快照为 `7 errors / 6,062 warnings`。
 不改变 iterator cursor、bool reduction、StopIteration effect、zero-cost EH、HIR/MIR/LLVM 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow condition-effects collaborator boundary：为 `engine_condition_effects.py` 的 condition refinement、truthiness、bool/iterable effect、
+isinstance reflection 和 equality refinement 分支显式绑定 host collaborators，移除 41 个 protected-use warnings；目标 BasedPyright、Ruff、compileall 通过，
+condition/isinstance/equality 精准回归 `82 passed / 4 subtests`，提交 `faa6fae4`；当前 TypeFlow 快照为 `7 errors / 6,021 warnings`。
+不改变 condition refinement、truthiness、StopIteration effect、zero-cost EH、HIR/MIR/LLVM 或 LLJIT/native ABI。

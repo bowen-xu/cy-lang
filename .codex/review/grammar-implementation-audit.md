@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow condition-effects collaborator boundary
+
+- `typeflow/engine_condition_effects.py` 的 condition refinement、truthiness、bool/iterable effect、isinstance reflection 和 equality refinement 分支已显式绑定 host collaborators，移除 41 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，condition/isinstance/equality 精准回归 `82 passed / 4 subtests`，提交 `faa6fae4`。
+- 本批次只收窄条件 effect/refinement 的跨职责调用边界，不改变 condition refinement、truthiness、StopIteration effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow bool-reduction collaborator boundary
 
 - `typeflow/engine_bool_reduction_effects.py` 的 static/lazy iterator cursor、prefix stop、bool-like effect 和 pending-group 处理已显式绑定 host collaborators，移除 41 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，bool/lazy-iterator 精准回归 `90 passed / 10 subtests`，提交 `ec32c78a`。
