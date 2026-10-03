@@ -46,17 +46,18 @@ def _fixture_const(value: object) -> object:
     if value is UNKNOWN_CONST:
         return "<unknown>"
     if isinstance(value, tuple):
-        if len(value) == 3 and value[0] == "tuple_static" and isinstance(value[2], tuple):
-            return [_fixture_const(item) for item in value[2]]
+        items = cast(tuple[object, ...], value)
+        if len(items) == 3 and items[0] == "tuple_static" and isinstance(items[2], tuple):
+            return [_fixture_const(item) for item in cast(tuple[object, ...], items[2])]
         if (
-            (len(value) == 2 or (len(value) == 4 and value[0] in {"list_prefix", "iter_prefix"}))
-            and value[0] in {"list_prefix", "iter_static", "iter_prefix"}
-            and isinstance(value[1], tuple)
+            (len(items) == 2 or (len(items) == 4 and items[0] in {"list_prefix", "iter_prefix"}))
+            and items[0] in {"list_prefix", "iter_static", "iter_prefix"}
+            and isinstance(items[1], tuple)
         ):
-            return [_fixture_const(item) for item in value[1]]
-        if len(value) == 3 and value[0] == "dict_view" and isinstance(value[2], tuple):
-            return [_fixture_const(item) for item in value[2]]
-        return [_fixture_const(item) for item in value]
+            return [_fixture_const(item) for item in cast(tuple[object, ...], items[1])]
+        if len(items) == 3 and items[0] == "dict_view" and isinstance(items[2], tuple):
+            return [_fixture_const(item) for item in cast(tuple[object, ...], items[2])]
+        return [_fixture_const(item) for item in items]
     return value
 
 
