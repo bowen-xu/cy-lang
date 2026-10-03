@@ -2975,3 +2975,6 @@ summary param-ref/return/const 协作者；验证 BasedPyright、Ruff、compilea
 2026-10-04 PRE-002 TypeFlow type-object method collaborator boundary：为 `engine_type_object_method_values.py` 显式绑定 type-object dispatch、
 method lookup/specialization 和 static-summary 协作者，并将错误文案拼接显式化；验证 BasedPyright、Ruff、compileall 与 type-object 精准回归
 `81 passed`，提交 `5bd11e15`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow external summary collaborator boundary：为 `external_summary_materialization.py` 显式绑定外部 return、param write、
+field/index write、return-field 和 global metadata 转换器；验证 BasedPyright、Ruff、compileall 与 external summary 精准回归 `54 passed`，提交
+`1e8013dc`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
