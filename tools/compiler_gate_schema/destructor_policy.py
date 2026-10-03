@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from tools.compiler_gate_schema_runtime import failing_strict_true_checks
 
 __all__: list[str] = []
@@ -24,6 +26,7 @@ def _validate_true_fields(
     section = summary.get(field_name)
     if not isinstance(section, dict):
         return _missing_field("object", field_name)
+    section = cast(dict[str, object], section)
     for field in fields:
         if section.get(field) is not True:
             return f"destructor_policy {error_prefix}: {field}"
@@ -43,6 +46,7 @@ def validate(summary: dict[str, object]) -> str | None:
     checks = summary.get("checks")
     if not isinstance(checks, dict):
         return _missing_field("object", "checks")
+    checks = cast(dict[str, object], checks)
     for field in (
         "allows_direct_raise",
         "allows_direct_user_exception_constructor_raise",
@@ -126,6 +130,7 @@ def validate(summary: dict[str, object]) -> str | None:
     nested_staticmethod_ir = summary.get("nested_staticmethod_exception_propagating_call_ir")
     if not isinstance(nested_staticmethod_ir, dict):
         return _missing_field("object", "nested_staticmethod_exception_propagating_call_ir")
+    nested_staticmethod_ir = cast(dict[str, object], nested_staticmethod_ir)
     for field in (
         "has_invoke_destructor",
         "has_helper_call",
@@ -142,6 +147,7 @@ def validate(summary: dict[str, object]) -> str | None:
     self_method_ir = summary.get("self_method_exception_propagating_call_ir")
     if not isinstance(self_method_ir, dict):
         return _missing_field("object", "self_method_exception_propagating_call_ir")
+    self_method_ir = cast(dict[str, object], self_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_method_call",
@@ -156,6 +162,7 @@ def validate(summary: dict[str, object]) -> str | None:
     self_ref_method_ir = summary.get("self_ref_method_exception_propagating_call_ir")
     if not isinstance(self_ref_method_ir, dict):
         return _missing_field("object", "self_ref_method_exception_propagating_call_ir")
+    self_ref_method_ir = cast(dict[str, object], self_ref_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_ref_method_call",
@@ -173,6 +180,7 @@ def validate(summary: dict[str, object]) -> str | None:
     )
     if not isinstance(branch_local_self_ref_alias_ir, dict):
         return _missing_field("object", "branch_local_self_ref_alias_exception_propagating_call_ir")
+    branch_local_self_ref_alias_ir = cast(dict[str, object], branch_local_self_ref_alias_ir)
     for field in (
         "has_invoke_destructor",
         "has_branch_local_self_ref_method_call",
@@ -188,6 +196,7 @@ def validate(summary: dict[str, object]) -> str | None:
     self_cref_method_ir = summary.get("self_cref_method_exception_propagating_call_ir")
     if not isinstance(self_cref_method_ir, dict):
         return _missing_field("object", "self_cref_method_exception_propagating_call_ir")
+    self_cref_method_ir = cast(dict[str, object], self_cref_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_cref_method_call",
@@ -203,6 +212,7 @@ def validate(summary: dict[str, object]) -> str | None:
     nested_self_method_ir = summary.get("nested_self_method_exception_propagating_call_ir")
     if not isinstance(nested_self_method_ir, dict):
         return _missing_field("object", "nested_self_method_exception_propagating_call_ir")
+    nested_self_method_ir = cast(dict[str, object], nested_self_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_method_call",
@@ -219,6 +229,7 @@ def validate(summary: dict[str, object]) -> str | None:
     nested_self_ref_method_ir = summary.get("nested_self_ref_method_exception_propagating_call_ir")
     if not isinstance(nested_self_ref_method_ir, dict):
         return _missing_field("object", "nested_self_ref_method_exception_propagating_call_ir")
+    nested_self_ref_method_ir = cast(dict[str, object], nested_self_ref_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_method_call",
@@ -237,6 +248,7 @@ def validate(summary: dict[str, object]) -> str | None:
     )
     if not isinstance(nested_self_cref_method_ir, dict):
         return _missing_field("object", "nested_self_cref_method_exception_propagating_call_ir")
+    nested_self_cref_method_ir = cast(dict[str, object], nested_self_cref_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_method_call",
@@ -253,6 +265,7 @@ def validate(summary: dict[str, object]) -> str | None:
     self_field_method_ir = summary.get("self_field_method_exception_propagating_call_ir")
     if not isinstance(self_field_method_ir, dict):
         return _missing_field("object", "self_field_method_exception_propagating_call_ir")
+    self_field_method_ir = cast(dict[str, object], self_field_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_field_method_call",
@@ -270,6 +283,7 @@ def validate(summary: dict[str, object]) -> str | None:
     )
     if not isinstance(nested_self_field_method_ir, dict):
         return _missing_field("object", "nested_self_field_method_exception_propagating_call_ir")
+    nested_self_field_method_ir = cast(dict[str, object], nested_self_field_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_self_method_call",
@@ -288,6 +302,7 @@ def validate(summary: dict[str, object]) -> str | None:
     )
     if not isinstance(local_constructor_method_ir, dict):
         return _missing_field("object", "local_constructor_method_exception_propagating_call_ir")
+    local_constructor_method_ir = cast(dict[str, object], local_constructor_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_local_method_call",
@@ -308,6 +323,9 @@ def validate(summary: dict[str, object]) -> str | None:
             "object",
             "nested_helper_local_constructor_method_exception_propagating_call_ir",
         )
+    nested_helper_local_constructor_method_ir = cast(
+        dict[str, object], nested_helper_local_constructor_method_ir
+    )
     for field in (
         "has_invoke_destructor",
         "has_helper_call",
@@ -329,6 +347,9 @@ def validate(summary: dict[str, object]) -> str | None:
             "object",
             "nested_helper_local_constructor_field_method_exception_propagating_call_ir",
         )
+    nested_helper_local_constructor_field_method_ir = cast(
+        dict[str, object], nested_helper_local_constructor_field_method_ir
+    )
     for field in (
         "has_invoke_destructor",
         "has_helper_call",
@@ -350,6 +371,9 @@ def validate(summary: dict[str, object]) -> str | None:
             "object",
             "nested_helper_local_constructor_field_alias_exception_propagating_call_ir",
         )
+    nested_helper_local_constructor_field_alias_ir = cast(
+        dict[str, object], nested_helper_local_constructor_field_alias_ir
+    )
     for field in (
         "has_invoke_destructor",
         "has_helper_call",
@@ -370,6 +394,9 @@ def validate(summary: dict[str, object]) -> str | None:
         return _missing_field(
             "object", "local_constructor_field_method_exception_propagating_call_ir"
         )
+    local_constructor_field_method_ir = cast(
+        dict[str, object], local_constructor_field_method_ir
+    )
     for field in (
         "has_invoke_destructor",
         "has_local_field_method_call",
@@ -389,6 +416,9 @@ def validate(summary: dict[str, object]) -> str | None:
         return _missing_field(
             "object", "local_constructor_field_alias_exception_propagating_call_ir"
         )
+    local_constructor_field_alias_ir = cast(
+        dict[str, object], local_constructor_field_alias_ir
+    )
     for field in (
         "has_invoke_destructor",
         "has_local_field_alias_method_call",
@@ -406,6 +436,7 @@ def validate(summary: dict[str, object]) -> str | None:
     )
     if not isinstance(local_constructor_alias_ir, dict):
         return _missing_field("object", "local_constructor_alias_exception_propagating_call_ir")
+    local_constructor_alias_ir = cast(dict[str, object], local_constructor_alias_ir)
     for field in (
         "has_invoke_destructor",
         "has_local_alias_method_call",
@@ -426,6 +457,9 @@ def validate(summary: dict[str, object]) -> str | None:
             "object",
             "nested_helper_local_constructor_alias_exception_propagating_call_ir",
         )
+    nested_helper_local_constructor_alias_ir = cast(
+        dict[str, object], nested_helper_local_constructor_alias_ir
+    )
     for field in (
         "has_invoke_destructor",
         "has_helper_call",
@@ -442,6 +476,7 @@ def validate(summary: dict[str, object]) -> str | None:
     no_unwind_constructor_ir = summary.get("static_no_unwind_constructor_ir")
     if not isinstance(no_unwind_constructor_ir, dict):
         return _missing_field("object", "static_no_unwind_constructor_ir")
+    no_unwind_constructor_ir = cast(dict[str, object], no_unwind_constructor_ir)
     for field in (
         "has_constructor_call",
         "has_clean_destructor_signature",
@@ -453,6 +488,7 @@ def validate(summary: dict[str, object]) -> str | None:
     active_unwind_ir = summary.get("active_unwind_double_exception_ir")
     if not isinstance(active_unwind_ir, dict):
         return _missing_field("object", "active_unwind_double_exception_ir")
+    active_unwind_ir = cast(dict[str, object], active_unwind_ir)
     for field in (
         "has_cleanup_landing",
         "calls_destructor_without_invoke",
@@ -467,6 +503,7 @@ def validate(summary: dict[str, object]) -> str | None:
     clean_ir = summary.get("clean_no_unwind_helper_ir")
     if not isinstance(clean_ir, dict):
         return _missing_field("object", "clean_no_unwind_helper_ir")
+    clean_ir = cast(dict[str, object], clean_ir)
     for field in (
         "has_helper_call",
         "has_clean_destructor_signature",
@@ -481,15 +518,16 @@ def validate(summary: dict[str, object]) -> str | None:
     for summary_field, container in summary.items():
         if summary_field in {"passed", "checks", "errors"} or not isinstance(container, dict):
             continue
-        dynamic_ir_failures = failing_strict_true_checks(container)
+        dynamic_ir_failures = failing_strict_true_checks(cast(dict[str, object], container))
         if dynamic_ir_failures:
             return f"destructor_policy {summary_field} dynamic IR check did not pass: " + ", ".join(
                 dynamic_ir_failures
             )
     errors = summary.get("errors")
-    if not isinstance(errors, list) or not all(isinstance(error, str) for error in errors):
+    if not isinstance(errors, list) or not all(
+        isinstance(error, str) for error in cast(list[object], errors)
+    ):
         return "destructor_policy summary JSON is missing array field: errors"
     if errors:
         return "destructor_policy summary JSON reports errors"
-    return None
     return None
