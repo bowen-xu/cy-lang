@@ -2963,3 +2963,6 @@ pattern subject 和 vref validation 协作者；验证 BasedPyright、Ruff、com
 2026-10-04 PRE-002 TypeFlow summary index-field collaborator boundary：为 `summary_index_field_writes.py` 的 definite/maybe 写入路径
 显式绑定 container restore、summary materialization、index fact 和 field-path assign/lookup 协作者；验证 BasedPyright、Ruff、compileall 与
 TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `41b80ce5`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow sequence method collaborator boundary：为 `builtin_sequence_method_phase.py` 的 copy、string 和 list mutation
+helper 显式绑定 host collaborators，并将 3 处错误文案改为显式拼接；验证 BasedPyright、Ruff、compileall 与 sequence 精准回归
+`414 passed / 47 subtests`，提交 `4dd43ca3`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
