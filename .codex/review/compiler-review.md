@@ -2519,3 +2519,8 @@ coding-standard strict：`599 modules / 0 findings`；未发现 external lifecyc
 definite/maybe child delete 合并迁入 `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，
 不让职责模块反向导入 composition root。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright
 `0 errors`（82 existing warnings），提交 `0b4e513f`；summary return-field、递归求解及其他长方法仍待后续批次。
+
+随后将同一 summary 职责闭包的 return-field write roots 与 definite/maybe union 迁入
+`summary_return_field_writes.py`，使用只读 `SummaryWriteStateView` 传递当前快照；solver 仍只装配 callbacks 并保持
+convergence 顺序。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`
+（80 existing warnings），提交 `b9ed024e`；递归求解与其他 summary/builtin 长方法仍未完成。

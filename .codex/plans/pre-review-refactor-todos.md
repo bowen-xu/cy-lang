@@ -498,6 +498,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [ ] TypeFlow summary/builtin 其余大方法。
 - [x] `engine_summary_solver.py` 的 parameter delete join（definite/maybe 与 field/index child delete 合并）已迁入
   `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，递归求解入口不变。
+- [x] `engine_summary_solver.py` 的 return-field write join（definite/maybe roots 与 summary union）已迁入
+  `summary_return_field_writes.py`；通过只读 write-state contract 传递当前快照，保留 return-field materialization 顺序。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5161,3 +5163,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 summary iteration、delete-set union、field/index path 布局和 convergence 行为；TypeFlow `2129 passed / 383 subtests`，
   Ruff/compileall 通过，目标 BasedPyright `0 errors`（82 existing warnings），提交 `0b4e513f`。
 - 该批次只收口 delete join 职责；summary return-field、递归求解及其他 TypeFlow 长方法仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow summary return-field join
+
+- 将 `engine_summary_solver.py` 的 definite/maybe return-field write roots 提取与 summary union 迁入
+  `summary_return_field_writes.py`，通过只读 `SummaryWriteStateView` 传递当前写入快照；solver 保留 callback 装配和
+  convergence 顺序，不改变 return-field materialization 或 ownership。
+- TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`（80 existing warnings），
+  提交 `b9ed024e`；递归求解、其他 summary/builtin 长方法和 PRE-013 最终门禁仍待处理。
