@@ -4,16 +4,66 @@ from __future__ import annotations
 
 import re
 import textwrap
+from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT, compile_gate_file
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStoragePrepareProbeState(Protocol):
+    """声明本阶段的探针回调、执行边界和 IR evidence 映射。"""
+
+    errors: list[str]
+    link_support_into_module: Callable[[object], object]
+    jit_execute: Callable[[object, str], object]
+    has_clean_callable_invoke: Callable[[str, int], bool]
+    check_type_object_static_return_narrowing: Callable[..., None]
+    check_vref_dynamic_return_narrowing: Callable[..., None]
+    check_variant_method_return_binding: Callable[..., None]
+    check_top_level_callable_return_immediate_call: Callable[..., None]
+    check_type_object_constructor_cref_array_callable_param: Callable[..., None]
+    check_type_object_constructor_callable_param: Callable[..., None]
+    type_object_constructor_cref_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_container_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_container_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_tuple_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_list_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_dict_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_array_callable_param_ir_checks: dict[str, bool]
+    vref_dynamic_return_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_return_isinstance_ir_checks: dict[str, bool]
+    variant_method_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+
+
+def run(state: _CallableStoragePrepareProbeState) -> object:
     """执行当前 gate 阶段。
 
     Args:
