@@ -109,23 +109,28 @@ class FieldValues:
     """读取 module/class field、contained field 和 method values。"""
 
     def _pattern_is_type_total(self: _FieldValuesHost, pattern: MatchPattern) -> bool:
+        pattern_is_type_total = self._pattern_is_type_total  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind in {"wildcard", "type"}:
             return True
         if pattern.kind == "tuple":
-            return all(self._pattern_is_type_total(element) for element in pattern.elements)
+            return all(pattern_is_type_total(element) for element in pattern.elements)
         if pattern.kind == "class":
             return all(
-                self._pattern_is_type_total(field_pattern) for _, field_pattern in pattern.fields
-            ) and all(self._pattern_is_type_total(element) for element in pattern.elements)
+                pattern_is_type_total(field_pattern) for _, field_pattern in pattern.fields
+            ) and all(pattern_is_type_total(element) for element in pattern.elements)
         return False
 
     def _infer_field_access(
         self: _FieldValuesHost, expr: FieldAccess, env: TypeEnv
     ) -> AbstractValue:
+        module_namespace_attr_value = self._module_namespace_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deleted_slot_value = self._reject_deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated_region_value = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr.receiver, Name):
             binding = env.lookup(expr.receiver.name)
             if binding is None or not binding.initialized:
-                module_attr = self._module_namespace_attr_value(expr.receiver.name, expr.field_name)
+                module_attr = module_namespace_attr_value(expr.receiver.name, expr.field_name)
                 if module_attr is not None:
                     return module_attr
                 raise TypeFlowError(f"name '{expr.receiver.name}' is not definitely initialized")
@@ -135,12 +140,12 @@ class FieldValues:
                 raise TypeFlowError(f"binding '{expr.receiver.name}' has been moved")
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
-                self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
-                return self._reject_deallocated_region_value(
+                reject_deleted_slot_value(existing, f"field {expr.field_name}")
+                return reject_deallocated_region_value(
                     existing, env, f"field {expr.field_name}"
                 )
         receiver_value = self.infer_expr(expr.receiver, env)
-        return self._field_access_with_value(expr, receiver_value, env)
+        return field_access_with_value(expr, receiver_value, env)
 
     def _field_access_with_value(
         self: _FieldValuesHost,
@@ -148,42 +153,52 @@ class FieldValues:
         receiver_value: AbstractValue,
         env: TypeEnv,
     ) -> AbstractValue:
+        reject_deleted_slot_value = self._reject_deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated_region_value = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_field_value = self._slice_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_value_field = self._lookup_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr.receiver, Name):
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
-                self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
-                return self._reject_deallocated_region_value(
+                reject_deleted_slot_value(existing, f"field {expr.field_name}")
+                return reject_deallocated_region_value(
                     existing, env, f"field {expr.field_name}"
                 )
-        storage_type = self._field_storage_type(receiver_value, expr.field_name)
-        slice_value = self._slice_field_value(receiver_value, expr.field_name, storage_type)
+        storage_type = field_storage_type(receiver_value, expr.field_name)
+        slice_value = slice_field_value(receiver_value, expr.field_name, storage_type)
         if slice_value is not None:
             return slice_value
-        existing = self._lookup_value_field(receiver_value, expr.field_name, env, storage_type)
+        existing = lookup_value_field(receiver_value, expr.field_name, env, storage_type)
         if existing is not None:
-            self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
-            return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
+            reject_deleted_slot_value(existing, f"field {expr.field_name}")
+            return reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
         value = AbstractValue.from_type_set(
-            TypeSet.from_iterable(self._annotation_members(storage_type)),
+            TypeSet.from_iterable(annotation_members(storage_type)),
             storage_type=storage_type,
             origin=f"field {expr.field_name}",
         )
-        return self._reject_deallocated_region_value(value, env, f"field {expr.field_name}")
+        return reject_deallocated_region_value(value, env, f"field {expr.field_name}")
 
     def _module_namespace_attr_value(
         self: _FieldValuesHost, receiver_name: str, field_name: str
     ) -> AbstractValue | None:
-        module_name = self._module_namespace_import_name(receiver_name)
+        module_namespace_import_name = self._module_namespace_import_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_function_value = self._static_function_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_name = module_namespace_import_name(receiver_name)
         if module_name is None:
             return None
         qualified = f"{module_name}.{field_name}"
-        function_value = self._static_function_value(qualified)
+        function_value = static_function_value(qualified)
         if function_value is not None:
             return function_value
-        class_def = self._lookup_class_by_name(qualified)
+        class_def = lookup_class_by_name(qualified)
         if class_def is None:
             return None
-        class_name = self._canonical_class_value_name(qualified, class_def)
+        class_name = canonical_class_value_name(qualified, class_def)
         return AbstractValue.of_type(
             f"type[{class_name}]",
             const_value=class_name,
@@ -201,7 +216,8 @@ class FieldValues:
         alias = current.import_aliases.get(receiver_name)
         if alias is not None:
             return alias
-        if receiver_name in self._module_dependencies(current):
+        module_dependencies = self._module_dependencies  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if receiver_name in module_dependencies(current):
             return receiver_name
         return None
 
@@ -212,6 +228,7 @@ class FieldValues:
         env: TypeEnv,
         storage_type: str,
     ) -> AbstractValue | None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not receiver_value.object_ids:
             return None
         result = AbstractValue.bottom()
@@ -226,7 +243,7 @@ class FieldValues:
             return None
         if missing:
             fallback = AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(storage_type)),
+                TypeSet.from_iterable(annotation_members(storage_type)),
                 storage_type=storage_type,
                 origin=f"field {field_name}",
             )
@@ -245,15 +262,18 @@ class FieldValues:
         field_path: tuple[str, ...],
         env: TypeEnv,
     ) -> AbstractValue | None:
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_value_field = self._lookup_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not field_path:
             return receiver_value
         current = receiver_value
         for field_name in field_path:
-            storage_type = self._field_storage_type(current, field_name)
-            field_value = self._lookup_value_field(current, field_name, env, storage_type)
+            storage_type = field_storage_type(current, field_name)
+            field_value = lookup_value_field(current, field_name, env, storage_type)
             if field_value is None:
                 field_value = AbstractValue.from_type_set(
-                    TypeSet.from_iterable(self._annotation_members(storage_type)),
+                    TypeSet.from_iterable(annotation_members(storage_type)),
                     storage_type=storage_type,
                     origin=f"field {field_name}",
                 )
@@ -267,17 +287,21 @@ class FieldValues:
         *,
         fallback_storage: str | None = None,
     ) -> str:
-        owner = self._contained_object_owner_value(receiver_value)
+        contained_object_owner_value = self._contained_object_owner_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        owner = contained_object_owner_value(receiver_value)
         if owner is None:
             return fallback_storage or "unknown"
         try:
-            return self._field_storage_type(owner, field_name)
+            return field_storage_type(owner, field_name)
         except TypeFlowError:
             return fallback_storage or "unknown"
 
     def _contained_object_owner_value(
         self: _FieldValuesHost, receiver_value: AbstractValue
     ) -> AbstractValue | None:
+        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
             return None
         members: list[TypeKey] = []
@@ -286,12 +310,12 @@ class FieldValues:
                 typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY, TypeKind.SET}
                 and typ.args
             ):
-                storage = self._single_container_element_storage(receiver_value, typ.kind) or str(
+                storage = single_container_element_storage(receiver_value, typ.kind) or str(
                     typ.args[0]
                 )
                 members.extend(type_members_from_storage_type(storage))
             elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
-                _, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
+                _, value_type = dict_receiver_key_value_types(receiver_value, typ)
                 members.extend(type_members_from_storage_type(value_type))
             elif typ.kind == TypeKind.TUPLE:
                 members.extend(typ.args)
@@ -311,6 +335,7 @@ class FieldValues:
         env: TypeEnv,
         storage_type: str,
     ) -> AbstractValue | None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not receiver_value.contained_object_ids:
             return None
         possible_facts = env.possible_field_facts()
@@ -329,7 +354,7 @@ class FieldValues:
             return None
         if missing:
             fallback = AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(storage_type)),
+                TypeSet.from_iterable(annotation_members(storage_type)),
                 storage_type=storage_type,
                 origin=f"contained field {field_name}",
             )
@@ -357,17 +382,24 @@ class FieldValues:
     def _infer_method_call(
         self: _FieldValuesHost, expr: MethodCall, env: TypeEnv
     ) -> AbstractValue:
+        infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_call_surface_receiver = self._method_call_surface_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call_named = self._infer_method_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call_with_values = self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_cref_receiver = self._has_cref_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver_value = self.infer_expr(expr.receiver, env)
-        args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
+        args, arg_exprs = infer_call_args_and_exprs(expr.args, env)
         kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
         kwarg_exprs = tuple(expr.kwargs)
-        kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
-        kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+        kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+        kwarg_exprs = (*kwarg_exprs, *kwarg_unpack_exprs(expr.kwarg_unpacks, env))
         if receiver_value.type_set.is_top:
             return AbstractValue.unknown(origin=f"method {expr.method_name}")
-        call_receiver = self._method_call_surface_receiver(receiver_value, env, expr.method_name)
+        call_receiver = method_call_surface_receiver(receiver_value, env, expr.method_name)
         if kwargs:
-            return self._infer_method_call_named(
+            return infer_method_call_named(
                 expr,
                 call_receiver,
                 args,
@@ -375,15 +407,15 @@ class FieldValues:
                 env,
                 tuple(arg_exprs),
                 kwarg_exprs,
-                readonly_receiver=self._has_cref_receiver(receiver_value),
+                readonly_receiver=has_cref_receiver(receiver_value),
                 call_site=f"method:{id(expr)}",
             )
-        return self._infer_method_call_with_values(
+        return infer_method_call_with_values(
             expr,
             call_receiver,
             args,
             env,
             tuple(arg_exprs),
-            readonly_receiver=self._has_cref_receiver(receiver_value),
+            readonly_receiver=has_cref_receiver(receiver_value),
             call_site=f"method:{id(expr)}",
         )
