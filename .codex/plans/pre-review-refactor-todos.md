@@ -534,6 +534,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `_builtin_type_has_attr` 仅负责组合 family 结果。
 - [x] `builtin_method_effect_orchestration.py` 的 receiver-specific builtin/custom effect 合并已迁入独立
   dispatch helper；入口仅保留 unknown/type-object/normalized-builtin 分支。
+- [x] `engine_lazy_iterator_effects.py` 的 normal next 与 StopIteration-only next effect 已分为两个 helper；
+  入口仅按模式选择职责路径。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5348,6 +5350,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   helper；入口仅保留无 kwargs、unknown receiver、type-object 和 normalized builtin fallback 顺序。
 - TypeFlow 完整回归 `2129 passed / 383 subtests`，method/effect/custom 精准回归 `345 passed / 63 subtests`，Ruff/compileall
   通过，提交 `de9cef2e`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow lazy iterator next effects
+
+- 将 `engine_lazy_iterator_effects.py` 的 normal next 与 StopIteration-only next effect 分为独立 helper；入口仅按模式
+  选择路径，保持 pending/current/stop group、branch join 和 exhausted-prefix 语义。
+- TypeFlow 完整回归 `2129 passed / 383 subtests`，lazy/iterator/stop_iteration 精准回归 `232 passed / 24 subtests`，
+  Ruff/compileall 通过，提交 `eee77e79`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 

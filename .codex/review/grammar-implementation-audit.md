@@ -2713,3 +2713,8 @@ Ruff/compileall 通过。该纯查询职责拆分不改变语法行为、属性 
 helper（提交 `de9cef2e`）；TypeFlow `2129 passed / 383 subtests`，精准 method/effect/custom 回归 `345 passed / 63 subtests`，
 Ruff/compileall 通过。该纯编排拆分不改变语法行为、receiver fallback、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR
 边界；其余 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `engine_lazy_iterator_effects.py` 的 normal next 与 StopIteration-only next effect 分为独立 helper（提交 `eee77e79`）；
+TypeFlow `2129 passed / 383 subtests`，精准 lazy/iterator/stop_iteration 回归 `232 passed / 24 subtests`，Ruff/compileall 通过。
+该纯职责拆分不改变语法行为、StopIteration/ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；其余
+TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
