@@ -2544,3 +2544,8 @@ Ruff/compileall 通过，目标 BasedPyright `0 errors`（76 existing warnings�
 阶段顺序，字段布局、summary iteration 和 convergence 语义保持不变。TypeFlow `2129 passed / 383 subtests`、
 Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `8bee675f`；其他 TypeFlow summary/builtin 长方法、
 composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 summary iteration 的 effect contract 校验、return-field join 与下一轮 snapshot 组装迁入
+`summary_iteration.py`；solver 仅保留循环、收敛判断和状态复制，并删除不再使用的 snapshot facade 包装。
+TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `4b163db1`；
+其他 TypeFlow summary/builtin 长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
