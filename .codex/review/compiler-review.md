@@ -2703,6 +2703,10 @@ Ruff/compileall 通过，提交 `0d2e0dec`。未改变 TypeFlow report 的提取
 `0 errors / 0 warnings`，Ruff/compileall 通过，CLI 精准回归 `3 passed`，提交 `90ba91a6`。未改变 LLJIT audit gate、provider、
 native ABI 或 producer migration 判定。
 
+随后为 `compiler_gate_cli.py` 建立 argparse Namespace 与延迟 `run_gate` Protocol，收口 JSON payload、CLI 输出和路径写入边界；
+目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，提交 `e3a41a14`。未改变 gate 运行顺序、schema、fail-closed
+证据或 compiler/runtime ABI。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；

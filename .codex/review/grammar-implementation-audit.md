@@ -42,6 +42,11 @@
 - `cy_lljit_audit_cli.py` 达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，CLI 精准回归 `3 passed`，提交 `90ba91a6`；
   未改变语法定义、生成 parser、LLJIT audit gate、provider、native ABI 或 producer migration 判定。
 
+### 2026-10-04 PRE-002 tools compiler gate CLI typing
+
+- `compiler_gate_cli.py` 达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，提交 `e3a41a14`；未改变语法定义、生成 parser、
+  gate 顺序、schema、compiler/runtime ABI、zero-cost EH 或 LLJIT/native IR。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；
