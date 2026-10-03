@@ -2559,3 +2559,6 @@ TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyr
 `summary_analysis.py`，通过 `SummaryAnalysisCallbacks` 显式传递参数准备、CFG 构造和分析能力；solver 不再直接
 承载该状态生命周期。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，
 提交 `e9bc44c9`；其他 TypeFlow summary/builtin 长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+同日对 `tools/*.py` 执行 AST 复核，未发现 300–541 行的 `run` 或 `validate` 函数/方法；相关历史长方法待办关闭。
+剩余 tools gate reader/schema/lifecycle 命名与全量规范门禁仍保持未完成。

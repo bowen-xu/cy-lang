@@ -535,7 +535,8 @@ field-index-field 路径统一迁入 `_SummaryDeleteState` 和 `_join_summary_pa
 2026-10-01 TypeFlow summary parameter-write closure：将 global/captured、field/index/field-index/index-field/field-index-field 及 contained-field
 的 definite/maybe write 聚合迁入 `_SummaryWriteState` 与 `_join_summary_writes`；return-field helper 改为消费状态对象，ownership roots 和
 join 顺序保持不变。主求解函数 255→155 行，目标 BasedPyright `0 errors`，TypeFlow `2129 passed / 383 subtests`。
-- [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
+- [x] tools 中 300–541 行的单一 `run` / `validate` 方法已不存在；AST 复核未发现名为 `run` 或 `validate`
+  的函数/方法，相关 gate 流程已由职责函数与显式 reader/validator 分片承载。
 - [x] `external_lifecycle_prepare_07.py` 的七组模块生命周期 IR 检查初始状态已迁入独立
   `ExternalLifecyclePrepare07Checks` 工厂；阶段入口只负责安装状态与后续 probe 编排，fail-closed 默认值和可变字典隔离
   已由单元测试锁定；其余 gate `run`/`validate` 长方法仍待分批处理。
@@ -5234,3 +5235,8 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `summary_analysis.py`，通过 `SummaryAnalysisCallbacks` 显式传递参数准备、CFG 构造和分析能力。
 - TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `e9bc44c9`；
   其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 tools run/validate AST recheck
+
+- 对 `tools/*.py` 重新执行 AST 复核，未发现 300–541 行的 `run` 或 `validate` 函数/方法；该历史长方法
+  待办关闭。剩余 tools gate reader/schema/lifecycle 命名与全量规范门禁仍保持未完成。
