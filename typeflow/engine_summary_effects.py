@@ -5,7 +5,6 @@ from __future__ import annotations
 __all__ = ["SummaryEffectApplication"]
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import Protocol
 
 from typeflow.domain import (
@@ -16,6 +15,9 @@ from typeflow.functions import FunctionSummary
 from typeflow.model import (
     Expr,
     Literal,
+)
+from typeflow.summary_contained_return_writes import (
+    apply_summary_contained_and_return_field_writes,
 )
 from typeflow.summary_effect_binding_phase import SummaryEffectBindingPhase
 from typeflow.summary_field_writes import apply_summary_direct_field_writes
@@ -645,79 +647,10 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         materialization_site: str | None,
     ) -> TypeEnv:
         """物化 contained object 与返回对象上的字段写入。"""
-        current = env
-        for (index, field_name), value in summary.param_contained_field_writes.items():
-            if index >= len(args):
-                continue
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            contained = replace(
-                AbstractValue.bottom(),
-                object_ids=args[index].contained_object_ids,
-            )
-            current = current.with_value_field(contained, field_name, materialized)
-
-        for (
-            index,
-            field_name,
-        ), value in summary.maybe_param_contained_field_writes.items():
-            if index >= len(args):
-                continue
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            contained = replace(
-                AbstractValue.bottom(),
-                object_ids=args[index].contained_object_ids,
-            )
-            current = current.with_maybe_value_field(
-                contained, field_name, materialized
-            )
-
-        for (object_id, field_name), value in summary.return_field_writes.items():
-            materialized_object = self._materialize_summary_return(
-                replace(AbstractValue.bottom(), object_ids=frozenset({object_id})),
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            materialized_value = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_value_field(
-                materialized_object, field_name, materialized_value
-            )
-
-        for (object_id, field_name), value in summary.maybe_return_field_writes.items():
-            materialized_object = self._materialize_summary_return(
-                replace(AbstractValue.bottom(), object_ids=frozenset({object_id})),
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            materialized_value = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_maybe_value_field(
-                materialized_object, field_name, materialized_value
-            )
-        return current
+        return apply_summary_contained_and_return_field_writes(
+            self,
+            summary,
+            args,
+            env,
+            materialization_site=materialization_site,
+        )
