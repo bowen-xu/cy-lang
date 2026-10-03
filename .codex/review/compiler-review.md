@@ -2638,6 +2638,10 @@ PRE-013 最终门禁仍未完成。
 目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 gate evidence `10 passed / 30 subtests` 通过，提交
 `e464c89c`。tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
 
+随后收口 `compiler_gate_combine.py` 的 Fibonacci extra IR guard、completion reason 与 runtime type check 类型诊断；目标
+BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure 精准测试 `1 passed / 19 subtests`
+通过，提交 `70933f32`。tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。

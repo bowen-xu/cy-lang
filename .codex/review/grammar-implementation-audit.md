@@ -2731,3 +2731,8 @@ TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未
 随后收口 `compiler_gate_evidence.py` 的 TypedDict 动态 unknown 传播（提交 `e464c89c`）；目标 BasedPyright `0 errors / 0 warnings`，
 Ruff/compileall 与 gate evidence `10 passed / 30 subtests` 通过。该类型收窄不改变 gate JSON、schema、fail-closed 证据或
 语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
+随后收口 `compiler_gate_combine.py` 的 Fibonacci extra IR guard、completion reason 与 runtime type check 类型诊断（提交
+`70933f32`）；目标 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure `1 passed / 19 subtests`
+通过。该类型收窄不改变 gate summary、fail-closed 证据或语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema 命名、
+TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
