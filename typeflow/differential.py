@@ -250,7 +250,7 @@ def classify_type_map_differences(
     if current_labels != typeflow_labels:
         missing_current = sorted(typeflow_labels - current_labels)
         missing_typeflow = sorted(current_labels - typeflow_labels)
-        details = []
+        details: list[str] = []
         if missing_current:
             details.append(f"missing current labels: {', '.join(missing_current)}")
         if missing_typeflow:

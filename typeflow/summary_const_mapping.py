@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import cast
 
 from typeflow.domain import UNKNOWN_CONST, AbstractValue
 
@@ -20,13 +21,15 @@ def materialize_summary_const_value(
     if isinstance(const_value, AbstractValue):
         return materialize_value(const_value)
     if isinstance(const_value, tuple):
+        const_value = cast(tuple[object, ...], const_value)
         if (
             len(const_value) in {2, 4}
             and const_value[0] == "list_prefix"
             and isinstance(const_value[1], tuple)
         ):
+            nested_const_value = cast(tuple[object, ...], const_value[1])
             materialized_entries = materialize_summary_const_value(
-                const_value[1], materialize_value
+                nested_const_value, materialize_value
             )
             if materialized_entries is const_value[1]:
                 return const_value

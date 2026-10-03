@@ -62,7 +62,7 @@ def analyze_summary_iteration(
             env,
         )
     finally:
-        return_annotation_stack.pop()
-        effect_stack.pop()
+        _ = return_annotation_stack.pop()
+        _ = effect_stack.pop()
         active_summaries.remove(key)
     return result, function_base_env, effect_context

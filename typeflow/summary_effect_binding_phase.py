@@ -63,18 +63,20 @@ class SummaryEffectBindingPhase:
         materialization_site: str | None,
     ) -> TypeEnv:
         delete_lookup_env = env
-        current = self._apply_effect_set(summary.effects, arg_exprs, args, env)
-        current = self._apply_summary_direct_binding_writes(
+        current = self._apply_effect_set(  # pyright: ignore[reportPrivateUsage] 跨界
+            summary.effects, arg_exprs, args, env
+        )
+        current = self._apply_summary_direct_binding_writes(  # pyright: ignore[reportPrivateUsage] 跨界
             summary,
             args,
             current,
             materialization_site=materialization_site,
         )
 
-        current = self._apply_summary_definite_deletes(
+        current = self._apply_summary_definite_deletes(  # pyright: ignore[reportPrivateUsage] 跨界
             summary, arg_exprs, args, current, lookup_env=delete_lookup_env
         )
-        return self._apply_summary_maybe_deletes(
+        return self._apply_summary_maybe_deletes(  # pyright: ignore[reportPrivateUsage] 跨界
             summary, args, current, lookup_env=delete_lookup_env
         )
 

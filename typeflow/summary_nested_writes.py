@@ -6,8 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from typeflow.domain import AbstractValue
-from typeflow.engine_model import EffectContext, TypeEnv
+from typeflow.engine_model import EffectContext
 from typeflow.functions import FunctionKey, FunctionSummary
+from typeflow.type_env import TypeEnv
 
 __all__: list[str] = [
     "SummaryNestedWriteState",
