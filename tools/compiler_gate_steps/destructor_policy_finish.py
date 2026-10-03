@@ -2,12 +2,45 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from typing import Protocol
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyFinishState(Protocol):
+    """声明 destructor policy 汇总阶段消费的 checks 与 IR evidence。"""
+
+    checks: dict[str, bool]
+    errors: list[str]
+    direct_raise_ir_checks: dict[str, bool]
+    direct_user_exception_raise_ir_checks: dict[str, bool]
+    throwing_call_ir_checks: dict[str, bool]
+    user_exception_call_ir_checks: dict[str, bool]
+    staticmethod_call_ir_checks: dict[str, bool]
+    nested_staticmethod_call_ir_checks: dict[str, bool]
+    self_method_call_ir_checks: dict[str, bool]
+    self_ref_method_call_ir_checks: dict[str, bool]
+    branch_local_self_ref_alias_method_call_ir_checks: dict[str, bool]
+    self_cref_method_call_ir_checks: dict[str, bool]
+    nested_self_method_call_ir_checks: dict[str, bool]
+    nested_self_ref_method_call_ir_checks: dict[str, bool]
+    nested_self_cref_method_call_ir_checks: dict[str, bool]
+    self_field_method_call_ir_checks: dict[str, bool]
+    nested_self_field_method_call_ir_checks: dict[str, bool]
+    local_constructor_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_field_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_field_alias_method_call_ir_checks: dict[str, bool]
+    local_constructor_field_method_call_ir_checks: dict[str, bool]
+    local_constructor_field_alias_method_call_ir_checks: dict[str, bool]
+    local_constructor_alias_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_alias_method_call_ir_checks: dict[str, bool]
+    no_unwind_constructor_ir_checks: dict[str, bool]
+    active_unwind_ir_checks: dict[str, bool]
+    clean_ir_checks: dict[str, bool]
+
+
+def run(state: _DestructorPolicyFinishState) -> object:
     """执行当前 gate 阶段。
 
     Args:
