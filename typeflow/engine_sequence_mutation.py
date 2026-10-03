@@ -110,14 +110,17 @@ class SequenceMutation:
         slice_expr: SliceExpr,
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        entries = self._static_list_entries(receiver)
-        replacement = self._static_or_dynamic_sized_iterable_entries(
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_or_dynamic_sized_iterable_entries = self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_list_entries(receiver)
+        replacement = static_or_dynamic_sized_iterable_entries(
             value, "list slice assignment"
         )
         if (
             entries is None
             or replacement is None
-            or not self._slice_has_constant_bounds(slice_expr)
+            or not slice_has_constant_bounds(slice_expr)
         ):
             return None
         start = slice_const(slice_expr.start)
@@ -140,16 +143,18 @@ class SequenceMutation:
         slice_expr: SliceExpr,
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        replacement = self._static_or_dynamic_sized_iterable_entries(
+        static_or_dynamic_sized_iterable_entries = self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replacement = static_or_dynamic_sized_iterable_entries(
             value, "list slice assignment"
         )
-        if replacement is None or not self._slice_has_constant_bounds(slice_expr):
+        if replacement is None or not slice_has_constant_bounds(slice_expr):
             return None
         start = slice_const(slice_expr.start)
         stop = slice_const(slice_expr.stop)
         step = slice_const(slice_expr.step)
         if (
-            (isinstance(start, int) and start < 0)
+            (start is not None and start < 0)
             or not isinstance(stop, int)
             or stop < 0
             or stop > len(prefix)
@@ -170,7 +175,8 @@ class SequenceMutation:
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> bool:
-        if not self._slice_has_constant_bounds(slice_expr):
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not slice_has_constant_bounds(slice_expr):
             return False
         start = slice_const(slice_expr.start)
         step = slice_const(slice_expr.step)
@@ -185,14 +191,13 @@ class SequenceMutation:
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
-        if not self._slice_has_constant_bounds(slice_expr):
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not slice_has_constant_bounds(slice_expr):
             return None
         start = slice_const(slice_expr.start)
         step = slice_const(slice_expr.step)
         if start is None:
             start = 0
-        if not isinstance(start, int):
-            return None
         if start < 0:
             start = max(0, len(prefix) + start)
         if start <= 0 or start >= len(prefix):
@@ -208,7 +213,8 @@ class SequenceMutation:
         env: TypeEnv,
         extra_values: Iterable[AbstractValue] = (),
     ) -> TypeEnv:
-        return self._replace_static_container_facts(
+        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return replace_static_container_facts(
             receiver_expr, receiver, UNKNOWN_CONST, env, extra_values=extra_values
         )
 
@@ -297,15 +303,17 @@ class SequenceMutation:
         | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
         | None
     ):
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_const = self._list_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if target.const_value is UNKNOWN_CONST:
             possible_match_indices = [
                 index
                 for index, entry in enumerate(entries)
-                if self._type_sets_may_overlap(entry.type_set, target.type_set)
+                if type_sets_may_overlap(entry.type_set, target.type_set)
             ]
             if not possible_match_indices:
                 return entries
-            return self._list_prefix_const(entries[: possible_match_indices[0]])
+            return list_prefix_const(entries[: possible_match_indices[0]])
         all_entries_known = True
         for index, entry in enumerate(entries):
             if entry.const_value is UNKNOWN_CONST:
@@ -313,7 +321,7 @@ class SequenceMutation:
                 continue
             if entry.const_value == target.const_value:
                 updated = list(entries)
-                updated.pop(index)
+                _ = updated.pop(index)
                 return tuple(updated)
         if all_entries_known:
             return entries
@@ -347,9 +355,11 @@ class SequenceMutation:
         reverse: bool = False,
         call_site: str | None = None,
     ) -> tuple[AbstractValue, ...] | None:
+        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         keyed_entries: list[tuple[AbstractValue, AbstractValue]] = []
         for index, entry in enumerate(entries):
-            key_value = self._infer_static_callable_item(
+            key_value = infer_static_callable_item(
                 key,
                 [entry],
                 env,
@@ -358,7 +368,7 @@ class SequenceMutation:
             if key_value.const_value is UNKNOWN_CONST:
                 return None
             keyed_entries.append((key_value, entry))
-        self._check_orderable_candidates(
+        check_orderable_candidates(
             "sort key", tuple(key for key, _ in keyed_entries)
         )
         try:
@@ -380,13 +390,17 @@ class SequenceMutation:
         target: AbstractValue,
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
-        entries = self._static_list_entries(receiver)
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_sequence_search_result = self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_search_result = self._static_list_prefix_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_list_entries(receiver)
         if entries is not None:
-            return self._static_sequence_search_result(name, entries, target, bounds)
-        prefix = self._static_list_prefix_entries(receiver)
+            return static_sequence_search_result(name, entries, target, bounds)
+        prefix = static_list_prefix_entries(receiver)
         if prefix is None:
             return None
-        return self._static_list_prefix_search_result(name, prefix, target, bounds)
+        return static_list_prefix_search_result(name, prefix, target, bounds)
 
     def _static_list_prefix_search_result(
         self: _SequenceMutationHost,
@@ -395,12 +409,15 @@ class SequenceMutation:
         target: AbstractValue,
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
+        list_prefix_search_bounds_within_prefix = self._list_prefix_search_bounds_within_prefix  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_sequence_search_result = self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name != "index":
             return None
         if any(bound < 0 for bound in bounds):
             return None
-        if self._list_prefix_search_bounds_within_prefix(prefix, bounds):
-            return self._static_sequence_search_result(name, prefix, target, bounds)
+        if list_prefix_search_bounds_within_prefix(prefix, bounds):
+            return static_sequence_search_result(name, prefix, target, bounds)
         if target.const_value is UNKNOWN_CONST:
             return None
         indices = tuple(range(len(prefix)))
@@ -415,7 +432,7 @@ class SequenceMutation:
                 if entry.const_value == target.const_value:
                     return None if possible_prior_match else index
                 continue
-            if self._type_sets_may_overlap(entry.type_set, target.type_set):
+            if type_sets_may_overlap(entry.type_set, target.type_set):
                 possible_prior_match = True
         return None
 
@@ -436,6 +453,7 @@ class SequenceMutation:
         target: AbstractValue,
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if entries is None:
             return None
         indices = tuple(range(len(entries)))
@@ -445,7 +463,7 @@ class SequenceMutation:
             indices = indices[slice(start, stop)]
         if target.const_value is UNKNOWN_CONST:
             possible_match = any(
-                self._type_sets_may_overlap(entries[index].type_set, target.type_set)
+                type_sets_may_overlap(entries[index].type_set, target.type_set)
                 for index in indices
             )
             if possible_match:
@@ -466,13 +484,13 @@ class SequenceMutation:
                     if entry.const_value == target.const_value:
                         return None if possible_prior_match else index
                     continue
-                if self._type_sets_may_overlap(entry.type_set, target.type_set):
+                if type_sets_may_overlap(entry.type_set, target.type_set):
                     possible_prior_match = True
             return None if possible_prior_match else STATIC_SEARCH_MISSING
         if name == "count":
             for index in indices:
                 entry = entries[index]
-                if entry.const_value is UNKNOWN_CONST and self._type_sets_may_overlap(
+                if entry.const_value is UNKNOWN_CONST and type_sets_may_overlap(
                     entry.type_set, target.type_set
                 ):
                     return None
