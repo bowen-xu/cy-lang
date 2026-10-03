@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirIf
 
@@ -64,6 +64,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def adapt_expr(self: _CyHIRAdapterHost, node: object) -> Expr:
         """提供 TypeFlow 的 adapt_expr 操作。"""
         for handler in (
@@ -78,6 +79,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 return result
         raise UnsupportedHIRNode(node)
 
+    @override
     def _adapt_expr_fallback(self: _CyHIRAdapterHost, node: object) -> Expr | None:
         if (
             isinstance(node, cy.HirGenericClassTypeObjectExpr)
@@ -90,6 +92,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 return self.adapt_expr(call_fallback)
         return None
 
+    @override
     def _adapt_expr_basic(self: _CyHIRAdapterHost, node: object) -> Expr | None:
         if isinstance(node, cy.HirLiteral):
             if node.kind == "bool":
@@ -157,6 +160,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return self._adapt_call(node)
         return None
 
+    @override
     def _adapt_expr_reference(
         self: _CyHIRAdapterHost, node: object
     ) -> Expr | None:
@@ -185,6 +189,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         return None
 
+    @override
     def _adapt_expr_construction(
         self: _CyHIRAdapterHost, node: object
     ) -> Expr | None:
@@ -244,6 +249,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         return None
 
+    @override
     def _adapt_expr_type_query(
         self: _CyHIRAdapterHost, node: object
     ) -> Expr | None:
@@ -269,6 +275,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return Name(node.name)
         return None
 
+    @override
     def adapt_type(self: _CyHIRAdapterHost, node: object | None) -> str | None:
         """提供 TypeFlow 的 adapt_type 操作。"""
         if node is None:
@@ -328,16 +335,19 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return f"{node.name}[{bindings}]"
         raise UnsupportedHIRNode(node)
 
+    @override
     def _adapt_type_name(
         self: _CyHIRAdapterHost, node: object | None, fallback: str = "unknown"
     ) -> str:
         return self.adapt_type(node) or fallback
 
+    @override
     def _adapt_exception_type(
         self: _CyHIRAdapterHost, node: object | None
     ) -> str | None:
         return self.adapt_type(node)
 
+    @override
     def _adapt_array_new_expr(
         self: _CyHIRAdapterHost, node: object
     ) -> ArrayLiteral | None:
@@ -358,6 +368,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._array_size(node.target_type.size),
         )
 
+    @override
     def _new_expr_ref_kind(self: _CyHIRAdapterHost, node: object) -> str | None:
         resolved_type = optional_attribute(node, "resolved_type", None)
         if isinstance(resolved_type, cy.HirRefType):
@@ -368,6 +379,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return "vref"
         return None
 
+    @override
     def _adapt_assignment(
         self: _CyHIRAdapterHost, target: object, value: object
     ) -> Stmt:
@@ -393,6 +405,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         raise UnsupportedHIRNode(target)
 
+    @override
     def _adapt_destructure_targets(
         self: _CyHIRAdapterHost, target: object
     ) -> tuple[Expr, ...]:
@@ -400,6 +413,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             raise UnsupportedHIRNode(target)
         return tuple(self.adapt_expr(element) for element in target.elements)
 
+    @override
     def _adapt_for_target(self: _CyHIRAdapterHost, target: object) -> AssignmentTarget:
         if isinstance(target, str):
             return target
@@ -417,6 +431,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return tuple(self._adapt_for_target(element) for element in target.elements)
         raise UnsupportedHIRNode(target)
 
+    @override
     def _adapt_call_lvalue_ref(self: _CyHIRAdapterHost, target: object) -> Expr:
         if (
             not isinstance(target, cy.HirCall)
@@ -431,6 +446,7 @@ class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             raise UnsupportedHIRNode(target)
         return self.adapt_expr(target.callee)
 
+    @override
     def _adapt_if(self: _CyHIRAdapterHost, node: object) -> If:
         if not isinstance(node, HirIf):
             raise UnsupportedHIRNode(node)
