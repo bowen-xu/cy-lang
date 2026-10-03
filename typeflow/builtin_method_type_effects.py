@@ -32,6 +32,61 @@ class BuiltinMethodTypeEffectsHost(Protocol):
     _apply_builtin_readonly_method_effects: Callable[..., TypeEnv]
 
 
+def _apply_stop_iteration_only_builtin_effects(
+    host: BuiltinMethodTypeEffectsHost,
+    expr: MethodCall,
+    member_receiver: AbstractValue,
+    member_builtin_args: list[AbstractValue],
+    member_arg_exprs: tuple[Expr, ...],
+    env: TypeEnv,
+    *,
+    call_site: str | None,
+) -> TypeEnv:
+    """应用 builtin method 的 StopIteration-only effect 分支。"""
+    if expr.method_name == "sort":
+        key, reverse = host._list_sort_key_reverse_args(  # pyright: ignore[reportPrivateUsage]
+            member_builtin_args
+        )
+        branch = TypeEnv.unreachable()
+        prefix = env
+        if reverse is not None:
+            reverse_expr = host._arg_expr_for_value_slot(  # pyright: ignore[reportPrivateUsage]
+                member_builtin_args, member_arg_exprs, reverse
+            )
+            reverse_branch, prefix = host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]
+                reverse_expr,
+                reverse,
+                prefix,
+                call_site=f"{call_site}:reverse",
+            )
+            branch = branch.join(
+                reverse_branch, max_members=host.max_variant_members
+            )
+        if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
+            "list.sort", key, member_receiver, prefix
+        ):
+            branch = branch.join(
+                host._apply_sort_key_callback_effects(  # pyright: ignore[reportPrivateUsage]
+                    "list.sort",
+                    key,
+                    member_receiver,
+                    prefix,
+                    call_site=call_site,
+                    stop_iteration_only=True,
+                ),
+                max_members=host.max_variant_members,
+            )
+        return branch
+    return host._apply_builtin_method_iterable_consumption_effects(  # pyright: ignore[reportPrivateUsage]
+        expr.method_name,
+        member_arg_exprs,
+        member_receiver,
+        member_builtin_args,
+        env,
+        stop_iteration_only=True,
+    )
+
+
 def apply_named_builtin_type_effects(
     host: BuiltinMethodTypeEffectsHost,
     expr: MethodCall,
@@ -63,28 +118,6 @@ def apply_named_builtin_type_effects(
         host
         ._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨界
     )
-    sort_key_reverse_args = (
-        host
-        ._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    arg_expr_for_value_slot = (
-        host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    apply_bool_like_effects = (
-        host
-        ._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage] 界
-    )
-    sort_key_may_raise = (
-        host
-        ._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    apply_sort_key_effects = (
-        host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    apply_iterable_effects = (
-        host
-        ._apply_builtin_method_iterable_consumption_effects
-    )
     apply_mutation_effects = (
         host._apply_builtin_mutation_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
@@ -115,47 +148,18 @@ def apply_named_builtin_type_effects(
     )
     if method_mutates_receiver(expr.method_name, member_receiver):
         if stop_iteration_only:
-            if expr.method_name == "sort":
-                key, reverse = sort_key_reverse_args(member_builtin_args)
-                branch = TypeEnv.unreachable()
-                prefix = env
-                if reverse is not None:
-                    reverse_expr = arg_expr_for_value_slot(
-                        member_builtin_args, member_arg_exprs, reverse
-                    )
-                    reverse_branch, prefix = apply_bool_like_effects(
-                        reverse_expr,
-                        reverse,
-                        prefix,
-                        call_site=f"{call_site}:reverse",
-                    )
-                    branch = branch.join(
-                        reverse_branch, max_members=host.max_variant_members
-                    )
-                if sort_key_may_raise(
-                    "list.sort", key, member_receiver, prefix
-                ):
-                    branch = branch.join(
-                        apply_sort_key_effects(
-                            "list.sort",
-                            key,
-                            member_receiver,
-                            prefix,
-                            call_site=call_site,
-                            stop_iteration_only=True,
-                        ),
-                        max_members=host.max_variant_members,
-                    )
-            else:
-                branch = apply_iterable_effects(
-                    expr.method_name,
-                    member_arg_exprs,
+            return (
+                _apply_stop_iteration_only_builtin_effects(
+                    host,
+                    expr,
                     member_receiver,
                     member_builtin_args,
+                    member_arg_exprs,
                     env,
-                    stop_iteration_only=True,
-                )
-            return branch, True
+                    call_site=call_site,
+                ),
+                True,
+            )
         branch = apply_mutation_effects(
             expr,
             member_arg_exprs,
