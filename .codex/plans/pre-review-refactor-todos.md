@@ -185,6 +185,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/external_summary_materialization.py` 已将外部声明的 return/param-write/field/global metadata converters 显式绑定；BasedPyright、Ruff、compileall 通过，external summary 精准回归 `54 passed`。
 - [x] `typeflow/adapters/cy_hir_adapter_part_07.py` 已收窄 return/global metadata 容器并绑定语句、match、alias-scope collaborators；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [x] `typeflow/engine_sequence_mutation.py` 已将静态切片、搜索、排序和容器事实替换的跨职责 host collaborators 显式绑定，修复不必要类型判断与未消费返回值；BasedPyright、Ruff、compileall 通过，序列/切片/搜索精准回归 `242 passed / 26 subtests`。
+- [x] `typeflow/builtin_method_custom_effects.py` 已将 method dispatch、call completion、specialization、summary solve/apply 和 stop-iteration 协作者收敛为显式局部 host contract，并明确消费 summary solver 返回值；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -1614,6 +1615,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `engine_sequence_mutation.py` 的静态 list/prefix 读取、切片边界、container-fact 替换、类型重叠、排序 callback 和 search result 协作者收敛为显式局部 host contract；移除已知为真的 `isinstance` 判断，并明确消费 list `pop` 返回值。不改变切片、搜索、排序、动态 pop/insert、ownership 或诊断语义。
 - 验证：目标 BasedPyright、Ruff、compileall 均为 0；序列/切片/搜索精准回归 `242 passed / 26 subtests`；提交 `4caecd7a`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-04 PRE-002 TypeFlow custom method effects collaborator boundary
+
+- 将 `builtin_method_custom_effects.py` 的 method dispatch、call completion、specialization、summary solve/apply 和 stop-iteration 协作者收敛为显式局部 host contract，并明确消费两个 summary solver 返回值。不改变用户方法 overload、summary materialization、stop-iteration 过滤、effect join 或 ownership 语义。
+- 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `7b25479d`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-09-30 PRE-004 static container facts host contract
 
