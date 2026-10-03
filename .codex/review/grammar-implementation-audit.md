@@ -2927,3 +2927,6 @@ zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow fixture constant tuple boundary：为 `typeflow/fixture_state.py` 的常量 tuple 分支建立显式
 `tuple[object, ...]` 边界，消除未知元素类型传播；验证 BasedPyright、Ruff、compileall 与 fixture 回归 `14 passed / 204 subtests`，
 提交 `af504267`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow builtin keyword host boundary：为 `typeflow/engine_call_kwargs.py` 收窄 dict/zip/sorted/print/min-max
+keyword collaborator 访问，并将 5 处隐式字符串拼接改为显式拼接；验证 BasedPyright、Ruff、compileall 与 TypeFlow/fixture 回归
+`2143 passed / 587 subtests`，提交 `7f51192a`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
