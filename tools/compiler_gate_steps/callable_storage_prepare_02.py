@@ -6,6 +6,9 @@ from collections.abc import Callable
 from typing import Protocol
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+from tools.compiler_gate_steps.callable_storage_prepare_cleanup import (
+    callable_cleanup_helpers_require_explicit_clean,
+)
 
 __all__: list[str] = []
 
@@ -79,98 +82,7 @@ def run(state: _CallableStoragePrepareState) -> object:
     Returns:
         更新后的 gate 状态。"""
     state.callable_cleanup_helpers_require_explicit_clean = (
-        "clean: bool = False"
-        not in state.method_source(
-            state.codegen_calls_source, "_emit_callable_copy_value"
-        )
-        and "clean: bool = False"
-        not in state.method_source(
-            state.codegen_calls_source, "_emit_callable_free_value"
-        )
-        and (
-            "clean: bool = False"
-            not in state.method_source(
-                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
-            )
-        )
-        and (
-            "clean: bool"
-            in state.method_source(
-                state.codegen_calls_source, "_emit_callable_copy_value"
-            )
-        )
-        and (
-            "clean: bool"
-            in state.method_source(
-                state.codegen_calls_source, "_emit_callable_free_value"
-            )
-        )
-        and (
-            'reject_legacy_callable_value_generation("callable copy helper")'
-            in state.method_source(
-                state.codegen_calls_source, "_emit_callable_copy_value"
-            )
-        )
-        and (
-            'reject_legacy_callable_value_generation("callable free helper")'
-            in state.method_source(
-                state.codegen_calls_source, "_emit_callable_free_value"
-            )
-        )
-        and (
-            "_llvm_clean_callable_type(callable_type)"
-            in state.method_source(
-                state.codegen_calls_source, "_emit_callable_copy_value"
-            )
-        )
-        and (
-            "_llvm_clean_callable_type(callable_type)"
-            in state.method_source(
-                state.codegen_calls_source, "_emit_callable_free_value"
-            )
-        )
-        and (
-            "_llvm_callable_type_for_abi(callable_type, clean=clean)"
-            not in state.method_source(
-                state.codegen_calls_source, "_emit_callable_copy_value"
-            )
-        )
-        and (
-            "_llvm_callable_type_for_abi(callable_type, clean=clean)"
-            not in state.method_source(
-                state.codegen_calls_source, "_emit_callable_free_value"
-            )
-        )
-        and (
-            "clean: bool"
-            in state.method_source(
-                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
-            )
-        )
-        and (
-            'reject_legacy_callable_value_generation("callable destructor wrapper")'
-            in state.method_source(
-                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
-            )
-        )
-        and (
-            "__cy_callable_clean_dtor_"
-            in state.method_source(
-                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
-            )
-        )
-        and (
-            "_llvm_clean_callable_type(hir_type)"
-            in state.method_source(
-                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
-            )
-        )
-        and (
-            "_llvm_callable_type_for_abi(hir_type, clean=clean)"
-            not in state.method_source(
-                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
-            )
-        )
+        callable_cleanup_helpers_require_explicit_clean(state)
     )
     # Container key construction lives in the extracted module-level emitter.
     # Keep this source probe aligned with the real owner instead of the thin mixin.
