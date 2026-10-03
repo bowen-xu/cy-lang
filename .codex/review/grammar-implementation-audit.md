@@ -2672,3 +2672,7 @@ Ruff 通过，提交 `92b9a91f`。
   本批次不涉及 `cyc/grammar/antlr/`、生成 registry、MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 或 `lljit/` 子模块。
 - 该记录只证明本批次结构重构的语法实现边界未变化；三大 composition root 的完整 session/collaborator 迁移、BasedPyright
   warning 库存和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
+
+随后将 summary value 的 field/index/index-dynamic lvalue target、owner 和静态索引映射迁入
+`summary_lvalue_mapping.py`（提交 `10772833`）；TypeFlow `2129 passed / 383 subtests`。该纯映射拆分不改变语法
+行为、ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界。

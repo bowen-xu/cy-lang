@@ -518,6 +518,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `external_summary_materialization.py`；phase facade 仅保留 typed host 转发。
 - [x] `engine_summary_values.py` 的 summary object-id、contained-id 与 ref-target 映射已迁入
   `summary_return_mapping.py`；宿主仍负责 param-ref、lvalue 和 const materialization。
+- [x] `engine_summary_values.py` 的 field/index/index-dynamic lvalue target 映射已迁入
+  `summary_lvalue_mapping.py`；宿主仅保留 summary param-ref 与 const materialization。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5265,6 +5267,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `summary_return_field_writes.py::SummaryWriteStateView` 的 13 个 property contract 补齐中文 Google-style
   docstring，并分行唯一超长 callback 签名；全仓 coding-standard strict 复核为 `992 modules / 0 findings`。
 - 目标 TypeFlow summary 精准测试 `158 passed / 54 subtests`，Ruff/compileall 通过，提交 `e010bc32`。
+
+### 2026-10-04 PRE-010 TypeFlow summary lvalue mapping
+
+- 将 `engine_summary_values.py` 的 field/index/index-dynamic lvalue target、owner 和静态索引映射迁入
+  `summary_lvalue_mapping.py`；保留对象 ID、参数名、动态索引 hashability 与 nested owner 语义。
+- TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `10772833`；
+  其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 
