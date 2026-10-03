@@ -2481,3 +2481,7 @@ coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。未改�
 2026-10-03 TypeFlow builtin expected annotations：`MethodExpectedTypes` 的字符串、序列/range、字典和集合 expected-type
 判定已拆为纯 helper，root 只保留 contains 优先级与 receiver-kind 编排；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
 `0 errors / 29 existing warnings`、coding-standard strict `980/0`、Ruff/compileall 通过，提交 `191021a8`。
+
+2026-10-03 TypeFlow container constructor dispatch：`ContainerConstructors` 的 tuple 与 list/set shape 分派已迁入独立 helper，
+保留 dict 路径、static entries、dynamic sized iterable、set hashability 与 ownership metadata；TypeFlow `2129 passed / 383 subtests`、
+目标 BasedPyright `0 errors / 61 existing warnings`、coding-standard strict `980/0`、Ruff/compileall 通过，提交 `4a61759e`。

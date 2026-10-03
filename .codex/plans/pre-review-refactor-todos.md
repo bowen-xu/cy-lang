@@ -495,6 +495,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] callable cleanup gate reader 改为显式 `method_source`/源码参数 contract，消除增量 state 的 Protocol callable 不变性冲突。
 - [x] destructor-policy schema 的首组三类 IR evidence 校验已统一到 typed `_validate_true_fields` helper，保留 fail-closed 错误前缀。
 - [x] builtin expected-annotation family 已按字符串、序列/range、字典和集合拆为纯 helper，宿主只提供 element/key/value 查询。
+- [x] container constructor dispatch 已按 tuple 与 list/set 两个 shape helper 拆分，保留静态 entries、dynamic sized iterable 和 ownership facts。
 
 2026-10-01 TypeFlow summary-return field write closure：`engine_summary_solver.py::_solve_function_summary` 已将 definite/maybe return-field
 writes、parameter/global/captured ownership roots 与 join 迁入 `_join_summary_return_field_writes`；收敛比较、effect contract 和 summary state
@@ -5114,6 +5115,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 保持 element storage、tuple union、dict default expected-return、sort callback 和参数名契约；TypeFlow
   `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 29 existing warnings`、coding-standard strict
   `980 modules / 0 findings`、Ruff/compileall 通过，提交 `191021a8`。
+
+### 2026-10-03 PRE-010 TypeFlow container constructor dispatch
+
+- 将 `ContainerConstructors._infer_container_constructor_call` 的 tuple 与 list/set shape 分派迁入独立 helper；dict 路径、
+  static entries、dynamic sized iterable、set hashability 和 ownership metadata 顺序保持不变。
+- TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 61 existing warnings`、coding-standard strict
+  `980 modules / 0 findings`、Ruff/compileall 通过，提交 `4a61759e`。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 

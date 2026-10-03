@@ -2644,6 +2644,10 @@ coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提
 保留 contains 优先级、element storage、dict default 和 sort callback 契约；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
 `0 errors / 29 existing warnings`、coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提交 `191021a8`。
 
+2026-10-03 TypeFlow container constructor dispatch：tuple 与 list/set constructor shape 已拆为 helper，保持 dict、static/dynamic
+entries、set hashability 与 ownership metadata；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 61 existing warnings`、
+coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提交 `4a61759e`。
+
 2026-10-03 tools callable cleanup reader contract：reader 的动态 host 依赖已收窄为显式源码参数，解决增量 state 的 Callable
 不变性冲突；目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `980 modules / 0 findings`、完整 gate
 `95 passed / 746 subtests`，提交 `50d434fa`。未改变 cleanup ABI 或 fail-closed 规则。
