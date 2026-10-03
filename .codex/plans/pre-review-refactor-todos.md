@@ -145,6 +145,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_steps/callable_storage_prepare_03.py` 已为源码 reader、vref/variant/type-object 检查证据和 clean-context scanner 建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/callable_storage_prepare_06.py` 已为 callable/vref/variant probe 回调、JIT 执行边界和完整 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/destructor_policy_workspace_08.py` 已为临时源文件、cleanup/active-unwind IR 片段和 fail-closed 检查映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_steps/destructor_policy_workspace_04.py` 已为本地构造器/嵌套 helper/字段 alias 探针的源文件路径、IR checks 和错误传播建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5567,3 +5568,7 @@ BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，callable-storage
 临时源文件、cleanup/active-unwind IR 片段、路径写入返回值和 fail-closed 检查映射；不改变 destructor policy、zero-cost EH 或 ABI。
 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，destructor workspace 精准回归 `1 passed / 94 deselected / 8 subtests`，
 提交 `7cf83cbe`。
+2026-10-04 PRE-002 tools destructor policy workspace probes typing：为 `destructor_policy_workspace_04.py` 建立局部 Protocol，显式
+建模本地构造器、嵌套 helper、字段 alias 探针的源文件路径、IR checks、错误传播和写入返回值；不改变 destructor policy、zero-cost
+EH 或 ABI。BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，destructor workspace 精准回归 `1 passed / 94 deselected /
+8 subtests`，提交 `9437631f`。

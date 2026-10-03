@@ -2859,3 +2859,6 @@ type-object 证据和 clean-context scanner 的 contract；验证 BasedPyright `
 2026-10-04 PRE-002 tools destructor policy workspace typing：为 `destructor_policy_workspace_08.py` 明确 cleanup/active-unwind 探针
 状态和 fail-closed evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected /
 8 subtests`，提交 `7cf83cbe`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools destructor policy workspace probes typing：为 `destructor_policy_workspace_04.py` 明确本地构造器/嵌套 helper/
+字段 alias 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected /
+8 subtests`，提交 `9437631f`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
