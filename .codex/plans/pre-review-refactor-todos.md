@@ -140,6 +140,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_steps/callable_storage_prepare_07.py` 与 `callable_storage_workspace_09.py` 已为执行回调、临时目录、错误列表和 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/callable_storage_workspace_01.py` 已为 type-object callable probe 的临时路径、回调和七组 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `callable_storage_workspace_02.py`、`03.py`、`04.py`、`06.py`、`07.py`、`08.py` 已为各 callable/vref/variant probe 的回调、临时目录、错误列表和 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_steps/callable_storage_workspace_05.py` 已为 vref callable/tuple/array probe 的回调、临时目录、错误列表和七组 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5542,3 +5543,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 `07.py`、`08.py` 建立局部 Protocol，显式建模各 callable/vref/variant probe 的回调、临时目录、错误传播和 IR evidence 映射；
 不改变 gate 探针、fail-closed 证据或 ABI。六个模块均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，
 callable-storage structure 精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `5a8d0c89`。
+2026-10-04 PRE-002 tools callable-storage vref workspace typing：为 `callable_storage_workspace_05.py` 建立局部 Protocol，显式
+建模 vref callable/tuple/array probe 的执行回调、临时目录、错误传播和七组 IR evidence 映射；不改变 gate 探针或 ABI。BasedPyright
+`0 errors / 0 warnings`，Ruff/compileall 通过，callable-storage structure 精准回归 `1 passed / 94 deselected / 29 subtests`，
+提交 `4315d4f2`。

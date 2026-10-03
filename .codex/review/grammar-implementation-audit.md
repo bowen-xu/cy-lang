@@ -2842,3 +2842,7 @@ LLJIT/native ABI。
 variant 执行回调和 IR evidence 容器；验证目标 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed /
 94 deselected / 29 subtests`，提交 `5a8d0c89`。该批次只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或
 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage vref workspace typing：为 `callable_storage_workspace_05.py` 建立局部 Protocol，明确
+vref callable/tuple/array 探针的工作区和 IR evidence 容器；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归
+`1 passed / 94 deselected / 29 subtests`，提交 `4315d4f2`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH
+或 LLJIT/native ABI。

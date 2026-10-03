@@ -2733,3 +2733,6 @@ type-object callable probe 的临时路径、回调、错误列表和 IR evidenc
 `07.py`、`08.py` 建立局部 Protocol，收窄 callable/vref/variant probe 的回调、临时目录、错误列表和 IR evidence 映射；六个模块
 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与精准回归 `1 passed / 94 deselected / 29 subtests` 通过，提交
 `5a8d0c89`。
+2026-10-04 PRE-002 tools callable-storage vref workspace typing：为 `callable_storage_workspace_05.py` 建立局部 Protocol，收窄
+vref callable/tuple/array probe 的执行回调、临时目录、错误列表和 IR evidence 映射；BasedPyright `0 errors / 0 warnings`，
+Ruff/compileall 通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `4315d4f2`。
