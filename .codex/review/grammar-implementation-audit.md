@@ -2969,3 +2969,6 @@ helper 显式绑定 host collaborators，并将 3 处错误文案改为显式拼
 2026-10-04 PRE-002 TypeFlow callable/index collaborator boundary：为 `engine_callable_and_index.py` 的 cref autobind、generic binding、type-key
 substitution 与 slice/index access 显式绑定 host collaborators；验证 BasedPyright、Ruff、compileall 与 callable/index 精准回归
 `457 passed / 229 subtests`，提交 `3073ac50`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary value collaborator boundary：为 `engine_summary_values.py` 显式绑定 static container/index、field-path、
+summary param-ref/return/const 协作者；验证 BasedPyright、Ruff、compileall 与 TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交
+`c13b4fa9`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

@@ -180,6 +180,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/summary_index_field_writes.py` 已将 definite/maybe index-field 写入的 restore/materialize/index-fact/path collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/builtin_sequence_method_phase.py` 已将 copy/string/list mutation 的 host collaborators 显式绑定并清理 3 处隐式拼接；BasedPyright、Ruff、compileall 通过，sequence 精准回归 `414 passed / 47 subtests`。
 - [x] `typeflow/engine_callable_and_index.py` 已将 cref、callable generic、type substitution、slice/index 的 host collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，callable/index 精准回归 `457 passed / 229 subtests`。
+- [x] `typeflow/engine_summary_values.py` 已将 static container/index、field path、summary param-ref/return/const 的 host collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5684,3 +5685,6 @@ helper 显式绑定 host collaborators，并将 3 处错误文案改为显式拼
 2026-10-04 PRE-002 TypeFlow callable/index collaborator boundary：为 `engine_callable_and_index.py` 的 cref autobind、generic binding、type-key
 substitution 与 slice/index access 显式绑定 host collaborators；不改变 generic 推导、lvalue/cref、slice bounds 或 deallocated-region 检查。BasedPyright、
 Ruff、compileall 通过，callable/index 精准回归 `457 passed / 229 subtests`，提交 `3073ac50`。
+2026-10-04 PRE-002 TypeFlow summary value collaborator boundary：为 `engine_summary_values.py` 显式绑定 static container/index、field-path、
+summary param-ref/return/const 协作者；不改变 static fact 恢复、maybe-deleted 标记、lvalue mapping 或 summary materialization。BasedPyright、Ruff、
+compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `c13b4fa9`。
