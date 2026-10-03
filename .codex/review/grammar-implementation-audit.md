@@ -2680,3 +2680,6 @@ Ruff 通过，提交 `92b9a91f`。
 随后将 summary const materialization 的递归 `AbstractValue`、tuple 与 `list_prefix` 映射迁入
 `summary_const_mapping.py`（提交 `4b29a4ae`）；TypeFlow `2129 passed / 383 subtests`。该纯函数拆分不改变语法
 行为、summary identity 或任何 HIR/MIR/LLVM ABI 边界。
+
+随后将 definite parameter-field delete loop 提取为 `summary_delete_effects.py` 内的独立 helper（提交 `0b51e387`）；
+精准回归 `38 passed`。该编排拆分不改变异常/容器语义、ownership、HIR/MIR/LLVM ABI 或语法实现范围。
