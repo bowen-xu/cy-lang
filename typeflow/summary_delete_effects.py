@@ -32,6 +32,28 @@ class SummaryDeleteEffectsHost(Protocol):
     _mark_possible_index_field_values_maybe_deleted: Callable[..., TypeEnv]
 
 
+def _apply_definite_param_field_deletes(
+    host: SummaryDeleteEffectsHost,
+    summary: FunctionSummary,
+    args: list[AbstractValue],
+    current: TypeEnv,
+    *,
+    lookup_env: TypeEnv,
+) -> TypeEnv:
+    """应用 definite parameter field delete effects。"""
+
+    for index, field_path in sorted(summary.param_field_deletes):
+        if index >= len(args):
+            continue
+        deleted_value = host._lookup_value_field_path(args[index], field_path, lookup_env)
+        if deleted_value is not None:
+            current = host._assign_value_field_path(
+                args[index], field_path, host._deleted_slot_value(deleted_value), current
+            )
+            current = host._mark_region_deleted(deleted_value, current)
+    return current
+
+
 def apply_summary_definite_deletes(
     host: SummaryDeleteEffectsHost,
     summary: FunctionSummary,
@@ -42,16 +64,13 @@ def apply_summary_definite_deletes(
     lookup_env: TypeEnv,
 ) -> TypeEnv:
     """应用 summary 的 definite field/index delete effects。"""
-    current = env
-    for index, field_path in sorted(summary.param_field_deletes):
-        if index >= len(args):
-            continue
-        deleted_value = host._lookup_value_field_path(args[index], field_path, lookup_env)
-        if deleted_value is not None:
-            current = host._assign_value_field_path(
-                args[index], field_path, host._deleted_slot_value(deleted_value), current
-            )
-            current = host._mark_region_deleted(deleted_value, current)
+    current = _apply_definite_param_field_deletes(
+        host,
+        summary,
+        args,
+        env,
+        lookup_env=lookup_env,
+    )
 
     for index, index_value in sorted(summary.param_index_deletes, key=repr):
         if index >= len(args):
@@ -230,4 +249,3 @@ def apply_summary_maybe_deletes(
         if deleted_value is not None:
             current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
     return current
-
