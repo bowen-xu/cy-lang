@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import (
     COMPILER_GATE_ROOT,
@@ -19,12 +21,33 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyWorkspaceState(Protocol):
+    """声明本阶段的临时源文件、IR 片段和检查结果。"""
+
+    tmp: str
+    tmp_path: Path
+    errors: list[str]
+    checks: dict[str, bool]
+    local_constructor_method_call_path: Path
+    local_constructor_field_method_call_path: Path
+    nested_helper_local_constructor_method_call_path: Path
+    nested_helper_local_constructor_field_method_call_path: Path
+    nested_helper_local_constructor_field_alias_method_call_path: Path
+    local_constructor_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_field_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_field_alias_method_call_ir_checks: dict[str, bool]
+    ir: str
+    main_ir: str
+    dtor_ir: str
+    outer_ir: str
+
+
+def run(state: _DestructorPolicyWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -77,7 +100,7 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_local_constructor_method_call_path = (
         state.tmp_path / "throwing_nested_helper_local_constructor_method_destructor.cy"
     )
-    state.nested_helper_local_constructor_method_call_path.write_text(
+    _ = state.nested_helper_local_constructor_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad nested helper local constructo'
@@ -140,7 +163,7 @@ def run(state: CompilerGateState) -> object:
         state.tmp_path
         / "throwing_nested_helper_local_constructor_field_method_destructor.cy"
     )
-    state.nested_helper_local_constructor_field_method_call_path.write_text(
+    _ = state.nested_helper_local_constructor_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    def fail(self):\n      "
             + '                  raise RuntimeError("bad nested helper local field method'
@@ -207,7 +230,7 @@ def run(state: CompilerGateState) -> object:
         state.tmp_path
         / "throwing_nested_helper_local_constructor_field_alias_destructor.cy"
     )
-    state.nested_helper_local_constructor_field_alias_method_call_path.write_text(
+    _ = state.nested_helper_local_constructor_field_alias_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    def fail(self):\n      "
             + '                  raise RuntimeError("bad nested helper local field alias '
