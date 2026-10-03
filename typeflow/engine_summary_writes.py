@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__ = ["SummaryWrites", "SummaryWritesHost"]
 
@@ -76,9 +76,9 @@ class SummaryWrites:
             or value.type_set.is_bottom
         ):
             return None
-        if any(self._is_ref_like_type(member) for member in value.type_set.members):
+        if any(self._is_ref_like_type(member) for member in value.type_set.members):  # pyright: ignore[reportPrivateUsage] 跨界
             return None
-        summary = self._summaries.get(key)
+        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage] 跨界
         param_names = summary.param_names if summary is not None else ()
         result = AbstractValue.bottom()
         for target in sorted(value.param_ref_targets):
@@ -87,11 +87,11 @@ class SummaryWrites:
             index = param_names.index(target)
             if index >= len(args):
                 return None
-            read_value = self._read_ref_like_value(args[index], env)
+            read_value = self._read_ref_like_value(args[index], env)  # pyright: ignore[reportPrivateUsage] 跨界
             result = result.join(read_value, max_members=self.max_variant_members)
         if result.type_set.is_bottom:
             return None
-        if not self._type_set_assignable_to(result.type_set, value.type_set.to_storage_type()):
+        if not self._type_set_assignable_to(result.type_set, value.type_set.to_storage_type()):  # pyright: ignore[reportPrivateUsage] 跨界
             return None
         return result.with_type_set(result.type_set, origin="summary param ref read")
 
@@ -104,7 +104,7 @@ class SummaryWrites:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> BindingFact:
-        value = self._materialize_summary_return(
+        value = self._materialize_summary_return(  # pyright: ignore[reportPrivateUsage] 跨界
             binding.value,
             key,
             args,
@@ -145,7 +145,7 @@ class SummaryWrites:
         writes: dict[tuple[int, str], AbstractValue] = {}
         field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
         for (object_id, field_name), value in field_facts.items():
-            index = self._summary_param_index_for_object_id(key, object_id)
+            index = self._summary_param_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage] 跨界
             if index is None:
                 continue
             writes[(index, field_name)] = value
@@ -161,7 +161,7 @@ class SummaryWrites:
         writes: dict[tuple[int, str], AbstractValue] = {}
         field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
         for (object_id, field_name), value in field_facts.items():
-            index = self._summary_param_contained_index_for_object_id(key, object_id)
+            index = self._summary_param_contained_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage] 跨界
             if index is None:
                 continue
             key_value = (index, field_name)
@@ -348,9 +348,12 @@ class SummaryWrites:
         field_index_field_deletes: set[tuple[int, tuple[str, ...], object, tuple[str, ...]]] = set()
 
         def field_path(value: object) -> tuple[str, ...] | None:
-            if not isinstance(value, tuple) or not all(isinstance(item, str) for item in value):
+            if not isinstance(value, tuple):
                 return None
-            return value
+            items = cast(tuple[object, ...], value)
+            if not all(isinstance(item, str) for item in items):
+                return None
+            return cast(tuple[str, ...], items)
 
         for path in paths:
             if len(path) < 2:
@@ -400,6 +403,7 @@ class SummaryWrites:
         extra_roots: Iterable[AbstractValue] = (),
         include_maybe: bool = False,
     ) -> dict[tuple[str, str], AbstractValue]:
+        _ = key
         writes: dict[tuple[str, str], AbstractValue] = {}
         pending = list(
             self._summary_return_field_root_object_ids(
