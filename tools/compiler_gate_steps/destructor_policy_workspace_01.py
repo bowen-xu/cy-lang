@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import textwrap
 from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import (
     COMPILER_GATE_ROOT,
@@ -12,12 +13,37 @@ from tools.compiler_gate_probe_contract import (
     compiler_gate_probe_errors,
 )
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyWorkspaceState(Protocol):
+    """声明本阶段的 destructor source probe 和 IR evidence 状态。"""
+
+    tmp: str
+    tmp_path: Path
+    errors: list[str]
+    checks: dict[str, bool]
+    raising_path: Path
+    direct_user_exception_raise_path: Path
+    throwing_call_path: Path
+    user_exception_call_path: Path
+    staticmethod_call_path: Path
+    nested_staticmethod_call_path: Path
+    self_method_call_path: Path
+    direct_raise_ir_checks: dict[str, bool]
+    direct_user_exception_raise_ir_checks: dict[str, bool]
+    throwing_call_ir_checks: dict[str, bool]
+    user_exception_call_ir_checks: dict[str, bool]
+    staticmethod_call_ir_checks: dict[str, bool]
+    nested_staticmethod_call_ir_checks: dict[str, bool]
+    ir: str
+    main_ir: str
+    dtor_ir: str
+    outer_ir: str
+
+
+def run(state: _DestructorPolicyWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
