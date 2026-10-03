@@ -31,56 +31,19 @@ class SummaryFieldIndexWritesHost(Protocol):
     _existing_static_index_fact: Callable[..., AbstractValue | None]
 
 
-def apply_summary_field_index_writes(
+def _apply_definite_field_index_writes(
     host: SummaryFieldIndexWritesHost,
     summary: FunctionSummary,
     arg_exprs: tuple[Expr, ...],
     args: list[AbstractValue],
-    env: TypeEnv,
+    current: TypeEnv,
     delete_lookup_env: TypeEnv,
     deleted_param_field_write_slots: set[tuple[int, str]],
     deleted_param_field_index_write_slots: set[tuple[int, tuple[str, ...], object]],
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化参数字段路径下的 index 必写与可能写。"""
-
-    current = env
-    # 这些回调由 typed host contract 提供，保持跨职责模块的私有边界显式。
-    # 通过 contract 绑定 summary materializer，保持返回值物化时点一致。
-    materialize_return = (
-        host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    )
-    # 通过 contract 绑定字段路径查询，避免 helper 重新发现宿主实现。
-    lookup_value_field_path = (
-        host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    )
-    # 通过 contract 绑定表达式构造，保持字段路径的语法表示一致。
-    field_path_expr = (
-        host._field_path_expr  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    )
-    # 通过 contract 绑定 summary index 事实计算，保持参数化索引语义。
-    summary_effect_index_value = (
-        host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    )
-    # 通过 contract 绑定未知索引判断，保留 fail-closed 静态事实策略。
-    summary_effect_index_is_unknown = (
-        host
-        ._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    # 通过 contract 绑定未知索引更新，保留容器事实的 maybe 传播。
-    maybe_update_unknown_index_static_facts = (
-        host
-        ._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    # 通过 contract 绑定确定索引更新，保持静态容器事实的原子替换。
-    update_static_index_fact = (
-        host._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    )
-    # 通过 contract 绑定已有索引事实查询，保持 maybe join 的缺失保护。
-    existing_static_index_fact = (
-        host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    )
+    """应用参数字段路径下的 definite index 写入。"""
     for (
         index,
         field_path,
@@ -98,27 +61,40 @@ def apply_summary_field_index_writes(
             continue
         receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         receiver = host.infer_expr(receiver_expr, delete_lookup_env)
-        container = lookup_value_field_path(receiver, field_path, delete_lookup_env)
+        container = host._lookup_value_field_path(receiver, field_path, delete_lookup_env)
         if container is None:
             continue
-        container_expr = field_path_expr(receiver_expr, field_path)
-        materialized = materialize_return(
+        container_expr = host._field_path_expr(receiver_expr, field_path)
+        materialized = host._materialize_summary_return(
             value,
             summary.key,
             args,
             env=current,
             materialization_site=materialization_site,
         )
-        index_fact = summary_effect_index_value(summary, index_value, args)
-        if summary_effect_index_is_unknown(index_fact):
-            current = maybe_update_unknown_index_static_facts(
+        index_fact = host._summary_effect_index_value(summary, index_value, args)
+        if host._summary_effect_index_is_unknown(index_fact):
+            current = host._maybe_update_unknown_index_static_facts(
                 container_expr, container, materialized, current
             )
             continue
-        current = update_static_index_fact(
+        current = host._update_static_index_fact(
             container_expr, container, index_fact, materialized, current
         )
+    return current
 
+
+def _apply_maybe_field_index_writes(
+    host: SummaryFieldIndexWritesHost,
+    summary: FunctionSummary,
+    arg_exprs: tuple[Expr, ...],
+    args: list[AbstractValue],
+    current: TypeEnv,
+    delete_lookup_env: TypeEnv,
+    *,
+    materialization_site: str | None,
+) -> TypeEnv:
+    """应用参数字段路径下的 maybe index 写入。"""
     for (
         index,
         field_path,
@@ -128,27 +104,27 @@ def apply_summary_field_index_writes(
             continue
         receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         receiver = host.infer_expr(receiver_expr, delete_lookup_env)
-        container = lookup_value_field_path(receiver, field_path, delete_lookup_env)
+        container = host._lookup_value_field_path(receiver, field_path, delete_lookup_env)
         if container is None:
             continue
-        container_expr = field_path_expr(receiver_expr, field_path)
-        materialized = materialize_return(
+        container_expr = host._field_path_expr(receiver_expr, field_path)
+        materialized = host._materialize_summary_return(
             value,
             summary.key,
             args,
             env=current,
             materialization_site=materialization_site,
         )
-        index_fact = summary_effect_index_value(summary, index_value, args)
-        if summary_effect_index_is_unknown(index_fact):
-            current = maybe_update_unknown_index_static_facts(
+        index_fact = host._summary_effect_index_value(summary, index_value, args)
+        if host._summary_effect_index_is_unknown(index_fact):
+            current = host._maybe_update_unknown_index_static_facts(
                 container_expr, container, materialized, current
             )
             continue
-        existing = existing_static_index_fact(container, index_fact)
+        existing = host._existing_static_index_fact(container, index_fact)
         if existing is None:
             continue
-        current = update_static_index_fact(
+        current = host._update_static_index_fact(
             container_expr,
             container,
             index_fact,
@@ -156,3 +132,40 @@ def apply_summary_field_index_writes(
             current,
         )
     return current
+
+
+def apply_summary_field_index_writes(
+    host: SummaryFieldIndexWritesHost,
+    summary: FunctionSummary,
+    arg_exprs: tuple[Expr, ...],
+    args: list[AbstractValue],
+    env: TypeEnv,
+    delete_lookup_env: TypeEnv,
+    deleted_param_field_write_slots: set[tuple[int, str]],
+    deleted_param_field_index_write_slots: set[tuple[int, tuple[str, ...], object]],
+    *,
+    materialization_site: str | None,
+) -> TypeEnv:
+    """物化参数字段路径下的 index 必写与可能写。"""
+
+    current = env
+    current = _apply_definite_field_index_writes(
+        host,
+        summary,
+        arg_exprs,
+        args,
+        current,
+        delete_lookup_env,
+        deleted_param_field_write_slots,
+        deleted_param_field_index_write_slots,
+        materialization_site=materialization_site,
+    )
+    return _apply_maybe_field_index_writes(
+        host,
+        summary,
+        arg_exprs,
+        args,
+        current,
+        delete_lookup_env,
+        materialization_site=materialization_site,
+    )
