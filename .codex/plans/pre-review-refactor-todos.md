@@ -541,7 +541,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 - [x] 已将当前稳定的 session/orchestrator/typed-host 边界合并回 `.codex/design/architecture.md`；历史过程记录与未完成架构库存仍保留在计划文档。
 - [x] 更新 `.codex/review/compiler-review.md` 的路线、决策和最终验证证据。
 - [x] 实现覆盖面和验证结论已同步更新 `.codex/review/grammar-implementation-audit.md`。
-- [ ] 保持 `unimplemented-requirements.md` 中 UR-001 至 UR-005 的产品功能待办独立，不把功能缺口混入纯重构完成度。
+- [x] 已核对 `unimplemented-requirements.md`：UR-001 至 UR-005 仍作为独立产品功能待办保留，未混入本次纯重构完成度。
 
 ### PRE-013：只在全部批次结束后运行一次最终全量门禁
 
