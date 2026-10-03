@@ -2439,6 +2439,10 @@ container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`�
 coding-standard strict `979 modules / 0 findings`、TypeFlow `2129 passed / 383 subtests` 通过，提交 `29674b0f`；未改变参数名/必需数量、
 dispatch 顺序、ownership 或 HIR/MIR/LLVM ABI。
 
+2026-10-03 TypeFlow builtin signature family split：`builtin_method_signatures.py` 内的字符串、序列/range、字典和集合
+判定已分别提取为纯 helper，入口只保留 type-object、contains/copy 优先级与 family 顺序编排；目标 BasedPyright `0 errors / 0 warnings`、
+TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，提交 `b0d56927`。未改变 builtin 参数契约、ownership 或 HIR/MIR/LLVM ABI。
+
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
 `builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow

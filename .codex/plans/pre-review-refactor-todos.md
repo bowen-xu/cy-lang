@@ -4999,6 +4999,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 该批次只拆离无状态 signature 分析，不改变递归算法、ownership、HIR/MIR/LLVM ABI；其余 builtin 长方法、三大 composition root
   完整迁移和 PRE-013 最终全量门禁仍未完成。
 
+### 2026-10-03 PRE-010 TypeFlow builtin signature family split
+
+- 将 `builtin_method_signatures.py` 内的字符串、序列/range、字典和集合 signature 判定分别提取为纯 helper；入口只负责
+  type-object、contains/copy 优先级和 family 顺序编排。
+- 保持每个 builtin 的参数名、必需参数数量和原有优先级；compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与
+  TypeFlow `2129 passed / 383 subtests` 通过，提交 `b0d56927`。
+- 该批次继续只处理无状态表驱动逻辑；递归算法、三大 composition root 完整迁移和 PRE-013 最终全量门禁仍未完成。
+
 ### 2026-10-03 PRE-010 TypeFlow nested field-index-field orchestration
 
 - 将 `SummaryEffectApplication._apply_summary_field_index_field_writes` 的 required/maybe 两个循环迁入
