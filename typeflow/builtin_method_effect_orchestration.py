@@ -32,6 +32,63 @@ class BuiltinMethodEffectOrchestrationHost(Protocol):
     _apply_named_custom_type_effects: Callable[..., tuple[TypeEnv, bool]]
 
 
+def _apply_receiver_dispatch_effects(
+    host: BuiltinMethodEffectOrchestrationHost,
+    expr: MethodCall,
+    positional_exprs: tuple[Expr, ...],
+    kwarg_exprs: tuple[tuple[str, Expr], ...],
+    receiver: AbstractValue,
+    args: list[AbstractValue],
+    kwargs: tuple[tuple[str, AbstractValue], ...],
+    env: TypeEnv,
+    *,
+    call_site: str | None,
+    stop_iteration_only: bool,
+) -> TypeEnv:
+    """按 receiver 的具体 type 合并 builtin/custom effect 分支。"""
+    current = TypeEnv.unreachable()
+    matched = False
+    for typ in host._method_receiver_dispatch_types(  # pyright: ignore[reportPrivateUsage]
+        receiver
+    ):
+        member_receiver = receiver.with_type_set(
+            TypeSet.of(typ), origin=f"builtin method effects {typ}"
+        )
+        branch, branch_matched = host._apply_named_builtin_type_effects(  # pyright: ignore[reportPrivateUsage]
+            expr,
+            positional_exprs,
+            kwarg_exprs,
+            member_receiver,
+            args[1:],
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if branch_matched:
+            current = current.join(branch, max_members=host.max_variant_members)
+            matched = True
+            continue
+        custom_branch, custom_matched = host._apply_named_custom_type_effects(  # pyright: ignore[reportPrivateUsage]
+            typ,
+            expr,
+            positional_exprs,
+            kwarg_exprs,
+            receiver,
+            args[1:],
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if custom_matched:
+            current = current.join(
+                custom_branch, max_members=host.max_variant_members
+            )
+            matched = True
+    return current if matched else env
+
+
 def apply_method_call_effects_named(
     host: BuiltinMethodEffectOrchestrationHost,
     expr: MethodCall,
@@ -69,19 +126,6 @@ def apply_method_call_effects_named(
         host
         ._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
     )
-    receiver_dispatch_types = (
-        host
-        ._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    apply_builtin_effects = (
-        host
-        ._apply_named_builtin_type_effects  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-    apply_custom_effects = (
-        host
-        ._apply_named_custom_type_effects  # pyright: ignore[reportPrivateUsage] 跨界
-    )
-
     if not kwargs:
         return apply_method_effects(
             expr,
@@ -134,42 +178,15 @@ def apply_method_call_effects_named(
             call_site=call_site,
             stop_iteration_only=stop_iteration_only,
         )
-    current = TypeEnv.unreachable()
-    matched = False
-    for typ in receiver_dispatch_types(receiver):
-        member_receiver = receiver.with_type_set(
-            TypeSet.of(typ), origin=f"builtin method effects {typ}"
-        )
-        branch, branch_matched = apply_builtin_effects(
-            expr,
-            positional_exprs,
-            kwarg_exprs,
-            member_receiver,
-            args[1:],
-            kwargs,
-            env,
-            call_site=call_site,
-            stop_iteration_only=stop_iteration_only,
-        )
-        if branch_matched:
-            current = current.join(branch, max_members=host.max_variant_members)
-            matched = True
-            continue
-        custom_branch, custom_matched = apply_custom_effects(
-            typ,
-            expr,
-            positional_exprs,
-            kwarg_exprs,
-            receiver,
-            args[1:],
-            kwargs,
-            env,
-            call_site=call_site,
-            stop_iteration_only=stop_iteration_only,
-        )
-        if custom_matched:
-            current = current.join(
-                custom_branch, max_members=host.max_variant_members
-            )
-            matched = True
-    return current if matched else env
+    return _apply_receiver_dispatch_effects(
+        host,
+        expr,
+        positional_exprs,
+        kwarg_exprs,
+        receiver,
+        args,
+        kwargs,
+        env,
+        call_site=call_site,
+        stop_iteration_only=stop_iteration_only,
+    )
