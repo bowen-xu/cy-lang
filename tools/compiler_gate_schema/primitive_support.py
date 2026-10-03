@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from tools.compiler_gate_policy import (
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
 )
@@ -32,9 +34,10 @@ def validate(summary: dict[str, object]) -> str | None:
         return "primitive_support summary JSON must report a positive inline primitive symbol count"
     support_sources = summary.get("runtime_support_sources")
     if not isinstance(support_sources, list) or not all(
-        isinstance(source, str) for source in support_sources
+        isinstance(source, str) for source in cast(list[object], support_sources)
     ):
         return "primitive_support summary JSON is missing runtime support source names"
+    support_sources = cast(list[str], support_sources)
     if not support_sources:
         return "primitive_support summary JSON must report runtime support source names"
     if support_sources != sorted(set(support_sources)):
@@ -48,9 +51,10 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     native_exports = summary.get("native_runtime_inline_primitive_exports")
     if not isinstance(native_exports, list) or not all(
-        isinstance(symbol, str) for symbol in native_exports
+        isinstance(symbol, str) for symbol in cast(list[object], native_exports)
     ):
         return "primitive_support summary JSON is missing native runtime inline primitive exports"
+    native_exports = cast(list[str], native_exports)
     if native_exports != sorted(set(native_exports)):
         return "primitive_support native runtime inline primitive exports must be sorted and unique"
     if native_exports:
@@ -58,6 +62,7 @@ def validate(summary: dict[str, object]) -> str | None:
     registry_sync = summary.get("generated_primitive_registry")
     if not isinstance(registry_sync, dict):
         return _missing_field("object", "generated_primitive_registry")
+    registry_sync = cast(dict[str, object], registry_sync)
     if registry_sync.get("in_sync") is not True:
         return "primitive_support generated primitive registry is not in sync with generator"
     for field in ("generator_path", "checked_in_path"):
@@ -67,7 +72,8 @@ def validate(summary: dict[str, object]) -> str | None:
                 f"field: {field}"
             )
     for field in ("generated_bytes", "checked_in_bytes"):
-        if not isinstance(registry_sync.get(field), int) or registry_sync[field] <= 0:
+        value = registry_sync.get(field)
+        if not isinstance(value, int) or value <= 0:
             return (
                 f"primitive_support generated primitive registry summary is missing positive "
                 f"integer field: {field}"
@@ -75,11 +81,13 @@ def validate(summary: dict[str, object]) -> str | None:
     lookup_index = summary.get("primitive_grounding_lookup_index")
     if not isinstance(lookup_index, dict):
         return _missing_field("object", "primitive_grounding_lookup_index")
+    lookup_index = cast(dict[str, object], lookup_index)
     if lookup_index.get("passed") is not True:
         return "primitive_support primitive grounding lookup index check did not pass"
     lookup_checks = lookup_index.get("checks")
     if not isinstance(lookup_checks, dict):
         return "primitive_support primitive grounding lookup index summary is missing checks object"
+    lookup_checks = cast(dict[str, object], lookup_checks)
     for field in (
         "primitive_functions_are_cached",
         "primitive_symbol_index_is_cached",
@@ -105,7 +113,7 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     lookup_errors = lookup_index.get("errors")
     if not isinstance(lookup_errors, list) or not all(
-        isinstance(error, str) for error in lookup_errors
+        isinstance(error, str) for error in cast(list[object], lookup_errors)
     ):
         return (
             "primitive_support primitive grounding lookup index summary is missing "
@@ -116,11 +124,13 @@ def validate(summary: dict[str, object]) -> str | None:
     mir_grounding = summary.get("primitive_operator_mir_grounding")
     if not isinstance(mir_grounding, dict):
         return _missing_field("object", "primitive_operator_mir_grounding")
+    mir_grounding = cast(dict[str, object], mir_grounding)
     if mir_grounding.get("passed") is not True:
         return "primitive_support user primitive operator MIR grounding check did not pass"
     checked_functions = mir_grounding.get("checked_functions")
     if not isinstance(checked_functions, dict) or not checked_functions:
         return "primitive_support MIR grounding summary must report checked functions"
+    checked_functions = cast(dict[str, object], checked_functions)
     required_operator_targets = primitive_operator_gate_expected_targets()
     missing_checked_functions = sorted(set(required_operator_targets) - set(checked_functions))
     if missing_checked_functions:
@@ -135,29 +145,31 @@ def validate(summary: dict[str, object]) -> str | None:
                 "primitive_support MIR grounding summary checked function entry must be an object: "
                 + function_name
             )
+        function_summary = cast(dict[str, object], function_summary)
         for field in ("expected_targets", "actual_targets"):
             targets = function_summary.get(field)
             if not isinstance(targets, list) or not all(
-                isinstance(target, str) for target in targets
+                isinstance(target, str) for target in cast(list[object], targets)
             ):
                 return (
                     f"primitive_support MIR grounding summary checked function entry is missing "
                     f"string array field: {function_name}.{field}"
                 )
+            targets = cast(list[str], targets)
             if targets != sorted(set(targets)):
                 return (
                     f"primitive_support MIR grounding summary checked function field must "
                     f"be sorted and unique: {function_name}.{field}"
                 )
-        missing_expected_targets = sorted(
-            required_targets - set(function_summary["expected_targets"])
-        )
+        expected_targets = cast(list[str], function_summary["expected_targets"])
+        actual_targets = cast(list[str], function_summary["actual_targets"])
+        missing_expected_targets = sorted(required_targets - set(expected_targets))
         if missing_expected_targets:
             return (
                 f"primitive_support MIR grounding summary missing required expected target(s) "
                 f"for {function_name}: "
             ) + ", ".join(missing_expected_targets)
-        missing_actual_targets = sorted(required_targets - set(function_summary["actual_targets"]))
+        missing_actual_targets = sorted(required_targets - set(actual_targets))
         if missing_actual_targets:
             return (
                 f"primitive_support MIR grounding summary missing required actual target(s) "
@@ -170,7 +182,7 @@ def validate(summary: dict[str, object]) -> str | None:
         return "primitive_support MIR grounding summary reports user numeric opcode leaks"
     mir_grounding_errors = mir_grounding.get("errors")
     if not isinstance(mir_grounding_errors, list) or not all(
-        isinstance(error, str) for error in mir_grounding_errors
+        isinstance(error, str) for error in cast(list[object], mir_grounding_errors)
     ):
         return "primitive_support MIR grounding summary is missing string array field: errors"
     if mir_grounding_errors:
@@ -178,6 +190,7 @@ def validate(summary: dict[str, object]) -> str | None:
     o0_inline_body = summary.get("primitive_operator_o0_inline_body")
     if not isinstance(o0_inline_body, dict):
         return _missing_field("object", "primitive_operator_o0_inline_body")
+    o0_inline_body = cast(dict[str, object], o0_inline_body)
     if o0_inline_body.get("passed") is not True:
         return (
             "primitive_support representative primitive operator O0 inline body check did not pass"
@@ -188,21 +201,27 @@ def validate(summary: dict[str, object]) -> str | None:
         "missing_expected_symbols",
     ):
         values = o0_inline_body.get(field)
-        if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+        if not isinstance(values, list) or not all(
+            isinstance(value, str) for value in cast(list[object], values)
+        ):
             return (
                 f"primitive_support O0 inline body summary is missing string array field: {field}"
             )
+        values = cast(list[str], values)
         if values != sorted(set(values)):
             return (
                 f"primitive_support O0 inline body summary field must be sorted and unique: {field}"
             )
     if not o0_inline_body["expected_symbols"]:
         return "primitive_support O0 inline body summary must report expected symbols"
+    expected_symbols = cast(list[str], o0_inline_body["expected_symbols"])
+    used_inline_symbols = cast(list[str], o0_inline_body["used_inline_primitive_symbols"])
+    missing_expected_symbols = cast(list[str], o0_inline_body["missing_expected_symbols"])
     required_operator_symbols = sorted(
         {symbol for targets in required_operator_targets.values() for symbol in targets}
     )
     missing_o0_expected_symbols = sorted(
-        set(required_operator_symbols) - set(o0_inline_body["expected_symbols"])
+        set(required_operator_symbols) - set(expected_symbols)
     )
     if missing_o0_expected_symbols:
         return (
@@ -210,14 +229,14 @@ def validate(summary: dict[str, object]) -> str | None:
             + ", ".join(missing_o0_expected_symbols)
         )
     missing_o0_used_symbols = sorted(
-        set(required_operator_symbols) - set(o0_inline_body["used_inline_primitive_symbols"])
+        set(required_operator_symbols) - set(used_inline_symbols)
     )
     if missing_o0_used_symbols:
         return (
             "primitive_support O0 inline body summary missing required used symbol(s): "
             + ", ".join(missing_o0_used_symbols)
         )
-    if o0_inline_body["missing_expected_symbols"]:
+    if missing_expected_symbols:
         return (
             "primitive_support O0 inline body summary reports missing expected inline "
             "primitive symbols"
@@ -225,6 +244,7 @@ def validate(summary: dict[str, object]) -> str | None:
     body_checks = o0_inline_body.get("o0_body_checks")
     if not isinstance(body_checks, dict):
         return "primitive_support O0 inline body summary is missing object field: o0_body_checks"
+    body_checks = cast(dict[str, object], body_checks)
     if body_checks.get("inline_body_module") is not True:
         return "primitive_support O0 inline body module check did not pass"
     used_count = body_checks.get("used_inline_primitive_symbol_count")
@@ -237,13 +257,16 @@ def validate(summary: dict[str, object]) -> str | None:
             "symbol count"
         )
     o0_errors = o0_inline_body.get("errors")
-    if not isinstance(o0_errors, list) or not all(isinstance(error, str) for error in o0_errors):
+    if not isinstance(o0_errors, list) or not all(
+        isinstance(error, str) for error in cast(list[object], o0_errors)
+    ):
         return "primitive_support O0 inline body summary is missing string array field: errors"
     if o0_errors:
         return "primitive_support O0 inline body summary reports errors"
     optimized_residual = summary.get("primitive_operator_optimized_residual")
     if not isinstance(optimized_residual, dict):
         return _missing_field("object", "primitive_operator_optimized_residual")
+    optimized_residual = cast(dict[str, object], optimized_residual)
     if optimized_residual.get("passed") is not True:
         return (
             "primitive_support representative primitive operator optimized residual "
@@ -263,9 +286,10 @@ def validate(summary: dict[str, object]) -> str | None:
             "primitive_support optimized residual summary must report checked optimization levels"
         )
     seen_opts: set[str] = set()
-    for item in residual_checks:
+    for item in cast(list[object], residual_checks):
         if not isinstance(item, dict):
             return "primitive_support optimized residual check entries must be objects"
+        item = cast(dict[str, object], item)
         opt = item.get("opt")
         if not isinstance(opt, str) or not opt:
             return "primitive_support optimized residual check entry is missing opt"
@@ -295,7 +319,7 @@ def validate(summary: dict[str, object]) -> str | None:
         ) + ", ".join(unexpected_residual_opts)
     residual_errors = optimized_residual.get("errors")
     if not isinstance(residual_errors, list) or not all(
-        isinstance(error, str) for error in residual_errors
+        isinstance(error, str) for error in cast(list[object], residual_errors)
     ):
         return "primitive_support optimized residual summary is missing string array field: errors"
     if residual_errors:
@@ -303,11 +327,13 @@ def validate(summary: dict[str, object]) -> str | None:
     conversion_ir = summary.get("primitive_conversion_ir")
     if not isinstance(conversion_ir, dict):
         return _missing_field("object", "primitive_conversion_ir")
+    conversion_ir = cast(dict[str, object], conversion_ir)
     if conversion_ir.get("passed") is not True:
         return "primitive_support primitive conversion IR check did not pass"
     conversion_checks = conversion_ir.get("checks")
     if not isinstance(conversion_checks, dict):
         return "primitive_support primitive conversion IR summary is missing object field: checks"
+    conversion_checks = cast(dict[str, object], conversion_checks)
     for field in (
         "widen_signed_uses_sext",
         "widen_unsigned_uses_zext",
@@ -329,7 +355,7 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     conversion_errors = conversion_ir.get("errors")
     if not isinstance(conversion_errors, list) or not all(
-        isinstance(error, str) for error in conversion_errors
+        isinstance(error, str) for error in cast(list[object], conversion_errors)
     ):
         return (
             "primitive_support primitive conversion IR summary is missing string array "
@@ -340,6 +366,7 @@ def validate(summary: dict[str, object]) -> str | None:
     fallback_guard = summary.get("primitive_numeric_opcode_fallback_guard")
     if not isinstance(fallback_guard, dict):
         return _missing_field("object", "primitive_numeric_opcode_fallback_guard")
+    fallback_guard = cast(dict[str, object], fallback_guard)
     if fallback_guard.get("passed") is not True:
         return "primitive_support numeric opcode fallback guard check did not pass"
     fallback_checks = fallback_guard.get("checks")
@@ -348,6 +375,7 @@ def validate(summary: dict[str, object]) -> str | None:
             "primitive_support numeric opcode fallback guard summary is missing object "
             "field: checks"
         )
+    fallback_checks = cast(dict[str, object], fallback_checks)
     for field in (
         "numeric_guard_helper_present",
         "numeric_guard_called_before_map_binop",
@@ -378,7 +406,7 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     fallback_errors = fallback_guard.get("errors")
     if not isinstance(fallback_errors, list) or not all(
-        isinstance(error, str) for error in fallback_errors
+        isinstance(error, str) for error in cast(list[object], fallback_errors)
     ):
         return (
             "primitive_support numeric opcode fallback guard summary is missing string "
@@ -388,10 +416,9 @@ def validate(summary: dict[str, object]) -> str | None:
         return "primitive_support numeric opcode fallback guard summary reports errors"
     generation_errors = summary.get("primitive_registry_generation_errors")
     if not isinstance(generation_errors, list) or not all(
-        isinstance(error, str) for error in generation_errors
+        isinstance(error, str) for error in cast(list[object], generation_errors)
     ):
         return _missing_field("array", "primitive_registry_generation_errors")
     if generation_errors:
         return "primitive_support summary JSON reports primitive registry generation errors"
-    return None
     return None
