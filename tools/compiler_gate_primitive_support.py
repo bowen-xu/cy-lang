@@ -6,6 +6,7 @@ import os
 import runpy
 import tempfile
 from pathlib import Path
+from typing import Protocol, cast
 
 from tools.compiler_gate_policy import ROOT
 from tools.compiler_gate_primitives import (
@@ -19,6 +20,14 @@ from tools.compiler_gate_sources import read_gate_source
 from tools.json_contracts import object_items
 
 __all__: list[str] = []
+
+
+class _LLJITRuntime(Protocol):
+    """声明 primitive gate 需要的 LLJIT runtime capability。"""
+
+    def cy_support_runtime_symbols(self) -> dict[str, int]:
+        """返回 native support runtime 导出的符号表。"""
+        ...
 
 
 def native_runtime_inline_primitive_exports(
@@ -39,7 +48,7 @@ def generated_primitive_registry_summary(*, root: Path) -> dict[str, object]:
         old_cwd = Path.cwd()
         try:
             os.chdir(tmp_path)
-            runpy.run_path(str(generator_path), run_name="__main__")
+            _ = runpy.run_path(str(generator_path), run_name="__main__")
         finally:
             os.chdir(old_cwd)
         generated = (output_dir / "primitive_types.py").read_text(encoding="utf-8")
@@ -75,7 +84,8 @@ def primitive_support_guard_summary() -> dict[str, object]:
     symbols = inline_primitive_symbols()
     native_runtime_exports: list[str] = []
     try:
-        runtime_symbols = load_lljit().cy_support_runtime_symbols()
+        runtime = cast(_LLJITRuntime, cast(object, load_lljit()))
+        runtime_symbols = runtime.cy_support_runtime_symbols()
         native_runtime_exports = native_runtime_inline_primitive_exports(
             runtime_symbols, symbols
         )
@@ -83,6 +93,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
         errors.append(
             f"native runtime symbol export check failed: {type(exc).__name__}: {exc}"
         )
+    registry_sync: dict[str, object]
     try:
         registry_sync = generated_primitive_registry_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -96,6 +107,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
         errors.append(
             f"primitive registry generation failed: {type(exc).__name__}: {exc}"
         )
+    lookup_index: dict[str, object]
     try:
         lookup_index = primitive_grounding_lookup_index_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -110,6 +122,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             ],
         }
         errors.extend(str(error) for error in object_items(lookup_index.get("errors")))
+    mir_grounding: dict[str, object]
     try:
         mir_grounding = primitive_operator_mir_grounding_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -122,6 +135,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             ],
         }
         errors.extend(str(error) for error in object_items(mir_grounding.get("errors")))
+    o0_inline_body: dict[str, object]
     try:
         o0_inline_body = primitive_operator_o0_inline_body_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -136,6 +150,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             ],
         }
         errors.extend(str(error) for error in object_items(o0_inline_body.get("errors")))
+    optimized_residual: dict[str, object]
     try:
         optimized_residual = primitive_operator_optimized_residual_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -148,6 +163,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             ],
         }
         errors.extend(str(error) for error in object_items(optimized_residual.get("errors")))
+    conversion_ir: dict[str, object]
     try:
         conversion_ir = primitive_conversion_ir_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
@@ -159,6 +175,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             ],
         }
         errors.extend(str(error) for error in object_items(conversion_ir.get("errors")))
+    fallback_guard: dict[str, object]
     try:
         fallback_guard = primitive_numeric_opcode_fallback_guard_summary(root=ROOT)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
