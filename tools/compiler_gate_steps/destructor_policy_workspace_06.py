@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import (
     COMPILER_GATE_ROOT,
@@ -19,12 +21,33 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyWorkspaceState(Protocol):
+    """声明本阶段的 shadowing、alias 和 nested-helper 探针状态。"""
+
+    tmp: str
+    tmp_path: Path
+    errors: list[str]
+    checks: dict[str, bool]
+    for_target_shadowed_receiver_path: Path
+    hidden_helper_boundary_path: Path
+    scoped_for_target_outer_receiver_path: Path
+    match_shadowed_receiver_path: Path
+    nested_helper_match_shadowed_receiver_path: Path
+    local_constructor_alias_path: Path
+    nested_helper_local_constructor_alias_path: Path
+    local_constructor_alias_method_call_ir_checks: dict[str, bool]
+    nested_helper_local_constructor_alias_method_call_ir_checks: dict[str, bool]
+    ir: str
+    main_ir: str
+    dtor_ir: str
+    outer_ir: str
+
+
+def run(state: _DestructorPolicyWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -57,7 +80,7 @@ def run(state: CompilerGateState) -> object:
     state.scoped_for_target_outer_receiver_path = (
         state.tmp_path / "scoped_for_target_outer_receiver_destructor.cy"
     )
-    state.scoped_for_target_outer_receiver_path.write_text(
+    _ = state.scoped_for_target_outer_receiver_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad helper")\n\n                cl'
@@ -88,7 +111,7 @@ def run(state: CompilerGateState) -> object:
     state.match_shadowed_receiver_path = (
         state.tmp_path / "match_shadowed_receiver_destructor.cy"
     )
-    state.match_shadowed_receiver_path.write_text(
+    _ = state.match_shadowed_receiver_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad helper")\n\n                cl'
@@ -126,7 +149,7 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_match_shadowed_receiver_path = (
         state.tmp_path / "nested_helper_match_shadowed_receiver_destructor.cy"
     )
-    state.nested_helper_match_shadowed_receiver_path.write_text(
+    _ = state.nested_helper_match_shadowed_receiver_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad helper")\n\n                cl'
@@ -168,7 +191,7 @@ def run(state: CompilerGateState) -> object:
     state.local_constructor_alias_path = (
         state.tmp_path / "throwing_local_constructor_alias_destructor.cy"
     )
-    state.local_constructor_alias_path.write_text(
+    _ = state.local_constructor_alias_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad destructor local alias")\n\n  '
@@ -225,7 +248,7 @@ def run(state: CompilerGateState) -> object:
     state.nested_helper_local_constructor_alias_path = (
         state.tmp_path / "throwing_nested_helper_local_constructor_alias_destructor.cy"
     )
-    state.nested_helper_local_constructor_alias_path.write_text(
+    _ = state.nested_helper_local_constructor_alias_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad nested helper local alias")\n'
