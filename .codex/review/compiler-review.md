@@ -2699,6 +2699,10 @@ Protocol、兼容测试 seam 和调用返回值；两者均达到 BasedPyright `
 随后收口 `typeflow_report_embedded.py` 的 AST visitor override、类状态字段与文件写入返回值；目标 BasedPyright 达到 `0 errors / 0 warnings`，
 Ruff/compileall 通过，提交 `0d2e0dec`。未改变 TypeFlow report 的提取语义、HIR/MIR/LLVM ABI 或 LLJIT/native IR 边界。
 
+随后收口 `cy_lljit_audit_cli.py` 的 argparse Action、JSON 文件写入与多段诊断字符串返回值；目标 BasedPyright 达到
+`0 errors / 0 warnings`，Ruff/compileall 通过，CLI 精准回归 `3 passed`，提交 `90ba91a6`。未改变 LLJIT audit gate、provider、
+native ABI 或 producer migration 判定。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；

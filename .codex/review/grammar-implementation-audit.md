@@ -37,6 +37,11 @@
 - `typeflow_report_embedded.py` 达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，提交 `0d2e0dec`；未改变语法定义、
   TypeFlow report 提取语义、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR。
 
+### 2026-10-04 PRE-002 tools LLJIT audit CLI typing
+
+- `cy_lljit_audit_cli.py` 达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，CLI 精准回归 `3 passed`，提交 `90ba91a6`；
+  未改变语法定义、生成 parser、LLJIT audit gate、provider、native ABI 或 producer migration 判定。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；
