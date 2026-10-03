@@ -2504,4 +2504,8 @@ Ruff 与目标 BasedPyright `0 errors / 0 warnings` 通过，提交 `efd988be`�
 `external_lifecycle_prepare_07_checks.py` 的 `ExternalLifecyclePrepare07Checks` 工厂；阶段 `run` 仅安装显式状态并继续
 probe 编排，fail-closed 默认值和各场景字典隔离保持不变。新增状态工厂单元回归 `2 passed / 7 subtests`，目标模块
 compileall、Ruff、BasedPyright `0 errors / 0 warnings` 通过，提交 `4e17b378`；其余 gate `run`/`validate` 长方法、
-全量 runtime optimization gate 与 PRE-013 最终门禁仍待完成。
+其他职责闭包与 PRE-013 最终门禁仍待完成。
+
+随后完成该批次的重型 runtime optimization gate 复核：`95 passed / 747 subtests`（508.43s），并重新执行 compiler scope
+coding-standard strict：`599 modules / 0 findings`；未发现 external lifecycle 状态拆分回归。该结果仅关闭本轮 gate 证据，
+不等同于所有 tools 长方法或 PRE-013 最终全仓门禁已完成。
