@@ -87,6 +87,12 @@ def _infer_copy_method(
     call_expr: MethodCall | None,
 ) -> AbstractValue | None:
     """分析 list/dict/set copy，并保留静态常量和对象来源信息。"""
+    container_copy_result_type = host._container_copy_result_type  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    container_site_id = host._container_site_id  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    static_list_entries = host._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    static_list_prefix_entries = host._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    list_prefix_const_preserving_tail = host._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    static_dict_entries = host._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨模块 contract
 
     if args:
         raise TypeFlowError("copy expects 0 arguments")
@@ -99,27 +105,27 @@ def _infer_copy_method(
             TypeKind.SET,
         }:
             return None
-        result_type = host._container_copy_result_type(receiver, typ)
+        result_type = container_copy_result_type(receiver, typ)
         result_kind = TypeKind.LIST if typ.kind == TypeKind.ILIST else typ.kind
         object_ids = (
-            (host._container_site_id(call_expr, result_kind.value),)
+            (container_site_id(call_expr, result_kind.value),)
             if call_expr is not None
             else ()
         )
         const_value = UNKNOWN_CONST
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
-            entries = host._static_list_entries(receiver)
+            entries = static_list_entries(receiver)
             prefix = (
-                host._static_list_prefix_entries(receiver)
+                static_list_prefix_entries(receiver)
                 if typ.kind == TypeKind.LIST
                 else None
             )
             if entries is not None:
                 const_value = entries
             elif prefix is not None:
-                const_value = host._list_prefix_const_preserving_tail(receiver, prefix)
+                const_value = list_prefix_const_preserving_tail(receiver, prefix)
         elif typ.kind == TypeKind.DICT:
-            entries = host._static_dict_entries(receiver)
+            entries = static_dict_entries(receiver)
             if entries is not None:
                 const_value = entries
         result = result.join(
@@ -144,6 +150,7 @@ def _infer_string_method(
     call_expr: MethodCall | None,
 ) -> AbstractValue | None | object:
     """分析字符串 builtin，非字符串方法返回未处理标记。"""
+    infer_str_method = host._infer_str_method  # pyright: ignore[reportPrivateUsage] 跨模块 contract
 
     string_names = {
         "startswith",
@@ -193,7 +200,7 @@ def _infer_string_method(
         if typ != parse_type("str"):
             return None
         result = result.join(
-            host._infer_str_method(name, receiver, args, call_expr),
+            infer_str_method(name, receiver, args, call_expr),
             max_members=host.max_variant_members,
         )
     return result
@@ -206,43 +213,49 @@ def _infer_list_mutation_method(
     args: list[AbstractValue],
 ) -> AbstractValue | None | object:
     """分析 list 的 append/extend/insert 参数和返回值。"""
+    single_container_element_storage = host._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    value_assignable_to_storage = host._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    iterable_value_assignable_to_storage = host._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    iter_element_type_set = host._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    iter_element_storage_type = host._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    check_int_index = host._check_int_index  # pyright: ignore[reportPrivateUsage] 跨模块 contract
 
     if name not in {"append", "extend", "insert"}:
         return BUILTIN_METHOD_UNHANDLED
     for typ in receiver.type_set.members:
         if typ.kind != TypeKind.LIST or not typ.args:
             return None
-        element_type = host._single_container_element_storage(
+        element_type = single_container_element_storage(
             receiver, TypeKind.LIST
         ) or str(typ.args[0])
         if name == "append":
             if len(args) != 1:
                 raise TypeFlowError("list.append expects 1 argument")
-            if not host._value_assignable_to_storage(args[0], element_type):
+            if not value_assignable_to_storage(args[0], element_type):
                 raise TypeFlowError(
                     "list.append cannot accept "
-                    f"{args[0].type_set.to_storage_type()} for list element "
-                    f"type {typ.args[0]}"
+                    + f"{args[0].type_set.to_storage_type()} for list element "
+                    + f"type {typ.args[0]}"
                 )
         elif name == "extend":
             if len(args) != 1:
                 raise TypeFlowError("list.extend expects 1 argument")
-            if not host._iterable_value_assignable_to_storage(args[0], element_type):
-                element_set = host._iter_element_type_set(args[0])
-                element_storage = host._iter_element_storage_type(args[0], element_set)
+            if not iterable_value_assignable_to_storage(args[0], element_type):
+                element_set = iter_element_type_set(args[0])
+                element_storage = iter_element_storage_type(args[0], element_set)
                 raise TypeFlowError(
                     f"list.extend cannot accept element type {element_storage} "
-                    f"for list element type {typ.args[0]}"
+                    + f"for list element type {typ.args[0]}"
                 )
         elif name == "insert":
             if len(args) != 2:
                 raise TypeFlowError("list.insert expects 2 arguments")
-            host._check_int_index(args[0], "list.insert")
-            if not host._value_assignable_to_storage(args[1], element_type):
+            check_int_index(args[0], "list.insert")
+            if not value_assignable_to_storage(args[1], element_type):
                 raise TypeFlowError(
                     "list.insert cannot accept "
-                    f"{args[1].type_set.to_storage_type()} for list element "
-                    f"type {typ.args[0]}"
+                    + f"{args[1].type_set.to_storage_type()} for list element "
+                    + f"type {typ.args[0]}"
                 )
     return AbstractValue.of_type("NoneType", origin=f"list.{name}")
 
