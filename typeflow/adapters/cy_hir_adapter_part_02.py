@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirClass
 
@@ -29,6 +29,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def adapt_function(
         self: _CyHIRAdapterHost,
         node: object,
@@ -77,6 +78,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         function = self._adapt_function_write_contract(node, function)
         return self._adapt_function_delete_contract(node, function)
 
+    @override
     def _adapt_function_return_contract(
         self: _CyHIRAdapterHost,
         node: object,
@@ -116,6 +118,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             declared_return_deref_param=self._adapt_return_deref_param(node),
         )
 
+    @override
     def _adapt_function_write_contract(
         self: _CyHIRAdapterHost,
         node: object,
@@ -195,6 +198,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             ),
         )
 
+    @override
     def _adapt_function_delete_contract(
         self: _CyHIRAdapterHost,
         node: object,
@@ -240,6 +244,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             ),
         )
 
+    @override
     def _adapt_method_params(
         self: _CyHIRAdapterHost,
         node: object,
@@ -250,14 +255,15 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return params
         return (FunctionParam("self", owner_class, params[0].default), *params[1:])
 
+    @override
     def adapt_class(
         self: _CyHIRAdapterHost, node: object, *, module: str | None = None
     ) -> ClassDef:
         """提供 TypeFlow 的 adapt_class 操作。"""
         if not isinstance(node, cy.HirClass):
             raise UnsupportedHIRNode(node)
-        fields = []
-        methods = []
+        fields: list[FieldDef] = []
+        methods: list[FunctionDef] = []
         associated_types: dict[str, str | None] = {}
         resolved_associated_types = node.associated_type_bindings
         for member in node.members:
@@ -277,14 +283,14 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 )
             elif isinstance(member, cy.HirAssociatedTypeDecl):
                 associated_types[member.name] = self.adapt_type(member.type_annotation)
-        if resolved_associated_types is not None:
+        if resolved_associated_types:
             associated_types.update(
                 {
                     name: self.adapt_type(annotation)
                     for name, annotation in resolved_associated_types.items()
                 }
             )
-        known_fields = {field.name for field in fields}
+        known_fields: set[str] = {field.name for field in fields}
         for name, annotation in node.field_types.items():
             if name in known_fields:
                 continue
@@ -326,6 +332,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             module=module,
         )
 
+    @override
     def _constructor_field_defs(
         self: _CyHIRAdapterHost, node: HirClass, known_fields: set[str]
     ) -> tuple[FieldDef, ...]:
@@ -348,6 +355,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 known_fields.add(field.name)
         return tuple(fields)
 
+    @override
     def _constructor_field_def_from_stmt(
         self: _CyHIRAdapterHost,
         stmt: object,
