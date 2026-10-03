@@ -72,6 +72,125 @@ class _ContainerConstructorsHost(Protocol):
     _infer_multi_source_dict_constructor_call: Callable[..., AbstractValue]
 
 
+def _infer_tuple_constructor(
+    host: _ContainerConstructorsHost,
+    args: list[AbstractValue],
+) -> AbstractValue:
+    """推导 tuple 构造器，并要求 source 具有静态长度。"""
+
+    if not args:
+        return host._tuple_literal_from_values([])
+    entries = host._static_iterable_entries(args[0])
+    if entries is not None:
+        return host._tuple_literal_from_values(list(entries))
+    if not args[0].type_set.is_top and len(args[0].type_set.members) == 1:
+        typ = next(iter(args[0].type_set.members))
+        if typ.kind == TypeKind.TUPLE:
+            return args[0].with_type_set(args[0].type_set, origin="tuple constructor")
+    dynamic_entries = host._dynamic_tuple_entries_from_sized_iterable(args[0])
+    if dynamic_entries is not None:
+        return host._tuple_literal_from_values(list(dynamic_entries))
+    raise TypeFlowError("tuple(...) requires a statically sized iterable")
+
+
+def _infer_list_or_set_constructor(
+    host: _ContainerConstructorsHost,
+    name: str,
+    args: list[AbstractValue],
+    call_site: str | None,
+) -> AbstractValue:
+    """推导 list/set 构造器及其静态 entry/ownership facts。"""
+
+    if not args:
+        return AbstractValue.of_type(
+            f"{name}[unknown]",
+            object_ids=(call_site,) if call_site is not None else (),
+            const_value=(),
+            origin=f"{name} constructor",
+        )
+    element_set = host._iter_element_type_set(args[0])
+    element_storage_type = host._container_constructor_element_storage(
+        name, args[0], element_set
+    )
+    if name == "set":
+        host._check_hashable_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
+            "set element",
+        )
+    result = AbstractValue.of_type(
+        f"{name}[{element_storage_type}]",
+        object_ids=(call_site,) if call_site is not None else (),
+        local_ref_targets=args[0].local_ref_targets,
+        contained_object_ids=host._iter_element_contained_object_ids(args[0]),
+        origin=f"{name} constructor",
+    )
+    entries = host._static_iterable_entries(args[0])
+    if entries is None:
+        if name == "list":
+            dynamic_entries = host._dynamic_entries_from_sized_iterable(
+                args[0], "list constructor"
+            )
+            if dynamic_entries is not None:
+                return replace(
+                    result,
+                    local_ref_targets=host._values_local_ref_targets(dynamic_entries),
+                    contained_object_ids=host._values_contained_object_ids(dynamic_entries),
+                    const_value=dynamic_entries,
+                )
+            prefix = host._static_iterable_prefix_entries(args[0])
+            if prefix is not None:
+                return replace(
+                    result,
+                    local_ref_targets=args[0].local_ref_targets
+                    | host._values_local_ref_targets(prefix),
+                    contained_object_ids=args[0].contained_object_ids
+                    | host._values_contained_object_ids(prefix),
+                    const_value=host._list_prefix_const_preserving_tail(args[0], prefix),
+                )
+        if name == "set":
+            dynamic_entries = host._dynamic_entries_from_sized_iterable(
+                args[0], "set constructor"
+            )
+            if dynamic_entries is not None:
+                set_entries = join_static_set_entries(
+                    (),
+                    tuple(
+                        host._static_set_maybe_present_entry(item)
+                        if item.const_value is UNKNOWN_CONST
+                        else item
+                        for item in dynamic_entries
+                    ),
+                )
+                return replace(
+                    result,
+                    local_ref_targets=args[0].local_ref_targets
+                    | host._values_local_ref_targets(set_entries),
+                    contained_object_ids=args[0].contained_object_ids
+                    | host._values_contained_object_ids(set_entries),
+                    const_value=set_entries,
+                )
+            set_prefix_entries = host._static_set_prefix_update_entries((), args[0])
+            if set_prefix_entries is None:
+                return result
+            return replace(
+                result,
+                local_ref_targets=args[0].local_ref_targets
+                | host._values_local_ref_targets(set_prefix_entries),
+                contained_object_ids=args[0].contained_object_ids
+                | host._values_contained_object_ids(set_prefix_entries),
+                const_value=set_prefix_entries,
+            )
+        return result
+    if name == "set":
+        entries = join_static_set_entries((), entries)
+    return replace(
+        result,
+        local_ref_targets=host._values_local_ref_targets(entries),
+        contained_object_ids=host._values_contained_object_ids(entries),
+        const_value=entries,
+    )
+
+
 class ContainerConstructors:
     """推导 list/set/tuple/dict constructor 和 iterable source。"""
 
@@ -87,107 +206,8 @@ class ContainerConstructors:
         if len(args) > 1:
             raise TypeFlowError(f"{name}(...) expects 0 or 1 arguments")
         if name == "tuple":
-            if not args:
-                return self._tuple_literal_from_values([])
-            entries = self._static_iterable_entries(args[0])
-            if entries is not None:
-                return self._tuple_literal_from_values(list(entries))
-            if not args[0].type_set.is_top and len(args[0].type_set.members) == 1:
-                typ = next(iter(args[0].type_set.members))
-                if typ.kind == TypeKind.TUPLE:
-                    return args[0].with_type_set(args[0].type_set, origin="tuple constructor")
-            dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(args[0])
-            if dynamic_entries is not None:
-                return self._tuple_literal_from_values(list(dynamic_entries))
-            raise TypeFlowError("tuple(...) requires a statically sized iterable")
-        if not args:
-            return AbstractValue.of_type(
-                f"{name}[unknown]",
-                object_ids=(call_site,) if call_site is not None else (),
-                const_value=(),
-                origin=f"{name} constructor",
-            )
-        element_set = self._iter_element_type_set(args[0])
-        element_storage_type = self._container_constructor_element_storage(
-            name, args[0], element_set
-        )
-        if name == "set":
-            self._check_hashable_type_set(
-                TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
-                "set element",
-            )
-        result = AbstractValue.of_type(
-            f"{name}[{element_storage_type}]",
-            object_ids=(call_site,) if call_site is not None else (),
-            local_ref_targets=args[0].local_ref_targets,
-            contained_object_ids=self._iter_element_contained_object_ids(args[0]),
-            origin=f"{name} constructor",
-        )
-        entries = self._static_iterable_entries(args[0])
-        if entries is None:
-            if name == "list":
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(
-                    args[0], "list constructor"
-                )
-                if dynamic_entries is not None:
-                    return replace(
-                        result,
-                        local_ref_targets=self._values_local_ref_targets(dynamic_entries),
-                        contained_object_ids=self._values_contained_object_ids(dynamic_entries),
-                        const_value=dynamic_entries,
-                    )
-                prefix = self._static_iterable_prefix_entries(args[0])
-                if prefix is not None:
-                    return replace(
-                        result,
-                        local_ref_targets=args[0].local_ref_targets
-                        | self._values_local_ref_targets(prefix),
-                        contained_object_ids=args[0].contained_object_ids
-                        | self._values_contained_object_ids(prefix),
-                        const_value=self._list_prefix_const_preserving_tail(args[0], prefix),
-                    )
-            if name == "set":
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(
-                    args[0], "set constructor"
-                )
-                if dynamic_entries is not None:
-                    set_entries = join_static_set_entries(
-                        (),
-                        tuple(
-                            self._static_set_maybe_present_entry(item)
-                            if item.const_value is UNKNOWN_CONST
-                            else item
-                            for item in dynamic_entries
-                        ),
-                    )
-                    return replace(
-                        result,
-                        local_ref_targets=args[0].local_ref_targets
-                        | self._values_local_ref_targets(set_entries),
-                        contained_object_ids=args[0].contained_object_ids
-                        | self._values_contained_object_ids(set_entries),
-                        const_value=set_entries,
-                    )
-                set_prefix_entries = self._static_set_prefix_update_entries((), args[0])
-                if set_prefix_entries is None:
-                    return result
-                return replace(
-                    result,
-                    local_ref_targets=args[0].local_ref_targets
-                    | self._values_local_ref_targets(set_prefix_entries),
-                    contained_object_ids=args[0].contained_object_ids
-                    | self._values_contained_object_ids(set_prefix_entries),
-                    const_value=set_prefix_entries,
-                )
-            return result
-        if name == "set":
-            entries = join_static_set_entries((), entries)
-        return replace(
-            result,
-            local_ref_targets=self._values_local_ref_targets(entries),
-            contained_object_ids=self._values_contained_object_ids(entries),
-            const_value=entries,
-        )
+            return _infer_tuple_constructor(self, args)
+        return _infer_list_or_set_constructor(self, name, args, call_site)
 
     def _dynamic_tuple_entries_from_sized_iterable(
         self: _ContainerConstructorsHost,
