@@ -2692,6 +2692,10 @@ BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，LLJIT migration 
 `cy_lljit_status.py` 的列表/映射构造、subprocess JSON、字符串拼接和返回值边界；五个模块均达到 BasedPyright `0 errors / 0 warnings`，
 Ruff/compileall 通过，LLJIT blocker 精准回归 `1 passed`，提交 `b728c31a`。未改变语法、MIR/LLVM、native/LLJIT ABI 或 provider 行为。
 
+随后收口 `exception_abi_cy_audit.py` 的摘要行列表与格式化边界，以及 `compiler_runtime_optimization_gate.py` 的动态 gate step
+Protocol、兼容测试 seam 和调用返回值；两者均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，异常审计 batch summary
+精准回归 `4 passed`，提交 `4ec972fa`。未改变 exception ABI、zero-cost EH、gate fail-closed 证据或 native/LLJIT 行为。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
