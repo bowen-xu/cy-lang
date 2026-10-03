@@ -2698,3 +2698,8 @@ LLJIT/native IR 边界；TypeFlow 其余大方法、composition-root 完整迁�
 TypeFlow `2129 passed / 383 subtests`，精准 method/stop/effect 回归 `398 passed / 63 subtests`，Ruff/compileall 通过。
 该纯编排拆分不改变语法行为、StopIteration/ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；其余
 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `engine_static_membership.py` 的 tuple/list/set、dict view 与 iterator membership 按 family 拆为独立 helper（提交
+`fd8f1d9a`）；TypeFlow `2129 passed / 383 subtests`，精准 membership 回归 `168 passed / 13 subtests`，Ruff/compileall
+通过。该纯查询职责拆分不改变语法行为、静态事实/ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；
+其余 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。

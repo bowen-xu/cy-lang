@@ -528,6 +528,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   shape helper 拆分；入口仅保留顺序编排，保留删除屏蔽、unknown-index、ownership 与 join 语义。
 - [x] `builtin_method_type_effects.py` 的 StopIteration-only sort/iterable effect 分支已抽为独立 helper；
   通用入口仅保留参数归一化与 mutation/readonly dispatch。
+- [x] `engine_static_membership.py` 的 tuple/list/set、dict view 与 iterator membership 已按 family helper
+  拆分；入口仅保留 unknown-const guard 和 family dispatch。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5320,6 +5322,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   与 stop-prefix effect 顺序。
 - TypeFlow 完整回归 `2129 passed / 383 subtests`，精准 method/stop/effect 回归 `398 passed / 63 subtests`，
   Ruff/compileall 通过，提交 `c9c52b0c`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow static membership family helpers
+
+- 将 `engine_static_membership.py` 的 tuple/list/set、dict/keys/values/items view 与 iterator membership 分别提取为
+  family helper；入口仅保留 unknown-const guard 与 family dispatch，保持静态事实、dynamic marker、prefix 与 overlap
+  判定顺序。
+- TypeFlow 完整回归 `2129 passed / 383 subtests`，membership 精准回归 `168 passed / 13 subtests`，Ruff/compileall 通过，
+  提交 `fd8f1d9a`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 
