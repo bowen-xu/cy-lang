@@ -1,5 +1,12 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-004 TypeInferrer semantic session ownership
+
+- 新增 `TypeInferenceSemanticSession`，统一拥有 `TypeInferenceSession`、模块编排器与声明编排器；`TypeInferrer` 保留兼容入口，HIR BasedPyright、
+  Ruff、compileall 通过，结构/HIR 回归 `21 passed / 26 subtests`，提交 `a71f1a8f`。
+- 本批次只调整 HIR 语义编排 ownership，不改变语法定义、声明顺序、类型别名解析、推断行为、MIR/LLVM ABI、zero-cost EH 或 LLJIT/native ABI；
+  完整 feature analyzer/service 迁移仍待后续批次。
+
 ### 2026-10-04 PRE-002 TypeFlow assignability collaborator boundary
 
 - `typeflow/engine_type_assignability.py` 已将 class/interface identity、callable variance、generic binding 和 target expansion 协作者显式绑定，

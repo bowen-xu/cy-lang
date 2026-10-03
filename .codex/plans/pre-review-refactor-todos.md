@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `213 / 223` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,479 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,479 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -355,6 +355,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   session/collaborator 迁移仍未完成。
 - [x] `TypeInferrer` module orchestration 增量：将模块声明/协议检查与单态化函数推断追加拆为独立 helper，`infer()`
   仅保留 session 初始化、阶段顺序和结果返回；完整 semantic session/collaborator 迁移仍未完成。
+- [x] `TypeInferenceSemanticSession` 统一拥有 `TypeInferenceSession`、模块编排器和声明编排器；root 保留 `_session`、编排器属性与唯一
+  `infer/_infer_decl` 兼容入口，结构回归 `21 passed / 26 subtests`，提交 `a71f1a8f`。
 - [x] `TypeInferrer` 声明分派增量：新增 `type_inference_declarations.py` 与窄
   `TypeInferenceDeclarationHost`，由 `TypeInferenceDeclarationOrchestrator` 接管函数、类、协议和变量声明分派；
   root 保留显式声明能力入口与兼容 `_infer_decl`，类型别名预处理顺序不变。
@@ -5799,3 +5801,6 @@ summary materialization 或 zero-cost EH 语义。目标 BasedPyright、Ruff、c
 generic binding 和 target expansion 协作者，移除 85 个 protected/implicit-concat warnings；不改变类型可赋值、接口约束、callable effect 或 generic
 variance 语义。目标 BasedPyright、Ruff、compileall 通过，assignability/callable 精准回归 `163 passed / 229 subtests`，提交 `a584ec1e`；
 `basedpyright typeflow` 当前为 `7 errors / 6,479 warnings / 0 notes`。
+2026-10-04 PRE-004 TypeInferrer semantic session ownership：新增 `TypeInferenceSemanticSession`，统一拥有 `TypeInferenceSession`、模块编排器与
+声明编排器；`TypeInferrer` 保留 `_session`、编排器属性和唯一 `infer/_infer_decl` 兼容入口，未改变声明顺序、类型别名解析或推断行为。
+目标 HIR BasedPyright、Ruff、compileall 通过，结构/HIR 回归 `21 passed / 26 subtests`，提交 `a71f1a8f`；完整 feature analyzer/service 迁移仍待后续批次。

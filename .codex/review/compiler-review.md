@@ -2890,6 +2890,9 @@ field/index value 协作者显式绑定，移除 67 个 protected/unused-result 
 binding 和 target expansion 协作者显式绑定，移除 85 个 protected/implicit-concat warnings。目标 BasedPyright、Ruff、compileall 均通过，
 assignability/callable 精准回归 `163 passed / 229 subtests`，提交 `a584ec1e`；当前 TypeFlow 快照为 `7 errors / 6,479 warnings`。
 不改变类型可赋值、接口约束、callable effect、generic variance、TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-004 TypeInferrer semantic session ownership：新增 `TypeInferenceSemanticSession`，统一拥有 `TypeInferenceSession`、模块编排器与声明
+编排器；`TypeInferrer` 保留 `_session`、编排器属性和唯一 `infer/_infer_decl` 兼容入口。HIR BasedPyright、Ruff、compileall 通过，结构/HIR 回归
+`21 passed / 26 subtests`，提交 `a71f1a8f`；未改变声明顺序、类型别名解析、推断行为、MIR/LLVM ABI、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow lazy iterator consumption collaborator boundary：将 `engine_lazy_iterator_consumption.py` 的 lazy-iterator batch/source/callback、
 membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；目标 BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `d0b10ad0`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
