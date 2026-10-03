@@ -2562,3 +2562,7 @@ compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通
 2026-10-03 TypeFlow direct field boundary：参数对象的 definite/maybe direct field writes 已迁入
 `summary_field_writes.py`，保持 delete-slot、materialization-site、maybe field 与 ownership 语义；TypeFlow
 `2148 passed / 383 subtests`，提交 `c9e367a5`。该变化只收窄分析结构，不改变 Cy 语法或编译器 ABI。
+
+2026-10-03 TypeFlow contained/return boundary：contained-object 与 return-field 写入已迁入
+`summary_contained_return_writes.py`，保持 object identity、materialization 和 maybe ownership 规则；TypeFlow
+`2148 passed / 383 subtests`，提交 `d00bb53a`。该批次继续收窄 summary effect 职责，不改变 HIR/MIR/LLVM ABI。

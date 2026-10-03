@@ -4960,3 +4960,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `SummaryEffectApplication` 保留阶段顺序与兼容入口。
 - 保持 delete-slot 屏蔽、materialization-site、value-field 与 maybe-field 合并语义；TypeFlow 全量
   `2148 passed / 383 subtests`，Ruff/compileall、coding-standard strict `969 modules / 0 findings`，提交 `c9e367a5`。
+
+### 2026-10-03 PRE-010 TypeFlow contained/return writes
+
+- 新增 `typeflow/summary_contained_return_writes.py`，独立拥有 contained-object 与 return-field definite/maybe
+  materialization；`SummaryEffectApplication` 仅保留阶段编排。
+- 保持 contained object identity、return object materialization、maybe join 与 field ownership 语义；TypeFlow
+  `2148 passed / 383 subtests`，coding-standard strict `970 modules / 0 findings`，提交 `d00bb53a`。

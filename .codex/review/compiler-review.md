@@ -2386,3 +2386,8 @@ TypeFlow `2148 passed / 383 subtests`、Ruff、compileall 与 coding-standard st
 materialization 从 `engine_summary_effects.py` 迁出；root 继续拥有 effect 阶段顺序。TypeFlow
 `2148 passed / 383 subtests`、Ruff、compileall、coding-standard strict `969 modules / 0 findings` 通过，提交
 `c9e367a5`；未改变 delete-slot 屏蔽、materialization、ownership 或 summary convergence。
+
+2026-10-03 TypeFlow contained/return writes：新增 `summary_contained_return_writes.py`，将 contained-object 与
+return-field definite/maybe materialization 从 `engine_summary_effects.py` 迁出；summary effect 阶段顺序保持不变。
+TypeFlow `2148 passed / 383 subtests`、Ruff/compileall、coding-standard strict `970 modules / 0 findings` 通过，
+提交 `d00bb53a`；未改变 object identity、maybe join、ownership 或 summary convergence。
