@@ -82,7 +82,11 @@ def run(state: _CallableStoragePrepareState) -> object:
     Returns:
         更新后的 gate 状态。"""
     state.callable_cleanup_helpers_require_explicit_clean = (
-        callable_cleanup_helpers_require_explicit_clean(state)
+        callable_cleanup_helpers_require_explicit_clean(
+            state.method_source,
+            state.codegen_calls_source,
+            state.codegen_container_cleanup_source,
+        )
     )
     # Container key construction lives in the extracted module-level emitter.
     # Keep this source probe aligned with the real owner instead of the thin mixin.

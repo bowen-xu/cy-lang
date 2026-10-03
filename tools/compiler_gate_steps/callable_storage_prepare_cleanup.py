@@ -3,32 +3,34 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
 
 __all__: list[str] = ["callable_cleanup_helpers_require_explicit_clean"]
 
 
-class CallableStoragePrepareCleanupHost(Protocol):
-    """cleanup-helper evidence 查询所需的最小 gate host。"""
-
-    method_source: Callable[[str, str], str]
-    codegen_calls_source: str
-    codegen_container_cleanup_source: str
-
-
 def callable_cleanup_helpers_require_explicit_clean(
-    host: CallableStoragePrepareCleanupHost,
+    method_source: Callable[[str, str], str],
+    codegen_calls_source: str,
+    codegen_container_cleanup_source: str,
 ) -> bool:
-    """验证 callable copy/free/destructor helper 均使用显式 clean ABI。"""
+    """验证 callable copy/free/destructor helper 均使用显式 clean ABI。
 
-    copy_source = host.method_source(
-        host.codegen_calls_source, "_emit_callable_copy_value"
+    Args:
+        method_source: 从 gate 源码中读取单一方法实现的 reader。
+        codegen_calls_source: callable copy/free helper 所在源码。
+        codegen_container_cleanup_source: callable destructor helper 所在源码。
+
+    Returns:
+        三个 helper 均满足显式 clean ABI 时返回 True。
+    """
+
+    copy_source = method_source(
+        codegen_calls_source, "_emit_callable_copy_value"
     )
-    free_source = host.method_source(
-        host.codegen_calls_source, "_emit_callable_free_value"
+    free_source = method_source(
+        codegen_calls_source, "_emit_callable_free_value"
     )
-    destructor_source = host.method_source(
-        host.codegen_container_cleanup_source, "_callable_dtor_for_type"
+    destructor_source = method_source(
+        codegen_container_cleanup_source, "_callable_dtor_for_type"
     )
     return (
         "clean: bool = False" not in copy_source
