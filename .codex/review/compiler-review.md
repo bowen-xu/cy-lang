@@ -2819,3 +2819,6 @@ Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29
 2026-10-04 PRE-002 TypeFlow builtin keyword host boundary：为 `typeflow/engine_call_kwargs.py` 收窄 dict/zip/sorted/print/min-max
 keyword collaborator 访问，并将 5 处隐式字符串拼接改为显式拼接；验证 BasedPyright、Ruff、compileall 与 TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `7f51192a`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow builtin effect collaborator boundary：为 `typeflow/engine_builtin_method_effects.py` 显式绑定 mutation、
+sort、container-fact、parameter-mutation 和 dict-pair 协作者，收窄受保护 host contract 访问；验证 BasedPyright、Ruff、compileall 与
+TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `1297b4b4`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

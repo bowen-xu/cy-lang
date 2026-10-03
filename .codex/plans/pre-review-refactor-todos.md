@@ -167,6 +167,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/fixture_runner.py` 已收窄 fixture JSON mapping 的 `dict[str, object]` 边界并移除未使用 helper；BasedPyright、Ruff、compileall 通过，fixture 回归 `14 passed / 204 subtests`。
 - [x] `typeflow/fixture_state.py` 已将 fixture 常量 tuple 分支收窄为 `tuple[object, ...]`，消除未知元素类型传播；BasedPyright、Ruff、compileall 通过，fixture 回归 `14 passed / 204 subtests`。
 - [x] `typeflow/engine_call_kwargs.py` 已收窄 builtin keyword host contract，并显式化 5 处错误文案拼接；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_builtin_method_effects.py` 已将 builtin mutation/effect 的受保护协作者绑定为显式局部 contract；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5632,3 +5633,6 @@ compileall 均通过，`tests/unit/test_typeflow_fixtures.py` 为 `14 passed / 2
 2026-10-04 PRE-002 TypeFlow builtin keyword host boundary：为 `typeflow/engine_call_kwargs.py` 收窄 dict/zip/sorted/print/min-max
 keyword collaborator 访问，并将 5 处隐式字符串拼接改为显式拼接；不改变 builtin 参数布局、错误诊断或返回顺序。BasedPyright、Ruff、
 compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `7f51192a`。
+2026-10-04 PRE-002 TypeFlow builtin effect collaborator boundary：为 `typeflow/engine_builtin_method_effects.py` 显式绑定 mutation、
+sort、container-fact、parameter-mutation 和 dict-pair 协作者，收窄受保护 host contract 访问；不改变 effect 顺序、ownership 或诊断。
+BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `1297b4b4`。
