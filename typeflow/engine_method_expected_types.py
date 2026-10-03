@@ -109,6 +109,136 @@ class _MethodExpectedTypesHost(Protocol):
     ) -> str | None: ...
 
 
+def _string_expected_annotations(method_name: str) -> dict[str, str | None]:
+    """返回字符串 builtin 的参数期望类型。"""
+
+    if method_name in {
+        "__str__",
+        "codepoint_len",
+        "grapheme_len",
+        "lower",
+        "upper",
+        "casefold",
+        "capitalize",
+        "title",
+        "swapcase",
+        *STR_PREDICATE_METHODS,
+    }:
+        return {}
+    if method_name == "startswith":
+        return {"prefix": "str", "start": "int64", "end": "int64"}
+    if method_name == "endswith":
+        return {"suffix": "str", "start": "int64", "end": "int64"}
+    if method_name in {"find", "rfind", "index", "rindex", "count"}:
+        return {"sub": "str", "start": "int64", "end": "int64"}
+    if method_name == "replace":
+        return {"old": "str", "new": "str", "count": "int64"}
+    if method_name in {"center", "ljust", "rjust"}:
+        return {"width": "int64", "fillchar": "str"}
+    if method_name == "zfill":
+        return {"width": "int64"}
+    if method_name == "expandtabs":
+        return {"tabsize": "int64"}
+    if method_name in {"strip", "lstrip", "rstrip"}:
+        return {"chars": "str"}
+    if method_name == "removeprefix":
+        return {"prefix": "str"}
+    if method_name == "removesuffix":
+        return {"suffix": "str"}
+    if method_name in {"split", "rsplit"}:
+        return {"sep": "str", "maxsplit": "int64"}
+    if method_name == "splitlines":
+        return {"keepends": "bool"}
+    if method_name in {"partition", "rpartition"}:
+        return {"sep": "str"}
+    if method_name in {"byte_at", "codepoint_at"}:
+        return {"index": "int64"}
+    if method_name == "byte_slice":
+        return {"start": "int64", "stop": "int64"}
+    return {}
+
+
+def _sequence_expected_annotations(
+    host: _MethodExpectedTypesHost,
+    receiver_value: AbstractValue,
+    typ: TypeKey,
+    method_name: str,
+) -> dict[str, str | None] | None:
+    """返回 list/tuple/array/range builtin 的参数期望类型。"""
+
+    if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
+        element = host._single_container_element_storage(receiver_value, typ.kind) or str(
+            typ.args[0]
+        )
+        if method_name in {"append", "remove", "index", "count"}:
+            return {"value": element}
+        if method_name == "insert":
+            return {"index": "int64", "value": element}
+        if method_name == "pop":
+            return {"index": "int64"}
+        if method_name == "sort":
+            return {"key": f"callable[[{element}], unknown]", "reverse": "bool"}
+        return {}
+    if typ.kind == TypeKind.TUPLE:
+        element = TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
+        if method_name == "index":
+            return {"value": element, "start": "int64", "end": "int64"}
+        if method_name == "count":
+            return {"value": element}
+        return {}
+    if typ.kind == TypeKind.ARRAY and typ.args:
+        element = str(typ.args[0])
+        if method_name == "index":
+            return {"value": element, "start": "int64", "end": "int64"}
+        if method_name == "count":
+            return {"value": element}
+        return {}
+    if typ == parse_type("range") and method_name in {"index", "count"}:
+        return {"value": "int64"}
+    return None
+
+
+def _dict_expected_annotations(
+    host: _MethodExpectedTypesHost,
+    receiver_value: AbstractValue,
+    typ: TypeKey,
+    method_name: str,
+    expected_return: str | None,
+) -> dict[str, str | None] | None:
+    """返回 dict builtin 的参数期望类型。"""
+
+    if typ.kind != TypeKind.DICT or len(typ.args) != 2:
+        return None
+    key_type, value_type = host._dict_receiver_key_value_types(receiver_value, typ)
+    key = str(key_type)
+    value = str(value_type)
+    if method_name in {"get", "pop"}:
+        return {"key": key, "default": expected_return}
+    if method_name == "setdefault":
+        return {"key": key, "default": value}
+    if method_name == "remove":
+        return {"key": key}
+    return {}
+
+
+def _set_expected_annotations(
+    host: _MethodExpectedTypesHost,
+    receiver_value: AbstractValue,
+    typ: TypeKey,
+    method_name: str,
+) -> dict[str, str | None] | None:
+    """返回 set builtin 的参数期望类型。"""
+
+    if typ.kind != TypeKind.SET or not typ.args:
+        return None
+    element = host._single_container_element_storage(receiver_value, TypeKind.SET) or str(
+        typ.args[0]
+    )
+    if method_name in {"add", "remove", "discard"}:
+        return {"value": element}
+    return {}
+
+
 class MethodExpectedTypes:
     """推导 dict/container builtin method 的参数和 receiver 类型。"""
 
@@ -368,99 +498,22 @@ class MethodExpectedTypes:
         if method_name == "contains" and contains_expected is not None:
             return {"value": contains_expected}
         if typ == parse_type("str"):
-            if method_name in {
-                "__str__",
-                "codepoint_len",
-                "grapheme_len",
-                "lower",
-                "upper",
-                "casefold",
-                "capitalize",
-                "title",
-                "swapcase",
-                *STR_PREDICATE_METHODS,
-            }:
-                return {}
-            if method_name == "startswith":
-                return {"prefix": "str", "start": "int64", "end": "int64"}
-            if method_name == "endswith":
-                return {"suffix": "str", "start": "int64", "end": "int64"}
-            if method_name in {"find", "rfind", "index", "rindex", "count"}:
-                return {"sub": "str", "start": "int64", "end": "int64"}
-            if method_name == "replace":
-                return {"old": "str", "new": "str", "count": "int64"}
-            if method_name in {"center", "ljust", "rjust"}:
-                return {"width": "int64", "fillchar": "str"}
-            if method_name == "zfill":
-                return {"width": "int64"}
-            if method_name == "expandtabs":
-                return {"tabsize": "int64"}
-            if method_name in {"strip", "lstrip", "rstrip"}:
-                return {"chars": "str"}
-            if method_name == "removeprefix":
-                return {"prefix": "str"}
-            if method_name == "removesuffix":
-                return {"suffix": "str"}
-            if method_name in {"split", "rsplit"}:
-                return {"sep": "str", "maxsplit": "int64"}
-            if method_name == "splitlines":
-                return {"keepends": "bool"}
-            if method_name in {"partition", "rpartition"}:
-                return {"sep": "str"}
-            if method_name in {"byte_at", "codepoint_at"}:
-                return {"index": "int64"}
-            if method_name == "byte_slice":
-                return {"start": "int64", "stop": "int64"}
-            return {}
-        if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
-            element = self._single_container_element_storage(receiver_value, typ.kind) or str(
-                typ.args[0]
-            )
-            if method_name in {"append", "remove", "index", "count"}:
-                return {"value": element}
-            if method_name == "insert":
-                return {"index": "int64", "value": element}
-            if method_name == "pop":
-                return {"index": "int64"}
-            if method_name == "sort":
-                return {"key": f"callable[[{element}], unknown]", "reverse": "bool"}
-            return {}
-        if typ.kind == TypeKind.TUPLE:
-            element = TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
-            if method_name in {"index", "count"}:
-                return (
-                    {"value": element, "start": "int64", "end": "int64"}
-                    if method_name == "index"
-                    else {"value": element}
-                )
-            return {}
-        if typ.kind == TypeKind.ARRAY and typ.args:
-            element = str(typ.args[0])
-            if method_name == "index":
-                return {"value": element, "start": "int64", "end": "int64"}
-            if method_name == "count":
-                return {"value": element}
-            return {}
-        if typ == parse_type("range") and method_name in {"index", "count"}:
-            return {"value": "int64"}
-        if typ.kind == TypeKind.DICT and len(typ.args) == 2:
-            key_type, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
-            key = str(key_type)
-            value = str(value_type)
-            if method_name in {"get", "pop"}:
-                return {"key": key, "default": expected_return}
-            if method_name == "setdefault":
-                return {"key": key, "default": value}
-            if method_name == "remove":
-                return {"key": key}
-            return {}
-        if typ.kind == TypeKind.SET and typ.args:
-            element = self._single_container_element_storage(receiver_value, TypeKind.SET) or str(
-                typ.args[0]
-            )
-            if method_name in {"add", "remove", "discard"}:
-                return {"value": element}
-            return {}
+            return _string_expected_annotations(method_name)
+        sequence_expected = _sequence_expected_annotations(
+            self, receiver_value, typ, method_name
+        )
+        if sequence_expected is not None:
+            return sequence_expected
+        dict_expected = _dict_expected_annotations(
+            self, receiver_value, typ, method_name, expected_return
+        )
+        if dict_expected is not None:
+            return dict_expected
+        set_expected = _set_expected_annotations(
+            self, receiver_value, typ, method_name
+        )
+        if set_expected is not None:
+            return set_expected
         return {}
 
     def _builtin_contains_value_expected_annotation(
