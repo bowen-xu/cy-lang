@@ -3,16 +3,30 @@
 from __future__ import annotations
 
 import textwrap
+from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT, compile_gate_file
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStoragePrepareProbeState(Protocol):
+    """声明本阶段的源码探针回调、执行边界和结果容器。"""
+
+    errors: list[str]
+    link_support_into_module: Callable[[object], object]
+    jit_execute: Callable[[object, str], object]
+    has_clean_callable_invoke: Callable[[str, int], bool]
+    check_type_object_constructor_ref_container_callable_param: Callable[..., None]
+    check_type_object_static_ref_container_callable_return_immediate_call: Callable[..., None]
+    check_variant_method_ref_container_callable_return_immediate_call: Callable[..., None]
+    check_vref_dynamic_ref_container_callable_return_immediate_call: Callable[..., None]
+
+
+def run(state: _CallableStoragePrepareProbeState) -> object:
     """执行当前 gate 阶段。
 
     Args:
