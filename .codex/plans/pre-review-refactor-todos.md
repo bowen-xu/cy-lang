@@ -189,6 +189,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_call_completion.py` 已将 variadic/default/dynamic-kwargs completion、tuple/dict materialization、ownership metadata 和 annotation narrowing 协作者显式绑定，并清理隐式字符串拼接；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_conditional_boolops.py` 已将 conditional/short-circuit refinement、statement inference 和 dynamic `**kwargs` 协作者显式绑定，并为 dict literal tuple 建立 `object` 边界；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_method_expected_types.py` 已将容器元素、dict source、call layout、method dispatch 和 expected annotation 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_static_membership_effects.py` 已将 lazy-iterator batch、membership consumption、static truth、prefix replacement 和 ownership 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -1638,6 +1639,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `engine_method_expected_types.py` 的容器元素、dict source、call layout、method dispatch 和 expected annotation 协作者显式绑定，保持 builtin method expected-type 推导、receiver dispatch、dict/list/set/iterable 参数映射和类型 ABI 语义不变。
 - 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `fbcd459f`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-04 PRE-002 TypeFlow static membership effects collaborator boundary
+
+- 将 `engine_static_membership_effects.py` 的 lazy-iterator batch、membership consumption、static truth、prefix replacement 和 ownership 协作者显式绑定，保持 `all`/`any` truth plan、membership stop-iteration 分支、prefix 消费和 iterator effect 状态迁移语义不变。
+- 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `2b5ab971`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-09-30 PRE-004 static container facts host contract
 
