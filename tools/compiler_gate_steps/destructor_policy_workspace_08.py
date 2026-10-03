@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import (
     COMPILER_GATE_ROOT,
@@ -11,12 +13,32 @@ from tools.compiler_gate_probe_contract import (
     compiler_gate_probe_errors,
 )
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyWorkspaceState(Protocol):
+    """声明本阶段的临时源文件、IR 片段和 fail-closed 检查结果。"""
+
+    tmp: str
+    tmp_path: Path
+    cleanup_owning_nested_helper_field_alias_path: Path
+    cleanup_owning_constructor_path: Path
+    active_unwind_path: Path
+    clean_path: Path
+    errors: list[str]
+    checks: dict[str, bool]
+    active_unwind_ir_checks: dict[str, bool]
+    clean_ir_checks: dict[str, bool]
+    ir: str
+    main_ir: str
+    cleanup_ir: str
+    cleanup_start: int
+    next_block: int
+    dtor_ir: str
+
+
+def run(state: _DestructorPolicyWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -24,7 +46,7 @@ def run(state: CompilerGateState) -> object:
 
     Returns:
         更新后的 gate 状态。"""
-    state.cleanup_owning_nested_helper_field_alias_path.write_text(
+    _ = state.cleanup_owning_nested_helper_field_alias_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    def __del__(self):\n "
             + "                       pass\n\n                    def fail(self):\n  "
@@ -67,7 +89,7 @@ def run(state: CompilerGateState) -> object:
     state.cleanup_owning_constructor_path = (
         state.tmp_path / "cleanup_owning_constructor_destructor.cy"
     )
-    state.cleanup_owning_constructor_path.write_text(
+    _ = state.cleanup_owning_constructor_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def __del__(self):\n "
             + "                       pass\n\n                class Box:\n           "
@@ -100,7 +122,7 @@ def run(state: CompilerGateState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.active_unwind_path = state.tmp_path / "active_unwind_destructor.cy"
-    state.active_unwind_path.write_text(
+    _ = state.active_unwind_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    def __del__(self):\n "
             + '                       raise RuntimeError("bad destructor")\n\n       '
@@ -156,7 +178,7 @@ def run(state: CompilerGateState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.clean_path = state.tmp_path / "clean_destructor.cy"
-    state.clean_path.write_text(
+    _ = state.clean_path.write_text(
         textwrap.dedent(
             "\n                def helper() -> int64:\n                    return 1\n\n "
             + "               class Box:\n                    def __del__(self):\n   "
