@@ -2792,6 +2792,9 @@ zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow StopIteration boundary：明确 `typeflow/engine_stop_iteration_detection.py` 扫描器跨 host contract 的
 protected callback 边界；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与相关测试 `132 passed / 5 subtests`，提交
 `a5311119`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary effect host boundary：明确 `typeflow/engine_summary_effects.py` 的 summary effect/index/field
+写入 protected host callback contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与相关测试 `291 passed / 10 subtests`，
+提交 `0195379e`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow summary orchestration boundary：为 `typeflow/summary_effect_orchestration.py` 的 contained/return
 field-write callback 补齐明确的跨职责访问边界；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，提交 `5d88aadd`。
 该变更只记录既有 collaborator contract，不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
