@@ -2553,3 +2553,8 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-03 strict line-length cleanup：MIR external dependency 与 TypeFlow report CLI 的最后 2 条行宽发现已修复；
 compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通过，提交 `14adfe07`。该批次仅为规范收口，
 不改变 HIR/MIR/CLI 行为，也不等价于 BasedPyright 全仓 warning 清零。
+
+2026-10-03 TypeFlow summary binding boundary：global/maybe-global/captured binding 写入已迁入
+`summary_binding_writes.py`，通过窄 host contract 保留现有 materialization 与 scope/ownership 合并规则；TypeFlow
+`2148 passed / 383 subtests`，提交 `02f001a3`。该批次收窄 summary binding 职责，但不宣称 summary/builtin 长方法
+与全仓 BasedPyright warning 已全部收口。

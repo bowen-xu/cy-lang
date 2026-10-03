@@ -2376,3 +2376,8 @@ compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与 HIR/TypeFlow
 2026-10-03 strict line-length cleanup：修复 MIR external dependency helper 与 TypeFlow report CLI 参数声明的 2 条
 `line-too-long`，不改变行为、异常边界或 CLI contract。compileall、Ruff 与全仓 coding-standard strict
 `967 modules / 0 findings` 通过，提交 `14adfe07`。
+
+2026-10-03 TypeFlow summary binding writes：新增 `summary_binding_writes.py`，由显式 host contract 承担
+global、maybe-global 与 captured binding materialization；binding phase 保留 effect → direct write → delete 的阶段顺序。
+TypeFlow `2148 passed / 383 subtests`、Ruff、compileall 与 coding-standard strict `968 modules / 0 findings` 通过，
+提交 `02f001a3`；未改变 scope、storage type、maybe join、version 或 summary convergence 语义。

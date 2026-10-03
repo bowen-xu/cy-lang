@@ -4939,3 +4939,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 修复 `function_external_dependency_types.py` 与 `typeflow_report_cli_args.py` 中最后 2 条全仓
   coding-standard `line-too-long` 发现；未改变运行时逻辑或 CLI 契约。
 - 验证：compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings`；提交 `14adfe07`。
+
+### 2026-10-03 PRE-010 TypeFlow summary binding writes
+
+- 新增 `typeflow/summary_binding_writes.py`，独立拥有 global、maybe-global 与 captured binding materialization；
+  `SummaryEffectBindingPhase` 只保留阶段顺序和兼容入口。
+- 保持 binding scope、storage type、maybe join、初始化/version 合并及 materialization-site 语义；TypeFlow 全量
+  `2148 passed / 383 subtests`，Ruff/compileall 通过，提交 `02f001a3`。summary/builtin 其余长方法仍未完成。

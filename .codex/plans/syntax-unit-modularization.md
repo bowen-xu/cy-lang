@@ -530,3 +530,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   external dependency 分析、TypeFlow report 参数和退出码契约不变。
 - compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通过，提交 `14adfe07`；该规范门禁已绿，
   但 composition-root collaborator 和 BasedPyright warning 仍按 PRE-004/PRE-013 单独追踪。
+
+### 2026-10-03：TypeFlow summary binding writes
+
+- 将 `SummaryEffectBindingPhase` 的 global/maybe-global/captured direct binding materialization 拆到
+  `summary_binding_writes.py`，阶段入口只负责编排 effect、binding、delete 的顺序。
+- 保持 scope、storage type、maybe join、initialized/version 合并和 materialization-site 传递；TypeFlow
+  `2148 passed / 383 subtests`，Ruff/compileall 通过，提交 `02f001a3`。
