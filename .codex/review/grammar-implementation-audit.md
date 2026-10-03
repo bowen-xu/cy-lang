@@ -2871,3 +2871,6 @@ contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与依�
 2026-10-04 PRE-002 tools destructor self/field probe typing：为 `destructor_policy_workspace_03.py` 明确 self/ref/cref/field 探针的
 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 8 subtests`，
 提交 `7c24125f`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools destructor alias workspace typing：为两个 destructor workspace 分片明确字段 alias/constructor/receiver
+shadowing 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected /
+8 subtests`，提交 `1ec633a8`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
