@@ -2485,3 +2485,7 @@ coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。未改�
 2026-10-03 TypeFlow container constructor dispatch：`ContainerConstructors` 的 tuple 与 list/set shape 分派已迁入独立 helper，
 保留 dict 路径、static entries、dynamic sized iterable、set hashability 与 ownership metadata；TypeFlow `2129 passed / 383 subtests`、
 目标 BasedPyright `0 errors / 61 existing warnings`、coding-standard strict `980/0`、Ruff/compileall 通过，提交 `4a61759e`。
+
+2026-10-03 MIR lowering session identity：`MirLoweringSession` 新增显式 `reset()`，`MirLowerer` 在 capability 校验后清空同一
+session owner，不再替换 session 对象；MIR dependency structure `12 passed / 11 subtests`、MIR EH `143 passed`、目标 BasedPyright
+`0 errors / 0 warnings`、coding-standard strict `980/0` 通过，提交 `4aec3871`。不改变 cleanup/EH、callable ownership 或 MIR ABI。

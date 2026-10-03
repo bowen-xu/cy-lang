@@ -2655,3 +2655,7 @@ coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提
 2026-10-03 tools destructor-policy schema checks：direct-raise、direct-propagating-call 与 staticmethod IR evidence 已迁入
 统一 typed helper；目标 BasedPyright `0 errors / 27 existing warnings`、coding-standard strict `980 modules / 0 findings`、
 精准回归 `4 passed / 11 subtests`，提交 `7593e200`。未改变 schema 错误契约或 zero-cost cleanup 证据。
+
+2026-10-03 MIR lowering session identity：能力校验后的清空操作改为同一 `MirLoweringSession.reset()`，保持 composition root 的
+session identity；MIR dependency structure `12 passed / 11 subtests`、MIR EH `143 passed`、目标 BasedPyright `0 errors / 0 warnings`、
+coding-standard strict `980 modules / 0 findings` 通过，提交 `4aec3871`。未改变 zero-cost EH、cleanup 或 MIR ABI。
