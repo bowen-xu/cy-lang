@@ -20,7 +20,6 @@ from typeflow.engine_model import (
     TypeFlowError,
 )
 from typeflow.engine_summary_joins import SummaryJoinsHost
-from typeflow.engine_summary_next_state import build_next_summary
 from typeflow.engine_summary_parameters import (
     SummaryParameterCallbacks,
     normalize_summary_return_value,
@@ -46,6 +45,7 @@ from typeflow.summary_direct_writes import (
     SummaryDirectWriteState,
     join_summary_direct_writes,
 )
+from typeflow.summary_iteration import build_summary_iteration
 from typeflow.summary_nested_writes import (
     SummaryNestedWriteState,
     join_summary_nested_writes,
@@ -125,18 +125,6 @@ class _SummarySolverHost(
     ]
     _summary_parameter_callbacks: Callable[[], SummaryParameterCallbacks]
     _copy_summary_effect_state: Callable[[FunctionSummary, FunctionSummary], None]
-    _build_next_summary: Callable[
-        [
-            FunctionSummary,
-            AbstractValue,
-            EffectSet,
-            SummaryWriteState,
-            SummaryDeleteState,
-            dict[tuple[str, str], AbstractValue],
-            dict[tuple[str, str], AbstractValue],
-        ],
-        FunctionSummary,
-    ]
 
     _check_assignable: Callable[[str, AbstractValue], None]
     _coerce_value_for_declared_storage: Callable[
@@ -314,38 +302,19 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     effect_env=result.effect_env,
                     summary=summary,
                 )
-                inferred_effects = effect_context.effects.join(
-                    EffectSet(deletes_params=delete_state.current_param_deletes)
-                )
-                summary_effects = inferred_effects
-                if function.declared_effects is not None:
-                    if not self._effect_subset(
-                        inferred_effects, function.declared_effects
-                    ):
-                        raise TypeFlowError(
-                            f"function '{function.name}' effects exceed declared effect contract"
-                        )
-                    summary_effects = function.declared_effects
-                (
-                    return_field_writes,
-                    maybe_return_field_writes,
-                ) = self._join_summary_return_field_writes(
+                next_summary = build_summary_iteration(
+                    function=function,
                     key=key,
+                    summary=summary,
+                    previous_return_value=previous,
                     return_value=return_value,
                     result=result,
-                    summary=summary,
+                    effect_context=effect_context,
                     write_state=write_state,
-                )
-                next_summary = self._build_next_summary(
-                    summary,
-                    previous.join(
-                        return_value, max_members=self.max_variant_members
-                    ),
-                    summary.effects.join(summary_effects),
-                    write_state,
-                    delete_state,
-                    return_field_writes,
-                    maybe_return_field_writes,
+                    delete_state=delete_state,
+                    max_variant_members=self.max_variant_members,
+                    effect_subset=self._effect_subset,
+                    join_return_field_writes=self._join_summary_return_field_writes,
                 )
                 if next_summary == summary:
                     summary.status = SummaryStatus.SOLVED
@@ -359,28 +328,6 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             raise TypeFlowError(message)
         finally:
             self.current_module = previous_module
-
-    def _build_next_summary(
-        self,
-        summary: FunctionSummary,
-        return_value: AbstractValue,
-        effects: EffectSet,
-        write_state: SummaryWriteState,
-        delete_state: SummaryDeleteState,
-        return_field_writes: dict[tuple[str, str], AbstractValue],
-        maybe_return_field_writes: dict[tuple[str, str], AbstractValue],
-    ) -> FunctionSummary:
-        """将一次 iteration 的写入与删除状态安装到 summary 快照。"""
-
-        return build_next_summary(
-            summary,
-            return_value,
-            effects,
-            write_state,
-            delete_state,
-            return_field_writes,
-            maybe_return_field_writes,
-        )
 
     def _join_summary_writes(
         self: _SummarySolverHost,
