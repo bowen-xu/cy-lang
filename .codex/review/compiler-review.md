@@ -2365,3 +2365,10 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 2026-10-02 tools TypeFlow report typed arguments：以不可变 `ReportArguments`/`parse_args()` 替代 report CLI 执行阶段的 untyped Namespace；Ruff/compileall/BasedPyright `0 errors / 0 warnings`，help/summary JSON smoke test 与 TypeFlow gate `19 passed`，提交 `865bf597`。
 
 2026-10-02 tools exception ABI typed arguments：以不可变 `ExceptionAbiAuditArguments`/`_parse_args()` 收窄 exception audit CLI 的 Namespace 边界；Ruff/compileall/BasedPyright `0 errors / 0 warnings`，exception ABI residual audit `47 passed`，提交 `4be7b0e2`。
+
+2026-10-03 HIR declaration-inference collaborator：新增 `type_inference_declarations.py`，由显式
+`TypeInferenceDeclarationHost`/`TypeInferenceDeclarationOrchestrator` 负责函数、类、协议和变量声明分派；
+`TypeInferrer` 通过 public collaborator entry points 保留既有 mixin 行为和 `_infer_decl` 兼容入口。类型别名仍在
+module pre-pass 解析，未改变 semantic ordering、monomorphized function append 或 HIR/MIR metadata。结构门禁、
+compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与 HIR/TypeFlow bridge 回归 `173 passed / 8 subtests`
+通过，提交 `15798ace`；完整 semantic session/analyzer 迁移仍是 PRE-004 未完成项。

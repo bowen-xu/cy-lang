@@ -513,3 +513,13 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
 
 - 以 `ExceptionAbiAuditArguments` 收窄 exception ABI audit CLI 的参数 boundary，保留历史 parser 与 fail-closed 语义。
 - Ruff/compileall/BasedPyright 全绿，exception ABI residual audit `47 passed`，提交 `4be7b0e2`。
+
+### 2026-10-03：HIR declaration dispatch collaborator
+
+- `TypeInferrer` 的 declaration dispatch 已迁入 `type_inference_declarations.py`，通过
+  `TypeInferenceDeclarationHost` 注入函数、类、协议和变量推断能力；root 只负责 collaborator 装配和兼容入口。
+- 类型别名仍由 module inference pre-pass 解析，未拆散递归语义、改变声明顺序或影响 HIR/MIR metadata。结构门禁、
+  compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与 HIR/TypeFlow bridge `173 passed / 8 subtests` 通过，
+  提交 `15798ace`。
+- 该批次是 PRE-004 的增量，不代表 TypeInferrer 完整 semantic session/analyzer、MirLowerer/LLVMCodeGen 全量
+  collaborator 迁移已经完成。

@@ -261,6 +261,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   `_reset_inference_session` 与 `_prepare_module_bindings`；推断声明顺序和 mixin 递归调用保持不变。
 - [x] `TypeInferrer` module orchestration 增量：将模块声明/协议检查与单态化函数推断追加拆为独立 helper，`infer()`
   仅保留 session 初始化、阶段顺序和结果返回；完整 semantic session/collaborator 迁移仍未完成。
+- [x] `TypeInferrer` 声明分派增量：新增 `type_inference_declarations.py` 与窄
+  `TypeInferenceDeclarationHost`，由 `TypeInferenceDeclarationOrchestrator` 接管函数、类、协议和变量声明分派；
+  root 保留显式声明能力入口与兼容 `_infer_decl`，类型别名预处理顺序不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
@@ -4920,3 +4923,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `exception_abi_audit_cli.py` 新增不可变 `ExceptionAbiAuditArguments` 与 `_parse_args()`；audit 主入口不再直接传播 untyped Namespace，保留 Cy file/glob、预算、summary JSON、keep-going 与退出码契约。
 - Ruff/compileall/BasedPyright `0 errors / 0 warnings`；exception ABI residual audit `47 passed`，CLI help smoke test，提交 `4be7b0e2`。
 - tools 其他深层 payload/长入口、composition-root collaborator、全仓 warnings 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-03 PRE-004 HIR declaration-inference collaborator
+
+- 新增 `cyc/hir/semantic_analysis/type_inference_declarations.py`，以
+  `TypeInferenceDeclarationHost` 和 `TypeInferenceDeclarationOrchestrator` 独立拥有函数、类、协议和变量声明的
+  类型推断分派；`TypeInferrer` 只装配 collaborator，并通过显式声明能力入口保持现有 feature mixin 兼容。
+- 类型别名仍由模块预处理阶段解析，未改变声明顺序、单态化追加、公共 `TypeInferrer.infer()` 入口或 HIR/MIR
+  metadata；新增结构门禁禁止 declaration collaborator 反向导入 composition root。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`，HIR semantic/TypeFlow bridge 结构回归
+  `173 passed / 8 subtests`；提交 `15798ace`。TypeInferrer 完整 semantic session/analyzer 迁移仍未完成。

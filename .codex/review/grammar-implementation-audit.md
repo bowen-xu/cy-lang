@@ -2543,3 +2543,9 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 2026-10-02 HIR TypeInferrer module-session facade：`TypeInferrer` 的 module/session 索引属性改由独立 facade 通过显式 session owner 提供；未改变 HIR binding、alias resolution、protocol cache 或 semantic ordering。窄回归 `67 passed / 102 subtests`，提交 `6a22fb1f`。
 
 2026-10-02 HIR TypeInferrer function-session facade：函数级 state 属性改由独立 facade 委托给 `TypeInferenceState`，未改变 recursion guards、return flags、match narrowing、exception depth 或 reset 生命周期。回归 `249 passed / 66 subtests`，提交 `509d9120`。
+
+2026-10-03 HIR declaration dispatch：声明级类型推断已从 `TypeInferrer` root 提取到
+`type_inference_declarations.py`。该模块只依赖 HIR declaration nodes 和显式 `TypeInferenceDeclarationHost`，
+不反向依赖 root；函数、类、协议、变量分派保持原顺序，类型别名仍由模块级预处理阶段负责。目标静态检查全绿，
+结构与 HIR/TypeFlow bridge 回归 `173 passed / 8 subtests`，提交 `15798ace`。剩余风险是 TypeInferrer 仍有
+未迁出的 expression/statement semantic collaborators，不能据此宣称 composition root 完整收口。
