@@ -261,7 +261,7 @@ def _migration_progress_dict(
         "external_build_tools_clean": {
             "complete": external_build_tools_clean,
             "description": "no compiler/linker/archive subprocess remains in the audited backend "
-            "path",
+            + "path",
         },
         "runtime_backend_ready": {
             "complete": runtime_backend_ready,
@@ -274,12 +274,12 @@ def _migration_progress_dict(
         "support_ir_clean": {
             "complete": support_ir_clean,
             "description": "support runtime no longer depends on support.ll hot-path/cache/file "
-            "references",
+            + "references",
         },
         "producer_ir_surface_current": {
             "complete": producer_ir_surface_current,
             "description": "remaining Python producer IR surface is isolated "
-            "and mapped to C++ targets",
+            + "and mapped to C++ targets",
         },
         "producer_ir_import_time_isolated": {
             "complete": producer_ir_import_time_isolated,
@@ -288,7 +288,7 @@ def _migration_progress_dict(
         "producer_codegen_replaced": {
             "complete": not producer_ir_remaining,
             "description": "producer codegen no longer depends on the transitional "
-            "llvmlite.ir shim",
+            + "llvmlite.ir shim",
         },
         "in_process_executable_linker": {
             "complete": executable_linker_available,

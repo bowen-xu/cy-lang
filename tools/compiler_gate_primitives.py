@@ -149,7 +149,7 @@ def primitive_operator_gate_expected_targets() -> dict[str, set[str]]:
 
 def _write_primitive_operator_gate_source(tmpdir: str) -> Path:
     path = Path(tmpdir) / "primitive_grounding_gate.cy"
-    path.write_text(primitive_operator_gate_source(), encoding="utf-8")
+    _ = path.write_text(primitive_operator_gate_source(), encoding="utf-8")
     return path
 
 
@@ -272,7 +272,8 @@ def primitive_operator_o0_inline_body_summary(
     if missing:
         errors.append(
             "representative primitive operator O0 IR did not use expected "
-            "inline primitive symbol(s): " + ", ".join(missing)
+            + "inline primitive symbol(s): "
+            + ", ".join(missing)
         )
     return {
         "passed": not errors,
@@ -368,7 +369,7 @@ def primitive_conversion_gate_source() -> str:
 
 def _write_primitive_conversion_gate_source(tmpdir: str) -> Path:
     path = Path(tmpdir) / "primitive_conversion_gate.cy"
-    path.write_text(primitive_conversion_gate_source(), encoding="utf-8")
+    _ = path.write_text(primitive_conversion_gate_source(), encoding="utf-8")
     return path
 
 
@@ -418,8 +419,8 @@ def primitive_conversion_ir_summary(*, root: Path = ROOT) -> dict[str, object]:
     except compiler_gate_probe_errors() as exc:
         checks["optimized_residual_clean"] = False
         errors.append(
-            f"O3 primitive conversion IR residual check failed: "
-            f"{type(exc).__name__}: {exc}"
+            "O3 primitive conversion IR residual check failed: "
+            + f"{type(exc).__name__}: {exc}"
         )
     else:
         checks["optimized_residual_clean"] = True

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from tools.cy_lljit_audit_models import ProducerIRShimImport, ProducerIRSurfaceUse
 from tools.cy_lljit_surface_contract import (
     producer_ir_factory_migration_groups_allowed,
@@ -47,13 +49,13 @@ def selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object
     """按白名单提取对象属性并转换为 JSON 值。"""
     data: dict[str, object] = {}
     for attr in attrs:
-        value = getattr(obj, attr)
+        value = cast(object, getattr(obj, attr))
         if isinstance(value, tuple):
-            data[attr] = list(value)
+            data[attr] = list(cast(tuple[object, ...], value))
         elif isinstance(value, frozenset):
             data[attr] = sorted(value, key=str)
         elif isinstance(value, dict):
-            data[attr] = dict(value)
+            data[attr] = dict(cast(dict[object, object], value))
         else:
             data[attr] = value
     return data
