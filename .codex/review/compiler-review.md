@@ -2779,3 +2779,7 @@ branch-local/nested probe 的路径、IR checks 和错误传播；BasedPyright `
 与 gate state contract，收窄 union extraction、cleanup、lifecycle 和 MIR matcher 的动态状态；验证 BasedPyright `0 errors / 0 warnings`、
 Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `d1eba51f`。该变更只收窄 gate probe
 边界，不改变 grammar、HIR/MIR/LLVM、payload ownership、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage summary typing：为 `callable_storage_verify_09.py` 建立显式 state Protocol，收窄递归 ABI、
+生命周期、source guard 与 raw-check summary 映射；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与 callable-storage 精准
+回归 `1 passed / 94 deselected / 29 subtests`，提交 `ef1e7929`。该变更只收窄 gate summary 边界，不改变 grammar、HIR/MIR/LLVM、
+payload ownership、zero-cost EH 或 LLJIT/native ABI。
