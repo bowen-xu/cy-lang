@@ -184,6 +184,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_type_object_method_values.py` 已将 type-object dispatch、method lookup/specialization 和 static-summary collaborators 显式绑定并清理错误文案拼接；BasedPyright、Ruff、compileall 通过，type-object 精准回归 `81 passed`。
 - [x] `typeflow/external_summary_materialization.py` 已将外部声明的 return/param-write/field/global metadata converters 显式绑定；BasedPyright、Ruff、compileall 通过，external summary 精准回归 `54 passed`。
 - [x] `typeflow/adapters/cy_hir_adapter_part_07.py` 已收窄 return/global metadata 容器并绑定语句、match、alias-scope collaborators；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
+- [x] `typeflow/engine_sequence_mutation.py` 已将静态切片、搜索、排序和容器事实替换的跨职责 host collaborators 显式绑定，修复不必要类型判断与未消费返回值；BasedPyright、Ruff、compileall 通过，序列/切片/搜索精准回归 `242 passed / 26 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -1608,6 +1609,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 为 `engine_sequence_mutation.py` 建立静态 sequence mutation 的最小宿主 Protocol，明确 list/prefix 事实、切片边界、sized iterable、callable sort、search 和 container replacement 协作边界；同时显式建模可比较常量与 list-prefix 四元组结果，保持切片、搜索、排序、动态 pop/insert 和 ownership 语义不变。
 - 验证：目标 BasedPyright `0 errors / 24 warnings`、Ruff、compileall；完整 TypeFlow `2129 passed / 383 subtests`。
 - 全目录 TypeFlow BasedPyright 快照更新为 `5105 errors / 14979 warnings / 0 notes`；其余 engine/context contract、composition-root session/collaborator、PRE-010/PRE-011 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-04 PRE-002 TypeFlow sequence mutation collaborator boundary
+
+- 将 `engine_sequence_mutation.py` 的静态 list/prefix 读取、切片边界、container-fact 替换、类型重叠、排序 callback 和 search result 协作者收敛为显式局部 host contract；移除已知为真的 `isinstance` 判断，并明确消费 list `pop` 返回值。不改变切片、搜索、排序、动态 pop/insert、ownership 或诊断语义。
+- 验证：目标 BasedPyright、Ruff、compileall 均为 0；序列/切片/搜索精准回归 `242 passed / 26 subtests`；提交 `4caecd7a`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-09-30 PRE-004 static container facts host contract
 
