@@ -17,9 +17,8 @@ from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
-    Literal,
-    Name,
 )
+from typeflow.summary_lvalue_mapping import materialize_summary_lvalue_targets
 from typeflow.summary_return_mapping import (
     map_summary_object_ids,
     map_summary_reference_targets,
@@ -106,34 +105,6 @@ class _SummaryValuesHost(Protocol):
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue: ...
-
-    def _materialize_summary_lvalue_targets(
-        self,
-        targets: frozenset[tuple[object, ...]],
-        key: FunctionKey,
-        args: list[AbstractValue],
-    ) -> frozenset[tuple[object, ...]]: ...
-
-    def _materialize_summary_lvalue_target(
-        self,
-        target: tuple[object, ...],
-        param_names: tuple[str, ...],
-        args: list[AbstractValue],
-    ) -> tuple[object, ...]: ...
-
-    def _materialize_summary_dynamic_index(
-        self,
-        marker: object,
-        param_names: tuple[str, ...],
-        args: list[AbstractValue],
-    ) -> object | None: ...
-
-    def _materialize_summary_lvalue_owner(
-        self,
-        owner: object,
-        param_names: tuple[str, ...],
-        args: list[AbstractValue],
-    ) -> object: ...
 
     def _materialize_summary_const_value(
         self,
@@ -276,8 +247,10 @@ class SummaryValues:
             reference_changed,
         ) = map_summary_reference_targets(value, key, args, param_names)
         changed = changed or reference_changed
-        mapped_lvalue_targets = self._materialize_summary_lvalue_targets(
-            value.lvalue_targets, key, args
+        mapped_lvalue_targets = materialize_summary_lvalue_targets(
+            value.lvalue_targets,
+            param_names,
+            args,
         ) | frozenset(extra_lvalue_targets)
         if mapped_lvalue_targets != value.lvalue_targets:
             changed = True
@@ -302,95 +275,6 @@ class SummaryValues:
                 const_value=materialized_const,
             )
         return value
-
-    def _materialize_summary_lvalue_targets(
-        self: _SummaryValuesHost,
-        targets: frozenset[tuple[object, ...]],
-        key: FunctionKey,
-        args: list[AbstractValue],
-    ) -> frozenset[tuple[object, ...]]:
-        if not targets:
-            return targets
-        summary = self._summaries.get(key)
-        param_names = summary.param_names if summary is not None else ()
-        mapped = tuple(
-            self._materialize_summary_lvalue_target(target, param_names, args) for target in targets
-        )
-        return frozenset(mapped)
-
-    def _materialize_summary_lvalue_target(
-        self: _SummaryValuesHost,
-        target: tuple[object, ...],
-        param_names: tuple[str, ...],
-        args: list[AbstractValue],
-    ) -> tuple[object, ...]:
-        if not target:
-            return target
-        kind = target[0]
-        if kind in {"field", "index"} and len(target) == 3:
-            owner = self._materialize_summary_lvalue_owner(target[1], param_names, args)
-            return (kind, owner, target[2])
-        if kind == "index_dynamic" and len(target) in {2, 3}:
-            owner = self._materialize_summary_lvalue_owner(target[1], param_names, args)
-            if len(target) == 3:
-                index_value = self._materialize_summary_dynamic_index(target[2], param_names, args)
-                if index_value is not None:
-                    return ("index", owner, index_value)
-                return (kind, owner, target[2])
-            return (kind, owner)
-        return target
-
-    def _materialize_summary_dynamic_index(
-        self,
-        marker: object,
-        param_names: tuple[str, ...],
-        args: list[AbstractValue],
-    ) -> object | None:
-        if isinstance(marker, Name) and marker.name in param_names:
-            index = param_names.index(marker.name)
-            if index < len(args) and args[index].const_value is not UNKNOWN_CONST:
-                try:
-                    hash(args[index].const_value)
-                except TypeError:
-                    return None
-                return args[index].const_value
-        if isinstance(marker, Literal):
-            try:
-                hash(marker.value)
-            except TypeError:
-                return None
-            return marker.value
-        return None
-
-    def _materialize_summary_lvalue_owner(
-        self: _SummaryValuesHost,
-        owner: object,
-        param_names: tuple[str, ...],
-        args: list[AbstractValue],
-    ) -> object:
-        if isinstance(owner, str) and owner in param_names:
-            index = param_names.index(owner)
-            if index < len(args):
-                arg = args[index]
-                if arg.object_ids:
-                    return ("object", tuple(sorted(arg.object_ids)), arg.storage_type)
-                if len(arg.lvalue_targets) == 1:
-                    return next(iter(arg.lvalue_targets))
-            return owner
-        if not isinstance(owner, tuple) or not owner:
-            return owner
-        kind = owner[0]
-        if kind in {"field", "index"} and len(owner) == 3:
-            nested = self._materialize_summary_lvalue_owner(owner[1], param_names, args)
-            return (kind, nested, owner[2])
-        if kind == "index_dynamic" and len(owner) in {2, 3}:
-            nested = self._materialize_summary_lvalue_owner(owner[1], param_names, args)
-            if len(owner) == 3:
-                index_value = self._materialize_summary_dynamic_index(owner[2], param_names, args)
-                if index_value is not None:
-                    return ("index", nested, index_value)
-            return (kind, nested, owner[2]) if len(owner) == 3 else (kind, nested)
-        return owner
 
     def _materialize_summary_const_value(
         self: _SummaryValuesHost,
