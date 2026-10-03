@@ -267,6 +267,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
 - [x] `TypeInferrer` session 初始化增量：将可变推断状态重置与模块级 class/protocol/type-alias binding 收集抽为
   `_reset_inference_session` 与 `_prepare_module_bindings`；推断声明顺序和 mixin 递归调用保持不变。
+- [x] `TypeInferrer` session owner 结构回归：新增跨模块 reset 门禁，确认 composition root 重置同一
+  `TypeInferenceSession`、`TypeInferenceState` 与 `TypeInferenceModuleSession`，不替换嵌套 owner；完整 semantic
+  session/collaborator 迁移仍未完成。
 - [x] `TypeInferrer` module orchestration 增量：将模块声明/协议检查与单态化函数推断追加拆为独立 helper，`infer()`
   仅保留 session 初始化、阶段顺序和结果返回；完整 semantic session/collaborator 迁移仍未完成。
 - [x] `TypeInferrer` 声明分派增量：新增 `type_inference_declarations.py` 与窄

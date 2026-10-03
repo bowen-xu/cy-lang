@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-03
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-03）：coding-standard `968 modules / 0 findings`；`basedpyright cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，`typeflow/` 与 `tools/` errors 已清零，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-03）：coding-standard `980 modules / 0 findings`；`basedpyright cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，`typeflow/` 与 `tools/` errors 已清零，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2492,3 +2492,9 @@ session owner，不再替换 session 对象；MIR dependency structure `12 passe
 
 随后新增 `test_mir_lower_dependencies.py` 结构回归，锁定 lowerer 只创建一次 session owner；`13 passed / 11 subtests`、目标
 BasedPyright `0 errors / 13 existing warnings`、Ruff 通过，提交 `92b9a91f`。
+
+2026-10-03 HIR inference session owner structure guard：新增
+`test_type_inferrer_reuses_one_session_owner_across_resets`，验证 `TypeInferrer` 跨模块 reset 时保留同一
+`TypeInferenceSession`、`TypeInferenceState` 与 `TypeInferenceModuleSession`，只更新当前模块输入；结构测试 `4 passed`，
+Ruff 与目标 BasedPyright `0 errors / 0 warnings` 通过，提交 `efd988be`。该证据只收敛 session ownership 增量，
+不宣称完整 semantic session/feature collaborator 迁移已完成。
