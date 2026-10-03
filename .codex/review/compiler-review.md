@@ -2786,6 +2786,10 @@ zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow summary orchestration boundary：为 `typeflow/summary_effect_orchestration.py` 的 contained/return
 field-write callback 补齐明确的跨职责访问边界；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，提交 `5d88aadd`。
 该变更只记录既有 collaborator contract，不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary low-warning batch：收口 `summary_nested_writes.py`、`summary_analysis.py`、`differential.py`、
+`summary_effect_binding_phase.py` 与 `summary_const_mapping.py` 的类型/私有边界；验证五个模块 BasedPyright `0 errors / 0 warnings`、
+Ruff/compileall 与相关 TypeFlow 测试 `624 passed / 86 subtests`，提交 `2e7e7e77`。该变更不改变 TypeFlow/HIR/MIR/LLVM、
+zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 tools callable-storage summary typing：为 `callable_storage_verify_09.py` 建立显式 state Protocol，收窄递归 ABI、
 生命周期、source guard 与 raw-check summary 映射；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与 callable-storage 精准
 回归 `1 passed / 94 deselected / 29 subtests`，提交 `ef1e7929`。该变更只收窄 gate summary 边界，不改变 grammar、HIR/MIR/LLVM、
