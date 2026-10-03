@@ -156,6 +156,125 @@ class _MethodSurfaceHost(Protocol):
     ) -> TypeEnv | None: ...
 
 
+def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
+    """判断内建容器、切片和字符串的静态属性白名单。"""
+
+    if typ == parse_type("slice"):
+        return attr_name in {
+            "start",
+            "stop",
+            "step",
+            "has_start",
+            "has_stop",
+            "has_step",
+        }
+    if typ.kind == TypeKind.LIST:
+        return attr_name in {
+            "append",
+            "extend",
+            "insert",
+            "remove",
+            "pop",
+            "reverse",
+            "sort",
+            "clear",
+            "contains",
+            "index",
+            "count",
+            "copy",
+        }
+    if typ.kind == TypeKind.ILIST:
+        return attr_name in {"contains", "index", "count", "copy"}
+    if typ.kind == TypeKind.DICT:
+        return attr_name in {
+            "get",
+            "update",
+            "remove",
+            "pop",
+            "popitem",
+            "setdefault",
+            "clear",
+            "keys",
+            "values",
+            "items",
+            "contains",
+            "copy",
+        }
+    if typ.kind == TypeKind.SET:
+        return attr_name in {
+            "add",
+            "update",
+            "intersection_update",
+            "difference_update",
+            "symmetric_difference_update",
+            "remove",
+            "discard",
+            "pop",
+            "union",
+            "intersection",
+            "difference",
+            "symmetric_difference",
+            "issubset",
+            "issuperset",
+            "isdisjoint",
+            "clear",
+            "contains",
+            "copy",
+        }
+    if typ == parse_type("range"):
+        return attr_name in {"contains", "index", "count"}
+    if typ.kind in {TypeKind.TUPLE, TypeKind.ARRAY}:
+        return attr_name in {"contains", "index", "count"}
+    if typ.kind in {
+        TypeKind.ITER,
+        TypeKind.DICT_KEYS,
+        TypeKind.DICT_VALUES,
+        TypeKind.DICT_ITEMS,
+    }:
+        return attr_name == "contains"
+    if typ == parse_type("str"):
+        return attr_name in {
+            "contains",
+            "startswith",
+            "endswith",
+            "find",
+            "rfind",
+            "rindex",
+            "replace",
+            "lower",
+            "upper",
+            "casefold",
+            "capitalize",
+            "title",
+            "swapcase",
+            "center",
+            "ljust",
+            "rjust",
+            "zfill",
+            "expandtabs",
+            "strip",
+            "lstrip",
+            "rstrip",
+            "removeprefix",
+            "removesuffix",
+            "split",
+            "rsplit",
+            "splitlines",
+            "partition",
+            "rpartition",
+            "join",
+            *STR_PREDICATE_METHODS,
+            "index",
+            "count",
+            "byte_at",
+            "byte_slice",
+            "codepoint_at",
+            "codepoint_len",
+            "grapheme_len",
+        }
+    return False
+
+
 class MethodSurface:
     """解析 receiver surface、属性存在性和 method summary。"""
 
@@ -275,122 +394,7 @@ class MethodSurface:
             typ, attr_name
         ):
             return True
-        if typ == parse_type("slice"):
-            return attr_name in {
-                "start",
-                "stop",
-                "step",
-                "has_start",
-                "has_stop",
-                "has_step",
-            }
-        if typ.kind == TypeKind.LIST:
-            return attr_name in {
-                "append",
-                "extend",
-                "insert",
-                "remove",
-                "pop",
-                "reverse",
-                "sort",
-                "clear",
-                "contains",
-                "index",
-                "count",
-                "copy",
-            }
-        if typ.kind == TypeKind.ILIST:
-            return attr_name in {"contains", "index", "count", "copy"}
-        if typ.kind == TypeKind.DICT:
-            return attr_name in {
-                "get",
-                "update",
-                "remove",
-                "pop",
-                "popitem",
-                "setdefault",
-                "clear",
-                "keys",
-                "values",
-                "items",
-                "contains",
-                "copy",
-            }
-        if typ.kind == TypeKind.SET:
-            return attr_name in {
-                "add",
-                "update",
-                "intersection_update",
-                "difference_update",
-                "symmetric_difference_update",
-                "remove",
-                "discard",
-                "pop",
-                "union",
-                "intersection",
-                "difference",
-                "symmetric_difference",
-                "issubset",
-                "issuperset",
-                "isdisjoint",
-                "clear",
-                "contains",
-                "copy",
-            }
-        if typ == parse_type("range"):
-            return attr_name in {"contains", "index", "count"}
-        if typ.kind == TypeKind.TUPLE:
-            return attr_name in {"contains", "index", "count"}
-        if typ.kind == TypeKind.ARRAY:
-            return attr_name in {"contains", "index", "count"}
-        if typ.kind in {
-            TypeKind.ITER,
-            TypeKind.DICT_KEYS,
-            TypeKind.DICT_VALUES,
-            TypeKind.DICT_ITEMS,
-        }:
-            return attr_name == "contains"
-        if typ == parse_type("str"):
-            return attr_name in {
-                "contains",
-                "startswith",
-                "endswith",
-                "find",
-                "rfind",
-                "rindex",
-                "replace",
-                "lower",
-                "upper",
-                "casefold",
-                "capitalize",
-                "title",
-                "swapcase",
-                "center",
-                "ljust",
-                "rjust",
-                "zfill",
-                "expandtabs",
-                "strip",
-                "lstrip",
-                "rstrip",
-                "removeprefix",
-                "removesuffix",
-                "split",
-                "rsplit",
-                "splitlines",
-                "partition",
-                "rpartition",
-                "join",
-                *STR_PREDICATE_METHODS,
-                "index",
-                "count",
-                "byte_at",
-                "byte_slice",
-                "codepoint_at",
-                "codepoint_len",
-                "grapheme_len",
-            }
-        return False
+        return _builtin_type_has_attr(typ, attr_name)
 
     def _type_object_has_attr(
         self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
