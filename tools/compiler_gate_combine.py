@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from tools.compiler_gate_blockers import build_remaining_track_evidence
 from tools.compiler_gate_policy import (
     MAINLINE_COMPLETION_STATEMENT,
@@ -98,15 +100,13 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         and validate_fibonacci_o0_inline_body_guard(fibonacci_guards.get("ir_o0"), "guards.ir_o0")
         is None
     )
-    fibonacci_extra_ir_guards = (
-        fibonacci_guards.get("ir_extra") if isinstance(fibonacci_guards, dict) else None
-    )
+    fibonacci_extra_ir_guards = fibonacci_guards.get("ir_extra")
     fibonacci_extra_ir_guards_passed = (
         bool(fibonacci_summary)
         and isinstance(fibonacci_extra_ir_guards, list)
         and all(
             validate_fibonacci_ir_guard(guard, "guards.ir_extra") is None
-            for guard in fibonacci_extra_ir_guards
+            for guard in cast(list[object], fibonacci_extra_ir_guards)
         )
     )
     mainline_evidence = {
@@ -158,11 +158,13 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
             item["full_track_complete"] = True
     full_goal_requirements = [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
     completion_reason = (
-        "The compiler/runtime optimization goal is covered by the current audited "
-        "gate: all required "
-        "commands passed, Fibonacci performance/IR guards passed, primitive inline support passed, "
-        "and every tracked zero-cost exception / dynamic storage / payload / destructor / external "
-        "lifecycle completion blocker is stage-closed by machine-readable evidence."
+        (
+            "The compiler/runtime optimization goal is covered by the current audited "
+            "gate: all required commands passed, Fibonacci performance/IR guards passed, "
+            "primitive inline support passed, and every tracked zero-cost exception / "
+            "dynamic storage / payload / destructor / external lifecycle completion blocker "
+            "is stage-closed by machine-readable evidence."
+        )
         if full_goal_complete
         else (
             "This gate proves the current audited mainline sample set, Fibonacci "
