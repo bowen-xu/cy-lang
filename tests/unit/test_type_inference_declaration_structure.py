@@ -10,7 +10,10 @@ from typing import Final, cast
 
 from cyc.hir.nodes import HirModule
 from cyc.hir.semantic_analysis.type_inference import TypeInferrer
-from cyc.hir.semantic_analysis.type_inference_session import TypeInferenceSession
+from cyc.hir.semantic_analysis.type_inference_session import (
+    TypeInferenceSemanticSession,
+    TypeInferenceSession,
+)
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 __all__: list[str] = ["TypeInferenceDeclarationStructureTests"]
@@ -21,6 +24,7 @@ _ROOT_MODULE: Final[str] = "cyc.hir.semantic_analysis.type_inference"
 _DECLARATION_MODULE: Final[str] = (
     "cyc.hir.semantic_analysis.type_inference_declarations"
 )
+_SESSION_MODULE: Final[str] = "cyc.hir.semantic_analysis.type_inference_session"
 
 
 def _tree(module: str) -> ast.Module:
@@ -77,26 +81,36 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
             _exported_names(tree),
         )
 
-    def test_composition_root_installs_declaration_orchestrator(self) -> None:
-        """TypeInferrer 只装配分派器并保留兼容入口。"""
+    def test_semantic_session_owns_declaration_orchestrator(self) -> None:
+        """TypeInferrer 只装配 semantic session，由 session 持有声明分派器。"""
 
-        tree = _tree(_ROOT_MODULE)
+        root_tree = _tree(_ROOT_MODULE)
         imported = {
             alias.name
-            for node in ast.walk(tree)
+            for node in ast.walk(root_tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if node.module == _SESSION_MODULE
+        }
+        self.assertIn("TypeInferenceSemanticSession", imported)
+        init_calls = {
+            node.func.id
+            for node in ast.walk(root_tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "TypeInferenceSemanticSession"
+        }
+        self.assertEqual({"TypeInferenceSemanticSession"}, init_calls)
+
+        session_tree = _tree(_SESSION_MODULE)
+        session_imports = {
+            alias.name
+            for node in ast.walk(session_tree)
             if isinstance(node, ast.ImportFrom)
             for alias in node.names
             if node.module == _DECLARATION_MODULE
         }
-        self.assertEqual({"TypeInferenceDeclarationOrchestrator"}, imported)
-        init_calls = {
-            node.func.id
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "TypeInferenceDeclarationOrchestrator"
-        }
-        self.assertEqual({"TypeInferenceDeclarationOrchestrator"}, init_calls)
+        self.assertIn("TypeInferenceDeclarationOrchestrator", session_imports)
 
     def test_type_inferrer_reuses_one_session_owner_across_resets(self) -> None:
         """跨模块推断只重置同一 session owner，不替换其嵌套状态对象。"""
@@ -128,6 +142,21 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         if module is None:
             self.fail("reset did not install a module")
         self.assertEqual("second", module.name)
+
+    def test_semantic_session_owns_both_orchestrators(self) -> None:
+        """模块与声明编排器共享同一 semantic host 与 session owner。"""
+
+        inferrer = TypeInferrer()
+        semantic = cast(
+            TypeInferenceSemanticSession,
+            object.__getattribute__(inferrer, "_semantic_session"),
+        )
+        self.assertIs(semantic.module_orchestrator.host, inferrer)
+        self.assertIs(semantic.declaration_orchestrator.host, inferrer)
+        self.assertIs(
+            semantic.inference,
+            cast(TypeInferenceSession, object.__getattribute__(inferrer, "_session")),
+        )
 
 
 if __name__ == "__main__":

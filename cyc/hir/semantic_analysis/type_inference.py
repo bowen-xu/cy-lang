@@ -49,6 +49,7 @@ from cyc.hir.semantic_analysis.type_inference_module_facade import (
 )
 from cyc.hir.semantic_analysis.type_inference_session import (
     TypeInferenceModuleSession,
+    TypeInferenceSemanticSession,
     TypeInferenceSession,
     TypeInferenceState,
 )
@@ -110,15 +111,33 @@ class TypeInferrer(
     }
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
-    _session: TypeInferenceSession
-    _module_orchestrator: ModuleInferenceOrchestrator
-    _declaration_orchestrator: TypeInferenceDeclarationOrchestrator
+    _semantic_session: TypeInferenceSemanticSession
 
     def __init__(self) -> None:
-        self._session = TypeInferenceSession()
-        self._module_orchestrator = ModuleInferenceOrchestrator(self)
-        self._declaration_orchestrator = TypeInferenceDeclarationOrchestrator(self)
+        self._semantic_session = TypeInferenceSemanticSession(self)
         self._type_error_cls: type[Exception] = TypeInferError
+
+    @property
+    def _session(self) -> TypeInferenceSession:
+        """返回语义 session 持有的兼容推断状态对象。"""
+
+        return self._semantic_session.inference
+
+    @_session.setter
+    def _session(self, value: TypeInferenceSession) -> None:
+        self._semantic_session.inference = value
+
+    @property
+    def _module_orchestrator(self) -> ModuleInferenceOrchestrator:
+        """返回语义 session 持有的模块编排器。"""
+
+        return self._semantic_session.module_orchestrator
+
+    @property
+    def _declaration_orchestrator(self) -> TypeInferenceDeclarationOrchestrator:
+        """返回语义 session 持有的声明编排器。"""
+
+        return self._semantic_session.declaration_orchestrator
 
     @property
     @override
@@ -154,7 +173,7 @@ class TypeInferrer(
         ```
         """
         self._reset_inference_session(module)
-        return self._module_orchestrator.run(module)
+        return self._semantic_session.run(module)
 
     def cache_protocol_runtime_classes(self) -> None:
         """缓存当前模块的协议运行时类，供模块编排协作者调用。"""
@@ -237,10 +256,10 @@ class TypeInferrer(
     def _reset_inference_session(self, module: HirModule) -> None:
         """重置一次模块推断的可变 session 状态。"""
 
-        self._session.reset(module)
+        self._semantic_session.reset(module)
 
     def _infer_decl(self, node: HirNode) -> None:
-        self._declaration_orchestrator.run(node)
+        self._semantic_session.run_declaration(node)
 
     @override
     def _resolve_type_alias(self, alias: HirTypeAlias) -> None:

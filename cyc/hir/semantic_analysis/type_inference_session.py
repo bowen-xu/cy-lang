@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.nodes import (
@@ -10,16 +11,32 @@ from cyc.hir.nodes import (
     HirFunction,
     HirGenericParam,
     HirModule,
+    HirNode,
     HirProtocol,
     HirType,
 )
 from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
+from cyc.hir.semantic_analysis.module_inference import (
+    ModuleInferenceHost,
+    ModuleInferenceOrchestrator,
+)
+from cyc.hir.semantic_analysis.type_inference_declarations import (
+    TypeInferenceDeclarationHost,
+    TypeInferenceDeclarationOrchestrator,
+)
 
 __all__: list[str] = [
     "TypeInferenceModuleSession",
+    "TypeInferenceSemanticSession",
     "TypeInferenceSession",
     "TypeInferenceState",
 ]
+
+
+class TypeInferenceSemanticHost(
+    ModuleInferenceHost, TypeInferenceDeclarationHost, Protocol
+):
+    """semantic session 所需的模块与声明编排能力。"""
 
 
 @dataclass(slots=True)
@@ -144,3 +161,31 @@ class TypeInferenceSession:
 
         self.state.reset()
         self.module.reset(module)
+
+
+class TypeInferenceSemanticSession:
+    """统一拥有 TypeInferrer 的 session 与职责编排器。"""
+
+    inference: TypeInferenceSession
+    module_orchestrator: ModuleInferenceOrchestrator
+    declaration_orchestrator: TypeInferenceDeclarationOrchestrator
+
+    def __init__(self, host: TypeInferenceSemanticHost) -> None:
+        self.inference = TypeInferenceSession()
+        self.module_orchestrator = ModuleInferenceOrchestrator(host)
+        self.declaration_orchestrator = TypeInferenceDeclarationOrchestrator(host)
+
+    def reset(self, module: HirModule) -> None:
+        """重置当前模块，同时保留 session 与编排器身份。"""
+
+        self.inference.reset(module)
+
+    def run(self, module: HirModule) -> HirModule:
+        """运行一次模块级语义推断。"""
+
+        return self.module_orchestrator.run(module)
+
+    def run_declaration(self, node: HirNode) -> None:
+        """运行一个声明级语义分派。"""
+
+        self.declaration_orchestrator.run(node)
