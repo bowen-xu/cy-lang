@@ -512,6 +512,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `summary_iteration.py`；solver 仅保留循环、收敛判断和状态安装。
 - [x] `engine_summary_solver.py` 的 return/parameter metadata 初始化已迁入
   `summary_metadata.py`；root 仅装配 direct-return resolver callbacks。
+- [x] `engine_summary_solver.py` 的 active-summary/effect-stack/CFG 分析上下文已迁入
+  `summary_analysis.py`；root 仅传递显式 callbacks 与可变 session state。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5224,4 +5226,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `engine_summary_solver.py` 的 return/parameter metadata 初始化迁入 `summary_metadata.py`，使用显式
   `SummaryReturnMetadataResolvers` callback bundle；声明优先级、直接返回来源解析和参数名布局保持不变。
 - TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `d540bc74`；
+  其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow summary analysis context
+
+- 将 `engine_summary_solver.py` 的 active-summary、effect-stack、return-annotation-stack 和 CFG 分析生命周期迁入
+  `summary_analysis.py`，通过 `SummaryAnalysisCallbacks` 显式传递参数准备、CFG 构造和分析能力。
+- TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `e9bc44c9`；
   其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。

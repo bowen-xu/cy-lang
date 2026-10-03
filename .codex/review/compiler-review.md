@@ -2554,3 +2554,8 @@ TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyr
 `SummaryReturnMetadataResolvers` callback bundle 装配 direct-return resolver；声明优先级、直接返回来源解析和
 参数名布局保持不变。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，
 提交 `d540bc74`；其他 TypeFlow summary/builtin 长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 summary solver 的 active-summary、effect-stack、return-annotation-stack 和 CFG 分析生命周期迁入
+`summary_analysis.py`，通过 `SummaryAnalysisCallbacks` 显式传递参数准备、CFG 构造和分析能力；solver 不再直接
+承载该状态生命周期。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，
+提交 `e9bc44c9`；其他 TypeFlow summary/builtin 长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
