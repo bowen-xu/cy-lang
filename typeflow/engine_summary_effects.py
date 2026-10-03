@@ -20,6 +20,9 @@ from typeflow.summary_contained_return_writes import (
     apply_summary_contained_and_return_field_writes,
 )
 from typeflow.summary_effect_binding_phase import SummaryEffectBindingPhase
+from typeflow.summary_field_index_field_writes import (
+    apply_summary_field_index_field_writes,
+)
 from typeflow.summary_field_index_writes import apply_summary_field_index_writes
 from typeflow.summary_field_writes import apply_summary_direct_field_writes
 from typeflow.summary_index_field_writes import apply_summary_index_field_writes
@@ -394,53 +397,17 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         materialization_site: str | None,
     ) -> TypeEnv:
         """物化参数嵌套字段路径下的 index field 必写与可能写。"""
-        current = env
-        for (
-            index,
-            container_path,
-            index_value,
-            field_path,
-        ), value in summary.param_field_index_field_writes.items():
-            current = self._apply_summary_field_index_field_write(
-                summary,
-                arg_exprs,
-                args,
-                current,
-                delete_lookup_env,
-                index,
-                container_path,
-                index_value,
-                field_path,
-                value,
-                deleted_param_field_write_slots,
-                deleted_param_field_index_write_slots,
-                maybe=False,
-                materialization_site=materialization_site,
-            )
-
-        for (
-            index,
-            container_path,
-            index_value,
-            field_path,
-        ), value in summary.maybe_param_field_index_field_writes.items():
-            current = self._apply_summary_field_index_field_write(
-                summary,
-                arg_exprs,
-                args,
-                current,
-                delete_lookup_env,
-                index,
-                container_path,
-                index_value,
-                field_path,
-                value,
-                deleted_param_field_write_slots,
-                deleted_param_field_index_write_slots,
-                maybe=True,
-                materialization_site=materialization_site,
-            )
-        return current
+        return apply_summary_field_index_field_writes(
+            self,
+            summary,
+            arg_exprs,
+            args,
+            env,
+            delete_lookup_env,
+            deleted_param_field_write_slots,
+            deleted_param_field_index_write_slots,
+            materialization_site=materialization_site,
+        )
 
     def _apply_summary_contained_and_return_field_writes(
         self: _SummaryEffectApplicationHost,
