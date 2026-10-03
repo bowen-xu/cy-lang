@@ -589,3 +589,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   contract 调用既有单项写入算法；不拆散递归/索引不变量。
 - 保持 delete-slot、field path、materialization-site、maybe join 与 ownership 顺序；当前单元回归
   `2129 passed / 383 subtests`，coding-standard strict `974 modules / 0 findings`，提交 `a056b379`。
+
+### 2026-10-03：TypeFlow summary effect orchestration
+
+- 将 summary effect 的 binding → field/index → contained/return → delete 阶段编排拆到
+  `summary_effect_orchestration.py`，delete-slot 集合计算与顺序契约由同一模块拥有；递归/索引单项 analyzer 保持完整。
+- 保持 delete lookup snapshot、写入屏蔽、materialization-site、ownership 和阶段顺序；当前单元回归
+  `2129 passed / 383 subtests`，coding-standard strict `975 modules / 0 findings`，提交 `b82ec32b`。

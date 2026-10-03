@@ -2410,6 +2410,12 @@ TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 20 exist
 `974 modules / 0 findings`，提交 `a056b379`。未改变 delete-slot、field path、materialization-site、maybe join、ownership
 顺序或 HIR/MIR/LLVM ABI；递归/索引单项算法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。
 
+2026-10-03 TypeFlow summary orchestration boundary：`SummaryEffectApplication._apply_summary_effects` 的
+binding → field/index → contained/return → delete 阶段编排及 delete-slot 集合计算已迁入
+`summary_effect_orchestration.py`；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 13 existing warnings`，
+coding-standard strict `975 modules / 0 findings`，提交 `b82ec32b`。未改变 delete lookup snapshot、阶段顺序、ownership、
+materialization-site 或 HIR/MIR/LLVM ABI；递归/索引单项 analyzer、builtin 长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。
+
 2026-10-03 TypeFlow indexed-field boundary：`SummaryEffectApplication._apply_summary_index_field_writes` 的 required/maybe
 路径已迁入 `summary_index_field_writes.py`，通过最小 typed host contract 复用 container restore、materialization、
 unknown-index-field、owner 更新和 maybe join；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 38 existing warnings`，

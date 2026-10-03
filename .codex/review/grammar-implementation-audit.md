@@ -2590,3 +2590,9 @@ owner 更新和 maybe join；`engine_summary_effects.py` 仅保留阶段顺序�
 TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（20 条既有 warning），coding-standard strict
 `974 modules / 0 findings`；提交 `a056b379`。未改变 delete-slot、field path、materialization-site、maybe join、ownership
 顺序或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow summary orchestration boundary：summary effect 的 binding → field/index → contained/return → delete
+阶段编排已迁入 `summary_effect_orchestration.py`，delete-slot 集合计算与顺序契约由同一模块拥有；
+`engine_summary_effects.py` 仅保留兼容入口。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
+（13 条既有 warning），coding-standard strict `975 modules / 0 findings`；提交 `b82ec32b`。未改变 delete lookup snapshot、
+阶段顺序、ownership、materialization-site 或 HIR/MIR/LLVM ABI。

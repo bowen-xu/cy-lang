@@ -54,7 +54,7 @@
 
 ### 2026-10-03 当前验证刷新
 
-- 全仓 coding-standard strict：`974 modules / 0 findings`；本轮新增 nested field-index-field summary helper 后仍无规范发现。
+- 全仓 coding-standard strict：`975 modules / 0 findings`；本轮新增 summary effect orchestration helper 后仍无规范发现。
 - `compileall -q cyc typeflow tools`、Ruff、compiler dependency audit：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership audit `0 findings`。
 - TypeFlow 当前单元回归：`2129 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
 - 仍未宣称 PRE-013 完成：三大 composition root 完整 feature collaborator、特殊长函数/大模块实际拆分、全仓 BasedPyright warnings 与最终全量 compiler/ABI/LLJIT/native 复核仍在待办。
@@ -4996,6 +4996,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 20 warnings），
   compileall/Ruff 通过，coding-standard strict `974 modules / 0 findings`；提交 `a056b379`。
 - 该批次只抽离 orchestration，不拆散递归/索引单项算法；TypeFlow 其余 summary/builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-03 PRE-010 TypeFlow summary effect orchestration
+
+- 将 `SummaryEffectApplication._apply_summary_effects` 的 binding → field/index → contained/return → delete 顺序编排迁入
+  `summary_effect_orchestration.py`，并把 delete-slot 集合计算放入同一 orchestration 模块；root 只保留兼容入口。
+- 保持 effect 阶段顺序、delete lookup snapshot、写入屏蔽槽位、ownership 和 materialization-site 传递；
+  `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 13 warnings），
+  compileall/Ruff 通过，coding-standard strict `975 modules / 0 findings`；提交 `b82ec32b`。
+- 递归/索引单项 analyzer 未被机械拆散；TypeFlow 其余 builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 
