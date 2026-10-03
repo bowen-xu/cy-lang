@@ -2,13 +2,31 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStorageWorkspaceState(Protocol):
+    """声明本阶段消费的探针回调、临时目录和 IR evidence 映射。"""
+
+    tmp_path: Path
+    errors: list[str]
+    check_variant_method_ref_container_callable_return_immediate_call: Callable[..., None]
+    check_type_object_static_return_narrowing: Callable[..., None]
+    variant_method_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_return_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_not_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_match_binding_ir_checks: dict[str, bool]
+
+
+def run(state: _CallableStorageWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
