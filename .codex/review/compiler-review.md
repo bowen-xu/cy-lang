@@ -2825,3 +2825,6 @@ TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `1297b4b4`。该�
 2026-10-04 PRE-002 TypeFlow incremental replay boundary：为 `typeflow/incremental_session.py` 收窄 summary replay、generic specialization、
 parameter signature 和 AST literal-eval 边界，并明确无返回值调用结果；验证 BasedPyright、Ruff、compileall 与增量回归 `21 passed`，
 提交 `01a9773e`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary index host boundary：将 `typeflow/summary_index_writes.py` 的 6 处跨模块 pyright 忽略收敛到
+实际属性访问行，保留 summary materialization、unknown-index 和 static-fact 更新的唯一 owner；验证 BasedPyright、Ruff、compileall 与
+TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `985f42d1`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
