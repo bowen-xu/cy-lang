@@ -496,6 +496,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分，保留递归环境传播。
 - [x] `typeflow/engine_builtin_method_facts.py::_update_static_builtin_method_fact`（456 行）：按已知 list、list prefix、set、dict 与 clear 事实更新拆分，根入口降至 29 行。
 - [ ] TypeFlow summary/builtin 其余大方法。
+- [x] `engine_summary_solver.py` 的 parameter delete join（definite/maybe 与 field/index child delete 合并）已迁入
+  `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，递归求解入口不变。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5151,3 +5153,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 重新运行 `basedpyright cyc typeflow tools --outputjson`：`1,053 files / 1,073 errors / 21,595 warnings`；errors
   全部来自 `cyc/grammar/antlr/`（1,032）与 `cyc/grounding/primitive_types.py`（41）登记的生成/来源边界，手写
   `cyc/`、`typeflow/`、`tools/` 均为 0 errors。warnings 仍作为后续规范库存，不以 baseline 掩盖。
+
+### 2026-10-04 PRE-010 TypeFlow summary delete join
+
+- 将 `engine_summary_solver.py` 的 parameter delete effects 提取与 definite/maybe child delete 合并迁入
+  `summary_delete_join.py`；使用显式 callback 参数传递 extraction contract，避免新模块反向依赖 solver facade。
+- 保持 summary iteration、delete-set union、field/index path 布局和 convergence 行为；TypeFlow `2129 passed / 383 subtests`，
+  Ruff/compileall 通过，目标 BasedPyright `0 errors`（82 existing warnings），提交 `0b4e513f`。
+- 该批次只收口 delete join 职责；summary return-field、递归求解及其他 TypeFlow 长方法仍待处理。

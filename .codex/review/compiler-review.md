@@ -2514,3 +2514,8 @@ coding-standard strict：`599 modules / 0 findings`；未发现 external lifecyc
 `basedpyright cyc typeflow tools --outputjson` 得到 `1,053 files / 1,073 errors / 21,595 warnings`。errors 全部来自
 `cyc/grammar/antlr/` 与 `cyc/grounding/primitive_types.py` 的登记生成/来源边界，手写 `cyc/`、`typeflow/`、`tools/`
 均为 0 errors；warning 库存仍需后续分批处理，不以 baseline suppression 掩盖。
+
+2026-10-04 PRE-010 TypeFlow summary delete join：将 `engine_summary_solver.py` 的 parameter delete effects 提取与
+definite/maybe child delete 合并迁入 `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，
+不让职责模块反向导入 composition root。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright
+`0 errors`（82 existing warnings），提交 `0b4e513f`；summary return-field、递归求解及其他长方法仍待后续批次。
