@@ -41,6 +41,9 @@ from cyc.hir.semantic_analysis.type_alias_inference import (
     resolve_type_alias,
 )
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
+from cyc.hir.semantic_analysis.type_inference_declarations import (
+    TypeInferenceDeclarationOrchestrator,
+)
 from cyc.hir.semantic_analysis.type_inference_module_facade import (
     TypeInferenceModuleSessionFacade,
 )
@@ -109,10 +112,12 @@ class TypeInferrer(
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
     _session: TypeInferenceSession
     _module_orchestrator: ModuleInferenceOrchestrator
+    _declaration_orchestrator: TypeInferenceDeclarationOrchestrator
 
     def __init__(self) -> None:
         self._session = TypeInferenceSession()
         self._module_orchestrator = ModuleInferenceOrchestrator(self)
+        self._declaration_orchestrator = TypeInferenceDeclarationOrchestrator(self)
         self._type_error_cls: type[Exception] = TypeInferError
 
     @property
@@ -189,6 +194,26 @@ class TypeInferrer(
 
         self._infer_decl(node)
 
+    def infer_function_declaration(self, func: HirFunction) -> None:
+        """为声明分派器提供函数推断能力。"""
+
+        self._infer_function(func)
+
+    def infer_class_declaration(self, cls: HirClass) -> None:
+        """为声明分派器提供类推断能力。"""
+
+        self._infer_class(cls)
+
+    def infer_protocol_declaration(self, protocol: HirProtocol) -> None:
+        """为声明分派器提供协议推断能力。"""
+
+        self._infer_protocol(protocol)
+
+    def infer_variable_declaration(self, decl: HirVarDecl) -> None:
+        """为声明分派器提供变量推断能力。"""
+
+        self._infer_var_decl(decl)
+
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
         """检查类声明显式实现的协议。"""
 
@@ -215,16 +240,7 @@ class TypeInferrer(
         self._session.reset(module)
 
     def _infer_decl(self, node: HirNode) -> None:
-        if isinstance(node, HirFunction):
-            self._infer_function(node)
-        elif isinstance(node, HirClass):
-            self._infer_class(node)
-        elif isinstance(node, HirProtocol):
-            self._infer_protocol(node)
-        elif isinstance(node, HirVarDecl):
-            self._infer_var_decl(node)
-        elif isinstance(node, HirTypeAlias):
-            pass
+        self._declaration_orchestrator.run(node)
 
     @override
     def _resolve_type_alias(self, alias: HirTypeAlias) -> None:
