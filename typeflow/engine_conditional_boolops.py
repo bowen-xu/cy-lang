@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["ConditionalBoolOps"]
 
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -80,36 +80,43 @@ class ConditionalBoolOps:
     def _expand_kwstar_arg(
         self: _ConditionalBoolOpsHost, value: AbstractValue
     ) -> list[tuple[str, AbstractValue]]:
+        dynamic_kwstar_value = self._dynamic_kwstar_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             raise TypeFlowError(
                 "dynamic **kwargs requires dict[str, T] or a statically known string-key "
-                "dict literal"
+                + "dict literal"
             )
         if any(member.kind != TypeKind.DICT for member in value.type_set.members):
             raise TypeFlowError(
                 f"**kwargs expects dict value, got {value.type_set.to_storage_type()}"
             )
         if value.const_value is UNKNOWN_CONST:
-            return [(DYNAMIC_KWARGS_NAME, self._dynamic_kwstar_value(value))]
+            return [(DYNAMIC_KWARGS_NAME, dynamic_kwstar_value(value))]
         if not isinstance(value.const_value, tuple):
             raise TypeFlowError(
                 "dynamic **kwargs requires a statically known string-key dict literal"
             )
         kwargs: list[tuple[str, AbstractValue]] = []
         seen: set[str] = set()
-        for item in value.const_value:
+        for raw_item in cast(tuple[object, ...], value.const_value):
+            if not isinstance(raw_item, tuple):
+                raise TypeFlowError(
+                    "dynamic **kwargs requires a statically known string-key dict literal"
+                )
+            item = cast(tuple[object, ...], raw_item)
             if (
-                not isinstance(item, tuple)
-                or len(item) != 2
+                len(item) != 2
                 or not isinstance(item[1], AbstractValue)
             ):
                 raise TypeFlowError(
                     "dynamic **kwargs requires a statically known string-key dict literal"
                 )
-            name, arg = item
+            name = item[0]
+            arg = item[1]
             if is_dynamic_dict_key_marker(name):
                 key_set = dynamic_dict_key_type_set(name)
-                if not self._type_set_assignable_to(key_set, "str"):
+                if not type_set_assignable_to(key_set, "str"):
                     raise TypeFlowError(
                         "dynamic **kwargs requires a statically known string-key dict literal"
                     )
@@ -147,7 +154,7 @@ class ConditionalBoolOps:
             ):
                 raise TypeFlowError(
                     "dynamic **kwargs requires dict[str, T] or a statically known string-key "
-                    "dict literal"
+                    + "dict literal"
                 )
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(storage.args[1])),
@@ -166,7 +173,7 @@ class ConditionalBoolOps:
             ):
                 raise TypeFlowError(
                     "dynamic **kwargs requires dict[str, T] or a statically known string-key "
-                    "dict literal"
+                    + "dict literal"
                 )
             result = result.join(
                 TypeSet.from_iterable(type_members_from_storage_type(member.args[1])),
@@ -183,7 +190,8 @@ class ConditionalBoolOps:
     def _infer_conditional_expr(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> AbstractValue:
-        true_env, false_env = self._refine_condition(expr.condition, env)
+        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        true_env, false_env = refine_condition(expr.condition, env)
         true_value = self.infer_expr(expr.true_expr, true_env)
         false_value = self.infer_expr(expr.false_expr, false_env)
         return true_value.join(false_value, max_members=self.max_variant_members)
@@ -191,15 +199,18 @@ class ConditionalBoolOps:
     def _infer_conditional_expr_for_statement(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        condition_value, condition_env = self._infer_expr_for_statement(
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        condition_value, condition_env = infer_expr_for_statement(
             expr.condition, env
         )
-        self._check_bool_like(condition_value, "conditional expression")
-        true_env, false_env = self._refine_condition_after_statement(
+        check_bool_like(condition_value, "conditional expression")
+        true_env, false_env = refine_condition_after_statement(
             expr.condition, condition_value, condition_env
         )
-        true_value, true_out = self._infer_expr_for_statement(expr.true_expr, true_env)
-        false_value, false_out = self._infer_expr_for_statement(
+        true_value, true_out = infer_expr_for_statement(expr.true_expr, true_env)
+        false_value, false_out = infer_expr_for_statement(
             expr.false_expr, false_env
         )
         value = true_value.join(false_value, max_members=self.max_variant_members)
@@ -209,16 +220,18 @@ class ConditionalBoolOps:
     def _infer_short_circuit_boolop(
         self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
     ) -> AbstractValue:
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         left = self.infer_expr(expr.left, env)
-        self._check_bool_like(left, f"operator {expr.op}")
+        check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":
-            right_env, skipped_env = self._refine_condition(expr.left, env)
+            right_env, skipped_env = refine_condition(expr.left, env)
         else:
-            skipped_env, right_env = self._refine_condition(expr.left, env)
+            skipped_env, right_env = refine_condition(expr.left, env)
         right = AbstractValue.bottom()
         if right_env.reachable:
             right = self.infer_expr(expr.right, right_env)
-            self._check_bool_like(right, f"operator {expr.op}")
+            check_bool_like(right, f"operator {expr.op}")
         const_value = UNKNOWN_CONST
         if expr.op == "and":
             if not right_env.reachable:
@@ -243,21 +256,24 @@ class ConditionalBoolOps:
     def _infer_short_circuit_boolop_for_statement(
         self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        left, left_out = self._infer_expr_for_statement(expr.left, env)
-        self._check_bool_like(left, f"operator {expr.op}")
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        left, left_out = infer_expr_for_statement(expr.left, env)
+        check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":
-            right_env, skipped_env = self._refine_condition_after_statement(
+            right_env, skipped_env = refine_condition_after_statement(
                 expr.left, left, left_out
             )
         else:
-            skipped_env, right_env = self._refine_condition_after_statement(
+            skipped_env, right_env = refine_condition_after_statement(
                 expr.left, left, left_out
             )
         right = AbstractValue.bottom()
         right_out = TypeEnv.unreachable()
         if right_env.reachable:
-            right, right_out = self._infer_expr_for_statement(expr.right, right_env)
-            self._check_bool_like(right, f"operator {expr.op}")
+            right, right_out = infer_expr_for_statement(expr.right, right_env)
+            check_bool_like(right, f"operator {expr.op}")
         out = skipped_env.join(right_out, max_members=self.max_variant_members)
         const_value = UNKNOWN_CONST
         if expr.op == "and":
