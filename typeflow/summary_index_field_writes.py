@@ -43,6 +43,13 @@ def _apply_definite_index_field_writes(
     materialization_site: str | None,
 ) -> TypeEnv:
     """应用参数 index 所指对象的 definite field 写入。"""
+    restore_static_container_fact = host._restore_static_container_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    maybe_update_unknown_index_field_static_facts = host._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     for (
         index,
         index_value,
@@ -54,17 +61,17 @@ def _apply_definite_index_field_writes(
             continue
         receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         receiver = host.infer_expr(receiver_expr, delete_lookup_env)
-        current = host._restore_static_container_fact(receiver_expr, receiver, current)
-        materialized = host._materialize_summary_return(
+        current = restore_static_container_fact(receiver_expr, receiver, current)
+        materialized = materialize_summary_return(
             value,
             summary.key,
             args,
             env=current,
             materialization_site=materialization_site,
         )
-        index_fact = host._summary_effect_index_value(summary, index_value, args)
-        if host._summary_effect_index_is_unknown(index_fact):
-            current = host._maybe_update_unknown_index_field_static_facts(
+        index_fact = summary_effect_index_value(summary, index_value, args)
+        if summary_effect_index_is_unknown(index_fact):
+            current = maybe_update_unknown_index_field_static_facts(
                 receiver,
                 field_path,
                 materialized,
@@ -72,10 +79,10 @@ def _apply_definite_index_field_writes(
                 lookup_env=delete_lookup_env,
             )
             continue
-        owner = host._existing_static_index_fact(receiver, index_fact)
+        owner = existing_static_index_fact(receiver, index_fact)
         if owner is None:
             continue
-        current = host._assign_value_field_path(owner, field_path, materialized, current)
+        current = assign_value_field_path(owner, field_path, materialized, current)
     return current
 
 
@@ -90,6 +97,14 @@ def _apply_maybe_index_field_writes(
     materialization_site: str | None,
 ) -> TypeEnv:
     """应用参数 index 所指对象的 maybe field 写入。"""
+    restore_static_container_fact = host._restore_static_container_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    maybe_update_unknown_index_field_static_facts = host._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     for (
         index,
         index_value,
@@ -99,17 +114,17 @@ def _apply_maybe_index_field_writes(
             continue
         receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         receiver = host.infer_expr(receiver_expr, delete_lookup_env)
-        current = host._restore_static_container_fact(receiver_expr, receiver, current)
-        materialized = host._materialize_summary_return(
+        current = restore_static_container_fact(receiver_expr, receiver, current)
+        materialized = materialize_summary_return(
             value,
             summary.key,
             args,
             env=current,
             materialization_site=materialization_site,
         )
-        index_fact = host._summary_effect_index_value(summary, index_value, args)
-        if host._summary_effect_index_is_unknown(index_fact):
-            current = host._maybe_update_unknown_index_field_static_facts(
+        index_fact = summary_effect_index_value(summary, index_value, args)
+        if summary_effect_index_is_unknown(index_fact):
+            current = maybe_update_unknown_index_field_static_facts(
                 receiver,
                 field_path,
                 materialized,
@@ -117,13 +132,13 @@ def _apply_maybe_index_field_writes(
                 lookup_env=delete_lookup_env,
             )
             continue
-        owner = host._existing_static_index_fact(receiver, index_fact)
+        owner = existing_static_index_fact(receiver, index_fact)
         if owner is None:
             continue
-        existing = host._lookup_value_field_path(owner, field_path, delete_lookup_env)
+        existing = lookup_value_field_path(owner, field_path, delete_lookup_env)
         if existing is None:
             continue
-        current = host._assign_value_field_path(
+        current = assign_value_field_path(
             owner,
             field_path,
             existing.join(materialized, max_members=host.max_variant_members),
