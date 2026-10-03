@@ -2422,6 +2422,13 @@ StopIteration、mutation 与 readonly 分支顺序；TypeFlow `2129 passed / 383
 coding-standard strict `976 modules / 0 findings`，提交 `807e0212`。未改变 stop-iteration、ownership、TypeFlow 收敛或 HIR/MIR/LLVM ABI；
 其余 builtin 长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。
 
+2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
+unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
+`builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow
+`2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 41 existing warnings`，coding-standard strict
+`977 modules / 0 findings`，提交 `5ccb8d93`。未改变 unknown external policy、stop-iteration、ownership、TypeFlow 收敛或
+HIR/MIR/LLVM ABI；custom summary 递归算法、其余 builtin 长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。
+
 2026-10-03 TypeFlow indexed-field boundary：`SummaryEffectApplication._apply_summary_index_field_writes` 的 required/maybe
 路径已迁入 `summary_index_field_writes.py`，通过最小 typed host contract 复用 container restore、materialization、
 unknown-index-field、owner 更新和 maybe join；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 38 existing warnings`，

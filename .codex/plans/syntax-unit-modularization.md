@@ -603,3 +603,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   保持 kwargs normalization、sort callback、StopIteration、mutation 与 readonly 分支顺序；root 只保留兼容入口。
 - 保持 `stop_iteration_only`、sort reverse/key callback、iterable consumption 与 ownership 语义；当前单元回归
   `2129 passed / 383 subtests`，coding-standard strict `976 modules / 0 findings`，提交 `807e0212`。
+
+### 2026-10-03：TypeFlow named method effect orchestration
+
+- 将命名 method-call 的 unknown receiver、type-object、builtin normalization 与 custom fallback 总分派拆到
+  `builtin_method_effect_orchestration.py`，通过窄 host contract 保持原分支和 receiver type join 顺序；custom summary 递归保持完整。
+- 保持 unknown external policy、`stop_iteration_only`、ownership 与 effect 顺序；当前单元回归
+  `2129 passed / 383 subtests`，coding-standard strict `977 modules / 0 findings`，提交 `5ccb8d93`。

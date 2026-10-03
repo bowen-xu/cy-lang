@@ -54,7 +54,7 @@
 
 ### 2026-10-03 当前验证刷新
 
-- 全仓 coding-standard strict：`976 modules / 0 findings`；本轮新增 builtin method type-effect helper 后仍无规范发现。
+- 全仓 coding-standard strict：`977 modules / 0 findings`；本轮新增 named method effect orchestration helper 后仍无规范发现。
 - `compileall -q cyc typeflow tools`、Ruff、compiler dependency audit：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership audit `0 findings`。
 - TypeFlow 当前单元回归：`2129 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
 - 仍未宣称 PRE-013 完成：三大 composition root 完整 feature collaborator、特殊长函数/大模块实际拆分、全仓 BasedPyright warnings 与最终全量 compiler/ABI/LLJIT/native 复核仍在待办。
@@ -5015,6 +5015,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 52 warnings），
   compileall/Ruff 通过，coding-standard strict `976 modules / 0 findings`；提交 `807e0212`。
 - 该批次只抽离 receiver-type orchestration，不改变 builtin 算法；其余 builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-03 PRE-010 TypeFlow named method effect orchestration
+
+- 将 `BuiltinMethodEffects._apply_method_call_effects_named` 的无 kwargs、unknown receiver、type-object、builtin normalization
+  和 custom fallback 编排迁入 `builtin_method_effect_orchestration.py`，通过窄 host contract 保持原分支顺序；root 只保留兼容入口。
+- 保持 unknown external policy、type-object dispatch、receiver type join、builtin/custom fallback 和 `stop_iteration_only` 语义；
+  `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 41 warnings），
+  compileall/Ruff 通过，coding-standard strict `977 modules / 0 findings`；提交 `5ccb8d93`。
+- 该批次只抽离总分派编排，不改变 custom summary 递归算法；其余 builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 
