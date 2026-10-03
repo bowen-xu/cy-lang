@@ -2905,6 +2905,9 @@ zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow relation/adapter override batch：为 `reporting_type_relation.py`、`cy_hir_adapter_part_03.py` 与
 `cy_hir_adapter_part_10.py` 补齐类字段类型和真实 override 标注；验证三个模块 BasedPyright `0 errors / 0 warnings`、Ruff/compileall
 与 adapter 精准回归 `37 passed`，提交 `52f33012`。该变更不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary write extraction：收窄 `typeflow/engine_summary_writes.py` 的 protected host contract、field-path tuple
+与未使用 key 边界；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与相关 TypeFlow 测试 `208 passed / 54 subtests`，提交
+`8d003258`。该变更不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow summary orchestration boundary：为 `typeflow/summary_effect_orchestration.py` 的 contained/return
 field-write callback 补齐明确的跨职责访问边界；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，提交 `5d88aadd`。
 该变更只记录既有 collaborator contract，不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
