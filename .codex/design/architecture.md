@@ -388,3 +388,20 @@ Runtime/support LLVM IR
 - 没有 C++ support `.a` 静态库链接；当前是 LLVM IR link-in。
 - 没有完整 optimizer pipeline。
 - `support/` 当前更像 native support / grounding implementation，不是完整语言运行时库。
+
+## 8. 2026-10-03 模块化重构边界快照
+
+当前实现已把以下职责边界作为稳定架构约束，而不是仅作为迁移期命名：
+
+- HIR `TypeInferrer` 由 `TypeInferenceSession` 持有模块/函数状态；模块编排和声明级函数、类、协议、变量分派分别
+  通过显式 orchestrator 与 host contract 连接。类型别名仍在模块预处理阶段解析。
+- MIR `MirLowerer` 由 `MirLoweringSession` 持有模块、函数、分析、cleanup、EH、callable-storage 与 loop 状态；
+  feature lowerer 只能消费窄 contract 和 resolved metadata。
+- LLVM `LLVMCodeGen` 由 `CodegenSession` 持有 module/ABI/declaration state；module、instruction dispatch 和 runtime
+  ABI type construction 通过显式协作者连接，provider/native IR 仍保持窄边界。
+- TypeFlow summary 的 binding、delete、write/materialization 阶段通过独立模块和 typed host contract 组合；这些模块
+  不反向导入 solver composition root。
+
+上述边界保持 HIR → MIR → LLVM 的语义所有权、zero-cost EH、payload ownership、cleanup 和 native/provider ABI 不变。
+三个 composition root 的全部 feature collaborator 迁移、特殊长函数/大模块拆分和最终 BasedPyright warning 门禁仍是
+重构待办，不因本快照而视为完成。
