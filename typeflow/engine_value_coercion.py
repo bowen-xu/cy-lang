@@ -120,7 +120,9 @@ class ValueCoercion:
     def _coerce_ilist_list_storage(
         self: _ValueCoercionHost, expected: str, actual: AbstractValue
     ) -> AbstractValue | None:
-        expected_members = self._annotation_members(expected)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_members = annotation_members(expected)
         if len(expected_members) != 1:
             return None
         expected_type = expected_members[0]
@@ -131,8 +133,8 @@ class ValueCoercion:
         if not all(
             member.kind in {TypeKind.LIST, TypeKind.ILIST}
             and member.args
-            and self._type_assignable_to(member.args[0], expected_type.args[0])
-            and self._type_assignable_to(expected_type.args[0], member.args[0])
+            and type_assignable_to(member.args[0], expected_type.args[0])
+            and type_assignable_to(expected_type.args[0], member.args[0])
             for member in actual.type_set.members
         ):
             return None
@@ -154,25 +156,31 @@ class ValueCoercion:
     def _ref_type_storage_upcastable(
         self: _ValueCoercionHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_name_matches = self._class_name_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
         if actual_inner.kind != TypeKind.CLASS or expected_inner.kind != TypeKind.CLASS:
             return False
-        class_def = self._lookup_class_by_name(str(actual_inner))
+        class_def = lookup_class_by_name(str(actual_inner))
         if class_def is None:
             return False
-        mro = self._class_mro(class_def)
+        mro = class_mro(class_def)
         for index, base in enumerate(mro):
-            if index > 1 and self._class_name_matches(base, str(expected_inner)):
+            if index > 1 and class_name_matches(base, str(expected_inner)):
                 return True
         return False
 
     def _coerce_type_object_to_declared_storage(
         self: _ValueCoercionHost, expected: str, actual: AbstractValue
     ) -> AbstractValue | None:
-        expected_members = self._annotation_members(expected)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_storage_coercion_preserves_witness = self._type_object_storage_coercion_preserves_witness  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_members = annotation_members(expected)
         if not expected_members or any(
             member.kind != TypeKind.TYPE_OBJECT for member in expected_members
         ):
@@ -181,9 +189,9 @@ class ValueCoercion:
             return None
         if any(member.kind != TypeKind.TYPE_OBJECT for member in actual.type_set.members):
             return None
-        if not self._type_set_assignable_to(actual.type_set, expected):
+        if not type_set_assignable_to(actual.type_set, expected):
             return None
-        if not self._type_object_storage_coercion_preserves_witness(
+        if not type_object_storage_coercion_preserves_witness(
             actual.type_set, expected_members
         ):
             return None
@@ -213,6 +221,7 @@ class ValueCoercion:
         actual: TypeSet,
         expected_members: tuple[TypeKey, ...],
     ) -> bool:
+        type_object_targets_share_class_identity = self._type_object_targets_share_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual.is_top or actual.is_bottom:
             return False
         for actual_member in actual.members:
@@ -222,7 +231,7 @@ class ValueCoercion:
             if not any(
                 expected.kind == TypeKind.TYPE_OBJECT
                 and expected.args
-                and self._type_object_targets_share_class_identity(actual_target, expected.args[0])
+                and type_object_targets_share_class_identity(actual_target, expected.args[0])
                 for expected in expected_members
             ):
                 return False
@@ -231,25 +240,28 @@ class ValueCoercion:
     def _type_object_targets_share_class_identity(
         self: _ValueCoercionHost, actual_target: TypeKey, expected_target: TypeKey
     ) -> bool:
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual_target.kind != TypeKind.CLASS or expected_target.kind != TypeKind.CLASS:
             return False
-        return self._lookup_class_by_name(str(actual_target)) is self._lookup_class_by_name(
+        return lookup_class_by_name(str(actual_target)) is lookup_class_by_name(
             str(expected_target)
         )
 
     def _callable_value_assignable_to_expected(
         self: _ValueCoercionHost, actual: AbstractValue, expected: str
     ) -> bool:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_id_assignable_to_type = self._callable_id_assignable_to_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not actual.callable_ids:
             return False
-        expected_members = self._annotation_members(expected)
+        expected_members = annotation_members(expected)
         if not expected_members or any(
             member.kind != TypeKind.CALLABLE or not member.args for member in expected_members
         ):
             return False
         for callable_id in actual.callable_ids:
             if not any(
-                self._callable_id_assignable_to_type(callable_id, member)
+                callable_id_assignable_to_type(callable_id, member)
                 for member in expected_members
             ):
                 return False
@@ -258,7 +270,11 @@ class ValueCoercion:
     def _callable_id_assignable_to_type(
         self: _ValueCoercionHost, callable_id: str, expected_type: TypeKey
     ) -> bool:
-        function_info = self._lambda_defs.get(callable_id)
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        abstract_value_for_callable_param_type = self._abstract_value_for_callable_param_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_info = lambda_defs.get(callable_id)
         if (
             function_info is None
             or expected_type.kind != TypeKind.CALLABLE
@@ -271,10 +287,10 @@ class ValueCoercion:
         if len(function.params) != len(param_types):
             return False
         args = [
-            self._abstract_value_for_callable_param_type(param_type) for param_type in param_types
+            abstract_value_for_callable_param_type(param_type) for param_type in param_types
         ]
         try:
-            result = self._infer_callable_candidate(
+            result = infer_callable_candidate(
                 function,
                 captured_env,
                 args,
@@ -284,7 +300,7 @@ class ValueCoercion:
             )
         except TypeFlowError:
             return False
-        return self._type_set_assignable_to(result.type_set, str(return_type))
+        return type_set_assignable_to(result.type_set, str(return_type))
 
     def _abstract_value_for_callable_param_type(self, param_type: TypeKey) -> AbstractValue:
         return AbstractValue.from_type_set(
@@ -296,7 +312,9 @@ class ValueCoercion:
     def _owned_value_assignable_to_ref(
         self: _ValueCoercionHost, expected: str, actual: AbstractValue
     ) -> bool:
-        expected_members = self._annotation_members(expected)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_members = annotation_members(expected)
         if len(expected_members) != 1:
             return False
         expected_type = expected_members[0]
@@ -310,17 +328,19 @@ class ValueCoercion:
         if actual.type_set.is_bottom:
             return False
         inner_storage = str(expected_type.args[0])
-        return self._type_set_assignable_to(actual.type_set, inner_storage)
+        return type_set_assignable_to(actual.type_set, inner_storage)
 
     def _coerce_numeric_literal_to_declared_primitive(
         self: _ValueCoercionHost,
         expected_members: tuple[TypeKey, ...],
         actual: AbstractValue,
     ) -> AbstractValue | None:
+        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        integer_literal_fits_primitive = self._integer_literal_fits_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(expected_members) != 1 or actual.const_value is UNKNOWN_CONST:
             return None
         expected = expected_members[0]
-        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
+        if expected.kind != TypeKind.PRIMITIVE or not primitive_is_numeric(expected):
             return None
         if (
             expected in INTEGER_PRIMITIVES
@@ -329,7 +349,7 @@ class ValueCoercion:
         ):
             if not isinstance(actual.const_value, int) or isinstance(actual.const_value, bool):
                 return None
-            if not self._integer_literal_fits_primitive(actual.const_value, expected):
+            if not integer_literal_fits_primitive(actual.const_value, expected):
                 raise TypeFlowError(f"integer literal {actual.const_value} does not fit {expected}")
             return replace(
                 AbstractValue.of_type(
@@ -373,19 +393,21 @@ class ValueCoercion:
         expected_members: tuple[TypeKey, ...],
         actual: AbstractValue,
     ) -> AbstractValue | None:
+        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_literal_to_declared_primitive = self._coerce_numeric_literal_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(expected_members) != 1:
             return None
         expected = expected_members[0]
-        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
+        if expected.kind != TypeKind.PRIMITIVE or not primitive_is_numeric(expected):
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
         if not all(
-            member.kind == TypeKind.PRIMITIVE and self._primitive_is_numeric(member)
+            member.kind == TypeKind.PRIMITIVE and primitive_is_numeric(member)
             for member in actual.type_set.members
         ):
             return None
-        literal = self._coerce_numeric_literal_to_declared_primitive(expected_members, actual)
+        literal = coerce_numeric_literal_to_declared_primitive(expected_members, actual)
         if literal is not None:
             return literal
         const_value = UNKNOWN_CONST
@@ -415,6 +437,7 @@ class ValueCoercion:
     def _empty_container_assignable_to(
         self: _ValueCoercionHost, actual: AbstractValue, expected: str
     ) -> bool:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual.const_value != ():
             return False
         if actual.type_set.is_top or actual.type_set.is_bottom or len(actual.type_set.members) != 1:
@@ -424,7 +447,7 @@ class ValueCoercion:
             return False
         if not all(arg.kind == TypeKind.UNKNOWN for arg in actual_type.args):
             return False
-        expected_members = self._annotation_members(expected)
+        expected_members = annotation_members(expected)
         if (
             actual_type.kind == TypeKind.LIST
             and expected_members
@@ -442,21 +465,25 @@ class ValueCoercion:
         *,
         allow_storage_container_variance: bool = False,
     ) -> bool:
+        resolve_annotation_storage = self._resolve_annotation_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to_any = self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual.is_bottom:
             return True
         if actual.is_top:
             return True
-        expected_storage = parse_type(self._resolve_annotation_storage(expected))
+        expected_storage = parse_type(resolve_annotation_storage(expected))
         for actual_type in actual.members:
-            if self._type_assignable_to(
+            if type_assignable_to(
                 actual_type,
                 expected_storage,
                 allow_storage_container_variance=allow_storage_container_variance,
             ):
                 continue
-            if self._type_assignable_to_any(
+            if type_assignable_to_any(
                 actual_type,
-                self._annotation_members(expected),
+                annotation_members(expected),
                 allow_storage_container_variance=allow_storage_container_variance,
             ):
                 continue
@@ -466,12 +493,13 @@ class ValueCoercion:
     def _type_sets_may_overlap(
         self: _ValueCoercionHost, left: TypeSet, right: TypeSet
     ) -> bool:
+        type_equivalent_for_overlap = self._type_equivalent_for_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if left.is_bottom or right.is_bottom:
             return False
         if left.is_top or right.is_top:
             return True
         return any(
-            self._type_equivalent_for_overlap(left_type, right_type)
+            type_equivalent_for_overlap(left_type, right_type)
             for left_type in left.members
             for right_type in right.members
         )
@@ -479,19 +507,23 @@ class ValueCoercion:
     def _type_equivalent_for_overlap(
         self: _ValueCoercionHost, left_type: TypeKey, right_type: TypeKey
     ) -> bool:
+        types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if left_type == right_type:
             return True
-        if self._types_have_equivalent_class_identity(left_type, right_type):
+        if types_have_equivalent_class_identity(left_type, right_type):
             return True
-        if self._type_assignable_to(left_type, right_type):
+        if type_assignable_to(left_type, right_type):
             return True
-        return bool(self._type_assignable_to(right_type, left_type))
+        return bool(type_assignable_to(right_type, left_type))
 
     def _annotation_assignable_to(
         self: _ValueCoercionHost, actual: str, expected: str
     ) -> bool:
-        return self._type_set_assignable_to(
-            TypeSet.from_iterable(self._annotation_members(actual)), expected
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return type_set_assignable_to(
+            TypeSet.from_iterable(annotation_members(actual)), expected
         )
 
     def _type_assignable_to_any(
@@ -501,8 +533,9 @@ class ValueCoercion:
         *,
         allow_storage_container_variance: bool = False,
     ) -> bool:
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return any(
-            self._type_assignable_to(
+            type_assignable_to(
                 actual_type,
                 expected,
                 allow_storage_container_variance=allow_storage_container_variance,
