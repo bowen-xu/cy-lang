@@ -118,15 +118,19 @@ class InvokeAnalysis:
     def _infer_invoke(
         self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv
     ) -> AbstractValue:
+        infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         callable_value = self.infer_expr(expr.callable_expr, env)
-        args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
+        args, arg_exprs = infer_call_args_and_exprs(expr.args, env)
         kwargs = tuple(
             (name, self.infer_expr(value, env)) for name, value in expr.kwargs
         )
         kwarg_exprs = tuple(expr.kwargs)
-        kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
-        kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
-        return self._infer_invoke_with_values(
+        kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+        kwarg_exprs = (*kwarg_exprs, *kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+        return infer_invoke_with_values(
             callable_value,
             args,
             tuple(arg_exprs),
@@ -148,15 +152,25 @@ class InvokeAnalysis:
         call_site: str | None = None,
         expected_return: str | None = None,
     ) -> AbstractValue:
-        invalid_members = self._non_callable_invoke_members(callable_value)
+        non_callable_invoke_members = self._non_callable_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_object_call_named = self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_storage = self._infer_callable_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_mixed_type_object_invoke_members = self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        invalid_members = non_callable_invoke_members(callable_value)
         if invalid_members:
             raise TypeFlowError(
                 "invoke is not valid for possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid_members))}"
+                + f"{', '.join(str(item) for item in sorted(invalid_members))}"
             )
-        if self._is_type_object_value(callable_value):
-            return self._infer_type_object_call_named(
-                self._type_object_value_name(callable_value),
+        if is_type_object_value(callable_value):
+            return infer_type_object_call_named(
+                type_object_value_name(callable_value),
                 callable_value,
                 args,
                 kwargs,
@@ -175,16 +189,16 @@ class InvokeAnalysis:
             invalid = False
             missing_definition = False
             for callable_id in sorted(callable_value.callable_ids):
-                lambda_def = self._lambda_defs.get(callable_id)
+                lambda_def = lambda_defs.get(callable_id)
                 if lambda_def is None:
                     missing_definition = True
                     continue
                 function, captured_env = lambda_def
-                ordered = self._complete_call_args(
+                ordered = complete_call_args(
                     function.params, args, kwargs, env or TypeEnv()
                 )
                 ordered_exprs = (
-                    self._complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
+                    complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
                     if arg_exprs is not None
                     else None
                 )
@@ -192,7 +206,7 @@ class InvokeAnalysis:
                     invalid = True
                     continue
                 result = result.join(
-                    self._infer_callable_candidate(
+                    infer_callable_candidate(
                         function,
                         captured_env,
                         ordered,
@@ -208,7 +222,7 @@ class InvokeAnalysis:
                         "callable storage invoke does not accept keyword arguments"
                     )
                 result = result.join(
-                    self._infer_callable_storage(
+                    infer_callable_storage(
                         callable_value,
                         args,
                         arg_exprs,
@@ -228,7 +242,7 @@ class InvokeAnalysis:
                 raise TypeFlowError(
                     f"callable invoke does not accept argument type(s): {arg_types}"
                 )
-            type_object_result = self._infer_mixed_type_object_invoke_members(
+            type_object_result = infer_mixed_type_object_invoke_members(
                 callable_value,
                 args,
                 kwargs,
@@ -238,7 +252,7 @@ class InvokeAnalysis:
                 call_site=call_site,
             )
             return result.join(type_object_result, max_members=self.max_variant_members)
-        type_object_result = self._infer_mixed_type_object_invoke_members(
+        type_object_result = infer_mixed_type_object_invoke_members(
             callable_value,
             args,
             kwargs,
@@ -251,7 +265,7 @@ class InvokeAnalysis:
             raise TypeFlowError(
                 "callable storage invoke does not accept keyword arguments"
             )
-        return self._infer_callable_storage(
+        return infer_callable_storage(
             callable_value,
             args,
             arg_exprs,
@@ -270,15 +284,27 @@ class InvokeAnalysis:
         *,
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
-        positional_count = self._projected_positional_arg_count(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_count = self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_constructor_expected_annotations_for_value = self._type_object_constructor_expected_annotations_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        call_layout_expected_annotations = self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_callable_type_key = self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        positional_count = projected_positional_arg_count(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if positional_count is None or projected_kwargs is None:
             return None, None
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:
             return None, None
-        if self._is_type_object_value(callable_value):
-            return self._type_object_constructor_expected_annotations_for_value(
-                self._type_object_value_name(callable_value),
+        if is_type_object_value(callable_value):
+            return type_object_constructor_expected_annotations_for_value(
+                type_object_value_name(callable_value),
                 callable_value,
                 expr.args,
                 projected_kwargs,
@@ -289,11 +315,11 @@ class InvokeAnalysis:
         if callable_ids:
             if len(callable_ids) != 1:
                 return None, None
-            lambda_def = self._lambda_defs.get(callable_ids[0])
+            lambda_def = lambda_defs.get(callable_ids[0])
             if lambda_def is None:
                 return None, None
             function, _ = lambda_def
-            expected = self._call_layout_expected_annotations(
+            expected = call_layout_expected_annotations(
                 function,
                 function.params,
                 positional_count,
@@ -303,7 +329,7 @@ class InvokeAnalysis:
                 expected_return=expected_return,
             )
             return expected if expected is not None else (None, None)
-        members = self._callable_signature_members(callable_value)
+        members = callable_signature_members(callable_value)
         if projected_kwargs:
             return None, None
         if len(members) != 1:
@@ -318,12 +344,12 @@ class InvokeAnalysis:
         return_type = signature.args[-1]
         if expected_return is not None and type_key_contains(
             return_type,
-            lambda item: self._callable_generic_name(item) is not None,
+            lambda item: callable_generic_name(item) is not None,
         ):
             expected_members = TypeSet.from_iterable(
-                self._annotation_members(expected_return)
+                annotation_members(expected_return)
             )
-            if not self._bind_callable_generic_annotation(
+            if not bind_callable_generic_annotation(
                 return_type, expected_members, bindings
             ):
                 return None, None
@@ -333,13 +359,13 @@ class InvokeAnalysis:
         positional: list[str | None] = []
         for param in params:
             expected_param = (
-                self._substitute_callable_type_key(param, storage_bindings)
+                substitute_callable_type_key(param, storage_bindings)
                 if storage_bindings
                 else param
             )
             if type_key_contains(
                 expected_param,
-                lambda item: self._callable_generic_name(item) is not None,
+                lambda item: callable_generic_name(item) is not None,
             ):
                 positional.append(None)
                 continue
@@ -349,10 +375,11 @@ class InvokeAnalysis:
     def _non_callable_invoke_members(
         self: _InvokeAnalysisHost, callable_value: AbstractValue
     ) -> tuple[TypeKey, ...]:
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:
             return ()
         invalid: list[TypeKey] = []
-        for typ in self._callable_signature_members(callable_value):
+        for typ in callable_signature_members(callable_value):
             if typ.kind not in {TypeKind.CALLABLE, TypeKind.TYPE_OBJECT}:
                 invalid.append(typ)
         return tuple(dict.fromkeys(invalid))
