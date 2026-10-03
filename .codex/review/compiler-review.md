@@ -2524,3 +2524,8 @@ definite/maybe child delete 合并迁入 `summary_delete_join.py`；solver 仅�
 `summary_return_field_writes.py`，使用只读 `SummaryWriteStateView` 传递当前快照；solver 仍只装配 callbacks 并保持
 convergence 顺序。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`
 （80 existing warnings），提交 `b9ed024e`；递归求解与其他 summary/builtin 长方法仍未完成。
+
+随后将 nested index/field-index/contained write extraction 与 union 迁入 `summary_nested_writes.py`，通过显式
+extraction/join callbacks 传递协作边界；solver 仍保留 summary convergence 顺序。TypeFlow `2129 passed / 383 subtests`、
+Ruff/compileall 通过，目标 BasedPyright `0 errors`（77 existing warnings），提交 `7a059a22`；递归 solver 本体、其他
+TypeFlow 长方法与 PRE-013 最终门禁仍待完成。

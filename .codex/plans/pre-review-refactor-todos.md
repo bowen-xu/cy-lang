@@ -500,6 +500,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，递归求解入口不变。
 - [x] `engine_summary_solver.py` 的 return-field write join（definite/maybe roots 与 summary union）已迁入
   `summary_return_field_writes.py`；通过只读 write-state contract 传递当前快照，保留 return-field materialization 顺序。
+- [x] `engine_summary_solver.py` 的 nested index/field-index/contained write join 已迁入
+  `summary_nested_writes.py`；solver 只传递 extraction/join callbacks，递归 summary convergence 入口保持不变。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5171,3 +5173,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   convergence 顺序，不改变 return-field materialization 或 ownership。
 - TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`（80 existing warnings），
   提交 `b9ed024e`；递归求解、其他 summary/builtin 长方法和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow nested summary writes
+
+- 将 `engine_summary_solver.py` 的 index/field-index/contained nested write extraction 与 union 迁入
+  `summary_nested_writes.py`，通过显式 extraction/join callbacks 传递协作边界；solver 保留 summary convergence 顺序。
+- TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`（77 existing warnings），
+  提交 `7a059a22`；summary solver 递归本体、其他 TypeFlow 长方法和 PRE-013 最终门禁仍待处理。
