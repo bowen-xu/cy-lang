@@ -2534,3 +2534,8 @@ TypeFlow 长方法与 PRE-013 最终门禁仍待完成。
 nested state，保留原 callback 与 effect join 顺序。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标
 BasedPyright `0 errors`（77 existing warnings），提交 `78ba6194`；递归 solver 本体、其他 TypeFlow 长方法与 PRE-013
 最终门禁仍待完成。
+
+随后将 convergence iteration 的 `FunctionSummary` effect-state 字段复制迁入 `summary_state_copy.py`；solver 只保留
+snapshot copy 调用，字段顺序、ownership 与 convergence comparison 保持不变。TypeFlow `2129 passed / 383 subtests`、
+Ruff/compileall 通过，目标 BasedPyright `0 errors`（76 existing warnings），提交 `a89c07b6`；递归 solver 本体、
+其他 TypeFlow 长方法与 PRE-013 最终门禁仍待完成。
