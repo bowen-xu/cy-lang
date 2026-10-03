@@ -18,6 +18,7 @@ from typeflow.model import (
     Literal,
 )
 from typeflow.summary_effect_binding_phase import SummaryEffectBindingPhase
+from typeflow.summary_field_writes import apply_summary_direct_field_writes
 
 
 class _SummaryEffectApplicationHost(Protocol):
@@ -197,36 +198,14 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         materialization_site: str | None,
     ) -> TypeEnv:
         """物化参数对象的直接字段写入及其可能写入。"""
-        current = env
-        for (index, field_name), value in summary.param_field_writes.items():
-            if (
-                index >= len(args)
-                or (index, field_name) in deleted_param_field_write_slots
-            ):
-                continue
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_value_field(args[index], field_name, materialized)
-
-        for (index, field_name), value in summary.maybe_param_field_writes.items():
-            if index >= len(args):
-                continue
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_maybe_value_field(
-                args[index], field_name, materialized
-            )
-        return current
+        return apply_summary_direct_field_writes(
+            self,
+            summary,
+            args,
+            env,
+            deleted_param_field_write_slots,
+            materialization_site=materialization_site,
+        )
 
     def _apply_summary_delete_effects(
         self: _SummaryEffectApplicationHost,
