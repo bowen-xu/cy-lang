@@ -17,6 +17,11 @@
 - `tools/compiler_gate_schema/*.py` 的 11 个手写 validator 全部通过 BasedPyright `0 errors / 0 warnings`；该扫描未修改语法定义、生成 parser、
   exception ABI、MIR/LLVM、zero-cost EH、LLJIT 或 native IR，也不代表整个 tools 类型门禁完成。
 
+### 2026-10-04 PRE-002 tools low-risk utility typing
+
+- `json_contracts.py`、`codegen_ir_helpers.py` 与 `cy_lljit_migration_inventory.py` 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall
+  通过，LLJIT migration 相关精准回归 `2 passed`，提交 `0c2ce596`；未改变语法定义、生成 parser、native/LLJIT ABI 或 provider 行为。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；

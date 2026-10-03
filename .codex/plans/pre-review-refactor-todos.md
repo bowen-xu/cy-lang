@@ -128,6 +128,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_schema/fibonacci.py` 的 timing、ratio、IR guard 与 native guard payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、residual、conversion 与 fallback payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/exception_abi.py` 的 legacy inventory、boundary policy、payload escape 与 Cy-source totals payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/json_contracts.py`、`tools/codegen_ir_helpers.py`、`tools/cy_lljit_migration_inventory.py` 的低风险工具类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5465,6 +5466,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 重新扫描 `tools/compiler_gate_schema/*.py` 的 11 个手写 validator：全部达到 BasedPyright `0 errors / 0 warnings`；该结果只覆盖
   schema validator 子树，不等价于整个 `tools/` 类型门禁完成。
+
+### 2026-10-04 PRE-002 tools low-risk utility typing
+
+- 收口 `json_contracts.py` 的 JSON object/array narrowing、`codegen_ir_helpers.py` 的 llvmlite fixture return boundary，以及
+  `cy_lljit_migration_inventory.py` 的 subprocess JSON payload cast；三者均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall
+  通过，LLJIT migration 相关精准回归 `2 passed`，提交 `0c2ce596`。
 
 ### 2026-10-04 PRE-002 tools callable storage schema typing
 

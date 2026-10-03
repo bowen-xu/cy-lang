@@ -2684,6 +2684,10 @@ payload 类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compi
 随后重扫 `tools/compiler_gate_schema/*.py` 的 11 个手写 validator，全部达到 BasedPyright `0 errors / 0 warnings`；该证据仅覆盖
 schema validator 子树，tools 其余动态 payload/reader 边界、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
 
+随后收口 `json_contracts.py`、`codegen_ir_helpers.py` 与 `cy_lljit_migration_inventory.py` 的低风险类型边界；三者均达到
+BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，LLJIT migration 相关精准回归 `2 passed`，提交 `0c2ce596`。llvmlite
+外部 stub 仅保留局部、带原因的 pyright 边界注释；未改变 native/LLJIT ABI 或 provider 行为。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
