@@ -2981,6 +2981,9 @@ field/index write、return-field 和 global metadata 转换器；验证 BasedPyr
 2026-10-04 PRE-002 HIR adapter part seven boundary：为 `cy_hir_adapter_part_07.py` 收窄 return/global metadata mapping，绑定语句、match、
 alias-scope 协作者并明确 scope pop 返回值；验证 BasedPyright、Ruff、compileall 与 HIR adapter 回归 `168 passed`，提交 `a6b0fbf0`。
 该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow container helpers collaborator boundary：将 `engine_container_helpers.py` 的 dict update、iterable/static pair、ownership、
+lambda/callable compatibility、generic binding 和 declared-storage coercion 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，
+TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `11ec8fae`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow static membership effects collaborator boundary：将 `engine_static_membership_effects.py` 的 lazy-iterator batch、
 membership consumption、static truth、prefix replacement 和 ownership 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，
 TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `2b5ab971`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
