@@ -22,6 +22,11 @@
 - `json_contracts.py`、`codegen_ir_helpers.py` 与 `cy_lljit_migration_inventory.py` 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall
   通过，LLJIT migration 相关精准回归 `2 passed`，提交 `0c2ce596`；未改变语法定义、生成 parser、native/LLJIT ABI 或 provider 行为。
 
+### 2026-10-04 PRE-002 tools low-warning audit typing
+
+- 五个工具审计/报告模块达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，LLJIT blocker 精准回归 `1 passed`，提交 `b728c31a`；
+  未改变语法定义、生成 parser、MIR/LLVM、native/LLJIT ABI 或 provider 行为。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；

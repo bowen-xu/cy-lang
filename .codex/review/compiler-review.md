@@ -2688,6 +2688,10 @@ schema validator 子树，tools 其余动态 payload/reader 边界、TypeFlow/cy
 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，LLJIT migration 相关精准回归 `2 passed`，提交 `0c2ce596`。llvmlite
 外部 stub 仅保留局部、带原因的 pyright 边界注释；未改变 native/LLJIT ABI 或 provider 行为。
 
+随后收口 `cy_lljit_producer_plan.py`、`cy_lljit_status_blockers.py`、`typeflow_report_core.py`、`compiler_gate_primitives.py` 与
+`cy_lljit_status.py` 的列表/映射构造、subprocess JSON、字符串拼接和返回值边界；五个模块均达到 BasedPyright `0 errors / 0 warnings`，
+Ruff/compileall 通过，LLJIT blocker 精准回归 `1 passed`，提交 `b728c31a`。未改变语法、MIR/LLVM、native/LLJIT ABI 或 provider 行为。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
