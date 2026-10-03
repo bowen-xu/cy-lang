@@ -2874,6 +2874,10 @@ alias-scope 协作者并明确 scope pop 返回值；验证 BasedPyright、Ruff�
 container-fact 替换、类型重叠、排序 callback 和 search result 协作者收敛为显式局部 host contract；移除已知为真的 `isinstance` 判断并明确消费
 list `pop` 返回值。目标 BasedPyright、Ruff、compileall 均通过，序列/切片/搜索精准回归 `242 passed / 26 subtests`，提交 `4caecd7a`。
 不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow call completion collaborator boundary：将 `engine_call_completion.py` 的 variadic/default/dynamic-kwargs completion、
+tuple/dict materialization、ownership metadata 和 annotation narrowing 协作者显式绑定，并清理默认参数诊断的隐式字符串拼接。目标
+BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `3bbaca97`。
+不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow custom method effects collaborator boundary：将 `builtin_method_custom_effects.py` 的 method dispatch、call completion、
 specialization、summary solve/apply 和 stop-iteration 协作者收敛为显式局部 host contract，并明确消费两个 summary solver 返回值。目标
 BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `7b25479d`。

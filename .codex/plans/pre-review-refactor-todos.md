@@ -186,6 +186,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/adapters/cy_hir_adapter_part_07.py` 已收窄 return/global metadata 容器并绑定语句、match、alias-scope collaborators；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [x] `typeflow/engine_sequence_mutation.py` 已将静态切片、搜索、排序和容器事实替换的跨职责 host collaborators 显式绑定，修复不必要类型判断与未消费返回值；BasedPyright、Ruff、compileall 通过，序列/切片/搜索精准回归 `242 passed / 26 subtests`。
 - [x] `typeflow/builtin_method_custom_effects.py` 已将 method dispatch、call completion、specialization、summary solve/apply 和 stop-iteration 协作者收敛为显式局部 host contract，并明确消费 summary solver 返回值；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_call_completion.py` 已将 variadic/default/dynamic-kwargs completion、tuple/dict materialization、ownership metadata 和 annotation narrowing 协作者显式绑定，并清理隐式字符串拼接；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -1620,6 +1621,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `builtin_method_custom_effects.py` 的 method dispatch、call completion、specialization、summary solve/apply 和 stop-iteration 协作者收敛为显式局部 host contract，并明确消费两个 summary solver 返回值。不改变用户方法 overload、summary materialization、stop-iteration 过滤、effect join 或 ownership 语义。
 - 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `7b25479d`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-04 PRE-002 TypeFlow call completion collaborator boundary
+
+- 将 `engine_call_completion.py` 的 variadic/default/dynamic-kwargs completion、tuple/dict materialization、ownership metadata 和 annotation narrowing 协作者显式绑定，并将默认参数诊断改为显式字符串拼接。不改变参数绑定顺序、dynamic kwargs 合并、默认值推导、ownership 集合或诊断语义。
+- 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `3bbaca97`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-09-30 PRE-004 static container facts host contract
 
