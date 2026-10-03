@@ -94,8 +94,13 @@ class CallCompletion:
         kwargs: tuple[tuple[str, AbstractValue], ...],
         env: TypeEnv,
     ) -> list[AbstractValue] | None:
+        complete_variadic_call_args = self._complete_variadic_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_dynamic_kwargs_overlap = self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_multiple_dynamic_kwargs = self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        join_dynamic_kwargs = self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        default_param_value = self._default_param_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if any(param.is_args or param.is_kwargs for param in params):
-            return self._complete_variadic_call_args(params, positional, kwargs, env)
+            return complete_variadic_call_args(params, positional, kwargs, env)
         if len(positional) > len(params):
             return None
         dynamic_kwargs = tuple(
@@ -109,8 +114,8 @@ class CallCompletion:
         if dynamic_kwargs:
             explicit_names = [params[index].name for index in range(len(positional))]
             explicit_names.extend(name for name, _ in named_kwargs)
-            self._record_dynamic_kwargs_overlap(explicit_names)
-            self._record_multiple_dynamic_kwargs(len(dynamic_kwargs))
+            record_dynamic_kwargs_overlap(explicit_names)
+            record_multiple_dynamic_kwargs(len(dynamic_kwargs))
         ordered: list[AbstractValue | None] = [None] * len(params)
         for index, arg in enumerate(positional):
             ordered[index] = arg
@@ -121,14 +126,14 @@ class CallCompletion:
                 return None
             ordered[index] = arg
         if dynamic_kwargs:
-            dynamic_value = self._join_dynamic_kwargs(dynamic_kwargs)
+            dynamic_value = join_dynamic_kwargs(dynamic_kwargs)
             for index, param in enumerate(params):
                 if ordered[index] is not None:
                     continue
                 if param.default is None:
                     ordered[index] = dynamic_value
                     continue
-                default_value = self._default_param_value(param, env)
+                default_value = default_param_value(param, env)
                 ordered[index] = default_value.join(
                     dynamic_value, max_members=self.max_variant_members
                 )
@@ -138,7 +143,7 @@ class CallCompletion:
                 continue
             if param.default is None:
                 return None
-            ordered[index] = self._default_param_value(param, env)
+            ordered[index] = default_param_value(param, env)
         return [arg for arg in ordered if arg is not None]
 
     def _complete_variadic_call_args(
@@ -148,6 +153,12 @@ class CallCompletion:
         kwargs: tuple[tuple[str, AbstractValue], ...],
         env: TypeEnv,
     ) -> list[AbstractValue] | None:
+        variadic_args_value = self._variadic_args_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variadic_kwargs_value = self._variadic_kwargs_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_dynamic_kwargs_overlap = self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_multiple_dynamic_kwargs = self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        join_dynamic_kwargs = self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        default_param_value = self._default_param_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         args_index = next(
             (index for index, param in enumerate(params) if param.is_args), None
         )
@@ -187,7 +198,7 @@ class CallCompletion:
         if args_index is not None:
             rest = tuple(positional[positional_limit:])
             vararg_param = params[args_index]
-            ordered[args_index] = self._variadic_args_value(vararg_param, rest)
+            ordered[args_index] = variadic_args_value(vararg_param, rest)
 
         name_to_index = {
             param.name: index
@@ -214,27 +225,27 @@ class CallCompletion:
                     if value is not None and not params[index].is_args
                 ]
                 explicit_names.extend(name for name, _ in named_kwargs)
-                self._record_dynamic_kwargs_overlap(explicit_names)
-                self._record_multiple_dynamic_kwargs(len(dynamic_kwargs))
-                dynamic_value = self._join_dynamic_kwargs(dynamic_kwargs)
+                record_dynamic_kwargs_overlap(explicit_names)
+                record_multiple_dynamic_kwargs(len(dynamic_kwargs))
+                dynamic_value = join_dynamic_kwargs(dynamic_kwargs)
                 for index, param in enumerate(params):
                     if param.is_args or param.is_kwargs or ordered[index] is not None:
                         continue
                     if param.default is None:
                         ordered[index] = dynamic_value
                         continue
-                    default_value = self._default_param_value(param, env)
+                    default_value = default_param_value(param, env)
                     ordered[index] = default_value.join(
                         dynamic_value, max_members=self.max_variant_members
                     )
             else:
                 kwarg_entries.append(
-                    (DYNAMIC_KWARGS_NAME, self._join_dynamic_kwargs(dynamic_kwargs))
+                    (DYNAMIC_KWARGS_NAME, join_dynamic_kwargs(dynamic_kwargs))
                 )
-                self._record_multiple_dynamic_kwargs(len(dynamic_kwargs))
+                record_multiple_dynamic_kwargs(len(dynamic_kwargs))
 
         if kwargs_index is not None:
-            ordered[kwargs_index] = self._variadic_kwargs_value(
+            ordered[kwargs_index] = variadic_kwargs_value(
                 params[kwargs_index], tuple(kwarg_entries)
             )
         elif kwarg_entries:
@@ -247,7 +258,7 @@ class CallCompletion:
                 continue
             if param.default is None:
                 return None
-            ordered[index] = self._default_param_value(param, env)
+            ordered[index] = default_param_value(param, env)
         return [arg for arg in ordered if arg is not None]
 
     def _variadic_args_value(
@@ -255,18 +266,22 @@ class CallCompletion:
         param: FunctionParam,
         values: tuple[AbstractValue, ...],
     ) -> AbstractValue:
-        annotation = param.annotation or self._variadic_args_annotation(values)
+        variadic_args_annotation = self._variadic_args_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation = param.annotation or variadic_args_annotation(values)
         if not annotation.startswith("tuple["):
-            annotation = self._variadic_args_annotation(values)
+            annotation = variadic_args_annotation(values)
         if not values:
             return AbstractValue.of_type(
                 annotation, const_value=(), origin=f"*{param.name}"
             )
         return AbstractValue.of_type(
             annotation,
-            const_value=self._tuple_const_from_values(values),
-            local_ref_targets=self._values_local_ref_targets(values),
-            contained_object_ids=self._values_contained_object_ids(values),
+            const_value=tuple_const_from_values(values),
+            local_ref_targets=values_local_ref_targets(values),
+            contained_object_ids=values_contained_object_ids(values),
             origin=f"*{param.name}",
         )
 
@@ -286,6 +301,9 @@ class CallCompletion:
         param: FunctionParam,
         entries: tuple[tuple[str, AbstractValue], ...],
     ) -> AbstractValue:
+        variadic_kwargs_annotation = self._variadic_kwargs_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not entries and param.annotation is not None:
             annotation = (
                 param.annotation
@@ -296,7 +314,7 @@ class CallCompletion:
             annotation = (
                 param.annotation
                 if param.annotation is not None and param.annotation.startswith("dict[")
-                else self._variadic_kwargs_annotation(entries)
+                    else variadic_kwargs_annotation(entries)
             )
         static_entries = tuple(
             (name, value) for name, value in entries if name != DYNAMIC_KWARGS_NAME
@@ -308,22 +326,22 @@ class CallCompletion:
             value = AbstractValue.of_type(annotation, origin=f"**{param.name}")
             return replace(
                 value,
-                local_ref_targets=self._values_local_ref_targets(
+                local_ref_targets=values_local_ref_targets(
                     tuple(value for _, value in static_entries)
                 )
-                | self._values_local_ref_targets(dynamic_entries),
-                contained_object_ids=self._values_contained_object_ids(
+                | values_local_ref_targets(dynamic_entries),
+                contained_object_ids=values_contained_object_ids(
                     tuple(value for _, value in static_entries)
                 )
-                | self._values_contained_object_ids(dynamic_entries),
+                | values_contained_object_ids(dynamic_entries),
             )
         return AbstractValue.of_type(
             annotation,
             const_value=static_entries,
-            local_ref_targets=self._values_local_ref_targets(
+            local_ref_targets=values_local_ref_targets(
                 tuple(value for _, value in static_entries)
             ),
-            contained_object_ids=self._values_contained_object_ids(
+            contained_object_ids=values_contained_object_ids(
                 tuple(value for _, value in static_entries)
             ),
             origin=f"**{param.name}",
@@ -370,17 +388,18 @@ class CallCompletion:
     def _default_param_value(
         self: _CallCompletionHost, param: FunctionParam, env: TypeEnv
     ) -> AbstractValue:
+        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if param.default is None:
             raise TypeFlowError(f"parameter '{param.name}' has no default value")
         default_value = self.infer_expr(param.default, env)
         if param.annotation is not None:
-            narrowed = self._narrow_type_set_to_annotation(
+            narrowed = narrow_type_set_to_annotation(
                 default_value.type_set, param.annotation
             )
             if narrowed.is_bottom:
                 raise TypeFlowError(
                     f"default argument for parameter '{param.name}' cannot assign "
-                    f"{default_value.type_set.to_storage_type()} to {param.annotation}"
+                    + f"{default_value.type_set.to_storage_type()} to {param.annotation}"
                 )
             default_value = default_value.with_type_set(
                 narrowed, origin=f"default {param.name}"
