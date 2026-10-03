@@ -2571,3 +2571,7 @@ TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyr
 随后将 `engine_summary_values.py` 的 summary object/contained ownership ID、local-ref、ref-target 与 param-ref 映射
 迁入 `summary_return_mapping.py`；保留 materialization-site、参数名映射、lvalue 合并和 const 处理顺序。TypeFlow
 `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `010d0fc0`。
+
+随后为 `summary_return_field_writes.py::SummaryWriteStateView` 的 13 个 property contract 补齐中文 Google-style
+docstring，并分行唯一超长 callback 签名；全仓 coding-standard strict 复核为 `992 modules / 0 findings`。
+TypeFlow summary 精准测试 `158 passed / 54 subtests`、Ruff/compileall 通过，提交 `e010bc32`。
