@@ -137,6 +137,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/json_contracts.py`、`tools/codegen_ir_helpers.py`、`tools/cy_lljit_migration_inventory.py` 的低风险工具类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/cy_lljit_producer_plan.py`、`cy_lljit_status_blockers.py`、`typeflow_report_core.py`、`compiler_gate_primitives.py`、`cy_lljit_status.py` 的低 warning 类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/callable_storage_prepare_04.py` 已为 gate state 建立局部 Protocol，明确源码 reader、递归 callable-storage evidence 与跨阶段布尔/列表映射字段；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_steps/callable_storage_prepare_07.py` 与 `callable_storage_workspace_09.py` 已为执行回调、临时目录、错误列表和 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5527,3 +5528,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 `_CallableStoragePrepareState` Protocol，显式建模源码 reader、递归 callable-storage metadata、variant/tuple/ref 子访问证据与
 跨阶段结果容器；不改变 gate 扫描、fail-closed 判定或编译器/运行时 ABI。BasedPyright `0 errors / 0 warnings`，Ruff/compileall
 通过，callable-storage 结构精准回归 `2 passed / 93 deselected`，提交 `ee8526df`。
+2026-10-04 PRE-002 tools callable-storage probe state typing：为 `callable_storage_prepare_07.py` 与 `callable_storage_workspace_09.py`
+建立局部 Protocol，显式建模编译/链接/JIT 回调、临时路径、错误传播和 vref/variant IR evidence 映射；不改变探针源码、
+异常 fail-closed 边界或 ABI。BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，callable-storage structure
+精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `e06992e7`。

@@ -2723,3 +2723,6 @@ tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和
 `_CallableStoragePrepareState` Protocol，将源码 reader、递归 callable-storage metadata 和 evidence 容器从动态 `SimpleNamespace`
 使用收窄为显式 contract；不改变 gate 扫描和 fail-closed 判定。BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，
 callable-storage 结构精准回归 `2 passed / 93 deselected`，提交 `ee8526df`。
+2026-10-04 PRE-002 tools callable-storage probe state typing：为 `callable_storage_prepare_07.py` 与 `callable_storage_workspace_09.py`
+建立局部 Protocol，收窄编译/链接/JIT 回调、临时目录、错误列表和 IR evidence 映射；不改变 gate 探针或 fail-closed 判定。
+BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `e06992e7`。

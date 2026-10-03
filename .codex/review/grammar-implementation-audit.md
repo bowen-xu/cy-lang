@@ -2830,3 +2830,7 @@ schema 错误契约、gate 判定或语法/ABI/LLJIT 边界；tools 其他动态
 `_CallableStoragePrepareState` Protocol，明确 gate 阶段消费/发布的源码 reader、递归 callable-storage metadata 与 evidence 容器；
 验证目标 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 和 callable-storage 结构精准回归 `2 passed / 93 deselected`，
 提交 `ee8526df`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage probe state typing：为 `callable_storage_prepare_07.py` 与 `callable_storage_workspace_09.py`
+建立局部 Protocol，明确执行回调、临时工作区和 vref/variant IR evidence 容器；验证 BasedPyright `0 errors / 0 warnings`、
+Ruff/compileall 与精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `e06992e7`。只收窄工具边界，不改变 grammar、
+HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
