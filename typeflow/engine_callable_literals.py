@@ -98,9 +98,10 @@ class CallableLiterals:
         entries: Iterable[tuple[object, AbstractValue]],
         env: TypeEnv | None = None,
     ) -> frozenset[str]:
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "keys":
             return frozenset()
-        return self._values_contained_object_ids((value for _, value in entries), env)
+        return values_contained_object_ids((value for _, value in entries), env)
 
     def _value_needs_static_tuple_fact(
         self: _CallableLiteralsHost, value: AbstractValue
@@ -116,13 +117,14 @@ class CallableLiterals:
     def _tuple_const_from_values(
         self: _CallableLiteralsHost, values: Iterable[AbstractValue]
     ) -> object:
+        value_needs_static_tuple_fact = self._value_needs_static_tuple_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         element_values = tuple(values)
         runtime_const = tuple(value.const_value for value in element_values)
         has_unknown_const = any(value is UNKNOWN_CONST for value in runtime_const)
         if has_unknown_const:
             runtime_const = UNKNOWN_CONST
         if has_unknown_const or any(
-            self._value_needs_static_tuple_fact(value) for value in element_values
+            value_needs_static_tuple_fact(value) for value in element_values
         ):
             return ("tuple_static", runtime_const, element_values)
         return runtime_const
@@ -130,12 +132,14 @@ class CallableLiterals:
     def _container_site_id(
         self: _CallableLiteralsHost, expr: Expr, prefix: str
     ) -> str:
+        container_sites = self._container_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_container_site = self._next_container_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         site_key = id(expr)
-        object_id = self._container_sites.get(site_key)
+        object_id = container_sites.get(site_key)
         if object_id is None:
-            object_id = f"{prefix}{self._next_container_site}"
-            self._next_container_site += 1
-            self._container_sites[site_key] = object_id
+            object_id = f"{prefix}{next_container_site}"
+            object.__setattr__(self, "_next_container_site", next_container_site + 1)
+            container_sites[site_key] = object_id
         return object_id
 
     def _infer_lambda(
@@ -144,14 +148,24 @@ class CallableLiterals:
         env: TypeEnv,
         expected_callable: TypeKey | None = None,
     ) -> AbstractValue:
+        lambda_sites = self._lambda_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_lambda_site = self._next_lambda_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_params_with_expected = self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_return_annotation_with_expected = self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_capture_names = self._lambda_capture_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_local_capture_targets = self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_contained_object_ids = self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         site_key = id(expr)
-        callable_id = self._lambda_sites.get(site_key)
+        callable_id = lambda_sites.get(site_key)
         if callable_id is None:
-            callable_id = f"lambda{self._next_lambda_site}"
-            self._next_lambda_site += 1
-            self._lambda_sites[site_key] = callable_id
-        params = self._callable_params_with_expected(expr.params, expected_callable)
-        return_annotation = self._callable_return_annotation_with_expected(
+            callable_id = f"lambda{next_lambda_site}"
+            object.__setattr__(self, "_next_lambda_site", next_lambda_site + 1)
+            lambda_sites[site_key] = callable_id
+        params = callable_params_with_expected(expr.params, expected_callable)
+        return_annotation = callable_return_annotation_with_expected(
             expr.return_annotation, expected_callable
         )
         function = FunctionDef(
@@ -161,22 +175,22 @@ class CallableLiterals:
             return_annotation=return_annotation,
             module=self.current_module,
         )
-        self._lambda_defs[callable_id] = (function, env)
-        captures = self._lambda_capture_names(expr)
-        self._lambda_captures[callable_id] = captures
-        param_types = [self._resolve_annotation(param.annotation) or "unknown" for param in params]
-        return_type = self._resolve_annotation(return_annotation) or "unknown"
+        lambda_defs[callable_id] = (function, env)
+        captures = lambda_capture_names(expr)
+        lambda_captures[callable_id] = captures
+        param_types = [resolve_annotation(param.annotation) or "unknown" for param in params]
+        return_type = resolve_annotation(return_annotation) or "unknown"
         storage = f"callable[[{', '.join(param_types)}], {return_type}]"
         return AbstractValue.of_type(
             storage,
             callable_ids=(callable_id,),
-            local_ref_targets=self._lambda_local_capture_targets(
+            local_ref_targets=lambda_local_capture_targets(
                 captures,
                 env,
                 body=expr.body,
                 bound={param.name for param in params},
             ),
-            contained_object_ids=self._lambda_contained_object_ids(captures, env),
+            contained_object_ids=lambda_contained_object_ids(captures, env),
             origin="lambda",
         )
 
@@ -186,14 +200,24 @@ class CallableLiterals:
         env: TypeEnv,
         expected_callable: TypeKey | None = None,
     ) -> AbstractValue:
+        lambda_sites = self._lambda_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_lambda_site = self._next_lambda_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_params_with_expected = self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_return_annotation_with_expected = self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_local_capture_targets = self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_contained_object_ids = self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        local_function_capture_names = self._local_function_capture_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         site_key = expr.site_key if isinstance(expr.site_key, int) else id(expr)
-        callable_id = self._lambda_sites.get(site_key)
+        callable_id = lambda_sites.get(site_key)
         if callable_id is None:
-            callable_id = f"{expr.name}${self._next_lambda_site}"
-            self._next_lambda_site += 1
-            self._lambda_sites[site_key] = callable_id
-        params = self._callable_params_with_expected(expr.params, expected_callable)
-        return_annotation = self._callable_return_annotation_with_expected(
+            callable_id = f"{expr.name}${next_lambda_site}"
+            object.__setattr__(self, "_next_lambda_site", next_lambda_site + 1)
+            lambda_sites[site_key] = callable_id
+        params = callable_params_with_expected(expr.params, expected_callable)
+        return_annotation = callable_return_annotation_with_expected(
             expr.return_annotation, expected_callable
         )
         function = FunctionDef(
@@ -203,20 +227,20 @@ class CallableLiterals:
             return_annotation=return_annotation,
             module=self.current_module,
         )
-        captures = self._local_function_capture_names(expr)
-        param_types = [self._resolve_annotation(param.annotation) or "unknown" for param in params]
-        return_type = self._resolve_annotation(return_annotation) or "unknown"
+        captures = local_function_capture_names(expr)
+        param_types = [resolve_annotation(param.annotation) or "unknown" for param in params]
+        return_type = resolve_annotation(return_annotation) or "unknown"
         storage = f"callable[[{', '.join(param_types)}], {return_type}]"
         value = AbstractValue.of_type(
             storage,
             callable_ids=(callable_id,),
-            local_ref_targets=self._lambda_local_capture_targets(
+            local_ref_targets=lambda_local_capture_targets(
                 captures,
                 env,
                 body=expr.body,
                 bound={expr.name, *(param.name for param in params)},
             ),
-            contained_object_ids=self._lambda_contained_object_ids(captures, env),
+            contained_object_ids=lambda_contained_object_ids(captures, env),
             origin=f"local function {expr.name}",
         )
         captured_env = env.assign(
@@ -227,8 +251,8 @@ class CallableLiterals:
             initialized=True,
             scope="local",
         )
-        self._lambda_defs[callable_id] = (function, captured_env)
-        self._lambda_captures[callable_id] = captures
+        lambda_defs[callable_id] = (function, captured_env)
+        lambda_captures[callable_id] = captures
         return value
 
     def _callable_params_with_expected(
