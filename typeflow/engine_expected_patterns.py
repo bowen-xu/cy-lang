@@ -71,37 +71,44 @@ class ExpectedPatternAnalysis:
     def _match_pattern_subject_expected_annotation(
         self: _ExpectedPatternHost, pattern: MatchPattern, env: TypeEnv
     ) -> str | None:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_expected = self._literal_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_expected = self._tuple_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_expected = self._class_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind == "wildcard":
             return "unknown"
         if pattern.kind == "type":
             return (
-                self._resolve_annotation(pattern.type_name)
+                resolve_annotation(pattern.type_name)
                 if pattern.type_name is not None
                 else None
             )
         if pattern.kind == "literal":
             if pattern.literal is None:
                 return None
-            return self._literal_pattern_subject_expected_annotation(pattern.literal, env)
+            return literal_expected(pattern.literal, env)
         if pattern.kind == "tuple":
-            return self._tuple_pattern_subject_expected_annotation(pattern.elements, env)
+            return tuple_expected(pattern.elements, env)
         if pattern.kind == "class":
-            return self._class_pattern_subject_expected_annotation(pattern)
+            return class_expected(pattern)
         return None
 
     def _class_pattern_subject_expected_annotation(
         self: _ExpectedPatternHost, pattern: MatchPattern
     ) -> str | None:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind != "class" or pattern.type_name is None:
             return None
-        return self._resolve_annotation(pattern.type_name)
+        return resolve_annotation(pattern.type_name)
 
     def _isinstance_subject_expected_annotation(
         self: _ExpectedPatternHost, expr: IsInstance
     ) -> str | None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
-            target = self._expand_target_type_set(target)
+            target = TypeSet.from_iterable(annotation_members(expr.type_name))
+            target = expand_target_type_set(target)
         except (TypeFlowError, ValueError):
             return None
         return None if target.is_top or target.is_bottom else target.to_storage_type()
@@ -109,28 +116,33 @@ class ExpectedPatternAnalysis:
     def _isinstance_subject_expected_annotation_from_expr(
         self: _ExpectedPatternHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
-        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        static_expected_value = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_value = static_expected_value(type_expr, env)
         if type_value is None:
             return None
         try:
-            target = self._type_object_target_type_set(
+            target = type_object_target_type_set(
                 type_value, "isinstance", allow_container=True
             )
         except TypeFlowError:
             return None
         if target is None or target.is_top or target.is_bottom:
             return None
-        target = self._expand_target_type_set(target)
+        target = expand_target_type_set(target)
         return None if target.is_top or target.is_bottom else target.to_storage_type()
 
     def _issubclass_subject_expected_annotation_from_expr(
         self: _ExpectedPatternHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
-        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        static_expected_value = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_value = static_expected_value(type_expr, env)
         if type_value is None:
             return None
         try:
-            target = self._type_object_target_type_set(
+            target = type_object_target_type_set(
                 type_value, "issubclass", allow_container=True
             )
         except TypeFlowError:
@@ -149,8 +161,9 @@ class ExpectedPatternAnalysis:
     def _type_is_subject_expected_annotation(
         self: _ExpectedPatternHost, expr: TypeIs
     ) -> str | None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+            target = TypeSet.from_iterable(annotation_members(expr.type_name))
         except (TypeFlowError, ValueError):
             return None
         return None if target.is_top or target.is_bottom else target.to_storage_type()
@@ -235,10 +248,11 @@ class ExpectedPatternAnalysis:
     def _deref_ref_expected_annotation(
         self: _ExpectedPatternHost, expected: str
     ) -> str:
+        validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         members = [f"ref[{expected}]", f"cref[{expected}]", f"uref[{expected}]"]
         vref = f"vref[{expected}]"
         try:
-            self._validate_vref_annotation(vref)
+            validate_vref_annotation(vref)
         except TypeFlowError:
             return f"variant[{', '.join(members)}]"
         else:
