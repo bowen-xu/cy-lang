@@ -170,6 +170,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_builtin_method_effects.py` 已将 builtin mutation/effect 的受保护协作者绑定为显式局部 contract；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/incremental_session.py` 已收窄增量摘要 replay 的 engine collaborator、AST literal 和无返回值调用边界；BasedPyright、Ruff、compileall 通过，增量回归 `21 passed`。
 - [x] `typeflow/summary_index_writes.py` 已将 summary index collaborator 的 pyright 忽略收敛到同一行受控 contract；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/adapters/cy_hir_adapter_part_01.py` 已补齐 HIR adapter contract 的 8 个 `@override` 并收窄 module body list 元素；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5644,3 +5645,6 @@ compileall 通过，`tests/unit/test_typeflow.py -k incremental_session` 为 `21
 2026-10-04 PRE-002 TypeFlow summary index host boundary：将 `typeflow/summary_index_writes.py` 的 6 处跨模块 pyright 忽略收敛到
 实际属性访问行，保留 summary materialization、unknown-index 和 static-fact 更新的唯一 owner；不改变 index 写入顺序或 ownership。BasedPyright、
 Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `985f42d1`。
+2026-10-04 PRE-002 HIR adapter part one contract：为 `cy_hir_adapter_part_01.py` 补齐 module/import/class/protocol 分派的 8 个
+`@override`，并将 HIR module body list 收窄为 `list[object]`；不改变导入、别名、全局和类收集顺序。BasedPyright、Ruff、compileall 通过，
+`tests/unit/test_typeflow_cy_hir_adapter.py` 为 `168 passed`，提交 `1d60879d`。

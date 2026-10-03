@@ -2828,3 +2828,6 @@ parameter signature 和 AST literal-eval 边界，并明确无返回值调用结
 2026-10-04 PRE-002 TypeFlow summary index host boundary：将 `typeflow/summary_index_writes.py` 的 6 处跨模块 pyright 忽略收敛到
 实际属性访问行，保留 summary materialization、unknown-index 和 static-fact 更新的唯一 owner；验证 BasedPyright、Ruff、compileall 与
 TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `985f42d1`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 HIR adapter part one contract：为 `cy_hir_adapter_part_01.py` 补齐 module/import/class/protocol 分派的 8 个
+`@override`，并将 HIR module body list 收窄为 `list[object]`；验证 BasedPyright、Ruff、compileall 与 HIR adapter 回归 `168 passed`，
+提交 `1d60879d`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
