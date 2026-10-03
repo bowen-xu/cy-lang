@@ -2614,6 +2614,11 @@ TypeFlow 完整回归 `2129 passed / 383 subtests`、精准 membership 回归 `1
 精准 method/attr/surface 回归 `169 passed / 53 subtests`、Ruff/compileall 通过，提交 `3c0db63e`；其他 TypeFlow 大方法、
 composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
 
+随后将 `builtin_method_effect_orchestration.py` 的 receiver-specific builtin/custom effect 合并循环迁入独立 dispatch
+helper；入口仅保留无 kwargs、unknown receiver、type-object 和 normalized builtin fallback 顺序。TypeFlow 完整回归
+`2129 passed / 383 subtests`、精准 method/effect/custom 回归 `345 passed / 63 subtests`、Ruff/compileall 通过，提交
+`de9cef2e`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。

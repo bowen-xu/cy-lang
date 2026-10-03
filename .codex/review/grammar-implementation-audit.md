@@ -2708,3 +2708,8 @@ TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未
 拆为独立 helper（提交 `3c0db63e`）；TypeFlow `2129 passed / 383 subtests`，精准 method/attr/surface 回归 `169 passed / 53 subtests`，
 Ruff/compileall 通过。该纯查询职责拆分不改变语法行为、属性 surface、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR
 边界；其余 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `builtin_method_effect_orchestration.py` 的 receiver-specific builtin/custom effect 合并循环迁入独立 dispatch
+helper（提交 `de9cef2e`）；TypeFlow `2129 passed / 383 subtests`，精准 method/effect/custom 回归 `345 passed / 63 subtests`，
+Ruff/compileall 通过。该纯编排拆分不改变语法行为、receiver fallback、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR
+边界；其余 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。

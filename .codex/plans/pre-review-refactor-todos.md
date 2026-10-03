@@ -532,6 +532,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   拆分；入口仅保留 unknown-const guard 和 family dispatch。
 - [x] `engine_method_surface.py` 的内建属性白名单已按 sequence、mapping/set 与 string family helper 拆分；
   `_builtin_type_has_attr` 仅负责组合 family 结果。
+- [x] `builtin_method_effect_orchestration.py` 的 receiver-specific builtin/custom effect 合并已迁入独立
+  dispatch helper；入口仅保留 unknown/type-object/normalized-builtin 分支。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5339,6 +5341,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   拆为独立 helper；组合入口仅负责 family 结果合并，保持属性白名单和 dispatch 语义。
 - TypeFlow 完整回归 `2129 passed / 383 subtests`，method/attr/surface 精准回归 `169 passed / 53 subtests`，Ruff/compileall
   通过，提交 `3c0db63e`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow receiver dispatch helper
+
+- 将 `builtin_method_effect_orchestration.py` 的 receiver-specific builtin/custom effect 分支循环迁入独立 dispatch
+  helper；入口仅保留无 kwargs、unknown receiver、type-object 和 normalized builtin fallback 顺序。
+- TypeFlow 完整回归 `2129 passed / 383 subtests`，method/effect/custom 精准回归 `345 passed / 63 subtests`，Ruff/compileall
+  通过，提交 `de9cef2e`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 
