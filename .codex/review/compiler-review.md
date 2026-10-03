@@ -2489,3 +2489,6 @@ coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。未改�
 2026-10-03 MIR lowering session identity：`MirLoweringSession` 新增显式 `reset()`，`MirLowerer` 在 capability 校验后清空同一
 session owner，不再替换 session 对象；MIR dependency structure `12 passed / 11 subtests`、MIR EH `143 passed`、目标 BasedPyright
 `0 errors / 0 warnings`、coding-standard strict `980/0` 通过，提交 `4aec3871`。不改变 cleanup/EH、callable ownership 或 MIR ABI。
+
+随后新增 `test_mir_lower_dependencies.py` 结构回归，锁定 lowerer 只创建一次 session owner；`13 passed / 11 subtests`、目标
+BasedPyright `0 errors / 13 existing warnings`、Ruff 通过，提交 `92b9a91f`。

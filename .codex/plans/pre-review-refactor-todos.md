@@ -280,6 +280,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   vref 状态准备抽为 `_prepare_module_lowering()`，并在 `FunctionLoweringHost` 登记静态 contract；完整 lowerer session/state
   owner 迁移仍未完成。
 - [x] `MirLoweringSession` 增加显式 `reset()`；`MirLowerer` 能力校验后清空同一 session owner，不再替换 session identity。
+- [x] 新增 MIR dependency structure 回归，锁定 lowerer 只创建一次 session owner，并验证 module/function state 仍由该 owner 提供。
 - [x] `LLVMCodeGen` composition root 已通过显式 feature host view 收口 dispatcher；IR factory、type mapper、EH、container 和 call ABI 的静态消费边界已按窄 contract 对齐。完整 codegen session/collaborator 迁移仍作为后续架构优化保留。
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为
