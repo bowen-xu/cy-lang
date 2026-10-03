@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from tools.compiler_gate_schema_runtime import failing_strict_true_checks
 
 __all__: list[str] = []
@@ -20,6 +22,7 @@ def validate(summary: dict[str, object]) -> str | None:
     checks = summary.get("checks")
     if not isinstance(checks, dict):
         return "callable_storage_abi summary JSON is missing object field: checks"
+    checks = cast(dict[str, object], checks)
     for field in (
         "recursive_model_present",
         "deep_shape_exceeds_fixed_depth_adapter",
@@ -203,11 +206,12 @@ def validate(summary: dict[str, object]) -> str | None:
     shapes = summary.get("representative_shapes")
     if not isinstance(shapes, dict) or not shapes:
         return "callable_storage_abi summary JSON is missing object field: representative_shapes"
-    if not all((isinstance(key, str) and isinstance(value, str) for key, value in shapes.items())):
+    shapes = cast(dict[str, object], shapes)
+    if not all(isinstance(value, str) for value in shapes.values()):
         return "callable_storage_abi representative_shapes must map strings to strings"
     child_accessor_violations = summary.get("recursive_child_accessor_external_violations")
     if not isinstance(child_accessor_violations, list) or not all(
-        isinstance(item, str) for item in child_accessor_violations
+        isinstance(item, str) for item in cast(list[object], child_accessor_violations)
     ):
         return (
             "callable_storage_abi summary JSON is missing "
@@ -218,9 +222,10 @@ def validate(summary: dict[str, object]) -> str | None:
             "callable_storage_abi summary JSON reports recursive child accessor external violations"
         )
     errors = summary.get("errors")
-    if not isinstance(errors, list) or not all(isinstance(error, str) for error in errors):
+    if not isinstance(errors, list) or not all(
+        isinstance(error, str) for error in cast(list[object], errors)
+    ):
         return "callable_storage_abi summary JSON is missing array field: errors"
     if errors:
         return "callable_storage_abi summary JSON reports errors"
-    return None
     return None
