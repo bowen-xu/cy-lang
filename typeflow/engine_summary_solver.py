@@ -5,7 +5,6 @@ from __future__ import annotations
 __all__ = ["SummarySolver"]
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Protocol
 
 from typeflow.domain import (
@@ -53,47 +52,10 @@ from typeflow.summary_nested_writes import (
 )
 from typeflow.summary_return_field_writes import join_summary_return_field_writes
 from typeflow.summary_state_copy import copy_summary_effect_state
-
-_GlobalWrites = dict[str, BindingFact]
-_ParamFieldWrites = dict[tuple[int, str], AbstractValue]
-_ParamIndexWrites = dict[tuple[int, object], AbstractValue]
-_ParamFieldIndexWrites = dict[tuple[int, tuple[str, ...], object], AbstractValue]
-_ParamIndexFieldWrites = dict[tuple[int, object, tuple[str, ...]], AbstractValue]
-_ParamFieldIndexFieldWrites = dict[
-    tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
-]
-
-
-@dataclass(frozen=True, slots=True)
-class _SummaryWriteState:
-    """保存一轮 summary 求解的 definite/maybe write 集合。"""
-
-    current_global_writes: _GlobalWrites
-    next_global_writes: _GlobalWrites
-    current_captured_writes: _GlobalWrites
-    next_captured_writes: _GlobalWrites
-    current_param_field_writes: _ParamFieldWrites
-    next_param_field_writes: _ParamFieldWrites
-    current_maybe_param_field_writes: _ParamFieldWrites
-    next_maybe_param_field_writes: _ParamFieldWrites
-    current_param_index_writes: _ParamIndexWrites
-    next_param_index_writes: _ParamIndexWrites
-    current_maybe_param_index_writes: _ParamIndexWrites
-    next_maybe_param_index_writes: _ParamIndexWrites
-    current_param_field_index_writes: _ParamFieldIndexWrites
-    next_param_field_index_writes: _ParamFieldIndexWrites
-    current_maybe_param_field_index_writes: _ParamFieldIndexWrites
-    next_maybe_param_field_index_writes: _ParamFieldIndexWrites
-    current_param_index_field_writes: _ParamIndexFieldWrites
-    next_param_index_field_writes: _ParamIndexFieldWrites
-    current_maybe_param_index_field_writes: _ParamIndexFieldWrites
-    next_maybe_param_index_field_writes: _ParamIndexFieldWrites
-    current_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    next_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    current_maybe_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    next_maybe_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    current_maybe_param_contained_field_writes: _ParamFieldWrites
-    next_maybe_param_contained_field_writes: _ParamFieldWrites
+from typeflow.summary_write_state import (
+    SummaryWriteState,
+    combine_summary_write_state,
+)
 
 
 class _SummarySolverHost(
@@ -168,7 +130,7 @@ class _SummarySolverHost(
             FunctionSummary,
             AbstractValue,
             EffectSet,
-            _SummaryWriteState,
+            SummaryWriteState,
             SummaryDeleteState,
             dict[tuple[str, str], AbstractValue],
             dict[tuple[str, str], AbstractValue],
@@ -237,7 +199,7 @@ class _SummarySolverHost(
         ],
     ]
     _join_summary_param_deletes: Callable[..., SummaryDeleteState]
-    _join_summary_writes: Callable[..., _SummaryWriteState]
+    _join_summary_writes: Callable[..., SummaryWriteState]
     _join_summary_nested_writes: Callable[..., SummaryNestedWriteState]
     _join_summary_direct_writes: Callable[..., SummaryDirectWriteState]
     _join_global_writes: Callable[
@@ -403,7 +365,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         summary: FunctionSummary,
         return_value: AbstractValue,
         effects: EffectSet,
-        write_state: _SummaryWriteState,
+        write_state: SummaryWriteState,
         delete_state: SummaryDeleteState,
         return_field_writes: dict[tuple[str, str], AbstractValue],
         maybe_return_field_writes: dict[tuple[str, str], AbstractValue],
@@ -428,7 +390,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         effect_env: TypeEnv,
         function_base_env: TypeEnv,
         summary: FunctionSummary,
-    ) -> _SummaryWriteState:
+    ) -> SummaryWriteState:
         """Extract and join all definite/maybe parameter write facts."""
 
         direct_writes = self._join_summary_direct_writes(
@@ -444,53 +406,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             effect_env=effect_env,
             summary=summary,
         )
-        return _SummaryWriteState(
-            current_global_writes=direct_writes.current_global_writes,
-            next_global_writes=direct_writes.next_global_writes,
-            current_captured_writes=direct_writes.current_captured_writes,
-            next_captured_writes=direct_writes.next_captured_writes,
-            current_param_field_writes=direct_writes.current_param_field_writes,
-            next_param_field_writes=direct_writes.next_param_field_writes,
-            current_maybe_param_field_writes=direct_writes.current_maybe_param_field_writes,
-            next_maybe_param_field_writes=direct_writes.next_maybe_param_field_writes,
-            current_param_index_writes=direct_writes.current_param_index_writes,
-            next_param_index_writes=direct_writes.next_param_index_writes,
-            current_maybe_param_index_writes=direct_writes.current_maybe_param_index_writes,
-            next_maybe_param_index_writes=direct_writes.next_maybe_param_index_writes,
-            current_param_field_index_writes=direct_writes.current_param_field_index_writes,
-            next_param_field_index_writes=direct_writes.next_param_field_index_writes,
-            current_maybe_param_field_index_writes=(
-                direct_writes.current_maybe_param_field_index_writes
-            ),
-            next_maybe_param_field_index_writes=(
-                direct_writes.next_maybe_param_field_index_writes
-            ),
-            current_param_index_field_writes=nested_writes.current_param_index_field_writes,
-            next_param_index_field_writes=nested_writes.next_param_index_field_writes,
-            current_maybe_param_index_field_writes=(
-                nested_writes.current_maybe_param_index_field_writes
-            ),
-            next_maybe_param_index_field_writes=(
-                nested_writes.next_maybe_param_index_field_writes
-            ),
-            current_param_field_index_field_writes=(
-                nested_writes.current_param_field_index_field_writes
-            ),
-            next_param_field_index_field_writes=(
-                nested_writes.next_param_field_index_field_writes
-            ),
-            current_maybe_param_field_index_field_writes=(
-                nested_writes.current_maybe_param_field_index_field_writes
-            ),
-            next_maybe_param_field_index_field_writes=(
-                nested_writes.next_maybe_param_field_index_field_writes
-            ),
-            current_maybe_param_contained_field_writes=(
-                nested_writes.current_maybe_param_contained_field_writes
-            ),
-            next_maybe_param_contained_field_writes=(
-                nested_writes.next_maybe_param_contained_field_writes
-            ),
+        return combine_summary_write_state(
+            direct_writes,
+            nested_writes,
         )
 
     def _join_summary_direct_writes(
@@ -573,7 +491,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return_value: AbstractValue,
         result: BlockResult,
         summary: FunctionSummary,
-        write_state: _SummaryWriteState,
+        write_state: SummaryWriteState,
     ) -> tuple[
         dict[tuple[str, str], AbstractValue],
         dict[tuple[str, str], AbstractValue],
