@@ -62,49 +62,69 @@ def apply_named_custom_type_effects(
 ) -> tuple[TypeEnv, bool]:
     """应用单一 receiver type 的用户方法 summary effects。"""
 
+    dispatch_classes_for_type = host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    record_generic_specialization = host._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_specialization_owner = host._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_key = host._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    summaries = host._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_may_raise_stop_iteration = host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    solve_static_method_summary = host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_summary_effects = host._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    prepare_method_call_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    arg_storage_signature = host._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    solve_method_summary = host._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    max_variant_members = host.max_variant_members
     current = TypeEnv.unreachable()
     matched = False
-    for class_def in host._dispatch_classes_for_type(typ):
-        for method_owner, methods in host._lookup_method_layers(
+    for class_def in dispatch_classes_for_type(typ):
+        for method_owner, methods in lookup_method_layers(
             class_def, expr.method_name
         ):
             layer_matched = False
             for method in methods:
-                method = host._substitute_method_for_receiver_type(
+                method = substitute_method_for_receiver_type(
                     method, typ, method_owner
                 )
-                if not host._method_expects_receiver(method):
-                    ordered = host._complete_call_args(method.params, args, kwargs, env)
-                    ordered_exprs = host._complete_call_exprs(
+                if not method_expects_receiver(method):
+                    ordered = complete_call_args(method.params, args, kwargs, env)
+                    ordered_exprs = complete_call_exprs(
                         method.params, positional_exprs, kwarg_exprs
                     )
                     if ordered is None or ordered_exprs is None:
                         continue
-                    for narrowed_args in host._function_call_narrowed_candidates(
+                    for narrowed_args in function_call_narrowed_candidates(
                         method, ordered, ordered_exprs, env
                     ):
-                        specialized = host._specialize_function(method, narrowed_args)
-                        host._record_generic_specialization(
+                        specialized = specialize_function(method, narrowed_args)
+                        record_generic_specialization(
                             method,
                             specialized,
                             narrowed_args,
-                            owner_name=host._method_specialization_owner(
+                            owner_name=method_specialization_owner(
                                 method_owner, method
                             ),
                         )
-                        key = host._method_key(method_owner, specialized, narrowed_args)
-                        summary = host._summaries.get(key)
-                        if stop_iteration_only and not host._function_may_raise_stop_iteration(
+                        key = method_key(method_owner, specialized, narrowed_args)
+                        summary = summaries.get(key)
+                        if stop_iteration_only and not function_may_raise_stop_iteration(
                             specialized
                         ):
                             continue
                         if summary is None:
-                            host._solve_static_method_summary(
+                            _ = solve_static_method_summary(
                                 method_owner, specialized, narrowed_args
                             )
-                            summary = host._summaries.get(key)
+                            summary = summaries.get(key)
                         if summary is not None:
-                            branch = host._apply_summary_effects(
+                            branch = apply_summary_effects(
                                 summary,
                                 ordered_exprs,
                                 narrowed_args,
@@ -112,15 +132,15 @@ def apply_named_custom_type_effects(
                                 materialization_site=call_site,
                             )
                             current = current.join(
-                                branch, max_members=host.max_variant_members
+                                branch, max_members=max_variant_members
                             )
                             matched = True
                             layer_matched = True
                     continue
-                ordered_tail = host._complete_call_args(
+                ordered_tail = complete_call_args(
                     method.params[1:], args, kwargs, env
                 )
-                ordered_tail_exprs = host._complete_call_exprs(
+                ordered_tail_exprs = complete_call_exprs(
                     method.params[1:], positional_exprs, kwarg_exprs
                 )
                 if ordered_tail is None or ordered_tail_exprs is None:
@@ -128,12 +148,12 @@ def apply_named_custom_type_effects(
                 dispatch_receiver = receiver.with_type_set(
                     TypeSet.of(typ), origin=f"method effects {typ}"
                 )
-                if host._is_interface_type(typ):
+                if is_interface_type(typ):
                     dispatch_receiver = receiver.with_type_set(
                         TypeSet.of(class_def.name),
                         origin=f"interface method effects {typ}",
                     )
-                prepared_candidates = host._prepare_method_call_candidates(
+                prepared_candidates = prepare_method_call_candidates(
                     method,
                     dispatch_receiver,
                     ordered_tail,
@@ -146,27 +166,27 @@ def apply_named_custom_type_effects(
                     call_exprs = (expr.receiver, *ordered_tail_exprs)
                     key = FunctionKey(
                         name=f"{method_owner.name}.{specialized.name}",
-                        arg_storage_types=host._arg_storage_signature(call_args),
+                        arg_storage_types=arg_storage_signature(call_args),
                         module=specialized.module,
                         param_signature=tuple(
                             param.annotation for param in specialized.params
                         ),
                     )
-                    summary = host._summaries.get(key)
-                    if stop_iteration_only and not host._function_may_raise_stop_iteration(
+                    summary = summaries.get(key)
+                    if stop_iteration_only and not function_may_raise_stop_iteration(
                         specialized
                     ):
                         continue
                     if summary is None:
-                        host._solve_method_summary(
+                        _ = solve_method_summary(
                             method_owner,
                             specialized,
                             narrowed_receiver,
                             narrowed_tail,
                         )
-                        summary = host._summaries.get(key)
+                        summary = summaries.get(key)
                     if summary is not None:
-                        branch = host._apply_summary_effects(
+                        branch = apply_summary_effects(
                             summary,
                             call_exprs,
                             call_args,
@@ -174,7 +194,7 @@ def apply_named_custom_type_effects(
                             materialization_site=call_site,
                         )
                         current = current.join(
-                            branch, max_members=host.max_variant_members
+                            branch, max_members=max_variant_members
                         )
                         matched = True
                         layer_matched = True
