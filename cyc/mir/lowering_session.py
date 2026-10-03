@@ -36,3 +36,12 @@ class MirLoweringSession:
             callable_storage=MirCallableStorageState.create(),
             loop=MirLoopState.create(),
         )
+
+    def reset(self) -> None:
+        """清空当前 session 的所有模块、函数和 feature 状态。"""
+
+        self.module = MirLoweringModuleSession.create()
+        self.function = MirFunctionContextState.create()
+        self.analysis = MirLoweringAnalysisState.create()
+        self.callable_storage = MirCallableStorageState.create()
+        self.loop = MirLoopState.create()

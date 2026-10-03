@@ -197,7 +197,9 @@ class MirLowerer(
         super().__init__()
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
-        self._session = MirLoweringSession.create()
+        # 保持 session owner identity；初始化阶段由 EH mixin 写入的临时 state
+        # 在能力校验后统一清空，但不再替换 composition root 持有的 session 对象。
+        self._session.reset()
         self._externalize_imported_dependencies: bool = externalize_imported_dependencies
         # 函数/block/变量由 function context 统一拥有；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
