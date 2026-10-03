@@ -617,3 +617,8 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   `callable_storage_prepare_cleanup.py`，prepare root 只保留 state 写入和后续 gate 顺序。
 - 保持 fail-closed 证据、gate state 字段与后续步骤；container cleanup structure `8 passed / 18 subtests`，
   coding-standard strict `978 modules / 0 findings`，提交 `d6a3511e`。全量 gate 的 3 个既有 summary 基线失败仍记录为未完成。
+
+### 2026-10-03：tools callable cleanup gate compatibility
+
+- gate reader 兼容 `FunctionParamLoweringOrchestrator.class_param_name` 公共入口，保留旧私有入口兼容检查；不改变 MIR 行为或 fail-closed 规则。
+- 前述 3 个 gate 失败的精准回归 `3 passed / 92 deselected`，coding-standard strict `978 modules / 0 findings`，提交 `c2105ed6`；完整 gate 留待最终批次。

@@ -5034,6 +5034,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - `tests/unit/test_compiler_runtime_optimization_gate.py` 全量结果为 `92 passed / 3 failed / 746 subtests`；3 个失败均落在既有
   `function_param_entry_resolved_type_fallback` / gate summary 基线，新增 reader 对应 check 为 true，未将该 gate 误报为全绿。
 
+### 2026-10-03 PRE-010 tools callable cleanup gate compatibility
+
+- 修正 `callable_storage_prepare_03.py` 的证据读取，使 `function_param_entry_resolved_type_fallback` 同时识别
+  `FunctionParamLoweringOrchestrator.class_param_name` 公共职责入口和旧兼容私有入口；不改变 MIR 实现或 gate fail-closed 规则。
+- 针对前述 3 个失败的精准 gate 回归现为 `3 passed / 92 deselected`；compileall、Ruff、coding-standard strict `978 modules / 0 findings`
+  与 container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`。完整 gate 仍需最终批次统一重跑。
+
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 
 - 将 `SummaryEffectApplication._apply_summary_index_field_writes` 的 required/maybe 两条路径迁入

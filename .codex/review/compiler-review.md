@@ -2428,6 +2428,11 @@ coding-standard strict `976 modules / 0 findings`，提交 `807e0212`。未改�
 `8 passed / 18 subtests` 通过，helper check 为 true，提交 `d6a3511e`。全量 gate `92 passed / 3 failed / 746 subtests` 的失败仍是
 既有 `function_param_entry_resolved_type_fallback`/summary 基线，未宣称 gate 全绿。
 
+2026-10-03 tools gate compatibility：`callable_storage_prepare_03.py` 的证据读取现在同时识别已迁移的
+`FunctionParamLoweringOrchestrator.class_param_name` 公共入口与旧兼容入口，避免 gate 依赖已迁出的私有方法名；不改变 MIR 或
+fail-closed 语义。此前 3 个失败测试精准重跑为 `3 passed / 92 deselected`，compileall/Ruff/coding-standard `978/0` 和
+container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`；完整 gate 仍留待最终批次。
+
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
 `builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow
