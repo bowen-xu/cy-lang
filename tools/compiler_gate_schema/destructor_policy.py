@@ -13,6 +13,23 @@ def _missing_field(field_kind: str, field_name: str) -> str:
     return f"destructor_policy summary JSON is missing {field_kind} field: {field_name}"
 
 
+def _validate_true_fields(
+    summary: dict[str, object],
+    field_name: str,
+    fields: tuple[str, ...],
+    error_prefix: str,
+) -> str | None:
+    """校验一个 IR object 中的必需布尔证据。"""
+
+    section = summary.get(field_name)
+    if not isinstance(section, dict):
+        return _missing_field("object", field_name)
+    for field in fields:
+        if section.get(field) is not True:
+            return f"destructor_policy {error_prefix}: {field}"
+    return None
+
+
 def validate(summary: dict[str, object]) -> str | None:
     """校验 gate 摘要。
 
@@ -70,42 +87,42 @@ def validate(summary: dict[str, object]) -> str | None:
     ):
         if checks.get(field) is not True:
             return f"destructor_policy check did not pass: {field}"
-    direct_raise_ir = summary.get("direct_raise_ir")
-    if not isinstance(direct_raise_ir, dict):
-        return _missing_field("object", "direct_raise_ir")
-    for field in (
-        "has_invoke_destructor",
-        "has_clean_destructor_cleanup_signature",
-        "has_no_legacy_state",
-        "has_no_call_exc_flag",
+    for field_name, fields, error_prefix in (
+        (
+            "direct_raise_ir",
+            (
+                "has_invoke_destructor",
+                "has_clean_destructor_cleanup_signature",
+                "has_no_legacy_state",
+                "has_no_call_exc_flag",
+            ),
+            "direct raise IR check did not pass",
+        ),
+        (
+            "direct_exception_propagating_call_ir",
+            (
+                "has_invoke_destructor",
+                "has_clean_destructor_cleanup_signature",
+                "has_no_legacy_state",
+                "has_no_call_exc_flag",
+            ),
+            "throwing destructor IR check did not pass",
+        ),
+        (
+            "staticmethod_exception_propagating_call_ir",
+            (
+                "has_invoke_destructor",
+                "has_staticmethod_call",
+                "has_clean_destructor_cleanup_signature",
+                "has_no_legacy_state",
+                "has_no_call_exc_flag",
+            ),
+            "throwing staticmethod destructor IR check did not pass",
+        ),
     ):
-        if direct_raise_ir.get(field) is not True:
-            return f"destructor_policy direct raise IR check did not pass: {field}"
-    throwing_ir = summary.get("direct_exception_propagating_call_ir")
-    if not isinstance(throwing_ir, dict):
-        return _missing_field("object", "direct_exception_propagating_call_ir")
-    for field in (
-        "has_invoke_destructor",
-        "has_clean_destructor_cleanup_signature",
-        "has_no_legacy_state",
-        "has_no_call_exc_flag",
-    ):
-        if throwing_ir.get(field) is not True:
-            return f"destructor_policy throwing destructor IR check did not pass: {field}"
-    staticmethod_ir = summary.get("staticmethod_exception_propagating_call_ir")
-    if not isinstance(staticmethod_ir, dict):
-        return _missing_field("object", "staticmethod_exception_propagating_call_ir")
-    for field in (
-        "has_invoke_destructor",
-        "has_staticmethod_call",
-        "has_clean_destructor_cleanup_signature",
-        "has_no_legacy_state",
-        "has_no_call_exc_flag",
-    ):
-        if staticmethod_ir.get(field) is not True:
-            return (
-                f"destructor_policy throwing staticmethod destructor IR check did not pass: {field}"
-            )
+        error = _validate_true_fields(summary, field_name, fields, error_prefix)
+        if error is not None:
+            return error
     nested_staticmethod_ir = summary.get("nested_staticmethod_exception_propagating_call_ir")
     if not isinstance(nested_staticmethod_ir, dict):
         return _missing_field("object", "nested_staticmethod_exception_propagating_call_ir")
