@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from tools.compiler_gate_policy import (
     DESTRUCTOR_POLICY_COMPLETION_MATRIX,
     PAYLOAD_OWNERSHIP_COMPLETION_MATRIX,
@@ -9,6 +11,7 @@ from tools.compiler_gate_policy import (
 from tools.compiler_gate_schema_runtime import failing_strict_true_checks, object_map
 
 __all__: list[str] = [
+    "GateEvidence",
     "callable_storage_stage_evidence",
     "destructor_policy_stage_evidence",
     "external_lifecycle_stage_evidence",
@@ -16,7 +19,23 @@ __all__: list[str] = [
 ]
 
 
-def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+class GateEvidence(TypedDict, total=False):
+    """各 gate 阶段向组合器暴露的稳定证据字段。"""
+
+    guard_present: bool
+    guard_passed: bool
+    check_count: int
+    failing_checks: list[str]
+    checks_all_true: bool
+    completion_matrix: dict[str, object]
+    matrix_missing_checks: list[str]
+    matrix_uncategorized_checks: list[str]
+    matrix_uncategorized_fields: list[str]
+    matrix_complete: bool
+    missing_patterns_empty: bool
+
+
+def _guard_check_evidence(summary: dict[str, object] | None) -> GateEvidence:
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
     checks = object_map(checks_value) if isinstance(checks_value, dict) else None
@@ -36,7 +55,7 @@ def _guard_check_evidence(summary: dict[str, object] | None) -> dict[str, object
 
 def payload_guard_stage_evidence(
     exception_summary: dict[str, object] | None,
-) -> dict[str, object]:
+) -> GateEvidence:
     """整理异常 payload ownership guard 的分阶段证据。"""
     guard = object_map(object_map(exception_summary).get("user_exception_payload_escape_guard"))
     evidence = _guard_check_evidence(guard)
@@ -78,7 +97,7 @@ def payload_guard_stage_evidence(
     return evidence
 
 
-def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> GateEvidence:
     """整理 destructor policy gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
     summary_map = object_map(summary)
@@ -213,7 +232,7 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
     return None
 
 
-def callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[str, object]:
+def callable_storage_stage_evidence(summary: dict[str, object] | None) -> GateEvidence:
     """整理 callable storage gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
     checks = (summary or {}).get("checks")
@@ -259,7 +278,7 @@ def callable_storage_stage_evidence(summary: dict[str, object] | None) -> dict[s
 
 def external_lifecycle_stage_evidence(
     summary: dict[str, object] | None,
-) -> dict[str, object]:
+) -> GateEvidence:
     """整理 external lifecycle gate 的分阶段证据。"""
     evidence = _guard_check_evidence(summary)
     categories = {
