@@ -2693,3 +2693,8 @@ field-index-field shape loop 拆为独立 helper（提交 `c99446eb`）；精准
 拆为独立 helper（提交 `61017964`）；TypeFlow `2129 passed / 383 subtests`，精准 summary 回归 `386 passed / 64 subtests`，
 Ruff/compileall 通过。该纯职责拆分不改变语法行为、summary ownership、容器事实、HIR/MIR/LLVM ABI、zero-cost EH 或
 LLJIT/native IR 边界；TypeFlow 其余大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `builtin_method_type_effects.py` 的 StopIteration-only sort/iterable effect 分支拆为独立 helper（提交 `c9c52b0c`）；
+TypeFlow `2129 passed / 383 subtests`，精准 method/stop/effect 回归 `398 passed / 63 subtests`，Ruff/compileall 通过。
+该纯编排拆分不改变语法行为、StopIteration/ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；其余
+TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。

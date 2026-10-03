@@ -526,6 +526,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   delete phase 顺序与 lookup/ownership 语义。
 - [x] `summary_field_index_writes.py` 与 `summary_index_field_writes.py` 的 definite/maybe 写入循环已按
   shape helper 拆分；入口仅保留顺序编排，保留删除屏蔽、unknown-index、ownership 与 join 语义。
+- [x] `builtin_method_type_effects.py` 的 StopIteration-only sort/iterable effect 分支已抽为独立 helper；
+  通用入口仅保留参数归一化与 mutation/readonly dispatch。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5310,6 +5312,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   shape helper；入口仅负责 definite → maybe 顺序，保持删除屏蔽、unknown-index、静态事实恢复、ownership 与 join 语义。
 - TypeFlow 完整回归 `2129 passed / 383 subtests`，精准 summary 回归 `386 passed / 64 subtests`，Ruff/compileall 通过，
   提交 `61017964`；TypeFlow 其余大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow builtin stop-effect helper
+
+- 将 `builtin_method_type_effects.py` 的 StopIteration-only sort/iterable effect 分支提取为独立 helper；入口仅保留
+  builtin 参数归一化、receiver mutation 判断和 mutation/readonly dispatch，保持 sort reverse/key、iterable consumption
+  与 stop-prefix effect 顺序。
+- TypeFlow 完整回归 `2129 passed / 383 subtests`，精准 method/stop/effect 回归 `398 passed / 63 subtests`，
+  Ruff/compileall 通过，提交 `c9c52b0c`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 

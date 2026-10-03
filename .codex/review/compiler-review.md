@@ -2599,6 +2599,11 @@ PRE-013 最终门禁仍未完成。
 语义。TypeFlow 完整回归 `2129 passed / 383 subtests`、精准 summary 回归 `386 passed / 64 subtests`、Ruff/compileall
 通过，提交 `61017964`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
 
+随后将 `builtin_method_type_effects.py` 的 StopIteration-only sort/iterable effect 分支提取为独立 helper；通用入口
+仅保留参数归一化与 mutation/readonly dispatch，保持 sort reverse/key、iterable consumption 与 stop-prefix effect 顺序。
+TypeFlow 完整回归 `2129 passed / 383 subtests`、精准 method/stop/effect 回归 `398 passed / 63 subtests`、Ruff/compileall
+通过，提交 `c9c52b0c`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。
