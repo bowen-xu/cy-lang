@@ -152,12 +152,14 @@ class ContainerHelpers:
         *,
         require_disjoint: bool = True,
     ) -> tuple[object, AbstractValue] | None:
+        dict_update_source_key_value_types = self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if source.type_set.is_top or source.type_set.is_bottom:
             return None
         key_set = TypeSet.bottom()
         value_set = TypeSet.bottom()
         for member in source.type_set.members:
-            update_types = self._dict_update_source_key_value_types(source, member)
+            update_types = dict_update_source_key_value_types(source, member)
             if update_types is None:
                 return None
             key_type, value_type = update_types
@@ -170,7 +172,7 @@ class ContainerHelpers:
             storage_type=key_set.to_storage_type(),
             origin="dict.update dynamic key",
         )
-        if require_disjoint and not self._static_dict_dynamic_key_cannot_match(entries, key_value):
+        if require_disjoint and not static_dict_dynamic_key_cannot_match(entries, key_value):
             return None
         value = AbstractValue.from_type_set(
             value_set,
@@ -187,12 +189,15 @@ class ContainerHelpers:
         entries: tuple[tuple[object, AbstractValue], ...],
         source: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        prefix = self._static_iterable_prefix_entries(source)
+        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_pair_values = self._static_pair_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_update_entry = self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix = static_iterable_prefix_entries(source)
         if prefix is None:
             return None
         updated = entries
         for entry in prefix:
-            pair = self._static_pair_values(entry)
+            pair = static_pair_values(entry)
             if pair is None:
                 return None
             key_value, item_value = pair
@@ -208,7 +213,7 @@ class ContainerHelpers:
                 )
                 continue
             return None
-        dynamic_tail = self._static_dict_dynamic_update_entry(
+        dynamic_tail = static_dict_dynamic_update_entry(
             updated, source, require_disjoint=False
         )
         if dynamic_tail is None:
@@ -243,10 +248,11 @@ class ContainerHelpers:
         receiver: AbstractValue,
         arguments: Sequence[AbstractValue],
     ) -> frozenset[str]:
+        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name in {"union", "symmetric_difference", "intersection"}:
             object_ids = set(receiver.contained_object_ids)
             for argument in arguments:
-                object_ids.update(self._iter_element_contained_object_ids(argument))
+                object_ids.update(iter_element_contained_object_ids(argument))
             return frozenset(object_ids)
         if name == "difference":
             return receiver.contained_object_ids
@@ -288,6 +294,7 @@ class ContainerHelpers:
         value: AbstractValue,
         fallback: TypeSet | None = None,
     ) -> str:
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.storage_type is not None:
             storage = parse_type(value.storage_type)
             if (
@@ -310,7 +317,7 @@ class ContainerHelpers:
                 return str(storage.args[0])
             if storage.kind == TypeKind.TUPLE:
                 return TypeSet.from_iterable(storage.args).to_storage_type()
-        return (fallback or self._iter_element_type_set(value)).to_storage_type()
+        return (fallback or iter_element_type_set(value)).to_storage_type()
 
     def _iter_element_value_from_storage(
         self: _ContainerHelpersHost,
@@ -318,13 +325,16 @@ class ContainerHelpers:
         origin: str,
         storage_type: str | None = None,
     ) -> AbstractValue:
-        element_type = storage_type or self._iter_element_storage_type(
-            value, self._iter_element_type_set(value)
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        element_type = storage_type or iter_element_storage_type(
+            value, iter_element_type_set(value)
         )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_type)),
             storage_type=element_type,
-            object_ids=self._iter_element_contained_object_ids(value),
+            object_ids=iter_element_contained_object_ids(value),
             local_ref_targets=value.local_ref_targets,
             origin=origin,
         )
@@ -336,21 +346,26 @@ class ContainerHelpers:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> None:
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_function_params_accept_all = self._check_function_params_accept_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_accepts_all_args = self._callable_signature_accepts_all_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         missing_definition = False
         for callable_id in sorted(callback.callable_ids):
-            lambda_def = self._lambda_defs.get(callable_id)
+            lambda_def = lambda_defs.get(callable_id)
             if lambda_def is None:
                 missing_definition = True
                 continue
             function, _ = lambda_def
-            ordered = self._complete_call_args(function.params, args, (), env)
+            ordered = complete_call_args(function.params, args, (), env)
             if ordered is None:
                 raise TypeFlowError(f"{name}(...) callback does not accept {len(args)} argument(s)")
-            self._check_function_params_accept_all(name, function, ordered)
+            check_function_params_accept_all(name, function, ordered)
         if not callback.callable_ids or missing_definition:
-            signatures = self._callable_signature_members(callback)
+            signatures = callable_signature_members(callback)
             if signatures and not any(
-                self._callable_signature_accepts_all_args(signature, args)
+                callable_signature_accepts_all_args(signature, args)
                 for signature in signatures
             ):
                 arg_types = ", ".join(
@@ -366,6 +381,12 @@ class ContainerHelpers:
         function: FunctionDef,
         args: list[AbstractValue],
     ) -> None:
+        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        accept_all_arg_type_set = self._accept_all_arg_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_params = set(function.type_params)
         generic_bindings: dict[str, TypeSet] = {}
         invariant_generic_bindings: set[str] = set()
@@ -374,27 +395,27 @@ class ContainerHelpers:
             self.current_module = function.module
         try:
             for param, arg in zip(function.params, args, strict=True):
-                param_annotation = self._effective_param_annotation(param, arg)
+                param_annotation = effective_param_annotation(param, arg)
                 if param_annotation is None:
                     continue
-                if type_params and self._annotation_contains_generic(param_annotation, type_params):
-                    pattern = self._resolve_import_alias_type(
+                if type_params and annotation_contains_generic(param_annotation, type_params):
+                    pattern = resolve_import_alias_type(
                         self.type_resolver.resolve(param_annotation, module=self.current_module)
                     )
-                    if self._bind_generic_annotation(
+                    if bind_generic_annotation(
                         pattern,
-                        self._accept_all_arg_type_set(arg),
+                        accept_all_arg_type_set(arg),
                         type_params,
                         generic_bindings,
                         invariant_generic_bindings,
                     ):
                         continue
-                elif self._value_assignable_to_storage(arg, param_annotation):
+                elif value_assignable_to_storage(arg, param_annotation):
                     continue
                 actual = arg.storage_type or arg.type_set.to_storage_type()
                 raise TypeFlowError(
                     f"{name}(...) callback may receive {actual} but parameter '{param.name}' "
-                    f"expects {param_annotation}"
+                    + f"expects {param_annotation}"
                 )
         finally:
             self.current_module = previous_module
@@ -402,6 +423,10 @@ class ContainerHelpers:
     def _callable_signature_accepts_all_args(
         self: _ContainerHelpersHost, typ: TypeKey, args: list[AbstractValue]
     ) -> bool:
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        accept_all_arg_type_set = self._accept_all_arg_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind != TypeKind.CALLABLE or not typ.args:
             return False
         params = typ.args[:-1]
@@ -411,17 +436,17 @@ class ContainerHelpers:
         invariant_generic_bindings: set[str] = set()
         for param_type, arg in zip(params, args, strict=True):
             if type_key_contains(
-                param_type, lambda item: self._callable_generic_name(item) is not None
+                param_type, lambda item: callable_generic_name(item) is not None
             ):
-                if self._bind_callable_generic_annotation(
+                if bind_callable_generic_annotation(
                     param_type,
-                    self._accept_all_arg_type_set(arg),
+                    accept_all_arg_type_set(arg),
                     generic_bindings,
                     invariant_generic_bindings,
                 ):
                     continue
                 return False
-            if not self._value_assignable_to_storage(arg, str(param_type)):
+            if not value_assignable_to_storage(arg, str(param_type)):
                 return False
         return True
 
@@ -440,12 +465,16 @@ class ContainerHelpers:
         value: AbstractValue,
         storage_type: str | None,
     ) -> AbstractValue:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value_to_declared_primitive = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_value_for_declared_storage = self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if storage_type is None:
             return value
-        expected_members = self._annotation_members(storage_type)
-        coerced = self._coerce_numeric_value_to_declared_primitive(expected_members, value)
+        expected_members = annotation_members(storage_type)
+        coerced = coerce_numeric_value_to_declared_primitive(expected_members, value)
         if coerced is not None:
             return coerced
-        if self._empty_container_assignable_to(value, storage_type):
-            return self._coerce_value_for_declared_storage(storage_type, value)
+        if empty_container_assignable_to(value, storage_type):
+            return coerce_value_for_declared_storage(storage_type, value)
         return value
