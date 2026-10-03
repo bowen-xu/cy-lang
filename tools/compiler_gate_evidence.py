@@ -33,6 +33,8 @@ class GateEvidence(TypedDict, total=False):
     matrix_uncategorized_fields: list[str]
     matrix_complete: bool
     missing_patterns_empty: bool
+    external_lifecycle_gate_present: bool
+    external_lifecycle_gate_passed: bool
 
 
 def _guard_check_evidence(summary: dict[str, object] | None) -> GateEvidence:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import cast
 
 from tools.compiler_gate_evidence import (
@@ -19,7 +20,7 @@ from tools.compiler_gate_schema_runtime import GateCommandResult, object_map
 __all__: list[str] = ["build_remaining_track_evidence"]
 
 
-def _stage_evidence_is_green(evidence: dict[str, object]) -> bool:
+def _stage_evidence_is_green(evidence: Mapping[str, object]) -> bool:
     check_count = evidence.get("check_count")
     return (
         evidence.get("guard_present") is True
@@ -31,7 +32,9 @@ def _stage_evidence_is_green(evidence: dict[str, object]) -> bool:
     )
 
 
-def _matrix_category_passed(evidence: dict[str, object], *categories: str) -> dict[str, object]:
+def _matrix_category_passed(
+    evidence: Mapping[str, object], *categories: str
+) -> dict[str, object]:
     matrix = evidence.get("completion_matrix")
     if not isinstance(matrix, dict):
         return {
@@ -39,8 +42,9 @@ def _matrix_category_passed(evidence: dict[str, object], *categories: str) -> di
             "categories": list(categories),
             "categories_passed": False,
         }
+    matrix_map = cast(dict[str, object], matrix)
     category_status = {
-        category: object_map(matrix.get(category)).get("passed") is True
+        category: object_map(matrix_map.get(category)).get("passed") is True
         for category in categories
     }
     return {
@@ -55,7 +59,7 @@ def _blocker_stage_evidence(
     *,
     track_name: str,
     blocker_id: str,
-    track_evidence: dict[str, object],
+    track_evidence: Mapping[str, object],
     exception_summary: dict[str, object] | None,
 ) -> dict[str, object]:
     if blocker_id in {
@@ -126,7 +130,7 @@ def _blocker_stage_evidence(
     }
 
 
-def _blocker_status(blocker_id: str, blocker_evidence: dict[str, object]) -> str:
+def _blocker_status(blocker_id: str, blocker_evidence: Mapping[str, object]) -> str:
     if (
         blocker_id == "legacy_storage_diagnostic_boundaries"
         and blocker_evidence.get("diagnostic_inventory_clean") is True
@@ -169,8 +173,8 @@ def _blocker_status(blocker_id: str, blocker_evidence: dict[str, object]) -> str
 def _blocker_stage_evidence_label(
     *,
     blocker_id: str,
-    track_evidence: dict[str, object],
-    blocker_evidence: dict[str, object],
+    track_evidence: Mapping[str, object],
+    blocker_evidence: Mapping[str, object],
 ) -> str:
     if (
         blocker_id == "legacy_storage_diagnostic_boundaries"
@@ -269,27 +273,29 @@ def build_remaining_track_evidence(
         track_name = track["track"]
         spec = specs[track_name]
         stage_passed = bool(spec["stage_evidence_passed"])
-        completion_blocker_details = []
+        completion_blocker_details: list[dict[str, object]] = []
         for blocker in REMAINING_TRACK_COMPLETION_BLOCKERS[track_name]:
             blocker_detail: dict[str, object] = dict(blocker)
             blocker_id = cast(str, blocker_detail["id"])
             blocker_evidence = _blocker_stage_evidence(
                 track_name=track_name,
                 blocker_id=blocker_id,
-                track_evidence=cast(dict[str, object], spec["evidence"]),
+                track_evidence=cast(Mapping[str, object], spec["evidence"]),
                 exception_summary=exception_summary,
             )
             blocker_detail["status"] = _blocker_status(blocker_id, blocker_evidence)
             blocker_detail["stage_evidence"] = _blocker_stage_evidence_label(
                 blocker_id=blocker_id,
-                track_evidence=cast(dict[str, object], spec["evidence"]),
+                track_evidence=cast(Mapping[str, object], spec["evidence"]),
                 blocker_evidence=blocker_evidence,
             )
             blocker_detail["evidence"] = blocker_evidence
             completion_blocker_details.append(blocker_detail)
-        completion_blockers = [blocker["description"] for blocker in completion_blocker_details]
-        open_completion_blockers = [
-            blocker["description"]
+        completion_blockers: list[str] = [
+            cast(str, blocker["description"]) for blocker in completion_blocker_details
+        ]
+        open_completion_blockers: list[str] = [
+            cast(str, blocker["description"])
             for blocker in completion_blocker_details
             if blocker["status"] == "open"
         ]
