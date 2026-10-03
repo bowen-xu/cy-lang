@@ -32,6 +32,11 @@
 - 两个审计/gate 模块达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，异常审计 batch summary 精准回归 `4 passed`，提交
   `4ec972fa`；未改变语法定义、生成 parser、exception ABI、zero-cost EH 或 native/LLJIT 行为。
 
+### 2026-10-04 PRE-002 tools embedded TypeFlow report typing
+
+- `typeflow_report_embedded.py` 达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，提交 `0d2e0dec`；未改变语法定义、
+  TypeFlow report 提取语义、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；

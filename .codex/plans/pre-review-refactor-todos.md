@@ -129,6 +129,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、residual、conversion 与 fallback payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/exception_abi.py` 的 legacy inventory、boundary policy、payload escape 与 Cy-source totals payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/exception_abi_cy_audit.py` 与 `tools/compiler_runtime_optimization_gate.py` 的审计输出、动态 gate step contract 与兼容 seam 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/typeflow_report_embedded.py` 的 AST visitor override、类状态字段和文件写入边界已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/json_contracts.py`、`tools/codegen_ir_helpers.py`、`tools/cy_lljit_migration_inventory.py` 的低风险工具类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/cy_lljit_producer_plan.py`、`cy_lljit_status_blockers.py`、`typeflow_report_core.py`、`compiler_gate_primitives.py`、`cy_lljit_status.py` 的低 warning 类型边界已完成收口；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
@@ -5486,6 +5487,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 收口 `exception_abi_cy_audit.py` 的摘要行列表与格式化边界，以及 `compiler_runtime_optimization_gate.py` 的动态 gate step
   Protocol、兼容测试 seam 和调用返回值；两者均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，异常审计 batch
   summary 精准回归 `4 passed`，提交 `4ec972fa`。
+
+### 2026-10-04 PRE-002 tools embedded TypeFlow report typing
+
+- 收口 `typeflow_report_embedded.py` 的 AST visitor override、类状态字段与文件写入返回值；BasedPyright 达到 `0 errors / 0 warnings`，
+  Ruff/compileall 通过，提交 `0d2e0dec`。
 
 ### 2026-10-04 PRE-002 tools callable storage schema typing
 
