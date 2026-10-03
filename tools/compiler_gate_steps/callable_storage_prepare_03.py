@@ -145,6 +145,8 @@ def run(state: CompilerGateState) -> object:
         and (
             "_param_declared_type(param)"
             in state.method_source(state.function_params_source, "_class_param_name")
+            or "_param_declared_type(param)"
+            in state.method_source(state.function_params_source, "class_param_name")
         )
     )
     state.mir_vref_method_accept_source = state.method_source(
