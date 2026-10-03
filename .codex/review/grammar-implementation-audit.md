@@ -2741,3 +2741,8 @@ TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure `1 passed / 19 subtests` 通过。该类型
 收窄不改变 blocker status、completion matrix、fail-closed 证据或语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema
 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
+随后为 `compiler_gate_schema_runtime.py` 增加动态 schema validator Protocol 并完成 JSON object 收窄（提交 `56d3422f`）；目标
+BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `8 passed / 654 subtests` 通过。该类型边界收口不改变
+schema 错误契约、gate 判定或语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013
+最终门禁仍未完成。
