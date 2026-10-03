@@ -2425,13 +2425,13 @@ coding-standard strict `976 modules / 0 findings`，提交 `807e0212`。未改�
 2026-10-03 tools callable cleanup gate reader：`callable_storage_prepare_02.py::run` 的 callable copy/free/destructor
 显式 `clean` 证据判定已迁入 `callable_storage_prepare_cleanup.py`，使用最小 reader contract，不改变 gate state、fail-closed
 布尔证据或后续阶段顺序。compileall/Ruff/coding-standard `978 modules / 0 findings`、container cleanup structure
-`8 passed / 18 subtests` 通过，helper check 为 true，提交 `d6a3511e`。全量 gate `92 passed / 3 failed / 746 subtests` 的失败仍是
-既有 `function_param_entry_resolved_type_fallback`/summary 基线，未宣称 gate 全绿。
+`8 passed / 18 subtests` 通过，helper check 为 true，提交 `d6a3511e`。初次全量 gate 的 `92 passed / 3 failed / 746 subtests` 已通过
+parameter orchestrator reader 修正解决，完整复核现为 `95 passed / 746 subtests`。
 
 2026-10-03 tools gate compatibility：`callable_storage_prepare_03.py` 的证据读取现在同时识别已迁移的
 `FunctionParamLoweringOrchestrator.class_param_name` 公共入口与旧兼容入口，避免 gate 依赖已迁出的私有方法名；不改变 MIR 或
 fail-closed 语义。此前 3 个失败测试精准重跑为 `3 passed / 92 deselected`，compileall/Ruff/coding-standard `978/0` 和
-container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`；完整 gate 仍留待最终批次。
+container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`；完整 gate 随后复核为 `95 passed / 746 subtests`。
 
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入

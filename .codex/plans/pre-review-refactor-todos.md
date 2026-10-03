@@ -57,6 +57,7 @@
 - 全仓 coding-standard strict：`978 modules / 0 findings`；本轮新增 callable cleanup gate reader 后仍无规范发现。
 - `compileall -q cyc typeflow tools`、Ruff、compiler dependency audit：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership audit `0 findings`。
 - TypeFlow 当前单元回归：`2129 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
+- tools runtime optimization gate：`95 passed / 746 subtests`；callable cleanup reader 与公共 parameter orchestrator gate compatibility 已在完整 gate 中复核。
 - 仍未宣称 PRE-013 完成：三大 composition root 完整 feature collaborator、特殊长函数/大模块实际拆分、全仓 BasedPyright warnings 与最终全量 compiler/ABI/LLJIT/native 复核仍在待办。
 
 ### 2026-10-02 最终行为与门禁验证刷新
@@ -5031,15 +5032,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `callable_storage_prepare_cleanup.py`，通过最小 reader contract 读取权威源码；gate state 字段、fail-closed 布尔证据和后续阶段顺序不变。
 - 验证：compileall、Ruff、coding-standard strict `978 modules / 0 findings`、container cleanup structure `8 passed / 18 subtests`；
   helper 运行时证据 `callable_cleanup_helpers_require_explicit_clean=True`，提交 `d6a3511e`。
-- `tests/unit/test_compiler_runtime_optimization_gate.py` 全量结果为 `92 passed / 3 failed / 746 subtests`；3 个失败均落在既有
-  `function_param_entry_resolved_type_fallback` / gate summary 基线，新增 reader 对应 check 为 true，未将该 gate 误报为全绿。
+- 初次全量 gate 结果为 `92 passed / 3 failed / 746 subtests`；失败定位为已迁移公共 parameter orchestrator 的陈旧 gate reader，新增 reader 对应 check 为 true。
 
 ### 2026-10-03 PRE-010 tools callable cleanup gate compatibility
 
 - 修正 `callable_storage_prepare_03.py` 的证据读取，使 `function_param_entry_resolved_type_fallback` 同时识别
   `FunctionParamLoweringOrchestrator.class_param_name` 公共职责入口和旧兼容私有入口；不改变 MIR 实现或 gate fail-closed 规则。
-- 针对前述 3 个失败的精准 gate 回归现为 `3 passed / 92 deselected`；compileall、Ruff、coding-standard strict `978 modules / 0 findings`
-  与 container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`。完整 gate 仍需最终批次统一重跑。
+- 针对前述 3 个失败的精准 gate 回归先为 `3 passed / 92 deselected`，随后完整 gate 复核为 `95 passed / 746 subtests`；compileall、Ruff、coding-standard strict `978 modules / 0 findings` 与 container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 

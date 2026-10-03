@@ -2611,9 +2611,9 @@ stop-iteration、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
 
 2026-10-03 tools callable cleanup gate reader：callable-storage prepare 阶段的 copy/free/destructor 显式 `clean` 证据判定已迁入
 `callable_storage_prepare_cleanup.py`，通过窄 reader contract 保持 fail-closed 检查与 gate state 写入；container cleanup structure
-`8 passed / 18 subtests`，coding-standard strict `978 modules / 0 findings`，提交 `d6a3511e`。全量 gate 仍有 3 个既有
-summary baseline 失败，因此不计为最终全量验证完成。
+`8 passed / 18 subtests`，coding-standard strict `978 modules / 0 findings`，提交 `d6a3511e`。初次全量 gate 的 3 个失败已由
+parameter orchestrator reader compatibility 修正解决，随后完整 gate 复核为 `95 passed / 746 subtests`。
 
 2026-10-03 tools gate compatibility：`callable_storage_prepare_03.py` 的 `function_param_entry_resolved_type_fallback` 同时识别
 `class_param_name` 公共职责入口与旧兼容入口，避免 gate 依赖已迁出的私有方法名；3 个精准回归 `3 passed / 92 deselected`，
-coding-standard strict `978 modules / 0 findings`，提交 `c2105ed6`。完整 gate 仍需最终批次统一复核。
+coding-standard strict `978 modules / 0 findings`，提交 `c2105ed6`；随后完整 gate `95 passed / 746 subtests`。
