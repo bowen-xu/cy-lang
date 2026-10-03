@@ -166,8 +166,9 @@ def _sequence_expected_annotations(
 ) -> dict[str, str | None] | None:
     """返回 list/tuple/array/range builtin 的参数期望类型。"""
 
+    single_container_element_storage = host._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
-        element = host._single_container_element_storage(receiver_value, typ.kind) or str(
+        element = single_container_element_storage(receiver_value, typ.kind) or str(
             typ.args[0]
         )
         if method_name in {"append", "remove", "index", "count"}:
@@ -207,9 +208,10 @@ def _dict_expected_annotations(
 ) -> dict[str, str | None] | None:
     """返回 dict builtin 的参数期望类型。"""
 
+    dict_receiver_key_value_types = host._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     if typ.kind != TypeKind.DICT or len(typ.args) != 2:
         return None
-    key_type, value_type = host._dict_receiver_key_value_types(receiver_value, typ)
+    key_type, value_type = dict_receiver_key_value_types(receiver_value, typ)
     key = str(key_type)
     value = str(value_type)
     if method_name in {"get", "pop"}:
@@ -229,9 +231,10 @@ def _set_expected_annotations(
 ) -> dict[str, str | None] | None:
     """返回 set builtin 的参数期望类型。"""
 
+    single_container_element_storage = host._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     if typ.kind != TypeKind.SET or not typ.args:
         return None
-    element = host._single_container_element_storage(receiver_value, TypeKind.SET) or str(
+    element = single_container_element_storage(receiver_value, TypeKind.SET) or str(
         typ.args[0]
     )
     if method_name in {"add", "remove", "discard"}:
@@ -247,15 +250,20 @@ class MethodExpectedTypes:
         expr: MethodCall,
         expected_return: str | None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        expected_dict_entry_annotations = self._expected_dict_entry_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        call_layout_expected_annotations_from_param_map = self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         dict_expected = (
-            self._expected_dict_entry_annotations(expected_return)
+            expected_dict_entry_annotations(expected_return)
             if expected_return is not None
             else None
         )
         if dict_expected is None:
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None or len(projected_args) > 2:
             return None
         param_names = ("iterable", "value")
@@ -270,8 +278,8 @@ class MethodExpectedTypes:
         if iterable_expr is None:
             return None
         key_expected, value_expected = dict_expected
-        source_expected = self._iterable_source_expected_annotation(iterable_expr, key_expected)
-        return self._call_layout_expected_annotations_from_param_map(
+        source_expected = iterable_source_expected_annotation(iterable_expr, key_expected)
+        return call_layout_expected_annotations_from_param_map(
             param_names,
             projected_args,
             projected_kwargs,
@@ -284,18 +292,22 @@ class MethodExpectedTypes:
         receiver_value: AbstractValue,
         env: TypeEnv,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_receiver_expected_entry_annotations = self._dict_receiver_expected_entry_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_constructor_source_expected_annotation = self._dict_constructor_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 1:
             return None
-        entry_expected = self._dict_receiver_expected_entry_annotations(receiver_value)
+        entry_expected = dict_receiver_expected_entry_annotations(receiver_value)
         if entry_expected is None:
             return None
         key_expected, value_expected = entry_expected
         source_expected = (
-            self._dict_constructor_source_expected_annotation(
+            dict_constructor_source_expected_annotation(
                 projected_args[0], env, key_expected, value_expected
             )
             if projected_args
@@ -308,7 +320,7 @@ class MethodExpectedTypes:
                 name == "source" and not projected_args and len(projected_kwargs) == 1
             )
             keyword_expected[name] = (
-                self._dict_constructor_source_expected_annotation(
+                dict_constructor_source_expected_annotation(
                     value, env, key_expected, value_expected
                 )
                 if is_source_keyword
@@ -326,11 +338,15 @@ class MethodExpectedTypes:
         receiver_value: AbstractValue,
         container_kind: TypeKind,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_single_container_element_annotation = self._receiver_single_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
-        element_expected = self._receiver_single_container_element_annotation(
+        element_expected = receiver_single_container_element_annotation(
             receiver_value, container_kind
         )
         if element_expected is None:
@@ -345,11 +361,11 @@ class MethodExpectedTypes:
         if container_kind == TypeKind.LIST and len(projected_args) > 1:
             return None
         positional_expected = tuple(
-            self._iterable_source_expected_annotation(arg, element_expected)
+            iterable_source_expected_annotation(arg, element_expected)
             for arg in projected_args
         )
         keyword_expected: dict[str, str | None] = {
-            name: self._iterable_source_expected_annotation(value, element_expected)
+            name: iterable_source_expected_annotation(value, element_expected)
             for name, value in keyword_map.items()
         }
         if not positional_expected and not keyword_expected:
@@ -361,8 +377,11 @@ class MethodExpectedTypes:
         expr: MethodCall,
         element_expected: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 1:
@@ -379,7 +398,7 @@ class MethodExpectedTypes:
         )
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
+        source_expected = iterable_source_expected_annotation(source_expr, element_expected)
         positional_expected = (source_expected,) if projected_args else ()
         keyword_expected: dict[str, str | None] = {
             name: source_expected for name in keyword_map
@@ -391,11 +410,12 @@ class MethodExpectedTypes:
         receiver_value: AbstractValue,
         container_kind: TypeKind,
     ) -> str | None:
+        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         element_types: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
             if typ.kind != container_kind or not typ.args:
                 return None
-            storage_element = self._single_container_element_storage(receiver_value, container_kind)
+            storage_element = single_container_element_storage(receiver_value, container_kind)
             if storage_element is not None:
                 try:
                     element_types.extend(type_members_from_storage_type(storage_element))
@@ -410,7 +430,8 @@ class MethodExpectedTypes:
     def _dict_receiver_expected_value_annotation(
         self: _MethodExpectedTypesHost, receiver_value: AbstractValue
     ) -> str | None:
-        entry_expected = self._dict_receiver_expected_entry_annotations(receiver_value)
+        dict_receiver_expected_entry_annotations = self._dict_receiver_expected_entry_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entry_expected = dict_receiver_expected_entry_annotations(receiver_value)
         if entry_expected is None:
             return None
         return entry_expected[1]
@@ -418,12 +439,13 @@ class MethodExpectedTypes:
     def _dict_receiver_expected_entry_annotations(
         self: _MethodExpectedTypesHost, receiver_value: AbstractValue
     ) -> tuple[str, str] | None:
+        dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         key_types: list[TypeKey] = []
         value_types: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
             if typ.kind != TypeKind.DICT or len(typ.args) != 2:
                 return None
-            key_type, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
+            key_type, value_type = dict_receiver_key_value_types(receiver_value, typ)
             key_types.append(key_type)
             value_types.append(value_type)
         if not key_types or not value_types:
@@ -465,10 +487,12 @@ class MethodExpectedTypes:
         *,
         expected_return: str | None = None,
     ) -> dict[str, str | None] | None:
+        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_param_expected_annotations_for_type = self._builtin_method_param_expected_annotations_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         merged: dict[str, str | None] = {}
         saw_expected = False
-        for typ in self._method_receiver_dispatch_types(receiver_value):
-            expected = self._builtin_method_param_expected_annotations_for_type(
+        for typ in method_receiver_dispatch_types(receiver_value):
+            expected = builtin_method_param_expected_annotations_for_type(
                 receiver_value,
                 typ,
                 method_name,
@@ -494,7 +518,8 @@ class MethodExpectedTypes:
         *,
         expected_return: str | None = None,
     ) -> dict[str, str | None] | None:
-        contains_expected = self._builtin_contains_value_expected_annotation(receiver_value, typ)
+        builtin_contains_value_expected_annotation = self._builtin_contains_value_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contains_expected = builtin_contains_value_expected_annotation(receiver_value, typ)
         if method_name == "contains" and contains_expected is not None:
             return {"value": contains_expected}
         if typ == parse_type("str"):
@@ -519,6 +544,8 @@ class MethodExpectedTypes:
     def _builtin_contains_value_expected_annotation(
         self: _MethodExpectedTypesHost, receiver_value: AbstractValue, typ: TypeKey
     ) -> str | None:
+        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ == parse_type("str"):
             return "str"
         if typ == parse_type("range"):
@@ -535,14 +562,14 @@ class MethodExpectedTypes:
             and typ.args
         ):
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
-                return self._single_container_element_storage(receiver_value, typ.kind) or str(
+                return single_container_element_storage(receiver_value, typ.kind) or str(
                     typ.args[0]
                 )
             return str(typ.args[0])
         if typ.kind == TypeKind.TUPLE:
             return TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
         if typ.kind == TypeKind.DICT and len(typ.args) == 2:
-            key_type, _ = self._dict_receiver_key_value_types(receiver_value, typ)
+            key_type, _ = dict_receiver_key_value_types(receiver_value, typ)
             return str(key_type)
         if typ.kind in {TypeKind.DICT_KEYS, TypeKind.DICT_VALUES} and typ.args:
             return str(typ.args[0])
