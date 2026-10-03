@@ -7,6 +7,7 @@ import os
 import textwrap
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import override
 
 __all__: list[str] = []
 
@@ -131,14 +132,15 @@ def _has_unmaterialized_cy_import(source: str) -> bool:
 class _EmbeddedCySourceExtractor(ast.NodeVisitor):
     def __init__(self, *, skip_unsafe_tests: bool = False) -> None:
         self.sources: list[EmbeddedCySourceCase] = []
-        self._skip_unsafe_tests = skip_unsafe_tests
-        self._unsafe_test_depth = 0
-        self._assert_raises_depth = 0
+        self._skip_unsafe_tests: bool = skip_unsafe_tests
+        self._unsafe_test_depth: int = 0
+        self._assert_raises_depth: int = 0
         self._string_vars: dict[str, str] = {}
         self._path_vars: dict[str, str] = {}
         self._path_sources: dict[str, str] = {}
         self._file_alias_scopes: list[dict[str, str]] = []
 
+    @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """访问函数定义并按策略跳过不安全测试。"""
         if self._skip_unsafe_tests and node.name.startswith("test_") and "unsafe" in node.name:
@@ -151,6 +153,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
             return
         self.generic_visit(node)
 
+    @override
     def visit_With(self, node: ast.With) -> None:
         """访问上下文块并维护临时文件路径作用域。"""
         if any(_is_assert_raises_context(item.context_expr) for item in node.items):
@@ -185,12 +188,13 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
             for stmt in node.body:
                 self.visit(stmt)
         finally:
-            self._file_alias_scopes.pop()
+            _ = self._file_alias_scopes.pop()
             if previous_path_vars is not None:
                 self._path_vars = previous_path_vars
             if previous_path_sources is not None:
                 self._path_sources = previous_path_sources
 
+    @override
     def visit_Assign(self, node: ast.Assign) -> None:
         """记录字符串与 Cy 文件路径变量的赋值。"""
         value = _string_expr_value(node.value, self._string_vars)
@@ -199,16 +203,17 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
                 if value is not None:
                     self._string_vars[target.id] = value
                 else:
-                    self._string_vars.pop(target.id, None)
+                    _ = self._string_vars.pop(target.id, None)
         relpath = _path_expr_relpath(node.value, self._path_vars)
         for target in node.targets:
             if isinstance(target, ast.Name):
                 if relpath is not None:
                     self._path_vars[target.id] = relpath
                 else:
-                    self._path_vars.pop(target.id, None)
+                    _ = self._path_vars.pop(target.id, None)
         self.generic_visit(node)
 
+    @override
     def visit_Call(self, node: ast.Call) -> None:
         """提取源码调用、文件写入和路径加载调用。"""
         if (
@@ -353,7 +358,7 @@ def materialize_embedded_cy_sources(
             if case.root_path is None and not case.companions:
                 out_path = os.path.join(root, f"{stem}__L{case.lineno}__{index}.cy")
                 with open(out_path, "w") as f:
-                    f.write(case.source)
+                    _ = f.write(case.source)
                 result.append(out_path)
                 continue
             case_root = os.path.join(root, f"{stem}__L{case.lineno}__{index}")
@@ -364,8 +369,8 @@ def materialize_embedded_cy_sources(
                 companion_path = os.path.join(case_root, relpath)
                 os.makedirs(os.path.dirname(companion_path), exist_ok=True)
                 with open(companion_path, "w") as f:
-                    f.write(source)
+                    _ = f.write(source)
             with open(out_path, "w") as f:
-                f.write(case.source)
+                _ = f.write(case.source)
             result.append(out_path)
     return tuple(result)
