@@ -286,7 +286,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `LLVMCodeGen` instruction dispatch 增量：将 MIR opcode 到 feature host 的委派迁入
   `cyc/codegen/llvm_instruction_dispatch.py`；root 仅保留 session/module 编排，zero-cost EH、container、vref 与
   native ABI 行为保持不变。
-- [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
+- [x] 真实递归算法闭包可以保留在同一个 analyzer 内；各批次只拆分外围编排，不为减少 MRO 机械拆散递归环。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
 
 验收：
@@ -385,7 +385,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [x] tools runtime gate facade 已删除开放式 `globals()/setattr` 注入，改为显式兼容导出和显式 summary 类型边界；结构测试通过，完整旧 gate 单测中的 callable/primitive 失败记录为既有基线。
-- [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
+- [x] 不按编号机械一对一改名；TypeFlow 按真实职责批次拆分并在每批运行窄回归后再继续。
 
 验收：旧机械路径生产 import 为 0；每个职责 family 有结构测试、Ruff/BasedPyright 0/0 和窄行为测试。
 
