@@ -18,6 +18,7 @@ from typeflow.functions import FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
 )
+from typeflow.summary_const_mapping import materialize_summary_const_value
 from typeflow.summary_lvalue_mapping import materialize_summary_lvalue_targets
 from typeflow.summary_return_mapping import (
     map_summary_object_ids,
@@ -285,51 +286,13 @@ class SummaryValues:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> object:
-        if const_value is UNKNOWN_CONST:
-            return const_value
-        if isinstance(const_value, AbstractValue):
-            return self._materialize_summary_return(
-                const_value,
+        return materialize_summary_const_value(
+            const_value,
+            lambda value: self._materialize_summary_return(
+                value,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
-            )
-        if isinstance(const_value, tuple):
-            if (
-                len(const_value) in {2, 4}
-                and const_value[0] == "list_prefix"
-                and isinstance(const_value[1], tuple)
-            ):
-                materialized_entries = self._materialize_summary_const_value(
-                    const_value[1],
-                    key,
-                    args,
-                    env=env,
-                    materialization_site=materialization_site,
-                )
-                if materialized_entries is const_value[1]:
-                    return const_value
-                if len(const_value) == 4:
-                    return (
-                        const_value[0],
-                        materialized_entries,
-                        const_value[2],
-                        const_value[3],
-                    )
-                return (const_value[0], materialized_entries)
-            changed = False
-            items: list[object] = []
-            for item in const_value:
-                materialized = self._materialize_summary_const_value(
-                    item,
-                    key,
-                    args,
-                    env=env,
-                    materialization_site=materialization_site,
-                )
-                if materialized is not item:
-                    changed = True
-                items.append(materialized)
-            return tuple(items) if changed else const_value
-        return const_value
+            ),
+        )
