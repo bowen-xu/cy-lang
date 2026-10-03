@@ -2826,3 +2826,7 @@ schema 错误契约、gate 判定或语法/ABI/LLJIT 边界；tools 其他动态
 类型（提交 `b5a19dd6`）；五个 validator 均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归
 `8 passed / 654 subtests` 通过。该类型收窄不改变 schema 错误契约、fail-closed 字段检查或语法/ABI/LLJIT 边界；tools 其他
 动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+2026-10-04 PRE-002 tools callable-storage prepare state typing：为 `compiler_gate_steps/callable_storage_prepare_04.py` 建立局部
+`_CallableStoragePrepareState` Protocol，明确 gate 阶段消费/发布的源码 reader、递归 callable-storage metadata 与 evidence 容器；
+验证目标 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 和 callable-storage 结构精准回归 `2 passed / 93 deselected`，
+提交 `ee8526df`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

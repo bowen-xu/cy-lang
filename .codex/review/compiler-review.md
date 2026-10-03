@@ -2719,3 +2719,7 @@ BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，primitive
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
 tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+2026-10-04 PRE-002 tools callable-storage prepare state typing：为 `compiler_gate_steps/callable_storage_prepare_04.py` 建立局部
+`_CallableStoragePrepareState` Protocol，将源码 reader、递归 callable-storage metadata 和 evidence 容器从动态 `SimpleNamespace`
+使用收窄为显式 contract；不改变 gate 扫描和 fail-closed 判定。BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，
+callable-storage 结构精准回归 `2 passed / 93 deselected`，提交 `ee8526df`。
