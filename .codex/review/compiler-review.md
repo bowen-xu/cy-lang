@@ -2403,3 +2403,9 @@ TypeFlow 收敛或 HIR/MIR/LLVM ABI；summary/builtin 其余长方法、完整 c
 和 maybe join；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 49 existing warnings`，coding-standard
 strict `972 modules / 0 findings`，提交 `62dd6a70`。未改变 delete-slot、receiver expression、ownership、TypeFlow 收敛
 或 HIR/MIR/LLVM ABI；summary/builtin 其余长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。
+
+2026-10-03 TypeFlow indexed-field boundary：`SummaryEffectApplication._apply_summary_index_field_writes` 的 required/maybe
+路径已迁入 `summary_index_field_writes.py`，通过最小 typed host contract 复用 container restore、materialization、
+unknown-index-field、owner 更新和 maybe join；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 38 existing warnings`，
+coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。未改变 delete-slot、field path、ownership、TypeFlow 收敛
+或 HIR/MIR/LLVM ABI；summary/builtin 其余长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。

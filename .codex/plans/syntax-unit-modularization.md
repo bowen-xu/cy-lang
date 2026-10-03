@@ -575,3 +575,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   承载 materialization、unknown-index、静态事实更新和 maybe join；`SummaryEffectApplication` 只保留阶段编排。
 - 保持 delete-slot、receiver expression、materialization-site、静态容器事实和 ownership 语义；当前单元回归
   `2129 passed / 383 subtests`，coding-standard strict `972 modules / 0 findings`，提交 `62dd6a70`。
+
+### 2026-10-03：TypeFlow indexed-field writes
+
+- 将 summary index 所指对象的 required/maybe field 写入拆到 `summary_index_field_writes.py`，通过窄 host contract
+  承载 container restore、materialization、unknown-index-field、owner 更新和 maybe join；`SummaryEffectApplication` 只保留编排。
+- 保持 delete-slot、field path、materialization-site、静态容器事实和 ownership 语义；当前单元回归
+  `2129 passed / 383 subtests`，coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。

@@ -2578,3 +2578,9 @@ delete-slot、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
 `engine_summary_effects.py` 仅保留阶段顺序。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
 （49 条既有 warning），coding-standard strict `972 modules / 0 findings`；提交 `62dd6a70`。未改变 delete-slot、
 receiver expression、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow indexed-field boundary：summary index 所指对象的 required/maybe field 写入已迁入
+`summary_index_field_writes.py`，通过窄 host contract 明确 container restore、materialization、unknown-index-field、
+owner 更新和 maybe join；`engine_summary_effects.py` 仅保留阶段顺序。TypeFlow `2129 passed / 383 subtests`，
+目标 BasedPyright `0 errors`（38 条既有 warning），coding-standard strict `973 modules / 0 findings`；提交 `2cfe5542`。
+未改变 delete-slot、field path、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
