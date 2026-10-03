@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `7 errors / 6,631 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `7 errors / 6,564 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2882,6 +2882,10 @@ TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `859ac683`；当�
 len/next 和 summary-effect 协作者显式绑定，移除 116 个 protected/unused-result warnings。目标 BasedPyright、Ruff、compileall 均通过，
 StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f69e1220`；当前 TypeFlow 快照为 `7 errors / 6,631 warnings`。
 不改变 StopIteration 风险判定、prefix effect、summary materialization、TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow reference-value collaborator boundary：将 `engine_reference_values.py` 的 ref/vref/deref、lvalue/addressability 和
+field/index value 协作者显式绑定，移除 67 个 protected/unused-result warnings。目标 BasedPyright、Ruff、compileall 均通过，ref/vref/deref 精准回归
+`421 passed / 10 subtests`，提交 `f338b85a`；当前 TypeFlow 快照为 `7 errors / 6,564 warnings`。
+不改变引用所有权、borrow/lvalue target、deref 释放检查、vref 接口兼容性、TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow lazy iterator consumption collaborator boundary：将 `engine_lazy_iterator_consumption.py` 的 lazy-iterator batch/source/callback、
 membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；目标 BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `d0b10ad0`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

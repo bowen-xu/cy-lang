@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow reference-value collaborator boundary
+
+- `typeflow/engine_reference_values.py` 已将 ref/vref/deref、lvalue/addressability 和 field/index value 协作者显式绑定，移除 67 个
+  protected/unused-result warnings；BasedPyright、Ruff、compileall 通过，ref/vref/deref 精准回归 `421 passed / 10 subtests`，提交 `f338b85a`。
+- 本批次只收窄 TypeFlow 引用值与 lvalue 边界，不改变语法定义、HIR/MIR/LLVM、引用所有权、borrow/deref 释放检查、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow StopIteration carrier collaborator boundary
 
 - `typeflow/engine_stop_iteration_carriers.py` 已将 carrier/condition/assignment、len/next 和 summary-effect 协作者显式绑定，移除 116 个
