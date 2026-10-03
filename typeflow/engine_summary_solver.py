@@ -52,6 +52,7 @@ from typeflow.summary_nested_writes import (
     join_summary_nested_writes,
 )
 from typeflow.summary_return_field_writes import join_summary_return_field_writes
+from typeflow.summary_state_copy import copy_summary_effect_state
 
 _GlobalWrites = dict[str, BindingFact]
 _ParamFieldWrites = dict[tuple[int, str], AbstractValue]
@@ -595,41 +596,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         source: FunctionSummary,
     ) -> None:
         """复制一轮 convergence 计算产生的 effect state。"""
-        target.return_value = source.return_value
-        target.effects = source.effects
-        target.global_writes = source.global_writes
-        target.captured_writes = source.captured_writes
-        target.param_field_writes = source.param_field_writes
-        target.maybe_param_field_writes = source.maybe_param_field_writes
-        target.param_index_writes = source.param_index_writes
-        target.maybe_param_index_writes = source.maybe_param_index_writes
-        target.param_field_index_writes = source.param_field_index_writes
-        target.maybe_param_field_index_writes = source.maybe_param_field_index_writes
-        target.param_index_field_writes = source.param_index_field_writes
-        target.maybe_param_index_field_writes = source.maybe_param_index_field_writes
-        target.param_field_index_field_writes = source.param_field_index_field_writes
-        target.maybe_param_field_index_field_writes = (
-            source.maybe_param_field_index_field_writes
-        )
-        target.maybe_param_contained_field_writes = (
-            source.maybe_param_contained_field_writes
-        )
-        target.return_field_writes = source.return_field_writes
-        target.maybe_return_field_writes = source.maybe_return_field_writes
-        target.param_deletes = source.param_deletes
-        target.maybe_param_deletes = source.maybe_param_deletes
-        target.param_field_deletes = source.param_field_deletes
-        target.param_index_deletes = source.param_index_deletes
-        target.param_field_index_deletes = source.param_field_index_deletes
-        target.param_index_field_deletes = source.param_index_field_deletes
-        target.param_field_index_field_deletes = source.param_field_index_field_deletes
-        target.maybe_param_field_deletes = source.maybe_param_field_deletes
-        target.maybe_param_index_deletes = source.maybe_param_index_deletes
-        target.maybe_param_field_index_deletes = source.maybe_param_field_index_deletes
-        target.maybe_param_index_field_deletes = source.maybe_param_index_field_deletes
-        target.maybe_param_field_index_field_deletes = (
-            source.maybe_param_field_index_field_deletes
-        )
+        copy_summary_effect_state(target, source)
 
     def _join_summary_global_and_captured_writes(
         self: _SummarySolverHost,
