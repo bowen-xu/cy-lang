@@ -547,3 +547,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   `summary_binding_writes.py`，阶段入口只负责编排 effect、binding、delete 的顺序。
 - 保持 scope、storage type、maybe join、initialized/version 合并和 materialization-site 传递；TypeFlow
   `2148 passed / 383 subtests`，Ruff/compileall 通过，提交 `02f001a3`。
+
+### 2026-10-03：TypeFlow direct field writes
+
+- 将参数对象的 definite/maybe direct field materialization 拆到 `summary_field_writes.py`，
+  `SummaryEffectApplication` 只保留阶段编排与兼容转发。
+- 保持 delete-slot 屏蔽、materialization-site、value/maybe field 与 ownership 语义；TypeFlow
+  `2148 passed / 383 subtests`，提交 `c9e367a5`。

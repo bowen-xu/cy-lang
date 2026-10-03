@@ -2558,3 +2558,7 @@ compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通
 `summary_binding_writes.py`，通过窄 host contract 保留现有 materialization 与 scope/ownership 合并规则；TypeFlow
 `2148 passed / 383 subtests`，提交 `02f001a3`。该批次收窄 summary binding 职责，但不宣称 summary/builtin 长方法
 与全仓 BasedPyright warning 已全部收口。
+
+2026-10-03 TypeFlow direct field boundary：参数对象的 definite/maybe direct field writes 已迁入
+`summary_field_writes.py`，保持 delete-slot、materialization-site、maybe field 与 ownership 语义；TypeFlow
+`2148 passed / 383 subtests`，提交 `c9e367a5`。该变化只收窄分析结构，不改变 Cy 语法或编译器 ABI。

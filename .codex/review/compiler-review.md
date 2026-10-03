@@ -2381,3 +2381,8 @@ compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与 HIR/TypeFlow
 global、maybe-global 与 captured binding materialization；binding phase 保留 effect → direct write → delete 的阶段顺序。
 TypeFlow `2148 passed / 383 subtests`、Ruff、compileall 与 coding-standard strict `968 modules / 0 findings` 通过，
 提交 `02f001a3`；未改变 scope、storage type、maybe join、version 或 summary convergence 语义。
+
+2026-10-03 TypeFlow direct field writes：新增 `summary_field_writes.py`，将参数对象 definite/maybe direct field
+materialization 从 `engine_summary_effects.py` 迁出；root 继续拥有 effect 阶段顺序。TypeFlow
+`2148 passed / 383 subtests`、Ruff、compileall、coding-standard strict `969 modules / 0 findings` 通过，提交
+`c9e367a5`；未改变 delete-slot 屏蔽、materialization、ownership 或 summary convergence。
