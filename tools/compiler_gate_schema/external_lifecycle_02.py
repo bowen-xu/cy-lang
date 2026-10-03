@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 __all__: list[str] = []
 
 
@@ -27,9 +29,10 @@ def validate(summary: dict[str, object]) -> str | None:
         summary_field: str, failure_prefix: str, fields: tuple[str, ...]
     ) -> str | None:
         """提供工具层的 require_object_true_fields 操作。"""
-        container = summary.get(summary_field)
-        if not isinstance(container, dict):
+        container_value = summary.get(summary_field)
+        if not isinstance(container_value, dict):
             return f"external_lifecycle summary JSON is missing object field: {summary_field}"
+        container = cast(dict[str, object], container_value)
         return require_true_fields(container, failure_prefix, fields)
 
     error = require_object_true_fields(
