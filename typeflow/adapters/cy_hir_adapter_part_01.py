@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, override
 
 if TYPE_CHECKING:
     from typeflow.adapters.cy_hir_contract import (
@@ -38,12 +38,14 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         self._class_alias_scopes: list[dict[str, str]] = []
         self._type_alias_scopes: list[dict[str, str]] = []
 
+    @override
     def adapt_module_body(self: _CyHIRAdapterHost, nodes: object) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_module_body 操作。"""
         if isinstance(nodes, cy.HirModule):
             nodes = nodes.body or nodes.declarations
         if not isinstance(nodes, list):
             raise UnsupportedHIRNode(nodes)
+        nodes = cast(list[object], nodes)
         self._push_alias_scope(nodes)
         try:
             statements: list[Stmt] = []
@@ -64,6 +66,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         finally:
             self._pop_alias_scope()
 
+    @override
     def adapt_module(self: _CyHIRAdapterHost, node: object) -> ModuleDef:
         """提供 TypeFlow 的 adapt_module 操作。"""
         if not isinstance(node, cy.HirModule):
@@ -113,6 +116,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         finally:
             self._pop_alias_scope()
 
+    @override
     def _module_function_items(
         self: _CyHIRAdapterHost, node: object, body: Sequence[object]
     ) -> tuple[object, ...]:
@@ -134,6 +138,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             result.append(item)
         return tuple(result)
 
+    @override
     def _adapt_import_modules(self: _CyHIRAdapterHost, body: Sequence[object]) -> tuple[str, ...]:
         modules: list[str] = []
         seen: set[str] = set()
@@ -150,6 +155,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             modules.append(module_name)
         return tuple(modules)
 
+    @override
     def _adapt_import_aliases(self: _CyHIRAdapterHost, body: Sequence[object]) -> dict[str, str]:
         aliases: dict[str, str] = {}
         for item in body:
@@ -163,6 +169,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                     aliases[local_name] = item.module
         return aliases
 
+    @override
     def _adapt_import_symbols(self: _CyHIRAdapterHost, body: Sequence[object]) -> dict[str, str]:
         symbols: dict[str, str] = {}
         for item in body:
@@ -181,6 +188,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                     symbols[local_name] = f"{item.module}.{name}"
         return symbols
 
+    @override
     def adapt_classes(self: _CyHIRAdapterHost, node: object) -> tuple[ClassDef, ...]:
         """提供 TypeFlow 的 adapt_classes 操作。"""
         if not isinstance(node, cy.HirModule):
@@ -192,6 +200,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             if isinstance(item, cy.HirClass)
         )
 
+    @override
     def adapt_protocols(self: _CyHIRAdapterHost, node: object) -> tuple[InterfaceDef, ...]:
         """提供 TypeFlow 的 adapt_protocols 操作。"""
         if not isinstance(node, cy.HirModule):
@@ -203,6 +212,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             if isinstance(item, cy.HirProtocol)
         )
 
+    @override
     def _module_class_protocol_items(self: _CyHIRAdapterHost, node: object) -> tuple[object, ...]:
         items: list[object] = []
         seen: set[int] = set()
