@@ -22,6 +22,7 @@ from typeflow.summary_contained_return_writes import (
 from typeflow.summary_effect_binding_phase import SummaryEffectBindingPhase
 from typeflow.summary_field_index_writes import apply_summary_field_index_writes
 from typeflow.summary_field_writes import apply_summary_direct_field_writes
+from typeflow.summary_index_writes import apply_summary_index_writes
 
 
 class _SummaryEffectApplicationHost(Protocol):
@@ -240,65 +241,16 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         materialization_site: str | None,
     ) -> TypeEnv:
         """物化参数对象的直接 index 写入及其可能写入。"""
-        current = env
-        for (index, index_value), value in summary.param_index_writes.items():
-            if (
-                index >= len(args)
-                or (index, index_value) in deleted_param_index_write_slots
-            ):
-                continue
-            receiver_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
-            )
-            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            index_fact = self._summary_effect_index_value(summary, index_value, args)
-            if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_static_facts(
-                    receiver_expr, receiver, materialized, current
-                )
-                continue
-            current = self._update_static_index_fact(
-                receiver_expr, receiver, index_fact, materialized, current
-            )
-
-        for (index, index_value), value in summary.maybe_param_index_writes.items():
-            if index >= len(args):
-                continue
-            receiver_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(None)
-            )
-            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-            materialized = self._materialize_summary_return(
-                value,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            index_fact = self._summary_effect_index_value(summary, index_value, args)
-            if self._summary_effect_index_is_unknown(index_fact):
-                current = self._maybe_update_unknown_index_static_facts(
-                    receiver_expr, receiver, materialized, current
-                )
-                continue
-            existing = self._existing_static_index_fact(receiver, index_fact)
-            if existing is None:
-                continue
-            current = self._update_static_index_fact(
-                receiver_expr,
-                receiver,
-                index_fact,
-                existing.join(materialized, max_members=self.max_variant_members),
-                current,
-            )
-        return current
+        return apply_summary_index_writes(
+            self,
+            summary,
+            arg_exprs,
+            args,
+            env,
+            delete_lookup_env,
+            deleted_param_index_write_slots,
+            materialization_site=materialization_site,
+        )
 
     def _apply_summary_field_index_writes(
         self: _SummaryEffectApplicationHost,
