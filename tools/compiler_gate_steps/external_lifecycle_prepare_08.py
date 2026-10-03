@@ -2,15 +2,56 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _ExternalLifecyclePrepareState(Protocol):
+    """声明本阶段的源码、编译回调和 lifecycle IR evidence。"""
+
+    root: Path
+    compile_file: Callable[..., str]
+    dependency_module_global_source: str
+    dependency_module_global_rollback_source: str
+    dependency_module_global_container_fini_source: str
+    dependency_module_global_container_rollback_source: str
+    dependency_module_global_dict_list_fini_source: str
+    dependency_module_global_dict_list_rollback_source: str
+    dependency_module_global_variant_list_fini_source: str
+    dependency_module_global_variant_list_rollback_source: str
+    dependency_module_global_array_list_fini_source: str
+    dependency_module_global_array_list_rollback_source: str
+    dependency_module_global_tuple_set_fini_source: str
+    dependency_module_global_tuple_set_rollback_source: str
+    errors: list[str]
+    fill_tuple_dict_list_ir_checks: Callable[..., None]
+    fill_tuple_dict_list_parameter_ir_checks: Callable[..., None]
+    fill_array_ir_checks: Callable[..., None]
+    fill_array_parameter_ir_checks: Callable[..., None]
+    fill_variant_parameter_ir_checks: Callable[..., None]
+    fill_variant_list_parameter_ir_checks: Callable[..., None]
+    fill_variant_list_ir_checks: Callable[..., None]
+    fill_parameter_ir_checks: Callable[..., None]
+    compile_dependency_module_global_lifecycle: Callable[..., tuple[str, str, str]]
+    compile_dependency_module_global_rollback: Callable[..., tuple[str, str]]
+    compile_dependency_module_global_container_lifecycle: Callable[..., tuple[str, str, str]]
+    compile_dependency_module_global_container_rollback: Callable[..., tuple[str, str]]
+    compile_dependency_module_global_dict_list_lifecycle: Callable[..., tuple[str, str, str]]
+    compile_dependency_module_global_dict_list_rollback: Callable[..., tuple[str, str]]
+    compile_dependency_module_global_variant_list_lifecycle: Callable[..., tuple[str, str, str]]
+    compile_dependency_module_global_variant_list_rollback: Callable[..., tuple[str, str]]
+    compile_dependency_module_global_array_list_lifecycle: Callable[..., tuple[str, str, str]]
+    compile_dependency_module_global_array_list_rollback: Callable[..., tuple[str, str]]
+    compile_dependency_module_global_tuple_set_lifecycle: Callable[..., tuple[str, str, str]]
+    compile_dependency_module_global_tuple_set_rollback: Callable[..., tuple[str, str]]
+
+
+def run(state: _ExternalLifecyclePrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:
