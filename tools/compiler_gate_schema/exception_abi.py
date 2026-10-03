@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from tools.compiler_gate_policy import (
     REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
@@ -33,6 +35,7 @@ def validate(summary: dict[str, object]) -> str | None:
     compiler_source = summary.get("compiler_source")
     if not isinstance(compiler_source, dict):
         return _missing_field("object", "compiler_source")
+    compiler_source = cast(dict[str, object], compiler_source)
     source_total = compiler_source.get("total")
     if not isinstance(source_total, int):
         return _missing_field("integer", "compiler_source.total")
@@ -48,6 +51,7 @@ def validate(summary: dict[str, object]) -> str | None:
     legacy_api_usage = summary.get("legacy_exception_abi_api_usage")
     if not isinstance(legacy_api_usage, dict):
         return _missing_field("object", "legacy_exception_abi_api_usage")
+    legacy_api_usage = cast(dict[str, object], legacy_api_usage)
     legacy_api_total = legacy_api_usage.get("total")
     if not isinstance(legacy_api_total, int):
         return _missing_field("integer", "legacy_exception_abi_api_usage.total")
@@ -63,11 +67,11 @@ def validate(summary: dict[str, object]) -> str | None:
         return "exception_abi summary JSON reports legacy API usage violations"
     removed_imports = legacy_api_usage.get("removed_imports")
     if not isinstance(removed_imports, list) or not all(
-        isinstance(item, str) for item in removed_imports
+        isinstance(item, str) for item in cast(list[object], removed_imports)
     ):
         return _missing_field("string array", "legacy_exception_abi_api_usage.removed_imports")
     missing_removed_imports = sorted(
-        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS) - set(removed_imports)
+        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS) - set(cast(list[str], removed_imports))
     )
     if missing_removed_imports:
         return "exception_abi summary JSON missing required removed legacy imports: " + ", ".join(
@@ -75,13 +79,14 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     removed_function_defs = legacy_api_usage.get("removed_function_defs")
     if not isinstance(removed_function_defs, list) or not all(
-        isinstance(item, str) for item in removed_function_defs
+        isinstance(item, str) for item in cast(list[object], removed_function_defs)
     ):
         return _missing_field(
             "string array", "legacy_exception_abi_api_usage.removed_function_defs"
         )
     missing_removed_defs = sorted(
-        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS) - set(removed_function_defs)
+        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS)
+        - set(cast(list[str], removed_function_defs))
     )
     if missing_removed_defs:
         return (
@@ -90,13 +95,14 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     removed_internal_symbols = legacy_api_usage.get("removed_internal_symbols")
     if not isinstance(removed_internal_symbols, list) or not all(
-        isinstance(item, str) for item in removed_internal_symbols
+        isinstance(item, str) for item in cast(list[object], removed_internal_symbols)
     ):
         return _missing_field(
             "string array", "legacy_exception_abi_api_usage.removed_internal_symbols"
         )
     missing_removed_internal = sorted(
-        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS) - set(removed_internal_symbols)
+        set(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS)
+        - set(cast(list[str], removed_internal_symbols))
     )
     if missing_removed_internal:
         return (
@@ -105,7 +111,7 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     centralized_eligibility_apis = legacy_api_usage.get("centralized_eligibility_apis")
     if not isinstance(centralized_eligibility_apis, list) or not all(
-        isinstance(item, str) for item in centralized_eligibility_apis
+        isinstance(item, str) for item in cast(list[object], centralized_eligibility_apis)
     ):
         return _missing_field(
             "string array",
@@ -113,7 +119,7 @@ def validate(summary: dict[str, object]) -> str | None:
         )
     missing_eligibility_apis = sorted(
         set(REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS)
-        - set(centralized_eligibility_apis)
+        - set(cast(list[str], centralized_eligibility_apis))
     )
     if missing_eligibility_apis:
         return (
@@ -123,21 +129,27 @@ def validate(summary: dict[str, object]) -> str | None:
     legacy_callable_adapter_inventory = summary.get("legacy_callable_adapter_inventory")
     if not isinstance(legacy_callable_adapter_inventory, dict):
         return _missing_field("object", "legacy_callable_adapter_inventory")
+    legacy_callable_adapter_inventory = cast(
+        dict[str, object], legacy_callable_adapter_inventory
+    )
     adapter_allowed_symbols = legacy_callable_adapter_inventory.get("allowed_symbols")
     if not isinstance(adapter_allowed_symbols, list) or not all(
-        isinstance(item, str) for item in adapter_allowed_symbols
+        isinstance(item, str) for item in cast(list[object], adapter_allowed_symbols)
     ):
         return _missing_field("string array", "legacy_callable_adapter_inventory.allowed_symbols")
     missing_allowed_adapter_symbols = sorted(
-        set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS) - set(adapter_allowed_symbols)
+        set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
+        - set(cast(list[str], adapter_allowed_symbols))
     )
     if missing_allowed_adapter_symbols:
         return (
             "exception_abi summary JSON missing required remaining legacy "
-            "callable adapter symbols: " + ", ".join(missing_allowed_adapter_symbols)
+            + "callable adapter symbols: "
+            + ", ".join(missing_allowed_adapter_symbols)
         )
     unexpected_allowed_adapter_symbols = sorted(
-        set(adapter_allowed_symbols) - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
+        set(cast(list[str], adapter_allowed_symbols))
+        - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
     )
     if unexpected_allowed_adapter_symbols:
         return (
@@ -151,17 +163,19 @@ def validate(summary: dict[str, object]) -> str | None:
     if not isinstance(adapter_by_symbol, dict) or not all(
         (
             isinstance(key, str) and isinstance(value, int)
-            for key, value in adapter_by_symbol.items()
+            for key, value in cast(dict[object, object], adapter_by_symbol).items()
         )
     ):
         return _missing_field("object", "legacy_callable_adapter_inventory.by_symbol")
+    adapter_by_symbol = cast(dict[str, int], adapter_by_symbol)
     missing_actual_adapter_symbols = sorted(
         set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS) - set(adapter_by_symbol)
     )
     if missing_actual_adapter_symbols:
         return (
             "exception_abi summary JSON missing active remaining legacy callable "
-            "adapter inventory: " + ", ".join(missing_actual_adapter_symbols)
+            + "adapter inventory: "
+            + ", ".join(missing_actual_adapter_symbols)
         )
     unexpected_actual_adapter_symbols = sorted(
         set(adapter_by_symbol) - set(REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS)
@@ -186,10 +200,11 @@ def validate(summary: dict[str, object]) -> str | None:
     boundary_policy = summary.get("legacy_exception_abi_boundary_policy")
     if not isinstance(boundary_policy, dict):
         return _missing_field("object", "legacy_exception_abi_boundary_policy")
+    boundary_policy = cast(dict[str, object], boundary_policy)
     allowed_reasons = boundary_policy.get("allowed_reasons")
     expected_reasons = sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, key=str)
     if not isinstance(allowed_reasons, list) or not all(
-        isinstance(reason, str) for reason in allowed_reasons
+        isinstance(reason, str) for reason in cast(list[object], allowed_reasons)
     ):
         return _missing_field(
             "string array", "legacy_exception_abi_boundary_policy.allowed_reasons"
@@ -197,18 +212,23 @@ def validate(summary: dict[str, object]) -> str | None:
     if allowed_reasons != expected_reasons:
         return (
             "exception_abi summary JSON reports unexpected allowed legacy boundary reasons: "
-            + ", ".join(allowed_reasons)
+            + ", ".join(cast(list[str], allowed_reasons))
         )
     payload_escape_guard = summary.get("user_exception_payload_escape_guard")
     if not isinstance(payload_escape_guard, dict):
         return _missing_field("object", "user_exception_payload_escape_guard")
+    payload_escape_guard = cast(dict[str, object], payload_escape_guard)
     if payload_escape_guard.get("passed") is not True:
         return "exception_abi summary JSON reports incomplete user exception payload escape guard"
     payload_checks = payload_escape_guard.get("checks")
     if not isinstance(payload_checks, dict) or not all(
-        (isinstance(key, str) and isinstance(value, bool) for key, value in payload_checks.items())
+        (
+            isinstance(key, str) and isinstance(value, bool)
+            for key, value in cast(dict[object, object], payload_checks).items()
+        )
     ):
         return _missing_field("object", "user_exception_payload_escape_guard.checks")
+    payload_checks = cast(dict[str, object], payload_checks)
     required_payload_checks = {
         "persistent_storage",
         "helper_call_arguments",
@@ -255,7 +275,8 @@ def validate(summary: dict[str, object]) -> str | None:
     if dynamic_failing_payload_checks:
         return (
             "exception_abi summary JSON reports failing dynamic user exception "
-            "payload escape checks: " + ", ".join(dynamic_failing_payload_checks)
+            + "payload escape checks: "
+            + ", ".join(dynamic_failing_payload_checks)
         )
     missing_payload_patterns = payload_escape_guard.get("missing_patterns")
     if not isinstance(missing_payload_patterns, dict):
@@ -268,9 +289,11 @@ def validate(summary: dict[str, object]) -> str | None:
     cy_sources = summary.get("cy_sources")
     if not isinstance(cy_sources, dict):
         return _missing_field("object", "cy_sources")
+    cy_sources = cast(dict[str, object], cy_sources)
     totals = cy_sources.get("totals")
     if not isinstance(totals, dict):
         return _missing_field("object", "cy_sources.totals")
+    totals = cast(dict[str, object], totals)
     files = totals.get("files")
     if not isinstance(files, int) or files <= 0:
         return "exception_abi summary JSON must report a positive cy_sources.totals.files count"
@@ -306,5 +329,4 @@ def validate(summary: dict[str, object]) -> str | None:
             "exception_abi summary JSON reports legacy callable storage target "
             "counts despite clean totals"
         )
-    return None
     return None
