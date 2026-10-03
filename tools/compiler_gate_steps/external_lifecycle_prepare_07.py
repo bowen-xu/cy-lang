@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Protocol
 
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_steps.external_lifecycle_prepare_07_checks import (
+    initial_external_lifecycle_prepare_07_checks,
+)
 
 __all__: list[str] = []
 
@@ -111,73 +114,28 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
 
     Returns:
         更新后的 gate 状态。"""
-    state.dependency_module_global_variant_list_rollback_ir_checks = {
-        "has_module_init": False,
-        "init_has_clean_signature": False,
-        "init_has_personality": False,
-        "init_invokes_throwing_constructor": False,
-        "init_has_cleanup_landing": False,
-        "init_cleanup_checks_active_member": False,
-        "init_cleanup_calls_element_destructor": False,
-        "init_cleanup_frees_active_list": False,
-        "init_resumes_on_unwind": False,
-    }
-    state.dependency_module_global_array_list_lifecycle_ir_checks = {
-        "has_module_init": False,
-        "has_module_fini": False,
-        "init_has_clean_signature": False,
-        "fini_has_clean_signature": False,
-        "fini_calls_element_destructor": False,
-        "fini_frees_inner_list": False,
-    }
-    state.dependency_module_global_array_list_rollback_ir_checks = {
-        "has_module_init": False,
-        "init_has_clean_signature": False,
-        "init_has_personality": False,
-        "init_invokes_throwing_constructor": False,
-        "init_has_cleanup_landing": False,
-        "init_cleanup_calls_element_destructor": False,
-        "init_cleanup_frees_inner_list": False,
-        "init_resumes_on_unwind": False,
-    }
-    state.dependency_module_global_tuple_set_lifecycle_ir_checks = {
-        "has_module_init": False,
-        "has_module_fini": False,
-        "init_has_clean_signature": False,
-        "fini_has_clean_signature": False,
-        "fini_frees_inner_set": False,
-        "module_ir_calls_element_destructor": False,
-    }
-    state.dependency_module_global_tuple_set_rollback_ir_checks = {
-        "has_module_init": False,
-        "init_has_clean_signature": False,
-        "init_has_personality": False,
-        "init_invokes_throwing_constructor": False,
-        "init_has_cleanup_landing": False,
-        "init_cleanup_frees_inner_set": False,
-        "init_resumes_on_unwind": False,
-        "module_ir_calls_element_destructor": False,
-    }
-    state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks = {
-        "has_module_init": False,
-        "has_module_fini": False,
-        "init_has_clean_signature": False,
-        "fini_has_clean_signature": False,
-        "fini_frees_outer_dict": False,
-        "module_ir_calls_element_destructor": False,
-        "module_ir_frees_inner_list": False,
-    }
-    state.dependency_module_global_tuple_dict_list_rollback_ir_checks = {
-        "has_module_init": False,
-        "init_has_clean_signature": False,
-        "init_has_personality": False,
-        "init_invokes_throwing_constructor": False,
-        "init_has_cleanup_landing": False,
-        "init_cleanup_frees_outer_dict": False,
-        "init_resumes_on_unwind": False,
-        "module_ir_calls_element_destructor": False,
-        "module_ir_frees_inner_list": False,
-    }
+    initial_checks = initial_external_lifecycle_prepare_07_checks()
+    state.dependency_module_global_variant_list_rollback_ir_checks = (
+        initial_checks.dependency_module_global_variant_list_rollback
+    )
+    state.dependency_module_global_array_list_lifecycle_ir_checks = (
+        initial_checks.dependency_module_global_array_list_lifecycle
+    )
+    state.dependency_module_global_array_list_rollback_ir_checks = (
+        initial_checks.dependency_module_global_array_list_rollback
+    )
+    state.dependency_module_global_tuple_set_lifecycle_ir_checks = (
+        initial_checks.dependency_module_global_tuple_set_lifecycle
+    )
+    state.dependency_module_global_tuple_set_rollback_ir_checks = (
+        initial_checks.dependency_module_global_tuple_set_rollback
+    )
+    state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks = (
+        initial_checks.dependency_module_global_tuple_dict_list_lifecycle
+    )
+    state.dependency_module_global_tuple_dict_list_rollback_ir_checks = (
+        initial_checks.dependency_module_global_tuple_dict_list_rollback
+    )
     state.errors = []
     state.checks["external_dependency_value_type_origin_is_runtime_container_only"] = (
         "in_runtime_container" in state.collect_external_origin_source
