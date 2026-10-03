@@ -2596,3 +2596,9 @@ TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（20 条�
 `engine_summary_effects.py` 仅保留兼容入口。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
 （13 条既有 warning），coding-standard strict `975 modules / 0 findings`；提交 `b82ec32b`。未改变 delete lookup snapshot、
 阶段顺序、ownership、materialization-site 或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow builtin method type-effects boundary：单一 receiver type 的 builtin method effect 分派已迁入
+`builtin_method_type_effects.py`，通过窄 host contract 明确 kwargs normalization、sort callback、StopIteration、mutation 与 readonly
+协作；`engine_builtin_method_effects.py` 仅保留兼容入口。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
+（52 条既有 warning），coding-standard strict `976 modules / 0 findings`；提交 `807e0212`。未改变 stop-iteration、ownership、
+summary 收敛或 HIR/MIR/LLVM ABI。

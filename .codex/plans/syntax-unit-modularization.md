@@ -596,3 +596,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   `summary_effect_orchestration.py`，delete-slot 集合计算与顺序契约由同一模块拥有；递归/索引单项 analyzer 保持完整。
 - 保持 delete lookup snapshot、写入屏蔽、materialization-site、ownership 和阶段顺序；当前单元回归
   `2129 passed / 383 subtests`，coding-standard strict `975 modules / 0 findings`，提交 `b82ec32b`。
+
+### 2026-10-03：TypeFlow builtin method type effects
+
+- 将单一 receiver type 的 builtin method effect 分派拆到 `builtin_method_type_effects.py`，通过窄 host contract
+  保持 kwargs normalization、sort callback、StopIteration、mutation 与 readonly 分支顺序；root 只保留兼容入口。
+- 保持 `stop_iteration_only`、sort reverse/key callback、iterable consumption 与 ownership 语义；当前单元回归
+  `2129 passed / 383 subtests`，coding-standard strict `976 modules / 0 findings`，提交 `807e0212`。
