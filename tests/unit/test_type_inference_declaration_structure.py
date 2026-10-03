@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import ast
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final, cast
 
+from cyc.hir.nodes import HirModule
+from cyc.hir.semantic_analysis.type_inference import TypeInferrer
+from cyc.hir.semantic_analysis.type_inference_session import TypeInferenceSession
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 __all__: list[str] = ["TypeInferenceDeclarationStructureTests"]
@@ -93,6 +97,37 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
             and node.func.id == "TypeInferenceDeclarationOrchestrator"
         }
         self.assertEqual({"TypeInferenceDeclarationOrchestrator"}, init_calls)
+
+    def test_type_inferrer_reuses_one_session_owner_across_resets(self) -> None:
+        """跨模块推断只重置同一 session owner，不替换其嵌套状态对象。"""
+
+        inferrer = TypeInferrer()
+        session = cast(
+            TypeInferenceSession, object.__getattribute__(inferrer, "_session")
+        )
+        state = session.state
+        module_session = session.module
+        reset = cast(
+            Callable[[HirModule], None],
+            object.__getattribute__(inferrer, "_reset_inference_session"),
+        )
+
+        reset(HirModule("first"))
+        reset(HirModule("second"))
+
+        self.assertIs(
+            cast(
+                TypeInferenceSession,
+                object.__getattribute__(inferrer, "_session"),
+            ),
+            session,
+        )
+        self.assertIs(session.state, state)
+        self.assertIs(session.module, module_session)
+        module = module_session.module
+        if module is None:
+            self.fail("reset did not install a module")
+        self.assertEqual("second", module.name)
 
 
 if __name__ == "__main__":
