@@ -43,6 +43,10 @@ from typeflow.summary_delete_join import (
     SummaryDeleteState,
     join_summary_param_deletes,
 )
+from typeflow.summary_nested_writes import (
+    SummaryNestedWriteState,
+    join_summary_nested_writes,
+)
 from typeflow.summary_return_field_writes import join_summary_return_field_writes
 
 _GlobalWrites = dict[str, BindingFact]
@@ -75,22 +79,6 @@ class _SummaryWriteState:
     next_param_field_index_writes: _ParamFieldIndexWrites
     current_maybe_param_field_index_writes: _ParamFieldIndexWrites
     next_maybe_param_field_index_writes: _ParamFieldIndexWrites
-    current_param_index_field_writes: _ParamIndexFieldWrites
-    next_param_index_field_writes: _ParamIndexFieldWrites
-    current_maybe_param_index_field_writes: _ParamIndexFieldWrites
-    next_maybe_param_index_field_writes: _ParamIndexFieldWrites
-    current_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    next_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    current_maybe_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    next_maybe_param_field_index_field_writes: _ParamFieldIndexFieldWrites
-    current_maybe_param_contained_field_writes: _ParamFieldWrites
-    next_maybe_param_contained_field_writes: _ParamFieldWrites
-
-
-@dataclass(frozen=True, slots=True)
-class _SummaryNestedWriteState:
-    """保存一轮深层 parameter write 路径的 definite/maybe 结果。"""
-
     current_param_index_field_writes: _ParamIndexFieldWrites
     next_param_index_field_writes: _ParamIndexFieldWrites
     current_maybe_param_index_field_writes: _ParamIndexFieldWrites
@@ -267,7 +255,7 @@ class _SummarySolverHost(
     ]
     _join_summary_param_deletes: Callable[..., SummaryDeleteState]
     _join_summary_writes: Callable[..., _SummaryWriteState]
-    _join_summary_nested_writes: Callable[..., _SummaryNestedWriteState]
+    _join_summary_nested_writes: Callable[..., SummaryNestedWriteState]
     _join_summary_direct_writes: Callable[..., _SummaryDirectWriteState]
     _join_global_writes: Callable[
         [dict[str, BindingFact], dict[str, BindingFact]], dict[str, BindingFact]
@@ -607,61 +595,24 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         effect_context: EffectContext,
         effect_env: TypeEnv,
         summary: FunctionSummary,
-    ) -> _SummaryNestedWriteState:
+    ) -> SummaryNestedWriteState:
         """合并 index/field-index/contained 的深层 parameter writes。"""
 
-        current_param_index_field_writes = self._param_index_field_writes_from_result(
-            effect_context.param_indices, effect_env
-        )
-        current_maybe_param_index_field_writes = self._param_index_field_writes_from_result(
-            effect_context.param_indices, effect_env, include_maybe=True
-        )
-        current_param_field_index_field_writes = (
-            self._param_field_index_field_writes_from_result(
-                effect_context.param_indices, effect_env
-            )
-        )
-        current_maybe_param_field_index_field_writes = (
-            self._param_field_index_field_writes_from_result(
-                effect_context.param_indices, effect_env, include_maybe=True
-            )
-        )
-        current_maybe_param_contained_field_writes = (
-            self._param_contained_field_writes_from_result(
-                key, effect_env, include_maybe=True
-            )
-        )
-        return _SummaryNestedWriteState(
-            current_param_index_field_writes=current_param_index_field_writes,
-            next_param_index_field_writes=self._join_index_field_writes(
-                summary.param_index_field_writes, current_param_index_field_writes
+        return join_summary_nested_writes(
+            param_index_field_writes_from_result=self._param_index_field_writes_from_result,
+            param_field_index_field_writes_from_result=(
+                self._param_field_index_field_writes_from_result
             ),
-            current_maybe_param_index_field_writes=current_maybe_param_index_field_writes,
-            next_maybe_param_index_field_writes=self._join_index_field_writes(
-                summary.maybe_param_index_field_writes,
-                current_maybe_param_index_field_writes,
+            param_contained_field_writes_from_result=(
+                self._param_contained_field_writes_from_result
             ),
-            current_param_field_index_field_writes=current_param_field_index_field_writes,
-            next_param_field_index_field_writes=self._join_field_index_field_writes(
-                summary.param_field_index_field_writes,
-                current_param_field_index_field_writes,
-            ),
-            current_maybe_param_field_index_field_writes=(
-                current_maybe_param_field_index_field_writes
-            ),
-            next_maybe_param_field_index_field_writes=(
-                self._join_field_index_field_writes(
-                    summary.maybe_param_field_index_field_writes,
-                    current_maybe_param_field_index_field_writes,
-                )
-            ),
-            current_maybe_param_contained_field_writes=(
-                current_maybe_param_contained_field_writes
-            ),
-            next_maybe_param_contained_field_writes=self._join_field_writes(
-                summary.maybe_param_contained_field_writes,
-                current_maybe_param_contained_field_writes,
-            ),
+            join_index_field_writes=self._join_index_field_writes,
+            join_field_index_field_writes=self._join_field_index_field_writes,
+            join_field_writes=self._join_field_writes,
+            key=key,
+            effect_context=effect_context,
+            effect_env=effect_env,
+            summary=summary,
         )
 
     def _join_summary_param_deletes(
