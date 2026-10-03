@@ -92,13 +92,20 @@ class ReferenceValues:
     def _infer_ref_of(
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
+        infer_field_ref_of = self._infer_field_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_index_ref_of = self._infer_index_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_rvalue_ref_of = self._infer_rvalue_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        vref_interface_target_allows_runtime_value = self._vref_interface_target_allows_runtime_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr.target, FieldAccess):
-            return self._infer_field_ref_of(expr, env)
+            return infer_field_ref_of(expr, env)
         if isinstance(expr.target, IndexAccess):
-            return self._infer_index_ref_of(expr, env)
+            return infer_index_ref_of(expr, env)
         if not isinstance(expr.target, Name):
             if expr.kind in {"ref", "cref", "vref"}:
-                return self._infer_rvalue_ref_of(expr, env)
+                return infer_rvalue_ref_of(expr, env)
             raise TypeFlowError("reference target must be a name, field, or index lvalue")
         binding = env.lookup(expr.target.name)
         if binding is None or not binding.initialized:
@@ -109,19 +116,19 @@ class ReferenceValues:
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
         target_type = (
-            self._resolve_annotation(expr.target_type) if expr.target_type is not None else None
+            resolve_annotation(expr.target_type) if expr.target_type is not None else None
         )
         if target_type is not None and not (
             kind == "vref"
-            and self._vref_interface_target_allows_runtime_value(target_type, binding.value)
+            and vref_interface_target_allows_runtime_value(target_type, binding.value)
         ):
-            self._check_assignable(target_type, binding.value)
+            check_assignable(target_type, binding.value)
         storage_target = (
             target_type or binding.storage_type or binding.value.type_set.to_storage_type()
         )
         storage = "uref" if kind == "uref" else f"{kind}[{storage_target}]"
         if kind == "vref":
-            self._validate_vref_annotation(storage)
+            validate_vref_annotation(storage)
         ref_value = AbstractValue.of_type(
             storage,
             ref_targets=(expr.target.name,),
@@ -137,24 +144,29 @@ class ReferenceValues:
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
         value = self.infer_expr(expr.target, env)
-        return self._infer_rvalue_ref_of_with_value(expr, value)
+        infer_rvalue_ref_of_with_value = self._infer_rvalue_ref_of_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return infer_rvalue_ref_of_with_value(expr, value)
 
     def _infer_rvalue_ref_of_with_value(
         self: _ReferenceValuesHost, expr: RefOf, value: AbstractValue
     ) -> AbstractValue:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        vref_interface_target_allows_runtime_value = self._vref_interface_target_allows_runtime_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         target_type = (
-            self._resolve_annotation(expr.target_type)
+            resolve_annotation(expr.target_type)
             if expr.target_type is not None
             else value.type_set.to_storage_type()
         )
         if not (
             expr.kind == "vref"
-            and self._vref_interface_target_allows_runtime_value(target_type, value)
+            and vref_interface_target_allows_runtime_value(target_type, value)
         ):
-            self._check_assignable(target_type, value)
+            check_assignable(target_type, value)
         storage = f"{expr.kind}[{target_type}]"
         if expr.kind == "vref":
-            self._validate_vref_annotation(storage)
+            validate_vref_annotation(storage)
         ref_value = AbstractValue.of_type(
             storage,
             object_ids=value.object_ids,
@@ -170,10 +182,11 @@ class ReferenceValues:
     def _infer_field_ref_of(
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
+        infer_field_ref_of_with_value = self._infer_field_ref_of_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, FieldAccess):
             raise TypeFlowError("field reference target requires a named receiver")
         receiver_value = self.infer_expr(expr.target.receiver, env)
-        return self._infer_field_ref_of_with_value(expr, receiver_value, env)
+        return infer_field_ref_of_with_value(expr, receiver_value, env)
 
     def _infer_field_ref_of_with_value(
         self: _ReferenceValuesHost,
@@ -181,11 +194,13 @@ class ReferenceValues:
         receiver_value: AbstractValue,
         env: TypeEnv,
     ) -> AbstractValue:
+        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_field_ref_of_with_lvalue = self._infer_field_ref_of_with_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, FieldAccess):
             raise TypeFlowError("field reference target requires a named receiver")
         receiver_name = lvalue_expression_root_name(expr.target.receiver)
-        lvalue_owner = self._lvalue_owner_target_for_expr(expr.target.receiver, env)
-        return self._infer_field_ref_of_with_lvalue(
+        lvalue_owner = lvalue_owner_target_for_expr(expr.target.receiver, env)
+        return infer_field_ref_of_with_lvalue(
             expr, receiver_value, receiver_name, lvalue_owner, env
         )
 
@@ -197,6 +212,8 @@ class ReferenceValues:
         lvalue_owner: str | tuple[object, ...] | None,
         env: TypeEnv,
     ) -> AbstractValue:
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_value_for_lvalue = self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, FieldAccess):
             raise TypeFlowError("field reference target requires a named receiver")
         if receiver_name is None or lvalue_owner is None:
@@ -206,8 +223,8 @@ class ReferenceValues:
             raise TypeFlowError(f"name '{receiver_name}' is not definitely initialized")
         if binding.deleted:
             raise TypeFlowError(f"ref variable {receiver_name} has already been deleted")
-        field_type = self._field_storage_type(receiver_value, expr.target.field_name)
-        return self._ref_value_for_lvalue(
+        field_type = field_storage_type(receiver_value, expr.target.field_name)
+        return ref_value_for_lvalue(
             kind=expr.kind,
             target_type=expr.target_type,
             actual_value=AbstractValue.from_type_set(
@@ -224,19 +241,21 @@ class ReferenceValues:
     def _infer_index_ref_of(
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
+        infer_index_ref_of_with_index = self._infer_index_ref_of_with_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         index = self.infer_expr(expr.target.index, env)
-        return self._infer_index_ref_of_with_index(expr, index, env)
+        return infer_index_ref_of_with_index(expr, index, env)
 
     def _infer_index_ref_of_with_index(
         self: _ReferenceValuesHost, expr: RefOf, index: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
+        infer_index_ref_of_with_values = self._infer_index_ref_of_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         receiver_expr = expr.target.receiver
         receiver = self.infer_expr(receiver_expr, env)
-        return self._infer_index_ref_of_with_values(expr, receiver, index, env)
+        return infer_index_ref_of_with_values(expr, receiver, index, env)
 
     def _infer_index_ref_of_with_values(
         self: _ReferenceValuesHost,
@@ -245,12 +264,14 @@ class ReferenceValues:
         index: AbstractValue,
         env: TypeEnv,
     ) -> AbstractValue:
+        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_index_ref_of_with_lvalue = self._infer_index_ref_of_with_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         receiver_expr = expr.target.receiver
         receiver_name = lvalue_expression_root_name(receiver_expr)
-        lvalue_owner = self._lvalue_owner_target_for_expr(receiver_expr, env)
-        return self._infer_index_ref_of_with_lvalue(
+        lvalue_owner = lvalue_owner_target_for_expr(receiver_expr, env)
+        return infer_index_ref_of_with_lvalue(
             expr, receiver, index, receiver_name, lvalue_owner, env
         )
 
@@ -263,6 +284,11 @@ class ReferenceValues:
         lvalue_owner: str | tuple[object, ...] | None,
         env: TypeEnv,
     ) -> AbstractValue:
+        is_slice_value = self._is_slice_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_reference_target_is_addressable = self._index_reference_target_is_addressable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_value_for_lvalue = self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_lvalue_target = self._index_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         if receiver_name is None or lvalue_owner is None:
@@ -272,18 +298,18 @@ class ReferenceValues:
             raise TypeFlowError(f"name '{receiver_name}' is not definitely initialized")
         if binding.deleted:
             raise TypeFlowError(f"ref variable {receiver_name} has already been deleted")
-        if self._is_slice_value(index):
+        if is_slice_value(index):
             raise TypeFlowError("slice reference targets are not supported")
-        if not self._index_reference_target_is_addressable(receiver, index):
+        if not index_reference_target_is_addressable(receiver, index):
             raise TypeFlowError("indexed reference target is not addressable")
-        item_value = self._index_access_with_values(expr.target, receiver, index)
-        return self._ref_value_for_lvalue(
+        item_value = index_access_with_values(expr.target, receiver, index)
+        return ref_value_for_lvalue(
             kind=expr.kind,
             target_type=expr.target_type,
             actual_value=item_value,
             owner_name=receiver_name,
             owner_scope=binding.scope,
-            lvalue_target=self._index_lvalue_target(lvalue_owner, index, expr.target.index),
+            lvalue_target=index_lvalue_target(lvalue_owner, index, expr.target.index),
             origin=f"{expr.kind} {receiver_name}[]",
         )
 
@@ -292,14 +318,21 @@ class ReferenceValues:
         expr: Expr,
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]:
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_getitem_effects = self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated_region_value = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_lvalue_target = self._index_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, Name):
-            value, current = self._infer_expr_for_statement(expr, env)
+            value, current = infer_expr_for_statement(expr, env)
             return value, current, expr.name, expr.name
         if isinstance(expr, FieldAccess):
-            receiver, current, root_name, owner = self._infer_lvalue_expr_for_statement(
+            receiver, current, root_name, owner = infer_lvalue_expr_for_statement(
                 expr.receiver, env
             )
-            value = self._field_access_with_value(expr, receiver, current)
+            value = field_access_with_value(expr, receiver, current)
             return (
                 value,
                 current,
@@ -307,22 +340,22 @@ class ReferenceValues:
                 ("field", owner, expr.field_name) if owner is not None else None,
             )
         if isinstance(expr, IndexAccess):
-            receiver, current, root_name, owner = self._infer_lvalue_expr_for_statement(
+            receiver, current, root_name, owner = infer_lvalue_expr_for_statement(
                 expr.receiver, env
             )
-            index, current = self._infer_expr_for_statement(expr.index, current)
-            value = self._index_access_with_values(expr, receiver, index)
-            current = self._apply_sequence_getitem_effects(
+            index, current = infer_expr_for_statement(expr.index, current)
+            value = index_access_with_values(expr, receiver, index)
+            current = apply_sequence_getitem_effects(
                 expr.receiver, receiver, expr.index, index, current
             )
-            value = self._reject_deallocated_region_value(value, current, "index access")
+            value = reject_deallocated_region_value(value, current, "index access")
             return (
                 value,
                 current,
                 root_name,
-                self._index_lvalue_target(owner, index, expr.index) if owner is not None else None,
+                index_lvalue_target(owner, index, expr.index) if owner is not None else None,
             )
-        value, current = self._infer_expr_for_statement(expr, env)
+        value, current = infer_expr_for_statement(expr, env)
         return value, current, None, None
 
     def _ref_value_for_lvalue(
@@ -336,21 +369,25 @@ class ReferenceValues:
         lvalue_target: tuple[object, ...],
         origin: str,
     ) -> AbstractValue:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        vref_interface_target_allows_runtime_value = self._vref_interface_target_allows_runtime_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
-        resolved_target = self._resolve_annotation(target_type) if target_type is not None else None
+        resolved_target = resolve_annotation(target_type) if target_type is not None else None
         if resolved_target is not None and not (
             kind == "vref"
-            and self._vref_interface_target_allows_runtime_value(resolved_target, actual_value)
+            and vref_interface_target_allows_runtime_value(resolved_target, actual_value)
         ):
-            self._check_assignable(resolved_target, actual_value)
+            check_assignable(resolved_target, actual_value)
         storage = (
             "uref"
             if kind == "uref"
             else f"{kind}[{resolved_target or actual_value.type_set.to_storage_type()}]"
         )
         if kind == "vref":
-            self._validate_vref_annotation(storage)
+            validate_vref_annotation(storage)
         local_targets = (owner_name,) if owner_scope == "local" else ()
         return AbstractValue.of_type(
             storage,
@@ -363,13 +400,20 @@ class ReferenceValues:
     def _vref_interface_target_allows_runtime_value(
         self: _ReferenceValuesHost, target_type: str, value: AbstractValue
     ) -> bool:
-        target_members = self._annotation_members(target_type)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        vref_runtime_value_type = self._vref_runtime_value_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        vref_runtime_type_assignable_to_target = self._vref_runtime_type_assignable_to_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target_members = annotation_members(target_type)
         if len(target_members) != 1:
             return False
-        target_name, _ = self._interface_constraint(str(target_members[0]))
-        target_class = self._lookup_class_by_name(target_name)
-        target_interface = self._lookup_interface_by_name(target_name)
-        target_soft_interface = self._lookup_soft_interface_class_by_name(target_name)
+        target_name, _ = interface_constraint(str(target_members[0]))
+        target_class = lookup_class_by_name(target_name)
+        target_interface = lookup_interface_by_name(target_name)
+        target_soft_interface = lookup_soft_interface_class_by_name(target_name)
         if target_class is None and target_interface is None and target_soft_interface is None:
             return False
         if value.type_set.is_top:
@@ -377,12 +421,12 @@ class ReferenceValues:
         if value.type_set.is_bottom:
             return False
         runtime_types = tuple(
-            self._vref_runtime_value_type(member) for member in value.type_set.members
+            vref_runtime_value_type(member) for member in value.type_set.members
         )
         if any(runtime_type is None for runtime_type in runtime_types):
             return False
         return all(
-            self._vref_runtime_type_assignable_to_target(runtime_type, target_members[0])
+            vref_runtime_type_assignable_to_target(runtime_type, target_members[0])
             for runtime_type in runtime_types
             if runtime_type is not None
         )
@@ -400,20 +444,26 @@ class ReferenceValues:
     def _vref_runtime_type_assignable_to_target(
         self: _ReferenceValuesHost, runtime_type: TypeKey, target_type: TypeKey
     ) -> bool:
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_satisfies_interface = self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if runtime_type.kind != TypeKind.CLASS or target_type.kind != TypeKind.CLASS:
             return False
-        if self._type_assignable_to(runtime_type, target_type):
+        if type_assignable_to(runtime_type, target_type):
             return True
         target_name = str(target_type)
-        class_def = self._lookup_class_by_name(str(runtime_type))
+        class_def = lookup_class_by_name(str(runtime_type))
         if class_def is None:
             return False
-        interface_name, _ = self._interface_constraint(target_name)
-        if self._lookup_interface_by_name(interface_name) is not None:
-            return self._class_satisfies_interface(
+        interface_name, _ = interface_constraint(target_name)
+        if lookup_interface_by_name(interface_name) is not None:
+            return class_satisfies_interface(
                 class_def, target_name, class_name=str(runtime_type)
             )
-        return self._lookup_soft_interface_class_by_name(target_name) is not None
+        return lookup_soft_interface_class_by_name(target_name) is not None
 
     def _index_lvalue_target(
         self: _ReferenceValuesHost,
@@ -423,7 +473,7 @@ class ReferenceValues:
     ) -> tuple[object, ...]:
         if index.const_value is not UNKNOWN_CONST:
             try:
-                hash(index.const_value)
+                _ = hash(index.const_value)
             except TypeError:
                 if index_expr is not None:
                     return ("index_dynamic", owner, index_expr)
@@ -436,6 +486,8 @@ class ReferenceValues:
     def _index_reference_target_is_addressable(
         self: _ReferenceValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> bool:
+        infer_sequence_getitem_raw = self._infer_sequence_getitem_raw  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        writable_ref_value_type_set = self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             return True
         if receiver.type_set.is_bottom:
@@ -445,10 +497,10 @@ class ReferenceValues:
                 continue
             if member.kind in {TypeKind.LIST, TypeKind.DICT, TypeKind.ARRAY}:
                 continue
-            sequence_item = self._infer_sequence_getitem_raw(receiver, member, index)
+            sequence_item = infer_sequence_getitem_raw(receiver, member, index)
             if (
                 sequence_item is not None
-                and self._writable_ref_value_type_set(sequence_item) is not None
+                and writable_ref_value_type_set(sequence_item) is not None
             ):
                 continue
             if member.kind == TypeKind.TUPLE:
@@ -463,13 +515,18 @@ class ReferenceValues:
         self: _ReferenceValuesHost, expr: Deref, env: TypeEnv
     ) -> AbstractValue:
         ref_value = self.infer_expr(expr.ref, env)
-        return self._deref_value(ref_value, env)
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return deref_value(ref_value, env)
 
     def _deref_value(
         self: _ReferenceValuesHost, ref_value: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
-        self._reject_deallocated_region_value(ref_value, env, "deref")
-        if ref_value.ref_targets and self._has_derefable_ref_type(ref_value):
+        reject_deallocated_region_value = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_derefable_ref_type = self._has_derefable_ref_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_lvalue_target = self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_storage_value = self._deref_storage_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        _ = reject_deallocated_region_value(ref_value, env, "deref")
+        if ref_value.ref_targets and has_derefable_ref_type(ref_value):
             value = AbstractValue.bottom()
             for target in sorted(ref_value.ref_targets):
                 binding = env.lookup(target)
@@ -481,20 +538,20 @@ class ReferenceValues:
                     raise TypeFlowError(f"ref variable {target} has already been deleted")
                 if binding.moved:
                     raise TypeFlowError(f"binding '{target}' has been moved")
-                checked = self._reject_deallocated_region_value(
+                checked = reject_deallocated_region_value(
                     binding.value, env, f"reference target '{target}'"
                 )
                 value = value.join(checked, max_members=self.max_variant_members)
-            return self._reject_deallocated_region_value(value, env, "deref")
-        if ref_value.lvalue_targets and self._has_derefable_ref_type(ref_value):
+            return reject_deallocated_region_value(value, env, "deref")
+        if ref_value.lvalue_targets and has_derefable_ref_type(ref_value):
             value = AbstractValue.bottom()
             for target in sorted(ref_value.lvalue_targets, key=repr):
-                checked = self._read_ref_lvalue_target(target, env)
+                checked = read_ref_lvalue_target(target, env)
                 if checked is not None:
                     value = value.join(checked, max_members=self.max_variant_members)
             if not value.type_set.is_bottom:
-                return self._reject_deallocated_region_value(value, env, "deref")
+                return reject_deallocated_region_value(value, env, "deref")
         if ref_value.type_set.is_top:
             return AbstractValue.unknown(origin="deref")
-        value = self._deref_storage_value(ref_value)
-        return self._reject_deallocated_region_value(value, env, "deref")
+        value = deref_storage_value(ref_value)
+        return reject_deallocated_region_value(value, env, "deref")
