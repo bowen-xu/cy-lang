@@ -10,7 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypeGuard
+from typing import Protocol, TypeGuard, cast
 
 from tools.json_contracts import object_map
 
@@ -50,8 +50,17 @@ def _run_compiler_gate_schema_validator(
 ) -> str | None:
     """Validate one independently reviewable summary-schema section."""
 
-    module = importlib.import_module(f"tools.compiler_gate_schema.{name}")
+    module = cast(
+        _SchemaValidator,
+        cast(object, importlib.import_module(f"tools.compiler_gate_schema.{name}")),
+    )
     return module.validate(summary)
+
+
+class _SchemaValidator(Protocol):
+    """单个 gate schema module 的显式验证器 contract。"""
+
+    def validate(self, summary: dict[str, object]) -> str | None: ...
 
 
 @dataclass
@@ -116,22 +125,27 @@ def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
     """校验 Fibonacci timing section 的摘要结构。"""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
-    opt = value.get("opt")
+    value_map = object_map(cast(object, value))
+    opt = value_map.get("opt")
     if not isinstance(opt, str) or not opt:
         return f"fibonacci summary JSON is missing optimization label: {path}.opt"
-    samples = value.get("samples")
+    samples = value_map.get("samples")
     if not isinstance(samples, list) or not samples:
         return f"fibonacci summary JSON must report non-empty timing samples: {path}.samples"
-    if not all(is_positive_finite_number(sample) for sample in samples):
+    sample_values = cast(list[object], samples)
+    numeric_samples = [
+        sample for sample in sample_values if is_positive_finite_number(sample)
+    ]
+    if len(numeric_samples) != len(sample_values):
         return (
             f"fibonacci summary JSON timing samples must be positive finite numbers: {path}.samples"
         )
-    best_seconds = value.get("best_seconds")
+    best_seconds = value_map.get("best_seconds")
     if not is_positive_finite_number(best_seconds):
         return (
             f"fibonacci summary JSON must report positive finite best_seconds: {path}.best_seconds"
         )
-    median_seconds = value.get("median_seconds")
+    median_seconds = value_map.get("median_seconds")
     if not is_positive_finite_number(median_seconds):
         return (
             f"fibonacci summary JSON must report positive finite "
@@ -139,12 +153,12 @@ def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
         )
     if not math.isclose(
         float(best_seconds),
-        min(float(sample) for sample in samples),
+        min(float(sample) for sample in numeric_samples),
         rel_tol=1e-9,
         abs_tol=1e-12,
     ):
         return f"fibonacci summary JSON best_seconds does not match samples: {path}.best_seconds"
-    expected_median = statistics.median(float(sample) for sample in samples)
+    expected_median = statistics.median(float(sample) for sample in numeric_samples)
     if not math.isclose(float(median_seconds), expected_median, rel_tol=1e-9, abs_tol=1e-12):
         return (
             f"fibonacci summary JSON median_seconds does not match samples: {path}.median_seconds"
@@ -161,19 +175,30 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
     """校验 Fibonacci LLVM IR guard 的摘要结构。"""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
-    opt = value.get("opt")
+    value_map = object_map(cast(object, value))
+    opt = value_map.get("opt")
     if not isinstance(opt, str) or not opt:
         return f"fibonacci IR guard is missing optimization label: {path}.opt"
-    if value.get("skipped") is not False:
+    if value_map.get("skipped") is not False:
         return f"fibonacci IR guard must run and must not be skipped: {path}"
-    if value.get("passed") is not True:
+    if value_map.get("passed") is not True:
         return f"fibonacci IR guard did not pass: {path}"
-    checks = value.get("checks")
+    checks_value = value_map.get("checks")
+    checks = (
+        object_map(cast(object, checks_value))
+        if isinstance(checks_value, dict)
+        else None
+    )
     if not isinstance(checks, dict):
         return f"fibonacci summary JSON is missing object field: {path}.checks"
     if checks.get("hot_path") is not True:
         return f"fibonacci hot-path IR check did not pass: {path}"
-    hot_path_checks = checks.get("hot_path_checks")
+    hot_path_value = checks.get("hot_path_checks")
+    hot_path_checks = (
+        object_map(cast(object, hot_path_value))
+        if isinstance(hot_path_value, dict)
+        else None
+    )
     if not isinstance(hot_path_checks, dict):
         return f"fibonacci summary JSON is missing object field: {path}.checks.hot_path_checks"
     for field in (
@@ -188,7 +213,12 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
     ):
         if hot_path_checks.get(field) is not True:
             return f"fibonacci hot-path IR detailed check did not pass: {path}.{field}"
-    residual_symbols = hot_path_checks.get("inline_primitive_residual_symbols")
+    residual_value = hot_path_checks.get("inline_primitive_residual_symbols")
+    residual_symbols = (
+        cast(list[object], residual_value)
+        if isinstance(residual_value, list)
+        else None
+    )
     if not isinstance(residual_symbols, list) or not all(
         isinstance(symbol, str) for symbol in residual_symbols
     ):
@@ -198,7 +228,12 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
             f"fibonacci hot-path IR detailed check reports inline primitive residual "
             f"symbols: {path}"
         )
-    violations = hot_path_checks.get("violations")
+    violations_value = hot_path_checks.get("violations")
+    violations = (
+        cast(list[object], violations_value)
+        if isinstance(violations_value, list)
+        else None
+    )
     if not isinstance(violations, list) or not all(
         isinstance(violation, str) for violation in violations
     ):
@@ -230,11 +265,17 @@ def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | N
     """校验 Fibonacci O0 inline body guard 的摘要结构。"""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
-    if value.get("skipped") is not False:
+    value_map = object_map(cast(object, value))
+    if value_map.get("skipped") is not False:
         return f"fibonacci O0 inline body guard must run and must not be skipped: {path}"
-    if value.get("passed") is not True:
+    if value_map.get("passed") is not True:
         return f"fibonacci O0 inline body guard did not pass: {path}"
-    checks = value.get("checks")
+    checks_value = value_map.get("checks")
+    checks = (
+        object_map(cast(object, checks_value))
+        if isinstance(checks_value, dict)
+        else None
+    )
     if not isinstance(checks, dict):
         return f"fibonacci summary JSON is missing object field: {path}.checks"
     if checks.get("inline_body_module") is not True:
@@ -256,14 +297,20 @@ def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | N
             f"fibonacci O0 inline body guard used symbol count exceeds registry symbol "
             f"count: {path}"
         )
-    used_symbols = checks.get("used_inline_primitive_symbols")
+    used_symbols_value = checks.get("used_inline_primitive_symbols")
+    used_symbols = (
+        cast(list[object], used_symbols_value)
+        if isinstance(used_symbols_value, list)
+        else None
+    )
     if not isinstance(used_symbols, list) or not all(
         isinstance(symbol, str) for symbol in used_symbols
     ):
         return f"fibonacci O0 inline body guard must report used symbol names: {path}"
     if len(used_symbols) != used_count:
         return f"fibonacci O0 inline body guard used symbol count does not match names: {path}"
-    if used_symbols != sorted(set(used_symbols)):
+    symbol_names = [cast(str, symbol) for symbol in used_symbols]
+    if symbol_names != sorted(set(symbol_names)):
         return f"fibonacci O0 inline body guard used symbol names must be sorted and unique: {path}"
     dynamic_check_failures = _failing_bool_checks(checks)
     if dynamic_check_failures:
@@ -277,7 +324,12 @@ def _summary_passed(name: str, summary: dict[str, object] | None) -> bool:
     if summary_schema_error(name, summary) is not None or summary is None:
         return False
     if name == "fibonacci":
-        ratio = summary.get("ratio")
+        ratio_value = summary.get("ratio")
+        ratio = (
+            object_map(cast(object, ratio_value))
+            if isinstance(ratio_value, dict)
+            else None
+        )
         return isinstance(ratio, dict) and bool(ratio.get("passed"))
     return bool(summary["passed"])
 
@@ -291,7 +343,7 @@ def _read_summary(path: Path) -> tuple[dict[str, object] | None, str | None]:
         return None, f"summary JSON is invalid: {path}: {exc}"
 
 
-def _run_command(
+def _run_command(  # pyright: ignore[reportUnusedFunction] 由 compiler_runtime_optimization_gate 兼容导出
     name: str, command: list[str], summary_path: Path, *, cwd: Path
 ) -> GateCommandResult:
     result = subprocess.run(
