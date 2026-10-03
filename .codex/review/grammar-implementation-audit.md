@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow assignability collaborator boundary
+
+- `typeflow/engine_type_assignability.py` 已将 class/interface identity、callable variance、generic binding 和 target expansion 协作者显式绑定，
+  移除 85 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，assignability/callable 精准回归 `163 passed / 229 subtests`，提交 `a584ec1e`。
+- 本批次只收窄 TypeFlow 类型可赋值边界，不改变语法定义、HIR/MIR/LLVM、接口约束、callable effect、generic variance、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow reference-value collaborator boundary
 
 - `typeflow/engine_reference_values.py` 已将 ref/vref/deref、lvalue/addressability 和 field/index value 协作者显式绑定，移除 67 个

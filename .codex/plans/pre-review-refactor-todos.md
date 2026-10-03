@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `212 / 222` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,564 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `213 / 223` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,479 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -202,6 +202,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_builtin_method_facts.py` 已将 list/set/dict 静态事实更新、prefix/ownership 和 container replacement 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `859ac683`。
 - [x] `typeflow/engine_stop_iteration_carriers.py` 已将 carrier/condition/assignment、len/next 和 summary-effect 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f69e1220`。
 - [x] `typeflow/engine_reference_values.py` 已将 ref/vref/deref、lvalue/addressability 和 field/index value 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，ref/vref/deref 精准回归 `421 passed / 10 subtests`，提交 `f338b85a`。
+- [x] `typeflow/engine_type_assignability.py` 已将 class/interface identity、callable variance、generic binding 和 target expansion 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，assignability/callable 精准回归 `163 passed / 229 subtests`，提交 `a584ec1e`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5794,3 +5795,7 @@ summary materialization 或 zero-cost EH 语义。目标 BasedPyright、Ruff、c
 和 field/index value 协作者，移除 67 个 protected/unused-result warnings；不改变引用所有权、borrow/lvalue target、deref 释放检查或 vref 接口
 兼容性。目标 BasedPyright、Ruff、compileall 通过，ref/vref/deref 精准回归 `421 passed / 10 subtests`，提交 `f338b85a`；`basedpyright typeflow`
 当前为 `7 errors / 6,564 warnings / 0 notes`。
+2026-10-04 PRE-002 TypeFlow assignability collaborator boundary：为 `engine_type_assignability.py` 显式绑定 class/interface identity、callable variance、
+generic binding 和 target expansion 协作者，移除 85 个 protected/implicit-concat warnings；不改变类型可赋值、接口约束、callable effect 或 generic
+variance 语义。目标 BasedPyright、Ruff、compileall 通过，assignability/callable 精准回归 `163 passed / 229 subtests`，提交 `a584ec1e`；
+`basedpyright typeflow` 当前为 `7 errors / 6,479 warnings / 0 notes`。
