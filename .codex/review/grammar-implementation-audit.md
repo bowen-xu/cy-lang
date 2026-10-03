@@ -2723,3 +2723,7 @@ TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未
 `2129 passed / 383 subtests`，精准 assign/index/slice 回归 `341 passed / 16 subtests`，Ruff/compileall 通过。该纯职责拆分
 不改变语法行为、容器 ownership、out-of-range 诊断、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；其余 TypeFlow
 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后为 `compiler_gate_evidence.py` 增加统一 `GateEvidence` TypedDict（提交 `dde25712`）；Ruff/compileall 通过，gate evidence
+精准回归 `10 passed / 30 subtests`。该类型边界收口不改变 gate JSON、schema、fail-closed 证据或语法/ABI/LLJIT 边界；tools
+其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。

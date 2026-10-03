@@ -393,6 +393,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [x] tools runtime gate facade 已删除开放式 `globals()/setattr` 注入，改为显式兼容导出和显式 summary 类型边界；结构测试通过，完整旧 gate 单测中的 callable/primitive 失败记录为既有基线。
+- [x] `compiler_gate_evidence.py` 的阶段输出已统一为 `GateEvidence` TypedDict，明确 guard、matrix、missing/uncategorized
+  checks 与 completion 字段；保持 gate JSON 结构和 fail-closed 判定。
 - [x] 不按编号机械一对一改名；TypeFlow 按真实职责批次拆分并在每批运行窄回归后再继续。
 
 验收：旧机械路径生产 import 为 0；每个职责 family 有结构测试、Ruff/BasedPyright 0/0 和窄行为测试。
@@ -5366,6 +5368,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   仅保留 slice → tuple → list/prefix → dict 的 family 顺序，保持 out-of-range 诊断、prefix tail 与 unknown value 语义。
 - TypeFlow 完整回归 `2129 passed / 383 subtests`，assign/index/slice 精准回归 `341 passed / 16 subtests`，Ruff/compileall
   通过，提交 `7f250b59`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-002 tools gate evidence payload
+
+- 为 `compiler_gate_evidence.py` 增加统一 `GateEvidence` TypedDict，明确阶段 evidence 的 guard、matrix、missing/
+  uncategorized 与 completion 字段；不改变输出 JSON、schema 或 fail-closed 判定。
+- Ruff/compileall 通过，gate evidence 精准回归 `10 passed / 30 subtests`，提交 `dde25712`；tools 其他动态 payload、
+  reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 
