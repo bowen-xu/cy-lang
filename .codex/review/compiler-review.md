@@ -13,9 +13,9 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-10-03
-- 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-03）：coding-standard `980 modules / 0 findings`；`basedpyright cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，`typeflow/` 与 `tools/` errors 已清零，warnings 仍有库存，不宣称全仓 0/0。
+- 最近更新：2026-10-04
+- 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `7 errors / 6,902 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2912,3 +2912,7 @@ BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归 `2143 passe
 specialization、summary solve/apply 和 stop-iteration 协作者收敛为显式局部 host contract，并明确消费两个 summary solver 返回值。目标
 BasedPyright、Ruff、compileall 均通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `7b25479d`。
 不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow field-value collaborator boundary：将 `engine_field_values.py` 的 module namespace、field/contained-field lookup、
+storage/type annotation 和 method-call 协作者显式绑定，移除 38 个 protected-host warnings。目标 BasedPyright、Ruff、compileall 均通过，
+TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `fbd13bf8`；当前 TypeFlow 快照为 `7 errors / 6,902 warnings`。
+不改变字段删除/释放检查、method dispatch、payload ownership、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

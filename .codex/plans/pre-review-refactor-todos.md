@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `208 / 218` 个可独立验证条目（约 `95.4%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,940 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `209 / 219` 个可独立验证条目（约 `95.4%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,902 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -198,6 +198,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_lazy_iterator_consumption.py` 已将 lazy-iterator batch/source/callback、membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_value_coercion.py` 已将 annotation/type assignability、type-object witness、callable storage、numeric primitive 和 ref/container coercion 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_iterable_builtins.py` 已将 iterable source、expected container/callable annotations、keyword aliases、bool reduction 和 call-layout 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_field_values.py` 已将 field/module namespace、contained-field、storage lookup 和 method-call 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `fbd13bf8`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5774,3 +5775,7 @@ field/index write、return-field 和 global metadata 转换器；不改变 summa
 2026-10-04 PRE-002 HIR adapter part seven boundary：为 `cy_hir_adapter_part_07.py` 收窄 return/global metadata mapping，绑定语句、match、
 alias-scope 协作者并明确 scope pop 返回值；不改变 HIR statement/match/exception 映射或局部作用域顺序。BasedPyright、Ruff、compileall 通过，
 HIR adapter 回归 `168 passed`，提交 `a6b0fbf0`。
+2026-10-04 PRE-002 TypeFlow field-value collaborator boundary：为 `engine_field_values.py` 显式绑定 module namespace、field/contained-field
+lookup、storage/type annotation 和 method-call 协作者，移除 38 个 protected-host warnings；不改变字段删除/释放检查、method dispatch、payload
+ownership 或 TypeFlow 推导行为。目标 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `fbd13bf8`；
+`basedpyright typeflow` 当前为 `7 errors / 6,902 warnings / 0 notes`。

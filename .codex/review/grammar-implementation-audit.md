@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow field-value collaborator boundary
+
+- `typeflow/engine_field_values.py` 已将 module namespace、field/contained-field lookup、storage/type annotation 和 method-call 协作者显式绑定，
+  移除 38 个 protected-host warnings；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `fbd13bf8`。
+- 本批次只收窄 TypeFlow 的语法单元值读取边界，不改变语法定义、HIR/MIR/LLVM、字段删除/释放检查、payload ownership、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 tools callable storage schema typing
 
 - `tools/compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors 数组已完成显式类型收窄；
