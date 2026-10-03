@@ -2984,11 +2984,14 @@ alias-scope 协作者并明确 scope pop 返回值；验证 BasedPyright、Ruff�
 2026-10-04 PRE-002 TypeFlow lazy iterator consumption collaborator boundary：将 `engine_lazy_iterator_consumption.py` 的 lazy-iterator batch/source/callback、
 membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `d0b10ad0`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
-2026-10-04 当前收口快照：待办独立条目 `207 / 217`（约 `95.4%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,978 warnings / 0 notes`。
+2026-10-04 当前收口快照：待办独立条目 `208 / 218`（约 `95.4%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,940 warnings / 0 notes`。
 本快照不将已登记生成/边界 errors 或 warnings 误报为完成；三大 composition root 完整迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍待完成。
 2026-10-04 PRE-002 TypeFlow value coercion collaborator boundary：将 `engine_value_coercion.py` 的 annotation/type assignability、type-object witness、
 callable storage、numeric primitive 和 ref/container coercion 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `0279fae9`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow iterable builtins collaborator boundary：将 `engine_iterable_builtins.py` 的 iterable source、expected container/callable annotations、
+keyword aliases、bool reduction 和 call-layout 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归
+`2143 passed / 587 subtests`，提交 `e4c25735`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow callable literals collaborator boundary：将 `engine_callable_literals.py` 的 lambda/local-function site registry、capture analysis、
 callable expected annotations、ownership 和 callable storage 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `ef90fe23`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
