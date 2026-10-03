@@ -2,12 +2,117 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from collections.abc import Callable
+from typing import Protocol
+
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _TupleRefBoundValue(Protocol):
+    """Tuple probe value exposing projected ref-inner metadata."""
+
+    tuple_elem_ref_inner_callable_abis: tuple[str | None, ...]
+
+
+class _ArrayBoundValue(Protocol):
+    """Array probe value exposing its recursive callable-storage ABI."""
+
+    callable_storage_abi: CallableStorageAbi | None
+
+
+class _CallableStorageVerifyState(Protocol):
+    """Explicit evidence contract consumed by the callable-storage summary phase."""
+
+    mir_ref_deref_storage_scanner_consumes_recursive_abi: bool
+    array_constructor_assignment_lowering_ok: bool
+    array_scope_cleanup_lowering_ok: bool
+    dynamic_dispatch_array_param_ok: bool
+    array_callable_loop_context_preserves_clean_abi: bool
+    runtime_callable_scanner_resolved_param_type_fallback: bool
+    vref_callable_param_metadata_resolved_type_fallback: bool
+    vref_dispatch_param_retain_consumes_clean_callable_storage_abi: bool
+    call_param_type_helper_resolved_type_fallback: bool
+    call_site_expected_type_resolved_type_fallback: bool
+    vref_wrapper_symbol_uses_slot_identity_for_overloads: bool
+    method_dispatch_declared_type_resolved_type_fallback: bool
+    runtime_vref_target_scanner_resolved_member_type_fallback: bool
+    type_object_static_param_resolved_type_fallback: bool
+    type_object_constructor_param_resolved_type_fallback: bool
+    exception_clean_callable_static_binding_resolved_type_fallback: bool
+    function_param_entry_resolved_type_fallback: bool
+    vref_method_matching_resolved_type_fallback: bool
+    callable_type_helper_requires_explicit_clean_flag: bool
+    generic_llvm_type_rejects_callable_fallback: bool
+    legacy_exception_state_type_is_private_codegen_helper: bool
+    legacy_callable_layout_clean_false_uses_are_isolated: bool
+    callable_value_uses_clean_storage_metadata: bool
+    type_object_dispatch_param_consumes_recursive_storage_abi: bool
+    callable_cleanup_helpers_require_explicit_clean: bool
+    tuple_child_storage_abi_precedes_legacy_fallback: bool
+    legacy_signature_handles_variant_family_explicitly: bool
+    legacy_signature_variant_precedes_generic_type_fallback: bool
+    thunk_member_selection_uses_hir_key: bool
+    union_runtime_callable_storage_ok: bool
+    exception_finally_support_predicates_preserve_clean_iterator_context: bool
+    projected_child_ref_inner_metadata_is_applied: bool
+    projected_child_ref_inner_storage_metadata_is_applied: bool
+    projected_tuple_array_ref_inner_storage_metadata_is_applied: bool
+    dict_items_preserves_value_ref_inner_metadata: bool
+    representative_shapes: dict[str, str]
+    dict_dict_fields: dict[str, object]
+    tuple_ref_bound_value: _TupleRefBoundValue
+    array_bound_value: _ArrayBoundValue
+    abis: dict[str, CallableStorageAbi | None]
+    mir_lifetimes_source: str
+    mir_expr_utils_source: str
+    method_source: Callable[[str, str], str]
+    function_array_signature_abis: list[str]
+    seen_layout_variant_abis: list[str]
+    exception_scanner_context_omissions: list[str]
+    ref_literal_storage_abi_source_guard: bool
+    ref_literal_storage_abi_matches_recursive_model: bool
+    iterator_cleanup_payload_source_guard: bool
+    iterator_cleanup_payload_consumes_container_metadata: bool
+    variant_selected_member_source_guard: bool
+    variant_selected_member_value_abis: list[str]
+    checks: dict[str, bool]
+    all_representative_abis_present: bool
+    list_fields: dict[str, object]
+    set_fields: dict[str, object]
+    ref_fields: dict[str, object]
+    array_callable_layout: str
+    array_lifecycle_abis: list[str]
+    array_read_lowering_ok: bool
+    array_iterator_layout_abis: list[str]
+    array_iterator_layout: str
+    emit_store_source: str
+    clean_array_value_source: str
+    array_iter_lowering_source: str
+    ref_array_iterator_source_source: str
+    array_iter_source_metadata_source: str
+    callable_storage_match_source: str
+    mir_functions_source: str
+    mir_variables_source: str
+    codegen_types_source: str
+    mir_attr_vref_source: str
+    array_return_boundary_ok: bool
+    array_cleanup_ok: bool
+    array_cleanup_wrapper_abis: list[str]
+    callable_thunk_return_layout_member_abis: list[tuple[str | None, ...]]
+    callable_thunk_return_member_value_abis: list[str]
+    union_extract_abis: list[str | None]
+    union_constructor_match_ok: bool
+    variant_family_value_boundary_raw_checks: dict[str, bool]
+    variant_family_mir_ownership_raw_checks: dict[str, bool]
+    variant_family_core_helper_raw_checks: dict[str, bool]
+    array_element_metadata_raw_checks: dict[str, bool]
+    mir_list_dict_set_child_metadata_raw_checks: dict[str, bool]
+    mir_literal_set_child_metadata_raw_shape_check: bool
+
+
+def run(state: _CallableStorageVerifyState) -> object:
     """执行当前 gate 阶段。
 
     Args:
