@@ -7,6 +7,7 @@ __all__ = ["BuiltinMethodEffects"]
 from collections.abc import Callable
 from typing import Protocol
 
+from typeflow.builtin_method_effect_orchestration import apply_method_call_effects_named
 from typeflow.builtin_method_type_effects import apply_named_builtin_type_effects
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -106,104 +107,17 @@ class BuiltinMethodEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        if not kwargs:
-            call_exprs = (expr.receiver, *positional_exprs)
-            return self._apply_method_call_effects(
-                expr,
-                call_exprs,
-                args,
-                env,
-                call_site=call_site,
-                stop_iteration_only=stop_iteration_only,
-            )
-        receiver = args[0]
-        if receiver.type_set.is_top:
-            current = env.invalidate_value_fields(receiver, preserve_possible=True)
-            if self.policy.unknown_external_calls == "allow":
-                keyword_values = tuple(value for _, value in kwargs)
-                keyword_expr_values = tuple(expr for _, expr in kwarg_exprs)
-                current = self._apply_unknown_external_call_effects(
-                    (*positional_exprs, *keyword_expr_values),
-                    [*args[1:], *keyword_values],
-                    current,
-                )
-            return current
-        if self._is_type_object_value(receiver):
-            return self._apply_type_object_method_call_effects(
-                expr.method_name,
-                receiver,
-                positional_exprs,
-                kwarg_exprs,
-                args[1:],
-                kwargs,
-                env,
-                call_site=call_site,
-                stop_iteration_only=stop_iteration_only,
-            )
-        builtin_args = self._normalize_builtin_method_kwargs(
-            expr.method_name, receiver, args[1:], kwargs
+        return apply_method_call_effects_named(
+            self,
+            expr,
+            positional_exprs,
+            kwarg_exprs,
+            args,
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
         )
-        if builtin_args is not None:
-            builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
-                expr.method_name,
-                receiver,
-                positional_exprs,
-                kwarg_exprs,
-            )
-            return self._apply_method_call_effects(
-                expr,
-                (
-                    expr.receiver,
-                    *(
-                        tuple(builtin_arg_exprs)
-                        if builtin_arg_exprs is not None
-                        else positional_exprs
-                    ),
-                ),
-                [receiver, *builtin_args],
-                env,
-                call_site=call_site,
-                stop_iteration_only=stop_iteration_only,
-            )
-        current = TypeEnv.unreachable()
-        matched = False
-        for typ in self._method_receiver_dispatch_types(receiver):
-            member_receiver = receiver.with_type_set(
-                TypeSet.of(typ), origin=f"builtin method effects {typ}"
-            )
-            branch, branch_matched = self._apply_named_builtin_type_effects(
-                expr,
-                positional_exprs,
-                kwarg_exprs,
-                member_receiver,
-                args[1:],
-                kwargs,
-                env,
-                call_site=call_site,
-                stop_iteration_only=stop_iteration_only,
-            )
-            if branch_matched:
-                current = current.join(branch, max_members=self.max_variant_members)
-                matched = True
-                continue
-            custom_branch, custom_matched = self._apply_named_custom_type_effects(
-                typ,
-                expr,
-                positional_exprs,
-                kwarg_exprs,
-                receiver,
-                args[1:],
-                kwargs,
-                env,
-                call_site=call_site,
-                stop_iteration_only=stop_iteration_only,
-            )
-            if custom_matched:
-                current = current.join(
-                    custom_branch, max_members=self.max_variant_members
-                )
-                matched = True
-        return current if matched else env
 
     def _apply_named_custom_type_effects(
         self: _BuiltinMethodEffectsHost,

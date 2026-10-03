@@ -1,0 +1,175 @@
+"""TypeFlow named method-call effect orchestration."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Protocol
+
+from typeflow.domain import AbstractValue, TypeEnv, TypeSet
+from typeflow.model import Expr, MethodCall
+from typeflow.policy import TypeFlowPolicy
+from typeflow.types import TypeKey
+
+__all__: list[str] = [
+    "BuiltinMethodEffectOrchestrationHost",
+    "apply_method_call_effects_named",
+]
+
+
+class BuiltinMethodEffectOrchestrationHost(Protocol):
+    """命名 method-call effect 总分派所需的最小宿主能力。"""
+
+    policy: TypeFlowPolicy
+    max_variant_members: int
+    _apply_method_call_effects: Callable[..., TypeEnv]
+    _apply_unknown_external_call_effects: Callable[..., TypeEnv]
+    _is_type_object_value: Callable[..., bool]
+    _apply_type_object_method_call_effects: Callable[..., TypeEnv]
+    _normalize_builtin_method_kwargs: Callable[..., list[AbstractValue] | None]
+    _normalize_builtin_method_expr_kwargs: Callable[..., list[Expr] | None]
+    _method_receiver_dispatch_types: Callable[..., tuple[TypeKey, ...]]
+    _apply_named_builtin_type_effects: Callable[..., tuple[TypeEnv, bool]]
+    _apply_named_custom_type_effects: Callable[..., tuple[TypeEnv, bool]]
+
+
+def apply_method_call_effects_named(
+    host: BuiltinMethodEffectOrchestrationHost,
+    expr: MethodCall,
+    positional_exprs: tuple[Expr, ...],
+    kwarg_exprs: tuple[tuple[str, Expr], ...],
+    args: list[AbstractValue],
+    kwargs: tuple[tuple[str, AbstractValue], ...],
+    env: TypeEnv,
+    *,
+    call_site: str | None = None,
+    stop_iteration_only: bool = False,
+) -> TypeEnv:
+    """按 receiver 形状编排命名 method-call 的 effect 分派。"""
+
+    # 通过 typed host contract 绑定四类分派，保持原 fallback 顺序唯一。
+    apply_method_effects = (
+        host._apply_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨模块
+    )
+    apply_unknown_external_effects = (
+        host
+        ._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+    is_type_object_value = (
+        host._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨模块
+    )
+    apply_type_object_effects = (
+        host
+        ._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+    normalize_kwargs = (
+        host
+        ._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+    normalize_expr_kwargs = (
+        host
+        ._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+    receiver_dispatch_types = (
+        host
+        ._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+    apply_builtin_effects = (
+        host
+        ._apply_named_builtin_type_effects  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+    apply_custom_effects = (
+        host
+        ._apply_named_custom_type_effects  # pyright: ignore[reportPrivateUsage] 跨界
+    )
+
+    if not kwargs:
+        return apply_method_effects(
+            expr,
+            (expr.receiver, *positional_exprs),
+            args,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+    receiver = args[0]
+    if receiver.type_set.is_top:
+        current = env.invalidate_value_fields(receiver, preserve_possible=True)
+        if host.policy.unknown_external_calls == "allow":
+            keyword_values = tuple(value for _, value in kwargs)
+            keyword_expr_values = tuple(expr for _, expr in kwarg_exprs)
+            current = apply_unknown_external_effects(
+                (*positional_exprs, *keyword_expr_values),
+                [*args[1:], *keyword_values],
+                current,
+            )
+        return current
+    if is_type_object_value(receiver):
+        return apply_type_object_effects(
+            expr.method_name,
+            receiver,
+            positional_exprs,
+            kwarg_exprs,
+            args[1:],
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+    builtin_args = normalize_kwargs(expr.method_name, receiver, args[1:], kwargs)
+    if builtin_args is not None:
+        builtin_arg_exprs = normalize_expr_kwargs(
+            expr.method_name,
+            receiver,
+            positional_exprs,
+            kwarg_exprs,
+        )
+        return apply_method_effects(
+            expr,
+            (
+                expr.receiver,
+                *(tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else positional_exprs),
+            ),
+            [receiver, *builtin_args],
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+    current = TypeEnv.unreachable()
+    matched = False
+    for typ in receiver_dispatch_types(receiver):
+        member_receiver = receiver.with_type_set(
+            TypeSet.of(typ), origin=f"builtin method effects {typ}"
+        )
+        branch, branch_matched = apply_builtin_effects(
+            expr,
+            positional_exprs,
+            kwarg_exprs,
+            member_receiver,
+            args[1:],
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if branch_matched:
+            current = current.join(branch, max_members=host.max_variant_members)
+            matched = True
+            continue
+        custom_branch, custom_matched = apply_custom_effects(
+            typ,
+            expr,
+            positional_exprs,
+            kwarg_exprs,
+            receiver,
+            args[1:],
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if custom_matched:
+            current = current.join(
+                custom_branch, max_members=host.max_variant_members
+            )
+            matched = True
+    return current if matched else env
