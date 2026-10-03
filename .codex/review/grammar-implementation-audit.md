@@ -2883,3 +2883,6 @@ shadowing 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 war
 2026-10-04 PRE-002 tools destructor self alias probe typing：为 `destructor_policy_workspace_02.py` 明确 self/ref/cref/branch-local
 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 8 subtests`，
 提交 `ce4eefe3`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools destructor policy summary typing：为 `destructor_policy_finish.py` 明确汇总 evidence contract；验证 BasedPyright
+`0 errors / 0 warnings`、Ruff/compileall 与相关回归 `4 passed / 91 deselected / 11 subtests`，提交 `40ec070c`。该变更只收窄工具边界，
+不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

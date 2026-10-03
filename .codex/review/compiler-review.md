@@ -2772,3 +2772,6 @@ exception、helper/staticmethod 和 nested probe 的路径、IR checks 与错误
 2026-10-04 PRE-002 tools destructor self alias probe typing：为 `destructor_policy_workspace_02.py` 建立局部 Protocol，收窄 self/ref/cref/
 branch-local/nested probe 的路径、IR checks 和错误传播；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归
 `1 passed / 94 deselected / 8 subtests`，提交 `ce4eefe3`。
+2026-10-04 PRE-002 tools destructor policy summary typing：为 `destructor_policy_finish.py` 建立汇总 state Protocol，收窄全部 IR evidence
+映射和 fail-closed 结果；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，相关回归 `4 passed / 91 deselected / 11 subtests`，
+提交 `40ec070c`。
