@@ -134,7 +134,8 @@ def _string_dict(value: object) -> dict[str, str]:
 
     if not isinstance(value, dict):
         raise TypeError("fixture mapping expects an object")
-    return {str(key): str(item) for key, item in value.items()}
+    mapping = cast(dict[str, object], value)
+    return {str(key): str(item) for key, item in mapping.items()}
 
 
 def _optional_string_dict(value: object) -> dict[str, str | None]:
@@ -142,8 +143,10 @@ def _optional_string_dict(value: object) -> dict[str, str | None]:
 
     if not isinstance(value, dict):
         raise TypeError("fixture mapping expects an object")
+    mapping = cast(dict[str, object], value)
     return {
-        str(key): None if item is None else str(item) for key, item in value.items()
+        str(key): None if item is None else str(item)
+        for key, item in mapping.items()
     }
 
 
@@ -426,10 +429,6 @@ def _function(item: dict[str, object]) -> FunctionDef:
         declared_global_writes=_string_dict(item.get("global_writes", {})),
         declared_maybe_global_writes=_string_dict(item.get("maybe_global_writes", {})),
     )
-
-
-def _optional_int(item: object) -> int | None:
-    return None if item is None else int(cast(str | int | float, item))
 
 
 def _module(item: dict[str, object]) -> ModuleDef:
