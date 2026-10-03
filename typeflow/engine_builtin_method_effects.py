@@ -186,15 +186,26 @@ class BuiltinMethodEffects:
     ) -> TypeEnv:
         """应用普通可变 builtin 的 receiver、参数与静态事实 effect。"""
 
-        root_name = self._field_assignment_root_name(expr.receiver)
+        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg_expr_for_value_slot = self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sort_key_callback = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_mutation_written_values = self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        update_static_builtin_method_fact = self._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+
+        root_name = field_assignment_root_name(expr.receiver)
         if root_name is not None:
-            self._record_param_mutation(root_name)
+            record_param_mutation(root_name)
         branch = env
         if expr.method_name == "sort":
-            _, reverse = self._list_sort_key_reverse_args(member_builtin_args)
+            _, reverse = list_sort_key_reverse_args(member_builtin_args)
             if reverse is not None:
-                branch = self._apply_bool_like_value_effects(
-                    self._arg_expr_for_value_slot(
+                branch = apply_bool_like_value_effects(
+                    arg_expr_for_value_slot(
                         member_builtin_args, member_arg_exprs, reverse
                     ),
                     reverse,
@@ -202,7 +213,7 @@ class BuiltinMethodEffects:
                     call_site=f"{call_site}:reverse",
                 )
         branch = branch.invalidate_value_fields(member_receiver)
-        branch = self._apply_builtin_method_iterable_consumption_effects(
+        branch = apply_iterable_consumption(
             expr.method_name,
             member_arg_exprs,
             member_receiver,
@@ -210,23 +221,23 @@ class BuiltinMethodEffects:
             branch,
         )
         if expr.method_name == "sort":
-            key, _ = self._list_sort_key_reverse_args(member_builtin_args)
-            branch = self._apply_sort_key_callback_effects(
+            key, _ = list_sort_key_reverse_args(member_builtin_args)
+            branch = apply_sort_key_callback(
                 "list.sort",
                 key,
                 member_receiver,
                 branch,
                 call_site=call_site,
             )
-        branch = self._clear_static_container_facts(
+        branch = clear_static_container_facts(
             expr.receiver,
             member_receiver,
             branch,
-            extra_values=self._builtin_mutation_written_values(
+            extra_values=builtin_mutation_written_values(
                 expr.method_name, member_builtin_args
             ),
         )
-        return self._update_static_builtin_method_fact(
+        return update_static_builtin_method_fact(
             expr,
             member_receiver,
             member_builtin_args,
@@ -307,13 +318,14 @@ class BuiltinMethodEffects:
         source: AbstractValue,
         member: TypeKey,
     ) -> tuple[TypeKey, TypeKey] | None:
+        dict_constructor_pair_type = self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if source.storage_type is not None:
             storage = parse_type(source.storage_type)
             if storage.kind == TypeKind.DICT and len(storage.args) == 2:
                 return storage.args[0], storage.args[1]
-            pair_type = self._dict_constructor_pair_type(storage)
+            pair_type = dict_constructor_pair_type(storage)
             if pair_type is not None:
                 return pair_type
         if member.kind == TypeKind.DICT and len(member.args) == 2:
             return member.args[0], member.args[1]
-        return self._dict_constructor_pair_type(member)
+        return dict_constructor_pair_type(member)
