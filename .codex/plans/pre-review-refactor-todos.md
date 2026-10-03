@@ -5026,6 +5026,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `980 modules / 0 findings`、Ruff/compileall 通过，提交 `1c51922d`。
 - 该批次保留递归 summary analyzer，不做机械算法拆分；三大 composition root 完整迁移和 PRE-013 最终全量门禁仍未完成。
 
+### 2026-10-03 PRE-010 TypeFlow builtin attribute surface
+
+- 将 `MethodSurface._type_has_attr` 中 list/ilist/dict/set/tuple/array/range/iterator/string/slice 的静态属性白名单迁入
+  `_builtin_type_has_attr` 纯 helper；class/interface/type-object 与 primitive 动态查询仍由宿主负责。
+- 保持属性存在性、type-object dispatch、primitive operator 和 interface lookup 顺序；TypeFlow `2129 passed / 383 subtests`、
+  目标 BasedPyright `0 errors / 65 existing warnings`、coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，
+  提交 `6ecc96f3`。
+- 该批次只收窄静态表驱动职责，不改变 method summary、ownership、HIR/MIR/LLVM ABI；composition root 与 PRE-013 最终门禁仍未完成。
+
 ### 2026-10-03 PRE-010 TypeFlow nested field-index-field orchestration
 
 - 将 `SummaryEffectApplication._apply_summary_field_index_field_writes` 的 required/maybe 两个循环迁入

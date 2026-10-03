@@ -2635,3 +2635,7 @@ Ruff/compileall 通过，提交 `b0d56927`。未改变 builtin 参数契约或 H
 narrowing 与 summary join 已迁入 `builtin_method_custom_effects.py`，engine 保留兼容入口；TypeFlow `2129 passed / 383 subtests`、
 目标 BasedPyright `0 errors / 41 existing warnings`、coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，
 提交 `1c51922d`。未改变 interface/stop-iteration/materialization 语义或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow builtin attribute surface：静态容器/字符串/切片/iterator 属性白名单已抽为纯 helper，保留动态
+class/interface/type-object 与 primitive operator 查询；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 65 existing warnings`、
+coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提交 `6ecc96f3`。

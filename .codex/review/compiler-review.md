@@ -2453,6 +2453,10 @@ class/method layer 遍历、泛型特化、receiver narrowing 和 summary join�
 `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 41 existing warnings`、coding-standard strict `980/0`、
 Ruff/compileall 通过，提交 `1c51922d`；未改变 interface receiver、stop-iteration、summary materialization 或 HIR/MIR/LLVM ABI。
 
+2026-10-03 TypeFlow builtin attribute surface：`MethodSurface._type_has_attr` 的静态容器、字符串、切片和 iterator 白名单已迁入
+`_builtin_type_has_attr` 纯 helper，class/interface/type-object 与 primitive 动态查询保持在宿主；TypeFlow `2129 passed / 383 subtests`、
+目标 BasedPyright `0 errors / 65 existing warnings`、coding-standard strict `980/0`、Ruff/compileall 通过，提交 `6ecc96f3`。
+
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
 `builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow
