@@ -2433,6 +2433,12 @@ parameter orchestrator reader 修正解决，完整复核现为 `95 passed / 746
 fail-closed 语义。此前 3 个失败测试精准重跑为 `3 passed / 92 deselected`，compileall/Ruff/coding-standard `978/0` 和
 container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`；完整 gate 随后复核为 `95 passed / 746 subtests`。
 
+2026-10-03 TypeFlow builtin keyword signature boundary：新增 `typeflow/builtin_method_signatures.py`，由窄 typed
+`BuiltinMethodSignatureHost` contract 承担 type-object、字符串、序列、字典和集合 builtin keyword signature 判定；
+`engine_builtin_method_kwargs.py` 仅保留兼容入口与后续 kwargs 编排。compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、
+coding-standard strict `979 modules / 0 findings`、TypeFlow `2129 passed / 383 subtests` 通过，提交 `29674b0f`；未改变参数名/必需数量、
+dispatch 顺序、ownership 或 HIR/MIR/LLVM ABI。
+
 2026-10-03 TypeFlow named method effect orchestration：`BuiltinMethodEffects._apply_method_call_effects_named` 的
 unknown receiver、type-object、builtin normalization 与 custom fallback 编排已迁入
 `builtin_method_effect_orchestration.py`，通过窄 typed host contract 保持 receiver type join 和分支顺序；TypeFlow

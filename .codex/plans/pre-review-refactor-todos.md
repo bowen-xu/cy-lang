@@ -4989,6 +4989,16 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   compileall/Ruff 通过，coding-standard strict `972 modules / 0 findings`；提交 `62dd6a70`。
 - 该批次继续收窄 summary effect 长方法，但 TypeFlow 其余 summary/builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
 
+### 2026-10-03 PRE-010 TypeFlow builtin keyword signature boundary
+
+- 新增 `typeflow/builtin_method_signatures.py`，将 `BuiltinMethodKwargs` 中纯 builtin keyword signature 判定迁入独立模块；
+  通过最小 `BuiltinMethodSignatureHost` contract 读取 type-object builtin 能力，root 仅保留兼容入口和后续 kwargs 阶段编排。
+- 保持 contains/copy、字符串、序列、字典、集合的参数名与必需参数数量、dispatch 顺序及诊断行为；compileall、Ruff、目标
+  BasedPyright `0 errors / 0 warnings`、coding-standard strict `979 modules / 0 findings` 与 TypeFlow
+  `2129 passed / 383 subtests` 通过，提交 `29674b0f`。
+- 该批次只拆离无状态 signature 分析，不改变递归算法、ownership、HIR/MIR/LLVM ABI；其余 builtin 长方法、三大 composition root
+  完整迁移和 PRE-013 最终全量门禁仍未完成。
+
 ### 2026-10-03 PRE-010 TypeFlow nested field-index-field orchestration
 
 - 将 `SummaryEffectApplication._apply_summary_field_index_field_writes` 的 required/maybe 两个循环迁入

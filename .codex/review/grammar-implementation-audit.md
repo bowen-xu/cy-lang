@@ -2617,3 +2617,8 @@ parameter orchestrator reader compatibility 修正解决，随后完整 gate 复
 2026-10-03 tools gate compatibility：`callable_storage_prepare_03.py` 的 `function_param_entry_resolved_type_fallback` 同时识别
 `class_param_name` 公共职责入口与旧兼容入口，避免 gate 依赖已迁出的私有方法名；3 个精准回归 `3 passed / 92 deselected`，
 coding-standard strict `978 modules / 0 findings`，提交 `c2105ed6`；随后完整 gate `95 passed / 746 subtests`。
+
+2026-10-03 TypeFlow builtin keyword signature boundary：builtin keyword signature 的纯类型判定已迁入
+`typeflow/builtin_method_signatures.py`，由窄 host contract 读取 type-object builtin 能力；原 engine 仅保留兼容入口，
+不改变字符串、序列、字典、集合参数契约或 HIR/MIR/LLVM ABI。TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
+`0 errors / 0 warnings`、coding-standard strict `979 modules / 0 findings`、compileall/Ruff 通过，提交 `29674b0f`。
