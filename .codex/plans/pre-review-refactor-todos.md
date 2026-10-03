@@ -171,6 +171,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/incremental_session.py` 已收窄增量摘要 replay 的 engine collaborator、AST literal 和无返回值调用边界；BasedPyright、Ruff、compileall 通过，增量回归 `21 passed`。
 - [x] `typeflow/summary_index_writes.py` 已将 summary index collaborator 的 pyright 忽略收敛到同一行受控 contract；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/adapters/cy_hir_adapter_part_01.py` 已补齐 HIR adapter contract 的 8 个 `@override` 并收窄 module body list 元素；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
+- [x] `typeflow/adapters/cy_hir_adapter_part_08.py` 已补齐表达式、类型、赋值和控制流适配 contract 的 16 个 `@override`；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5648,3 +5649,6 @@ Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`�
 2026-10-04 PRE-002 HIR adapter part one contract：为 `cy_hir_adapter_part_01.py` 补齐 module/import/class/protocol 分派的 8 个
 `@override`，并将 HIR module body list 收窄为 `list[object]`；不改变导入、别名、全局和类收集顺序。BasedPyright、Ruff、compileall 通过，
 `tests/unit/test_typeflow_cy_hir_adapter.py` 为 `168 passed`，提交 `1d60879d`。
+2026-10-04 PRE-002 HIR adapter part eight contract：为 `cy_hir_adapter_part_08.py` 补齐表达式/类型/赋值/控制流适配的 16 个
+`@override`，不改变 HIR 节点分派、引用种类、构造器和异常表达式映射。BasedPyright、Ruff、compileall 通过，HIR adapter 回归
+`168 passed`，提交 `a4b037da`。
