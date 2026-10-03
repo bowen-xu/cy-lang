@@ -151,6 +151,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_steps/destructor_policy_workspace_03.py` 已为 self/ref/cref/field/local-constructor destructor 探针的源文件路径、IR checks 和错误传播建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/destructor_policy_workspace_05.py` 与 `workspace_06.py` 已为字段 alias、constructor、receiver shadowing 和 nested-helper 探针的路径、IR checks 与错误传播建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/destructor_policy_workspace_07.py` 已为 hidden helper/try-finally/manual-del/staticmethod/self-field boundary 探针建立路径与 fail-closed checks Protocol；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_steps/destructor_policy_workspace_01.py` 已为直接 raise、user exception、helper/staticmethod 和 nested destructor source probe 建立路径、IR checks 与错误传播 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5596,3 +5597,7 @@ destructor workspace 精准回归 `1 passed / 94 deselected / 8 subtests`，提�
 helper/try-finally/manual-del/staticmethod/self-field boundary 探针路径、错误传播和 fail-closed checks；不改变 destructor policy、
 zero-cost EH 或 ABI。BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，destructor workspace 精准回归 `1 passed / 94 deselected /
 8 subtests`，提交 `1f29a611`。
+2026-10-04 PRE-002 tools destructor source probe typing：为 `destructor_policy_workspace_01.py` 建立局部 Protocol，显式建模直接 raise、
+user exception、helper/staticmethod 和 nested destructor 探针的路径、IR checks 与错误传播；不改变 zero-cost EH、destructor policy 或 ABI。
+BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，destructor workspace 精准回归 `1 passed / 94 deselected / 8 subtests`，
+提交 `9fd7b77d`。

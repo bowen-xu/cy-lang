@@ -2877,3 +2877,6 @@ shadowing 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 war
 2026-10-04 PRE-002 tools destructor hidden-boundary typing：为 `destructor_policy_workspace_07.py` 明确 hidden helper/try-finally/staticmethod
 边界的 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 8 subtests`，
 提交 `1f29a611`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools destructor source probe typing：为 `destructor_policy_workspace_01.py` 明确直接 raise/user exception/staticmethod
+探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 8 subtests`，
+提交 `9fd7b77d`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
