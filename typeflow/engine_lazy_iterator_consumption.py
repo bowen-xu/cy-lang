@@ -118,15 +118,20 @@ class LazyIteratorConsumption:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        lazy_iterator_all_arg_group_batches = self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_effect_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_effect_after_pending_groups = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
-            batches = self._lazy_iterator_all_arg_group_batches(effect)
+            batches = lazy_iterator_all_arg_group_batches(effect)
             if batches or effect.pending_arg_groups or effect.stop_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in batches:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -136,7 +141,7 @@ class LazyIteratorConsumption:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -144,7 +149,7 @@ class LazyIteratorConsumption:
                     next_source=True,
                 )
             if effect.pending_arg_groups:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -154,16 +159,16 @@ class LazyIteratorConsumption:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
                     effect.pending_arg_groups,
                     next_source=True,
                 )
-                tail_stopped = self._apply_lazy_iterator_effect(
+                tail_stopped = apply_lazy_iterator_effect(
                     iterator_expr,
-                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    lazy_iterator_effect_after_pending_groups(effect),
                     prefix,
                     next_source=True,
                     stop_iteration_only=True,
@@ -171,7 +176,7 @@ class LazyIteratorConsumption:
                 if tail_stopped.reachable:
                     branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -181,7 +186,7 @@ class LazyIteratorConsumption:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -190,7 +195,7 @@ class LazyIteratorConsumption:
                 )
             branch = branch.join(prefix, max_members=self.max_variant_members)
         if not saw_static_cursor:
-            return self._apply_lazy_iterator_next_effects(
+            return apply_lazy_iterator_next_effects(
                 iterator_expr,
                 iterator,
                 env,
@@ -208,6 +213,11 @@ class LazyIteratorConsumption:
         next_source: bool,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        lazy_iterator_source_exprs = self._lazy_iterator_source_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_source_may_stop = self._lazy_iterator_source_may_stop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_source_effects = self._apply_lazy_iterator_source_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_callback_may_raise_stop_iteration = self._lazy_iterator_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_callback_effect = self._apply_lazy_iterator_callback_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not batch:
             return env
         if stop_iteration_only:
@@ -215,15 +225,15 @@ class LazyIteratorConsumption:
             prefix = env
             for callback_args in batch:
                 for source_expr, source_value in zip(
-                    self._lazy_iterator_source_exprs(effect),
+                    lazy_iterator_source_exprs(effect),
                     effect.source_values,
                     strict=True,
                 ):
-                    if self._lazy_iterator_source_may_stop(
+                    if lazy_iterator_source_may_stop(
                         source_value, prefix, next_source=next_source
                     ):
                         branch = branch.join(
-                            self._apply_lazy_iterator_source_effects(
+                            apply_lazy_iterator_source_effects(
                                 source_expr,
                                 source_value,
                                 prefix,
@@ -232,17 +242,17 @@ class LazyIteratorConsumption:
                             ),
                             max_members=self.max_variant_members,
                         )
-                    prefix = self._apply_lazy_iterator_source_effects(
+                    prefix = apply_lazy_iterator_source_effects(
                         source_expr,
                         source_value,
                         prefix,
                         next_source=next_source,
                     )
-                if self._lazy_iterator_callback_may_raise_stop_iteration(
+                if lazy_iterator_callback_may_raise_stop_iteration(
                     effect, prefix, callback_args=callback_args
                 ):
                     branch = branch.join(
-                        self._apply_lazy_iterator_callback_effect(
+                        apply_lazy_iterator_callback_effect(
                             iterator_expr,
                             effect,
                             prefix,
@@ -251,7 +261,7 @@ class LazyIteratorConsumption:
                         ),
                         max_members=self.max_variant_members,
                     )
-                prefix = self._apply_lazy_iterator_callback_effect(
+                prefix = apply_lazy_iterator_callback_effect(
                     iterator_expr,
                     effect,
                     prefix,
@@ -261,17 +271,17 @@ class LazyIteratorConsumption:
         current = env
         for callback_args in batch:
             for source_expr, source_value in zip(
-                self._lazy_iterator_source_exprs(effect),
+                lazy_iterator_source_exprs(effect),
                 effect.source_values,
                 strict=True,
             ):
-                current = self._apply_lazy_iterator_source_effects(
+                current = apply_lazy_iterator_source_effects(
                     source_expr,
                     source_value,
                     current,
                     next_source=next_source,
                 )
-            current = self._apply_lazy_iterator_callback_effect(
+            current = apply_lazy_iterator_callback_effect(
                 iterator_expr,
                 effect,
                 current,
@@ -300,6 +310,7 @@ class LazyIteratorConsumption:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> tuple[int, ...]:
+        dict_type_object_has_builtin_method = self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             return ()
         consumed: set[int] = set()
@@ -343,7 +354,7 @@ class LazyIteratorConsumption:
             if (
                 typ.kind == TypeKind.TYPE_OBJECT
                 and typ.args
-                and self._dict_type_object_has_builtin_method(typ.args[0], name)
+                and dict_type_object_has_builtin_method(typ.args[0], name)
                 and name == "fromkeys"
                 and args
             ):
@@ -361,10 +372,12 @@ class LazyIteratorConsumption:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         if method_name == "contains" and len(args) == 1:
             item_expr = arg_exprs[0] if arg_exprs else Literal(0)
-            current = self._apply_membership_effects(
+            current = apply_membership_effects(
                 item_expr,
                 args[0],
                 receiver_expr,
@@ -372,7 +385,7 @@ class LazyIteratorConsumption:
                 current,
                 stop_iteration_only=stop_iteration_only,
             )
-        return self._apply_builtin_method_iterable_consumption_effects(
+        return apply_builtin_method_iterable_consumption_effects(
             method_name,
             arg_exprs,
             receiver,
@@ -391,29 +404,33 @@ class LazyIteratorConsumption:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        builtin_method_consumed_iterable_indices = self._builtin_method_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_stop_prefix_and_normal_effects = self._apply_iterable_consumption_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
-            for index in self._builtin_method_consumed_iterable_indices(
+            for index in builtin_method_consumed_iterable_indices(
                 method_name, receiver, args
             ):
                 if index >= len(args):
                     continue
                 iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                stopped, current = self._apply_iterable_consumption_stop_prefix_and_normal_effects(
+                stopped, current = apply_iterable_consumption_stop_prefix_and_normal_effects(
                     iterable_expr,
-                    self._read_ref_like_value(args[index], current),
+                    read_ref_like_value(args[index], current),
                     current,
                 )
                 branch = branch.join(stopped, max_members=self.max_variant_members)
             return branch if branch.reachable else env
-        for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
+        for index in builtin_method_consumed_iterable_indices(method_name, receiver, args):
             if index >= len(args):
                 continue
             iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-            current = self._apply_iterable_consumption_effects(
+            current = apply_iterable_consumption_effects(
                 iterable_expr,
-                self._read_ref_like_value(args[index], current),
+                read_ref_like_value(args[index], current),
                 current,
                 stop_iteration_only=stop_iteration_only,
             )
@@ -427,25 +444,33 @@ class LazyIteratorConsumption:
         env: TypeEnv | None,
         arg_exprs: tuple[Expr, ...] = (),
     ) -> bool:
+        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dunder_backed_builtin_value_may_raise_stop_iteration = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sort_key_callback_may_raise_stop_iteration = self._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_consumed_iterable_indices = self._builtin_method_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_consumption_may_raise_stop_iteration = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         if method_name == "sort":
-            key, reverse = self._list_sort_key_reverse_args(args)
-            if reverse is not None and self._dunder_backed_builtin_value_may_raise_stop_iteration(
+            key, reverse = list_sort_key_reverse_args(args)
+            if reverse is not None and dunder_backed_builtin_value_may_raise_stop_iteration(
                 "bool", reverse, current
             ):
                 return True
             if reverse is not None:
-                current = self._apply_bool_like_value_effects(Literal(0), reverse, current)
-            if self._sort_key_callback_may_raise_stop_iteration(
+                current = apply_bool_like_value_effects(Literal(0), reverse, current)
+            if sort_key_callback_may_raise_stop_iteration(
                 "list.sort", key, receiver, current
             ):
                 return True
-        for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
+        for index in builtin_method_consumed_iterable_indices(method_name, receiver, args):
             if index >= len(args):
                 continue
-            iterable = self._read_ref_like_value(args[index], current)
-            if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
+            iterable = read_ref_like_value(args[index], current)
+            if iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
             iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-            current = self._apply_iterable_consumption_effects(iterable_expr, iterable, current)
+            current = apply_iterable_consumption_effects(iterable_expr, iterable, current)
         return False
