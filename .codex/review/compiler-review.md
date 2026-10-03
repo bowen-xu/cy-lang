@@ -2707,6 +2707,10 @@ native ABI 或 producer migration 判定。
 目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，提交 `e3a41a14`。未改变 gate 运行顺序、schema、fail-closed
 证据或 compiler/runtime ABI。
 
+随后为 `compiler_gate_primitive_support.py` 建立 LLJIT runtime capability Protocol，收口探针 summary 与生成器返回值；目标
+BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，primitive-support 精准回归 `2 passed / 3 subtests`，提交
+`0066dfe1`。未改变 primitive registry、LLJIT provider、gate schema 或 compiler/runtime ABI。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
