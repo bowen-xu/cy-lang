@@ -172,6 +172,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/summary_index_writes.py` 已将 summary index collaborator 的 pyright 忽略收敛到同一行受控 contract；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/adapters/cy_hir_adapter_part_01.py` 已补齐 HIR adapter contract 的 8 个 `@override` 并收窄 module body list 元素；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [x] `typeflow/adapters/cy_hir_adapter_part_08.py` 已补齐表达式、类型、赋值和控制流适配 contract 的 16 个 `@override`；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
+- [x] `typeflow/adapters/cy_hir_adapter_part_02.py` 已补齐函数/class contract 的 8 个 `@override`，并显式类型化字段/方法收集容器；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5652,3 +5653,6 @@ Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`�
 2026-10-04 PRE-002 HIR adapter part eight contract：为 `cy_hir_adapter_part_08.py` 补齐表达式/类型/赋值/控制流适配的 16 个
 `@override`，不改变 HIR 节点分派、引用种类、构造器和异常表达式映射。BasedPyright、Ruff、compileall 通过，HIR adapter 回归
 `168 passed`，提交 `a4b037da`。
+2026-10-04 PRE-002 HIR adapter part two contract：为 `cy_hir_adapter_part_02.py` 补齐 function/class contract 的 8 个 `@override`，
+并显式类型化 fields、methods、known_fields 容器，移除永不为真的 associated-type `None` 比较；不改变函数/类声明和构造器字段发现顺序。
+BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`，提交 `26dead18`。

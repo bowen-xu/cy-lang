@@ -2834,3 +2834,6 @@ TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `985f42d1`。该�
 2026-10-04 PRE-002 HIR adapter part eight contract：为 `cy_hir_adapter_part_08.py` 补齐表达式/类型/赋值/控制流适配的 16 个
 `@override`，保持 HIR 节点分派、引用种类、构造器和异常表达式映射；验证 BasedPyright、Ruff、compileall 与 HIR adapter 回归
 `168 passed`，提交 `a4b037da`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 HIR adapter part two contract：为 `cy_hir_adapter_part_02.py` 补齐 function/class contract 的 8 个 `@override`，
+并显式类型化 fields、methods、known_fields 容器，移除永不为真的 associated-type `None` 比较；验证 BasedPyright、Ruff、compileall 与
+HIR adapter 回归 `168 passed`，提交 `26dead18`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
