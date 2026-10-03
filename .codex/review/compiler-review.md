@@ -2539,3 +2539,8 @@ BasedPyright `0 errors`（77 existing warnings），提交 `78ba6194`；递归 s
 snapshot copy 调用，字段顺序、ownership 与 convergence comparison 保持不变。TypeFlow `2129 passed / 383 subtests`、
 Ruff/compileall 通过，目标 BasedPyright `0 errors`（76 existing warnings），提交 `a89c07b6`；递归 solver 本体、
 其他 TypeFlow 长方法与 PRE-013 最终门禁仍待完成。
+
+随后将 `engine_summary_solver.py` 的 direct+nested summary write-state 组装迁入 `summary_write_state.py`；solver 仅保留
+阶段顺序，字段布局、summary iteration 和 convergence 语义保持不变。TypeFlow `2129 passed / 383 subtests`、
+Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `8bee675f`；其他 TypeFlow summary/builtin 长方法、
+composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
