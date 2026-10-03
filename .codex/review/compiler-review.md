@@ -2588,6 +2588,12 @@ TypeFlow summary 精准测试 `158 passed / 54 subtests`、Ruff/compileall 通�
 deleted-slot materialization、region deletion 与后续 index/delete phase 顺序。delete-effects 精准回归 `38 passed`、
 Ruff/compileall 通过，提交 `0b51e387`。
 
+随后将 `summary_delete_effects.py` 的 definite parameter index、field-index、index-field 与
+field-index-field 四组 shape loop 分别提取为独立 helper；`apply_summary_definite_deletes` 仅保留 effect family
+顺序编排，保持 unknown-index、deleted-slot、ownership 与 region deletion 语义。delete-effects 精准回归 `38 passed`、
+Ruff/compileall 通过，提交 `c99446eb`；maybe delete、其余 summary/builtin 长方法、composition-root 完整迁移和
+PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。

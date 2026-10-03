@@ -5293,6 +5293,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - delete-effects 精准回归 `38 passed`，Ruff/compileall 通过，提交 `0b51e387`；其余 delete shape、summary/builtin
   长方法和最终门禁仍待处理。
 
+### 2026-10-04 PRE-010 TypeFlow definite delete shape helpers
+
+- 将 `summary_delete_effects.py` 的 definite parameter index、field-index、index-field 与
+  field-index-field 四组 shape loop 分别提取为独立 helper；`apply_summary_definite_deletes` 仅保留
+  field/index effect family 的顺序编排，保持 lookup environment、unknown-index 分支、deleted-slot
+  materialization、ownership 与 region deletion 语义不变。
+- delete-effects 精准回归 `38 passed`，Ruff/compileall 通过，提交 `c99446eb`；其余 maybe delete、
+  summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 
 - 重新运行 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的

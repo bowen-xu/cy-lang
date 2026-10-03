@@ -2683,3 +2683,8 @@ Ruff 通过，提交 `92b9a91f`。
 
 随后将 definite parameter-field delete loop 提取为 `summary_delete_effects.py` 内的独立 helper（提交 `0b51e387`）；
 精准回归 `38 passed`。该编排拆分不改变异常/容器语义、ownership、HIR/MIR/LLVM ABI 或语法实现范围。
+
+随后将 `summary_delete_effects.py` 的 definite parameter index、field-index、index-field 与
+field-index-field shape loop 拆为独立 helper（提交 `c99446eb`）；精准回归 `38 passed`，Ruff/compileall 通过。
+该纯编排拆分不改变语法行为、summary ownership、异常/容器语义、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR
+边界；maybe delete、其他长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
