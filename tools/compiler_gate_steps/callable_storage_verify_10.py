@@ -2,12 +2,119 @@
 
 from __future__ import annotations
 
-from tools.compiler_gate_state import CompilerGateState
+from typing import Protocol
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStorageVerifyState(Protocol):
+    """Explicit evidence contract for the callable-storage continuation checks."""
+
+    recursive_child_accessor_is_centralized: bool
+    recursive_child_accessor_external_indexing_removed: bool
+    mir_tuple_child_metadata_uses_shared_helper: bool
+    mir_variant_member_metadata_uses_shared_helper: bool
+    mir_ref_array_child_metadata_uses_shared_helpers: bool
+    codegen_tuple_child_metadata_uses_shared_helper: bool
+    codegen_variant_member_metadata_uses_shared_helper: bool
+    codegen_ref_array_child_metadata_uses_shared_helpers: bool
+    codegen_variant_member_value_type_uses_shared_helper: bool
+    codegen_owned_cleanup_uses_metadata_helper: bool
+    codegen_set_element_type_uses_shared_helper: bool
+    codegen_dict_value_type_uses_shared_helper: bool
+    codegen_list_element_type_uses_shared_helper: bool
+    plain_dict_view_and_iterator_support_fast_path: bool
+    function_ref_signature_uses_recursive_inner_storage_abi: bool
+    checks: dict[str, bool]
+    union_support_fast_path_ok: bool
+    codegen_callable_storage_meta_text: str
+    tuple_projection_direct_patterns: list[str]
+    type_object_constructor_result_bindings: list[tuple[str, str]]
+
+    codegen_array_element_metadata_raw_checks: dict[str, bool]
+    codegen_set_element_metadata_raw_checks: dict[str, bool]
+    codegen_list_dict_child_metadata_raw_checks: dict[str, bool]
+
+    type_object_static_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_constructor_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_tuple_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_list_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_dict_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_array_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_ref_container_callable_param_ir_checks: dict[str, bool]
+    type_object_constructor_cref_container_callable_param_ir_checks: dict[str, bool]
+    type_object_static_return_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_not_isinstance_ir_checks: dict[str, bool]
+    type_object_static_return_match_binding_ir_checks: dict[str, bool]
+    type_object_static_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    type_object_static_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_return_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_return_not_isinstance_ir_checks: dict[str, bool]
+    vref_dynamic_return_match_binding_ir_checks: dict[str, bool]
+    vref_dynamic_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    vref_dynamic_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_return_isinstance_ir_checks: dict[str, bool]
+    variant_method_return_match_binding_ir_checks: dict[str, bool]
+    variant_method_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_tuple_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_array_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_ref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+    variant_method_cref_container_callable_return_immediate_call_ir_checks: dict[str, bool]
+
+    container_array_value_type_abis: list[object]
+    constructor_result_variant_abis: list[object]
+    type_object_static_return_variant_abis: list[object]
+    variant_ref_member_variant_abis: list[object]
+    function_variant_signature_abis: list[object]
+    function_union_signature_abis: list[object]
+    function_ref_variant_signature_abis: list[object]
+    vref_wrapper_variant_abis: list[object]
+    vref_extract_variant_abis: list[object]
+    ptr_add_variant_abis: list[object]
+    raw_alloc_variant_abis: list[object]
+    global_variant_abis: list[object]
+    class_field_variant_abis: list[object]
+    inherited_field_offset_variant_abis: list[object]
+    closure_variant_abis: list[object]
+    closure_by_ref_variant_abis: list[object]
+    global_array_abis: list[object]
+    class_field_array_abis: list[object]
+    closure_copy_member_abis: list[object]
+    closure_release_member_abis: list[object]
+    variant_value_retain_member_abis: list[object]
+
+
+def run(state: _CallableStorageVerifyState) -> object:
     """执行当前 gate 阶段。
 
     Args:
