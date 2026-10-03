@@ -2862,3 +2862,6 @@ type-object 证据和 clean-context scanner 的 contract；验证 BasedPyright `
 2026-10-04 PRE-002 tools destructor policy workspace probes typing：为 `destructor_policy_workspace_04.py` 明确本地构造器/嵌套 helper/
 字段 alias 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected /
 8 subtests`，提交 `9437631f`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage evidence typing：为 `callable_storage_verify_11.py` 明确 recursive ABI evidence contract；
+验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `c41e5a5b`。
+该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、payload ownership、zero-cost EH 或 LLJIT/native ABI。

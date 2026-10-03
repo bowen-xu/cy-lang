@@ -2751,3 +2751,6 @@ cleanup/active-unwind IR 和检查映射边界；BasedPyright `0 errors / 0 warn
 2026-10-04 PRE-002 tools destructor policy workspace probes typing：为 `destructor_policy_workspace_04.py` 建立局部 Protocol，收窄
 本地构造器/嵌套 helper/字段 alias 探针的源文件路径、IR checks 和错误传播；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
 通过，精准回归 `1 passed / 94 deselected / 8 subtests`，提交 `9437631f`。
+2026-10-04 PRE-002 tools callable-storage evidence typing：为 `callable_storage_verify_11.py` 建立 recursive ABI evidence 类型别名
+与 state Protocol，收窄边界结果和稳定 hash 检查；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归 `1 passed /
+94 deselected / 29 subtests`，提交 `c41e5a5b`。
