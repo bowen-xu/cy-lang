@@ -109,7 +109,7 @@ def apply_summary_effects(
     )
     apply_contained_return_writes = (
         host
-        ._apply_summary_contained_and_return_field_writes
+        ._apply_summary_contained_and_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_delete_effects = (
         host
