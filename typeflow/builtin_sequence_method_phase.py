@@ -80,6 +80,173 @@ class _BuiltinSequenceMethodHost(Protocol):
     def _check_int_index(self, index: AbstractValue, context: str) -> None: ...
 
 
+def _infer_copy_method(
+    host: _BuiltinSequenceMethodHost,
+    receiver: AbstractValue,
+    args: list[AbstractValue],
+    call_expr: MethodCall | None,
+) -> AbstractValue | None:
+    """分析 list/dict/set copy，并保留静态常量和对象来源信息。"""
+
+    if args:
+        raise TypeFlowError("copy expects 0 arguments")
+    result = AbstractValue.bottom()
+    for typ in receiver.type_set.members:
+        if typ.kind not in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.DICT,
+            TypeKind.SET,
+        }:
+            return None
+        result_type = host._container_copy_result_type(receiver, typ)
+        result_kind = TypeKind.LIST if typ.kind == TypeKind.ILIST else typ.kind
+        object_ids = (
+            (host._container_site_id(call_expr, result_kind.value),)
+            if call_expr is not None
+            else ()
+        )
+        const_value = UNKNOWN_CONST
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
+            entries = host._static_list_entries(receiver)
+            prefix = (
+                host._static_list_prefix_entries(receiver)
+                if typ.kind == TypeKind.LIST
+                else None
+            )
+            if entries is not None:
+                const_value = entries
+            elif prefix is not None:
+                const_value = host._list_prefix_const_preserving_tail(receiver, prefix)
+        elif typ.kind == TypeKind.DICT:
+            entries = host._static_dict_entries(receiver)
+            if entries is not None:
+                const_value = entries
+        result = result.join(
+            AbstractValue.of_type(
+                str(result_type),
+                object_ids=object_ids,
+                local_ref_targets=receiver.local_ref_targets,
+                contained_object_ids=receiver.contained_object_ids,
+                const_value=const_value,
+                origin=f"{typ.kind.value}.copy",
+            ),
+            max_members=host.max_variant_members,
+        )
+    return result
+
+
+def _infer_string_method(
+    host: _BuiltinSequenceMethodHost,
+    name: str,
+    receiver: AbstractValue,
+    args: list[AbstractValue],
+    call_expr: MethodCall | None,
+) -> AbstractValue | None | object:
+    """分析字符串 builtin，非字符串方法返回未处理标记。"""
+
+    string_names = {
+        "startswith",
+        "__str__",
+        "endswith",
+        "find",
+        "rfind",
+        "index",
+        "rindex",
+        "count",
+        "replace",
+        "lower",
+        "upper",
+        "casefold",
+        "capitalize",
+        "title",
+        "swapcase",
+        "center",
+        "ljust",
+        "rjust",
+        "zfill",
+        "expandtabs",
+        "strip",
+        "lstrip",
+        "rstrip",
+        "removeprefix",
+        "removesuffix",
+        "split",
+        "rsplit",
+        "splitlines",
+        "partition",
+        "rpartition",
+        "join",
+        *STR_PREDICATE_METHODS,
+        "byte_at",
+        "byte_slice",
+        "codepoint_at",
+        "codepoint_len",
+        "grapheme_len",
+    }
+    if name not in string_names:
+        return BUILTIN_METHOD_UNHANDLED
+    if not all(typ == parse_type("str") for typ in receiver.type_set.members):
+        return BUILTIN_METHOD_UNHANDLED
+    result = AbstractValue.bottom()
+    for typ in receiver.type_set.members:
+        if typ != parse_type("str"):
+            return None
+        result = result.join(
+            host._infer_str_method(name, receiver, args, call_expr),
+            max_members=host.max_variant_members,
+        )
+    return result
+
+
+def _infer_list_mutation_method(
+    host: _BuiltinSequenceMethodHost,
+    name: str,
+    receiver: AbstractValue,
+    args: list[AbstractValue],
+) -> AbstractValue | None | object:
+    """分析 list 的 append/extend/insert 参数和返回值。"""
+
+    if name not in {"append", "extend", "insert"}:
+        return BUILTIN_METHOD_UNHANDLED
+    for typ in receiver.type_set.members:
+        if typ.kind != TypeKind.LIST or not typ.args:
+            return None
+        element_type = host._single_container_element_storage(
+            receiver, TypeKind.LIST
+        ) or str(typ.args[0])
+        if name == "append":
+            if len(args) != 1:
+                raise TypeFlowError("list.append expects 1 argument")
+            if not host._value_assignable_to_storage(args[0], element_type):
+                raise TypeFlowError(
+                    "list.append cannot accept "
+                    f"{args[0].type_set.to_storage_type()} for list element "
+                    f"type {typ.args[0]}"
+                )
+        elif name == "extend":
+            if len(args) != 1:
+                raise TypeFlowError("list.extend expects 1 argument")
+            if not host._iterable_value_assignable_to_storage(args[0], element_type):
+                element_set = host._iter_element_type_set(args[0])
+                element_storage = host._iter_element_storage_type(args[0], element_set)
+                raise TypeFlowError(
+                    f"list.extend cannot accept element type {element_storage} "
+                    f"for list element type {typ.args[0]}"
+                )
+        elif name == "insert":
+            if len(args) != 2:
+                raise TypeFlowError("list.insert expects 2 arguments")
+            host._check_int_index(args[0], "list.insert")
+            if not host._value_assignable_to_storage(args[1], element_type):
+                raise TypeFlowError(
+                    "list.insert cannot accept "
+                    f"{args[1].type_set.to_storage_type()} for list element "
+                    f"type {typ.args[0]}"
+                )
+    return AbstractValue.of_type("NoneType", origin=f"list.{name}")
+
+
 class BuiltinSequenceMethodPhase:
     """处理无需进入集合与字典分派的早期内建方法。"""
 
@@ -91,146 +258,11 @@ class BuiltinSequenceMethodPhase:
         call_expr: MethodCall | None,
     ) -> AbstractValue | None | object:
         if name == "copy":
-            if args:
-                raise TypeFlowError("copy expects 0 arguments")
-            result = AbstractValue.bottom()
-            handled = False
-            for typ in receiver.type_set.members:
-                if typ.kind not in {
-                    TypeKind.LIST,
-                    TypeKind.ILIST,
-                    TypeKind.DICT,
-                    TypeKind.SET,
-                }:
-                    return None
-                handled = True
-                result_type = self._container_copy_result_type(receiver, typ)
-                result_kind = TypeKind.LIST if typ.kind == TypeKind.ILIST else typ.kind
-                object_ids = (
-                    (self._container_site_id(call_expr, result_kind.value),)
-                    if call_expr is not None
-                    else ()
-                )
-                const_value = UNKNOWN_CONST
-                if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
-                    entries = self._static_list_entries(receiver)
-                    prefix = (
-                        self._static_list_prefix_entries(receiver)
-                        if typ.kind == TypeKind.LIST
-                        else None
-                    )
-                    if entries is not None:
-                        const_value = entries
-                    elif prefix is not None:
-                        const_value = self._list_prefix_const_preserving_tail(
-                            receiver, prefix
-                        )
-                elif typ.kind == TypeKind.DICT:
-                    entries = self._static_dict_entries(receiver)
-                    if entries is not None:
-                        const_value = entries
-                result = result.join(
-                    AbstractValue.of_type(
-                        str(result_type),
-                        object_ids=object_ids,
-                        local_ref_targets=receiver.local_ref_targets,
-                        contained_object_ids=receiver.contained_object_ids,
-                        const_value=const_value,
-                        origin=f"{typ.kind.value}.copy",
-                    ),
-                    max_members=self.max_variant_members,
-                )
-            if handled:
-                return result
-
-        if name in {
-            "startswith",
-            "__str__",
-            "endswith",
-            "find",
-            "rfind",
-            "index",
-            "rindex",
-            "count",
-            "replace",
-            "lower",
-            "upper",
-            "casefold",
-            "capitalize",
-            "title",
-            "swapcase",
-            "center",
-            "ljust",
-            "rjust",
-            "zfill",
-            "expandtabs",
-            "strip",
-            "lstrip",
-            "rstrip",
-            "removeprefix",
-            "removesuffix",
-            "split",
-            "rsplit",
-            "splitlines",
-            "partition",
-            "rpartition",
-            "join",
-            *STR_PREDICATE_METHODS,
-            "byte_at",
-            "byte_slice",
-            "codepoint_at",
-            "codepoint_len",
-            "grapheme_len",
-        } and all(typ == parse_type("str") for typ in receiver.type_set.members):
-            result = AbstractValue.bottom()
-            for typ in receiver.type_set.members:
-                if typ != parse_type("str"):
-                    return None
-                result = result.join(
-                    self._infer_str_method(name, receiver, args, call_expr),
-                    max_members=self.max_variant_members,
-                )
-            return result
-
-        if name in {"append", "extend", "insert"}:
-            for typ in receiver.type_set.members:
-                if typ.kind != TypeKind.LIST or not typ.args:
-                    return None
-                element_type = self._single_container_element_storage(
-                    receiver, TypeKind.LIST
-                ) or str(typ.args[0])
-                if name == "append":
-                    if len(args) != 1:
-                        raise TypeFlowError("list.append expects 1 argument")
-                    if not self._value_assignable_to_storage(args[0], element_type):
-                        raise TypeFlowError(
-                            "list.append cannot accept "
-                            f"{args[0].type_set.to_storage_type()} for list element "
-                            f"type {typ.args[0]}"
-                        )
-                elif name == "extend":
-                    if len(args) != 1:
-                        raise TypeFlowError("list.extend expects 1 argument")
-                    if not self._iterable_value_assignable_to_storage(
-                        args[0], element_type
-                    ):
-                        element_set = self._iter_element_type_set(args[0])
-                        element_storage = self._iter_element_storage_type(
-                            args[0], element_set
-                        )
-                        raise TypeFlowError(
-                            f"list.extend cannot accept element type {element_storage} "
-                            f"for list element type {typ.args[0]}"
-                        )
-                elif name == "insert":
-                    if len(args) != 2:
-                        raise TypeFlowError("list.insert expects 2 arguments")
-                    self._check_int_index(args[0], "list.insert")
-                    if not self._value_assignable_to_storage(args[1], element_type):
-                        raise TypeFlowError(
-                            "list.insert cannot accept "
-                            f"{args[1].type_set.to_storage_type()} for list element "
-                            f"type {typ.args[0]}"
-                        )
-            return AbstractValue.of_type("NoneType", origin=f"list.{name}")
+            return _infer_copy_method(self, receiver, args, call_expr)
+        string_result = _infer_string_method(self, name, receiver, args, call_expr)
+        if string_result is not BUILTIN_METHOD_UNHANDLED:
+            return string_result
+        list_result = _infer_list_mutation_method(self, name, receiver, args)
+        if list_result is not BUILTIN_METHOD_UNHANDLED:
+            return list_result
         return BUILTIN_METHOD_UNHANDLED
