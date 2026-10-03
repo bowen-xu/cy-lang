@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 from typing import Protocol
 
 from typeflow.domain import (
@@ -13,6 +12,7 @@ from typeflow.domain import (
 )
 from typeflow.functions import FunctionSummary
 from typeflow.model import Expr
+from typeflow.summary_binding_writes import apply_summary_direct_binding_writes
 from typeflow.summary_delete_effects import (
     apply_summary_definite_deletes,
     apply_summary_maybe_deletes,
@@ -114,64 +114,10 @@ class SummaryEffectBindingPhase:
         materialization_site: str | None,
     ) -> TypeEnv:
         """物化 summary 的 global、maybe-global 与 captured 直接写入。"""
-        current = env
-        for name, binding in summary.global_writes.items():
-            existing = current.lookup(name)
-            if existing is not None and existing.scope != "global":
-                continue
-            current = current.with_binding(
-                self._materialize_summary_binding(
-                    binding,
-                    summary.key,
-                    args,
-                    env=current,
-                    materialization_site=materialization_site,
-                )
-            )
-
-        for name, binding in summary.maybe_global_writes.items():
-            existing = current.lookup(name)
-            if existing is not None and existing.scope != "global":
-                continue
-            materialized = self._materialize_summary_binding(
-                binding,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            if existing is None:
-                current = current.with_binding(materialized)
-                continue
-            joined_value = existing.value.join(
-                materialized.value, max_members=self.max_variant_members
-            )
-            if (
-                existing.storage_type is not None
-                and joined_value.storage_type != existing.storage_type
-            ):
-                joined_value = replace(joined_value, storage_type=existing.storage_type)
-            current = current.with_binding(
-                replace(
-                    existing,
-                    value=joined_value,
-                    initialized=existing.initialized or materialized.initialized,
-                    version=max(existing.version, materialized.version),
-                )
-            )
-
-        for name, binding in summary.captured_writes.items():
-            existing = current.lookup(name)
-            if existing is None:
-                continue
-            materialized = self._materialize_summary_binding(
-                binding,
-                summary.key,
-                args,
-                env=current,
-                materialization_site=materialization_site,
-            )
-            current = current.with_binding(
-                replace(materialized, scope=existing.scope)
-            )
-        return current
+        return apply_summary_direct_binding_writes(
+            self,
+            summary,
+            args,
+            env,
+            materialization_site=materialization_site,
+        )
