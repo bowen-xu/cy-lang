@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from typeflow.domain import UNKNOWN_CONST, AbstractValue
 from typeflow.model import Literal, Name
 
@@ -60,13 +62,13 @@ def materialize_summary_dynamic_index(
         index = param_names.index(marker.name)
         if index < len(args) and args[index].const_value is not UNKNOWN_CONST:
             try:
-                hash(args[index].const_value)
+                _ = hash(args[index].const_value)
             except TypeError:
                 return None
             return args[index].const_value
     if isinstance(marker, Literal):
         try:
-            hash(marker.value)
+            _ = hash(marker.value)
         except TypeError:
             return None
         return marker.value
@@ -89,19 +91,26 @@ def materialize_summary_lvalue_owner(
             if len(arg.lvalue_targets) == 1:
                 return next(iter(arg.lvalue_targets))
         return owner
-    if not isinstance(owner, tuple) or not owner:
+    if not isinstance(owner, tuple):
         return owner
-    kind = owner[0]
-    if kind in {"field", "index"} and len(owner) == 3:
-        nested = materialize_summary_lvalue_owner(owner[1], param_names, args)
-        return (kind, nested, owner[2])
-    if kind == "index_dynamic" and len(owner) in {2, 3}:
-        nested = materialize_summary_lvalue_owner(owner[1], param_names, args)
-        if len(owner) == 3:
+    owner_tuple = cast(tuple[object, ...], owner)
+    if not owner_tuple:
+        return owner_tuple
+    kind = owner_tuple[0]
+    if kind in {"field", "index"} and len(owner_tuple) == 3:
+        nested = materialize_summary_lvalue_owner(owner_tuple[1], param_names, args)
+        return (kind, nested, owner_tuple[2])
+    if kind == "index_dynamic" and len(owner_tuple) in {2, 3}:
+        nested = materialize_summary_lvalue_owner(owner_tuple[1], param_names, args)
+        if len(owner_tuple) == 3:
             index_value = materialize_summary_dynamic_index(
-                owner[2], param_names, args
+                owner_tuple[2], param_names, args
             )
             if index_value is not None:
                 return ("index", nested, index_value)
-        return (kind, nested, owner[2]) if len(owner) == 3 else (kind, nested)
-    return owner
+        return (
+            (kind, nested, owner_tuple[2])
+            if len(owner_tuple) == 3
+            else (kind, nested)
+        )
+    return owner_tuple
