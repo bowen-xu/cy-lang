@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import (
     COMPILER_GATE_ROOT,
@@ -10,12 +12,28 @@ from tools.compiler_gate_probe_contract import (
     compile_gate_file,
     compiler_gate_probe_errors,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyWorkspaceState(Protocol):
+    """声明本阶段的 hidden-boundary 源文件路径和 fail-closed 结果。"""
+
+    tmp: str
+    tmp_path: Path
+    errors: list[str]
+    checks: dict[str, bool]
+    hidden_helper_boundary_path: Path
+    hidden_try_finally_boundary_path: Path
+    hidden_manual_del_boundary_path: Path
+    hidden_staticmethod_boundary_path: Path
+    hidden_nested_staticmethod_boundary_path: Path
+    hidden_nested_self_method_boundary_path: Path
+    hidden_self_field_method_boundary_path: Path
+    cleanup_owning_nested_helper_field_alias_path: Path
+
+
+def run(state: _DestructorPolicyWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -23,7 +41,7 @@ def run(state: CompilerGateState) -> object:
 
     Returns:
         更新后的 gate 状态。"""
-    state.hidden_helper_boundary_path.write_text(
+    _ = state.hidden_helper_boundary_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def __init__(self):\n"
             + '                        raise RuntimeError("bad hidden constructor")\n\n  '
@@ -59,7 +77,7 @@ def run(state: CompilerGateState) -> object:
     state.hidden_try_finally_boundary_path = (
         state.tmp_path / "hidden_try_finally_boundary_destructor.cy"
     )
-    state.hidden_try_finally_boundary_path.write_text(
+    _ = state.hidden_try_finally_boundary_path.write_text(
         textwrap.dedent(
             "\n                def helper():\n                    try:\n               "
             + "         pass\n                    finally:\n                        pass"
@@ -95,7 +113,7 @@ def run(state: CompilerGateState) -> object:
     state.hidden_manual_del_boundary_path = (
         state.tmp_path / "hidden_manual_del_boundary_destructor.cy"
     )
-    state.hidden_manual_del_boundary_path.write_text(
+    _ = state.hidden_manual_del_boundary_path.write_text(
         textwrap.dedent(
             "\n                class Item:\n                    def __del__(self):\n   "
             + "                     pass\n\n                def helper():\n              "
@@ -132,7 +150,7 @@ def run(state: CompilerGateState) -> object:
     state.hidden_staticmethod_boundary_path = (
         state.tmp_path / "hidden_staticmethod_boundary_destructor.cy"
     )
-    state.hidden_staticmethod_boundary_path.write_text(
+    _ = state.hidden_staticmethod_boundary_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def __init__(self):\n"
             + '                        raise RuntimeError("bad hidden staticmethod constr'
@@ -170,7 +188,7 @@ def run(state: CompilerGateState) -> object:
     state.hidden_nested_staticmethod_boundary_path = (
         state.tmp_path / "hidden_nested_staticmethod_boundary_destructor.cy"
     )
-    state.hidden_nested_staticmethod_boundary_path.write_text(
+    _ = state.hidden_nested_staticmethod_boundary_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def __init__(self):\n"
             + '                        raise RuntimeError("bad hidden nested staticmethod'
@@ -209,7 +227,7 @@ def run(state: CompilerGateState) -> object:
     state.hidden_nested_self_method_boundary_path = (
         state.tmp_path / "hidden_nested_self_method_boundary_destructor.cy"
     )
-    state.hidden_nested_self_method_boundary_path.write_text(
+    _ = state.hidden_nested_self_method_boundary_path.write_text(
         textwrap.dedent(
             "\n                class Hidden:\n                    def __init__(self):\n"
             + '                        raise RuntimeError("bad hidden nested self method '
@@ -246,7 +264,7 @@ def run(state: CompilerGateState) -> object:
     state.hidden_self_field_method_boundary_path = (
         state.tmp_path / "hidden_self_field_method_boundary_destructor.cy"
     )
-    state.hidden_self_field_method_boundary_path.write_text(
+    _ = state.hidden_self_field_method_boundary_path.write_text(
         textwrap.dedent(
             "\n                class Hidden:\n                    def __init__(self):\n"
             + '                        raise RuntimeError("bad hidden field method constr'
