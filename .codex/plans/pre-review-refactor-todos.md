@@ -127,6 +127,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_schema/destructor_policy.py` 的 checks、IR object 与 errors 动态 payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/fibonacci.py` 的 timing、ratio、IR guard 与 native guard payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、residual、conversion 与 fallback payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_schema/exception_abi.py` 的 legacy inventory、boundary policy、payload escape 与 Cy-source totals payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5453,6 +5454,12 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 收口 `compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 类型。
 - BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过；primitive-support 精准回归 `2 passed / 3 subtests`，提交 `673b602b`；
   tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-002 tools exception ABI schema typing
+
+- 收口 `compiler_gate_schema/exception_abi.py` 的 legacy inventory、boundary policy、payload escape 与 Cy-source totals payload 类型。
+- BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过；相关 gate/schema 行为测试 `2 passed`，提交 `84cea3fb`；
+  tools reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-002 tools callable storage schema typing
 

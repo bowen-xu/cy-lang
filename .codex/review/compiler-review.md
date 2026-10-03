@@ -2676,6 +2676,11 @@ payload 类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compi
 提交 `673b602b`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；其他 tools 动态
 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
 
+随后收口 `compiler_gate_schema/exception_abi.py` 的 legacy inventory、boundary policy、payload escape 与 Cy-source totals
+payload 类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，相关 gate/schema 行为测试 `2 passed`，提交
+`84cea3fb`。未改变 exception ABI、zero-cost EH、fail-closed 证据或 HIR/MIR/LLVM、LLJIT/native IR 边界；tools reader/schema
+命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
