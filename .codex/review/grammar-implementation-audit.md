@@ -6,6 +6,12 @@
   BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`，提交 `ae63592a`。
 - 本批次只涉及 gate schema validator 的静态类型边界；未修改语法定义、生成 parser、HIR/MIR/LLVM ABI、zero-cost EH、LLJIT 或 native IR。
 
+### 2026-10-04 PRE-002 tools destructor policy schema typing
+
+- `tools/compiler_gate_schema/destructor_policy.py` 的 checks、IR object、动态嵌套检查与 errors 数组已完成显式类型收窄；
+  BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `12 passed / 665 subtests`，提交 `f1ecebd7`。
+- 本批次只涉及 gate schema validator 的静态类型边界；未修改语法定义、生成 parser、HIR/MIR/LLVM ABI、zero-cost EH、LLJIT 或 native IR。
+
 > 审计日期：2026-08-15
 > 重构后更新：2026-08-14
 > 设计基线：`.codex/design/grammar.md`

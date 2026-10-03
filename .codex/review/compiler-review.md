@@ -2661,6 +2661,11 @@ PRE-013 最终门禁仍未完成。
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。
 
+随后收口 `compiler_gate_schema/destructor_policy.py` 的 checks、各类 IR object、动态嵌套检查与 errors 数组类型；目标
+BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `12 passed / 665 subtests` 通过，提交 `f1ecebd7`。
+未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；tools 其他动态 payload、
+reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；
