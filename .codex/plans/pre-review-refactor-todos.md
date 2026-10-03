@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,103 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,062 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5813,3 +5813,6 @@ membership、operator、pattern 和 assignment prefix 分支显式绑定 host co
 2026-10-04 PRE-002 TypeFlow iterator values collaborator boundary：为 `engine_iterator_values.py` 的 enumerate/zip 静态物化、lazy iterator effect、prefix
 child facts 和 const tuple 解析显式绑定 host collaborators，移除 87 个 protected/unknown-type warnings；目标 BasedPyright、Ruff、compileall 通过，
 iterator/zip/enumerate 精准回归 `477 passed / 50 subtests`，提交 `b7dd171d`；当前 TypeFlow 快照为 `7 errors / 6,103 warnings`。
+2026-10-04 PRE-002 TypeFlow bool-reduction collaborator boundary：为 `engine_bool_reduction_effects.py` 的 static/lazy iterator cursor、prefix stop、bool-like
+effect 和 pending-group 处理显式绑定 host collaborators，移除 41 个 protected-use warnings；目标 BasedPyright、Ruff、compileall 通过，bool/lazy-iterator
+精准回归 `90 passed / 10 subtests`，提交 `ec32c78a`；当前 TypeFlow 快照为 `7 errors / 6,062 warnings`。

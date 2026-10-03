@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow bool-reduction collaborator boundary
+
+- `typeflow/engine_bool_reduction_effects.py` 的 static/lazy iterator cursor、prefix stop、bool-like effect 和 pending-group 处理已显式绑定 host collaborators，移除 41 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，bool/lazy-iterator 精准回归 `90 passed / 10 subtests`，提交 `ec32c78a`。
+- 本批次只收窄 bool-reduction effect 的跨职责调用边界，不改变 iterator cursor、bool reduction、StopIteration effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow iterator values collaborator boundary
 
 - `typeflow/engine_iterator_values.py` 的 enumerate/zip 静态物化、lazy iterator effect、prefix child facts 和 const tuple 解析已显式绑定 host collaborators，移除 87 个 protected/unknown-type warnings；BasedPyright、Ruff、compileall 通过，iterator/zip/enumerate 精准回归 `477 passed / 50 subtests`，提交 `b7dd171d`。
