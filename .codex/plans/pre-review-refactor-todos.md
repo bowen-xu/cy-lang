@@ -168,6 +168,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/fixture_state.py` 已将 fixture 常量 tuple 分支收窄为 `tuple[object, ...]`，消除未知元素类型传播；BasedPyright、Ruff、compileall 通过，fixture 回归 `14 passed / 204 subtests`。
 - [x] `typeflow/engine_call_kwargs.py` 已收窄 builtin keyword host contract，并显式化 5 处错误文案拼接；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_builtin_method_effects.py` 已将 builtin mutation/effect 的受保护协作者绑定为显式局部 contract；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/incremental_session.py` 已收窄增量摘要 replay 的 engine collaborator、AST literal 和无返回值调用边界；BasedPyright、Ruff、compileall 通过，增量回归 `21 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5636,3 +5637,6 @@ compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提�
 2026-10-04 PRE-002 TypeFlow builtin effect collaborator boundary：为 `typeflow/engine_builtin_method_effects.py` 显式绑定 mutation、
 sort、container-fact、parameter-mutation 和 dict-pair 协作者，收窄受保护 host contract 访问；不改变 effect 顺序、ownership 或诊断。
 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `1297b4b4`。
+2026-10-04 PRE-002 TypeFlow incremental replay boundary：为 `typeflow/incremental_session.py` 收窄 summary replay、generic specialization、
+parameter signature 和 AST literal-eval 边界，并明确无返回值调用结果；不改变缓存失效、依赖重算或 summary 复用语义。BasedPyright、Ruff、
+compileall 通过，`tests/unit/test_typeflow.py -k incremental_session` 为 `21 passed`，提交 `01a9773e`。

@@ -2933,3 +2933,6 @@ keyword collaborator 访问，并将 5 处隐式字符串拼接改为显式拼�
 2026-10-04 PRE-002 TypeFlow builtin effect collaborator boundary：为 `typeflow/engine_builtin_method_effects.py` 显式绑定 mutation、
 sort、container-fact、parameter-mutation 和 dict-pair 协作者，收窄受保护 host contract 访问；验证 BasedPyright、Ruff、compileall 与
 TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `1297b4b4`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow incremental replay boundary：为 `typeflow/incremental_session.py` 收窄 summary replay、generic specialization、
+parameter signature 和 AST literal-eval 边界，并明确无返回值调用结果；验证 BasedPyright、Ruff、compileall 与增量回归 `21 passed`，
+提交 `01a9773e`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
