@@ -2813,3 +2813,6 @@ Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29
 2026-10-04 PRE-002 TypeFlow fixture mapping boundary：为 `typeflow/fixture_runner.py` 的字符串/可选字符串 JSON mapping 建立显式
 `dict[str, object]` 边界并移除未使用 helper；验证 BasedPyright、Ruff、compileall 与 `tests/unit/test_typeflow_fixtures.py`
 `14 passed / 204 subtests`，提交 `ed6fb2a5`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow fixture constant tuple boundary：为 `typeflow/fixture_state.py` 的常量 tuple 分支建立显式
+`tuple[object, ...]` 边界，消除未知元素类型传播；验证 BasedPyright、Ruff、compileall 与 fixture 回归 `14 passed / 204 subtests`，
+提交 `af504267`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
