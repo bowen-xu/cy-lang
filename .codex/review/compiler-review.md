@@ -2529,3 +2529,8 @@ convergence 顺序。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通
 extraction/join callbacks 传递协作边界；solver 仍保留 summary convergence 顺序。TypeFlow `2129 passed / 383 subtests`、
 Ruff/compileall 通过，目标 BasedPyright `0 errors`（77 existing warnings），提交 `7a059a22`；递归 solver 本体、其他
 TypeFlow 长方法与 PRE-013 最终门禁仍待完成。
+
+随后将 direct global/captured/parameter field/index write 编排迁入 `summary_direct_writes.py`；root 仅组合 direct 与
+nested state，保留原 callback 与 effect join 顺序。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标
+BasedPyright `0 errors`（77 existing warnings），提交 `78ba6194`；递归 solver 本体、其他 TypeFlow 长方法与 PRE-013
+最终门禁仍待完成。
