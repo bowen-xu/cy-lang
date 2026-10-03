@@ -54,7 +54,7 @@
 
 ### 2026-10-03 当前验证刷新
 
-- 全仓 coding-standard strict：`977 modules / 0 findings`；本轮新增 named method effect orchestration helper 后仍无规范发现。
+- 全仓 coding-standard strict：`978 modules / 0 findings`；本轮新增 callable cleanup gate reader 后仍无规范发现。
 - `compileall -q cyc typeflow tools`、Ruff、compiler dependency audit：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership audit `0 findings`。
 - TypeFlow 当前单元回归：`2129 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
 - 仍未宣称 PRE-013 完成：三大 composition root 完整 feature collaborator、特殊长函数/大模块实际拆分、全仓 BasedPyright warnings 与最终全量 compiler/ABI/LLJIT/native 复核仍在待办。
@@ -5024,6 +5024,15 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 41 warnings），
   compileall/Ruff 通过，coding-standard strict `977 modules / 0 findings`；提交 `5ccb8d93`。
 - 该批次只抽离总分派编排，不改变 custom summary 递归算法；其余 builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-03 PRE-010 tools callable cleanup gate reader
+
+- 将 `callable_storage_prepare_02.py::run` 开头的 callable copy/free/destructor 显式 `clean` 证据判定迁入
+  `callable_storage_prepare_cleanup.py`，通过最小 reader contract 读取权威源码；gate state 字段、fail-closed 布尔证据和后续阶段顺序不变。
+- 验证：compileall、Ruff、coding-standard strict `978 modules / 0 findings`、container cleanup structure `8 passed / 18 subtests`；
+  helper 运行时证据 `callable_cleanup_helpers_require_explicit_clean=True`，提交 `d6a3511e`。
+- `tests/unit/test_compiler_runtime_optimization_gate.py` 全量结果为 `92 passed / 3 failed / 746 subtests`；3 个失败均落在既有
+  `function_param_entry_resolved_type_fallback` / gate summary 基线，新增 reader 对应 check 为 true，未将该 gate 误报为全绿。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 

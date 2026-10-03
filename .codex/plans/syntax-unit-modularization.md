@@ -610,3 +610,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   `builtin_method_effect_orchestration.py`，通过窄 host contract 保持原分支和 receiver type join 顺序；custom summary 递归保持完整。
 - 保持 unknown external policy、`stop_iteration_only`、ownership 与 effect 顺序；当前单元回归
   `2129 passed / 383 subtests`，coding-standard strict `977 modules / 0 findings`，提交 `5ccb8d93`。
+
+### 2026-10-03：tools callable cleanup gate reader
+
+- 将 callable-storage prepare 阶段的 copy/free/destructor 显式 `clean` 源码证据判定拆到
+  `callable_storage_prepare_cleanup.py`，prepare root 只保留 state 写入和后续 gate 顺序。
+- 保持 fail-closed 证据、gate state 字段与后续步骤；container cleanup structure `8 passed / 18 subtests`，
+  coding-standard strict `978 modules / 0 findings`，提交 `d6a3511e`。全量 gate 的 3 个既有 summary 基线失败仍记录为未完成。
