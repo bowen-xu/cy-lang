@@ -94,6 +94,109 @@ class _FieldAssignmentHost(Protocol):
 class FieldAssignment:
     """处理字段左值、owner target 和字段 storage 校验。"""
 
+    def _update_static_slice_index_fact(
+        self: _FieldAssignmentHost,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        """应用 slice assignment 的静态容器事实更新。"""
+        if isinstance(index.const_value, SliceExpr):
+            updated = self._static_list_slice_assignment(
+                receiver, index.const_value, value
+            )
+            if updated is not None:
+                return self._replace_static_container_facts(
+                    receiver_expr, receiver, updated, env
+                )
+            prefix = self._static_list_prefix_entries(receiver)
+            if prefix is not None:
+                updated_prefix = self._static_list_prefix_slice_assignment(
+                    prefix, index.const_value, value
+                )
+                if updated_prefix is not None:
+                    return self._replace_static_container_facts(
+                        receiver_expr,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, updated_prefix),
+                        env,
+                    )
+                if self._list_prefix_tail_slice_assignment_preserves_prefix(
+                    prefix, index.const_value
+                ):
+                    return self._replace_static_container_facts(
+                        receiver_expr,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, prefix),
+                        env,
+                        extra_values=(value,),
+                    )
+                safe_prefix = self._list_prefix_slice_assignment_safe_prefix_entries(
+                    prefix, index.const_value
+                )
+                if safe_prefix is not None:
+                    return self._replace_static_container_facts(
+                        receiver_expr,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, safe_prefix),
+                        env,
+                        extra_values=(value,),
+                    )
+        return self._clear_static_container_facts(
+            receiver_expr, receiver, env, extra_values=(value,)
+        )
+
+    def _update_static_tuple_index_fact(
+        self: _FieldAssignmentHost,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv | None:
+        """应用 tuple index assignment 的静态事实更新。"""
+        if not self._value_has_type_kind(receiver, TypeKind.TUPLE):
+            return None
+        tuple_entries = self._static_tuple_entries(receiver)
+        if tuple_entries is not None and isinstance(index.const_value, int):
+            position = index.const_value
+            if position < 0:
+                position += len(tuple_entries)
+            if position < 0 or position >= len(tuple_entries):
+                raise TypeFlowError(f"tuple index {index.const_value} is out of range")
+            updated = list(tuple_entries)
+            updated[position] = value
+            return self._replace_static_container_facts(
+                receiver_expr, receiver, self._tuple_const_from_values(updated), env
+            )
+        tuple_const = self._tuple_runtime_const(receiver)
+        if not isinstance(tuple_const, tuple) or not isinstance(index.const_value, int):
+            return None
+        position = index.const_value
+        if position < 0:
+            position += len(tuple_const)
+        if position < 0 or position >= len(tuple_const):
+            raise TypeFlowError(f"tuple index {index.const_value} is out of range")
+        if value.const_value is not UNKNOWN_CONST:
+            updated_const = list(tuple_const)
+            updated_const[position] = value.const_value
+            return self._replace_static_container_facts(
+                receiver_expr, receiver, tuple(updated_const), env
+            )
+        updated_entries = [
+            AbstractValue.of_type(literal_type(item), const_value=item, origin="tuple index")
+            for item in tuple_const
+        ]
+        updated_entries[position] = value
+        return self._replace_static_container_facts(
+            receiver_expr,
+            receiver,
+            self._tuple_const_from_values(updated_entries),
+            env,
+        )
+
     def _assign_field_value_with_receiver(
         self: _FieldAssignmentHost,
         receiver: Expr,
@@ -329,87 +432,14 @@ class FieldAssignment:
         env: TypeEnv,
     ) -> TypeEnv:
         if self._is_slice_value(index):
-            if isinstance(index.const_value, SliceExpr):
-                updated = self._static_list_slice_assignment(receiver, index.const_value, value)
-                if updated is not None:
-                    return self._replace_static_container_facts(
-                        receiver_expr, receiver, updated, env
-                    )
-                prefix = self._static_list_prefix_entries(receiver)
-                if prefix is not None:
-                    updated_prefix = self._static_list_prefix_slice_assignment(
-                        prefix, index.const_value, value
-                    )
-                    if updated_prefix is not None:
-                        return self._replace_static_container_facts(
-                            receiver_expr,
-                            receiver,
-                            self._list_prefix_const_preserving_tail(receiver, updated_prefix),
-                            env,
-                        )
-                    if self._list_prefix_tail_slice_assignment_preserves_prefix(
-                        prefix, index.const_value
-                    ):
-                        return self._replace_static_container_facts(
-                            receiver_expr,
-                            receiver,
-                            self._list_prefix_const_preserving_tail(receiver, prefix),
-                            env,
-                            extra_values=(value,),
-                        )
-                    safe_prefix = self._list_prefix_slice_assignment_safe_prefix_entries(
-                        prefix, index.const_value
-                    )
-                    if safe_prefix is not None:
-                        return self._replace_static_container_facts(
-                            receiver_expr,
-                            receiver,
-                            self._list_prefix_const_preserving_tail(receiver, safe_prefix),
-                            env,
-                            extra_values=(value,),
-                        )
-            return self._clear_static_container_facts(
-                receiver_expr, receiver, env, extra_values=(value,)
+            return self._update_static_slice_index_fact(
+                receiver_expr, receiver, index, value, env
             )
-        if self._value_has_type_kind(receiver, TypeKind.TUPLE):
-            tuple_entries = self._static_tuple_entries(receiver)
-            if tuple_entries is not None and isinstance(index.const_value, int):
-                position = index.const_value
-                if position < 0:
-                    position += len(tuple_entries)
-                if position < 0 or position >= len(tuple_entries):
-                    raise TypeFlowError(f"tuple index {index.const_value} is out of range")
-                updated = list(tuple_entries)
-                updated[position] = value
-                return self._replace_static_container_facts(
-                    receiver_expr, receiver, self._tuple_const_from_values(updated), env
-                )
-            tuple_const = self._tuple_runtime_const(receiver)
-            if isinstance(tuple_const, tuple) and isinstance(index.const_value, int):
-                position = index.const_value
-                if position < 0:
-                    position += len(tuple_const)
-                if position < 0 or position >= len(tuple_const):
-                    raise TypeFlowError(f"tuple index {index.const_value} is out of range")
-                if value.const_value is not UNKNOWN_CONST:
-                    updated_const = list(tuple_const)
-                    updated_const[position] = value.const_value
-                    return self._replace_static_container_facts(
-                        receiver_expr, receiver, tuple(updated_const), env
-                    )
-                updated_entries = [
-                    AbstractValue.of_type(
-                        literal_type(item), const_value=item, origin="tuple index"
-                    )
-                    for item in tuple_const
-                ]
-                updated_entries[position] = value
-                return self._replace_static_container_facts(
-                    receiver_expr,
-                    receiver,
-                    self._tuple_const_from_values(updated_entries),
-                    env,
-                )
+        tuple_env = self._update_static_tuple_index_fact(
+            receiver_expr, receiver, index, value, env
+        )
+        if tuple_env is not None:
+            return tuple_env
         list_entries = self._static_list_entries(receiver)
         if list_entries is not None and isinstance(index.const_value, int):
             position = index.const_value
