@@ -176,6 +176,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/adapters/cy_hir_adapter_part_09.py` 已补齐调用、别名 scope、类型解析等 adapter contract 的 20 个 `@override`，并明确 scope pop 返回值；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [x] `typeflow/engine_expected_patterns.py` 已将 pattern/annotation/type-object/vref 协作者收敛为显式局部 host contract；BasedPyright、Ruff、compileall 通过，pattern 精准回归 `78 passed / 11 subtests`。
 - [x] `typeflow/summary_lvalue_mapping.py` 已将递归 lvalue owner/index tuple 收窄为显式 object tuple，并明确 hash/pop 返回值；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/summary_field_index_writes.py` 已将 definite/maybe field-index 写入的 host collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5668,3 +5669,6 @@ compileall 通过，pattern 精准回归 `78 passed / 11 subtests`，提交 `5a5
 2026-10-04 PRE-002 TypeFlow summary lvalue mapping：为 `summary_lvalue_mapping.py` 的递归 owner/index-dynamic tuple 建立显式
 `tuple[object, ...]` 边界，并明确 hash 与 lvalue-set 读取的返回值；不改变参数 owner、静态 index 或动态 index materialization。BasedPyright、
 Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `a9784cc2`。
+2026-10-04 PRE-002 TypeFlow summary field-index collaborator boundary：为 `summary_field_index_writes.py` 的 definite/maybe 写入路径
+显式绑定 field-path lookup、summary materialization、index fact 和 static-fact 协作者；不改变写入顺序、delete slot 过滤或 ownership。BasedPyright、
+Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `741df791`。
