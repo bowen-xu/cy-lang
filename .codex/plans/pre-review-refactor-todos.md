@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,283 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,190 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5807,3 +5807,6 @@ variance 语义。目标 BasedPyright、Ruff、compileall 通过，assignability
 2026-10-04 PRE-002 TypeFlow StopIteration calls collaborator boundary：为 `engine_stop_iteration_calls.py` 的 builtin/operator、iterable consumption、iterator
 protocol、method summary 和 lazy iterator effect 分支显式绑定 host collaborators，移除 83 个 protected/unused-result warnings；目标 BasedPyright、Ruff、
 compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f5808d52`；当前 TypeFlow 快照为 `7 errors / 6,283 warnings`。
+2026-10-04 PRE-002 TypeFlow expression StopIteration collaborator boundary：为 `engine_expression_stop_iteration.py` 的 type-object、conditional/boolop、
+membership、operator、pattern 和 assignment prefix 分支显式绑定 host collaborators，移除 93 个 protected-use warnings；目标 BasedPyright、Ruff、compileall
+通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f749d97c`；当前 TypeFlow 快照为 `7 errors / 6,190 warnings`。

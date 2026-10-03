@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow expression StopIteration collaborator boundary
+
+- `typeflow/engine_expression_stop_iteration.py` 的 type-object、conditional/boolop、membership、operator、pattern 和 assignment prefix 分支已显式绑定 host collaborators，移除 93 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f749d97c`。
+- 本批次只收窄表达式 StopIteration 与 assignment prefix 的跨职责调用边界，不改变 StopIteration 风险判定、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow StopIteration calls collaborator boundary
 
 - `typeflow/engine_stop_iteration_calls.py` 的 builtin/operator、iterable consumption、iterator protocol、method summary 和 lazy iterator effect 分支已显式绑定 host collaborators，移除 83 个 protected/unused-result warnings；BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f5808d52`。
