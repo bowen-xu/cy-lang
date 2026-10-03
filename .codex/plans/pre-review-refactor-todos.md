@@ -123,6 +123,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
   生成目录后当前 F821/F401 为 0，并已记录最新 BasedPyright 全仓快照。
 - [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。（已恢复，待分批处理）
 - [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（已恢复，待分批处理）
+- [x] `tools/compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、violation/error 数组已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5430,3 +5431,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 - coding-standard strict 已为 `994 modules / 0 findings`；BasedPyright warnings 仍是后续类型边界库存，不能宣称全量
   `0/0`，composition-root 和 PRE-013 长门禁仍未完成。
+
+### 2026-10-04 PRE-002 tools callable storage schema typing
+
+- 收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors 数组类型。
+- BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests` 通过，提交 `ae63592a`；
+  tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍待处理。
