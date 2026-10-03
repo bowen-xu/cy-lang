@@ -2640,6 +2640,10 @@ narrowing 与 summary join 已迁入 `builtin_method_custom_effects.py`，engine
 class/interface/type-object 与 primitive operator 查询；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright `0 errors / 65 existing warnings`、
 coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提交 `6ecc96f3`。
 
+2026-10-03 TypeFlow builtin expected annotations：字符串、序列/range、字典和集合参数 expected-type 已拆为纯 helper，
+保留 contains 优先级、element storage、dict default 和 sort callback 契约；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
+`0 errors / 29 existing warnings`、coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提交 `191021a8`。
+
 2026-10-03 tools callable cleanup reader contract：reader 的动态 host 依赖已收窄为显式源码参数，解决增量 state 的 Callable
 不变性冲突；目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `980 modules / 0 findings`、完整 gate
 `95 passed / 746 subtests`，提交 `50d434fa`。未改变 cleanup ABI 或 fail-closed 规则。

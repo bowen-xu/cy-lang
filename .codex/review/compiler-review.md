@@ -2477,3 +2477,7 @@ HIR/MIR/LLVM ABI；custom summary 递归算法、其余 builtin 长方法、完�
 unknown-index-field、owner 更新和 maybe join；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 38 existing warnings`，
 coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。未改变 delete-slot、field path、ownership、TypeFlow 收敛
 或 HIR/MIR/LLVM ABI；summary/builtin 其余长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。
+
+2026-10-03 TypeFlow builtin expected annotations：`MethodExpectedTypes` 的字符串、序列/range、字典和集合 expected-type
+判定已拆为纯 helper，root 只保留 contains 优先级与 receiver-kind 编排；TypeFlow `2129 passed / 383 subtests`、目标 BasedPyright
+`0 errors / 29 existing warnings`、coding-standard strict `980/0`、Ruff/compileall 通过，提交 `191021a8`。
