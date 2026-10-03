@@ -2662,3 +2662,13 @@ coding-standard strict `980 modules / 0 findings` 通过，提交 `4aec3871`。�
 
 新增 MIR dependency structure 回归锁定 single session owner：`13 passed / 11 subtests`、目标 BasedPyright `0 errors / 13 existing warnings`、
 Ruff 通过，提交 `92b9a91f`。
+
+### 2026-10-04 TypeFlow summary structure batch
+
+- summary solver 的 write-state、iteration、metadata、CFG analysis context 与 external summary materialization 已按真实职责
+  迁入独立模块；summary return object/ref target 映射也已迁为无状态 helper。相关 facade 仅保留显式 callback/context 装配，
+  不改变 HIR 声明顺序、TypeFlow ownership、summary convergence 或语法行为。
+- TypeFlow 完整单元回归保持 `2129 passed / 383 subtests`；coding-standard strict 当前为 `992 modules / 0 findings`。
+  本批次不涉及 `cyc/grammar/antlr/`、生成 registry、MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 或 `lljit/` 子模块。
+- 该记录只证明本批次结构重构的语法实现边界未变化；三大 composition root 的完整 session/collaborator 迁移、BasedPyright
+  warning 库存和 PRE-013 全量 compiler/ABI/LLJIT/native 门禁仍未完成。
