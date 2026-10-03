@@ -2562,3 +2562,8 @@ TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyr
 
 同日对 `tools/*.py` 执行 AST 复核，未发现 300–541 行的 `run` 或 `validate` 函数/方法；相关历史长方法待办关闭。
 剩余 tools gate reader/schema/lifecycle 命名与全量规范门禁仍保持未完成。
+
+随后将 `external_function_summary_phase.py` 的外部函数 return/effect/delete/write metadata 物化迁入
+`external_summary_materialization.py`；phase facade 仅保留显式 `ExternalFunctionSummaryHost` 转发，保持声明字段
+顺序、外部 summary 行为和 delete propagation。目标 BasedPyright `0 errors`、Ruff/compileall 通过，TypeFlow
+完整 `2129 passed / 383 subtests`，提交 `67e3ac09`。

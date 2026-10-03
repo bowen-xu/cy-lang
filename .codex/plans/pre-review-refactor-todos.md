@@ -514,6 +514,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `summary_metadata.py`；root 仅装配 direct-return resolver callbacks。
 - [x] `engine_summary_solver.py` 的 active-summary/effect-stack/CFG 分析上下文已迁入
   `summary_analysis.py`；root 仅传递显式 callbacks 与可变 session state。
+- [x] `external_function_summary_phase.py` 的外部声明 metadata/effect 物化已迁入
+  `external_summary_materialization.py`；phase facade 仅保留 typed host 转发。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5240,3 +5242,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 对 `tools/*.py` 重新执行 AST 复核，未发现 300–541 行的 `run` 或 `validate` 函数/方法；该历史长方法
   待办关闭。剩余 tools gate reader/schema/lifecycle 命名与全量规范门禁仍保持未完成。
+
+### 2026-10-04 PRE-010 TypeFlow external summary materialization
+
+- 将 `external_function_summary_phase.py` 的外部函数 return/effect/delete/write metadata 物化迁入
+  `external_summary_materialization.py`；phase facade 仅保留显式 `ExternalFunctionSummaryHost` 转发，声明字段
+  顺序和外部 summary 行为保持不变。
+- 目标 BasedPyright `0 errors`、Ruff/compileall 通过；TypeFlow 先修复一处遗漏的
+  `param_field_index_field_deletes` 后完整 `2129 passed / 383 subtests`，提交 `67e3ac09`。
