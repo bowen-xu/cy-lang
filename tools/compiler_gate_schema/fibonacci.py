@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import cast
 
 from tools.compiler_gate_policy import DEFAULT_EXTRA_IR_GUARD_OPTS
 from tools.compiler_gate_schema_runtime import (
@@ -11,6 +12,7 @@ from tools.compiler_gate_schema_runtime import (
     validate_fibonacci_o0_inline_body_guard,
     validate_fibonacci_timing_section,
 )
+from tools.json_contracts import object_map
 
 __all__: list[str] = []
 
@@ -33,14 +35,21 @@ def validate(summary: dict[str, object]) -> str | None:
         return cy_error
     if not isinstance(cpp, dict) or not isinstance(cy, dict):
         return "fibonacci summary JSON is missing timing sections"
+    cpp = cast(dict[str, object], cpp)
+    cy = cast(dict[str, object], cy)
     cpp_samples = cpp.get("samples")
     cy_samples = cy.get("samples")
     if not isinstance(cpp_samples, list) or not isinstance(cy_samples, list):
         return "fibonacci summary JSON timing sections must contain sample arrays"
+    cpp_samples = cast(list[object], cpp_samples)
+    cy_samples = cast(list[object], cy_samples)
     if len(cpp_samples) != len(cy_samples):
         return "fibonacci summary JSON C++ and Cy sample counts must match"
     ratio = summary.get("ratio")
-    if not isinstance(ratio, dict) or not isinstance(ratio.get("passed"), bool):
+    if not isinstance(ratio, dict):
+        return "fibonacci summary JSON is missing boolean field: ratio.passed"
+    ratio = cast(dict[str, object], ratio)
+    if not isinstance(ratio.get("passed"), bool):
         return "fibonacci summary JSON is missing boolean field: ratio.passed"
     ratio_value = ratio.get("cy_best_over_cpp_best")
     if not is_positive_finite_number(ratio_value):
@@ -68,6 +77,7 @@ def validate(summary: dict[str, object]) -> str | None:
     guards = summary.get("guards")
     if not isinstance(guards, dict):
         return "fibonacci summary JSON is missing object field: guards"
+    guards = cast(dict[str, object], guards)
     ir_error = validate_fibonacci_ir_guard(guards.get("ir"), "guards.ir")
     if ir_error is not None:
         return ir_error
@@ -78,15 +88,16 @@ def validate(summary: dict[str, object]) -> str | None:
     if not isinstance(extra_guards, list):
         return "fibonacci summary JSON is missing array field: guards.ir_extra"
     extra_by_opt: dict[str, dict[str, object]] = {}
-    for index, guard in enumerate(extra_guards):
+    for index, guard in enumerate(cast(list[object], extra_guards)):
         ir_error = validate_fibonacci_ir_guard(guard, f"guards.ir_extra[{index}]")
         if ir_error is not None:
             return ir_error
-        opt = guard.get("opt")
+        guard_map = object_map(guard)
+        opt = guard_map.get("opt")
         if isinstance(opt, str):
             if opt in extra_by_opt:
                 return "fibonacci IR extra guard optimization levels must be unique"
-            extra_by_opt[opt] = guard
+            extra_by_opt[opt] = guard_map
     missing_extra = [opt for opt in DEFAULT_EXTRA_IR_GUARD_OPTS if opt not in extra_by_opt]
     if missing_extra:
         return "fibonacci IR guard is missing required extra optimization levels: " + ", ".join(
@@ -100,10 +111,10 @@ def validate(summary: dict[str, object]) -> str | None:
     native_guard = guards.get("native")
     if not isinstance(native_guard, dict):
         return "fibonacci summary JSON is missing object field: guards.native"
+    native_guard = cast(dict[str, object], native_guard)
     if native_guard.get("skipped") is False:
         if native_guard.get("passed") is not True:
             return "fibonacci native guard did not pass"
     elif native_guard.get("skip_reason") != "non-darwin":
         return "fibonacci native guard may only be skipped on non-Darwin platforms"
-    return None
     return None
