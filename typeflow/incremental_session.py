@@ -184,7 +184,7 @@ class TypeFlowIncrementalSession:
         if old is None:
             return
         self._revisions[module_name] = self._revisions.get(module_name, 0) + 1
-        self._summary_cache.pop(module_name, None)
+        _ = self._summary_cache.pop(module_name, None)
         self._replace_reverse_import_edges(module_name, self._module_dependencies(old), ())
         self.mark_dirty(module_name)
 
@@ -244,7 +244,7 @@ class TypeFlowIncrementalSession:
                 engine_signature = self._module_summary_signature(engine_summary)
                 cached_signature = self._cached_summary_signature(cached)
                 if cached is None or name in recomputed_set or engine_signature != cached_signature:
-                    self._cache_module_summary(name, engine_summary)
+                    _ = self._cache_module_summary(name, engine_summary)
                 elif not self._cached_summary_valid(name, cached):
                     self._summary_cache[name] = IncrementalModuleSummary(
                         module_name=name,
@@ -420,11 +420,13 @@ class TypeFlowIncrementalSession:
             function = self._function_for_summary_key(engine, module_name, key, args)
             if function is None:
                 continue
-            engine._summaries[key] = FunctionSummary(key=key)
+            summaries = engine._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            solve_function_summary = engine._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            summaries[key] = FunctionSummary(key=key)
             try:
-                engine._solve_function_summary(function, key, args)
+                _ = solve_function_summary(function, key, args)
             except (TypeFlowError, ValueError):
-                engine._summaries.pop(key, None)
+                _ = summaries.pop(key, None)
 
     def _function_for_summary_key(
         self,
@@ -433,6 +435,7 @@ class TypeFlowIncrementalSession:
         key: FunctionKey,
         args: list[AbstractValue],
     ) -> FunctionDef | None:
+        specialize_function = engine._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_names = (f"{module_name}.{key.name}", key.name)
         for lookup_name in lookup_names:
             for function in engine.functions.get(lookup_name, ()):
@@ -443,7 +446,7 @@ class TypeFlowIncrementalSession:
                 if not function.type_params:
                     continue
                 try:
-                    specialized = engine._specialize_function(function, args)
+                    specialized = specialize_function(function, args)
                 except (TypeFlowError, ValueError):
                     continue
                 if self._function_param_signature(engine, specialized) == key.param_signature:
@@ -453,7 +456,8 @@ class TypeFlowIncrementalSession:
     def _function_param_signature(
         self, engine: _IncrementalEngineAPI, function: FunctionDef
     ) -> tuple[str | None, ...]:
-        return tuple(engine._param_signature_item(param) for param in function.params)
+        param_signature_item = engine._param_signature_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return tuple(param_signature_item(param) for param in function.params)
 
     def _args_for_summary_key(self, key: FunctionKey) -> list[AbstractValue] | None:
         args = [
@@ -500,17 +504,17 @@ class TypeFlowIncrementalSession:
                 return UNSUPPORTED_STATIC_SIGNATURE
             return self._abstract_arg_from_storage_type(storage_type, const_value=inner)
         try:
-            return ast.literal_eval(signature)
+            return cast(object, ast.literal_eval(signature))
         except (SyntaxError, ValueError):
             return UNSUPPORTED_STATIC_SIGNATURE
 
     def _tuple_const_value_from_static_signature(self, signature: str) -> object:
         try:
-            value = ast.literal_eval(signature)
+            value = cast(object, ast.literal_eval(signature))
         except (SyntaxError, ValueError):
             value = UNSUPPORTED_STATIC_SIGNATURE
         if isinstance(value, tuple):
-            return value
+            return cast(tuple[object, ...], value)
         if value is not UNSUPPORTED_STATIC_SIGNATURE:
             return UNSUPPORTED_STATIC_SIGNATURE
         if not signature.endswith(")"):
@@ -797,9 +801,9 @@ class TypeFlowIncrementalSession:
             dependents = self._reverse_imports.get(imported)
             if dependents is None:
                 continue
-            dependents.discard(module_name)
+            _ = dependents.discard(module_name)
             if not dependents:
-                self._reverse_imports.pop(imported, None)
+                _ = self._reverse_imports.pop(imported, None)
         for imported in new_imports:
             self._reverse_imports.setdefault(imported, set()).add(module_name)
 
