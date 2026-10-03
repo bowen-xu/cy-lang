@@ -582,3 +582,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   承载 container restore、materialization、unknown-index-field、owner 更新和 maybe join；`SummaryEffectApplication` 只保留编排。
 - 保持 delete-slot、field path、materialization-site、静态容器事实和 ownership 语义；当前单元回归
   `2129 passed / 383 subtests`，coding-standard strict `973 modules / 0 findings`，提交 `2cfe5542`。
+
+### 2026-10-03：TypeFlow nested field-index-field orchestration
+
+- 将 summary 嵌套 field-index-field 的 required/maybe 循环拆到 `summary_field_index_field_writes.py`，只通过 host
+  contract 调用既有单项写入算法；不拆散递归/索引不变量。
+- 保持 delete-slot、field path、materialization-site、maybe join 与 ownership 顺序；当前单元回归
+  `2129 passed / 383 subtests`，coding-standard strict `974 modules / 0 findings`，提交 `a056b379`。

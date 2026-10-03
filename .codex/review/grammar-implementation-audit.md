@@ -2584,3 +2584,9 @@ receiver expression、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
 owner 更新和 maybe join；`engine_summary_effects.py` 仅保留阶段顺序。TypeFlow `2129 passed / 383 subtests`，
 目标 BasedPyright `0 errors`（38 条既有 warning），coding-standard strict `973 modules / 0 findings`；提交 `2cfe5542`。
 未改变 delete-slot、field path、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow nested field-index-field orchestration：summary 嵌套 field-index-field 的 required/maybe 循环已迁入
+`summary_field_index_field_writes.py`，通过窄 host contract 调用既有单项写入 helper，`engine_summary_effects.py` 仅保留阶段顺序。
+TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（20 条既有 warning），coding-standard strict
+`974 modules / 0 findings`；提交 `a056b379`。未改变 delete-slot、field path、materialization-site、maybe join、ownership
+顺序或 HIR/MIR/LLVM ABI。
