@@ -2736,3 +2736,8 @@ Ruff/compileall 与 gate evidence `10 passed / 30 subtests` 通过。该类型�
 `70933f32`）；目标 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure `1 passed / 19 subtests`
 通过。该类型收窄不改变 gate summary、fail-closed 证据或语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema 命名、
 TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
+随后将 `compiler_gate_blockers.py` 的 stage evidence 协作边界收窄为 `Mapping[str, object]`（提交 `2013c6c1`）；目标
+BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure `1 passed / 19 subtests` 通过。该类型
+收窄不改变 blocker status、completion matrix、fail-closed 证据或语法/ABI/LLJIT 边界；tools 其他动态 payload、reader/schema
+命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。

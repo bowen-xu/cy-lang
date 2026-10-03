@@ -398,6 +398,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `compiler_gate_evidence.py` 的 TypedDict 迁移后动态 unknown 诊断已收口，目标 BasedPyright 达到 `0 errors / 0 warnings`。
 - [x] `compiler_gate_combine.py` 的 Fibonacci extra IR guard 与 completion reason 类型诊断已收口，目标 BasedPyright 达到
   `0 errors / 0 warnings`。
+- [x] `compiler_gate_blockers.py` 已将 stage evidence 协作边界收窄为 `Mapping[str, object]`，并清除 blocker detail 的
+  unknown 类型传播；目标 BasedPyright 达到 `0 errors / 0 warnings`。
 - [x] 不按编号机械一对一改名；TypeFlow 按真实职责批次拆分并在每批运行窄回归后再继续。
 
 验收：旧机械路径生产 import 为 0；每个职责 family 有结构测试、Ruff/BasedPyright 0/0 和窄行为测试。
@@ -5393,6 +5395,14 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   不改变 gate summary、full-goal blocker 或 fail-closed 语义。
 - BasedPyright `tools/compiler_gate_combine.py` 达到 `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure
   精准测试 `1 passed / 19 subtests` 通过，提交 `70933f32`；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和
+  PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-002 tools gate blocker evidence typing
+
+- 将 `compiler_gate_blockers.py` 的 stage evidence 参数收窄为 `Mapping[str, object]`，为 blocker detail、completion blocker
+  列表与 evidence matrix 补齐显式类型；不改变 blocker status、completion matrix 或 fail-closed 逻辑。
+- BasedPyright `tools/compiler_gate_blockers.py` 达到 `0 errors / 0 warnings`，Ruff/compileall 与 gate dependency structure
+  精准测试 `1 passed / 19 subtests` 通过，提交 `2013c6c1`；tools 其他动态 payload、reader/schema 命名、TypeFlow/cyc 类型库存和
   PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
