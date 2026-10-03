@@ -125,37 +125,47 @@ class BoolReductionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv | None:
-        if not self._can_rewrite_static_iterator_cursor(iterator):
+        can_rewrite = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reduction_plans = self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_stop = self._apply_bool_like_value_prefix_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_effects = self._apply_bool_like_value_sequence_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_prefix = self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        local_refs = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_static = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not can_rewrite(iterator):
             return None
-        entries = self._static_iter_entries(iterator)
+        entries = static_entries(iterator)
         prefix_mode = False
         if entries is None:
-            entries = self._static_iter_prefix_entries(iterator)
+            entries = prefix_entries(iterator)
             if entries is None:
                 return None
             prefix_mode = True
-        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
+        plans = reduction_plans(name, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             if stop_iteration_only:
-                stopped = self._apply_bool_like_value_prefix_stop_effects(entries[:count], env)
+                stopped = prefix_stop(entries[:count], env)
                 branch = branch.join(stopped, max_members=self.max_variant_members)
                 continue
-            current = self._apply_bool_like_value_sequence_effects(entries[:count], env)
+            current = sequence_effects(entries[:count], env)
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
             updated = (
-                self._replace_iter_prefix_value(iterator, remaining)
+                replace_prefix(iterator, remaining)
                 if prefix_mode
                 else replace(
                     iterator,
                     const_value=("iter_static", remaining),
-                    local_ref_targets=self._values_local_ref_targets(remaining),
-                    contained_object_ids=self._values_contained_object_ids(remaining),
+                    local_ref_targets=local_refs(remaining),
+                    contained_object_ids=contained_ids(remaining),
                 )
             )
             branch = branch.join(
-                self._assign_static_iterator_expr(iterator_expr, updated, current),
+                assign_static(iterator_expr, updated, current),
                 max_members=self.max_variant_members,
             )
         return branch if branch.reachable else env
@@ -168,13 +178,16 @@ class BoolReductionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
+        reduction_plans = self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_stop = self._apply_bool_like_value_prefix_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_effects = self._apply_bool_like_value_sequence_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        plans = reduction_plans(name, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, _ in plans:
             current = (
-                self._apply_bool_like_value_prefix_stop_effects(entries[:count], env)
+                prefix_stop(entries[:count], env)
                 if stop_iteration_only
-                else self._apply_bool_like_value_sequence_effects(entries[:count], env)
+                else sequence_effects(entries[:count], env)
             )
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch if branch.reachable else env
@@ -184,9 +197,10 @@ class BoolReductionEffects:
         values: tuple[AbstractValue, ...],
         env: TypeEnv,
     ) -> TypeEnv:
+        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         for index, value in enumerate(values):
-            current = self._apply_bool_like_value_effects(
+            current = apply_bool(
                 Literal(index),
                 value,
                 current,
@@ -199,12 +213,14 @@ class BoolReductionEffects:
         values: tuple[AbstractValue, ...],
         env: TypeEnv,
     ) -> TypeEnv:
+        value_may_raise = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         branch = TypeEnv.unreachable()
         prefix = env
         for index, value in enumerate(values):
-            if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, prefix):
+            if value_may_raise("bool", value, prefix):
                 branch = branch.join(
-                    self._apply_bool_like_value_effects(
+                    apply_bool(
                         Literal(index),
                         value,
                         prefix,
@@ -213,7 +229,7 @@ class BoolReductionEffects:
                     ),
                     max_members=self.max_variant_members,
                 )
-            prefix = self._apply_bool_like_value_effects(
+            prefix = apply_bool(
                 Literal(index),
                 value,
                 prefix,
@@ -229,18 +245,20 @@ class BoolReductionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_static = self._apply_lazy_iterator_static_consumption_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not iterator.lazy_iterator_effects:
             return env
         current = TypeEnv.unreachable()
         for effect in iterator.lazy_iterator_effects:
-            branch = self._apply_lazy_iterator_static_consumption_effect(
+            branch = apply_static(
                 iterator_expr,
                 effect,
                 env,
                 stop_iteration_only=stop_iteration_only,
             )
             if not branch.reachable:
-                branch = self._apply_lazy_iterator_effect(
+                branch = apply_effect(
                     iterator_expr,
                     effect,
                     env,
@@ -258,16 +276,20 @@ class BoolReductionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        static_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_reduction = self._apply_lazy_iterator_static_bool_reduction_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effects = self._apply_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not iterator.lazy_iterator_effects:
             return env
-        entries = self._static_iter_entries(iterator)
+        entries = static_entries(iterator)
         prefix_mode = False
         if entries is None:
-            entries = self._static_iter_prefix_entries(iterator)
+            entries = prefix_entries(iterator)
             prefix_mode = entries is not None
         current = TypeEnv.unreachable()
         for effect in iterator.lazy_iterator_effects:
-            branch = self._apply_lazy_iterator_static_bool_reduction_effect(
+            branch = static_reduction(
                 name,
                 iterator_expr,
                 iterator,
@@ -278,7 +300,7 @@ class BoolReductionEffects:
                 stop_iteration_only=stop_iteration_only,
             )
             if not branch.reachable:
-                branch = self._apply_lazy_iterator_effects(
+                branch = apply_effects(
                     iterator_expr,
                     iterator,
                     env,
@@ -299,14 +321,27 @@ class BoolReductionEffects:
         prefix_mode: bool = False,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        batches = self._lazy_iterator_all_arg_group_batches(effect)
+        all_batches = self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reduction_plans = self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_stop = self._apply_lazy_iterator_static_prefix_stop_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        after_pending = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        advance_by_count = self._advance_lazy_iterator_effects_by_count  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_prefix = self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        local_refs = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_static = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        batches = all_batches(effect)
         if entries is None or not batches:
             return TypeEnv.unreachable()
-        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(batches))
+        plans = reduction_plans(name, entries, len(batches))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             if stop_iteration_only:
-                stopped = self._apply_lazy_iterator_static_prefix_stop_effect(
+                stopped = prefix_stop(
                     iterator_expr,
                     effect,
                     env,
@@ -318,21 +353,21 @@ class BoolReductionEffects:
                 continue
             current = env
             for index, batch in enumerate(batches[:count]):
-                current = self._apply_lazy_iterator_effect_batch(
+                current = apply_batch(
                     iterator_expr,
                     effect,
                     current,
                     batch,
                     next_source=True,
                 )
-                current = self._apply_bool_like_value_effects(
+                current = apply_bool(
                     Literal(index),
                     entries[index],
                     current,
                     call_site=f"lazy:{effect.kind}:bool-reduction{index}",
                 )
             if include_exhaustion and effect.stop_arg_groups:
-                current = self._apply_lazy_iterator_effect_batch(
+                current = apply_batch(
                     iterator_expr,
                     effect,
                     current,
@@ -340,24 +375,24 @@ class BoolReductionEffects:
                     next_source=True,
                 )
             if include_exhaustion and prefix_mode and effect.pending_arg_groups:
-                current = self._apply_lazy_iterator_effect_batch(
+                current = apply_batch(
                     iterator_expr,
                     effect,
                     current,
                     effect.pending_arg_groups,
                     next_source=True,
                 )
-                current = self._apply_lazy_iterator_effect(
+                current = apply_effect(
                     iterator_expr,
-                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    after_pending(effect),
                     current,
                     next_source=True,
                 )
                 dynamic_item = AbstractValue.from_type_set(
-                    self._iter_element_type_set(iterator),
+                    element_type_set(iterator),
                     origin=f"{name} dynamic tail item",
                 )
-                current = self._apply_bool_like_value_effects(
+                current = apply_bool(
                     Literal(len(entries)),
                     dynamic_item,
                     current,
@@ -365,17 +400,17 @@ class BoolReductionEffects:
                 )
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
-            lazy_iterator_effects = self._advance_lazy_iterator_effects_by_count(
+            lazy_iterator_effects = advance_by_count(
                 iterator.lazy_iterator_effects,
                 consumed,
             )
             if include_exhaustion and prefix_mode:
                 lazy_iterator_effects = tuple(
-                    self._lazy_iterator_effect_after_pending_groups(lazy_effect)
+                    after_pending(lazy_effect)
                     for lazy_effect in lazy_iterator_effects
                 )
             updated_iterator = (
-                self._replace_iter_prefix_value(
+                replace_prefix(
                     iterator,
                     remaining,
                     lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
@@ -384,12 +419,12 @@ class BoolReductionEffects:
                 else replace(
                     iterator,
                     const_value=("iter_static", remaining),
-                    local_ref_targets=self._values_local_ref_targets(remaining),
-                    contained_object_ids=self._values_contained_object_ids(remaining),
+                    local_ref_targets=local_refs(remaining),
+                    contained_object_ids=contained_ids(remaining),
                     lazy_iterator_effects=lazy_iterator_effects if remaining else (),
                 )
             )
-            current = self._assign_static_iterator_expr(iterator_expr, updated_iterator, current)
+            current = assign_static(iterator_expr, updated_iterator, current)
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 
@@ -398,7 +433,8 @@ class BoolReductionEffects:
         effects: tuple[LazyIteratorEffect, ...],
         count: int,
     ) -> tuple[LazyIteratorEffect, ...]:
+        advance = self._advance_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         advanced = effects
         for _ in range(count):
-            advanced = self._advance_lazy_iterator_effects(advanced)
+            advanced = advance(advanced)
         return advanced
