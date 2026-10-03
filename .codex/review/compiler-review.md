@@ -2666,6 +2666,11 @@ BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准�
 未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；tools 其他动态 payload、
 reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
 
+随后收口 `compiler_gate_schema/fibonacci.py` 的 timing、ratio、IR guard、extra optimization guard 与 native guard payload 类型；
+目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过；Fibonacci schema/组合精准测试 `4 passed / 11 subtests`，
+命令构造测试 `1 passed`，提交 `2ef717be`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native
+IR 边界；其他 tools 动态 payload、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；

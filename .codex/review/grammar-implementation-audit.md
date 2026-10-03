@@ -6,6 +6,12 @@
   BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`，提交 `ae63592a`。
 - 本批次只涉及 gate schema validator 的静态类型边界；未修改语法定义、生成 parser、HIR/MIR/LLVM ABI、zero-cost EH、LLJIT 或 native IR。
 
+### 2026-10-04 PRE-002 tools fibonacci schema typing
+
+- `tools/compiler_gate_schema/fibonacci.py` 的 timing、ratio、IR guard、extra optimization guard 与 native guard payload 已完成显式类型收窄；
+  BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准测试 `4 passed / 11 subtests` + `1 passed`，提交 `2ef717be`。
+- 本批次只涉及 gate schema validator 的静态类型边界；未修改语法定义、生成 parser、HIR/MIR/LLVM ABI、zero-cost EH、LLJIT 或 native IR。
+
 ### 2026-10-04 PRE-002 tools destructor policy schema typing
 
 - `tools/compiler_gate_schema/destructor_policy.py` 的 checks、IR object、动态嵌套检查与 errors 数组已完成显式类型收窄；
