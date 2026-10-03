@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirCall
 
@@ -26,6 +26,7 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def _adapt_call_args_for_call(
         self: _CyHIRAdapterHost, node: HirCall
     ) -> tuple[Expr, ...]:
@@ -66,6 +67,7 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             index = end
         return tuple(adapted)
 
+    @override
     def _call_unpack_temp_index(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[str | None, int | None]:
@@ -85,6 +87,7 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return None, None
         return obj.name, int(index.value)
 
+    @override
     def _adapt_call_kwargs(
         self: _CyHIRAdapterHost, kwargs: Mapping[str, object]
     ) -> tuple[tuple[str, Expr], ...]:
@@ -97,6 +100,7 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             adapted.append((name, self.adapt_expr(value)))
         return tuple(adapted)
 
+    @override
     def _adapt_kwarg_unpacks(
         self: _CyHIRAdapterHost, kw_unpack_args: Sequence[object]
     ) -> tuple[KwStarArg, ...]:
@@ -108,6 +112,7 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             adapted.append(KwStarArg(self.adapt_expr(value)))
         return tuple(adapted)
 
+    @override
     def _generic_class_name(
         self: _CyHIRAdapterHost, name: str, type_args: Sequence[object]
     ) -> str:
@@ -115,11 +120,13 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return name
         return f"{name}[{', '.join(self._adapt_type_name(arg) for arg in type_args)}]"
 
+    @override
     def _adapt_binop_name(self: _CyHIRAdapterHost, op: str) -> str:
         if op == "notin":
             return "not in"
         return op
 
+    @override
     def _array_size(self: _CyHIRAdapterHost, size: object) -> int | str | None:
         if size is None:
             return size

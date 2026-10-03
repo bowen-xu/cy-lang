@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 if TYPE_CHECKING:
     from typeflow.adapters.cy_hir_contract import (
@@ -27,6 +27,7 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def _constructor_field_value_type(
         self: _CyHIRAdapterHost,
         value: object,
@@ -48,12 +49,14 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return self._generic_class_name(value.class_name, value.type_args)
         return None
 
+    @override
     def _method_source_name(self: _CyHIRAdapterHost, node: object) -> str:
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)
         source_name = optional_attribute(node, "source_name", None)
         return source_name if isinstance(source_name, str) else node.name
 
+    @override
     def adapt_protocol(
         self: _CyHIRAdapterHost, node: object, *, module: str | None = None
     ) -> InterfaceDef:
@@ -88,6 +91,7 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             module=module,
         )
 
+    @override
     def _qualify_owner_associated_type_function_annotations(
         self: _CyHIRAdapterHost,
         function: FunctionDef,
@@ -116,6 +120,7 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             ),
         )
 
+    @override
     def _qualify_owner_associated_type_annotation(
         self: _CyHIRAdapterHost,
         annotation: str | None,
@@ -136,6 +141,7 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._qualify_owner_associated_type_key(typ, owner_ref, associated_names)
         )
 
+    @override
     def _qualify_owner_associated_type_key(
         self: _CyHIRAdapterHost,
         typ: TypeKey,
@@ -158,6 +164,7 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             module=typ.module,
         )
 
+    @override
     def adapt_param(self: _CyHIRAdapterHost, node: object) -> FunctionParam:
         """提供 TypeFlow 的 adapt_param 操作。"""
         if not isinstance(node, cy.HirParam):

@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["SemanticHIRTypeRelation"]
 
 from collections.abc import Callable, Iterable
-from typing import Protocol, TypeVar
+from typing import Protocol, TypeVar, override
 
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.differential import TypeRelation
@@ -47,23 +47,24 @@ class SemanticHIRTypeRelation(TypeRelation):
         interface_by_qualified_name = {
             self._qualified_interface_name(interface): interface for interface in interfaces
         }
-        self._classes = tuple(class_by_qualified_name.values())
-        self._interfaces = tuple(interface_by_qualified_name.values())
-        self._class_by_qualified_name = {
+        self._classes: tuple[ClassDef, ...] = tuple(class_by_qualified_name.values())
+        self._interfaces: tuple[InterfaceDef, ...] = tuple(interface_by_qualified_name.values())
+        self._class_by_qualified_name: dict[str, ClassDef] = {
             self._qualified_class_name(class_def): class_def for class_def in self._classes
         }
-        self._class_by_short_name = _unique_by_short_name(
+        self._class_by_short_name: dict[str, ClassDef] = _unique_by_short_name(
             self._classes,
             key=lambda class_def: class_def.name,
         )
-        self._interface_by_qualified_name = {
+        self._interface_by_qualified_name: dict[str, InterfaceDef] = {
             self._qualified_interface_name(interface): interface for interface in self._interfaces
         }
-        self._interface_by_short_name = _unique_by_short_name(
+        self._interface_by_short_name: dict[str, InterfaceDef] = _unique_by_short_name(
             self._interfaces,
             key=lambda interface: interface.name,
         )
 
+    @override
     def class_is_subtype(self, actual_name: str, expected_name: str) -> bool:
         """判断实际类是否满足期望类或协议。"""
         if self._same_class_name(actual_name, expected_name):
