@@ -2609,6 +2609,11 @@ TypeFlow 完整回归 `2129 passed / 383 subtests`、精准 method/stop/effect �
 TypeFlow 完整回归 `2129 passed / 383 subtests`、精准 membership 回归 `168 passed / 13 subtests`、Ruff/compileall 通过，
 提交 `fd8f1d9a`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
 
+随后将 `engine_method_surface.py::_builtin_type_has_attr` 的内建属性白名单按 sequence、mapping/set 与 string family
+拆为独立 helper；组合入口仅合并 family 结果，保持属性白名单语义。TypeFlow 完整回归 `2129 passed / 383 subtests`、
+精准 method/attr/surface 回归 `169 passed / 53 subtests`、Ruff/compileall 通过，提交 `3c0db63e`；其他 TypeFlow 大方法、
+composition-root 完整迁移和 PRE-013 最终门禁仍未完成。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `994 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。

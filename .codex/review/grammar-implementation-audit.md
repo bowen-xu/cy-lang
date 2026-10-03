@@ -2703,3 +2703,8 @@ TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未
 `fd8f1d9a`）；TypeFlow `2129 passed / 383 subtests`，精准 membership 回归 `168 passed / 13 subtests`，Ruff/compileall
 通过。该纯查询职责拆分不改变语法行为、静态事实/ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界；
 其余 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 `engine_method_surface.py::_builtin_type_has_attr` 的属性白名单按 sequence、mapping/set 与 string family
+拆为独立 helper（提交 `3c0db63e`）；TypeFlow `2129 passed / 383 subtests`，精准 method/attr/surface 回归 `169 passed / 53 subtests`，
+Ruff/compileall 通过。该纯查询职责拆分不改变语法行为、属性 surface、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR
+边界；其余 TypeFlow 大方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。

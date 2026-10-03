@@ -530,6 +530,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   通用入口仅保留参数归一化与 mutation/readonly dispatch。
 - [x] `engine_static_membership.py` 的 tuple/list/set、dict view 与 iterator membership 已按 family helper
   拆分；入口仅保留 unknown-const guard 和 family dispatch。
+- [x] `engine_method_surface.py` 的内建属性白名单已按 sequence、mapping/set 与 string family helper 拆分；
+  `_builtin_type_has_attr` 仅负责组合 family 结果。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5330,6 +5332,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   判定顺序。
 - TypeFlow 完整回归 `2129 passed / 383 subtests`，membership 精准回归 `168 passed / 13 subtests`，Ruff/compileall 通过，
   提交 `fd8f1d9a`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow builtin method surface families
+
+- 将 `engine_method_surface.py::_builtin_type_has_attr` 的内建属性白名单按 sequence、mapping/set 与 string family
+  拆为独立 helper；组合入口仅负责 family 结果合并，保持属性白名单和 dispatch 语义。
+- TypeFlow 完整回归 `2129 passed / 383 subtests`，method/attr/surface 精准回归 `169 passed / 53 subtests`，Ruff/compileall
+  通过，提交 `3c0db63e`；其他 TypeFlow 大方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
 
 ### 2026-10-04 PRE-013 BasedPyright inventory refresh
 
