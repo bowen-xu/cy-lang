@@ -492,6 +492,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
 - [x] builtin attribute surface 已将静态容器/字符串/切片/iterator 白名单从宿主方法迁出。
+- [x] callable cleanup gate reader 改为显式 `method_source`/源码参数 contract，消除增量 state 的 Protocol callable 不变性冲突。
 
 2026-10-01 TypeFlow summary-return field write closure：`engine_summary_solver.py::_solve_function_summary` 已将 definite/maybe return-field
 writes、parameter/global/captured ownership roots 与 join 迁入 `_join_summary_return_field_writes`；收敛比较、effect contract 和 summary state
@@ -5089,6 +5090,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 修正 `callable_storage_prepare_03.py` 的证据读取，使 `function_param_entry_resolved_type_fallback` 同时识别
   `FunctionParamLoweringOrchestrator.class_param_name` 公共职责入口和旧兼容私有入口；不改变 MIR 实现或 gate fail-closed 规则。
 - 针对前述 3 个失败的精准 gate 回归先为 `3 passed / 92 deselected`，随后完整 gate 复核为 `95 passed / 746 subtests`；compileall、Ruff、coding-standard strict `978 modules / 0 findings` 与 container cleanup structure `8 passed / 18 subtests` 通过，提交 `c2105ed6`。
+
+### 2026-10-03 PRE-010 tools callable cleanup reader contract
+
+- 将 `callable_cleanup_helpers_require_explicit_clean` 从动态 host Protocol 改为显式 `method_source`、calls source 和
+  container cleanup source 参数，消除增量 gate state 的 Callable 不变性冲突；不改变 fail-closed 证据规则。
+- compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `980 modules / 0 findings` 与完整
+  runtime optimization gate `95 passed / 746 subtests` 通过，提交 `50d434fa`。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 
