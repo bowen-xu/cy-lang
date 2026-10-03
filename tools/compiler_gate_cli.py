@@ -8,7 +8,7 @@ import sys
 from collections.abc import Mapping
 from importlib import import_module
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 from tools.compiler_gate_policy import (
     DEFAULT_CY_GLOBS,
@@ -19,10 +19,47 @@ from tools.compiler_gate_policy import (
 __all__: list[str] = []
 
 
+class _Arguments(Protocol):
+    """声明 compiler gate CLI 解析后的参数形状。"""
+
+    root: Path
+    runs: int
+    cy_opt: str
+    ir_guard_opt: str
+    extra_ir_guard_opt: list[str] | None
+    max_ratio: float | None
+    cpp_exe: Path | None
+    cy_glob: list[str] | None
+    summary_json: Path | None
+
+
+class _RunGate(Protocol):
+    """声明延迟导入的 compiler gate 调用 contract。"""
+
+    def __call__(
+        self,
+        *,
+        root: Path,
+        runs: int,
+        cy_opt: str,
+        ir_guard_opt: str,
+        extra_ir_guard_opts: list[str],
+        max_ratio: float | None,
+        cy_globs: list[str],
+        cpp_exe: Path | None,
+    ) -> dict[str, object]: ...
+
+
+class _GateModule(Protocol):
+    """声明延迟导入模块暴露的最小 facade。"""
+
+    run_gate: _RunGate
+
+
 def _mapping(value: object) -> Mapping[str, object]:
     """将 gate payload 收窄为可安全读取的字符串键映射。"""
 
-    return value if isinstance(value, Mapping) else {}
+    return cast(Mapping[str, object], value) if isinstance(value, Mapping) else {}
 
 
 def main() -> int:
@@ -31,18 +68,18 @@ def main() -> int:
     Returns:
         进程退出码。"""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--cy-opt", default="-O3")
-    parser.add_argument("--ir-guard-opt", default="-O3")
-    parser.add_argument(
+    _ = parser.add_argument("--root", type=Path, default=ROOT)
+    _ = parser.add_argument("--runs", type=int, default=3)
+    _ = parser.add_argument("--cy-opt", default="-O3")
+    _ = parser.add_argument("--ir-guard-opt", default="-O3")
+    _ = parser.add_argument(
         "--extra-ir-guard-opt",
         action="append",
         default=None,
         help="Additional optimization level for the Fibonacci IR guard. Defaults to -O1 and -O2.",
     )
-    parser.add_argument("--max-ratio", type=float, default=1.25)
-    parser.add_argument(
+    _ = parser.add_argument("--max-ratio", type=float, default=1.25)
+    _ = parser.add_argument(
         "--cpp-exe",
         type=Path,
         default=None,
@@ -51,19 +88,19 @@ def main() -> int:
             "to compare_fibonacci_perf.py."
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--cy-glob",
         action="append",
         default=None,
         help="Cy source glob for the exception ABI audit. Defaults to the repository sample set.",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--summary-json",
         type=Path,
         default=None,
         help="Write a combined machine-readable gate summary to this JSON file.",
     )
-    args = parser.parse_args()
+    args = cast(_Arguments, cast(object, parser.parse_args()))
 
     if args.runs <= 0:
         raise SystemExit("--runs must be positive")
@@ -71,11 +108,12 @@ def main() -> int:
         raise SystemExit("--max-ratio must be positive")
 
     root = args.root.resolve()
-    run_gate = import_module(
-        "tools.compiler_runtime_optimization_gate"
-    ).run_gate
+    gate_module = cast(
+        _GateModule,
+        cast(object, import_module("tools.compiler_runtime_optimization_gate")),
+    )
 
-    summary = run_gate(
+    summary = gate_module.run_gate(
         root=root,
         runs=args.runs,
         cy_opt=args.cy_opt,
@@ -88,7 +126,7 @@ def main() -> int:
     )
     if args.summary_json is not None:
         args.summary_json.parent.mkdir(parents=True, exist_ok=True)
-        args.summary_json.write_text(
+        _ = args.summary_json.write_text(
             json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
 
@@ -104,11 +142,11 @@ def main() -> int:
     if exception_totals:
         print(
             "Exception ABI audit: "
-            f"files={exception_totals.get('files')}, "
-            f"explicit_files={exception_totals.get('explicit_files')}, "
-            f"marker_files={exception_totals.get('marker_files')}, "
-            f"error_files={exception_totals.get('error_files')}, "
-            f"legacy_callable_targets={exception_totals.get('legacy_callable_storage_targets')}"
+            + f"files={exception_totals.get('files')}, "
+            + f"explicit_files={exception_totals.get('explicit_files')}, "
+            + f"marker_files={exception_totals.get('marker_files')}, "
+            + f"error_files={exception_totals.get('error_files')}, "
+            + f"legacy_callable_targets={exception_totals.get('legacy_callable_storage_targets')}"
         )
     if isinstance(fibonacci_ratio, (int, float)):
         print(f"Fibonacci Cy/C++ best ratio: {fibonacci_ratio:.3f}x")
@@ -120,7 +158,7 @@ def main() -> int:
     if "passed" in external_lifecycle:
         print(
             "External lifecycle cleanup: "
-            f"{'passed' if external_lifecycle.get('passed') else 'failed'}"
+            + f"{'passed' if external_lifecycle.get('passed') else 'failed'}"
         )
     commands = _mapping(summary.get("commands"))
     for name, command_value in commands.items():
