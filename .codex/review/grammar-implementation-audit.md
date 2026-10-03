@@ -2902,3 +2902,6 @@ Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29
 映射补齐显式 `cast` 与整数读取边界，移除未使用的旧文本 helper；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与 TypeFlow
 summary 精准回归 `14 passed / 154 deselected`，提交 `678e4d5e`。该变更只收窄 report contract，不改变 TypeFlow/HIR/MIR/LLVM、
 zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary orchestration boundary：为 `typeflow/summary_effect_orchestration.py` 的 contained/return
+field-write callback 补齐明确的跨职责访问边界；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 通过，提交 `5d88aadd`。
+该变更只记录既有 collaborator contract，不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

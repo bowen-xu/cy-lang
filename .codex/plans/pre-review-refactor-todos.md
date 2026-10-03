@@ -158,6 +158,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_steps/callable_storage_verify_09.py` 已为 callable-storage summary/evidence checks 建立显式 state Protocol，收窄 35 个递归 ABI、生命周期、source guard 与 raw-check 映射；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29 subtests`。
 - [x] `tools/compiler_gate_steps/callable_storage_verify_10.py` 已为 continuation checks 建立显式 state Protocol，收窄递归 child accessor、MIR/codegen metadata、type-object/vref/variant IR evidence 与 capture ABI 映射；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29 subtests`。
 - [x] `tools/typeflow_report_summary.py` 已为 JSON report 的计数、嵌套 enforcement/validation 映射补齐显式 `cast` 与整数读取边界，并移除未使用旧文本 helper；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与 TypeFlow summary 精准回归 `14 passed / 154 deselected`。
+- [x] `typeflow/summary_effect_orchestration.py` 已补齐 contained/return field-write callback 的明确跨职责边界；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 通过。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
