@@ -2886,3 +2886,7 @@ shadowing 探针的 IR evidence contract；验证 BasedPyright `0 errors / 0 war
 2026-10-04 PRE-002 tools destructor policy summary typing：为 `destructor_policy_finish.py` 明确汇总 evidence contract；验证 BasedPyright
 `0 errors / 0 warnings`、Ruff/compileall 与相关回归 `4 passed / 91 deselected / 11 subtests`，提交 `40ec070c`。该变更只收窄工具边界，
 不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage union probe typing：为 `callable_storage_verify_08.py` 建立显式 ABI、LLVM helper、codegen
+与 gate state contract，收窄 union extraction、cleanup、lifecycle 和 MIR matcher 的动态状态；验证 BasedPyright `0 errors / 0 warnings`、
+Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `d1eba51f`。该变更只收窄工具边界，
+不改变 grammar、HIR/MIR/LLVM、payload ownership、zero-cost EH 或 LLJIT/native ABI。

@@ -154,6 +154,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_steps/destructor_policy_workspace_01.py` 已为直接 raise、user exception、helper/staticmethod 和 nested destructor source probe 建立路径、IR checks 与错误传播 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/destructor_policy_workspace_02.py` 已为 self/ref/cref/branch-local/nested destructor probe 的源文件路径、IR checks 和错误传播建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/destructor_policy_finish.py` 已为 destructor policy 汇总阶段的 checks、错误列表和全部 IR evidence 映射建立显式 Protocol；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compiler_gate_steps/callable_storage_verify_08.py` 已为 union extraction、cleanup、lifecycle 与 MIR matcher 建立显式 codegen/state contract；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与 callable-storage 精准回归 `1 passed / 94 deselected / 29 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
