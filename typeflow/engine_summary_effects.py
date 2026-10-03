@@ -122,7 +122,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         for index in sorted(summary.param_deletes):
             if index >= len(args):
                 continue
-            current = self._mark_region_deleted(args[index], current)
+            current = self._mark_region_deleted(args[index], current)  # pyright: ignore[reportPrivateUsage] 跨界
         for index in sorted(summary.maybe_param_deletes):
             if index >= len(args):
                 continue
@@ -238,42 +238,50 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         )
         receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-        container = self._lookup_value_field_path(
+        container = self._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage] 跨界
             receiver, container_path, delete_lookup_env
         )
         if container is None:
             return env
-        container_expr = self._field_path_expr(receiver_expr, container_path)
-        current = self._restore_static_container_fact(
+        container_expr = self._field_path_expr(  # pyright: ignore[reportPrivateUsage] 跨界
+            receiver_expr, container_path
+        )
+        current = self._restore_static_container_fact(  # pyright: ignore[reportPrivateUsage] 跨界
             container_expr, container, env
         )
-        materialized = self._materialize_summary_return(
+        materialized = self._materialize_summary_return(  # pyright: ignore[reportPrivateUsage] 跨界
             value,
             summary.key,
             args,
             env=current,
             materialization_site=materialization_site,
         )
-        index_fact = self._summary_effect_index_value(summary, index_value, args)
-        if self._summary_effect_index_is_unknown(index_fact):
-            return self._maybe_update_unknown_index_field_static_facts(
+        index_fact = self._summary_effect_index_value(  # pyright: ignore[reportPrivateUsage] 跨界
+            summary, index_value, args
+        )
+        if self._summary_effect_index_is_unknown(index_fact):  # pyright: ignore[reportPrivateUsage] 跨界
+            return self._maybe_update_unknown_index_field_static_facts(  # pyright: ignore[reportPrivateUsage] 跨界
                 container,
                 field_path,
                 materialized,
                 current,
                 lookup_env=delete_lookup_env,
             )
-        owner = self._existing_static_index_fact(container, index_fact)
+        owner = self._existing_static_index_fact(  # pyright: ignore[reportPrivateUsage] 跨界
+            container, index_fact
+        )
         if owner is None:
             return current
         if not maybe:
-            return self._assign_value_field_path(
+            return self._assign_value_field_path(  # pyright: ignore[reportPrivateUsage] 跨界
                 owner, field_path, materialized, current
             )
-        existing = self._lookup_value_field_path(owner, field_path, delete_lookup_env)
+        existing = self._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage] 跨界
+            owner, field_path, delete_lookup_env
+        )
         if existing is None:
             return current
-        return self._assign_value_field_path(
+        return self._assign_value_field_path(  # pyright: ignore[reportPrivateUsage] 跨界
             owner,
             field_path,
             existing.join(materialized, max_members=self.max_variant_members),
