@@ -119,14 +119,17 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 
 ### PRE-002：补齐全仓静态类型基线
 
-- [ ] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误。
+- [x] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误；排除登记的 ANTLR
+  生成目录后当前 F821/F401 为 0，并已记录最新 BasedPyright 全仓快照。
 - [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。（已恢复，待分批处理）
 - [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（已恢复，待分批处理）
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
 `TYPE_CHECKING` 自类型依赖，控制流结果合并迁入 `typeflow.engine_result_join`；
-全仓手写范围 F821 与 BLE001 已清零。BasedPyright 全仓基线仍未重建。
+全仓手写范围 F821 与 BLE001 已清零。BasedPyright 最新快照为 `1,053 files / 1,073 errors /
+21,595 warnings`；1,073 个 errors 全部来自登记的 `cyc/grammar/antlr/` 与
+`cyc/grounding/primitive_types.py` 生成/来源边界，手写 `cyc/`、`typeflow/`、`tools/` 为 0 errors。
 
 当前执行范围已恢复：TypeFlow 的后续类型边界、summary/builtin/StopIteration 拆分和
 composition-root 收口重新纳入待办；先以窄类型边界和结构门禁批次推进，不一次性重写全部分片。
@@ -5140,3 +5143,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 38 warnings），
   compileall/Ruff 通过，coding-standard strict `973 modules / 0 findings`；提交 `2cfe5542`。
 - 该批次继续收窄 summary effect 长方法，但 TypeFlow 其余 summary/builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-04 PRE-002 F821/F401 与 BasedPyright 基线刷新
+
+- 排除登记的 `cyc/grammar/antlr/` 生成目录后，`ruff check cyc typeflow tools --select F821,F401` 通过；生成源仍保留其
+  工具链产生的 2 条 F401，不计入手写债务。
+- 重新运行 `basedpyright cyc typeflow tools --outputjson`：`1,053 files / 1,073 errors / 21,595 warnings`；errors
+  全部来自 `cyc/grammar/antlr/`（1,032）与 `cyc/grounding/primitive_types.py`（41）登记的生成/来源边界，手写
+  `cyc/`、`typeflow/`、`tools/` 均为 0 errors。warnings 仍作为后续规范库存，不以 baseline 掩盖。

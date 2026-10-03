@@ -2509,3 +2509,8 @@ compileall、Ruff、BasedPyright `0 errors / 0 warnings` 通过，提交 `4e17b3
 随后完成该批次的重型 runtime optimization gate 复核：`95 passed / 747 subtests`（508.43s），并重新执行 compiler scope
 coding-standard strict：`599 modules / 0 findings`；未发现 external lifecycle 状态拆分回归。该结果仅关闭本轮 gate 证据，
 不等同于所有 tools 长方法或 PRE-013 最终全仓门禁已完成。
+
+2026-10-04 PRE-002 static baseline refresh：排除登记的 ANTLR 生成目录后，Ruff F821/F401 通过；重新运行
+`basedpyright cyc typeflow tools --outputjson` 得到 `1,053 files / 1,073 errors / 21,595 warnings`。errors 全部来自
+`cyc/grammar/antlr/` 与 `cyc/grounding/primitive_types.py` 的登记生成/来源边界，手写 `cyc/`、`typeflow/`、`tools/`
+均为 0 errors；warning 库存仍需后续分批处理，不以 baseline suppression 掩盖。
