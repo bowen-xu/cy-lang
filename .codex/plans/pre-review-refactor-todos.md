@@ -141,6 +141,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/compiler_gate_steps/callable_storage_workspace_01.py` 已为 type-object callable probe 的临时路径、回调和七组 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `callable_storage_workspace_02.py`、`03.py`、`04.py`、`06.py`、`07.py`、`08.py` 已为各 callable/vref/variant probe 的回调、临时目录、错误列表和 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_steps/callable_storage_workspace_05.py` 已为 vref callable/tuple/array probe 的回调、临时目录、错误列表和七组 IR evidence 映射建立局部 Protocol；BasedPyright 达到 0 errors / 0 warnings。
+- [x] `tools/compare_fibonacci_perf.py` 已为 argparse Namespace、benchmark summary、subprocess 返回值和文件写入边界补齐显式类型；BasedPyright 达到 0 errors / 0 warnings，相关 30 tests / 3 subtests 通过。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5547,3 +5548,7 @@ callable-storage structure 精准回归 `1 passed / 94 deselected / 29 subtests`
 建模 vref callable/tuple/array probe 的执行回调、临时目录、错误传播和七组 IR evidence 映射；不改变 gate 探针或 ABI。BasedPyright
 `0 errors / 0 warnings`，Ruff/compileall 通过，callable-storage structure 精准回归 `1 passed / 94 deselected / 29 subtests`，
 提交 `4315d4f2`。
+2026-10-04 PRE-002 tools Fibonacci benchmark CLI typing：为 `compare_fibonacci_perf.py` 补齐 argparse Namespace Protocol，显式
+收窄 benchmark summary、subprocess 返回值、ratio guard 和 JSON 文件写入边界；不改变性能采样、IR/native guard 或 CLI 参数契约。
+BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，`tests/unit/test_compare_fibonacci_perf.py` 与
+`test_fibonacci_backend_optimization.py` 共 `30 passed / 3 subtests`，提交 `af901a4f`。
