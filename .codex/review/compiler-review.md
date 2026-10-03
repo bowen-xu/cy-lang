@@ -2408,6 +2408,10 @@ strict `972 modules / 0 findings`，提交 `62dd6a70`。未改变 delete-slot、
 source 参数，消除增量 state 的 Callable Protocol 不变性诊断；不改变 fail-closed clean ABI 证据。目标 BasedPyright `0 errors / 0 warnings`、
 coding-standard strict `980/0`，完整 runtime optimization gate `95 passed / 746 subtests`，提交 `50d434fa`。
 
+2026-10-03 tools destructor-policy schema checks：`destructor_policy.validate` 的三组 IR evidence 重复校验已统一到 typed
+`_validate_true_fields` helper，保留缺失/失败字段错误契约；目标 BasedPyright `0 errors / 27 existing warnings`、coding-standard
+strict `980/0`、destructor-policy 精准回归 `4 passed / 11 subtests`，提交 `7593e200`。其余 gate validator 仍未宣称完成。
+
 2026-10-03 TypeFlow nested field-index-field orchestration：`SummaryEffectApplication._apply_summary_field_index_field_writes`
 的 required/maybe 循环已迁入 `summary_field_index_field_writes.py`，通过最小 typed host contract 调用既有单项写入算法；
 TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 20 existing warnings`，coding-standard strict

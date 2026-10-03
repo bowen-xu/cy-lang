@@ -493,6 +493,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
 - [x] builtin attribute surface 已将静态容器/字符串/切片/iterator 白名单从宿主方法迁出。
 - [x] callable cleanup gate reader 改为显式 `method_source`/源码参数 contract，消除增量 state 的 Protocol callable 不变性冲突。
+- [x] destructor-policy schema 的首组三类 IR evidence 校验已统一到 typed `_validate_true_fields` helper，保留 fail-closed 错误前缀。
 
 2026-10-01 TypeFlow summary-return field write closure：`engine_summary_solver.py::_solve_function_summary` 已将 definite/maybe return-field
 writes、parameter/global/captured ownership roots 与 join 迁入 `_join_summary_return_field_writes`；收敛比较、effect contract 和 summary state
@@ -5097,6 +5098,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   container cleanup source 参数，消除增量 gate state 的 Callable 不变性冲突；不改变 fail-closed 证据规则。
 - compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `980 modules / 0 findings` 与完整
   runtime optimization gate `95 passed / 746 subtests` 通过，提交 `50d434fa`。
+
+### 2026-10-03 PRE-010 tools destructor-policy schema checks
+
+- 将 `destructor_policy.validate` 的 direct-raise、direct-propagating-call 和 staticmethod IR 三组重复布尔校验迁入
+  `_validate_true_fields`，保留字段缺失、失败字段和 fail-closed 错误文本契约。
+- compileall、Ruff、目标 BasedPyright `0 errors / 27 existing warnings`、coding-standard strict `980 modules / 0 findings`，
+  destructor-policy 精准回归 `4 passed / 11 subtests` 通过，提交 `7593e200`；其余 gate validator 仍待分批处理。
 
 ### 2026-10-03 PRE-010 TypeFlow indexed-field writes
 

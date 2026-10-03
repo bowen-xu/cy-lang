@@ -2643,3 +2643,7 @@ coding-standard strict `980 modules / 0 findings`、Ruff/compileall 通过，提
 2026-10-03 tools callable cleanup reader contract：reader 的动态 host 依赖已收窄为显式源码参数，解决增量 state 的 Callable
 不变性冲突；目标 BasedPyright `0 errors / 0 warnings`、coding-standard strict `980 modules / 0 findings`、完整 gate
 `95 passed / 746 subtests`，提交 `50d434fa`。未改变 cleanup ABI 或 fail-closed 规则。
+
+2026-10-03 tools destructor-policy schema checks：direct-raise、direct-propagating-call 与 staticmethod IR evidence 已迁入
+统一 typed helper；目标 BasedPyright `0 errors / 27 existing warnings`、coding-standard strict `980 modules / 0 findings`、
+精准回归 `4 passed / 11 subtests`，提交 `7593e200`。未改变 schema 错误契约或 zero-cost cleanup 证据。
