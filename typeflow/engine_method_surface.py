@@ -156,9 +156,8 @@ class _MethodSurfaceHost(Protocol):
     ) -> TypeEnv | None: ...
 
 
-def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
-    """判断内建容器、切片和字符串的静态属性白名单。"""
-
+def _builtin_sequence_has_attr(typ: TypeKey, attr_name: str) -> bool:
+    """判断切片、序列和 iterator 的静态属性白名单。"""
     if typ == parse_type("slice"):
         return attr_name in {
             "start",
@@ -185,6 +184,22 @@ def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
         }
     if typ.kind == TypeKind.ILIST:
         return attr_name in {"contains", "index", "count", "copy"}
+    if typ == parse_type("range"):
+        return attr_name in {"contains", "index", "count"}
+    if typ.kind in {TypeKind.TUPLE, TypeKind.ARRAY}:
+        return attr_name in {"contains", "index", "count"}
+    if typ.kind in {
+        TypeKind.ITER,
+        TypeKind.DICT_KEYS,
+        TypeKind.DICT_VALUES,
+        TypeKind.DICT_ITEMS,
+    }:
+        return attr_name == "contains"
+    return False
+
+
+def _builtin_mapping_set_has_attr(typ: TypeKey, attr_name: str) -> bool:
+    """判断 dict/set 的静态属性白名单。"""
     if typ.kind == TypeKind.DICT:
         return attr_name in {
             "get",
@@ -221,58 +236,61 @@ def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
             "contains",
             "copy",
         }
-    if typ == parse_type("range"):
-        return attr_name in {"contains", "index", "count"}
-    if typ.kind in {TypeKind.TUPLE, TypeKind.ARRAY}:
-        return attr_name in {"contains", "index", "count"}
-    if typ.kind in {
-        TypeKind.ITER,
-        TypeKind.DICT_KEYS,
-        TypeKind.DICT_VALUES,
-        TypeKind.DICT_ITEMS,
-    }:
-        return attr_name == "contains"
-    if typ == parse_type("str"):
-        return attr_name in {
-            "contains",
-            "startswith",
-            "endswith",
-            "find",
-            "rfind",
-            "rindex",
-            "replace",
-            "lower",
-            "upper",
-            "casefold",
-            "capitalize",
-            "title",
-            "swapcase",
-            "center",
-            "ljust",
-            "rjust",
-            "zfill",
-            "expandtabs",
-            "strip",
-            "lstrip",
-            "rstrip",
-            "removeprefix",
-            "removesuffix",
-            "split",
-            "rsplit",
-            "splitlines",
-            "partition",
-            "rpartition",
-            "join",
-            *STR_PREDICATE_METHODS,
-            "index",
-            "count",
-            "byte_at",
-            "byte_slice",
-            "codepoint_at",
-            "codepoint_len",
-            "grapheme_len",
-        }
     return False
+
+
+def _builtin_string_has_attr(typ: TypeKey, attr_name: str) -> bool:
+    """判断字符串的静态属性白名单。"""
+    if typ != parse_type("str"):
+        return False
+    return attr_name in {
+        "contains",
+        "startswith",
+        "endswith",
+        "find",
+        "rfind",
+        "rindex",
+        "replace",
+        "lower",
+        "upper",
+        "casefold",
+        "capitalize",
+        "title",
+        "swapcase",
+        "center",
+        "ljust",
+        "rjust",
+        "zfill",
+        "expandtabs",
+        "strip",
+        "lstrip",
+        "rstrip",
+        "removeprefix",
+        "removesuffix",
+        "split",
+        "rsplit",
+        "splitlines",
+        "partition",
+        "rpartition",
+        "join",
+        *STR_PREDICATE_METHODS,
+        "index",
+        "count",
+        "byte_at",
+        "byte_slice",
+        "codepoint_at",
+        "codepoint_len",
+        "grapheme_len",
+    }
+
+
+def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
+    """判断内建容器、切片和字符串的静态属性白名单。"""
+    return (
+        _builtin_sequence_has_attr(typ, attr_name)
+        or _builtin_mapping_set_has_attr(typ, attr_name)
+        or _builtin_string_has_attr(typ, attr_name)
+    )
 
 
 class MethodSurface:
