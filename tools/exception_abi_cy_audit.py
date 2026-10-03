@@ -154,7 +154,7 @@ def format_cy_file_exception_abi_batch_summary(
     include_files: bool = True,
 ) -> str:
     """提供工具层的 format_cy_file_exception_abi_batch_summary 操作。"""
-    lines = ["Cy source exception ABI summary:"]
+    lines: list[str] = ["Cy source exception ABI summary:"]
     explicit_files = 0
     marker_files = 0
     error_files = 0
@@ -200,13 +200,13 @@ def format_cy_file_exception_abi_batch_summary(
             status = "clean" if explicit_count == 0 and marker_count == 0 else "legacy"
             lines.append(
                 f"- {rel_path}: {status} "
-                f"(functions={audit.total_functions}, explicit={explicit_count}, "
-                f"markers={marker_count}, legacy_callable_targets={legacy_target_count})"
+                + f"(functions={audit.total_functions}, explicit={explicit_count}, "
+                + f"markers={marker_count}, legacy_callable_targets={legacy_target_count})"
             )
             for target in audit.legacy_callable_storage_targets:
                 lines.append(f"  legacy-callable-target: {target}")
             for function in audit.explicit_functions:
-                suffix_parts = []
+                suffix_parts: list[str] = []
                 if function.uses_explicit_state:
                     suffix_parts.append("hidden-state-param")
                 if function.fallback_reason:
@@ -221,14 +221,14 @@ def format_cy_file_exception_abi_batch_summary(
 
     lines.append(
         "Totals: "
-        f"files={len(audits)}, "
-        f"explicit_files={explicit_files}, "
-        f"marker_files={marker_files}, "
-        f"error_files={error_files}, "
-        f"explicit_functions={explicit_function_count}, "
-        f"legacy_shim_disabled_functions={legacy_shim_disabled_function_count}, "
-        f"marker_hits={marker_hit_count}, "
-        f"legacy_callable_storage_targets={legacy_callable_storage_target_count}"
+        + f"files={len(audits)}, "
+        + f"explicit_files={explicit_files}, "
+        + f"marker_files={marker_files}, "
+        + f"error_files={error_files}, "
+        + f"explicit_functions={explicit_function_count}, "
+        + f"legacy_shim_disabled_functions={legacy_shim_disabled_function_count}, "
+        + f"marker_hits={marker_hit_count}, "
+        + f"legacy_callable_storage_targets={legacy_callable_storage_target_count}"
     )
     if explicit_reason_counts:
         lines.append("Explicit-state fallback reasons:")

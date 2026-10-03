@@ -7,8 +7,7 @@ import subprocess as _subprocess
 import sys
 import tempfile
 from pathlib import Path
-from types import ModuleType
-from typing import cast
+from typing import Protocol, cast
 
 from cyc.mir import exception_abi as _exception_abi
 
@@ -86,7 +85,7 @@ REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS = (
 )
 
 GateCommandResult = _schema_runtime.GateCommandResult
-_run_command = _schema_runtime._run_command
+_run_command = _schema_runtime._run_command  # pyright: ignore[reportPrivateUsage]  # 保留历史测试 seam
 build_exception_audit_command = _schema_runtime.build_exception_audit_command
 build_fibonacci_command = _schema_runtime.build_fibonacci_command
 combine_gate_summary = _combine.combine_gate_summary
@@ -112,10 +111,21 @@ ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS = (
 _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']"
 
 
-def _compiler_gate_step_module(name: str) -> ModuleType:
+class _CompilerGateStep(Protocol):
+    """声明动态 gate step module 的最小执行 contract。"""
+
+    def run(self, _state: CompilerGateState) -> object:
+        """执行一步 gate 并返回 JSON-compatible summary。"""
+        ...
+
+
+def _compiler_gate_step_module(name: str) -> _CompilerGateStep:
     """Load one phased guard implementation with explicit module dependencies."""
 
-    return importlib.import_module(f"tools.compiler_gate_steps.{name}")
+    return cast(
+        _CompilerGateStep,
+        cast(object, importlib.import_module(f"tools.compiler_gate_steps.{name}")),
+    )
 
 
 def _run_compiler_gate_step(state: CompilerGateState, name: str) -> object:
@@ -128,7 +138,7 @@ def _run_compiler_gate_steps(state: CompilerGateState, names: tuple[str, ...]) -
     """Step 1..N: execute ordered guard phases within the current workspace."""
 
     for name in names:
-        _run_compiler_gate_step(state, name)
+        _ = _run_compiler_gate_step(state, name)
 
 
 def _run_compiler_gate_summary(
@@ -139,7 +149,7 @@ def _run_compiler_gate_summary(
     return cast(dict[str, object], _run_compiler_gate_step(state, name))
 
 
-def _read_gate_source(root: Path, relative_path: str) -> str:
+def _read_gate_source(root: Path, relative_path: str) -> str:  # pyright: ignore[reportUnusedFunction] 兼容结构测试 seam
     """读取 gate 权威源码，并聚合已模块化的 MIR lowering 家族。"""
 
     return read_gate_source(root, relative_path)
