@@ -2951,3 +2951,6 @@ HIR adapter 回归 `168 passed`，提交 `26dead18`。该变更不改变语法�
 2026-10-04 PRE-002 HIR adapter part nine contract：为 `cy_hir_adapter_part_09.py` 补齐 call/name/reference/alias/type-resolution
 contract 的 20 个 `@override`，并明确 alias-scope stack pop 的无返回值调用；验证 BasedPyright、Ruff、compileall 与 HIR adapter 回归
 `168 passed`，提交 `244623a3`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow expected-pattern collaborator boundary：为 `engine_expected_patterns.py` 显式绑定 annotation、type-object、
+pattern subject 和 vref validation 协作者；验证 BasedPyright、Ruff、compileall 与 pattern 精准回归 `78 passed / 11 subtests`，提交
+`5a5dacd7`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
