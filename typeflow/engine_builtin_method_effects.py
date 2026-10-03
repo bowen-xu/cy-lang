@@ -7,6 +7,7 @@ __all__ = ["BuiltinMethodEffects"]
 from collections.abc import Callable
 from typing import Protocol
 
+from typeflow.builtin_method_type_effects import apply_named_builtin_type_effects
 from typeflow.classes import ClassDef
 from typeflow.domain import (
     AbstractValue,
@@ -356,92 +357,18 @@ class BuiltinMethodEffects:
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
         """应用单一 receiver type 的 builtin method effects。"""
-        member_builtin_args = self._normalize_builtin_method_kwargs(
-            expr.method_name, member_receiver, args, kwargs
-        )
-        if (
-            member_builtin_args is None
-            or self._infer_builtin_method(
-                expr.method_name, member_receiver, member_builtin_args
-            )
-            is None
-        ):
-            return TypeEnv.unreachable(), False
-        member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
-            expr.method_name,
-            member_receiver,
+        return apply_named_builtin_type_effects(
+            self,
+            expr,
             positional_exprs,
             kwarg_exprs,
+            member_receiver,
+            args,
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
         )
-        member_arg_exprs = (
-            tuple(member_builtin_arg_exprs)
-            if member_builtin_arg_exprs is not None
-            else positional_exprs
-        )
-        if self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
-            if stop_iteration_only:
-                if expr.method_name == "sort":
-                    key, reverse = self._list_sort_key_reverse_args(member_builtin_args)
-                    branch = TypeEnv.unreachable()
-                    prefix = env
-                    if reverse is not None:
-                        reverse_expr = self._arg_expr_for_value_slot(
-                            member_builtin_args, member_arg_exprs, reverse
-                        )
-                        reverse_branch, prefix = (
-                            self._apply_bool_like_stop_prefix_and_normal_effects(
-                                reverse_expr,
-                                reverse,
-                                prefix,
-                                call_site=f"{call_site}:reverse",
-                            )
-                        )
-                        branch = branch.join(
-                            reverse_branch, max_members=self.max_variant_members
-                        )
-                    if self._sort_key_callback_may_raise_stop_iteration(
-                        "list.sort", key, member_receiver, prefix
-                    ):
-                        branch = branch.join(
-                            self._apply_sort_key_callback_effects(
-                                "list.sort",
-                                key,
-                                member_receiver,
-                                prefix,
-                                call_site=call_site,
-                                stop_iteration_only=True,
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                else:
-                    branch = self._apply_builtin_method_iterable_consumption_effects(
-                        expr.method_name,
-                        member_arg_exprs,
-                        member_receiver,
-                        member_builtin_args,
-                        env,
-                        stop_iteration_only=True,
-                    )
-                return branch, True
-            branch = self._apply_builtin_mutation_effects(
-                expr,
-                member_arg_exprs,
-                member_receiver,
-                member_builtin_args,
-                env,
-                call_site=call_site,
-            )
-        else:
-            branch = self._apply_builtin_readonly_method_effects(
-                expr.method_name,
-                expr.receiver,
-                member_arg_exprs,
-                member_receiver,
-                member_builtin_args,
-                env,
-                stop_iteration_only=stop_iteration_only,
-            )
-        return branch, True
 
     def _apply_builtin_mutation_effects(
         self: _BuiltinMethodEffectsHost,
