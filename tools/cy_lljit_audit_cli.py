@@ -107,7 +107,7 @@ def _run_support_ir_checks(args: _Arguments) -> bool:
                     f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.call}: {hit.text}"
                 )
         if args.support_ir_hot_path_json is not None:
-            args.support_ir_hot_path_json.write_text(
+            _ = args.support_ir_hot_path_json.write_text(
                 json.dumps(
                     support_ir_hot_path_summary_dict(support_ir_hits),
                     indent=2,
@@ -134,7 +134,7 @@ def _run_support_ir_checks(args: _Arguments) -> bool:
                     f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.name}: {hit.text}"
                 )
         if args.support_ir_cache_api_json is not None:
-            args.support_ir_cache_api_json.write_text(
+            _ = args.support_ir_cache_api_json.write_text(
                 json.dumps(
                     support_ir_cache_api_summary_dict(support_ir_api_hits),
                     indent=2,
@@ -148,7 +148,7 @@ def _run_support_ir_checks(args: _Arguments) -> bool:
         ):
             print(
                 "Support IR cache API check failed: non-test code defines removed support "
-                "IR cache APIs."
+                + "IR cache APIs."
             )
             return False
     if (
@@ -161,10 +161,10 @@ def _run_support_ir_checks(args: _Arguments) -> bool:
             for hit in support_ir_file_hits:
                 print(
                     f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.function}: "
-                    f"{hit.literal}: {hit.text}"
+                    + f"{hit.literal}: {hit.text}"
                 )
         if args.support_ir_file_reference_json is not None:
-            args.support_ir_file_reference_json.write_text(
+            _ = args.support_ir_file_reference_json.write_text(
                 json.dumps(
                     support_ir_file_reference_summary_dict(support_ir_file_hits),
                     indent=2,
@@ -178,7 +178,7 @@ def _run_support_ir_checks(args: _Arguments) -> bool:
         ):
             print(
                 "Support IR file-reference check failed: non-test code directly references "
-                "support/support.ll."
+                + "support/support.ll."
             )
             return False
     return True
@@ -211,7 +211,7 @@ def _run_producer_ir_checks(args: _Arguments) -> bool:
         for use in producer_ir_uses:
             print(
                 f"{use.path}:{use.line}:{use.column}: "
-                f"{use.symbol}: {use.access}: {use.text}"
+                + f"{use.symbol}: {use.access}: {use.text}"
             )
     if args.producer_ir_surface_json is not None:
         data = producer_ir_surface_summary_dict(producer_ir_uses, root=args.root)
@@ -219,12 +219,12 @@ def _run_producer_ir_checks(args: _Arguments) -> bool:
         data["shim_exports"] = list(producer_ir_exports)
         data["shim_migration_targets"] = producer_ir_targets
         data["shim_migration_groups"] = producer_ir_groups
-        args.producer_ir_surface_json.write_text(
+        _ = args.producer_ir_surface_json.write_text(
             json.dumps(data, indent=2, sort_keys=True),
             encoding="utf-8",
         )
     if args.producer_ir_migration_plan_json is not None:
-        args.producer_ir_migration_plan_json.write_text(
+        _ = args.producer_ir_migration_plan_json.write_text(
             json.dumps(
                 producer_ir_migration_plan_dict(producer_ir_uses, root=args.root),
                 indent=2,
@@ -338,7 +338,7 @@ def _run_migration_status_checks(
     if args.print_migration_status:
         print(json.dumps(migration_status, indent=2, sort_keys=True))
     if args.migration_status_json is not None:
-        args.migration_status_json.write_text(
+        _ = args.migration_status_json.write_text(
             json.dumps(migration_status, indent=2, sort_keys=True),
             encoding="utf-8",
         )
@@ -365,51 +365,51 @@ def _parse_args(argv: list[str] | None) -> _Arguments:
     """解析命令行参数并收窄为审计协作者使用的类型。"""
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    _ = parser.add_argument(
         "--root", type=Path, default=Path(__file__).resolve().parents[1]
     )
-    parser.add_argument("--summary-json", type=Path)
-    parser.add_argument("--producer-ir-surface-json", type=Path)
-    parser.add_argument("--producer-ir-migration-plan-json", type=Path)
-    parser.add_argument("--external-build-tools-json", type=Path)
-    parser.add_argument("--support-ir-hot-path-json", type=Path)
-    parser.add_argument("--support-ir-file-reference-json", type=Path)
-    parser.add_argument("--support-ir-cache-api-json", type=Path)
-    parser.add_argument("--migration-status-json", type=Path)
-    parser.add_argument("--print-migration-status", action="store_true")
-    parser.add_argument("--list-hits", action="store_true")
-    parser.add_argument("--list-producer-ir-surface", action="store_true")
-    parser.add_argument("--print-producer-ir-migration-plan", action="store_true")
-    parser.add_argument("--producer-ir-plan-top-files", type=int, default=10)
-    parser.add_argument("--list-support-ir-hot-path", action="store_true")
-    parser.add_argument("--list-support-ir-file-references", action="store_true")
-    parser.add_argument("--list-support-ir-cache-api", action="store_true")
-    parser.add_argument(
+    _ = parser.add_argument("--summary-json", type=Path)
+    _ = parser.add_argument("--producer-ir-surface-json", type=Path)
+    _ = parser.add_argument("--producer-ir-migration-plan-json", type=Path)
+    _ = parser.add_argument("--external-build-tools-json", type=Path)
+    _ = parser.add_argument("--support-ir-hot-path-json", type=Path)
+    _ = parser.add_argument("--support-ir-file-reference-json", type=Path)
+    _ = parser.add_argument("--support-ir-cache-api-json", type=Path)
+    _ = parser.add_argument("--migration-status-json", type=Path)
+    _ = parser.add_argument("--print-migration-status", action="store_true")
+    _ = parser.add_argument("--list-hits", action="store_true")
+    _ = parser.add_argument("--list-producer-ir-surface", action="store_true")
+    _ = parser.add_argument("--print-producer-ir-migration-plan", action="store_true")
+    _ = parser.add_argument("--producer-ir-plan-top-files", type=int, default=10)
+    _ = parser.add_argument("--list-support-ir-hot-path", action="store_true")
+    _ = parser.add_argument("--list-support-ir-file-references", action="store_true")
+    _ = parser.add_argument("--list-support-ir-cache-api", action="store_true")
+    _ = parser.add_argument(
         "--enforce-producer-ir-surface",
         action="store_true",
         help="fail if producer codegen uses a non-allowlisted cyc.codegen.ir symbol or star import",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-current-inventory",
         action="store_true",
         help="fail unless the only remaining hit is the transitional llvmlite.ir codegen shim",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-no-external-build-tools",
         action="store_true",
         help="fail if code invokes external compiler/linker/archive subprocesses",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-no-support-ir-hot-path",
         action="store_true",
         help="fail if non-test code calls ensure_support_ir and reintroduces support/support.ll",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-no-support-ir-file-references",
         action="store_true",
         help="fail if runtime code directly references support/support.ll as a file path",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-no-support-ir-cache-api",
         action="store_true",
         help=(
@@ -417,7 +417,7 @@ def _parse_args(argv: list[str] | None) -> _Arguments:
             "such as ensure_support_ir"
         ),
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--enforce-complete",
         action="store_true",
         help="fail unless all Cy LLJIT migration status gates prove completion",
@@ -486,15 +486,15 @@ def main(
         for hit in hits:
             print(
                 f"{hit.path}:{hit.line}:{hit.column}: {hit.scope}: {hit.kind}: "
-                f"{hit.symbol}: {hit.text}"
+                + f"{hit.symbol}: {hit.text}"
             )
     if args.summary_json is not None:
-        args.summary_json.write_text(
+        _ = args.summary_json.write_text(
             json.dumps(migration_summary_dict(hits), indent=2, sort_keys=True),
             encoding="utf-8",
         )
     if args.external_build_tools_json is not None:
-        args.external_build_tools_json.write_text(
+        _ = args.external_build_tools_json.write_text(
             json.dumps(
                 external_build_tool_summary_dict(hits), indent=2, sort_keys=True
             ),
