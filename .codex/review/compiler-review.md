@@ -2391,3 +2391,9 @@ materialization 从 `engine_summary_effects.py` 迁出；root 继续拥有 effec
 return-field definite/maybe materialization 从 `engine_summary_effects.py` 迁出；summary effect 阶段顺序保持不变。
 TypeFlow `2148 passed / 383 subtests`、Ruff/compileall、coding-standard strict `970 modules / 0 findings` 通过，
 提交 `d00bb53a`；未改变 object identity、maybe join、ownership 或 summary convergence。
+
+2026-10-03 TypeFlow field-index boundary：`SummaryEffectApplication._apply_summary_field_index_writes` 的 required/maybe
+路径已迁入 `summary_field_index_writes.py`，通过最小 typed host contract 复用 receiver lookup、unknown-index、静态事实更新
+和 maybe join；TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors / 48 existing warnings`，coding-standard
+strict `971 modules / 0 findings`，提交 `80410a4b`、`6f8fc9ce`。未改变 delete-slot、materialization-site、ownership、
+TypeFlow 收敛或 HIR/MIR/LLVM ABI；summary/builtin 其余长方法、完整 composition-root collaborator 与 PRE-013 最终门禁仍未完成。

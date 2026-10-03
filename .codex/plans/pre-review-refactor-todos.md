@@ -54,9 +54,9 @@
 
 ### 2026-10-03 当前验证刷新
 
-- 全仓 coding-standard strict：`968 modules / 0 findings`；本轮新增 summary binding helper 后仍无规范发现。
+- 全仓 coding-standard strict：`971 modules / 0 findings`；本轮新增 field-index summary helper 后仍无规范发现。
 - `compileall -q cyc typeflow tools`、Ruff、compiler dependency audit：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership audit `0 findings`。
-- TypeFlow 全量单测：`2148 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
+- TypeFlow 当前单元回归：`2129 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
 - 仍未宣称 PRE-013 完成：三大 composition root 完整 feature collaborator、特殊长函数/大模块实际拆分、全仓 BasedPyright warnings 与最终全量 compiler/ABI/LLJIT/native 复核仍在待办。
 
 ### 2026-10-02 最终行为与门禁验证刷新
@@ -4967,3 +4967,13 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   materialization；`SummaryEffectApplication` 仅保留阶段编排。
 - 保持 contained object identity、return object materialization、maybe join 与 field ownership 语义；TypeFlow
   `2148 passed / 383 subtests`，coding-standard strict `970 modules / 0 findings`，提交 `d00bb53a`。
+
+### 2026-10-03 PRE-010 TypeFlow field-index writes
+
+- 将 `SummaryEffectApplication._apply_summary_field_index_writes` 的 required/maybe 两条路径迁入
+  `summary_field_index_writes.py`，通过最小 host contract 复用 receiver lookup、unknown-index 更新、静态事实更新
+  与 maybe join；总控只保留阶段编排和兼容入口。
+- 保持 delete-slot 屏蔽、materialization-site、字段路径解析、静态容器事实和 ownership 语义；
+  `tests/unit/test_typeflow.py` `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`（既有 48 warnings），
+  compileall/Ruff 通过，coding-standard strict `971 modules / 0 findings`；提交 `80410a4b`、`6f8fc9ce`。
+- 该批次继续收窄 summary 长方法，但 TypeFlow 其余 summary/builtin 长方法、三大 composition root 和 PRE-013 最终门禁仍未完成。

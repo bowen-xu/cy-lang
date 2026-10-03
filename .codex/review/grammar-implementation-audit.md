@@ -2566,3 +2566,9 @@ compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通
 2026-10-03 TypeFlow contained/return boundary：contained-object 与 return-field 写入已迁入
 `summary_contained_return_writes.py`，保持 object identity、materialization 和 maybe ownership 规则；TypeFlow
 `2148 passed / 383 subtests`，提交 `d00bb53a`。该批次继续收窄 summary effect 职责，不改变 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow field-index boundary：summary 参数字段路径下的 required/maybe index 写入已迁入
+`summary_field_index_writes.py`，通过窄 host contract 明确 receiver lookup、unknown-index、静态事实更新和 maybe join；
+`engine_summary_effects.py` 仅保留顺序编排。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
+（48 条既有 warning），coding-standard strict `971 modules / 0 findings`；提交 `80410a4b`、`6f8fc9ce`。未改变
+delete-slot、ownership、summary 收敛或 HIR/MIR/LLVM ABI。

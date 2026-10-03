@@ -561,3 +561,10 @@ residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该�
   `summary_contained_return_writes.py`，summary effect facade 只保留顺序编排和 host 转发。
 - 保持 object identity、materialization-site、maybe join 与 ownership 语义；TypeFlow
   `2148 passed / 383 subtests`，coding-standard strict `970 modules / 0 findings`，提交 `d00bb53a`。
+
+### 2026-10-03：TypeFlow field-index writes
+
+- 将 summary 字段路径下 required/maybe index 写入拆到 `summary_field_index_writes.py`，通过窄 host contract
+  承载 receiver lookup、unknown-index 更新、静态事实更新与 maybe join；`SummaryEffectApplication` 只保留阶段编排。
+- 保持 delete-slot、字段路径表达式、materialization-site、静态容器事实和 ownership 语义；当前单元回归
+  `2129 passed / 383 subtests`，coding-standard strict `971 modules / 0 findings`，提交 `80410a4b`、`6f8fc9ce`。
