@@ -2567,3 +2567,7 @@ TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyr
 `external_summary_materialization.py`；phase facade 仅保留显式 `ExternalFunctionSummaryHost` 转发，保持声明字段
 顺序、外部 summary 行为和 delete propagation。目标 BasedPyright `0 errors`、Ruff/compileall 通过，TypeFlow
 完整 `2129 passed / 383 subtests`，提交 `67e3ac09`。
+
+随后将 `engine_summary_values.py` 的 summary object/contained ownership ID、local-ref、ref-target 与 param-ref 映射
+迁入 `summary_return_mapping.py`；保留 materialization-site、参数名映射、lvalue 合并和 const 处理顺序。TypeFlow
+`2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `010d0fc0`。

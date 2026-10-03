@@ -516,6 +516,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `summary_analysis.py`；root 仅传递显式 callbacks 与可变 session state。
 - [x] `external_function_summary_phase.py` 的外部声明 metadata/effect 物化已迁入
   `external_summary_materialization.py`；phase facade 仅保留 typed host 转发。
+- [x] `engine_summary_values.py` 的 summary object-id、contained-id 与 ref-target 映射已迁入
+  `summary_return_mapping.py`；宿主仍负责 param-ref、lvalue 和 const materialization。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5250,3 +5252,10 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   顺序和外部 summary 行为保持不变。
 - 目标 BasedPyright `0 errors`、Ruff/compileall 通过；TypeFlow 先修复一处遗漏的
   `param_field_index_field_deletes` 后完整 `2129 passed / 383 subtests`，提交 `67e3ac09`。
+
+### 2026-10-04 PRE-010 TypeFlow summary return mapping
+
+- 将 `engine_summary_values.py` 的 summary object/contained ownership ID、local-ref、ref-target 与 param-ref
+  映射迁入 `summary_return_mapping.py`；保留 materialization-site、参数名映射、lvalue 合并和 const 处理顺序。
+- TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `010d0fc0`；
+  其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
