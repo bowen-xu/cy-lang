@@ -2769,3 +2769,6 @@ Protocol，收窄字段 alias、constructor、receiver shadowing 和 nested-help
 2026-10-04 PRE-002 tools destructor source probe typing：为 `destructor_policy_workspace_01.py` 建立局部 Protocol，收窄直接 raise、user
 exception、helper/staticmethod 和 nested probe 的路径、IR checks 与错误传播；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
 通过，精准回归 `1 passed / 94 deselected / 8 subtests`，提交 `9fd7b77d`。
+2026-10-04 PRE-002 tools destructor self alias probe typing：为 `destructor_policy_workspace_02.py` 建立局部 Protocol，收窄 self/ref/cref/
+branch-local/nested probe 的路径、IR checks 和错误传播；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归
+`1 passed / 94 deselected / 8 subtests`，提交 `ce4eefe3`。
