@@ -5267,7 +5267,7 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 ### 2026-10-04 PRE-001 TypeFlow Protocol docstrings
 
 - 为 `summary_return_field_writes.py::SummaryWriteStateView` 的 13 个 property contract 补齐中文 Google-style
-  docstring，并分行唯一超长 callback 签名；全仓 coding-standard strict 复核为 `993 modules / 0 findings`。
+  docstring，并分行唯一超长 callback 签名；全仓 coding-standard strict 复核为 `994 modules / 0 findings`。
 - 目标 TypeFlow summary 精准测试 `158 passed / 54 subtests`，Ruff/compileall 通过，提交 `e010bc32`。
 
 ### 2026-10-04 PRE-010 TypeFlow summary lvalue mapping
@@ -5288,5 +5288,5 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 重新运行 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
   ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
-- coding-standard strict 已为 `993 modules / 0 findings`；BasedPyright warnings 仍是后续类型边界库存，不能宣称全量
+- coding-standard strict 已为 `994 modules / 0 findings`；BasedPyright warnings 仍是后续类型边界库存，不能宣称全量
   `0/0`，composition-root 和 PRE-013 长门禁仍未完成。
