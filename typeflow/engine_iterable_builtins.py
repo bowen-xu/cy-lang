@@ -57,8 +57,11 @@ class IterableBuiltins:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
@@ -72,7 +75,7 @@ class IterableBuiltins:
             projected_args[0] if len(projected_args) == 1 else keyword_map.get("iterable")
         )
         source_expected = (
-            self._iterable_source_expected_annotation(source_expr, expected_return)
+            iterable_source_expected_annotation(source_expr, expected_return)
             if source_expr is not None
             else None
         )
@@ -110,13 +113,19 @@ class IterableBuiltins:
         env: TypeEnv,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(
+        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_param_expected_annotations_from_expr = self._callable_param_expected_annotations_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_expected_annotation = self._callable_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        item_expected = expected_container_element_annotation(
             expected_return, {TypeKind.ITER}
         )
         if item_expected is None:
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if not projected_kwargs:
@@ -124,18 +133,18 @@ class IterableBuiltins:
                 return None
             callback_expr = projected_args[0]
             iterable_exprs = projected_args[1:]
-            param_expected = self._callable_param_expected_annotations_from_expr(
+            param_expected = callable_param_expected_annotations_from_expr(
                 callback_expr,
                 env,
                 len(iterable_exprs),
             )
             if param_expected is None:
                 return None
-            callback_expected = self._callable_expected_annotation(param_expected, item_expected)
+            callback_expected = callable_expected_annotation(param_expected, item_expected)
             positional_expected = [
                 callback_expected,
                 *(
-                    self._iterable_source_expected_annotation(iterable_expr, expected)
+                    iterable_source_expected_annotation(iterable_expr, expected)
                     for iterable_expr, expected in zip(iterable_exprs, param_expected, strict=True)
                 ),
             ]
@@ -161,11 +170,11 @@ class IterableBuiltins:
             return None
         if "iterable" in keyword_map and len(projected_args) >= 2:
             return None
-        param_expected = self._callable_param_expected_annotations_from_expr(callback_expr, env, 1)
+        param_expected = callable_param_expected_annotations_from_expr(callback_expr, env, 1)
         if param_expected is None:
             return None
-        callback_expected = self._callable_expected_annotation(param_expected, item_expected)
-        iterable_expected = self._iterable_source_expected_annotation(
+        callback_expected = callable_expected_annotation(param_expected, item_expected)
+        iterable_expected = iterable_source_expected_annotation(
             iterable_expr, param_expected[0]
         )
         positional_expected: list[str | None] = []
@@ -182,13 +191,18 @@ class IterableBuiltins:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(
+        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_expected_annotation = self._callable_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        item_expected = expected_container_element_annotation(
             expected_return, {TypeKind.ITER}
         )
         if item_expected is None:
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 2:
@@ -215,9 +229,9 @@ class IterableBuiltins:
         predicate_expected = (
             None
             if isinstance(predicate_expr, Literal) and predicate_expr.value is None
-            else self._callable_expected_annotation((item_expected,), "bool")
+            else callable_expected_annotation((item_expected,), "bool")
         )
-        iterable_expected = self._iterable_source_expected_annotation(iterable_expr, item_expected)
+        iterable_expected = iterable_source_expected_annotation(iterable_expr, item_expected)
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
             positional_expected.append(predicate_expected if index == 0 else iterable_expected)
@@ -232,7 +246,12 @@ class IterableBuiltins:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(
+        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_call_keyword_aliases = self._builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        item_expected = expected_container_element_annotation(
             expected_return, {TypeKind.ITER}
         )
         if item_expected is None:
@@ -244,14 +263,14 @@ class IterableBuiltins:
         if item_type.kind != TypeKind.TUPLE:
             return None
         element_expected = tuple(str(arg) for arg in item_type.args)
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         keyword_map: dict[str, Expr] = {}
         original_keyword_names: dict[str, str] = {}
         for name, value in projected_kwargs:
-            normalized_name = self._builtin_call_keyword_aliases("zip").get(name, name)
+            normalized_name = builtin_call_keyword_aliases("zip").get(name, name)
             if normalized_name not in {"obj", "strict"} or normalized_name in keyword_map:
                 return None
             keyword_map[normalized_name] = value
@@ -264,7 +283,7 @@ class IterableBuiltins:
         if len(source_exprs) != len(element_expected):
             return None
         source_expected = [
-            self._iterable_source_expected_annotation(source_expr, expected)
+            iterable_source_expected_annotation(source_expr, expected)
             for source_expr, expected in zip(source_exprs, element_expected, strict=True)
         ]
         positional_expected = tuple(source_expected[: len(projected_args)])
@@ -282,13 +301,18 @@ class IterableBuiltins:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(
+        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_call_keyword_aliases = self._builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        item_expected = expected_container_element_annotation(
             expected_return, {TypeKind.ITER}
         )
         if item_expected is None:
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 1:
@@ -296,7 +320,7 @@ class IterableBuiltins:
         keyword_map: dict[str, Expr] = {}
         original_keyword_names: dict[str, str] = {}
         for name, value in projected_kwargs:
-            normalized_name = self._builtin_call_keyword_aliases("iter").get(name, name)
+            normalized_name = builtin_call_keyword_aliases("iter").get(name, name)
             if normalized_name != "obj" or normalized_name in keyword_map:
                 return None
             keyword_map[normalized_name] = value
@@ -306,7 +330,7 @@ class IterableBuiltins:
         source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("obj")
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(source_expr, item_expected)
+        source_expected = iterable_source_expected_annotation(source_expr, item_expected)
         positional_expected = (source_expected,) if projected_args else ()
         keyword_expected: dict[str, str | None] = {
             name: None for name, _ in projected_kwargs
@@ -320,7 +344,13 @@ class IterableBuiltins:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        item_expected = self._expected_container_element_annotation(
+        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        call_layout_expected_annotations_from_param_map = self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        item_expected = expected_container_element_annotation(
             expected_return, {TypeKind.ITER}
         )
         if item_expected is None:
@@ -332,10 +362,10 @@ class IterableBuiltins:
         if item_type.kind != TypeKind.TUPLE or len(item_type.args) != 2:
             return None
         index_expected, source_item_expected = (str(arg) for arg in item_type.args)
-        if not self._type_set_assignable_to(TypeSet.of(index_expected), "int64"):
+        if not type_set_assignable_to(TypeSet.of(index_expected), "int64"):
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 2:
@@ -352,12 +382,12 @@ class IterableBuiltins:
         source_expr = projected_args[0] if projected_args else keyword_map.get("iterable")
         if source_expr is None:
             return None
-        return self._call_layout_expected_annotations_from_param_map(
+        return call_layout_expected_annotations_from_param_map(
             ("iterable", "start"),
             projected_args,
             projected_kwargs,
             {
-                "iterable": self._iterable_source_expected_annotation(
+                "iterable": iterable_source_expected_annotation(
                     source_expr, source_item_expected
                 ),
                 "start": "int64",
@@ -369,10 +399,15 @@ class IterableBuiltins:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        if not self._expected_accepts_bool(expected_return):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_call_keyword_aliases = self._builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected_return):
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 1:
@@ -380,7 +415,7 @@ class IterableBuiltins:
         keyword_map: dict[str, Expr] = {}
         original_keyword_names: dict[str, str] = {}
         for name, value in projected_kwargs:
-            normalized_name = self._builtin_call_keyword_aliases(expr.name).get(name, name)
+            normalized_name = builtin_call_keyword_aliases(expr.name).get(name, name)
             if normalized_name != "obj" or normalized_name in keyword_map:
                 return None
             keyword_map[normalized_name] = value
@@ -390,7 +425,7 @@ class IterableBuiltins:
         source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("obj")
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(source_expr, "bool")
+        source_expected = iterable_source_expected_annotation(source_expr, "bool")
         positional_expected = (source_expected,) if projected_args else ()
         keyword_expected: dict[str, str | None] = {
             name: None for name, _ in projected_kwargs
