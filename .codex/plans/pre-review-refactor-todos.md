@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `206 / 216` 个可独立验证条目（约 `95.4%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 7,015 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `207 / 217` 个可独立验证条目（约 `95.4%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,978 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -196,6 +196,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_invoke.py` 已将 invoke 参数推导、kwargs unpack、type-object/callable dispatch、lambda storage、expected annotations 和 generic substitution 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_callable_literals.py` 已将 lambda/local-function site registry、capture analysis、callable expected annotations、ownership 和 callable storage 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_lazy_iterator_consumption.py` 已将 lazy-iterator batch/source/callback、membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_value_coercion.py` 已将 annotation/type assignability、type-object witness、callable storage、numeric primitive 和 ref/container coercion 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -1670,6 +1671,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `engine_lazy_iterator_consumption.py` 的 lazy-iterator batch/source/callback、membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定，保持 pending/stop group 顺序、source/callback stop 分支、builtin consumed-index 选择和 iterator state 迁移语义不变。
 - 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `d0b10ad0`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-04 PRE-002 TypeFlow value coercion collaborator boundary
+
+- 将 `engine_value_coercion.py` 的 annotation/type assignability、type-object witness、callable storage、numeric primitive 和 ref/container coercion 协作者显式绑定。不改变 type-object witness 保留、callable capture 检查、numeric literal range 校验、ref upcast 或 storage ABI 语义。
+- 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `0279fae9`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-09-30 PRE-004 static container facts host contract
 
