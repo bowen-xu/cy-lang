@@ -2,14 +2,51 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol
+
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 from tools.compiler_gate_sources import read_gate_source
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStoragePrepareState(Protocol):
+    """声明本阶段读取的源码 reader 和发布的 callable/variant evidence。"""
+
+    method_source: Callable[[str, str], str]
+    vref_abi_source: str
+    vref_wrappers_source: str
+    mir_call_attr_source: str
+    mir_sequence_loops_source: str
+    mir_functions_source: str
+    mir_variants_source: str
+    mir_exceptions_source: str
+    function_params_source: str
+    array_element_metadata_sources: tuple[str, ...]
+    array_element_metadata_raw_checks: dict[str, bool]
+    variant_family_value_boundary_sources: tuple[str, ...]
+    variant_family_value_boundary_raw_checks: dict[str, bool]
+    variant_family_mir_ownership_sources: tuple[str, ...]
+    variant_family_mir_ownership_raw_checks: dict[str, bool]
+    variant_family_core_helper_raw_checks: dict[str, bool]
+    vref_wrapper_symbol_uses_slot_identity_for_overloads: bool
+    method_dispatch_declared_type_resolved_type_fallback: bool
+    runtime_vref_target_scanner_resolved_member_type_fallback: bool
+    type_object_static_param_resolved_type_fallback: bool
+    type_object_constructor_param_resolved_type_fallback: bool
+    exception_clean_callable_static_binding_resolved_type_fallback: bool
+    function_param_entry_resolved_type_fallback: bool
+    mir_vref_method_accept_source: str
+    codegen_vref_method_accept_source: str
+    vref_method_matching_resolved_type_fallback: bool
+    exception_scanner_clean_context_omissions: Callable[[], list[dict[str, object]]]
+    lower_try_source: str
+    try_finally_body_can_throw_source: str
+    exception_finally_support_predicates_preserve_clean_iterator_context: bool
+
+
+def run(state: _CallableStoragePrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:
