@@ -8,8 +8,9 @@ those tools need directly through llvmlite test/tooling objects.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import cast
 
-import llvmlite.ir as _ir
+import llvmlite.ir as _ir  # pyright: ignore[reportMissingTypeStubs]  # llvmlite 没有随包提供静态类型桩
 
 __all__: list[str] = [
     "create_constant",
@@ -25,7 +26,7 @@ __all__: list[str] = [
 def create_int_type(bits: int) -> _ir.IntType:
     """创建 tooling fixture 使用的 LLVM 整数类型。"""
 
-    return _ir.IntType(int(bits))
+    return cast(_ir.IntType, _ir.IntType(int(bits)))
 
 
 def create_void_type() -> _ir.VoidType:

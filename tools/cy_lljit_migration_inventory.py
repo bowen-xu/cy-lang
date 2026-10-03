@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
+from typing import cast
 
 from tools.cy_lljit_audit_models import (
     CURRENT_ALLOWED_HITS,
@@ -66,7 +67,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, object]:
         )
         target_report: dict[str, object]
         try:
-            target_report = json.loads(result.stdout)
+            target_report = cast(dict[str, object], json.loads(result.stdout))
         except json.JSONDecodeError:
             target_report = {
                 "module": target,
