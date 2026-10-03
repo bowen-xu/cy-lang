@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import textwrap
 from functools import partial
+from pathlib import Path
+from typing import cast
 
 from tools.compiler_gate_probe_contract import compile_gate_file_with_provider
 from tools.compiler_gate_sources import read_gate_source
@@ -22,19 +24,22 @@ def run(state: CompilerGateState) -> object:
         更新后的 gate 状态。"""
     from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
+    root = cast(Path, state.root)
+
     # 本 gate 的声明、call、resume 等检查锁定 legacy typed-pointer IR 形状。
     # 显式注入测试 Adapter，避免生产 native opaque-pointer backend 改变审计语义。
     state.compile_file = partial(
         compile_gate_file_with_provider,
         ir_backend_provider=create_test_ir_backend_provider(),
     )
-    state.mir_functions_source = read_gate_source(state.root, "cyc/mir/functions.py")
+    state.mir_functions_source = read_gate_source(root, "cyc/mir/functions.py")
     state.codegen_container_cleanup_source = read_gate_source(
-        state.root, "cyc/codegen/container_cleanup.py"
+        root, "cyc/codegen/container_cleanup.py"
     )
-    state.codegen_llvm_gen_source = (state.root / "cyc/codegen/llvm_gen.py").read_text(
+    codegen_llvm_gen_source = (root / "cyc/codegen/llvm_gen.py").read_text(
         encoding="utf-8"
     )
+    state.codegen_llvm_gen_source = codegen_llvm_gen_source
 
     def method_source(source: str, name: str) -> str:
         """提供工具层的 method_source 操作。"""
@@ -66,7 +71,7 @@ def run(state: CompilerGateState) -> object:
         state.codegen_container_cleanup_source,
         "_external_dependency_class_destructor_function",
     )
-    state.generate_source = state.method_source(state.codegen_llvm_gen_source, "generate")
+    state.generate_source = state.method_source(codegen_llvm_gen_source, "generate")
     state.dependency_source = textwrap.dedent(
         "\n        released: int64 = 0\n\n        class Box:\n            value: "
         + "int64\n\n            def __init__(self, value: int64):\n              "

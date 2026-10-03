@@ -168,11 +168,12 @@ def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, object]
 
 def format_user_exception_payload_escape_guard(summary: dict[str, object]) -> str:
     """将 payload escape guard 摘要格式化为可读文本。"""
-    lines = ["User exception payload escape guard:"]
+    lines: list[str] = ["User exception payload escape guard:"]
     checks = summary.get("checks")
     if not isinstance(checks, dict):
         lines.append("- invalid")
         return "\n".join(lines)
+    checks = cast(dict[str, object], checks)
     for name, passed in sorted(checks.items()):
         lines.append(f"- {name}: {'ok' if passed else 'missing'}")
     missing = object_map(summary.get("missing_patterns"))
@@ -268,7 +269,7 @@ def mir_exception_abi_functions(mir_module: MirModule) -> list[MirExceptionAbiFu
 def format_mir_exception_abi_summary(mir_module: object) -> str:
     """将 MIR exception ABI 函数状态格式化为摘要。"""
     functions = mir_exception_abi_functions(cast(MirModule, mir_module))
-    counts = Counter(item.mode for item in functions)
+    counts: Counter[str] = Counter(item.mode for item in functions)
     explicit = [
         item for item in functions if item.mode == "explicit_state" or item.uses_explicit_state
     ]
@@ -279,7 +280,7 @@ def format_mir_exception_abi_summary(mir_module: object) -> str:
     if explicit:
         lines.append("Explicit-state functions:")
         for item in explicit:
-            suffix = []
+            suffix: list[str] = []
             if item.uses_explicit_state:
                 suffix.append("hidden-state-param")
             elif item.mode == "explicit_state":
