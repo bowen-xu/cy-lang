@@ -30,57 +30,85 @@ class SummaryWriteStateView(Protocol):
     """声明 return-field join 所需的当前写入快照。"""
 
     @property
-    def current_global_writes(self) -> _GlobalWrites: ...
+    def current_global_writes(self) -> _GlobalWrites:
+        """返回当前确定的全局写入。"""
+        ...
 
     @property
-    def current_captured_writes(self) -> _GlobalWrites: ...
+    def current_captured_writes(self) -> _GlobalWrites:
+        """返回当前确定的捕获写入。"""
+        ...
 
     @property
-    def current_param_field_writes(self) -> _ParamFieldWrites: ...
+    def current_param_field_writes(self) -> _ParamFieldWrites:
+        """返回当前确定的参数字段写入。"""
+        ...
 
     @property
-    def current_param_index_writes(self) -> _ParamIndexWrites: ...
+    def current_param_index_writes(self) -> _ParamIndexWrites:
+        """返回当前确定的参数索引写入。"""
+        ...
 
     @property
-    def current_param_field_index_writes(self) -> _ParamFieldIndexWrites: ...
+    def current_param_field_index_writes(self) -> _ParamFieldIndexWrites:
+        """返回当前确定的参数字段索引写入。"""
+        ...
 
     @property
-    def current_param_index_field_writes(self) -> _ParamIndexFieldWrites: ...
+    def current_param_index_field_writes(self) -> _ParamIndexFieldWrites:
+        """返回当前确定的参数索引字段写入。"""
+        ...
 
     @property
     def current_param_field_index_field_writes(
         self,
-    ) -> _ParamFieldIndexFieldWrites: ...
+    ) -> _ParamFieldIndexFieldWrites:
+        """返回当前确定的参数字段索引字段写入。"""
+        ...
 
     @property
-    def current_maybe_param_field_writes(self) -> _ParamFieldWrites: ...
+    def current_maybe_param_field_writes(self) -> _ParamFieldWrites:
+        """返回当前可能的参数字段写入。"""
+        ...
 
     @property
-    def current_maybe_param_index_writes(self) -> _ParamIndexWrites: ...
+    def current_maybe_param_index_writes(self) -> _ParamIndexWrites:
+        """返回当前可能的参数索引写入。"""
+        ...
 
     @property
     def current_maybe_param_field_index_writes(
         self,
-    ) -> _ParamFieldIndexWrites: ...
+    ) -> _ParamFieldIndexWrites:
+        """返回当前可能的参数字段索引写入。"""
+        ...
 
     @property
     def current_maybe_param_index_field_writes(
         self,
-    ) -> _ParamIndexFieldWrites: ...
+    ) -> _ParamIndexFieldWrites:
+        """返回当前可能的参数索引字段写入。"""
+        ...
 
     @property
     def current_maybe_param_field_index_field_writes(
         self,
-    ) -> _ParamFieldIndexFieldWrites: ...
+    ) -> _ParamFieldIndexFieldWrites:
+        """返回当前可能的参数字段索引字段写入。"""
+        ...
 
     @property
-    def current_maybe_param_contained_field_writes(self) -> _ParamFieldWrites: ...
+    def current_maybe_param_contained_field_writes(self) -> _ParamFieldWrites:
+        """返回当前可能的参数包含对象字段写入。"""
+        ...
 
 
 def join_summary_return_field_writes(
     *,
     return_field_writes_from_result: Callable[..., _ReturnFieldWrites],
-    join_return_field_writes: Callable[[_ReturnFieldWrites, _ReturnFieldWrites], _ReturnFieldWrites],
+    join_return_field_writes: Callable[
+        [_ReturnFieldWrites, _ReturnFieldWrites], _ReturnFieldWrites
+    ],
     key: FunctionKey,
     return_value: AbstractValue,
     result: BlockResult,
