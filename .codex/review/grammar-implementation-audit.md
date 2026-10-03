@@ -2838,3 +2838,7 @@ HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 type-object callable probe 的工作目录和 IR evidence 容器；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归
 `1 passed / 94 deselected / 29 subtests`，提交 `1b41c754`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM 或
 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage workspace probe typing：为六个 workspace probe 分片建立局部 Protocol，明确 callable/vref/
+variant 执行回调和 IR evidence 容器；验证目标 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed /
+94 deselected / 29 subtests`，提交 `5a8d0c89`。该批次只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或
+LLJIT/native ABI。

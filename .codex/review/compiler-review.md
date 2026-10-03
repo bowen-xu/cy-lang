@@ -2729,3 +2729,7 @@ BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归 `1 
 2026-10-04 PRE-002 tools callable-storage workspace state typing：为 `callable_storage_workspace_01.py` 建立局部 Protocol，收窄
 type-object callable probe 的临时路径、回调、错误列表和 IR evidence 映射；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
 通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `1b41c754`。
+2026-10-04 PRE-002 tools callable-storage workspace probe typing：为 `callable_storage_workspace_02.py`、`03.py`、`04.py`、`06.py`、
+`07.py`、`08.py` 建立局部 Protocol，收窄 callable/vref/variant probe 的回调、临时目录、错误列表和 IR evidence 映射；六个模块
+均达到 BasedPyright `0 errors / 0 warnings`，Ruff/compileall 与精准回归 `1 passed / 94 deselected / 29 subtests` 通过，提交
+`5a8d0c89`。
