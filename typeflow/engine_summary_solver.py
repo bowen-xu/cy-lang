@@ -37,6 +37,10 @@ from typeflow.functions import (
     FunctionSummary,
     SummaryStatus,
 )
+from typeflow.summary_analysis import (
+    SummaryAnalysisCallbacks,
+    analyze_summary_iteration,
+)
 from typeflow.summary_delete_join import (
     SummaryDeleteState,
     join_summary_param_deletes,
@@ -81,10 +85,6 @@ class _SummarySolverHost(
         [FunctionDef, FunctionSummary], AbstractValue
     ]
     _initialize_summary_metadata: Callable[[FunctionDef, FunctionSummary], None]
-    _analyze_summary_iteration: Callable[
-        ...,
-        tuple[BlockResult, TypeEnv, EffectContext],
-    ]
     _normalize_summary_return_value: Callable[
         [FunctionDef, BlockResult, str | None], AbstractValue
     ]
@@ -281,14 +281,21 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 previous = summary.return_value
                 summary.status = SummaryStatus.IN_PROGRESS
                 summary.iterations = iteration + 1
-                result, function_base_env, effect_context = (
-                    self._analyze_summary_iteration(
-                        function,
-                        key,
-                        args,
-                        base_env,
-                        resolved_return_annotation,
-                    )
+                result, function_base_env, effect_context = analyze_summary_iteration(
+                    function=function,
+                    key=key,
+                    args=args,
+                    base_env=base_env,
+                    resolved_return_annotation=resolved_return_annotation,
+                    active_summaries=self._active_summaries,
+                    effect_stack=self._effect_stack,
+                    return_annotation_stack=self._return_annotation_stack,
+                    callbacks=SummaryAnalysisCallbacks(
+                        prepare_summary_parameters=self._prepare_summary_parameters,
+                        function_base_env=self._function_base_env,
+                        build_cfg=self._build_cfg,
+                        analyze_cfg=self._analyze_cfg,
+                    ),
                 )
                 return_value = self._normalize_summary_return_value(
                     function, result, resolved_return_annotation
@@ -646,28 +653,3 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         return normalize_summary_return_value(
             self._summary_parameter_callbacks(), function, result, return_annotation
         )
-
-    def _analyze_summary_iteration(
-        self: _SummarySolverHost,
-        function: FunctionDef,
-        key: FunctionKey,
-        args: list[AbstractValue],
-        base_env: TypeEnv | None,
-        resolved_return_annotation: str | None,
-    ) -> tuple[BlockResult, TypeEnv, EffectContext]:
-        """执行一轮 summary 的 active-stack、参数环境与 CFG 分析。"""
-        self._active_summaries.add(key)
-        effect_context = EffectContext(
-            {param.name: index for index, param in enumerate(function.params)}
-        )
-        self._effect_stack.append(effect_context)
-        self._return_annotation_stack.append(resolved_return_annotation)
-        try:
-            function_base_env = base_env or self._function_base_env(function)
-            env = self._prepare_summary_parameters(function, key, args, function_base_env)
-            result = self._analyze_cfg(self._build_cfg(list(function.body)), env)
-        finally:
-            self._return_annotation_stack.pop()
-            self._effect_stack.pop()
-            self._active_summaries.remove(key)
-        return result, function_base_env, effect_context
