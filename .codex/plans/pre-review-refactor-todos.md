@@ -5461,6 +5461,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过；相关 gate/schema 行为测试 `2 passed`，提交 `84cea3fb`；
   tools reader/schema 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍待处理。
 
+### 2026-10-04 PRE-002 tools schema validator sweep
+
+- 重新扫描 `tools/compiler_gate_schema/*.py` 的 11 个手写 validator：全部达到 BasedPyright `0 errors / 0 warnings`；该结果只覆盖
+  schema validator 子树，不等价于整个 `tools/` 类型门禁完成。
+
 ### 2026-10-04 PRE-002 tools callable storage schema typing
 
 - 收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors 数组类型。

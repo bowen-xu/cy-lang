@@ -2681,6 +2681,9 @@ payload 类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compi
 `84cea3fb`。未改变 exception ABI、zero-cost EH、fail-closed 证据或 HIR/MIR/LLVM、LLJIT/native IR 边界；tools reader/schema
 命名、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
 
+随后重扫 `tools/compiler_gate_schema/*.py` 的 11 个手写 validator，全部达到 BasedPyright `0 errors / 0 warnings`；该证据仅覆盖
+schema validator 子树，tools 其余动态 payload/reader 边界、TypeFlow/cyc 类型库存和 PRE-013 最终门禁仍未完成。
+
 随后收口 `compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、递归子访问器违例与 errors
 数组类型；目标 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 与 schema 精准回归 `11 passed / 656 subtests`
 通过，提交 `ae63592a`。未改变 gate schema、fail-closed 证据或 HIR/MIR/LLVM ABI、zero-cost EH、LLJIT/native IR 边界；

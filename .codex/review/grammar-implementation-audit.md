@@ -12,6 +12,11 @@
   BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，相关 gate/schema 测试 `2 passed`，提交 `84cea3fb`。
 - 本批次只涉及 schema validator 的静态类型边界；未修改语法定义、生成 parser、exception ABI、MIR/LLVM、zero-cost EH、LLJIT 或 native IR。
 
+### 2026-10-04 PRE-002 tools schema validator sweep
+
+- `tools/compiler_gate_schema/*.py` 的 11 个手写 validator 全部通过 BasedPyright `0 errors / 0 warnings`；该扫描未修改语法定义、生成 parser、
+  exception ABI、MIR/LLVM、zero-cost EH、LLJIT 或 native IR，也不代表整个 tools 类型门禁完成。
+
 ### 2026-10-04 PRE-002 tools primitive support schema typing
 
 - `tools/compiler_gate_schema/primitive_support.py` 的 registry、lookup、MIR/O0、optimized residual、conversion 与 fallback payload 已完成显式类型收窄；
