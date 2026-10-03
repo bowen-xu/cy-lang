@@ -51,8 +51,16 @@ def materialize_external_function_summary(
     summary: FunctionSummary,
 ) -> AbstractValue:
     """把外部声明中的 ABI effect 复制到可消费摘要。"""
+    external_function_return = host._external_function_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_param_field_writes = host._declared_param_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_param_index_writes = host._declared_param_index_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_param_field_index_writes = host._declared_param_field_index_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_param_index_field_writes = host._declared_param_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_param_field_index_field_writes = host._declared_param_field_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_return_field_writes = host._declared_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    declared_global_writes = host._declared_global_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
 
-    return_value = host._external_function_return(function)
+    return_value = external_function_return(function)
     summary.return_value = return_value
     summary.return_param = function.declared_return_param
     summary.return_param_contained = function.declared_return_param_contained
@@ -77,44 +85,44 @@ def materialize_external_function_summary(
     summary.param_names = tuple(param.name for param in function.params)
     summary.effects = function.declared_effects or EffectSet.empty()
 
-    summary.param_field_writes = host._declared_param_field_writes(
+    summary.param_field_writes = declared_param_field_writes(
         function.declared_param_field_writes
     )
-    summary.maybe_param_field_writes = host._declared_param_field_writes(
+    summary.maybe_param_field_writes = declared_param_field_writes(
         function.declared_maybe_param_field_writes
     )
-    summary.param_index_writes = host._declared_param_index_writes(
+    summary.param_index_writes = declared_param_index_writes(
         function.declared_param_index_writes
     )
-    summary.maybe_param_index_writes = host._declared_param_index_writes(
+    summary.maybe_param_index_writes = declared_param_index_writes(
         function.declared_maybe_param_index_writes
     )
-    summary.param_field_index_writes = host._declared_param_field_index_writes(
+    summary.param_field_index_writes = declared_param_field_index_writes(
         function.declared_param_field_index_writes
     )
-    summary.maybe_param_field_index_writes = host._declared_param_field_index_writes(
+    summary.maybe_param_field_index_writes = declared_param_field_index_writes(
         function.declared_maybe_param_field_index_writes
     )
-    summary.param_index_field_writes = host._declared_param_index_field_writes(
+    summary.param_index_field_writes = declared_param_index_field_writes(
         function.declared_param_index_field_writes
     )
-    summary.maybe_param_index_field_writes = host._declared_param_index_field_writes(
+    summary.maybe_param_index_field_writes = declared_param_index_field_writes(
         function.declared_maybe_param_index_field_writes
     )
     summary.param_field_index_field_writes = (
-        host._declared_param_field_index_field_writes(
+        declared_param_field_index_field_writes(
             function.declared_param_field_index_field_writes
         )
     )
     summary.maybe_param_field_index_field_writes = (
-        host._declared_param_field_index_field_writes(
+        declared_param_field_index_field_writes(
             function.declared_maybe_param_field_index_field_writes
         )
     )
-    summary.param_contained_field_writes = host._declared_param_field_writes(
+    summary.param_contained_field_writes = declared_param_field_writes(
         function.declared_param_contained_field_writes
     )
-    summary.maybe_param_contained_field_writes = host._declared_param_field_writes(
+    summary.maybe_param_contained_field_writes = declared_param_field_writes(
         function.declared_maybe_param_contained_field_writes
     )
 
@@ -138,18 +146,18 @@ def materialize_external_function_summary(
         function.declared_maybe_param_field_index_field_deletes
     )
 
-    summary.return_field_writes = host._declared_return_field_writes(
+    summary.return_field_writes = declared_return_field_writes(
         function.declared_return_field_writes,
         root_annotation=function.return_annotation,
     )
-    summary.maybe_return_field_writes = host._declared_return_field_writes(
+    summary.maybe_return_field_writes = declared_return_field_writes(
         function.declared_maybe_return_field_writes,
         root_annotation=function.return_annotation,
     )
-    summary.global_writes = host._declared_global_writes(
+    summary.global_writes = declared_global_writes(
         function.declared_global_writes
     )
-    summary.maybe_global_writes = host._declared_global_writes(
+    summary.maybe_global_writes = declared_global_writes(
         function.declared_maybe_global_writes
     )
     summary.status = SummaryStatus.SOLVED
