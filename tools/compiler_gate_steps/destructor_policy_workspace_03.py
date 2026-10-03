@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import (
     COMPILER_GATE_ROOT,
@@ -19,12 +21,33 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import (
     llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
 )
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _DestructorPolicyWorkspaceState(Protocol):
+    """声明本阶段的 self/field/local-constructor 源文件和 IR checks。"""
+
+    tmp: str
+    tmp_path: Path
+    errors: list[str]
+    checks: dict[str, bool]
+    nested_self_ref_method_call_path: Path
+    nested_self_cref_method_call_path: Path
+    self_field_method_call_path: Path
+    nested_self_field_method_call_path: Path
+    local_constructor_method_call_path: Path
+    nested_self_ref_method_call_ir_checks: dict[str, bool]
+    nested_self_cref_method_call_ir_checks: dict[str, bool]
+    self_field_method_call_ir_checks: dict[str, bool]
+    nested_self_field_method_call_ir_checks: dict[str, bool]
+    ir: str
+    main_ir: str
+    dtor_ir: str
+    outer_ir: str
+
+
+def run(state: _DestructorPolicyWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -79,7 +102,7 @@ def run(state: CompilerGateState) -> object:
     state.nested_self_cref_method_call_path = (
         state.tmp_path / "throwing_nested_self_cref_method_destructor.cy"
     )
-    state.nested_self_cref_method_call_path.write_text(
+    _ = state.nested_self_cref_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Box:\n                    @const\n                "
             + '    def fail(self):\n                        raise RuntimeError("bad destr'
@@ -140,7 +163,7 @@ def run(state: CompilerGateState) -> object:
     state.self_field_method_call_path = (
         state.tmp_path / "throwing_self_field_method_destructor.cy"
     )
-    state.self_field_method_call_path.write_text(
+    _ = state.self_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad destructor field method")\n\n '
@@ -198,7 +221,7 @@ def run(state: CompilerGateState) -> object:
     state.nested_self_field_method_call_path = (
         state.tmp_path / "throwing_nested_self_field_method_destructor.cy"
     )
-    state.nested_self_field_method_call_path.write_text(
+    _ = state.nested_self_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad destructor nested self-field m'
@@ -261,7 +284,7 @@ def run(state: CompilerGateState) -> object:
     state.local_constructor_method_call_path = (
         state.tmp_path / "throwing_local_constructor_method_destructor.cy"
     )
-    state.local_constructor_method_call_path.write_text(
+    _ = state.local_constructor_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
             + '                    raise RuntimeError("bad destructor local method")\n\n '
