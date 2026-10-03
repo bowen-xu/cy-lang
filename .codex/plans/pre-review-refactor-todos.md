@@ -510,6 +510,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   `summary_write_state.py`；solver 仅保留阶段顺序，不改变字段布局。
 - [x] `engine_summary_solver.py` 的 iteration effect contract、return-field join 与 snapshot 组装已迁入
   `summary_iteration.py`；solver 仅保留循环、收敛判断和状态安装。
+- [x] `engine_summary_solver.py` 的 return/parameter metadata 初始化已迁入
+  `summary_metadata.py`；root 仅装配 direct-return resolver callbacks。
 - [x] builtin keyword signature 已独立为 type-object/字符串/序列/range/字典/集合 family helper，并保留原有优先级。
 - [x] builtin sequence dispatch 已拆为 copy、字符串和 list mutation 三个职责 helper，未处理 sentinel 保持后续 analyzer 接管。
 - [x] custom method summary effects 已迁入独立模块，保留 class-layer、泛型特化、receiver narrowing 和 summary join。
@@ -5215,4 +5217,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 - 将 `engine_summary_solver.py` 的 effect contract 校验、return-field join 与下一轮 snapshot 组装迁入
   `summary_iteration.py`；solver 仅保留迭代循环、收敛判断和状态复制，删除不再使用的 snapshot facade 包装。
 - TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `4b163db1`；
+  其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。
+
+### 2026-10-04 PRE-010 TypeFlow summary metadata
+
+- 将 `engine_summary_solver.py` 的 return/parameter metadata 初始化迁入 `summary_metadata.py`，使用显式
+  `SummaryReturnMetadataResolvers` callback bundle；声明优先级、直接返回来源解析和参数名布局保持不变。
+- TypeFlow `2129 passed / 383 subtests`，Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `d540bc74`；
   其他 summary/builtin 长方法、composition-root 完整迁移和 PRE-013 最终门禁仍待处理。

@@ -2549,3 +2549,8 @@ composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
 `summary_iteration.py`；solver 仅保留循环、收敛判断和状态复制，并删除不再使用的 snapshot facade 包装。
 TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `4b163db1`；
 其他 TypeFlow summary/builtin 长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
+
+随后将 summary solver 的 return/parameter metadata 初始化迁入 `summary_metadata.py`，通过显式
+`SummaryReturnMetadataResolvers` callback bundle 装配 direct-return resolver；声明优先级、直接返回来源解析和
+参数名布局保持不变。TypeFlow `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，
+提交 `d540bc74`；其他 TypeFlow summary/builtin 长方法、composition-root 完整迁移与 PRE-013 最终门禁仍未完成。
