@@ -2981,6 +2981,9 @@ field/index write、return-field 和 global metadata 转换器；验证 BasedPyr
 2026-10-04 PRE-002 HIR adapter part seven boundary：为 `cy_hir_adapter_part_07.py` 收窄 return/global metadata mapping，绑定语句、match、
 alias-scope 协作者并明确 scope pop 返回值；验证 BasedPyright、Ruff、compileall 与 HIR adapter 回归 `168 passed`，提交 `a6b0fbf0`。
 该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow lazy iterator consumption collaborator boundary：将 `engine_lazy_iterator_consumption.py` 的 lazy-iterator batch/source/callback、
+membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归
+`2143 passed / 587 subtests`，提交 `d0b10ad0`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 2026-10-04 PRE-002 TypeFlow callable literals collaborator boundary：将 `engine_callable_literals.py` 的 lambda/local-function site registry、capture analysis、
 callable expected annotations、ownership 和 callable storage 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归
 `2143 passed / 587 subtests`，提交 `ef90fe23`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

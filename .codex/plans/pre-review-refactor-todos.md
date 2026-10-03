@@ -193,6 +193,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_container_helpers.py` 已将 dict update、iterable/static pair、ownership、lambda/callable compatibility、generic binding 和 declared-storage coercion 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_invoke.py` 已将 invoke 参数推导、kwargs unpack、type-object/callable dispatch、lambda storage、expected annotations 和 generic substitution 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_callable_literals.py` 已将 lambda/local-function site registry、capture analysis、callable expected annotations、ownership 和 callable storage 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
+- [x] `typeflow/engine_lazy_iterator_consumption.py` 已将 lazy-iterator batch/source/callback、membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -1662,6 +1663,11 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
 
 - 将 `engine_callable_literals.py` 的 lambda/local-function site registry、capture analysis、callable expected annotations、ownership 和 callable storage 协作者显式绑定，并通过 `object.__setattr__` 保持 site counter 的唯一 owner。不改变 lambda/local-function naming、capture scope、ownership metadata、callable storage 或 ABI 语义。
 - 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `ef90fe23`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+
+### 2026-10-04 PRE-002 TypeFlow lazy iterator consumption collaborator boundary
+
+- 将 `engine_lazy_iterator_consumption.py` 的 lazy-iterator batch/source/callback、membership、builtin iterable consumption 和 stop-iteration 协作者显式绑定，保持 pending/stop group 顺序、source/callback stop 分支、builtin consumed-index 选择和 iterator state 迁移语义不变。
+- 验证：目标 BasedPyright、Ruff、compileall 均为 0；TypeFlow/fixture 回归 `2143 passed / 587 subtests`；提交 `d0b10ad0`。全仓最终 BasedPyright、composition-root 完整迁移及 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 ### 2026-09-30 PRE-004 static container facts host contract
 
