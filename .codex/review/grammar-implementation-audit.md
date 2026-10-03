@@ -2572,3 +2572,9 @@ compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通
 `engine_summary_effects.py` 仅保留顺序编排。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
 （48 条既有 warning），coding-standard strict `971 modules / 0 findings`；提交 `80410a4b`、`6f8fc9ce`。未改变
 delete-slot、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
+
+2026-10-03 TypeFlow direct-index boundary：summary 参数对象的 required/maybe direct index 写入已迁入
+`summary_index_writes.py`，通过窄 host contract 明确 materialization、unknown-index、静态事实更新和 maybe join；
+`engine_summary_effects.py` 仅保留阶段顺序。TypeFlow `2129 passed / 383 subtests`，目标 BasedPyright `0 errors`
+（49 条既有 warning），coding-standard strict `972 modules / 0 findings`；提交 `62dd6a70`。未改变 delete-slot、
+receiver expression、ownership、summary 收敛或 HIR/MIR/LLVM ABI。
