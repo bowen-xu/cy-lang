@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow StopIteration carrier collaborator boundary
+
+- `typeflow/engine_stop_iteration_carriers.py` 已将 carrier/condition/assignment、len/next 和 summary-effect 协作者显式绑定，移除 116 个
+  protected/unused-result warnings；BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f69e1220`。
+- 本批次只收窄 TypeFlow StopIteration 载体与边缘 effect 边界，不改变语法定义、HIR/MIR/LLVM、prefix/summary 语义、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow builtin-method facts collaborator boundary
 
 - `typeflow/engine_builtin_method_facts.py` 已将 list/set/dict 静态事实更新、prefix/ownership 和 container replacement 协作者显式绑定，

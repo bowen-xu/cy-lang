@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `210 / 220` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,747 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `211 / 221` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 6,631 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -200,6 +200,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_iterable_builtins.py` 已将 iterable source、expected container/callable annotations、keyword aliases、bool reduction 和 call-layout 协作者显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_field_values.py` 已将 field/module namespace、contained-field、storage lookup 和 method-call 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `fbd13bf8`。
 - [x] `typeflow/engine_builtin_method_facts.py` 已将 list/set/dict 静态事实更新、prefix/ownership 和 container replacement 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `859ac683`。
+- [x] `typeflow/engine_stop_iteration_carriers.py` 已将 carrier/condition/assignment、len/next 和 summary-effect 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f69e1220`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5784,3 +5785,7 @@ ownership 或 TypeFlow 推导行为。目标 BasedPyright、Ruff、compileall �
 prefix/ownership 和 container replacement 协作者，移除 155 个 protected/杂项 warnings；不改变静态事实更新顺序、容器 ownership 或诊断行为。
 目标 BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `859ac683`；`basedpyright typeflow` 当前为
 `7 errors / 6,747 warnings / 0 notes`。
+2026-10-04 PRE-002 TypeFlow StopIteration carrier collaborator boundary：为 `engine_stop_iteration_carriers.py` 显式绑定 carrier/condition/
+assignment、len/next 和 summary-effect 协作者，移除 116 个 protected/unused-result warnings；不改变 StopIteration 风险判定、prefix effect、
+summary materialization 或 zero-cost EH 语义。目标 BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交
+`f69e1220`；`basedpyright typeflow` 当前为 `7 errors / 6,631 warnings / 0 notes`。
