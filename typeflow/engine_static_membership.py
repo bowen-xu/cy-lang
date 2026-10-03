@@ -104,6 +104,114 @@ class _StaticMembershipHost(Protocol):
 class StaticMembership:
     """计算 tuple/dict/static-entry membership 的确定性结果。"""
 
+    def _static_sequence_membership_result(
+        self: _StaticMembershipHost,
+        item: AbstractValue,
+        container: AbstractValue,
+        container_type: TypeKey,
+    ) -> bool | None:
+        """计算 tuple/list/array/set 的静态 membership。"""
+        if container_type.kind == TypeKind.TUPLE:
+            entries = self._static_tuple_search_entries(container, container_type)
+            if entries is None:
+                runtime_const = self._tuple_runtime_const(container)
+                if not isinstance(runtime_const, tuple):
+                    return None
+                entries = tuple(
+                    AbstractValue.of_type(
+                        str(element_type),
+                        const_value=value,
+                        origin="tuple membership item",
+                    )
+                    for element_type, value in zip(
+                        container_type.args, runtime_const, strict=True
+                    )
+                )
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                entries
+            ):
+                return None
+            return self._static_entries_membership_result(item, entries)
+        entries = self._static_list_entries(container)
+        if container_type.kind == TypeKind.SET:
+            if entries is None:
+                return None
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                entries
+            ):
+                return None
+            return self._static_set_entries_value_present(entries, item)
+        if entries is None:
+            prefix = self._static_list_prefix_entries(container)
+            if prefix is None:
+                return None
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+                prefix
+            ):
+                return None
+            return (
+                True
+                if self._static_entries_membership_result(item, prefix) is True
+                else None
+            )
+        if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+            entries
+        ):
+            return None
+        return self._static_entries_membership_result(item, entries)
+
+    def _static_dict_membership_result(
+        self: _StaticMembershipHost,
+        item: AbstractValue,
+        container: AbstractValue,
+        container_type: TypeKey,
+    ) -> bool | None:
+        """计算 dict 及其 keys/values/items view 的静态 membership。"""
+        entries = self._static_dict_entries(container)
+        if container_type.kind != TypeKind.DICT:
+            entries = self._static_dict_view_entries(container)
+        if entries is None:
+            return None
+        if container_type.kind in {TypeKind.DICT, TypeKind.DICT_KEYS}:
+            if item.const_value is UNKNOWN_CONST:
+                return (
+                    False
+                    if self._static_dict_dynamic_key_cannot_match(entries, item)
+                    else None
+                )
+            if container_type.kind == TypeKind.DICT_KEYS:
+                container = replace(container, const_value=entries)
+            return self._static_dict_key_present(container, item)
+        if container_type.kind == TypeKind.DICT_VALUES:
+            if item.const_value is UNKNOWN_CONST:
+                return (
+                    False
+                    if self._static_dict_dynamic_value_cannot_match(entries, item)
+                    else None
+                )
+            return self._static_dict_values_membership_result(item, entries)
+        return self._static_dict_items_membership_result(item, entries)
+
+    def _static_iter_membership_result(
+        self: _StaticMembershipHost,
+        item: AbstractValue,
+        container: AbstractValue,
+    ) -> bool | None:
+        """计算静态或 prefix/dynamic iterator 的 membership。"""
+        entries = self._static_iter_entries(container)
+        if entries is not None:
+            return self._static_entries_membership_result(item, entries)
+        prefix_entries = self._static_iter_prefix_entries(container)
+        if prefix_entries is None:
+            dynamic_entries = self._dynamic_entries_from_sized_iterable(
+                container, "membership iterator"
+            )
+            if dynamic_entries is None:
+                return None
+            return self._static_entries_membership_result(item, dynamic_entries)
+        prefix_result = self._static_entries_membership_result(item, prefix_entries)
+        return True if prefix_result is True else None
+
     def _static_membership_result(
         self: _StaticMembershipHost,
         item: AbstractValue,
@@ -128,80 +236,21 @@ class StaticMembership:
             if isinstance(item.const_value, str) and isinstance(container.const_value, str):
                 return item.const_value in container.const_value
             return None
-        if container_type.kind == TypeKind.TUPLE:
-            entries = self._static_tuple_search_entries(container, container_type)
-            if entries is None:
-                runtime_const = self._tuple_runtime_const(container)
-                if not isinstance(runtime_const, tuple):
-                    return None
-                entries = tuple(
-                    AbstractValue.of_type(
-                        str(element_type),
-                        const_value=value,
-                        origin="tuple membership item",
-                    )
-                    for element_type, value in zip(container_type.args, runtime_const, strict=True)
-                )
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
-                entries
-            ):
-                return None
-            return self._static_entries_membership_result(item, entries)
-        if container_type.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
-            entries = self._static_list_entries(container)
-            if entries is None:
-                prefix = self._static_list_prefix_entries(container)
-                if prefix is None:
-                    return None
-                if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
-                    prefix
-                ):
-                    return None
-                return (
-                    True if self._static_entries_membership_result(item, prefix) is True else None
-                )
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
-                entries
-            ):
-                return None
-            return self._static_entries_membership_result(item, entries)
-        if container_type.kind == TypeKind.SET:
-            entries = self._static_list_entries(container)
-            if entries is None:
-                return None
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
-                entries
-            ):
-                return None
-            return self._static_set_entries_value_present(entries, item)
-        if container_type.kind == TypeKind.DICT:
-            entries = self._static_dict_entries(container)
-            if entries is None:
-                return None
-            if item.const_value is UNKNOWN_CONST:
-                return False if self._static_dict_dynamic_key_cannot_match(entries, item) else None
-            return self._static_dict_key_present(container, item)
-        if container_type.kind == TypeKind.DICT_KEYS:
-            entries = self._static_dict_view_entries(container)
-            if entries is None:
-                return None
-            if item.const_value is UNKNOWN_CONST:
-                return False if self._static_dict_dynamic_key_cannot_match(entries, item) else None
-            return self._static_dict_key_present(replace(container, const_value=entries), item)
-        if container_type.kind == TypeKind.DICT_VALUES:
-            entries = self._static_dict_view_entries(container)
-            if entries is None:
-                return None
-            if item.const_value is UNKNOWN_CONST:
-                return (
-                    False if self._static_dict_dynamic_value_cannot_match(entries, item) else None
-                )
-            return self._static_dict_values_membership_result(item, entries)
-        if container_type.kind == TypeKind.DICT_ITEMS:
-            entries = self._static_dict_view_entries(container)
-            if entries is None:
-                return None
-            return self._static_dict_items_membership_result(item, entries)
+        if container_type.kind in {
+            TypeKind.TUPLE,
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.ARRAY,
+            TypeKind.SET,
+        }:
+            return self._static_sequence_membership_result(item, container, container_type)
+        if container_type.kind in {
+            TypeKind.DICT,
+            TypeKind.DICT_KEYS,
+            TypeKind.DICT_VALUES,
+            TypeKind.DICT_ITEMS,
+        }:
+            return self._static_dict_membership_result(item, container, container_type)
         if container_type == parse_type("range"):
             if item.const_value is UNKNOWN_CONST:
                 return None
@@ -214,19 +263,7 @@ class StaticMembership:
                 return None
             return item.const_value in range(*bounds)
         if container_type.kind == TypeKind.ITER:
-            entries = self._static_iter_entries(container)
-            if entries is not None:
-                return self._static_entries_membership_result(item, entries)
-            prefix_entries = self._static_iter_prefix_entries(container)
-            if prefix_entries is None:
-                dynamic_entries = self._dynamic_entries_from_sized_iterable(
-                    container, "membership iterator"
-                )
-                if dynamic_entries is None:
-                    return None
-                return self._static_entries_membership_result(item, dynamic_entries)
-            prefix_result = self._static_entries_membership_result(item, prefix_entries)
-            return True if prefix_result is True else None
+            return self._static_iter_membership_result(item, container)
         return None
 
     def _static_entries_membership_result(
