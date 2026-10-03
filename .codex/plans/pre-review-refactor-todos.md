@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
-> 审计日期：2026-10-02
-> 状态：核心 `cyc/`、此前暂缓的 `typeflow/`/`tools/` 静态规范与行为门禁已收口；全量 unit/integration、LLJIT 子模块和 ABI/native 窄门禁已验证通过。composition root 完整迁移、特殊长函数、全仓 BasedPyright 0/0 与最终架构收口仍保留为明确待办
+> 审计日期：2026-10-03
+> 状态：核心 `cyc/`、`typeflow/`、`tools/` 的 coding-standard 与主要行为门禁已收口；本轮继续完成 HIR 声明分派和 TypeFlow summary binding 职责拆分。composition root 完整迁移、特殊长函数、全仓 BasedPyright 0/0 与最终架构收口仍保留为明确待办
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
@@ -51,6 +51,13 @@
 - 依赖/ownership：`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。
 - 行为：MIR EH + exception integration `425 passed / 35 subtests`；本轮新增 callable-array catch-loop zero-cost EH 精准回归通过，修复提交 `56be2d40`。
 - 明确暂不在本次收口中伪装完成：三个 composition root 的完整 session/collaborator 迁移、40 个大模块实际拆分、剩余特殊长函数、最终全量 compiler/ABI/LLJIT/native 验证；这些仍需人工 review 前的后续批次。
+
+### 2026-10-03 当前验证刷新
+
+- 全仓 coding-standard strict：`968 modules / 0 findings`；本轮新增 summary binding helper 后仍无规范发现。
+- `compileall -q cyc typeflow tools`、Ruff、compiler dependency audit：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership audit `0 findings`。
+- TypeFlow 全量单测：`2148 passed / 383 subtests`；HIR declaration collaborator 精准回归：`173 passed / 8 subtests`。
+- 仍未宣称 PRE-013 完成：三大 composition root 完整 feature collaborator、特殊长函数/大模块实际拆分、全仓 BasedPyright warnings 与最终全量 compiler/ABI/LLJIT/native 复核仍在待办。
 
 ### 2026-10-02 最终行为与门禁验证刷新
 

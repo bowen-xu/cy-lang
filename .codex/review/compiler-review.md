@@ -13,10 +13,10 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-10-02
-- 当前阶段：全仓手写 Python coding-standard strict 已绿；MIR/TypeFlow/tools 的窄静态批次已收口；callable-array catch-loop 的 zero-cost EH 误判已修复，最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-02）：`basedpyright cyc` 为 `705 files / 1,073 errors`，错误全部来自已登记生成 parser/registry 边界，手写 `cyc/` 残余为 0；`typeflow/` 与 `tools/` 均为 `0 errors`。warnings 仍有库存，不宣称全仓 0/0。
-- 依赖/ownership 快照：`583 modules / 2,212 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration `425 passed / 35 subtests`；callable-array catch-loop 精准回归由提交 `56be2d40` 修复并通过。
+- 最近更新：2026-10-03
+- 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- 最新静态收口快照（2026-10-03）：coding-standard `968 modules / 0 findings`；`basedpyright cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，`typeflow/` 与 `tools/` errors 已清零，warnings 仍有库存，不宣称全仓 0/0。
+- 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
