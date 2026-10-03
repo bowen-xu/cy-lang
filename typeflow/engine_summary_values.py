@@ -13,18 +13,16 @@ from typeflow.domain import (
     AbstractValue,
     TypeEnv,
 )
-from typeflow.engine_helpers import (
-    summary_param_contained_object_id,
-    summary_param_local_ref_id,
-    summary_param_object_id,
-    summary_return_object_id,
-)
 from typeflow.engine_model import TypeFlowError
 from typeflow.functions import FunctionKey, FunctionSummary
 from typeflow.model import (
     Expr,
     Literal,
     Name,
+)
+from typeflow.summary_return_mapping import (
+    map_summary_object_ids,
+    map_summary_reference_targets,
 )
 from typeflow.types import TypeKind
 
@@ -264,79 +262,20 @@ class SummaryValues:
             return param_read
         summary = self._summaries.get(key)
         param_names = summary.param_names if summary is not None else ()
-        mapped_ids: set[str] = set()
-        mapped_contained_object_ids: set[str] = set()
-        changed = False
-        for object_id in value.object_ids:
-            mapped = False
-            for index, arg in enumerate(args):
-                if object_id == summary_param_object_id(key, index):
-                    mapped_ids.update(arg.object_ids)
-                    mapped = True
-                    changed = True
-                    break
-                if object_id == summary_param_contained_object_id(key, index):
-                    mapped_ids.update(arg.contained_object_ids)
-                    mapped = True
-                    changed = True
-                    break
-            if not mapped:
-                mapped_ids.add(summary_return_object_id(key, materialization_site, object_id))
-                changed = True
-        for object_id in value.contained_object_ids:
-            mapped = False
-            for index, arg in enumerate(args):
-                if object_id == summary_param_object_id(key, index):
-                    mapped_contained_object_ids.update(arg.object_ids)
-                    mapped = True
-                    changed = True
-                    break
-                if object_id == summary_param_contained_object_id(key, index):
-                    mapped_contained_object_ids.update(arg.contained_object_ids)
-                    mapped = True
-                    changed = True
-                    break
-            if not mapped:
-                mapped_contained_object_ids.add(
-                    summary_return_object_id(key, materialization_site, object_id)
-                )
-                changed = True
-        mapped_local_ref_targets: set[str] = set()
-        for target in value.local_ref_targets:
-            mapped = False
-            for index, arg in enumerate(args):
-                if target == summary_param_local_ref_id(key, index):
-                    mapped_local_ref_targets.update(arg.local_ref_targets)
-                    mapped = True
-                    changed = True
-                    break
-            if not mapped:
-                mapped_local_ref_targets.add(target)
-        mapped_ref_targets: set[str] = set()
-        mapped_param_ref_targets: set[str] = set()
-        extra_lvalue_targets: set[tuple[object, ...]] = set()
-        for target in value.ref_targets:
-            if target in param_names:
-                index = param_names.index(target)
-                if index < len(args):
-                    arg = args[index]
-                    mapped_ref_targets.update(arg.ref_targets)
-                    mapped_param_ref_targets.update(arg.param_ref_targets)
-                    extra_lvalue_targets.update(arg.lvalue_targets)
-                    changed = True
-                    continue
-            mapped_ref_targets.add(target)
-        for target in value.param_ref_targets:
-            if target in param_names:
-                index = param_names.index(target)
-                if index < len(args):
-                    arg = args[index]
-                    mapped_ref_targets.update(arg.ref_targets)
-                    mapped_param_ref_targets.update(arg.param_ref_targets)
-                    extra_lvalue_targets.update(arg.lvalue_targets)
-                    changed = True
-                    continue
-            mapped_param_ref_targets.add(target)
+        mapped_ids, mapped_contained_object_ids, changed = map_summary_object_ids(
+            value,
+            key,
+            args,
+            materialization_site,
+        )
+        (
+            mapped_local_ref_targets,
+            mapped_ref_targets,
+            mapped_param_ref_targets,
+            extra_lvalue_targets,
+            reference_changed,
+        ) = map_summary_reference_targets(value, key, args, param_names)
+        changed = changed or reference_changed
         mapped_lvalue_targets = self._materialize_summary_lvalue_targets(
             value.lvalue_targets, key, args
         ) | frozenset(extra_lvalue_targets)
@@ -354,12 +293,12 @@ class SummaryValues:
         if changed:
             return replace(
                 value,
-                object_ids=frozenset(mapped_ids),
-                contained_object_ids=frozenset(mapped_contained_object_ids),
-                ref_targets=frozenset(mapped_ref_targets),
+                object_ids=mapped_ids,
+                contained_object_ids=mapped_contained_object_ids,
+                ref_targets=mapped_ref_targets,
                 lvalue_targets=mapped_lvalue_targets,
-                local_ref_targets=frozenset(mapped_local_ref_targets),
-                param_ref_targets=frozenset(mapped_param_ref_targets),
+                local_ref_targets=mapped_local_ref_targets,
+                param_ref_targets=mapped_param_ref_targets,
                 const_value=materialized_const,
             )
         return value
