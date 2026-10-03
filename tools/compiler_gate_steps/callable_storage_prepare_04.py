@@ -3,15 +3,70 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 from tools.compiler_gate_sources import read_gate_source
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _CallableStoragePrepareState(Protocol):
+    """声明本阶段读取和发布的 callable-storage gate 状态。"""
+
+    method_source: Callable[[str, str], str]
+    implementation_method_source: Callable[[str, str], str]
+    codegen_calls_source: str
+    codegen_calls_text: str
+    codegen_callable_storage_meta_text: str
+    codegen_types_source: str
+    codegen_container_dict_text: str
+    codegen_container_list_text: str
+    codegen_container_set_text: str
+    codegen_container_utils_text: str
+    codegen_memory_text: str
+    codegen_variant_text: str
+    codegen_variant_member_direct_access_violations: list[str]
+    codegen_tuple_child_metadata_uses_shared_helper: bool
+    codegen_variant_member_metadata_uses_shared_helper: bool
+    container_cleanup_text: str
+    expression_constructors_text: str
+    expr_utils_text: str
+    iterator_cleanup_payload_source_guard: bool
+    mir_cleanup_text: str
+    mir_expr_utils_text: str
+    mir_functions_source: str
+    mir_list_dict_set_child_metadata_sources: tuple[str, ...]
+    mir_list_dict_set_child_metadata_raw_checks: dict[str, bool]
+    mir_literal_set_child_metadata_raw_shape_check: bool
+    mir_ref_array_child_direct_access_violations: list[str]
+    mir_ref_array_child_metadata_uses_shared_helpers: bool
+    mir_ref_deref_storage_scanner_consumes_recursive_abi: bool
+    mir_tuple_child_direct_access_violations: list[str]
+    mir_tuple_child_metadata_uses_shared_helper: bool
+    mir_variant_member_direct_access_violations: list[str]
+    mir_variant_member_metadata_uses_shared_helper: bool
+    projected_child_ref_inner_metadata_is_applied: bool
+    recursive_child_accessor_external_indexing_removed: bool
+    recursive_child_accessor_external_violations: list[str]
+    recursive_child_accessor_is_centralized: bool
+    ref_literal_storage_abi_source_guard: bool
+    variant_codegen_text: str
+    variant_runtime_lifecycle_wrapper_key_uses_member_abi: bool
+    variant_selected_member_source_guard: bool
+    dict_items_ref_inner_metadata_sources: tuple[str, ...]
+    dict_items_preserves_value_ref_inner_metadata: bool
+    codegen_array_element_metadata_sources: tuple[str, ...]
+    codegen_array_element_metadata_raw_checks: dict[str, bool]
+    codegen_set_element_metadata_sources: tuple[str, ...]
+    codegen_set_element_metadata_raw_checks: dict[str, bool]
+    codegen_list_dict_child_metadata_sources: tuple[str, ...]
+    codegen_list_dict_child_metadata_raw_checks: dict[str, bool]
+    callable_storage_abi_text: str
+
+
+def run(state: _CallableStoragePrepareState) -> object:
     """执行当前 gate 阶段。
 
     Args:
