@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow builtin-method facts collaborator boundary
+
+- `typeflow/engine_builtin_method_facts.py` 已将 list/set/dict 静态事实更新、prefix/ownership 和 container replacement 协作者显式绑定，
+  移除 155 个 protected/杂项 warnings；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`，提交 `859ac683`。
+- 本批次只收窄 TypeFlow 静态容器事实更新边界，不改变语法定义、HIR/MIR/LLVM、mutation/ownership、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow field-value collaborator boundary
 
 - `typeflow/engine_field_values.py` 已将 module namespace、field/contained-field lookup、storage/type annotation 和 method-call 协作者显式绑定，
