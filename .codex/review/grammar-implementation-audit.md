@@ -2853,3 +2853,6 @@ vref callable/tuple/array 探针的工作区和 IR evidence 容器；验证 Base
 type-object 证据和 clean-context scanner 的 contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归
 `1 passed / 94 deselected / 29 subtests`，提交 `13f5dfc9`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH
 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage probe evidence typing：为 `callable_storage_prepare_06.py` 明确 callable/vref/variant
+探针执行和 IR evidence contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected /
+29 subtests`，提交 `9edff513`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

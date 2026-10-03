@@ -2742,3 +2742,6 @@ Ruff/compileall 通过，相关测试 `30 passed / 3 subtests`，提交 `af901a4
 2026-10-04 PRE-002 tools callable-storage prepare checks typing：为 `callable_storage_prepare_03.py` 建立局部 Protocol，收窄源码
 reader、resolved-type fallback、variant-family evidence 与 clean-context scanner；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
 通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `13f5dfc9`。
+2026-10-04 PRE-002 tools callable-storage probe evidence typing：为 `callable_storage_prepare_06.py` 建立局部 Protocol，收窄
+callable/vref/variant probe 回调、JIT 边界和 IR evidence 映射；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，
+精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `9edff513`。
