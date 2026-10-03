@@ -183,6 +183,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_summary_values.py` 已将 static container/index、field path、summary param-ref/return/const 的 host collaborators 显式绑定；BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed / 587 subtests`。
 - [x] `typeflow/engine_type_object_method_values.py` 已将 type-object dispatch、method lookup/specialization 和 static-summary collaborators 显式绑定并清理错误文案拼接；BasedPyright、Ruff、compileall 通过，type-object 精准回归 `81 passed`。
 - [x] `typeflow/external_summary_materialization.py` 已将外部声明的 return/param-write/field/global metadata converters 显式绑定；BasedPyright、Ruff、compileall 通过，external summary 精准回归 `54 passed`。
+- [x] `typeflow/adapters/cy_hir_adapter_part_07.py` 已收窄 return/global metadata 容器并绑定语句、match、alias-scope collaborators；BasedPyright、Ruff、compileall 通过，HIR adapter 回归 `168 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5696,3 +5697,6 @@ Ruff、compileall 通过，type-object 精准回归 `81 passed`，提交 `5bd11e
 2026-10-04 PRE-002 TypeFlow external summary collaborator boundary：为 `external_summary_materialization.py` 显式绑定外部 return、param write、
 field/index write、return-field 和 global metadata 转换器；不改变 summary 字段赋值顺序、SOLVED 状态或 ABI effect。BasedPyright、Ruff、compileall
 通过，external summary 精准回归 `54 passed`，提交 `1e8013dc`。
+2026-10-04 PRE-002 HIR adapter part seven boundary：为 `cy_hir_adapter_part_07.py` 收窄 return/global metadata mapping，绑定语句、match、
+alias-scope 协作者并明确 scope pop 返回值；不改变 HIR statement/match/exception 映射或局部作用域顺序。BasedPyright、Ruff、compileall 通过，
+HIR adapter 回归 `168 passed`，提交 `a6b0fbf0`。

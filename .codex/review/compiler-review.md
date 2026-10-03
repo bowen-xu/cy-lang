@@ -2867,3 +2867,6 @@ method lookup/specialization 和 static-summary 协作者，并将错误文案�
 2026-10-04 PRE-002 TypeFlow external summary collaborator boundary：为 `external_summary_materialization.py` 显式绑定外部 return、param write、
 field/index write、return-field 和 global metadata 转换器；验证 BasedPyright、Ruff、compileall 与 external summary 精准回归 `54 passed`，提交
 `1e8013dc`。该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 HIR adapter part seven boundary：为 `cy_hir_adapter_part_07.py` 收窄 return/global metadata mapping，绑定语句、match、
+alias-scope 协作者并明确 scope pop 返回值；验证 BasedPyright、Ruff、compileall 与 HIR adapter 回归 `168 passed`，提交 `a6b0fbf0`。
+该变更不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
