@@ -7,10 +7,12 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final, cast
+from unittest.mock import patch
 
 from cyc.mir.lower import MirLowerer
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
+from cyc.mir.lowering_session import MirLoweringSession
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
@@ -154,6 +156,20 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIs(lowerer._module_session.protocols, lowerer._protocols)
         self.assertIs(lowerer._module_session.class_fields, lowerer._class_fields)
         self.assertIs(lowerer._module_session.class_methods, lowerer._class_methods)
+
+    def test_lowerer_creates_one_stable_session_owner(self) -> None:
+        """能力校验不得通过替换 composition root 的 session owner。"""
+
+        with patch.object(
+            MirLoweringSession,
+            "create",
+            wraps=MirLoweringSession.create,
+        ) as create:
+            lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
+            lowerer = lowerer_factory()
+        self.assertEqual(1, create.call_count)
+        self.assertIs(lowerer._session.module, lowerer._module_session)
+        self.assertIs(lowerer._session.function, lowerer._function_context)
 
     def test_module_lowering_uses_explicit_orchestrator(self) -> None:
         """模块 lowering 阶段顺序应由独立协作者拥有。"""
