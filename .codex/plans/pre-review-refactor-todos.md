@@ -160,6 +160,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `tools/typeflow_report_summary.py` 已为 JSON report 的计数、嵌套 enforcement/validation 映射补齐显式 `cast` 与整数读取边界，并移除未使用旧文本 helper；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与 TypeFlow summary 精准回归 `14 passed / 154 deselected`。
 - [x] `typeflow/summary_effect_orchestration.py` 已补齐 contained/return field-write callback 的明确跨职责边界；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 通过。
 - [x] TypeFlow summary 低风险边界批次已收口 `summary_nested_writes.py`、`summary_analysis.py`、`differential.py`、`summary_effect_binding_phase.py` 与 `summary_const_mapping.py`；五个模块均达到 BasedPyright 0 errors / 0 warnings，Ruff/compileall 与相关测试 `624 passed / 86 subtests` 通过。
+- [x] `typeflow/reporting_type_relation.py`、`typeflow/adapters/cy_hir_adapter_part_03.py` 与 `cy_hir_adapter_part_10.py` 已补齐类字段类型和真实 override 标注；三个模块均达到 BasedPyright 0 errors / 0 warnings，Ruff/compileall 与 adapter 精准回归 `37 passed`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
