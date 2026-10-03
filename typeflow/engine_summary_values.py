@@ -129,7 +129,8 @@ class SummaryValues:
     ) -> TypeEnv:
         if receiver.const_value is UNKNOWN_CONST:
             return env
-        return self._replace_static_container_facts(
+        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return replace_static_container_facts(
             receiver_expr, receiver, receiver.const_value, env
         )
 
@@ -141,10 +142,12 @@ class SummaryValues:
         *,
         lookup_env: TypeEnv | None = None,
     ) -> TypeEnv:
+        possible_static_index_values = self._possible_static_index_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_value_field_path = self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         source_env = lookup_env if lookup_env is not None else env
-        for owner_value in self._possible_static_index_values(receiver):
-            deleted_value = self._lookup_value_field_path(owner_value, field_path, source_env)
+        for owner_value in possible_static_index_values(receiver):
+            deleted_value = lookup_value_field_path(owner_value, field_path, source_env)
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
         return current
@@ -158,31 +161,38 @@ class SummaryValues:
         *,
         lookup_env: TypeEnv | None = None,
     ) -> TypeEnv:
+        possible_static_index_values = self._possible_static_index_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_value_field_path = self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_value_field_path = self._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         source_env = lookup_env if lookup_env is not None else env
-        for owner_value in self._possible_static_index_values(receiver):
-            existing = self._lookup_value_field_path(owner_value, field_path, source_env)
+        for owner_value in possible_static_index_values(receiver):
+            existing = lookup_value_field_path(owner_value, field_path, source_env)
             joined = (
                 value
                 if existing is None
                 else existing.join(value, max_members=self.max_variant_members)
             )
-            current = self._assign_value_field_path(owner_value, field_path, joined, current)
+            current = assign_value_field_path(owner_value, field_path, joined, current)
         return current
 
     def _possible_static_index_values(
         self: _SummaryValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...]:
-        entries = self._static_list_entries(receiver)
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_list_entries(receiver)
         if entries is not None:
             return entries
-        prefix_entries = self._static_list_prefix_entries(receiver)
+        prefix_entries = static_list_prefix_entries(receiver)
         if prefix_entries is not None:
             return prefix_entries
-        tuple_entries = self._static_tuple_entries(receiver)
+        tuple_entries = static_tuple_entries(receiver)
         if tuple_entries is not None:
             return tuple_entries
-        dict_entries = self._static_dict_entries(receiver)
+        dict_entries = static_dict_entries(receiver)
         if dict_entries is not None:
             return tuple(value for _, value in dict_entries)
         return ()
@@ -192,6 +202,9 @@ class SummaryValues:
         receiver: AbstractValue,
         index: AbstractValue,
     ) -> AbstractValue | None:
+        static_list_index_value = self._static_list_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_index_value = self._static_tuple_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return None
         result = AbstractValue.bottom()
@@ -199,7 +212,7 @@ class SummaryValues:
         for typ in receiver.type_set.members:
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
                 try:
-                    precise = self._static_list_index_value(receiver, index)
+                    precise = static_list_index_value(receiver, index)
                 except TypeFlowError:
                     precise = None
                 if precise is not None:
@@ -209,12 +222,12 @@ class SummaryValues:
                 position = index.const_value
                 if position < 0:
                     position += len(typ.args)
-                precise = self._static_tuple_index_value(receiver, position)
+                precise = static_tuple_index_value(receiver, position)
                 if precise is not None:
                     result = result.join(precise, max_members=self.max_variant_members)
                     found = True
             elif typ.kind == TypeKind.DICT:
-                precise = self._static_dict_key_value(receiver, index)
+                precise = static_dict_key_value(receiver, index)
                 if precise is not None:
                     result = result.join(precise, max_members=self.max_variant_members)
                     found = True
@@ -229,10 +242,13 @@ class SummaryValues:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        param_read = self._materialize_summary_param_ref_read(value, key, args, env)
+        materialize_summary_param_ref_read = self._materialize_summary_param_ref_read  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_const_value = self._materialize_summary_const_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        param_read = materialize_summary_param_ref_read(value, key, args, env)
         if param_read is not None:
             return param_read
-        summary = self._summaries.get(key)
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summary = summaries.get(key)
         param_names = summary.param_names if summary is not None else ()
         mapped_ids, mapped_contained_object_ids, changed = map_summary_object_ids(
             value,
@@ -255,7 +271,7 @@ class SummaryValues:
         ) | frozenset(extra_lvalue_targets)
         if mapped_lvalue_targets != value.lvalue_targets:
             changed = True
-        materialized_const = self._materialize_summary_const_value(
+        materialized_const = materialize_summary_const_value(
             value.const_value,
             key,
             args,
@@ -286,9 +302,10 @@ class SummaryValues:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> object:
+        materialize_summary_return = self._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return materialize_summary_const_value(
             const_value,
-            lambda value: self._materialize_summary_return(
+            lambda value: materialize_summary_return(
                 value,
                 key,
                 args,
