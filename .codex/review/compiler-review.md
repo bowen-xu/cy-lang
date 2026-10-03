@@ -2739,3 +2739,6 @@ Ruff/compileall 通过，精准回归 `1 passed / 94 deselected / 29 subtests`�
 2026-10-04 PRE-002 tools Fibonacci benchmark CLI typing：为 `compare_fibonacci_perf.py` 建立 argparse Namespace Protocol，并收窄
 benchmark summary、subprocess 返回值和 JSON 写入；不改变性能、IR/native guard 或 CLI 契约。BasedPyright `0 errors / 0 warnings`，
 Ruff/compileall 通过，相关测试 `30 passed / 3 subtests`，提交 `af901a4f`。
+2026-10-04 PRE-002 tools callable-storage prepare checks typing：为 `callable_storage_prepare_03.py` 建立局部 Protocol，收窄源码
+reader、resolved-type fallback、variant-family evidence 与 clean-context scanner；BasedPyright `0 errors / 0 warnings`，Ruff/compileall
+通过，精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `13f5dfc9`。

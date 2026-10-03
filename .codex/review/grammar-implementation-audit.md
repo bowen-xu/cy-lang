@@ -2849,3 +2849,7 @@ vref callable/tuple/array 探针的工作区和 IR evidence 容器；验证 Base
 2026-10-04 PRE-002 tools Fibonacci benchmark CLI typing：为 `compare_fibonacci_perf.py` 补齐命令行与 summary 的显式类型边界；
 验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 和 Fibonacci 相关测试 `30 passed / 3 subtests`，提交 `af901a4f`。
 该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools callable-storage prepare checks typing：为 `callable_storage_prepare_03.py` 明确源码 reader、vref/variant/
+type-object 证据和 clean-context scanner 的 contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归
+`1 passed / 94 deselected / 29 subtests`，提交 `13f5dfc9`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH
+或 LLJIT/native ABI。
