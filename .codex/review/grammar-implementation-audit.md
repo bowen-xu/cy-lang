@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow iterator values collaborator boundary
+
+- `typeflow/engine_iterator_values.py` 的 enumerate/zip 静态物化、lazy iterator effect、prefix child facts 和 const tuple 解析已显式绑定 host collaborators，移除 87 个 protected/unknown-type warnings；BasedPyright、Ruff、compileall 通过，iterator/zip/enumerate 精准回归 `477 passed / 50 subtests`，提交 `b7dd171d`。
+- 本批次只收窄 iterator value materialization 的跨职责调用和 const tuple 类型边界，不改变 iterator materialization、lazy effect、payload ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow expression StopIteration collaborator boundary
 
 - `typeflow/engine_expression_stop_iteration.py` 的 type-object、conditional/boolop、membership、operator、pattern 和 assignment prefix 分支已显式绑定 host collaborators，移除 93 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f749d97c`。
