@@ -2921,3 +2921,6 @@ field-write callback 补齐明确的跨职责访问边界；验证 BasedPyright 
 `summary_effect_binding_phase.py` 与 `summary_const_mapping.py` 的类型/私有边界；验证五个模块 BasedPyright `0 errors / 0 warnings`、
 Ruff/compileall 与相关 TypeFlow 测试 `624 passed / 86 subtests`，提交 `2e7e7e77`。该变更不改变 grammar、HIR/MIR/LLVM、
 zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow fixture mapping boundary：为 `typeflow/fixture_runner.py` 的字符串/可选字符串 JSON mapping 建立显式
+`dict[str, object]` 边界并移除未使用 helper；验证 BasedPyright、Ruff、compileall 与 fixture 回归 `14 passed / 204 subtests`，提交
+`ed6fb2a5`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

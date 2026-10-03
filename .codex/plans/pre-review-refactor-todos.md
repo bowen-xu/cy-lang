@@ -164,6 +164,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_summary_writes.py` 已收窄 summary write/delete 的 protected host contract、field-path tuple 与未使用 key 边界；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与相关 TypeFlow 测试 `208 passed / 54 subtests`。
 - [x] `typeflow/engine_stop_iteration_detection.py` 已明确 StopIteration 扫描器跨 host contract 的 protected callback 边界；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与相关测试 `132 passed / 5 subtests`。
 - [x] `typeflow/engine_summary_effects.py` 已明确 summary effect/index/field 写入的 protected host callback 边界；BasedPyright 达到 0 errors / 0 warnings，Ruff/compileall 与相关测试 `291 passed / 10 subtests`。
+- [x] `typeflow/fixture_runner.py` 已收窄 fixture JSON mapping 的 `dict[str, object]` 边界并移除未使用 helper；BasedPyright、Ruff、compileall 通过，fixture 回归 `14 passed / 204 subtests`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -5620,3 +5621,6 @@ BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，destructor works
 2026-10-04 PRE-002 tools destructor policy summary typing：为 `destructor_policy_finish.py` 建立显式 state Protocol，收窄 checks、错误列表
 和全部 direct/helper/self/field/constructor/active-unwind IR evidence 映射；不改变 fail-closed 汇总、zero-cost EH 或 ABI。BasedPyright
 `0 errors / 0 warnings`，Ruff/compileall 通过，destructor policy 相关回归 `4 passed / 91 deselected / 11 subtests`，提交 `40ec070c`。
+2026-10-04 PRE-002 TypeFlow fixture mapping boundary：为 `typeflow/fixture_runner.py` 的字符串/可选字符串 JSON mapping 建立显式
+`dict[str, object]` 边界并移除未使用 `_optional_int` helper；不改变 fixture schema、TypeFlow engine 调用或错误契约。BasedPyright、Ruff、
+compileall 均通过，`tests/unit/test_typeflow_fixtures.py` 为 `14 passed / 204 subtests`，提交 `ed6fb2a5`。
