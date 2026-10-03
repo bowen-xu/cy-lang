@@ -1,6 +1,6 @@
 # Cy 语法单元模块化重构计划
 
-最近更新：2026-10-02
+最近更新：2026-10-03
 
 ## 1. 目标
 
@@ -134,6 +134,16 @@ codegen composition root
 - LLJIT 子模块：`242 passed`；ABI/provider/native/LLJIT 窄门禁：`433 passed / 40 subtests`。
 - static-true `while` 无 `break` 的 MIR 不可达 merge 修复已提交为 `43a947cf`；cleanup、zero-cost EH、payload ownership 与 ABI 回归保持通过。
 - 三个 composition root 的完整 session/collaborator owner 迁移、特殊长函数/大模块实际拆分和全仓 BasedPyright 0 errors/0 warnings 仍未完成；本快照不把行为门禁绿误写为架构完成。
+
+### 2026-10-03 当前机器快照
+
+- `tools/audit_python_coding_standard.py --scope all --strict`：`968` 个手写模块、`0 findings`；本轮 HIR declaration
+  dispatch 与 TypeFlow summary binding split 已纳入统计。
+- `tools/audit_compiler_dependencies.py`：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；
+  `audit_compiler_feature_ownership.py`：`0 findings`。
+- TypeFlow 全量单测：`2148 passed / 383 subtests`；HIR declaration structure/semantic bridge：`173 passed / 8 subtests`。
+- 旧的 2026-08/09 基线仅保留为历史审计下界；当前阶段仍为“门禁与职责闭包已大幅收口，composition-root 完整迁移、特殊长函数/大模块、
+  BasedPyright warning 收口和 PRE-013 最终长门禁进行中”。
 
 ### M0：依赖与规范门禁
 

@@ -537,7 +537,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 ### PRE-012：刷新过期重构计划与审计说明
 
-- [ ] 重构完成后更新 `syntax-unit-modularization.md` 的旧基线数字和阶段状态（后续 TypeFlow/tools 批次恢复时处理）。
+- [x] 已更新 `syntax-unit-modularization.md` 的旧基线数字和阶段状态；历史下界保留，当前机器快照改由 2026-10-03 条目维护。
 - [ ] 将稳定设计结论合并回 `.codex/design/`；删除仅记录过程且已失效的计划内容（保留未完成架构库存）。
 - [x] 更新 `.codex/review/compiler-review.md` 的路线、决策和最终验证证据。
 - [x] 实现覆盖面和验证结论已同步更新 `.codex/review/grammar-implementation-audit.md`。
