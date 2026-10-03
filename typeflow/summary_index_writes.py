@@ -45,20 +45,12 @@ def apply_summary_index_writes(
     current = env
     # 通过 typed host contract 绑定内部协作，保持 index facts 的唯一 owner。
     infer_expr = host.infer_expr
-    # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    materialize_return = host._materialize_summary_return
-    # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_value = host._summary_effect_index_value
-    # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown
-    # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    maybe_update_unknown_index_static_facts = (
-        host._maybe_update_unknown_index_static_facts
-    )
-    # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    update_static_index_fact = host._update_static_index_fact
-    # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    existing_static_index_fact = host._existing_static_index_fact
+    materialize_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    maybe_update_unknown_index_static_facts = host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
 
     for (index, index_value), value in summary.param_index_writes.items():
         if (
