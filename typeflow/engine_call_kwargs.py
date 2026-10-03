@@ -75,7 +75,7 @@ class CallKwargs:
         if len(positional) > len(names):
             raise TypeFlowError(
                 f"{call_name} does not accept keyword argument layout with {len(positional)} "
-                f"positional arguments"
+                + "positional arguments"
             )
         ordered: list[ValueT | None] = [None] * len(names)
         for index, value in enumerate(positional):
@@ -115,11 +115,13 @@ class CallKwargs:
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
             if name == DYNAMIC_KWARGS_NAME:
-                result.append(self._dict_update_dynamic_kwargs_source(value))
+                update_dynamic = self._dict_update_dynamic_kwargs_source  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                result.append(update_dynamic(value))
             else:
                 static_items.append((name, value))
         if static_items:
-            result.append(self._dict_update_static_kwargs_source(static_items))
+            update_static = self._dict_update_static_kwargs_source  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            result.append(update_static(static_items))
         return result
 
     def _normalize_dict_constructor_call_expr_kwargs(
@@ -183,10 +185,11 @@ class CallKwargs:
         if len(positional) > 1:
             raise TypeFlowError(
                 f"sorted does not accept keyword argument layout with {len(positional)} "
-                f"positional arguments"
+                + "positional arguments"
             )
         values: dict[str, AbstractValue] = {}
-        for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases
+        for name, value in normalize_aliases("sorted", kwargs):
             if name not in {"obj", "key", "reverse"}:
                 raise TypeFlowError(f"sorted does not accept keyword argument '{name}'")
             if name in values:
@@ -218,10 +221,11 @@ class CallKwargs:
         if len(positional) > 1:
             raise TypeFlowError(
                 f"sorted does not accept keyword argument layout with {len(positional)} "
-                f"positional arguments"
+                + "positional arguments"
             )
         values: dict[str, Expr] = {}
-        for name, value in self._normalize_builtin_call_keyword_aliases("sorted", kwargs):
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for name, value in normalize_aliases("sorted", kwargs):
             if name not in {"obj", "key", "reverse"}:
                 raise TypeFlowError(f"sorted does not accept keyword argument '{name}'")
             if name in values:
@@ -249,7 +253,8 @@ class CallKwargs:
         if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
-        for keyword, value in self._normalize_builtin_call_keyword_aliases("zip", kwargs):
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for keyword, value in normalize_aliases("zip", kwargs):
             if keyword not in {"obj", "strict"}:
                 raise TypeFlowError(f"zip does not accept keyword argument '{keyword}'")
             if keyword in values:
@@ -261,7 +266,8 @@ class CallKwargs:
                 raise TypeFlowError("zip got multiple values for argument 'obj'")
             result.append(values["obj"])
         if "strict" in values:
-            result.append(self._zip_strict_marker(values["strict"]))
+            zip_marker = self._zip_strict_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            result.append(zip_marker(values["strict"]))
         return result
 
     def _normalize_zip_call_expr_kwargs(
@@ -272,7 +278,8 @@ class CallKwargs:
         if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
-        for keyword, value in self._normalize_builtin_call_keyword_aliases("zip", kwargs):
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for keyword, value in normalize_aliases("zip", kwargs):
             if keyword not in {"obj", "strict"}:
                 raise TypeFlowError(f"zip does not accept keyword argument '{keyword}'")
             if keyword in values:
@@ -303,9 +310,11 @@ class CallKwargs:
             values[keyword] = value
         result = [*positional]
         if "sep" in values:
-            result.append(self._print_keyword_marker(PRINT_SEP_MARKER, values["sep"], "print sep"))
+            print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            result.append(print_marker(PRINT_SEP_MARKER, values["sep"], "print sep"))
         if "end" in values:
-            result.append(self._print_keyword_marker(PRINT_END_MARKER, values["end"], "print end"))
+            print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            result.append(print_marker(PRINT_END_MARKER, values["end"], "print end"))
         return result
 
     def _normalize_print_call_expr_kwargs(
@@ -349,7 +358,7 @@ class CallKwargs:
             if len(positional) > 1:
                 raise TypeFlowError(
                     f"{name} does not accept keyword argument layout with {len(positional)} "
-                    f"positional arguments"
+                    + "positional arguments"
                 )
             if positional:
                 raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
@@ -382,7 +391,7 @@ class CallKwargs:
             if len(positional) > 1:
                 raise TypeFlowError(
                     f"{name} does not accept keyword argument layout with {len(positional)} "
-                    f"positional arguments"
+                    + "positional arguments"
                 )
             if positional:
                 raise TypeFlowError(f"{name} got multiple values for argument 'iterable'")
