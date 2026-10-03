@@ -2676,3 +2676,7 @@ Ruff 通过，提交 `92b9a91f`。
 随后将 summary value 的 field/index/index-dynamic lvalue target、owner 和静态索引映射迁入
 `summary_lvalue_mapping.py`（提交 `10772833`）；TypeFlow `2129 passed / 383 subtests`。该纯映射拆分不改变语法
 行为、ownership、HIR/MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界。
+
+随后将 summary const materialization 的递归 `AbstractValue`、tuple 与 `list_prefix` 映射迁入
+`summary_const_mapping.py`（提交 `4b29a4ae`）；TypeFlow `2129 passed / 383 subtests`。该纯函数拆分不改变语法
+行为、summary identity 或任何 HIR/MIR/LLVM ABI 边界。

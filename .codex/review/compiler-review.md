@@ -2580,6 +2580,10 @@ TypeFlow summary 精准测试 `158 passed / 54 subtests`、Ruff/compileall 通�
 `summary_lvalue_mapping.py`；保留对象 ID、参数名、动态索引 hashability 与 nested owner 语义。TypeFlow
 `2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `10772833`。
 
+随后将 `engine_summary_values.py` 的递归 `AbstractValue`、tuple 与 `list_prefix` const materialization 迁入
+`summary_const_mapping.py`；宿主仅注入 summary return value callback，保持 identity/UNKNOWN_CONST 语义。TypeFlow
+`2129 passed / 383 subtests`、Ruff/compileall 通过，目标 BasedPyright `0 errors`，提交 `4b29a4ae`。
+
 随后重跑 `basedpyright cyc typeflow tools --outputjson`：`1,064 files / 1,073 errors / 21,583 warnings`；排除登记的
 ANTLR 与 primitive registry 来源边界后，手写 `cyc/`、`typeflow/`、`tools/` 为 `0 errors / 16,928 warnings`。
 coding-standard strict 同期为 `993 modules / 0 findings`；warnings 仍作为后续类型边界库存，未将其误报为全量 `0/0`。
