@@ -2865,3 +2865,6 @@ type-object 证据和 clean-context scanner 的 contract；验证 BasedPyright `
 2026-10-04 PRE-002 tools callable-storage evidence typing：为 `callable_storage_verify_11.py` 明确 recursive ABI evidence contract；
 验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归 `1 passed / 94 deselected / 29 subtests`，提交 `c41e5a5b`。
 该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、payload ownership、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 tools external lifecycle probe typing：为 `external_lifecycle_prepare_08.py` 明确生命周期探针的源码/编译/IR
+contract；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与依赖结构精准回归 `1 passed / 19 subtests`，提交 `d2746d70`。
+该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、cleanup、zero-cost EH 或 LLJIT/native ABI。

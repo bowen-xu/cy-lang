@@ -2754,3 +2754,6 @@ cleanup/active-unwind IR 和检查映射边界；BasedPyright `0 errors / 0 warn
 2026-10-04 PRE-002 tools callable-storage evidence typing：为 `callable_storage_verify_11.py` 建立 recursive ABI evidence 类型别名
 与 state Protocol，收窄边界结果和稳定 hash 检查；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，精准回归 `1 passed /
 94 deselected / 29 subtests`，提交 `c41e5a5b`。
+2026-10-04 PRE-002 tools external lifecycle probe typing：为 `external_lifecycle_prepare_08.py` 建立局部 Protocol，收窄生命周期源码、
+编译回调、IR reader 和 evidence helper；BasedPyright `0 errors / 0 warnings`，Ruff/compileall 通过，依赖结构精准回归 `1 passed /
+19 subtests`，提交 `d2746d70`。
