@@ -2549,3 +2549,7 @@ collaborator、三大 composition-root 完整迁移、长模块/长函数和 PRE
 不反向依赖 root；函数、类、协议、变量分派保持原顺序，类型别名仍由模块级预处理阶段负责。目标静态检查全绿，
 结构与 HIR/TypeFlow bridge 回归 `173 passed / 8 subtests`，提交 `15798ace`。剩余风险是 TypeInferrer 仍有
 未迁出的 expression/statement semantic collaborators，不能据此宣称 composition root 完整收口。
+
+2026-10-03 strict line-length cleanup：MIR external dependency 与 TypeFlow report CLI 的最后 2 条行宽发现已修复；
+compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings` 通过，提交 `14adfe07`。该批次仅为规范收口，
+不改变 HIR/MIR/CLI 行为，也不等价于 BasedPyright 全仓 warning 清零。

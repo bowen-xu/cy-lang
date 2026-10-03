@@ -4933,3 +4933,9 @@ family、开放式 mixin self 类型债务与最终全量 gate 仍未完成。
   metadata；新增结构门禁禁止 declaration collaborator 反向导入 composition root。
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings`，HIR semantic/TypeFlow bridge 结构回归
   `173 passed / 8 subtests`；提交 `15798ace`。TypeInferrer 完整 semantic session/analyzer 迁移仍未完成。
+
+### 2026-10-03 PRE-001 strict line-length cleanup
+
+- 修复 `function_external_dependency_types.py` 与 `typeflow_report_cli_args.py` 中最后 2 条全仓
+  coding-standard `line-too-long` 发现；未改变运行时逻辑或 CLI 契约。
+- 验证：compileall、Ruff、全仓 coding-standard strict `967 modules / 0 findings`；提交 `14adfe07`。

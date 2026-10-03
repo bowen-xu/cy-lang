@@ -2372,3 +2372,7 @@ module-level ABI index/manifest 顺序从 `LLVMCodeGen.generate()` 移出；目�
 module pre-pass 解析，未改变 semantic ordering、monomorphized function append 或 HIR/MIR metadata。结构门禁、
 compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings` 与 HIR/TypeFlow bridge 回归 `173 passed / 8 subtests`
 通过，提交 `15798ace`；完整 semantic session/analyzer 迁移仍是 PRE-004 未完成项。
+
+2026-10-03 strict line-length cleanup：修复 MIR external dependency helper 与 TypeFlow report CLI 参数声明的 2 条
+`line-too-long`，不改变行为、异常边界或 CLI contract。compileall、Ruff 与全仓 coding-standard strict
+`967 modules / 0 findings` 通过，提交 `14adfe07`。
