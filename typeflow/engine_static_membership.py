@@ -61,6 +61,24 @@ class _StaticMembershipHost(Protocol):
     _type_sets_may_overlap: Callable[[TypeSet, TypeSet], bool]
     _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
 
+    def _static_sequence_membership_result(
+        self,
+        item: AbstractValue,
+        container: AbstractValue,
+        container_type: TypeKey,
+    ) -> bool | None: ...
+
+    def _static_dict_membership_result(
+        self,
+        item: AbstractValue,
+        container: AbstractValue,
+        container_type: TypeKey,
+    ) -> bool | None: ...
+
+    def _static_iter_membership_result(
+        self, item: AbstractValue, container: AbstractValue
+    ) -> bool | None: ...
+
     def _static_entries_membership_result(
         self, item: AbstractValue, entries: tuple[AbstractValue, ...]
     ) -> bool | None: ...
