@@ -197,30 +197,43 @@ class EngineInitialization:
         max_summary_iterations: int = 32,
         max_generic_specializations: int = 64,
     ) -> None:
-        self.policy = policy or TypeFlowPolicy.research()
-        self.max_variant_members = (
+        class_with_declaring_module_methods = self._class_with_declaring_module_methods
+        interface_with_declaring_module_methods = self._interface_with_declaring_module_methods
+        qualified_class_name = self._qualified_class_name
+        qualified_interface_name = self._qualified_interface_name
+        combined_type_aliases = self._combined_type_aliases
+        validate_type_aliases = self._validate_type_aliases
+        class_defs = self._class_defs
+        register_function = self._register_function
+        function_lookup_name = self._function_lookup_name
+        validate_class_inheritance = self._validate_class_inheritance
+        validate_interface_inheritance = self._validate_interface_inheritance
+        validate_interface_implementations = self._validate_interface_implementations
+        validate_definition_storage_annotations = self._validate_definition_storage_annotations
+        self.policy: TypeFlowPolicy = policy or TypeFlowPolicy.research()
+        self.max_variant_members: int = (
             self.policy.max_variant_members if policy else max_variant_members
         )
-        self.max_loop_iterations = (
+        self.max_loop_iterations: int = (
             self.policy.max_loop_iterations if policy else max_loop_iterations
         )
-        self.max_static_iter_entries = self.policy.max_union_combinations
-        self.max_summary_iterations = max_summary_iterations
-        self.max_generic_specializations = (
+        self.max_static_iter_entries: int = self.policy.max_union_combinations
+        self.max_summary_iterations: int = max_summary_iterations
+        self.max_generic_specializations: int = (
             self.policy.max_generic_specializations if policy else max_generic_specializations
         )
         prepared_classes = tuple(
-            self._class_with_declaring_module_methods(class_def) for class_def in classes
+            class_with_declaring_module_methods(class_def) for class_def in classes
         )
         self.classes = {
-            self._qualified_class_name(class_def): class_def for class_def in prepared_classes
+            qualified_class_name(class_def): class_def for class_def in prepared_classes
         }
         self._classes_by_short_name: dict[str, list[ClassDef]] = {}
         for class_def in self.classes.values():
             self._classes_by_short_name.setdefault(class_def.name, []).append(class_def)
         self._classes_by_qualified_name: dict[str, ClassDef] = {}
         for class_def in self.classes.values():
-            qualified = self._qualified_class_name(class_def)
+            qualified = qualified_class_name(class_def)
             if qualified != class_def.name:
                 self._classes_by_qualified_name[qualified] = class_def
             elif "." in class_def.name:
@@ -229,10 +242,10 @@ class EngineInitialization:
             if len(matches) == 1 and short_name not in self.classes:
                 self.classes[short_name] = matches[0]
         prepared_interfaces = tuple(
-            self._interface_with_declaring_module_methods(interface) for interface in interfaces
+            interface_with_declaring_module_methods(interface) for interface in interfaces
         )
         self.interfaces = {
-            self._qualified_interface_name(interface): interface
+            qualified_interface_name(interface): interface
             for interface in prepared_interfaces
         }
         self._interfaces_by_short_name: dict[str, list[InterfaceDef]] = {}
@@ -240,7 +253,7 @@ class EngineInitialization:
             self._interfaces_by_short_name.setdefault(interface.name, []).append(interface)
         self._interfaces_by_qualified_name: dict[str, InterfaceDef] = {}
         for interface in self.interfaces.values():
-            qualified = self._qualified_interface_name(interface)
+            qualified = qualified_interface_name(interface)
             if qualified != interface.name:
                 self._interfaces_by_qualified_name[qualified] = interface
             elif "." in interface.name:
@@ -250,10 +263,10 @@ class EngineInitialization:
                 self.interfaces[short_name] = matches[0]
         self.modules = {module.name: module for module in modules}
         self.type_resolver = TypeAliasResolver(
-            self._combined_type_aliases(type_aliases, self.modules.values())
+            combined_type_aliases(type_aliases, self.modules.values())
         )
         self.current_module: str | None = None
-        self._validate_type_aliases()
+        validate_type_aliases()
         self._module_envs: dict[str, TypeEnv] = {}
         self._initializing_module_globals = False
         self.functions: dict[str, list[FunctionDef]] = {}
@@ -275,11 +288,11 @@ class EngineInitialization:
         self._static_callable_const_depth = 0
         self._return_annotation_stack: list[str | None] = []
         self.diagnostics: list[str] = []
-        for class_def in self._class_defs():
+        for class_def in class_defs():
             for method in class_def.methods:
-                self._register_function(f"{class_def.name}.{method.name}", method)
+                register_function(f"{class_def.name}.{method.name}", method)
         for function in functions:
-            self._register_function(self._function_lookup_name(function), function)
+            register_function(function_lookup_name(function), function)
         for module in modules:
             for function in module.functions:
                 module_function = (
@@ -287,13 +300,11 @@ class EngineInitialization:
                     if function.module == module.name
                     else replace(function, module=module.name)
                 )
-                self._register_function(
-                    self._function_lookup_name(module_function), module_function
-                )
-        self._validate_class_inheritance()
-        self._validate_interface_inheritance()
-        self._validate_interface_implementations()
-        self._validate_definition_storage_annotations()
+                register_function(function_lookup_name(module_function), module_function)
+        validate_class_inheritance()
+        validate_interface_inheritance()
+        validate_interface_implementations()
+        validate_definition_storage_annotations()
 
     def _class_defs(self: _EngineInitializationHost) -> tuple[ClassDef, ...]:
         result: list[ClassDef] = []
