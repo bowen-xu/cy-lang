@@ -13,6 +13,8 @@
 > 追加快照（2026-10-05）：inline builtin codegen contract 批次完成后，当前为 `302 / 310` 项（约 `97.4%`），提交 `3c8fa2ff`；其关联优化门禁仍待最终全量快照复核。
 
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
+
+> MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。
 >
 > ownership 修正（2026-10-05）：overload metadata helper 已移至共享 `cyc/hir/overload_metadata.py`，feature ownership audit 恢复 `0 findings`，修正提交 `b807458a`。
 >

@@ -29,11 +29,11 @@ _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.lower_container_returns",
     "cyc.mir.lower_aggregate_returns",
 )
-_PUBLIC_MIXINS: Final[tuple[str, ...]] = (
-    "StatementFinallyLoweringMixin",
-    "ReturnDispatchLoweringMixin",
-    "ContainerReturnLoweringMixin",
-    "AggregateReturnLoweringMixin",
+_PUBLIC_ORCHESTRATORS: Final[tuple[str, ...]] = (
+    "StatementFinallyLoweringOrchestrator",
+    "ReturnDispatchLoweringOrchestrator",
+    "ContainerReturnLoweringOrchestrator",
+    "AggregateReturnLoweringOrchestrator",
 )
 _EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
     ("StatementFinallyLoweringMixin", "StatementFinallyLoweringOrchestrator"),
@@ -99,11 +99,11 @@ class MirLowerDependencyTests(unittest.TestCase):
             if isinstance(node, ast.ImportFrom) and node.module in _FRAGMENTS
             for alias in node.names
         }
-        expected = set(zip(_FRAGMENTS, _PUBLIC_MIXINS, strict=True))
+        expected = set(zip(_FRAGMENTS, _PUBLIC_ORCHESTRATORS, strict=True))
         self.assertEqual(expected, imports)
 
-    def test_fragments_export_mixins_without_facade_back_edges(self) -> None:
-        """职责模块导出公开 mixin，且不反向导入 facade 或私有名称。"""
+    def test_fragments_export_orchestrators_without_facade_back_edges(self) -> None:
+        """职责模块导出公开 orchestrator，且不反向导入 facade。"""
 
         for module, expected_exports in zip(
             _FRAGMENTS, _EXPECTED_EXPORTS, strict=True
@@ -141,9 +141,18 @@ class MirLowerDependencyTests(unittest.TestCase):
         }
         self.assertEqual(set(), runtime_capabilities)
         self.assertNotIn(LoweringHost, MirLowerer.__mro__)
-        self.assertEqual(
-            _FRAGMENTS,
-            tuple(base.__module__ for base in MirLowerer.__mro__[1:5]),
+        for orchestrator_name in _PUBLIC_ORCHESTRATORS:
+            self.assertNotIn(
+                orchestrator_name,
+                {base.__name__ for base in MirLowerer.__mro__},
+            )
+        self.assertTrue(
+            {
+                "_lower_stmt",
+                "_lower_return",
+                "_prepare_callable_return_value",
+                "_prepare_tuple_return_value",
+            }.issubset(vars(MirLowerer))
         )
 
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:

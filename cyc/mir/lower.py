@@ -19,7 +19,11 @@ from typing import cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import (
+    HirExpression,
     HirFunction,
+    HirReturn,
+    HirStatement,
+    HirType,
 )
 from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
@@ -55,10 +59,16 @@ from cyc.mir.ir import (
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.list_membership import ListMembershipLoweringMixin
 from cyc.mir.loops import LoopLoweringMixin
-from cyc.mir.lower_aggregate_returns import AggregateReturnLoweringMixin
-from cyc.mir.lower_container_returns import ContainerReturnLoweringMixin
-from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringMixin
-from cyc.mir.lower_statement_finally import StatementFinallyLoweringMixin
+from cyc.mir.lower_aggregate_returns import (
+    AggregateReturnLoweringOrchestrator,
+)
+from cyc.mir.lower_container_returns import (
+    ContainerReturnLoweringOrchestrator,
+)
+from cyc.mir.lower_contract import FinallyBody, FinallyFrame
+from cyc.mir.lower_host import LoweringHost
+from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringOrchestrator
+from cyc.mir.lower_statement_finally import StatementFinallyLoweringOrchestrator
 from cyc.mir.lowering_capabilities import validate_mir_lowering_capabilities
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
@@ -77,10 +87,6 @@ __all__: list[str] = ["MirLowerer"]
 
 
 class MirLowerer(
-    StatementFinallyLoweringMixin,
-    ReturnDispatchLoweringMixin,
-    ContainerReturnLoweringMixin,
-    AggregateReturnLoweringMixin,
     MirLoweringSessionFacade,
     ArrayMembershipLoweringMixin,
     AssignmentLoweringMixin,
@@ -122,6 +128,10 @@ class MirLowerer(
 
     _session: MirLoweringSession
     _saved_internal_module_state_value: FunctionExecutionState | None
+    _statement_finally_orchestrator: StatementFinallyLoweringOrchestrator
+    _return_dispatch_orchestrator: ReturnDispatchLoweringOrchestrator
+    _container_return_orchestrator: ContainerReturnLoweringOrchestrator
+    _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
 
     @property
     @override
@@ -206,8 +216,175 @@ class MirLowerer(
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
         self._saved_internal_module_state_value = None
         self._saved_internal_module_state = None
+        # These four syntax-unit collaborators are stable for the lifetime of
+        # the lowerer.  The root only dispatches; ownership and lowering logic
+        # remain in their dedicated orchestrators.
+        # ``LoweringHost`` is a runtime-empty structural contract; the root's
+        # mutable properties are intentionally narrower than its protocol view.
+        host = cast(LoweringHost, cast(object, self))
+        self._statement_finally_orchestrator = StatementFinallyLoweringOrchestrator(
+            host
+        )
+        self._return_dispatch_orchestrator = ReturnDispatchLoweringOrchestrator(host)
+        self._container_return_orchestrator = ContainerReturnLoweringOrchestrator(
+            host
+        )
+        self._aggregate_return_orchestrator = AggregateReturnLoweringOrchestrator(
+            host
+        )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
+
+    @override
+    def _lower_stmt(self, stmt: HirStatement) -> None:
+        """把 statement 分派给稳定的语句/finally 协作者。"""
+
+        self._statement_finally_orchestrator.lower_stmt(stmt)
+
+    @override
+    def _emit_active_finally_bodies(
+        self,
+        *,
+        target_check_label: str | None = None,
+    ) -> None:
+        """发射当前作用域的 finally body。"""
+
+        self._statement_finally_orchestrator.emit_active_finally_bodies(
+            target_check_label=target_check_label
+        )
+
+    def _emit_finally_body(self, frame_or_body: FinallyFrame | FinallyBody) -> None:
+        """在隔离 scope 中发射一个 finally body。"""
+
+        self._statement_finally_orchestrator.emit_finally_body(frame_or_body)
+
+    def _lower_return(self, stmt: HirReturn) -> None:
+        """把 return 分派给返回值所有权协作者。"""
+
+        self._return_dispatch_orchestrator.lower(stmt)
+
+    def _prepare_return_value(
+        self,
+        *,
+        source_expr: HirExpression,
+        value: MirVar,
+        value_type: HirType | None,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备满足函数 ABI 的返回值。"""
+
+        return self._return_dispatch_orchestrator.prepare_value(
+            source_expr=source_expr,
+            value=value,
+            value_type=value_type,
+            mir_function=mir_function,
+        )
+
+    def _materialize_direct_return_value(
+        self,
+        *,
+        source_expr: HirExpression,
+        value: MirVar,
+        value_type: HirType | None,
+        mir_function: MirFunction,
+    ) -> MirVar | None:
+        """物化已有独立所有权的直接返回值。"""
+
+        return self._return_dispatch_orchestrator.materialize_direct_value(
+            source_expr=source_expr,
+            value=value,
+            value_type=value_type,
+            mir_function=mir_function,
+        )
+
+    def _prepare_array_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 array 返回值。"""
+
+        return self._return_dispatch_orchestrator.prepare_array_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_callable_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 callable 返回值。"""
+
+        return self._container_return_orchestrator.prepare_callable_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_list_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 list 返回值。"""
+
+        return self._container_return_orchestrator.prepare_list_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_dict_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 dict 返回值。"""
+
+        return self._container_return_orchestrator.prepare_dict_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_set_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 set 返回值。"""
+
+        return self._container_return_orchestrator.prepare_set_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_tuple_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 tuple 返回值。"""
+
+        return self._aggregate_return_orchestrator.prepare_tuple_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_variant_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """准备 variant 返回值。"""
+
+        return self._aggregate_return_orchestrator.prepare_variant_value(
+            value,
+            mir_function,
+        )
+
+    def _emit_return_exit_cleanups(self) -> bool:
+        """发射 return 路径的退出 cleanup。"""
+
+        return self._aggregate_return_orchestrator.emit_return_exit_cleanups()
 
     @property
     @override

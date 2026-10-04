@@ -3389,6 +3389,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - inline builtin emitter 显式声明 `_builder` 静态 owner，收窄未使用 grounded 参数并消费 `_ret` 返回值；保持 grounded opcode 分派、alwaysinline 属性与 LLVM return ABI。
 - 验证：目标 BasedPyright、Ruff、compileall 通过；最终 optimization gate 保留到 PRE-013 全量快照，提交 `3c8fa2ff`。
 
+### 2026-10-05 PRE-004 MIR return/finally orchestrator boundary
+
+- `MirLowerer` 不再继承语句/finally、return、container-return、aggregate-return 四个 facade mixin；composition root 创建四个稳定 orchestrator，并仅保留显式 `_lower_*`/`_prepare_*`/cleanup dispatch 方法。
+- 旧 mixin 继续保留为兼容导出，职责模块仍以 `LoweringHost` 为窄静态边界；不改变 statement 分派、finally 顺序、返回值 copy/move、cleanup、payload ownership 或 MIR/LLVM ABI。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，feature ownership `0 findings`；MIR 全族回归 `281 passed / 247 subtests`。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用表达式展开临时变量计数器改由显式 `_next_unpack_temp_counter()` host contract/state facade 提供，移除 `call_dispatch.py` 的 pyright suppression；不改变临时变量命名、展开顺序或 HIR 语义。

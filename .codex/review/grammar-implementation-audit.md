@@ -4027,6 +4027,11 @@ zero-cost EH 或 LLJIT/native ABI。
 - inline builtin 的 builder、grounded 参数和 return helper 边界已显式收窄，未改变 primitive opcode 或 LLVM ABI。
 - 目标 BasedPyright、Ruff、compileall 通过；optimization gate 仍记录为最终全量门禁待复核，提交 `3c8fa2ff`。
 
+### 2026-10-05 PRE-004 MIR return/finally orchestrator boundary
+
+- `MirLowerer` 已将 statement/finally、return、container return、aggregate return 四组职责从继承链移为稳定 orchestrator 协作者；root 只负责装配和窄 dispatch，旧 mixin 仅保留兼容导出。
+- MIR 全族回归 `281 passed / 247 subtests`，目标静态检查全绿；保持 cleanup 顺序、zero-cost EH、payload ownership 和 MIR/LLVM ABI。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用展开临时变量计数器现在通过显式 host collaborator `_next_unpack_temp_counter()` 更新，删除动态 pyright 忽略；计数值仍由 `TypeInferenceState` 唯一拥有。
