@@ -237,7 +237,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         result = self._call(real_function, arguments, name=result_name)
         wrapper_return_type = self._function_type_return_type(wrapper_type)
         if self._is_void_type(wrapper_return_type):
-            self._ret_void()
+            _ = self._ret_void()
             return
         converted = self._coerce_vref_wrapper_return(
             result,
@@ -245,7 +245,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
             wrapper_return_type,
             f"{wrapper_name}_ret",
         )
-        self._ret(converted)
+        _ = self._ret(converted)
 
     def _coerce_vref_wrapper_return(
         self: VrefWrapperCodegenHost,
@@ -294,7 +294,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
                 else self._coerce_value_to_type(argument, value_type)
             )
             slot = self._alloca(value_type, name=f"{name}_slot")
-            self._store(value, slot)
+            _ = self._store(value, slot)
             return slot
         if self._is_legacy_callable_layout_to_clean_vref_boundary(
             ir_value_type(argument),
