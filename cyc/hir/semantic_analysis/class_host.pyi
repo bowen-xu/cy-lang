@@ -12,12 +12,16 @@ from cyc.hir.nodes import (
     HirType,
 )
 from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
+from cyc.hir.semantic_analysis.type_inference_session import TypeInferenceState
 
 __all__: list[str] = ["ClassInferenceHost"]
 
 
 class ClassInferenceHost(TypeCheckMixinBase):
     """汇总 class inference 对完整 TypeInferrer 的窄能力需求。"""
+
+    @property
+    def _state(self) -> TypeInferenceState: ...
 
     @property
     def _current_class(self) -> HirClass | None: ...

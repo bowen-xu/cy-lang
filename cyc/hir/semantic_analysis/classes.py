@@ -48,6 +48,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
     @override
     def _infer_class(self, cls: HirClass) -> None:
         """Infer field types from ``__init__`` overloads and record methods."""
+        state = self._state
         if cls.generic_params and not cls.is_generic_class_instance:
             self._inferred_classes.add(id(cls))
             return
@@ -57,8 +58,8 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             return
         self._inferring_classes.add(id(cls))
         self._normalize_class_protocol_impls(cls)
-        prev_class = self._current_class
-        self._current_class = cls
+        prev_class = state.current_class
+        state.current_class = cls
         fields: dict[str, HirType] = {}
         methods: dict[str, HirFunction] = {}
         functions = [
@@ -94,7 +95,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             if isinstance(member, HirAssociatedTypeDecl)
             and member.type_annotation is not None
         }
-        associated_types = {}
+        associated_types: dict[str, HirType] = {}
         base_default_conflicts: set[str] = set()
         for base_cls in base_classes:
             for name, typ in (base_cls.associated_type_bindings).items():
@@ -106,7 +107,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                     if name not in local_concrete_associated_types:
                         raise self._type_error_cls(
                             f"class {cls.name} associated type {name} conflicts "
-                            "between base classes"
+                            + "between base classes"
                         )
                     base_default_conflicts.add(name)
                     continue
@@ -162,7 +163,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             ):
                 raise self._type_error_cls(
                     f"class {cls.name} associated type {member.name} conflicts "
-                    "with inherited binding"
+                    + "with inherited binding"
                 )
             associated_types[member.name] = resolved
             member.type_annotation = resolved
@@ -192,7 +193,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
         for member in functions:
             if member not in init_members:
                 self._infer_function(member)
-        self._current_class = prev_class
+        state.current_class = prev_class
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
 
@@ -251,7 +252,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
             if not base_cls.is_hard_protocol:
                 raise self._type_error_cls(
                     f"hard protocol class {cls.name} cannot inherit non-protocol "
-                    f"base {base_cls.name}"
+                    + f"base {base_cls.name}"
                 )
         for member in cls.members:
             if isinstance(member, (HirAssociatedTypeDecl, HirPass)):
@@ -395,11 +396,11 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                         )
                         raise self._type_error_cls(
                             f"class {cls.name} cannot inherit base class "
-                            f"{repeated_owner} directly and through {nested_owner}"
+                            + f"{repeated_owner} directly and through {nested_owner}"
                         )
                     raise self._type_error_cls(
                         f"class {cls.name} cannot inherit shared ancestor "
-                        f"{ancestor.name} through both {previous} and {base_cls.name}"
+                        + f"{ancestor.name} through both {previous} and {base_cls.name}"
                     )
                 owner_by_ancestor[ancestor.name] = base_cls.name
             for name in ordered_class_field_names(base_cls, self._classes):
@@ -407,7 +408,7 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
                 if previous is not None and previous != base_cls.name:
                     raise self._type_error_cls(
                         f"class {cls.name} inherits field {name} from both "
-                        f"{previous} and {base_cls.name}"
+                        + f"{previous} and {base_cls.name}"
                     )
                 owner_by_field[name] = base_cls.name
 
