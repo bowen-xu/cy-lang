@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, override
 
 if TYPE_CHECKING:
     from typeflow.adapters.cy_hir_contract import (
@@ -25,6 +25,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def _adapt_return_param_index_param_field(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, int, tuple[str, ...]] | None:
@@ -36,6 +37,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, index_param, path = self._delete_param_index_param_field(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             index_param = raw.get(
                 "index_param",
@@ -52,6 +54,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._adapt_field_path(path),
         )
 
+    @override
     def _adapt_return_param_index_field(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, object, tuple[str, ...]] | None:
@@ -63,6 +66,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, index, path = self._delete_param_index_field(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             index = raw.get("index")
             path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
@@ -81,6 +85,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._adapt_field_path(path),
         )
 
+    @override
     def _adapt_return_deref_param(self: _CyHIRAdapterHost, node: object) -> int | None:
         raw = optional_attribute(node, "_typeflow_return_deref_param")
         if raw is None:
@@ -89,6 +94,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return None
         return self._adapt_param_index(node, raw)
 
+    @override
     def _adapt_param_field_writes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -101,18 +107,20 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return {}
         if isinstance(raw, dict):
-            items = []
+            raw = cast(dict[object, object], raw)
+            items: list[object] = []
             for key, annotation in raw.items():
                 if isinstance(key, tuple):
-                    param, field = key
+                    param, field = cast(tuple[object, object], key)
                 else:
                     param, field = str(key).split(".", 1)
                 items.append((param, field, annotation))
         else:
-            items = metadata_sequence(raw, node)
+            items = list(metadata_sequence(raw, node))
         writes: dict[tuple[int, str], str] = {}
         for item in items:
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
@@ -123,6 +131,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             writes[(self._adapt_param_index(node, param), str(field))] = str(annotation)
         return writes
 
+    @override
     def _adapt_param_index_writes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -135,19 +144,21 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return {}
         if isinstance(raw, dict):
-            items = []
+            raw = cast(dict[object, object], raw)
+            items: list[object] = []
             for key, annotation in raw.items():
                 if isinstance(key, tuple):
-                    param, index = key
+                    param, index = cast(tuple[object, object], key)
                 else:
                     param, index = str(key).split("[", 1)
                     index = self._compact_index_marker(index.removesuffix("]"))
                 items.append((param, index, annotation))
         else:
-            items = metadata_sequence(raw, node)
+            items = list(metadata_sequence(raw, node))
         writes: dict[tuple[int, object], str] = {}
         for item in items:
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 index = self._effect_index_marker(item.get("index"))
                 annotation = item.get("annotation", item.get("type"))
@@ -159,6 +170,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             writes[(self._adapt_param_index(node, param), index)] = str(annotation)
         return writes
 
+    @override
     def _adapt_param_field_index_writes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -171,15 +183,17 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return {}
         if isinstance(raw, dict):
-            items = [
+            raw = cast(dict[object, object], raw)
+            items: list[object] = [
                 (*self._delete_param_field_index_for_effect(str(key)), annotation)
                 for key, annotation in raw.items()
             ]
         else:
-            items = metadata_sequence(raw, node)
+            items = list(metadata_sequence(raw, node))
         writes: dict[tuple[int, tuple[str, ...], object], str] = {}
         for item in items:
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 path = item.get(
                     "path",
@@ -201,6 +215,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             ] = str(annotation)
         return writes
 
+    @override
     def _adapt_param_index_field_writes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -213,15 +228,17 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return {}
         if isinstance(raw, dict):
-            items = [
+            raw = cast(dict[object, object], raw)
+            items: list[object] = [
                 (*self._delete_param_index_field_for_effect(str(key)), annotation)
                 for key, annotation in raw.items()
             ]
         else:
-            items = metadata_sequence(raw, node)
+            items = list(metadata_sequence(raw, node))
         writes: dict[tuple[int, object, tuple[str, ...]], str] = {}
         for item in items:
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 index = self._effect_index_marker(item.get("index"))
                 path = item.get(
@@ -243,6 +260,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             ] = str(annotation)
         return writes
 
+    @override
     def _adapt_param_field_index_field_writes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -255,15 +273,17 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return {}
         if isinstance(raw, dict):
-            items = [
+            raw = cast(dict[object, object], raw)
+            items: list[object] = [
                 (*self._delete_param_field_index_field_for_effect(str(key)), annotation)
                 for key, annotation in raw.items()
             ]
         else:
-            items = metadata_sequence(raw, node)
+            items = list(metadata_sequence(raw, node))
         writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str] = {}
         for item in items:
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 container_path = item.get(
                     "path",
@@ -295,6 +315,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             ] = str(annotation)
         return writes
 
+    @override
     def _adapt_param_deletes(self: _CyHIRAdapterHost, node: object) -> frozenset[int]:
         raw = optional_attribute(node, "_typeflow_maybe_param_deletes")
         if raw is None:
@@ -306,6 +327,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             for item in metadata_sequence(raw, node)
         )
 
+    @override
     def _adapt_param_field_deletes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -328,6 +350,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             if isinstance(item, str):
                 param, path = self._delete_param_field(item)
             elif isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 path = item.get(
                     "path",

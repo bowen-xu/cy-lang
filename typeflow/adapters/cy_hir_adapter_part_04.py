@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, override
 
 if TYPE_CHECKING:
     from typeflow.adapters.cy_hir_contract import (
@@ -26,6 +26,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def _adapt_declared_effects(
         self: _CyHIRAdapterHost, node: object
     ) -> EffectSet | None:
@@ -41,7 +42,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 
         def values(name: str) -> frozenset[int]:
             if isinstance(raw, dict):
-                source = raw.get(name, ())
+                source = cast(dict[str, object], raw).get(name, ())
             else:
                 source = optional_attribute(raw, name) or ()
             return frozenset(
@@ -50,6 +51,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
 
         if isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             raises_stop_iteration = bool(raw.get("raises_stop_iteration", False))
         else:
             raises_stop_iteration = bool(
@@ -63,6 +65,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             raises_stop_iteration=raises_stop_iteration,
         )
 
+    @override
     def _adapt_generic_bindings(
         self: _CyHIRAdapterHost, node: object
     ) -> dict[str, str]:
@@ -79,6 +82,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         bindings: dict[str, str] = {}
         for item in items:
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 name = item.get("name", item.get("param", item.get("type_param")))
                 annotation = item.get("annotation", item.get("type"))
             else:
@@ -88,6 +92,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             bindings[str(name)] = self._adapt_type_name(annotation)
         return bindings
 
+    @override
     def _adapt_return_param_field(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, str] | None:
@@ -99,6 +104,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, field = self._delete_param_field(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             field = raw.get("field")
         else:
@@ -107,6 +113,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             raise UnsupportedHIRNode(node)
         return self._adapt_param_index(node, param), str(field)
 
+    @override
     def _adapt_return_param_field_path(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, tuple[str, ...]] | None:
@@ -118,6 +125,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, path = self._delete_param_field(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             path = raw.get(
                 "path", raw.get("fields", raw.get("field_path", raw.get("field")))
@@ -128,11 +136,13 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             raise UnsupportedHIRNode(node)
         return self._adapt_param_index(node, param), self._adapt_field_path(path)
 
+    @override
     def _adapt_field_path(self: _CyHIRAdapterHost, value: object) -> tuple[str, ...]:
         if isinstance(value, str):
             return tuple(part for part in value.split(".") if part)
         return tuple(str(part) for part in metadata_sequence(value, value))
 
+    @override
     def _adapt_return_param_field_index(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, tuple[str, ...], object] | None:
@@ -144,6 +154,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, path, index = self._delete_param_field_index(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             path = raw.get(
                 "path", raw.get("fields", raw.get("field_path", raw.get("field")))
@@ -164,6 +175,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             marker,
         )
 
+    @override
     def _adapt_return_param_field_index_param(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, tuple[str, ...], int] | None:
@@ -175,6 +187,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, path, index_param = self._delete_param_field_index_param(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             path = raw.get(
                 "path", raw.get("fields", raw.get("field_path", raw.get("field")))
@@ -193,6 +206,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._adapt_param_index(node, index_param),
         )
 
+    @override
     def _adapt_return_param_field_index_param_field(
         self: _CyHIRAdapterHost,
         node: object,
@@ -207,6 +221,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 self._delete_param_field_index_param_field(raw)
             )
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             path = raw.get(
                 "path", raw.get("fields", raw.get("field_path", raw.get("field")))
@@ -233,6 +248,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._adapt_field_path(field_path),
         )
 
+    @override
     def _adapt_return_param_field_index_field(
         self: _CyHIRAdapterHost,
         node: object,
@@ -245,6 +261,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, path, index, field_path = self._delete_param_field_index_field(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             path = raw.get(
                 "path", raw.get("fields", raw.get("field_path", raw.get("field")))
@@ -272,6 +289,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             self._adapt_field_path(field_path),
         )
 
+    @override
     def _adapt_return_param_contained_field(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, str] | None:
@@ -283,6 +301,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, field = self._delete_param_field(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             field = raw.get("field")
         else:
@@ -291,6 +310,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             raise UnsupportedHIRNode(node)
         return self._adapt_param_index(node, param), str(field)
 
+    @override
     def _adapt_return_param(self: _CyHIRAdapterHost, node: object) -> int | None:
         raw = optional_attribute(node, "_typeflow_return_param")
         if raw is None:
@@ -299,6 +319,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return None
         return self._adapt_param_index(node, raw)
 
+    @override
     def _adapt_return_param_contained(
         self: _CyHIRAdapterHost, node: object
     ) -> int | None:
@@ -309,6 +330,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return None
         return self._adapt_param_index(node, raw)
 
+    @override
     def _adapt_return_param_index(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, object] | None:
@@ -320,6 +342,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, index = self._delete_param_index(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             index = raw.get("index")
         else:
@@ -333,6 +356,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         )
         return self._adapt_param_index(node, param), marker
 
+    @override
     def _adapt_return_param_index_param(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[int, int] | None:
@@ -344,6 +368,7 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if isinstance(raw, str):
             param, index_param = self._delete_param_index_param(raw)
         elif isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             index_param = raw.get(
                 "index_param",

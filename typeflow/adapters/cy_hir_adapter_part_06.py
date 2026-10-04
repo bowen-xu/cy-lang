@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast, override
 
 if TYPE_CHECKING:
     from typeflow.adapters.cy_hir_contract import (
@@ -26,6 +26,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
 ):
     """保留原协作类方法契约的内部实现分片。"""
 
+    @override
     def _adapt_param_index_deletes(
         self: _CyHIRAdapterHost, node: object, *, maybe: bool = False
     ) -> frozenset[tuple[int, object]]:
@@ -49,6 +50,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             if isinstance(item, str):
                 param, index = self._delete_param_index_for_effect(item)
             elif isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 index = self._effect_index_marker(item.get("index"))
             else:
@@ -59,6 +61,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             deletes.add((self._adapt_param_index(node, param), index))
         return frozenset(deletes)
 
+    @override
     def _adapt_param_field_index_deletes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -87,6 +90,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             if isinstance(item, str):
                 param, path, index = self._delete_param_field_index_for_effect(item)
             elif isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 path = item.get(
                     "path",
@@ -107,6 +111,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         return frozenset(deletes)
 
+    @override
     def _adapt_param_index_field_deletes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -135,6 +140,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             if isinstance(item, str):
                 param, index, path = self._delete_param_index_field_for_effect(item)
             elif isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 index = self._effect_index_marker(item.get("index"))
                 path = item.get(
@@ -155,6 +161,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         return frozenset(deletes)
 
+    @override
     def _adapt_param_field_index_field_deletes(
         self: _CyHIRAdapterHost,
         node: object,
@@ -185,6 +192,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                     self._delete_param_field_index_field_for_effect(item)
                 )
             elif isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 param = item.get("param", item.get("param_name"))
                 container_path = item.get(
                     "path",
@@ -213,27 +221,33 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             )
         return frozenset(deletes)
 
+    @override
     def _delete_items(self: _CyHIRAdapterHost, raw: object) -> tuple[object, ...]:
         if isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             return tuple(raw.keys())
         if isinstance(raw, str):
             return (raw,)
         return metadata_sequence(raw, raw)
 
+    @override
     def _delete_param_field(self: _CyHIRAdapterHost, item: str) -> tuple[str, str]:
         param, path = item.split(".", 1)
         return param, path
 
+    @override
     def _delete_param_index(self: _CyHIRAdapterHost, item: str) -> tuple[str, str]:
         param, index = item.split("[", 1)
         return param, index.removesuffix("]")
 
+    @override
     def _delete_param_index_for_effect(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, object]:
         param, index = self._delete_param_index(item)
         return param, self._compact_index_marker(index)
 
+    @override
     def _delete_param_field_index(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str]:
@@ -241,18 +255,21 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         param, path = owner.split(".", 1)
         return param, path, index.removesuffix("]")
 
+    @override
     def _delete_param_field_index_for_effect(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, object]:
         param, path, index = self._delete_param_field_index(item)
         return param, path, self._compact_index_marker(index)
 
+    @override
     def _delete_param_field_index_param(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str]:
         param, path, index_param = self._delete_param_field_index(item)
         return param, path, self._dynamic_index_param(index_param)
 
+    @override
     def _delete_param_index_field(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str]:
@@ -260,24 +277,28 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         index, path = rest.split("].", 1)
         return param, index, path
 
+    @override
     def _delete_param_index_field_for_effect(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, object, str]:
         param, index, path = self._delete_param_index_field(item)
         return param, self._compact_index_marker(index), path
 
+    @override
     def _delete_param_index_param(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str]:
         param, index_param = self._delete_param_index(item)
         return param, self._dynamic_index_param(index_param)
 
+    @override
     def _delete_param_index_param_field(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str]:
         param, index_param, path = self._delete_param_index_field(item)
         return param, self._dynamic_index_param(index_param), path
 
+    @override
     def _delete_param_field_index_field(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str, str]:
@@ -286,6 +307,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         index, field_path = rest.split("].", 1)
         return param, container_path, index, field_path
 
+    @override
     def _delete_param_field_index_field_for_effect(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, object, str]:
@@ -294,6 +316,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         )
         return param, container_path, self._compact_index_marker(index), field_path
 
+    @override
     def _delete_param_field_index_param_field(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str, str]:
@@ -302,6 +325,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         )
         return param, container_path, self._dynamic_index_param(index_param), field_path
 
+    @override
     def _effect_index_marker(self: _CyHIRAdapterHost, index: object) -> object:
         if not isinstance(index, str):
             return index
@@ -314,6 +338,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return Name(index[len(prefix) :])
         return index
 
+    @override
     def _compact_index_marker(self: _CyHIRAdapterHost, index: object) -> object:
         marker = self._effect_index_marker(index)
         if not isinstance(marker, str):
@@ -323,12 +348,14 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             return int(text)
         return marker
 
+    @override
     def _dynamic_index_param(self: _CyHIRAdapterHost, index: str) -> str:
         prefix = "param:"
         if not index.startswith(prefix) or len(index) == len(prefix):
             raise ValueError("dynamic index-param shorthand must use [param:<name>]")
         return index[len(prefix) :]
 
+    @override
     def _adapt_return_field_writes(
         self: _CyHIRAdapterHost, node: object, private_name: str, public_name: str
     ) -> dict[str, object]:
@@ -338,6 +365,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return {}
         if isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             return {
                 str(field): self._adapt_return_field_spec(annotation)
                 for field, annotation in raw.items()
@@ -345,6 +373,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         writes: dict[str, object] = {}
         for item in metadata_sequence(raw, node):
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
                 nested = (
@@ -369,10 +398,12 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             writes[str(field)] = str(annotation)
         return writes
 
+    @override
     def _adapt_return_field_writes_from_raw(
         self: _CyHIRAdapterHost, raw: object
     ) -> dict[str, object]:
         if isinstance(raw, dict):
+            raw = cast(dict[str, object], raw)
             return {
                 str(field): self._adapt_return_field_spec(annotation)
                 for field, annotation in raw.items()
@@ -380,6 +411,7 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         writes: dict[str, object] = {}
         for item in metadata_sequence(raw, raw):
             if isinstance(item, dict):
+                item = cast(dict[str, object], item)
                 field = item.get("field")
                 annotation = item.get("annotation", item.get("type"))
                 nested = (
