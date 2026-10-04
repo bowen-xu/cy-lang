@@ -3307,6 +3307,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标/root BasedPyright `0 errors / 0 warnings / 0 notes`；MIR EH `143 passed`，异常 lowering dependency `15 passed / 96 subtests`；提交 `477fd246`。
 - 该批次只收紧 exception state owner 的静态边界，不改变 zero-cost EH region、cleanup stack、payload ownership、异常分派或 LLJIT/native ABI。
 
+### 2026-10-05 PRE-001 MIR exception-record/payload contract warning closeout
+
+- `exception_payload_borrow_returns.py`、`exception_record_identity_flow.py` 与 `exception_record_use_kind.py` 的 TYPE_CHECKING contract stub 现在显式消费未使用参数，并删除重复类内 HIR import；公开参数名和运行时分析闭包保持不变。
+- 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，三个文件 BasedPyright `0 errors / 0 warnings / 0 notes`；exception analysis/EH 回归 `168 passed / 36 subtests`，feature ownership `0 findings`；提交 `fa70424a`。
+- 该批次只清理静态 contract warning，不改变 exception record identity/use-kind、payload borrow、cleanup、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

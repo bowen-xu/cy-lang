@@ -3977,3 +3977,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `ExceptionLoweringStateMixin` 的 `_function_context`、`_current_block` 与 zero-cost EH region stack 现在具有显式静态 property contract，组合根仍提供 session-backed 实现，独立 EH probe 继续使用最小初始化路径。
 - 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标/root BasedPyright `0 errors / 0 warnings / 0 notes`；MIR EH `143 passed`，异常依赖结构 `15 passed / 96 subtests`，提交 `477fd246`。
 - 该批次不改变语法单元、异常分派、cleanup/payload ownership、MIR/LLVM 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-001 MIR exception-record/payload contract warning closeout
+
+- `exception_payload_borrow_returns.py`、`exception_record_identity_flow.py` 与 `exception_record_use_kind.py` 的静态 contract stub 已显式消费参数，移除重复类内导入，保留原始公开签名与运行时分析路径。
+- 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，三个文件 BasedPyright `0 errors / 0 warnings / 0 notes`；异常分析/EH `168 passed / 36 subtests`，feature ownership `0 findings`，提交 `fa70424a`。
+- 该批次不改变语法、exception record identity/use-kind、payload borrow、cleanup、MIR/LLVM 或 LLJIT/native ABI。
