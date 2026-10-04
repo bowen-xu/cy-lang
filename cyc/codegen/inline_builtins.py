@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -46,6 +46,9 @@ _COMPARE_PREDICATES = {
 
 class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
     """Emit internal always-inline LLVM bodies for selected grounded builtins."""
+
+    if TYPE_CHECKING:
+        _builder: object
 
     def _define_inline_builtin(
         self: InlineBuiltinCodegenHost, grounded: GroundedFunction
@@ -145,14 +148,14 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             result = self._emit_inline_compare(opcode, lhs, rhs, grounded)
         else:
             raise NotImplementedError(f"Unsupported inline opcode: {opcode}")
-        self._ret(result)
+        _ = self._ret(result)
         self._builder = saved_builder
         return fn
 
     def _emit_inline_neg(
         self: InlineBuiltinCodegenHost,
         operand: _InlineIRValue,
-        grounded: GroundedFunction,
+        _grounded: GroundedFunction,
     ) -> _InlineIRValue:
         if self._is_float(operand):
             return self._fsub(self._const(operand.type, 0.0), operand, name="result")
@@ -186,7 +189,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         opcode: str,
         lhs: _InlineIRValue,
         rhs: _InlineIRValue,
-        grounded: GroundedFunction,
+        _grounded: GroundedFunction,
     ) -> _InlineIRValue:
         if opcode == "add":
             result = self._add(lhs, rhs, name="result")
