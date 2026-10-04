@@ -95,11 +95,16 @@ class NamedCallEffects:
     ) -> TypeEnv:
         if key is None:
             return env
-        entries = self._static_iterable_entries(iterable)
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_invoke_effects = self._apply_invoke_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iterable_entries(iterable)
         if entries is not None:
             current = env
             for index, entry in enumerate(entries):
-                current = self._apply_invoke_effects(
+                current = apply_invoke_effects(
                     key,
                     (Literal(index),),
                     [entry],
@@ -108,11 +113,11 @@ class NamedCallEffects:
                     stop_iteration_only=stop_iteration_only,
                 )
             return current
-        element_type = self._iter_element_storage_type(
-            iterable, self._iter_element_type_set(iterable)
+        element_type = iter_element_storage_type(
+            iterable, iter_element_type_set(iterable)
         )
-        item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
-        return self._apply_invoke_effects(
+        item = iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+        return apply_invoke_effects(
             key,
             (Literal(0),),
             [item],
@@ -134,17 +139,22 @@ class NamedCallEffects:
     ) -> TypeEnv:
         if key is None:
             return env
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_invoke_effects = self._apply_invoke_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if is_single_iterable:
             iterable = candidates[0]
-            entries = self._static_iterable_entries(iterable)
+            entries = static_iterable_entries(iterable)
             if entries is not None:
                 callback_values = list(entries)
             else:
-                element_type = self._iter_element_storage_type(
-                    iterable, self._iter_element_type_set(iterable)
+                element_type = iter_element_storage_type(
+                    iterable, iter_element_type_set(iterable)
                 )
                 callback_values = [
-                    self._iter_element_value_from_storage(
+                    iter_element_value_from_storage(
                         iterable, f"{name} key item", element_type
                     )
                 ]
@@ -152,7 +162,7 @@ class NamedCallEffects:
             callback_values = candidates
         current = env
         for index, candidate in enumerate(callback_values):
-            current = self._apply_invoke_effects(
+            current = apply_invoke_effects(
                 key,
                 (Literal(index),),
                 [candidate],
@@ -201,8 +211,25 @@ class NamedCallEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_call_effects = self._apply_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_function_lookup = self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_type_object_call_effects_named = self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_function_candidate = self._infer_function_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not kwargs:
-            return self._apply_call_effects(
+            return apply_call_effects(
                 name,
                 positional_exprs,
                 args,
@@ -210,13 +237,13 @@ class NamedCallEffects:
                 call_site=call_site,
                 stop_iteration_only=stop_iteration_only,
             )
-        builtin_args = self._normalize_builtin_call_kwargs(name, args, kwargs)
+        builtin_args = normalize_builtin_call_kwargs(name, args, kwargs)
         if builtin_args is not None:
-            builtin_exprs = self._normalize_builtin_call_expr_kwargs(
+            builtin_exprs = normalize_builtin_call_expr_kwargs(
                 name, positional_exprs, kwarg_exprs
             )
             if builtin_exprs is not None:
-                return self._apply_call_effects(
+                return apply_call_effects(
                     name,
                     tuple(builtin_exprs),
                     builtin_args,
@@ -224,11 +251,11 @@ class NamedCallEffects:
                     call_site=call_site,
                     stop_iteration_only=stop_iteration_only,
                 )
-        lookup_name = self._resolve_function_lookup(name)
+        lookup_name = resolve_function_lookup(name)
         if lookup_name is None:
-            type_object = self._type_object_call_target(name, env)
+            type_object = type_object_call_target(name, env)
             if type_object is not None:
-                return self._apply_type_object_call_effects_named(
+                return apply_type_object_call_effects_named(
                     name,
                     type_object,
                     positional_exprs,
@@ -242,7 +269,7 @@ class NamedCallEffects:
             if self.policy.unknown_external_calls == "allow":
                 keyword_values = tuple(value for _, value in kwargs)
                 keyword_expr_values = tuple(expr for _, expr in kwarg_exprs)
-                return self._apply_unknown_external_call_effects(
+                return apply_unknown_external_call_effects(
                     (*positional_exprs, *keyword_expr_values),
                     [*args, *keyword_values],
                     env,
@@ -251,26 +278,26 @@ class NamedCallEffects:
         current = TypeEnv.unreachable()
         matched = False
         for function in self.functions[lookup_name]:
-            ordered = self._complete_call_args(function.params, args, kwargs, env)
-            ordered_exprs = self._complete_call_exprs(
+            ordered = complete_call_args(function.params, args, kwargs, env)
+            ordered_exprs = complete_call_exprs(
                 function.params, positional_exprs, kwarg_exprs
             )
             if ordered is None or ordered_exprs is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(
+            for narrowed_args in function_call_narrowed_candidates(
                 function, ordered, ordered_exprs, env
             ):
-                specialized = self._specialize_function(function, narrowed_args)
-                self._record_generic_specialization(function, specialized, narrowed_args)
-                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                specialized = specialize_function(function, narrowed_args)
+                record_generic_specialization(function, specialized, narrowed_args)
+                if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
                     continue
-                key = self._function_key(specialized, narrowed_args)
-                summary = self._summaries.get(key)
+                key = function_key(specialized, narrowed_args)
+                summary = summaries.get(key)
                 if summary is None:
-                    self._infer_function_candidate(function, narrowed_args)
-                    summary = self._summaries.get(key)
+                    _ = infer_function_candidate(function, narrowed_args)
+                    summary = summaries.get(key)
                 if summary is not None:
-                    branch = self._apply_summary_effects(
+                    branch = apply_summary_effects(
                         summary,
                         ordered_exprs,
                         narrowed_args,
@@ -287,17 +314,20 @@ class NamedCallEffects:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv:
+        record_param_escape = self._record_param_escape  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape_value = self._escape_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_effect_escape_site = self._record_effect_escape_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         for arg_expr, arg in zip(arg_exprs, args, strict=True):
             if isinstance(arg_expr, Name):
-                self._record_param_escape(arg_expr.name)
+                record_param_escape(arg_expr.name)
                 current = current.mark_value_escaped(arg_expr.name)
             else:
                 root_name = lvalue_expression_root_name(arg_expr)
                 if root_name is not None:
-                    self._record_param_escape(root_name)
-            current = self._escape_value(arg, current)
-            self._record_effect_escape_site(arg_expr, arg, current)
+                    record_param_escape(root_name)
+            current = escape_value(arg, current)
+            record_effect_escape_site(arg_expr, arg, current)
         return current
 
     def _apply_type_object_call_effects_named(
@@ -313,13 +343,16 @@ class NamedCallEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        class_names = self._type_object_constructible_class_names(name, type_object)
+        type_object_constructible_class_names = self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_new_object_with_values = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_constructor_effects = self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_names = type_object_constructible_class_names(name, type_object)
         if not class_names:
             return env
         current = TypeEnv.unreachable()
         for class_name in class_names:
             expr = NewObject(class_name, (), (), ())
-            receiver = self._infer_new_object_with_values(
+            receiver = infer_new_object_with_values(
                 expr,
                 args,
                 kwargs,
@@ -328,7 +361,7 @@ class NamedCallEffects:
                 kwarg_exprs,
                 allocation_site_key=("type-object-call", call_site, class_name),
             )
-            branch = self._apply_constructor_effects(
+            branch = apply_constructor_effects(
                 expr,
                 receiver,
                 positional_exprs,
@@ -354,20 +387,40 @@ class NamedCallEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            builtin_args = self._normalize_builtin_method_kwargs(
+            builtin_args = normalize_builtin_method_kwargs(
                 method_name, receiver, args, kwargs
             )
             if builtin_args is not None:
-                builtin = self._infer_builtin_method(method_name, receiver, builtin_args)
+                builtin = infer_builtin_method(method_name, receiver, builtin_args)
                 if builtin is not None:
-                    builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                    builtin_arg_exprs = normalize_builtin_method_expr_kwargs(
                         method_name,
                         receiver,
                         positional_exprs,
                         kwarg_exprs,
                     )
-                    return self._apply_builtin_method_iterable_consumption_effects(
+                    return apply_builtin_method_iterable_consumption_effects(
                         method_name,
                         tuple(builtin_arg_exprs)
                         if builtin_arg_exprs is not None
@@ -381,49 +434,49 @@ class NamedCallEffects:
             return env
         current = TypeEnv.unreachable()
         matched = False
-        for typ in self._type_object_value_members(receiver):
+        for typ in type_object_value_members(receiver):
             if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
                 continue
             target = typ.args[0]
-            for class_def in self._type_object_dispatch_classes_for_target(target):
-                for method_owner, methods in self._lookup_method_layers(class_def, method_name):
+            for class_def in type_object_dispatch_classes_for_target(target):
+                for method_owner, methods in lookup_method_layers(class_def, method_name):
                     layer_matched = False
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(
+                        method = substitute_method_for_receiver_type(
                             method, target, method_owner
                         )
-                        if self._method_expects_receiver(method):
+                        if method_expects_receiver(method):
                             continue
-                        ordered = self._complete_call_args(method.params, args, kwargs, env)
-                        ordered_exprs = self._complete_call_exprs(
+                        ordered = complete_call_args(method.params, args, kwargs, env)
+                        ordered_exprs = complete_call_exprs(
                             method.params, positional_exprs, kwarg_exprs
                         )
                         if ordered is None or ordered_exprs is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(
+                        for narrowed_args in function_call_narrowed_candidates(
                             method, ordered, ordered_exprs, env
                         ):
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
+                            specialized = specialize_function(method, narrowed_args)
+                            record_generic_specialization(
                                 method,
                                 specialized,
                                 narrowed_args,
-                                owner_name=self._method_specialization_owner(method_owner, method),
+                                owner_name=method_specialization_owner(method_owner, method),
                             )
-                            key = self._method_key(method_owner, specialized, narrowed_args)
-                            summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                            key = method_key(method_owner, specialized, narrowed_args)
+                            summary = summaries.get(key)
+                            if stop_iteration_only and not function_may_raise_stop_iteration(
                                 specialized
                             ):
                                 continue
                             if summary is None:
-                                self._solve_static_method_summary(
+                                _ = solve_static_method_summary(
                                     method_owner, specialized, narrowed_args
                                 )
-                                summary = self._summaries.get(key)
+                                summary = summaries.get(key)
                             if summary is None:
                                 continue
-                            branch = self._apply_summary_effects(
+                            branch = apply_summary_effects(
                                 summary,
                                 ordered_exprs,
                                 narrowed_args,
