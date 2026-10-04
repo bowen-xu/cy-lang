@@ -77,6 +77,12 @@
 - 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构/ref + variant integration 回归 `57 passed / 200 deselected`，feature ownership audit `0 findings`，提交 `a068ad9f`。
 - 本批次保持 variant target/storage/boxing/member dispatch 的既有顺序和诊断，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership、LLJIT/native ABI。TypeInferrer 其余 feature family 的 session/collaborator 迁移仍未完成。
 
+### 2026-10-05 PRE-002 Operator inference analyzer
+
+- 新增 session-owned `OperatorInferenceAnalyzer`，统一拥有 special-method 映射、overload resolution、默认参数补全、closed class-constraint 判定和 specialization 编排；`TypeInferrer` 移除 `OperatorInferenceMixin` inheritance，直接 bases 从 21 降为 20。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构与 operator integration 回归 `15 passed`，feature ownership audit `0 findings`，提交 `7a569987`。
+- 本批次保留 overload lookup、right operand 推断、默认参数 coercion、comparison bool return 约束和 specialization 顺序，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。旧 `operator_calls.py` 仅保留兼容导出。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
