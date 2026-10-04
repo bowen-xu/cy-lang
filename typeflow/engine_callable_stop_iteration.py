@@ -82,6 +82,47 @@ class _CallableStopIterationHost(Protocol):
     _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
 
 
+def _builtin_method_call_may_raise_stop_iteration(
+    host: _CallableStopIterationHost,
+    expr: MethodCall,
+    receiver_value: AbstractValue,
+    args: list[AbstractValue],
+    arg_exprs: list[Expr],
+    kwargs: tuple[tuple[str, AbstractValue], ...],
+    kwarg_exprs: tuple[tuple[str, Expr], ...],
+    current: TypeEnv,
+) -> bool | None:
+    """处理已知 builtin method，返回 ``None`` 表示交给用户方法分派。"""
+
+    try:
+        builtin_args = host._normalize_builtin_method_kwargs(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr.method_name, receiver_value, args, kwargs
+        )
+        if builtin_args is None:
+            return None
+        builtin = host._infer_builtin_method(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr.method_name, receiver_value, builtin_args, expr
+        )
+        if builtin is None:
+            return None
+        builtin_arg_exprs = host._normalize_builtin_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr.method_name, receiver_value, tuple(arg_exprs), kwarg_exprs
+        )
+        if host._builtin_readonly_method_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr.method_name, receiver_value, builtin_args, current
+        ):
+            return True
+        return host._builtin_method_iterable_consumption_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr.method_name,
+            receiver_value,
+            builtin_args,
+            current,
+            tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else tuple(arg_exprs),
+        )
+    except TypeFlowError as exc:
+        raise TypeFlowError(str(exc)) from exc
+
+
 class CallableStopIteration:
     """判断 method/invoke/callable value 的 StopIteration 风险。"""
 
@@ -135,38 +176,20 @@ class CallableStopIteration:
                 env,
             )
         try:
-            builtin_args = normalize_builtin_method_kwargs(
-                expr.method_name, receiver_value, args, kwargs
+            builtin_result = _builtin_method_call_may_raise_stop_iteration(
+                self,
+                expr,
+                receiver_value,
+                args,
+                arg_exprs,
+                kwargs,
+                kwarg_exprs,
+                current,
             )
-            if builtin_args is not None:
-                builtin = infer_builtin_method(
-                    expr.method_name, receiver_value, builtin_args, expr
-                )
-                if builtin is not None:
-                    builtin_arg_exprs = normalize_builtin_method_expr_kwargs(
-                        expr.method_name,
-                        receiver_value,
-                        tuple(arg_exprs),
-                        kwarg_exprs,
-                    )
-                    if builtin_readonly_may_raise(
-                        expr.method_name,
-                        receiver_value,
-                        builtin_args,
-                        current,
-                    ):
-                        return True
-                    return builtin_iterable_consumption_may_raise(
-                        expr.method_name,
-                        receiver_value,
-                        builtin_args,
-                        current,
-                        tuple(builtin_arg_exprs)
-                        if builtin_arg_exprs is not None
-                        else tuple(arg_exprs),
-                    )
         except TypeFlowError:
             return env is None
+        if builtin_result is not None:
+            return builtin_result
         saw_applicable = False
         for typ in receiver_value.type_set.members:
             member_receiver = receiver_value.with_type_set(
