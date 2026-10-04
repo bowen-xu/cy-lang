@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["StaticOperators"]
 
 import math
-from typing import Protocol, TypeGuard
+from typing import Protocol, TypeGuard, cast
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -169,11 +169,13 @@ class StaticOperators:
             }
             and container_type.args
         ):
-            storage_element = self._single_container_element_storage(container, container_type.kind)
+            single_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            storage_element = single_storage(container, container_type.kind)
             if storage_element is not None:
                 return TypeSet.from_iterable(type_members_from_storage_type(storage_element))
             return TypeSet.from_iterable(type_members_from_storage_type(container_type.args[0]))
-        if self._is_ref_like_type(container_type):
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if is_ref_like(container_type):
             inner = AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(container_type.args[0])),
                 origin="ref-like membership",
@@ -181,7 +183,8 @@ class StaticOperators:
             result = TypeSet.bottom()
             matched = False
             for inner_type in inner.type_set.members:
-                item_set = self._membership_item_type_set(inner, inner_type)
+                membership_items = self._membership_item_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                item_set = membership_items(inner, inner_type)
                 if item_set is None:
                     continue
                 matched = True
@@ -195,7 +198,8 @@ class StaticOperators:
                 )
             )
         if container_type.kind == TypeKind.DICT and len(container_type.args) == 2:
-            key_type, _ = self._dict_receiver_key_value_types(container, container_type)
+            dict_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            key_type, _ = dict_key_value_types(container, container_type)
             return TypeSet.from_iterable(type_members_from_storage_type(key_type))
         if container_type.kind == TypeKind.TUPLE:
             return (
@@ -207,16 +211,19 @@ class StaticOperators:
             return TypeSet.of("str")
         if container_type == parse_type("range"):
             return TypeSet.of("int64")
-        sequence_set = self._sequence_protocol_element_type_set(container, container_type)
+        sequence_element_set = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_set = sequence_element_set(container, container_type)
         if sequence_set is not None:
             return sequence_set
-        return self._iterator_protocol_element_type_set(container, container_type)
+        iterator_element_set = self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return iterator_element_set(container, container_type)
 
     def _infer_unaryop(
         self: _StaticOperatorsHost, op: str, operand: AbstractValue
     ) -> AbstractValue:
         if op == "not":
-            self._check_bool_like(operand, f"unary {op}")
+            check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            check_bool_like(operand, f"unary {op}")
             const_value = (
                 not operand.const_value if isinstance(operand.const_value, bool) else UNKNOWN_CONST
             )
@@ -224,12 +231,16 @@ class StaticOperators:
         if op in {"+", "-"}:
             if operand.type_set.is_top:
                 return AbstractValue.unknown(origin=f"unary {op}")
-            invalid: list[TypeKey] = []
+            invalid_numeric: list[TypeKey] = []
             result = AbstractValue.bottom()
+            candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            supports_unary = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_unary = self._static_unary_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            class_unary = self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             for member in operand.type_set.members:
-                for operand_type in self._binop_candidate_types(member):
-                    if self._primitive_supports_unary_operator(operand_type, op):
-                        const_value = self._static_unary_const(
+                for operand_type in candidate_types(member):
+                    if supports_unary(operand_type, op):
+                        const_value = static_unary(
                             op, operand, operand_type, str(operand_type)
                         )
                         result = result.join(
@@ -241,26 +252,29 @@ class StaticOperators:
                             max_members=self.max_variant_members,
                         )
                         continue
-                    overloaded = self._infer_class_unary_overload(op, operand, operand_type)
+                    overloaded = class_unary(op, operand, operand_type)
                     if overloaded is None:
-                        invalid.append(operand_type)
+                        invalid_numeric.append(operand_type)
                     else:
                         result = result.join(overloaded, max_members=self.max_variant_members)
-            if invalid:
+            if invalid_numeric:
                 raise TypeFlowError(
                     f"unary '{op}' is not valid for possible type(s): "
-                    f"{', '.join(str(item) for item in sorted(invalid))}"
+                    + ", ".join(str(item) for item in sorted(invalid_numeric))
                 )
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         if op == "~":
             if operand.type_set.is_top:
                 return AbstractValue.unknown(origin=f"unary {op}")
-            invalid: list[TypeKey] = []
+            invalid_bitwise: list[TypeKey] = []
             result = AbstractValue.bottom()
+            candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_unary = self._static_unary_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            class_unary = self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             for member in operand.type_set.members:
-                for operand_type in self._binop_candidate_types(member):
+                for operand_type in candidate_types(member):
                     if operand_type in INTEGER_LIKE_PRIMITIVES:
-                        const_value = self._static_unary_const(
+                        const_value = static_unary(
                             op, operand, operand_type, str(operand_type)
                         )
                         result = result.join(
@@ -272,15 +286,15 @@ class StaticOperators:
                             max_members=self.max_variant_members,
                         )
                         continue
-                    overloaded = self._infer_class_unary_overload(op, operand, operand_type)
+                    overloaded = class_unary(op, operand, operand_type)
                     if overloaded is None:
-                        invalid.append(operand_type)
+                        invalid_bitwise.append(operand_type)
                     else:
                         result = result.join(overloaded, max_members=self.max_variant_members)
-            if invalid:
+            if invalid_bitwise:
                 raise TypeFlowError(
-                    f"unary '~' is not valid for possible type(s): "
-                    f"{', '.join(str(item) for item in sorted(invalid))}"
+                    "unary '~' is not valid for possible type(s): "
+                    + ", ".join(str(item) for item in sorted(invalid_bitwise))
                 )
             return result if not result.type_set.is_bottom else AbstractValue.bottom()
         raise TypeFlowError(f"unsupported unary operator '{op}'")
@@ -297,16 +311,20 @@ class StaticOperators:
         receiver = operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {op} receiver")
         result = AbstractValue.bottom()
         matched = False
-        for class_def in self._dispatch_classes_for_type(operand_type):
-            methods = self._lookup_methods(class_def, method_name)
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for class_def in dispatch_classes(operand_type):
+            methods = lookup_methods(class_def, method_name)
             if not methods:
                 continue
             for method in methods:
-                narrowed = self._narrow_args_for_params(method, [receiver])
+                narrowed = narrow_args(method, [receiver])
                 if narrowed is None:
                     continue
                 matched = True
-                value = self._solve_method_summary(class_def, method, narrowed[0], [])
+                value = solve_summary(class_def, method, narrowed[0], [])
                 result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -320,16 +338,23 @@ class StaticOperators:
         resolved_type: str,
     ) -> object:
         resolved_key = parse_type(resolved_type)
+        equality_result = self._static_equality_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_ordering = self._static_tuple_ordering_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        integer_binop = self._static_integer_binop_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_numeric = self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        float_binop = self._static_float_binop_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
             if op in {"==", "!=", "<", "<=", ">", ">="}:
                 if op in {"==", "!="}:
-                    compared = self._static_equality_result(left, left_type, right, right_type)
+                    compared = equality_result(left, left_type, right, right_type)
                     if compared is UNKNOWN_CONST:
                         return UNKNOWN_CONST
                     value = compared if op == "==" else not compared
                     return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
                 if left_type.kind == TypeKind.TUPLE and right_type.kind == TypeKind.TUPLE:
-                    value = self._static_tuple_ordering_result(
+                    value = tuple_ordering(
                         op, left, left_type, right, right_type
                     )
                     if value is not UNKNOWN_CONST:
@@ -345,18 +370,18 @@ class StaticOperators:
                     return left.const_value + right.const_value
                 return UNKNOWN_CONST
             if resolved_key in INTEGER_PRIMITIVES:
-                if not self._is_static_int_const(left.const_value) or not self._is_static_int_const(
+                if not is_static_int(left.const_value) or not is_static_int(
                     right.const_value
                 ):
                     return UNKNOWN_CONST
-                value = self._static_integer_binop_const(op, left.const_value, right.const_value)
+                value = integer_binop(op, left.const_value, right.const_value)
                 if value is UNKNOWN_CONST:
                     return UNKNOWN_CONST
-                return value if self._const_value_fits_type(value, resolved_key) else UNKNOWN_CONST
+                return value if fits_type(value, resolved_key) else UNKNOWN_CONST
             if resolved_key in FLOAT_PRIMITIVES:
-                if not self._is_static_numeric_const(
+                if not is_static_numeric(
                     left.const_value
-                ) or not self._is_static_numeric_const(right.const_value):
+                ) or not is_static_numeric(right.const_value):
                     return UNKNOWN_CONST
                 if (
                     op == "/"
@@ -365,7 +390,7 @@ class StaticOperators:
                     and right_type in INTEGER_LIKE_PRIMITIVES
                 ):
                     raise TypeFlowError("operator '/' division by zero")
-                value = self._static_float_binop_const(op, left.const_value, right.const_value)
+                value = float_binop(op, left.const_value, right.const_value)
                 return value if value is not UNKNOWN_CONST else UNKNOWN_CONST
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
@@ -374,6 +399,7 @@ class StaticOperators:
     def _static_integer_binop_const(
         self: _StaticOperatorsHost, op: str, left: int, right: int
     ) -> object:
+        truncating_division = self._truncating_integer_division  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if op == "+":
             return left + right
         if op == "-":
@@ -383,15 +409,15 @@ class StaticOperators:
         if op == "//":
             if right == 0:
                 raise TypeFlowError("operator '//' division by zero")
-            return self._truncating_integer_division(left, right)
+            return truncating_division(left, right)
         if op == "%":
             if right == 0:
                 raise TypeFlowError("operator '%' modulo by zero")
-            return left - self._truncating_integer_division(left, right) * right
+            return left - truncating_division(left, right) * right
         if op == "**":
             if right < 0:
                 return UNKNOWN_CONST
-            return left**right
+            return cast(int, left**right)
         if op == "&":
             return left & right
         if op == "|":
@@ -411,7 +437,7 @@ class StaticOperators:
     def _truncating_integer_division(
         self: _StaticOperatorsHost, left: int, right: int
     ) -> int:
-        quotient = abs(left) // abs(right)
+        quotient: int = abs(left) // abs(right)
         return -quotient if (left < 0) != (right < 0) else quotient
 
     def _static_float_binop_const(
@@ -428,55 +454,59 @@ class StaticOperators:
         if op == "//":
             return UNKNOWN_CONST if right == 0 else float(math.trunc(left / right))
         if op == "**":
-            return float(left**right)
+            return cast(float, left**right)
         return UNKNOWN_CONST
 
     def _static_unary_const(
         self: _StaticOperatorsHost,
         op: str,
         operand: AbstractValue,
-        operand_type: TypeKey,
+        _operand_type: TypeKey,
         resolved_type: str,
     ) -> object:
         if operand.const_value is UNKNOWN_CONST:
             return UNKNOWN_CONST
         resolved_key = parse_type(resolved_type)
+        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_numeric = self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        const_value = operand.const_value
         try:
             if resolved_key == BOOL_PRIMITIVE:
-                if not isinstance(operand.const_value, bool):
+                if not isinstance(const_value, bool):
                     return UNKNOWN_CONST
                 if op == "+":
-                    return operand.const_value
+                    return const_value
                 if op == "~":
-                    return not operand.const_value
+                    return not const_value
                 return UNKNOWN_CONST
             if resolved_key in INTEGER_PRIMITIVES:
-                if not self._is_static_int_const(operand.const_value):
+                if not is_static_int(const_value):
                     return UNKNOWN_CONST
                 if op == "+":
-                    value = +operand.const_value
+                    value = +const_value
                 elif op == "-":
-                    value = -operand.const_value
+                    value = -const_value
                 elif op == "abs":
-                    value = abs(operand.const_value)
+                    value = abs(const_value)
                 elif op == "~":
-                    value = ~operand.const_value
+                    value = ~const_value
                 else:
                     return UNKNOWN_CONST
-                return value if self._const_value_fits_type(value, resolved_key) else UNKNOWN_CONST
+                return value if fits_type(value, resolved_key) else UNKNOWN_CONST
             if resolved_key in FLOAT_PRIMITIVES:
-                if not self._is_static_numeric_const(operand.const_value) or op not in {
+                if not is_static_numeric(const_value) or op not in {
                     "+",
                     "-",
                     "abs",
                 }:
                     return UNKNOWN_CONST
                 if op == "+":
-                    value = +operand.const_value
+                    value = +const_value
                 elif op == "-":
-                    value = -operand.const_value
+                    value = -const_value
                 else:
-                    value = abs(operand.const_value)
+                    value = abs(const_value)
                 return float(value)
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
@@ -490,8 +520,9 @@ class StaticOperators:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> object:
-        left_entries = self._static_tuple_search_entries(left, left_type)
-        right_entries = self._static_tuple_search_entries(right, right_type)
+        tuple_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        left_entries = tuple_entries(left, left_type)
+        right_entries = tuple_entries(right, right_type)
         if left_entries is None or right_entries is None or len(left_entries) != len(right_entries):
             return UNKNOWN_CONST
         for left_entry, right_entry in zip(left_entries, right_entries, strict=True):
@@ -514,10 +545,11 @@ class StaticOperators:
         right: AbstractValue,
         right_type: TypeKey | None,
     ) -> object:
-        left_key = self._static_equality_key(left, left_type)
+        equality_key = self._static_equality_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        left_key = equality_key(left, left_type)
         if left_key is UNKNOWN_CONST:
             return UNKNOWN_CONST
-        right_key = self._static_equality_key(right, right_type)
+        right_key = equality_key(right, right_type)
         if right_key is UNKNOWN_CONST:
             return UNKNOWN_CONST
         return left_key == right_key
