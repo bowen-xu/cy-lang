@@ -86,17 +86,23 @@ class MethodValues:
         readonly_receiver: bool = False,
         call_site: str | None = None,
     ) -> AbstractValue:
-        builtin = self._infer_builtin_method(expr.method_name, receiver_value, args, expr)
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_object_method_call = self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call_for_type = self._infer_method_call_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin = infer_builtin_method(expr.method_name, receiver_value, args, expr)
         if builtin is not None:
-            if readonly_receiver and self._builtin_method_mutates_receiver(
+            if readonly_receiver and builtin_method_mutates_receiver(
                 expr.method_name, receiver_value
             ):
                 raise TypeFlowError(
                     f"cannot call mutating method '{expr.method_name}' through cref receiver"
                 )
             return builtin
-        if self._is_type_object_value(receiver_value):
-            return self._infer_type_object_method_call(
+        if is_type_object_value(receiver_value):
+            return infer_type_object_method_call(
                 expr.method_name,
                 receiver_value,
                 args,
@@ -109,9 +115,9 @@ class MethodValues:
         result = AbstractValue.bottom()
         invalid: list[TypeKey] = []
         readonly_blocked = False
-        for typ in self._method_receiver_dispatch_types(receiver_value):
+        for typ in method_receiver_dispatch_types(receiver_value):
             member_result, member_invalid, member_readonly_blocked = (
-                self._infer_method_call_for_type(
+                infer_method_call_for_type(
                     typ,
                     expr,
                     receiver_value,
@@ -132,10 +138,8 @@ class MethodValues:
                 f"cannot call mutating method '{expr.method_name}' through cref receiver"
             )
         if invalid:
-            raise TypeFlowError(
-                f"method '{expr.method_name}' is not available "
-                f"for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
-            )
+            invalid_types = ", ".join(str(item) for item in sorted(invalid))
+            raise TypeFlowError(f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}")
         return result
 
     def _infer_method_call_for_type(
@@ -151,26 +155,45 @@ class MethodValues:
         call_site: str | None,
     ) -> tuple[AbstractValue, bool, bool]:
         """推导单一 receiver type 的 method value、invalid 与 readonly 状态。"""
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_type_has_method = self._interface_type_has_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_interface_slot_method_call = self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        readonly_receiver_method_mutates = self._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result = AbstractValue.bottom()
         member_receiver = receiver_value.with_type_set(
             TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
         )
-        member_builtin = self._infer_builtin_method(
+        member_builtin = infer_builtin_method(
             expr.method_name, member_receiver, args, expr
         )
         if member_builtin is not None:
-            if readonly_receiver and self._builtin_method_mutates_receiver(
+            if readonly_receiver and builtin_method_mutates_receiver(
                 expr.method_name, member_receiver
             ):
                 return result, False, True
             return member_builtin, False, False
-        if self._is_interface_type(typ) and not self._interface_type_has_method(
+        if is_interface_type(typ) and not interface_type_has_method(
             typ, expr.method_name
         ):
             return result, True, False
-        dispatch_classes = self._dispatch_classes_for_type(typ)
+        dispatch_classes = dispatch_classes_for_type(typ)
         if not dispatch_classes:
-            interface_slot = self._infer_interface_slot_method_call(
+            interface_slot = infer_interface_slot_method_call(
                 typ,
                 expr.method_name,
                 args,
@@ -185,36 +208,36 @@ class MethodValues:
         dispatched = False
         readonly_blocked = False
         for class_def in dispatch_classes:
-            for method_owner, methods in self._lookup_method_layers(
+            for method_owner, methods in lookup_method_layers(
                 class_def, expr.method_name
             ):
                 layer_dispatched = False
                 for method in methods:
-                    method = self._substitute_method_for_receiver_type(
+                    method = substitute_method_for_receiver_type(
                         method, typ, method_owner
                     )
-                    if not self._method_expects_receiver(method):
-                        ordered = self._complete_call_args(method.params, args, (), env)
+                    if not method_expects_receiver(method):
+                        ordered = complete_call_args(method.params, args, (), env)
                         ordered_exprs = (
-                            self._complete_call_exprs(method.params, arg_exprs, ())
+                            complete_call_exprs(method.params, arg_exprs, ())
                             if arg_exprs is not None
                             else None
                         )
                         if ordered is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(
+                        for narrowed_args in function_call_narrowed_candidates(
                             method, ordered, ordered_exprs, env
                         ):
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
+                            specialized = specialize_function(method, narrowed_args)
+                            record_generic_specialization(
                                 method,
                                 specialized,
                                 narrowed_args,
-                                owner_name=self._method_specialization_owner(
+                                owner_name=method_specialization_owner(
                                     method_owner, method
                                 ),
                             )
-                            summary_value = self._solve_static_method_summary(
+                            summary_value = solve_static_method_summary(
                                 method_owner,
                                 specialized,
                                 narrowed_args,
@@ -227,9 +250,9 @@ class MethodValues:
                                 summary_value, max_members=self.max_variant_members
                             )
                         continue
-                    ordered = self._complete_call_args(method.params[1:], args, (), env)
+                    ordered = complete_call_args(method.params[1:], args, (), env)
                     ordered_exprs = (
-                        self._complete_call_exprs(method.params[1:], arg_exprs, ())
+                        complete_call_exprs(method.params[1:], arg_exprs, ())
                         if arg_exprs is not None
                         else None
                     )
@@ -238,12 +261,12 @@ class MethodValues:
                     dispatch_receiver = receiver_value.with_type_set(
                         TypeSet.of(typ), origin=f"method dispatch {typ}"
                     )
-                    if self._is_interface_type(typ):
+                    if is_interface_type(typ):
                         dispatch_receiver = receiver_value.with_type_set(
                             TypeSet.of(class_def.name),
                             origin=f"interface dispatch {typ}",
                         )
-                    prepared_candidates = self._prepare_method_call_candidates(
+                    prepared_candidates = prepare_method_call_candidates(
                         method,
                         dispatch_receiver,
                         ordered,
@@ -252,7 +275,7 @@ class MethodValues:
                         class_def=method_owner,
                     )
                     for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
-                        summary_value = self._solve_method_summary(
+                        summary_value = solve_method_summary(
                             method_owner,
                             specialized,
                             narrowed_receiver,
@@ -260,7 +283,7 @@ class MethodValues:
                             env=None if readonly_receiver else env,
                             materialization_site=call_site,
                         )
-                        if self._readonly_receiver_method_mutates(
+                        if readonly_receiver_method_mutates(
                             readonly_receiver,
                             method_owner,
                             specialized,
@@ -276,7 +299,7 @@ class MethodValues:
                 if layer_dispatched:
                     break
         if not dispatched:
-            interface_slot = self._infer_interface_slot_method_call(
+            interface_slot = infer_interface_slot_method_call(
                 typ,
                 expr.method_name,
                 args,
@@ -303,11 +326,17 @@ class MethodValues:
         readonly_receiver: bool = False,
         call_site: str | None = None,
     ) -> AbstractValue:
-        builtin_args = self._normalize_builtin_method_kwargs(
+        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call_with_values = self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_object_method_call = self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_named_method_for_type = self._infer_named_method_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_args = normalize_builtin_method_kwargs(
             expr.method_name, receiver_value, args, kwargs
         )
         if builtin_args is not None:
-            return self._infer_method_call_with_values(
+            return infer_method_call_with_values(
                 expr,
                 receiver_value,
                 builtin_args,
@@ -316,8 +345,8 @@ class MethodValues:
                 readonly_receiver=readonly_receiver,
                 call_site=call_site,
             )
-        if self._is_type_object_value(receiver_value):
-            return self._infer_type_object_method_call(
+        if is_type_object_value(receiver_value):
+            return infer_type_object_method_call(
                 expr.method_name,
                 receiver_value,
                 args,
@@ -330,9 +359,9 @@ class MethodValues:
         result = AbstractValue.bottom()
         invalid: list[TypeKey] = []
         readonly_blocked = False
-        for typ in self._method_receiver_dispatch_types(receiver_value):
+        for typ in method_receiver_dispatch_types(receiver_value):
             member_result, member_invalid, member_readonly_blocked = (
-                self._infer_named_method_for_type(
+                infer_named_method_for_type(
                     expr,
                     receiver_value,
                     typ,
@@ -353,10 +382,8 @@ class MethodValues:
                 raise TypeFlowError(
                     f"cannot call mutating method '{expr.method_name}' through cref receiver"
                 )
-            raise TypeFlowError(
-                f"method '{expr.method_name}' is not available "
-                f"for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
-            )
+            invalid_types = ", ".join(str(item) for item in sorted(invalid))
+            raise TypeFlowError(f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}")
         if result.type_set.is_bottom:
             if readonly_blocked:
                 raise TypeFlowError(
@@ -382,29 +409,37 @@ class MethodValues:
         call_site: str | None,
     ) -> tuple[AbstractValue, list[TypeKey], bool]:
         """为一个 receiver 类型完成 named method 分派。"""
+        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_type_has_method = self._interface_type_has_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_interface_slot_method_call = self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_named_custom_method_for_type = self._infer_named_custom_method_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         member_receiver = receiver_value.with_type_set(
             TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
         )
-        member_builtin_args = self._normalize_builtin_method_kwargs(
+        member_builtin_args = normalize_builtin_method_kwargs(
             expr.method_name, member_receiver, args, kwargs
         )
         if member_builtin_args is not None:
-            member_builtin = self._infer_builtin_method(
+            member_builtin = infer_builtin_method(
                 expr.method_name, member_receiver, member_builtin_args, expr
             )
             if member_builtin is not None:
-                if readonly_receiver and self._builtin_method_mutates_receiver(
+                if readonly_receiver and builtin_method_mutates_receiver(
                     expr.method_name, member_receiver
                 ):
                     return AbstractValue.bottom(), [], True
                 return member_builtin, [], False
-        if self._is_interface_type(typ) and not self._interface_type_has_method(
+        if is_interface_type(typ) and not interface_type_has_method(
             typ, expr.method_name
         ):
             return AbstractValue.bottom(), [typ], False
-        dispatch_classes = self._dispatch_classes_for_type(typ)
+        dispatch_classes = dispatch_classes_for_type(typ)
         if not dispatch_classes:
-            interface_slot = self._infer_interface_slot_method_call(
+            interface_slot = infer_interface_slot_method_call(
                 typ,
                 expr.method_name,
                 args,
@@ -417,7 +452,7 @@ class MethodValues:
                 return interface_slot, [], False
             return AbstractValue.bottom(), [typ], False
 
-        result, readonly_blocked, dispatched = self._infer_named_custom_method_for_type(
+        result, readonly_blocked, dispatched = infer_named_custom_method_for_type(
             expr,
             receiver_value,
             typ,
@@ -432,7 +467,7 @@ class MethodValues:
         )
         if dispatched:
             return result, [], readonly_blocked
-        interface_slot = self._infer_interface_slot_method_call(
+        interface_slot = infer_interface_slot_method_call(
             typ,
             expr.method_name,
             args,
@@ -461,22 +496,36 @@ class MethodValues:
         dispatch_classes: tuple[ClassDef, ...],
     ) -> tuple[AbstractValue, bool, bool]:
         """推导 named method 的 class-layer summary value。"""
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        readonly_receiver_method_mutates = self._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result = AbstractValue.bottom()
         readonly_blocked = False
         dispatched = False
         for class_def in dispatch_classes:
-            for method_owner, methods in self._lookup_method_layers(
+            for method_owner, methods in lookup_method_layers(
                 class_def, expr.method_name
             ):
                 layer_dispatched = False
                 for method in methods:
-                    method = self._substitute_method_for_receiver_type(
+                    method = substitute_method_for_receiver_type(
                         method, typ, method_owner
                     )
-                    if not self._method_expects_receiver(method):
-                        ordered = self._complete_call_args(method.params, args, kwargs, env)
+                    if not method_expects_receiver(method):
+                        ordered = complete_call_args(method.params, args, kwargs, env)
                         ordered_exprs = (
-                            self._complete_call_exprs(
+                            complete_call_exprs(
                                 method.params, positional_exprs, kwarg_exprs
                             )
                             if positional_exprs is not None
@@ -484,19 +533,19 @@ class MethodValues:
                         )
                         if ordered is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(
+                        for narrowed_args in function_call_narrowed_candidates(
                             method, ordered, ordered_exprs, env
                         ):
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
+                            specialized = specialize_function(method, narrowed_args)
+                            record_generic_specialization(
                                 method,
                                 specialized,
                                 narrowed_args,
-                                owner_name=self._method_specialization_owner(
+                                owner_name=method_specialization_owner(
                                     method_owner, method
                                 ),
                             )
-                            summary_value = self._solve_static_method_summary(
+                            summary_value = solve_static_method_summary(
                                 method_owner,
                                 specialized,
                                 narrowed_args,
@@ -509,9 +558,9 @@ class MethodValues:
                                 summary_value, max_members=self.max_variant_members
                             )
                         continue
-                    ordered = self._complete_call_args(method.params[1:], args, kwargs, env)
+                    ordered = complete_call_args(method.params[1:], args, kwargs, env)
                     ordered_exprs = (
-                        self._complete_call_exprs(
+                        complete_call_exprs(
                             method.params[1:], positional_exprs, kwarg_exprs
                         )
                         if positional_exprs is not None
@@ -522,12 +571,12 @@ class MethodValues:
                     dispatch_receiver = receiver_value.with_type_set(
                         TypeSet.of(typ), origin=f"method dispatch {typ}"
                     )
-                    if self._is_interface_type(typ):
+                    if is_interface_type(typ):
                         dispatch_receiver = receiver_value.with_type_set(
                             TypeSet.of(class_def.name),
                             origin=f"interface dispatch {typ}",
                         )
-                    prepared_candidates = self._prepare_method_call_candidates(
+                    prepared_candidates = prepare_method_call_candidates(
                         method,
                         dispatch_receiver,
                         ordered,
@@ -536,7 +585,7 @@ class MethodValues:
                         class_def=method_owner,
                     )
                     for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
-                        summary_value = self._solve_method_summary(
+                        summary_value = solve_method_summary(
                             method_owner,
                             specialized,
                             narrowed_receiver,
@@ -544,7 +593,7 @@ class MethodValues:
                             env=None if readonly_receiver else env,
                             materialization_site=call_site,
                         )
-                        if self._readonly_receiver_method_mutates(
+                        if readonly_receiver_method_mutates(
                             readonly_receiver,
                             method_owner,
                             specialized,
