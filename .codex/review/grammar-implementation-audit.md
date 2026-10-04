@@ -1,5 +1,15 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow allocation-calls collaborator typing
+
+- `typeflow/engine_allocation_calls.py` 已将 alloc/dealloc/slice、iterator protocol、named builtin call 和 keyword normalization 协作者收敛为显式局部 collaborators，并修正静态常量分支和诊断拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 alloc/slice/iterator/named-call 精准回归 `278 passed / 42 subtests`，提交 `7d0312fd`。
+- 本批次只收口 allocation-calls 的类型/协作边界，不改变 alloc/dealloc/slice、iterator protocol、named builtin call、keyword normalization、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- allocation-calls 批次完成后，完整 TypeFlow 单元回归的最新已验证快照仍为 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,293 warnings / 0 notes`。
+- 该刷新只证明本轮 allocation-calls 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow builtin-call-effects collaborator typing
 
 - `typeflow/engine_builtin_call_effects.py` 已将 builtin、sorted/min-max、iterable consumption、print 和 user-call effect 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 builtin/call/iterable/StopIteration 精准回归 `262 passed / 45 subtests`，提交 `077ed0e6`。
