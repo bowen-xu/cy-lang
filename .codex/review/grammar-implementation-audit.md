@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 profiler state boundary
+
+- `cyc/profiler.py` 为 NullCompilerProfiler 的兼容空操作参数、CompilerProfiler 的状态字段和文件写入返回值补齐显式类型；保留 stage/event/snapshot/artifact/finish 的原有副作用与 JSON 输出顺序。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，build backend/build emit 相关回归 `36 passed`；全量 `cyc` warnings 从 `7,854` 降至 `7,819`。本批次不改变 profiler schema、输出目录或 native/LLJIT 行为。
+
 ### 2026-10-05 PRE-002 snapshot payload boundary
 
 - `cyc/profile_snapshots.py` 将 HIR/MIR 外部节点集合、索引节点、JSON mapping/sequence 递归和 artifact writer 返回值建模为显式 `dict`/`Iterable`/`Mapping` 边界，保留兼容字段缺失与 cycle 处理。
