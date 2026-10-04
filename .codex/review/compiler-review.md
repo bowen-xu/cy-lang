@@ -3361,3 +3361,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - closure capture 与 callable thunk 的 `_store`/`_ret` helper 返回结果已显式消费，保持 capture slot 顺序、variant return adaptation、clean callable ABI 和 native emission 顺序。
 - 验证：目标 BasedPyright、Ruff、compileall 通过，call-codegen/callable-storage 回归 `210 passed / 36 subtests`，提交 `daa63236`。
+### 2026-10-05 PRE-001 codegen EH catch result contract
+
+- EH catch field/object emission 对 `_bind_mir_var` 与 `_store` 的返回结果改为显式消费，保持 caught object 字段顺序、cleanup state 与 zero-cost EH ABI。
+- 验证：目标 BasedPyright、Ruff、compileall 通过，EH codegen/ABI 回归 `901 passed / 50 subtests`，提交 `ad304292`。

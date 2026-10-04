@@ -4011,3 +4011,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - closure capture 与 callable thunk 的 store/return helper 返回值已显式消费，未改变 clean callable storage、variant return 或 native ABI。
 - 目标 BasedPyright、Ruff、compileall 与 call-codegen/callable-storage `210 passed / 36 subtests` 通过，提交 `daa63236`。
+### 2026-10-05 PRE-001 codegen EH catch result contract
+
+- EH catch field/object emission 的 bind/store helper 结果已显式消费，未改变 zero-cost EH、caught payload 或 ABI 布局。
+- 目标 BasedPyright、Ruff、compileall 与 EH codegen/ABI `901 passed / 50 subtests` 通过，提交 `ad304292`。
