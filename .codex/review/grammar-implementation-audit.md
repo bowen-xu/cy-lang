@@ -41,6 +41,12 @@
 - 新增 `type_alias_analyzer.py`，以 `TypeAliasInferenceHost` Protocol 和 `TypeAliasInferenceAnalyzer` dataclass 承担类型别名解析；`TypeInferenceSemanticSession` 统一拥有该 analyzer，root 只保留兼容入口。
 - 新增结构门禁确认 analyzer 不反向导入 `TypeInferrer`；类型推断声明/引用精准回归 `15 passed`，不改变类型别名解析、generic constructor metadata、HIR/MIR/LLVM 或 ABI。完整 semantic feature analyzer 迁移仍列为未完成。
 
+### 2026-10-05 PRE-002 TypeInferrer tuple feature analyzer
+
+- 新增 `tuple_type_analyzer.py`，以 `TupleTypeInferenceHost` Protocol 和 `TupleTypeInferenceAnalyzer` dataclass 承担 tuple lvalue 同质性、tuple 值类型校验和异质 tuple 的 variant fallback；`TypeInferenceSemanticSession` 统一拥有 analyzer，`TypeInferrer` 仅保留窄宿主 contract 与兼容入口。
+- 结构/引用回归 `17 passed`，目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，feature ownership audit `0 findings`，提交 `0cc6b2b9`。
+- 本批次保留空 tuple 的 `NoneType`、首元素赋值兼容检查、异质 iterator 的 variant fallback 与原有分派顺序，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership、LLJIT/native ABI。完整 TypeInferrer semantic feature analyzer/session 迁移仍未完成。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
