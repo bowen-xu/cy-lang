@@ -10,7 +10,7 @@ from cyc.codegen.memory_contracts import (
 )
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.hir.nodes import HirType
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["MemoryCodegenDispatchAndAllocaMixin"]
 
@@ -71,7 +71,8 @@ class MemoryCodegenDispatchAndAllocaMixin:
         slice_type = self._llvm_type(cast(HirType | None, destination.type))
         value = self._null(slice_type)
         for index, key in enumerate(("start", "stop", "step")):
-            part = metadata.get(key)
+            part = cast(object, metadata.get(key))
+            part = part if isinstance(part, MirVar) else None
             if part is None:
                 field = self._const_i64(0)
             else:
@@ -94,7 +95,7 @@ class MemoryCodegenDispatchAndAllocaMixin:
                 index,
                 name=f"{destination.name.strip('%')}_{key}",
             )
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
     def _emit_alloca(
         self: MemoryCodegenMixinBase,
@@ -113,7 +114,7 @@ class MemoryCodegenDispatchAndAllocaMixin:
             if self._is_void_type(allocation_type):
                 allocation_type = self._llvm_param_type(destination_hir_type)
         result = self._alloca(allocation_type, name=variable_name)
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
         self._mark_unsigned(
             result,
             destination_hir_type,
