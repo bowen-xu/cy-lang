@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import (
@@ -193,7 +193,9 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
             return
         if case.pattern_type is None:
             raise self._type_error_cls("type match case is missing its pattern")
-        pattern_type = self._resolve_type(case.pattern_type)
+        pattern_type = cast(
+            HirType | None, self._resolve_type(case.pattern_type)
+        )
         if pattern_type is None:
             raise self._type_error_cls("type match case pattern is unresolved")
         case.pattern_type = pattern_type

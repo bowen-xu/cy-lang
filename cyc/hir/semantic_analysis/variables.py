@@ -1,7 +1,7 @@
 """Variable declaration inference helpers."""
 
 import copy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirCall,
@@ -118,7 +118,7 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
         target = decl.redefined_target
         if not isinstance(target, HirVarDecl) or target.resolved_type is None:
             return
-        target_type = self._resolve_type(target.resolved_type)
+        target_type = cast(HirType | None, self._resolve_type(target.resolved_type))
         if target_type is not None:
             self._match_narrowing_stack.append({f"name:{decl.name}": target_type})
 
@@ -176,7 +176,9 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
                     or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
                 )
                 decl.function_alias_target = alias_target
-                decl.resolved_type = self._resolve_type(decl.type_annotation)
+                decl.resolved_type = cast(
+                    HirType | None, self._resolve_type(decl.type_annotation)
+                )
                 if decl.resolved_type is None:
                     raise self._type_error_cls(
                         f"Callable type for {decl.name} is unresolved"
@@ -184,12 +186,13 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
                 self._check_function_value_runtime_escape(
                     decl.resolved_type, initializer
                 )
-                if initializer.resolved_type is None:
+                initializer_type = cast(HirType | None, initializer.resolved_type)
+                if initializer_type is None:
                     raise self._type_error_cls(
                         f"Callable initializer for {decl.name} has no inferred type"
                     )
                 self._check_assignable(
-                    decl.resolved_type, initializer.resolved_type
+                    decl.resolved_type, initializer_type
                 )
                 self._assigned.add(decl.name)
                 return

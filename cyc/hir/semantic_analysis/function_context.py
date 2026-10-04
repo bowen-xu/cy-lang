@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
@@ -256,7 +256,9 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                         param.default = self._coerce_protocol_value(
                             protocol_type, param.default
                         )
-                    param_type = self._resolve_type(param.type_annotation)
+                    param_type = cast(
+                        HirType | None, self._resolve_type(param.type_annotation)
+                    )
                     if param_type is not None:
                         param.default = self._coerce_argument_expr(
                             param.default, param_type

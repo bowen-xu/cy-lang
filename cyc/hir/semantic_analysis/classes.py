@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.class_layout import (
     class_init_functions,
@@ -305,9 +305,10 @@ class ClassInferenceMixin(_ClassInferenceHostBase):
         if param.default is None:
             return
         self._infer_expr(param.default)
-        param_type = self._resolve_type(param_type)
-        if param_type is None:
+        resolved_param_type = cast(HirType | None, self._resolve_type(param_type))
+        if resolved_param_type is None:
             raise self._type_error_cls("interface default parameter type is unresolved")
+        param_type = resolved_param_type
         protocol_type = param_type if self._is_protocol_type(param_type) else None
         if protocol_type is not None:
             param.default = self._coerce_protocol_value(protocol_type, param.default)

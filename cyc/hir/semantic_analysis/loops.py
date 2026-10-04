@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -95,7 +95,9 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
                 stmt.loop_dispatch.cref_receiver = original_iterable
         if stmt.iterable.resolved_type is None:
             raise self._type_error_cls("for iterable has no resolved type")
-        iter_type = self._resolve_type(stmt.iterable.resolved_type)
+        iter_type = cast(
+            HirType | None, self._resolve_type(stmt.iterable.resolved_type)
+        )
         if iter_type is None:
             raise self._type_error_cls("for iterable resolved type is unavailable")
         self._infer_for_iterable_family(stmt, target_decls, iter_type)
