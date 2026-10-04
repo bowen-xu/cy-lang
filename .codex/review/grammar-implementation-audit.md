@@ -3745,3 +3745,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_method_values.py::_infer_named_custom_method_for_type` 将 named class-layer dispatch 抽为 `_infer_named_method_layers`，保留 kwargs 配对、overload narrowing、generic specialization、interface receiver 修正和 readonly/layer fallback 语义。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，method/call/overload 精准回归 `475 passed / 249 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
+
+### 2026-10-04 PRE-002 tools callable-storage verify-06 state contract
+
+- `tools/compiler_gate_steps/callable_storage_verify_06.py` 将 direct call、invoke、vref、type-object 与 object-lifecycle gate probe 的 codegen/state payload 收窄为显式 Protocol，保留行级 private capability seam 说明。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，callable-storage gate 精准回归 `8 passed / 33 subtests`，提交 `2ada0730`。

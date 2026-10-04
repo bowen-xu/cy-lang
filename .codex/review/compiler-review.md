@@ -3187,3 +3187,9 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `typeflow/engine_method_values.py::_infer_named_custom_method_for_type` 已将 named class-layer method dispatch 抽为 `_infer_named_method_layers`；入口保留 builtin/interface fallback，helper 负责 kwargs/positional expression 配对、overload narrowing、specialization、summary join 和 layer short-circuit。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；method/call/overload 精准回归 `475 passed / 249 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
 - 本批次保留 interface receiver type 修正、readonly mutation 阻断、generic specialization owner 与 named argument layout 语义，不改变 TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 tools callable-storage verify-06 state contract
+
+- `tools/compiler_gate_steps/callable_storage_verify_06.py` 已将 direct call、invoke、vref、type-object 与 object-lifecycle probe 所消费的 LLVM/codegen/state 字段建模为显式 Protocol；仅保留对真实 codegen private capability 的行级 gate probe 忽略，不使用宽泛 `Any` 或全文件 suppression。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；callable-storage gate 精准回归 `8 passed / 33 subtests`。`tools` 全量 warning 从 `2,744` 降至 `2,219`。
+- 本批次不改变 callable-storage ABI evidence、probe 顺序、vref/type-object/object lifecycle payload、异常传播、HIR/MIR/LLVM 或 LLJIT/native ABI 边界。
