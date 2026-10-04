@@ -38,7 +38,6 @@ from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
 from cyc.hir.semantic_analysis.tuple_types import TupleTypeSupportMixin
 from cyc.hir.semantic_analysis.type_alias_inference import (
     attach_type_alias_constructor_metadata,
-    resolve_type_alias,
 )
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
 from cyc.hir.semantic_analysis.type_inference_declarations import (
@@ -263,15 +262,7 @@ class TypeInferrer(
 
     @override
     def _resolve_type_alias(self, alias: HirTypeAlias) -> None:
-        resolve_type_alias(
-            alias,
-            classes=self._classes,
-            protocols=self._protocols,
-            type_aliases=self._type_aliases,
-            type_error_cls=self._type_error_cls,
-            storage_type_context=self._storage_type_context,
-            resolve_type=self._resolve_required_type,
-        )
+        self._semantic_session.type_alias_analyzer.resolve(alias)
 
     def _resolve_required_type(self, typ: HirType) -> HirType:
         """解析语义阶段已经确认非空的类型节点。"""
