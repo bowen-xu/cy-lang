@@ -197,19 +197,19 @@ class EngineInitialization:
         max_summary_iterations: int = 32,
         max_generic_specializations: int = 64,
     ) -> None:
-        class_with_declaring_module_methods = self._class_with_declaring_module_methods
-        interface_with_declaring_module_methods = self._interface_with_declaring_module_methods
-        qualified_class_name = self._qualified_class_name
-        qualified_interface_name = self._qualified_interface_name
-        combined_type_aliases = self._combined_type_aliases
-        validate_type_aliases = self._validate_type_aliases
-        class_defs = self._class_defs
-        register_function = self._register_function
-        function_lookup_name = self._function_lookup_name
-        validate_class_inheritance = self._validate_class_inheritance
-        validate_interface_inheritance = self._validate_interface_inheritance
-        validate_interface_implementations = self._validate_interface_implementations
-        validate_definition_storage_annotations = self._validate_definition_storage_annotations
+        class_with_declaring_module_methods = self._class_with_declaring_module_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_with_declaring_module_methods = self._interface_with_declaring_module_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        combined_type_aliases = self._combined_type_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_type_aliases = self._validate_type_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        register_function = self._register_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_lookup_name = self._function_lookup_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_class_inheritance = self._validate_class_inheritance  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_interface_inheritance = self._validate_interface_inheritance  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_interface_implementations = self._validate_interface_implementations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_definition_storage_annotations = self._validate_definition_storage_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         self.policy: TypeFlowPolicy = policy or TypeFlowPolicy.research()
         self.max_variant_members: int = (
             self.policy.max_variant_members if policy else max_variant_members
@@ -225,68 +225,68 @@ class EngineInitialization:
         prepared_classes = tuple(
             class_with_declaring_module_methods(class_def) for class_def in classes
         )
-        self.classes = {
+        self.classes: dict[str, ClassDef] = {
             qualified_class_name(class_def): class_def for class_def in prepared_classes
         }
-        self._classes_by_short_name: dict[str, list[ClassDef]] = {}
+        self._classes_by_short_name: dict[str, list[ClassDef]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for class_def in self.classes.values():
-            self._classes_by_short_name.setdefault(class_def.name, []).append(class_def)
-        self._classes_by_qualified_name: dict[str, ClassDef] = {}
+            self._classes_by_short_name.setdefault(class_def.name, []).append(class_def)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._classes_by_qualified_name: dict[str, ClassDef] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for class_def in self.classes.values():
             qualified = qualified_class_name(class_def)
             if qualified != class_def.name:
-                self._classes_by_qualified_name[qualified] = class_def
+                self._classes_by_qualified_name[qualified] = class_def  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             elif "." in class_def.name:
-                self._classes_by_qualified_name[class_def.name] = class_def
-        for short_name, matches in self._classes_by_short_name.items():
+                self._classes_by_qualified_name[class_def.name] = class_def  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for short_name, matches in self._classes_by_short_name.items():  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             if len(matches) == 1 and short_name not in self.classes:
                 self.classes[short_name] = matches[0]
         prepared_interfaces = tuple(
             interface_with_declaring_module_methods(interface) for interface in interfaces
         )
-        self.interfaces = {
+        self.interfaces: dict[str, InterfaceDef] = {
             qualified_interface_name(interface): interface
             for interface in prepared_interfaces
         }
-        self._interfaces_by_short_name: dict[str, list[InterfaceDef]] = {}
+        self._interfaces_by_short_name: dict[str, list[InterfaceDef]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for interface in self.interfaces.values():
-            self._interfaces_by_short_name.setdefault(interface.name, []).append(interface)
-        self._interfaces_by_qualified_name: dict[str, InterfaceDef] = {}
+            self._interfaces_by_short_name.setdefault(interface.name, []).append(interface)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._interfaces_by_qualified_name: dict[str, InterfaceDef] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for interface in self.interfaces.values():
             qualified = qualified_interface_name(interface)
             if qualified != interface.name:
-                self._interfaces_by_qualified_name[qualified] = interface
+                self._interfaces_by_qualified_name[qualified] = interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             elif "." in interface.name:
-                self._interfaces_by_qualified_name[interface.name] = interface
-        for short_name, matches in self._interfaces_by_short_name.items():
+                self._interfaces_by_qualified_name[interface.name] = interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for short_name, matches in self._interfaces_by_short_name.items():  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             if len(matches) == 1 and short_name not in self.interfaces:
                 self.interfaces[short_name] = matches[0]
-        self.modules = {module.name: module for module in modules}
-        self.type_resolver = TypeAliasResolver(
+        self.modules: dict[str, ModuleDef] = {module.name: module for module in modules}
+        self.type_resolver: TypeAliasResolver = TypeAliasResolver(
             combined_type_aliases(type_aliases, self.modules.values())
         )
         self.current_module: str | None = None
         validate_type_aliases()
-        self._module_envs: dict[str, TypeEnv] = {}
-        self._initializing_module_globals = False
+        self._module_envs: dict[str, TypeEnv] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._initializing_module_globals: bool = False  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         self.functions: dict[str, list[FunctionDef]] = {}
-        self._summaries: dict[FunctionKey, FunctionSummary] = {}
-        self._seeded_summary_keys: set[FunctionKey] = set()
-        self._active_summaries: set[FunctionKey] = set()
-        self._generic_specializations: dict[tuple[object, ...], set[tuple[object, ...]]] = {}
-        self._allocation_sites: dict[object, str] = {}
-        self._next_allocation_site = 0
-        self._container_sites: dict[int, str] = {}
-        self._next_container_site = 0
-        self._lambda_sites: dict[int, str] = {}
-        self._lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]] = {}
-        self._lambda_captures: dict[str, frozenset[str]] = {}
-        self._next_lambda_site = 0
-        self._effect_stack: list[EffectContext] = []
-        self._effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
-        self._stop_iteration_effect_stack: set[int] = set()
-        self._static_callable_const_depth = 0
-        self._return_annotation_stack: list[str | None] = []
+        self._summaries: dict[FunctionKey, FunctionSummary] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._seeded_summary_keys: set[FunctionKey] = set()  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._active_summaries: set[FunctionKey] = set()  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._generic_specializations: dict[tuple[object, ...], set[tuple[object, ...]]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._allocation_sites: dict[object, str] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._next_allocation_site: int = 0  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._container_sites: dict[int, str] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._next_container_site: int = 0  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._lambda_sites: dict[int, str] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._lambda_captures: dict[str, frozenset[str]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._next_lambda_site: int = 0  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._effect_stack: list[EffectContext] = []  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._stop_iteration_effect_stack: set[int] = set()  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._static_callable_const_depth: int = 0  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._return_annotation_stack: list[str | None] = []  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         self.diagnostics: list[str] = []
         for class_def in class_defs():
             for method in class_def.methods:
@@ -356,38 +356,47 @@ class EngineInitialization:
     def _canonical_class_value_name(
         self: _EngineInitializationHost, class_name: str, class_def: ClassDef
     ) -> str:
-        qualified = self._qualified_class_name(class_def)
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_base_matches = self._class_type_base_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified = qualified_class_name(class_def)
         if "[" in class_name and class_name.endswith("]"):
             base, raw_args = class_name.split("[", 1)
-            if self._class_type_base_matches(base, class_def):
+            if class_type_base_matches(base, class_def):
                 return f"{qualified}[{raw_args}"
         if "__" in class_name:
             base, raw_args = class_name.split("__", 1)
-            if self._class_type_base_matches(base, class_def):
+            if class_type_base_matches(base, class_def):
                 return f"{qualified}__{raw_args}"
-        if self._lookup_class_by_name(class_name) is class_def:
+        if lookup_class_by_name(class_name) is class_def:
             return qualified
         return class_name
 
     def _class_type_base_matches(
         self: _EngineInitializationHost, base: str, class_def: ClassDef
     ) -> bool:
+        canonical_class_identity_name = self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return (
-            self._canonical_class_identity_name(base)
-            == self._canonical_class_identity_name(class_def.name)
-            or self._lookup_class_by_name(base) is class_def
+            canonical_class_identity_name(base)
+            == canonical_class_identity_name(class_def.name)
+            or lookup_class_by_name(base) is class_def
         )
 
     def _lookup_class_by_name(
         self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> ClassDef | None:
-        name = self._resolve_import_alias_name(name)
-        direct = self._lookup_direct_class_name(name, module=module)
+        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_direct_class_name = self._lookup_direct_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical_class_identity_name = self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        name = resolve_import_alias_name(name)
+        direct = lookup_direct_class_name(name, module=module)
         if direct is not None:
             return direct
         if "[" in name and name.endswith("]"):
-            concrete = self._lookup_direct_class_name(
-                self._canonical_class_identity_name(name), module=module
+            concrete = lookup_direct_class_name(
+                canonical_class_identity_name(name), module=module
             )
             if concrete is not None:
                 return concrete
@@ -401,13 +410,13 @@ class EngineInitialization:
             if parsed_name.args:
                 generic_base = parsed_name.name
             generic = (
-                self._lookup_class_by_name(generic_base, module=module) if generic_base else None
+                lookup_class_by_name(generic_base, module=module) if generic_base else None
             )
             if generic is not None:
                 return generic
         if "__" in name:
             generic_base = name.split("__", 1)[0]
-            generic = self._lookup_class_by_name(generic_base, module=module)
+            generic = lookup_class_by_name(generic_base, module=module)
             if generic is not None:
                 return generic
         return None
@@ -415,21 +424,23 @@ class EngineInitialization:
     def _lookup_direct_class_name(
         self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> ClassDef | None:
+        classes_by_qualified_name = self._classes_by_qualified_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        classes_by_short_name = self._classes_by_short_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         direct = self.classes.get(name)
         if direct is not None:
             return direct
-        qualified = self._classes_by_qualified_name.get(name)
+        qualified = classes_by_qualified_name.get(name)
         if qualified is not None:
             return qualified
         if module is not None and "." not in name:
-            qualified = self._classes_by_qualified_name.get(f"{module}.{name}")
+            qualified = classes_by_qualified_name.get(f"{module}.{name}")
             if qualified is not None:
                 return qualified
         if self.current_module is not None and "." not in name:
-            qualified = self._classes_by_qualified_name.get(f"{self.current_module}.{name}")
+            qualified = classes_by_qualified_name.get(f"{self.current_module}.{name}")
             if qualified is not None:
                 return qualified
-        matches = self._classes_by_short_name.get(name, ())
+        matches = classes_by_short_name.get(name, ())
         if len(matches) == 1:
             return matches[0]
         return None
@@ -444,22 +455,25 @@ class EngineInitialization:
     def _lookup_interface_by_name(
         self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> InterfaceDef | None:
-        name = self._resolve_import_alias_name(name)
+        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interfaces_by_qualified_name = self._interfaces_by_qualified_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interfaces_by_short_name = self._interfaces_by_short_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        name = resolve_import_alias_name(name)
         direct = self.interfaces.get(name)
         if direct is not None:
             return direct
-        qualified = self._interfaces_by_qualified_name.get(name)
+        qualified = interfaces_by_qualified_name.get(name)
         if qualified is not None:
             return qualified
         if module is not None and "." not in name:
-            qualified = self._interfaces_by_qualified_name.get(f"{module}.{name}")
+            qualified = interfaces_by_qualified_name.get(f"{module}.{name}")
             if qualified is not None:
                 return qualified
         if self.current_module is not None and "." not in name:
-            qualified = self._interfaces_by_qualified_name.get(f"{self.current_module}.{name}")
+            qualified = interfaces_by_qualified_name.get(f"{self.current_module}.{name}")
             if qualified is not None:
                 return qualified
-        matches = self._interfaces_by_short_name.get(name, ())
+        matches = interfaces_by_short_name.get(name, ())
         if len(matches) == 1:
             return matches[0]
         return None
@@ -467,18 +481,25 @@ class EngineInitialization:
     def _interface_name_matches(
         self: _EngineInitializationHost, interface: InterfaceDef, name: str
     ) -> bool:
-        if interface.name == name or self._qualified_interface_name(interface) == name:
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if interface.name == name or qualified_interface_name(interface) == name:
             return True
-        target = self._lookup_interface_by_name(name)
+        target = lookup_interface_by_name(name)
         return target is interface
 
     def _validate_definition_storage_annotations(self: _EngineInitializationHost) -> None:
+        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_class_storage_annotations = self._validate_class_storage_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_defs = self._interface_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_interface_storage_annotations = self._validate_interface_storage_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_function_storage_annotations = self._validate_function_storage_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         owner_method_ids: set[int] = set()
-        for class_def in self._class_defs():
-            self._validate_class_storage_annotations(class_def)
+        for class_def in class_defs():
+            validate_class_storage_annotations(class_def)
             owner_method_ids.update(id(method) for method in class_def.methods)
-        for interface in self._interface_defs():
-            self._validate_interface_storage_annotations(interface)
+        for interface in interface_defs():
+            validate_interface_storage_annotations(interface)
             owner_method_ids.update(id(method) for method in interface.methods)
         seen: set[int] = set()
         for overloads in self.functions.values():
@@ -487,26 +508,31 @@ class EngineInitialization:
                 if key in seen or key in owner_method_ids:
                     continue
                 seen.add(key)
-                self._validate_function_storage_annotations(function)
+                validate_function_storage_annotations(function)
 
     def _validate_class_storage_annotations(
         self: _EngineInitializationHost, class_def: ClassDef
     ) -> None:
+        check_storage_hashability = self._check_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_associated_types = self._soft_interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_owner_method_storage_annotations = self._validate_owner_method_storage_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         self.current_module = class_def.module
         try:
             for field in class_def.fields:
-                self._check_storage_hashability(field.annotation)
+                check_storage_hashability(field.annotation)
             for associated_type in (class_def.associated_types or {}).values():
-                self._check_storage_hashability(associated_type)
+                check_storage_hashability(associated_type)
             associated_types = (
-                self._soft_interface_associated_types(class_def)
-                if self._is_soft_interface_class(class_def)
+                soft_interface_associated_types(class_def)
+                if is_soft_interface_class(class_def)
                 else (class_def.associated_types or {})
             )
-            owner_refs = {class_def.name, self._qualified_class_name(class_def), "Self"}
+            owner_refs = {class_def.name, qualified_class_name(class_def), "Self"}
             for method in class_def.methods:
-                self._validate_owner_method_storage_annotations(
+                validate_owner_method_storage_annotations(
                     method, associated_types, owner_refs
                 )
         finally:
@@ -515,21 +541,23 @@ class EngineInitialization:
     def _validate_interface_storage_annotations(
         self: _EngineInitializationHost, interface: InterfaceDef
     ) -> None:
+        check_storage_hashability = self._check_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_associated_types = self._interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_owner_method_storage_annotations = self._validate_owner_method_storage_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         self.current_module = interface.module
         try:
             for associated_type in (interface.associated_types or {}).values():
-                self._check_storage_hashability(associated_type)
-            associated_types = self._interface_associated_types(
-                self._qualified_interface_name(interface)
-            )
+                check_storage_hashability(associated_type)
+            associated_types = interface_associated_types(qualified_interface_name(interface))
             owner_refs = {
                 interface.name,
-                self._qualified_interface_name(interface),
+                qualified_interface_name(interface),
                 "Self",
             }
             for method in interface.methods:
-                self._validate_owner_method_storage_annotations(
+                validate_owner_method_storage_annotations(
                     method, associated_types, owner_refs
                 )
         finally:
@@ -538,14 +566,15 @@ class EngineInitialization:
     def _validate_function_storage_annotations(
         self: _EngineInitializationHost, function: FunctionDef
     ) -> None:
+        check_storage_hashability = self._check_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         self.current_module = function.module
         try:
             for bound in function.type_param_bounds.values():
-                self._check_storage_hashability(bound)
+                check_storage_hashability(bound)
             for param in function.params:
-                self._check_storage_hashability(param.annotation)
-            self._check_storage_hashability(function.return_annotation)
+                check_storage_hashability(param.annotation)
+            check_storage_hashability(function.return_annotation)
         finally:
             self.current_module = previous_module
 
@@ -555,20 +584,22 @@ class EngineInitialization:
         associated_types: dict[str, str | None],
         owner_refs: set[str],
     ) -> None:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_owner_method_storage_hashability = self._check_owner_method_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         bindings = {
-            name: self._resolve_annotation(annotation) or annotation
+            name: resolve_annotation(annotation) or annotation
             for name, annotation in associated_types.items()
             if annotation is not None
         }
         for bound in function.type_param_bounds.values():
-            self._check_owner_method_storage_hashability(
+            check_owner_method_storage_hashability(
                 bound, bindings, set(associated_types), owner_refs
             )
         for param in function.params:
-            self._check_owner_method_storage_hashability(
+            check_owner_method_storage_hashability(
                 param.annotation, bindings, set(associated_types), owner_refs
             )
-        self._check_owner_method_storage_hashability(
+        check_owner_method_storage_hashability(
             function.return_annotation, bindings, set(associated_types), owner_refs
         )
 
@@ -581,10 +612,13 @@ class EngineInitialization:
     ) -> None:
         if annotation is None:
             return
-        resolved = self._substitute_owner_associated_annotation(annotation, bindings, owner_refs)
-        if self._annotation_mentions_associated_placeholder(resolved, associated_names, owner_refs):
+        substitute_owner_associated_annotation = self._substitute_owner_associated_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_mentions_associated_placeholder = self._annotation_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_storage_hashability = self._check_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolved = substitute_owner_associated_annotation(annotation, bindings, owner_refs)
+        if annotation_mentions_associated_placeholder(resolved, associated_names, owner_refs):
             return
-        self._check_storage_hashability(resolved)
+        check_storage_hashability(resolved)
 
     def _substitute_owner_associated_annotation(
         self: _EngineInitializationHost,
@@ -599,5 +633,6 @@ class EngineInitialization:
             if result == name:
                 result = value
         if bindings:
-            result = self._substitute_annotation(result, bindings) or result
+            substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            result = substitute_annotation(result, bindings) or result
         return result
