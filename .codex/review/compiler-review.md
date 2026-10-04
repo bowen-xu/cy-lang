@@ -3349,3 +3349,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - `HirExceptionEffectAnalyzer` 显式声明 resolver owner，并将 match 分支 summary 收窄为 `list[ExceptionEffectSummary]`，不改变 exception-effect 的 sequence/join/try-region 组合规则。
 - 验证：目标 BasedPyright、Ruff、compileall 通过，异常 effect 单测 `18 passed`，提交 `fd22e587`。
+### 2026-10-05 PRE-001 codegen memory metadata boundary
+
+- `memory_dispatch_and_alloca.py` 将 `SLICE_NEW` 的 metadata operand 收窄为 `MirVar`，并显式消费 `_bind_mir_var` 返回值；不改变 slice field 顺序、LLVM layout 或 ABI。
+- 验证：目标 BasedPyright、Ruff、compileall 通过，memory/native structure 回归 `18 passed / 8 subtests`，提交 `59cf7d39`。

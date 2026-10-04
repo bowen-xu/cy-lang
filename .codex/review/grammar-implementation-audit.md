@@ -3999,3 +3999,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - 为 HIR exception-effect analyzer 补齐 resolver 属性和 match branch summary 类型，保持 fail-closed effect 语义与 try/catch/finally 顺序。
 - 目标 BasedPyright、Ruff、compileall 和异常 effect 单测 `18 passed` 通过，提交 `fd22e587`。
+### 2026-10-05 PRE-001 codegen memory metadata boundary
+
+- `SLICE_NEW` memory lowering 的动态 metadata 已显式收窄为 `MirVar`，保留 start/stop/step 与 presence flag 的发射顺序和 native IR 边界。
+- 目标 BasedPyright、Ruff、compileall 与 memory/native structure `18 passed / 8 subtests` 通过，提交 `59cf7d39`。

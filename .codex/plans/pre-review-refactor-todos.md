@@ -1,5 +1,7 @@
 # 人工 Review 前重构待办
 
+> 后续快照（2026-10-05）：本文件当前实际勾选条目已完成 `297 / 305` 项（约 `97.4%`）；最近新增 codegen memory metadata 批次提交 `59cf7d39`。
+
 > 审计日期：2026-10-03
 > 状态：核心 `cyc/`、`typeflow/`、`tools/` 的 coding-standard 与主要行为门禁已收口；本轮继续完成 HIR 声明分派和 TypeFlow summary binding 职责拆分。composition root 完整迁移、特殊长函数、全仓 BasedPyright 0/0 与最终架构收口仍保留为明确待办
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
@@ -440,6 +442,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `LLVMCodeGen` instruction dispatch 增量：将 MIR opcode 到 feature host 的委派迁入
   `cyc/codegen/llvm_instruction_dispatch.py`；root 仅保留 session/module 编排，zero-cost EH、container、vref 与
   native ABI 行为保持不变。
+- [x] codegen memory `SLICE_NEW` metadata 已将动态 operand 收窄为 `MirVar`，并显式消费 MIR binding 返回值；目标 BasedPyright、Ruff、compileall 通过，memory/native structure 回归 `18 passed / 8 subtests`，提交 `59cf7d39`。
 - [x] 真实递归算法闭包可以保留在同一个 analyzer 内；各批次只拆分外围编排，不为减少 MRO 机械拆散递归环。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
 
