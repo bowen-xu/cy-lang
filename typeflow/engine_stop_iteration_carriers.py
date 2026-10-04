@@ -125,6 +125,102 @@ class _StopIterationCarriersHost(Protocol):
     _next_call_may_raise_stop_iteration: Callable[..., bool]
 
 
+_CallLikeExpr = Call | MethodCall | Invoke | NewObject | PlacementNew
+
+
+def _call_like_expr_may_raise_stop_iteration(
+    host: _StopIterationCarriersHost,
+    expr: _CallLikeExpr,
+    env: TypeEnv | None,
+    recurse: Callable[[Expr, TypeEnv | None], bool],
+) -> bool:
+    """分析 call、method、invoke 与 placement 构造的共同参数载体。"""
+
+    if isinstance(expr, Call):
+        if any(recurse(arg, env) for arg in expr.args):
+            return True
+        if any(recurse(value, env) for _, value in expr.kwargs):
+            return True
+        if any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks):
+            return True
+        if host._len_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        ):
+            return True
+        if host._next_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        ):
+            return True
+        if host._dunder_backed_builtin_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        ):
+            return True
+        if host._print_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        ):
+            return True
+        if host._builtin_iterable_consumption_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        ):
+            return True
+        lookup_name = host._resolve_function_lookup(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr.name
+        )
+        if lookup_name is not None:
+            return host._function_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                lookup_name, expr, env
+            )
+        return host._type_object_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        )
+
+    if isinstance(expr, MethodCall):
+        return (
+            recurse(expr.receiver, env)
+            or any(recurse(arg, env) for arg in expr.args)
+            or any(recurse(value, env) for _, value in expr.kwargs)
+            or any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks)
+            or host._method_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                expr, env
+            )
+        )
+
+    if isinstance(expr, Invoke):
+        return (
+            recurse(expr.callable_expr, env)
+            or any(recurse(arg, env) for arg in expr.args)
+            or any(recurse(value, env) for _, value in expr.kwargs)
+            or any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks)
+            or host._invoke_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                expr, env
+            )
+        )
+
+    if isinstance(expr, NewObject):
+        if any(recurse(arg, env) for arg in expr.args):
+            return True
+        if any(recurse(value, env) for _, value in expr.kwargs):
+            return True
+        if any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks):
+            return True
+        return host._new_object_constructor_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            expr, env
+        )
+
+    if any(recurse(arg, env) for arg in expr.args):
+        return True
+    if any(recurse(value, env) for _, value in expr.kwargs):
+        return True
+    if any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks):
+        return True
+    if host._new_object_constructor_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks),
+        env,
+    ):
+        return True
+    return recurse(expr.placement, env)
+
+
 class StopIterationCarriers:
     """判断 carrier、condition、assignment 和 edge 的 StopIteration 风险。"""
 
@@ -195,17 +291,6 @@ class StopIterationCarriers:
         env: TypeEnv | None = None,
     ) -> bool:
         expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        len_call_may_raise_stop_iteration = self._len_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_call_may_raise_stop_iteration = self._next_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dunder_backed_builtin_call_may_raise_stop_iteration = self._dunder_backed_builtin_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        print_call_may_raise_stop_iteration = self._print_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_iterable_consumption_call_may_raise_stop_iteration = self._builtin_iterable_consumption_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_function_lookup = self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_may_raise_stop_iteration = self._function_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_call_may_raise_stop_iteration = self._type_object_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_call_may_raise_stop_iteration = self._method_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        invoke_may_raise_stop_iteration = self._invoke_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        new_object_constructor_may_raise_stop_iteration = self._new_object_constructor_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         conditional_expr_may_raise_stop_iteration = self._conditional_expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         short_circuit_boolop_may_raise_stop_iteration = self._short_circuit_boolop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         binop_may_raise_stop_iteration = self._binop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -213,79 +298,10 @@ class StopIterationCarriers:
         match_pattern_literals_may_raise_stop_iteration = self._match_pattern_literals_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         index_access_may_raise_stop_iteration = self._index_access_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        if isinstance(expr, Call):
-            if any(expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
-                return True
-            if any(expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
-                return True
-            if any(
-                expr_may_raise_stop_iteration(kwstar_value(value), env)
-                for value in expr.kwarg_unpacks
-            ):
-                return True
-            if len_call_may_raise_stop_iteration(expr, env):
-                return True
-            if next_call_may_raise_stop_iteration(expr, env):
-                return True
-            if dunder_backed_builtin_call_may_raise_stop_iteration(expr, env):
-                return True
-            if print_call_may_raise_stop_iteration(expr, env):
-                return True
-            if builtin_iterable_consumption_call_may_raise_stop_iteration(expr, env):
-                return True
-            lookup_name = resolve_function_lookup(expr.name)
-            if lookup_name is not None:
-                return function_call_may_raise_stop_iteration(lookup_name, expr, env)
-            return type_object_call_may_raise_stop_iteration(expr, env)
-        if isinstance(expr, MethodCall):
-            return (
-                expr_may_raise_stop_iteration(expr.receiver, env)
-                or any(expr_may_raise_stop_iteration(arg, env) for arg in expr.args)
-                or any(expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs)
-                or any(
-                    expr_may_raise_stop_iteration(kwstar_value(value), env)
-                    for value in expr.kwarg_unpacks
-                )
-                or method_call_may_raise_stop_iteration(expr, env)
+        if isinstance(expr, (Call, MethodCall, Invoke, NewObject, PlacementNew)):
+            return _call_like_expr_may_raise_stop_iteration(
+                self, expr, env, expr_may_raise_stop_iteration
             )
-        if isinstance(expr, Invoke):
-            return (
-                expr_may_raise_stop_iteration(expr.callable_expr, env)
-                or any(expr_may_raise_stop_iteration(arg, env) for arg in expr.args)
-                or any(expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs)
-                or any(
-                    expr_may_raise_stop_iteration(kwstar_value(value), env)
-                    for value in expr.kwarg_unpacks
-                )
-                or invoke_may_raise_stop_iteration(expr, env)
-            )
-        if isinstance(expr, NewObject):
-            if any(expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
-                return True
-            if any(expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
-                return True
-            if any(
-                expr_may_raise_stop_iteration(kwstar_value(value), env)
-                for value in expr.kwarg_unpacks
-            ):
-                return True
-            return new_object_constructor_may_raise_stop_iteration(expr, env)
-        if isinstance(expr, PlacementNew):
-            if any(expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
-                return True
-            if any(expr_may_raise_stop_iteration(value, env) for _, value in expr.kwargs):
-                return True
-            if any(
-                expr_may_raise_stop_iteration(kwstar_value(value), env)
-                for value in expr.kwarg_unpacks
-            ):
-                return True
-            if new_object_constructor_may_raise_stop_iteration(
-                NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks),
-                env,
-            ):
-                return True
-            return expr_may_raise_stop_iteration(expr.placement, env)
         if isinstance(expr, PlacementArray):
             return expr_may_raise_stop_iteration(
                 expr.array, env
