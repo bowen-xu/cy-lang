@@ -3677,3 +3677,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `cyc/mir/exception_catch_body_analysis.py` 已将 loop、if、match 与普通 statement 分派抽为 `_catch_nested_statement_supports`，`_zero_cost_catch_body_supports_fast_path` 入口由 94 行降至 52 行；提交 `5466f3a0`。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler coding-standard `599 modules / 0 findings`，MIR/catch zero-cost EH 精准回归 `93 passed / 912 deselected`。
 - 本批次不改变 loop context 隔离、if 公共证明合并、match case 证明作用域、catch payload ownership、zero-cost EH、MIR/LLVM ABI 或 LLJIT/native 边界。
+
+### 2026-10-04 PRE-010 TypeFlow expression-dispatch family split
+
+- `typeflow/engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 抽为显式 helper，入口由 187 行降至 156 行，提交 `528c083f`。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
+- 本批次不改变 expression callback contract、分派顺序、ref/cref 读取、短路 operator、call-site effect key、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
