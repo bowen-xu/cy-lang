@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 __all__ = ["ExpressionDispatch"]
 
 from typing import Protocol
@@ -180,6 +182,125 @@ class _ExpressionDispatchHost(Protocol):
     def _infer_call_named(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
 
+def _infer_name_expression(
+    expr: Name,
+    env: TypeEnv,
+    *,
+    static_function_value: Callable[[str], AbstractValue | None],
+    reject_deallocated: Callable[[AbstractValue, TypeEnv, str], AbstractValue],
+) -> AbstractValue:
+    """推导名称读取并应用初始化、删除和 move 约束。"""
+
+    binding = env.lookup(expr.name)
+    if binding is None or not binding.initialized:
+        function_value = static_function_value(expr.name)
+        if function_value is not None:
+            return function_value
+        raise TypeFlowError(f"name '{expr.name}' is not definitely initialized")
+    if binding.deleted:
+        raise TypeFlowError(f"ref variable {expr.name} has already been deleted")
+    if binding.moved:
+        raise TypeFlowError(f"binding '{expr.name}' has been moved")
+    return reject_deallocated(binding.value, env, f"name '{expr.name}'")
+
+
+def _infer_type_literal_expression(
+    expr: TypeLiteral,
+    *,
+    resolve_annotation: Callable[[str | None], str | None],
+    check_type_visible: Callable[[object], None],
+    closed_type_name: Callable[..., str],
+) -> AbstractValue:
+    """解析 type literal 并构造 type 值。"""
+
+    resolved = resolve_annotation(expr.type_name)
+    if resolved is None:
+        raise TypeFlowError(f"unknown type annotation '{expr.type_name}'")
+    check_type_visible(parse_type(resolved))
+    resolved = closed_type_name(resolved)
+    return AbstractValue.of_type(
+        f"type[{resolved}]",
+        const_value=resolved,
+        origin=f"type literal {resolved}",
+    )
+
+
+def _infer_new_object_expression(
+    expr: NewObject,
+    env: TypeEnv,
+    *,
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue],
+    infer_call_args: Callable[..., tuple[list[AbstractValue], list[Expr]]],
+    infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]],
+    kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]],
+    infer_new_object: Callable[..., AbstractValue],
+) -> AbstractValue:
+    """准备 new 表达式的参数并交给构造器协作者。"""
+
+    args, arg_exprs = infer_call_args(expr.args, env)
+    kwargs = tuple((name, infer_expr(value, env)) for name, value in expr.kwargs)
+    kwarg_exprs = tuple(expr.kwargs)
+    kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+    kwarg_exprs = (*kwarg_exprs, *kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+    return infer_new_object(expr, args, kwargs, env, tuple(arg_exprs), kwarg_exprs)
+
+
+def _infer_call_expression(
+    expr: Call,
+    env: TypeEnv,
+    *,
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue],
+    infer_call_args: Callable[..., tuple[list[AbstractValue], list[Expr]]],
+    infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]],
+    kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]],
+    infer_call_named: Callable[..., AbstractValue],
+) -> AbstractValue:
+    """准备命名调用参数并交给 call 协作者。"""
+
+    args, arg_exprs = infer_call_args(expr.args, env)
+    kwargs = tuple((name, infer_expr(value, env)) for name, value in expr.kwargs)
+    kwarg_exprs = tuple(expr.kwargs)
+    kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+    kwarg_exprs = (*kwarg_exprs, *kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+    return infer_call_named(
+        expr.name,
+        args,
+        kwargs,
+        env,
+        tuple(arg_exprs),
+        kwarg_exprs,
+        call_site=f"call:{id(expr)}",
+    )
+
+
+def _infer_operator_expression(
+    expr: BinOp | UnaryOp | ConditionalExpr,
+    env: TypeEnv,
+    *,
+    infer_expr: Callable[[Expr, TypeEnv], AbstractValue],
+    read_cref: Callable[[AbstractValue, TypeEnv], AbstractValue],
+    read_ref_like: Callable[[AbstractValue, TypeEnv], AbstractValue],
+    infer_short_circuit: Callable[..., AbstractValue],
+    infer_binop: Callable[..., AbstractValue],
+    infer_unary: Callable[..., AbstractValue],
+    infer_conditional: Callable[..., AbstractValue],
+) -> AbstractValue:
+    """分派二元、一元和条件表达式，并保留操作数读取顺序。"""
+
+    if isinstance(expr, ConditionalExpr):
+        return infer_conditional(expr, env)
+    if isinstance(expr, BinOp):
+        if expr.op in {"and", "or"}:
+            return infer_short_circuit(expr, env)
+        left = read_cref(infer_expr(expr.left, env), env)
+        right = read_cref(infer_expr(expr.right, env), env)
+        if expr.op in {"in", "not in"}:
+            right = read_ref_like(right, env)
+        return infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+    operand = read_cref(infer_expr(expr.operand, env), env)
+    return infer_unary(expr.op, operand)
+
+
 class ExpressionDispatch:
     """分派通用表达式推导入口。"""
 
@@ -259,18 +380,14 @@ class ExpressionDispatch:
                 literal_type(expr.value), const_value=expr.value, origin=str(expr)
             )
         if isinstance(expr, NewObject):
-            args, arg_exprs = infer_call_args(expr.args, env)
-            kwargs = tuple(
-                (name, self.infer_expr(value, env)) for name, value in expr.kwargs
-            )
-            kwarg_exprs = tuple(expr.kwargs)
-            kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
-            kwarg_exprs = (
-                *kwarg_exprs,
-                *kwarg_unpack_exprs(expr.kwarg_unpacks, env),
-            )
-            return infer_new_object(
-                expr, args, kwargs, env, tuple(arg_exprs), kwarg_exprs
+            return _infer_new_object_expression(
+                expr,
+                env,
+                infer_expr=self.infer_expr,
+                infer_call_args=infer_call_args,
+                infer_kwarg_unpacks=infer_kwarg_unpacks,
+                kwarg_unpack_exprs=kwarg_unpack_exprs,
+                infer_new_object=infer_new_object,
             )
         if isinstance(expr, PlacementNew):
             return infer_placement_new(expr, env)
@@ -291,35 +408,22 @@ class ExpressionDispatch:
         if isinstance(expr, Deref):
             return infer_deref(expr, env)
         if isinstance(expr, Name):
-            binding = env.lookup(expr.name)
-            if binding is None or not binding.initialized:
-                function_value = static_function_value(expr.name)
-                if function_value is not None:
-                    return function_value
-                raise TypeFlowError(f"name '{expr.name}' is not definitely initialized")
-            if binding.deleted:
-                raise TypeFlowError(
-                    f"ref variable {expr.name} has already been deleted"
-                )
-            if binding.moved:
-                raise TypeFlowError(f"binding '{expr.name}' has been moved")
-            return reject_deallocated(
-                binding.value, env, f"name '{expr.name}'"
+            return _infer_name_expression(
+                expr,
+                env,
+                static_function_value=static_function_value,
+                reject_deallocated=reject_deallocated,
             )
         if isinstance(expr, Move):
             raise TypeFlowError("move expression requires statement context")
         if isinstance(expr, TypeOf):
             return infer_type_of(expr, env)
         if isinstance(expr, TypeLiteral):
-            resolved = resolve_annotation(expr.type_name)
-            if resolved is None:
-                raise TypeFlowError(f"unknown type annotation '{expr.type_name}'")
-            check_type_visible(parse_type(resolved))
-            resolved = closed_type_name(resolved)
-            return AbstractValue.of_type(
-                f"type[{resolved}]",
-                const_value=resolved,
-                origin=f"type literal {resolved}",
+            return _infer_type_literal_expression(
+                expr,
+                resolve_annotation=resolve_annotation,
+                check_type_visible=check_type_visible,
+                closed_type_name=closed_type_name,
             )
         if isinstance(expr, VariantCons):
             return infer_variant(expr, self.infer_expr(expr.value, env))
@@ -333,40 +437,26 @@ class ExpressionDispatch:
             return infer_isinstance(
                 expr, self.infer_expr(expr.expr, env), env
             )
-        if isinstance(expr, BinOp):
-            if expr.op in {"and", "or"}:
-                return infer_short_circuit(expr, env)
-            left = self.infer_expr(expr.left, env)
-            right = self.infer_expr(expr.right, env)
-            left = read_cref(left, env)
-            right = read_cref(right, env)
-            if expr.op in {"in", "not in"}:
-                right = read_ref_like(right, env)
-            return infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
-        if isinstance(expr, UnaryOp):
-            operand = self.infer_expr(expr.operand, env)
-            operand = read_cref(operand, env)
-            return infer_unary(expr.op, operand)
-        if isinstance(expr, ConditionalExpr):
-            return infer_conditional(expr, env)
-        if isinstance(expr, Call):
-            args, arg_exprs = infer_call_args(expr.args, env)
-            kwargs = tuple(
-                (name, self.infer_expr(value, env)) for name, value in expr.kwargs
-            )
-            kwarg_exprs = tuple(expr.kwargs)
-            kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
-            kwarg_exprs = (
-                *kwarg_exprs,
-                *kwarg_unpack_exprs(expr.kwarg_unpacks, env),
-            )
-            return infer_call_named(
-                expr.name,
-                args,
-                kwargs,
+        if isinstance(expr, (BinOp, UnaryOp, ConditionalExpr)):
+            return _infer_operator_expression(
+                expr,
                 env,
-                tuple(arg_exprs),
-                kwarg_exprs,
-                call_site=f"call:{id(expr)}",
+                infer_expr=self.infer_expr,
+                read_cref=read_cref,
+                read_ref_like=read_ref_like,
+                infer_short_circuit=infer_short_circuit,
+                infer_binop=infer_binop,
+                infer_unary=infer_unary,
+                infer_conditional=infer_conditional,
+            )
+        if isinstance(expr, Call):
+            return _infer_call_expression(
+                expr,
+                env,
+                infer_expr=self.infer_expr,
+                infer_call_args=infer_call_args,
+                infer_kwarg_unpacks=infer_kwarg_unpacks,
+                kwarg_unpack_exprs=kwarg_unpack_exprs,
+                infer_call_named=infer_call_named,
             )
         raise TypeFlowError(f"unsupported expression: {expr!r}")
