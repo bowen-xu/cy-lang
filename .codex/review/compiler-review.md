@@ -3333,3 +3333,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 保持 raise 分派顺序、构造器临时许可状态的保存/恢复、异常对象引用消费和 zero-cost EH/payload ownership/ABI 边界；不改变 HIR/MIR/LLVM 语义。
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；异常/层级/ABI 回归 `315 passed / 35 subtests`，MIR EH/exception effects/feature contract `155 passed`，feature ownership audit `0 findings`；提交 `31bbf0e4`。
 - 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
+### 2026-10-05 PRE-004 MIR tuple lowering host override contract
+
+- `cyc/mir/tuple_contract.py` 为 projected callable-storage metadata 与 `_current_block` 补齐显式 `@override`，静态 contract 与 lowering host 的继承关系一致；运行时 MRO、tuple lowering 顺序、payload ownership 和 MIR/LLVM ABI 不变。
+- 验证：目标 BasedPyright `0 errors / 0 warnings / 0 notes`、Ruff、compileall 通过；tuple consumer 的 protected-use warnings 仍属于未完成的 MIR composition-root contract 收口。

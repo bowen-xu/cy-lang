@@ -3983,3 +3983,7 @@ zero-cost EH 或 LLJIT/native ABI。
 - `exception_payload_borrow_returns.py`、`exception_record_identity_flow.py` 与 `exception_record_use_kind.py` 的静态 contract stub 已显式消费参数，移除重复类内导入，保留原始公开签名与运行时分析路径。
 - 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，三个文件 BasedPyright `0 errors / 0 warnings / 0 notes`；异常分析/EH `168 passed / 36 subtests`，feature ownership `0 findings`，提交 `fa70424a`。
 - 该批次不改变语法、exception record identity/use-kind、payload borrow、cleanup、MIR/LLVM 或 LLJIT/native ABI。
+### 2026-10-05 PRE-004 MIR tuple lowering host override contract
+
+- `cyc/mir/tuple_contract.py` 的 projected callable-storage metadata 与 `_current_block` contract 已显式标注 `@override`，避免静态 host 契约与真实继承关系漂移。
+- 目标 BasedPyright、Ruff、compileall 全部通过；tuple lowering consumer 的 protected-use warnings 尚未作为全目录完成计数，继续归入 MIR composition-root 解耦待办。
