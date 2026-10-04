@@ -80,6 +80,8 @@ class ScalarBuiltins:
         name: str,
         candidates: tuple[AbstractValue, ...],
     ) -> None:
+        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        supports_comparison = self._types_support_comparison  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         invalid: list[str] = []
         for left in candidates:
             if left.type_set.is_top:
@@ -88,12 +90,12 @@ class ScalarBuiltins:
                 if right.type_set.is_top:
                     continue
                 for left_type in left.type_set.members:
-                    for expanded_left in self._binop_candidate_types(left_type):
+                    for expanded_left in candidate_types(left_type):
                         for right_type in right.type_set.members:
-                            for expanded_right in self._binop_candidate_types(
+                            for expanded_right in candidate_types(
                                 right_type
                             ):
-                                if not self._types_support_comparison(
+                                if not supports_comparison(
                                     "<", expanded_left, expanded_right
                                 ):
                                     invalid.append(
@@ -112,6 +114,8 @@ class ScalarBuiltins:
         key: AbstractValue | None = None,
         env: TypeEnv,
     ) -> AbstractValue:
+        infer_static_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_orderable = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result = AbstractValue.bottom()
         for candidate in candidates:
             result = result.join(
@@ -121,14 +125,14 @@ class ScalarBuiltins:
         if key is not None:
             keyed_candidates: list[tuple[AbstractValue, AbstractValue]] = []
             for index, candidate in enumerate(candidates):
-                key_value = self._infer_static_callable_item(
+                key_value = infer_static_item(
                     key,
                     [candidate],
                     env,
                     call_site=f"{name}:key{index}",
                 )
                 keyed_candidates.append((key_value, candidate))
-            self._check_orderable_candidates(
+            check_orderable(
                 f"{name} key", tuple(key for key, _ in keyed_candidates)
             )
             if any(key.const_value is UNKNOWN_CONST for key, _ in keyed_candidates):
@@ -152,7 +156,7 @@ class ScalarBuiltins:
             except (TypeError, ValueError):
                 return result
             return chosen.with_type_set(chosen.type_set, origin=name)
-        self._check_orderable_candidates(name, candidates)
+        check_orderable(name, candidates)
         if any(candidate.const_value is UNKNOWN_CONST for candidate in candidates):
             return result
         try:
@@ -178,28 +182,33 @@ class ScalarBuiltins:
     def _infer_pow_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        infer_pow_mod = self._infer_pow_mod_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {2, 3}:
             raise TypeFlowError("pow(...) expects 2 or 3 arguments")
         if len(args) == 3:
-            return self._infer_pow_mod_call(args)
-        value = self._infer_binop("**", args[0], args[1])
+            return infer_pow_mod(args)
+        value = infer_binop("**", args[0], args[1])
         return value.with_type_set(value.type_set, origin="pow")
 
     def _infer_pow_mod_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        pow_result_type = self._pow_mod_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_pow = self._static_pow_mod_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         base, exp, mod = args
         if base.type_set.is_top or exp.type_set.is_top or mod.type_set.is_top:
             return AbstractValue.unknown(origin="pow")
         result = AbstractValue.bottom()
         invalid: list[str] = []
         for base_type in base.type_set.members:
-            for expanded_base in self._binop_candidate_types(base_type):
+            for expanded_base in candidate_types(base_type):
                 for exp_type in exp.type_set.members:
-                    for expanded_exp in self._binop_candidate_types(exp_type):
+                    for expanded_exp in candidate_types(exp_type):
                         for mod_type in mod.type_set.members:
-                            for expanded_mod in self._binop_candidate_types(mod_type):
-                                result_type = self._pow_mod_result_type(
+                            for expanded_mod in candidate_types(mod_type):
+                                result_type = pow_result_type(
                                     expanded_base, expanded_exp, expanded_mod
                                 )
                                 if result_type is None:
@@ -210,7 +219,7 @@ class ScalarBuiltins:
                                 result = result.join(
                                     AbstractValue.of_type(
                                         result_type,
-                                        const_value=self._static_pow_mod_const(
+                                        const_value=static_pow(
                                             base, exp, mod, parse_type(result_type)
                                         ),
                                         origin="pow",
@@ -219,8 +228,8 @@ class ScalarBuiltins:
                                 )
         if invalid:
             raise TypeFlowError(
-                f"pow(...) with modulo expects integer primitive arguments, got possible "
-                f"type(s): {', '.join(sorted(set(invalid)))}"
+                "pow(...) with modulo expects integer primitive arguments, got possible "
+                + f"type(s): {', '.join(sorted(set(invalid)))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
@@ -236,7 +245,8 @@ class ScalarBuiltins:
             or mod_type not in INTEGER_PRIMITIVES
         ):
             return None
-        return self._modulo_result_type(base_type, mod_type)
+        modulo_result = self._modulo_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return modulo_result(base_type, mod_type)
 
     def _static_pow_mod_const(
         self: _ScalarBuiltinsHost,
@@ -245,12 +255,14 @@ class ScalarBuiltins:
         mod: AbstractValue,
         result_type: TypeKey,
     ) -> object:
-        if mod.const_value == 0 and self._is_static_int_const(mod.const_value):
+        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if mod.const_value == 0 and is_static_int(mod.const_value):
             raise TypeFlowError("pow(...) modulo by zero")
         if (
-            not self._is_static_int_const(base.const_value)
-            or not self._is_static_int_const(exp.const_value)
-            or not self._is_static_int_const(mod.const_value)
+            not is_static_int(base.const_value)
+            or not is_static_int(exp.const_value)
+            or not is_static_int(mod.const_value)
         ):
             return UNKNOWN_CONST
         try:
@@ -262,7 +274,7 @@ class ScalarBuiltins:
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
         return (
-            value if self._const_value_fits_type(value, result_type) else UNKNOWN_CONST
+            value if fits_type(value, result_type) else UNKNOWN_CONST
         )
 
     def _infer_divmod_call(
@@ -271,24 +283,27 @@ class ScalarBuiltins:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != 2:
             raise TypeFlowError("divmod(...) expects 2 arguments")
         site_prefix = call_site or "divmod"
-        quotient = self._infer_binop(
+        quotient = infer_binop(
             "//", args[0], args[1], site_key=f"{site_prefix}:quotient"
         )
-        remainder = self._infer_binop(
+        remainder = infer_binop(
             "%", args[0], args[1], site_key=f"{site_prefix}:remainder"
         )
-        return self._tuple_literal_from_values([quotient, remainder])
+        return tuple_from_values([quotient, remainder])
 
     def _infer_ord_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != 1:
             raise TypeFlowError("ord(...) expects 1 argument")
         value = args[0]
-        if not self._type_set_assignable_to(value.type_set, "str"):
+        if not assignable_to(value.type_set, "str"):
             raise TypeFlowError(
                 f"ord(...) expects str, got {value.type_set.to_storage_type()}"
             )
@@ -302,16 +317,19 @@ class ScalarBuiltins:
     def _infer_chr_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        valid_scalar = self._is_valid_unicode_scalar  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != 1:
             raise TypeFlowError("chr(...) expects 1 argument")
         value = args[0]
-        if not self._type_set_assignable_to(value.type_set, "int64"):
+        if not assignable_to(value.type_set, "int64"):
             raise TypeFlowError(
                 f"chr(...) expects int64, got {value.type_set.to_storage_type()}"
             )
         const_value: object = UNKNOWN_CONST
-        if self._is_static_int_const(value.const_value):
-            if not self._is_valid_unicode_scalar(value.const_value):
+        if is_static_int(value.const_value):
+            if not valid_scalar(value.const_value):
                 raise TypeFlowError(
                     f"chr(...) expects a valid Unicode scalar, got {value.const_value!r}"
                 )
@@ -324,15 +342,18 @@ class ScalarBuiltins:
     def _infer_print_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
-        args, sep, end = self._print_call_parts(args)
+        print_parts = self._print_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str = self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_separator = self._check_print_separator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        args, sep, end = print_parts(args)
         for arg in args:
-            converted = self._infer_str_constructor_call([arg])
+            converted = infer_str([arg])
             if converted.type_set.is_bottom:
                 return AbstractValue.bottom()
         if sep is not None:
-            self._check_print_separator(sep, "sep")
+            check_separator(sep, "sep")
         if end is not None:
-            self._check_print_separator(end, "end")
+            check_separator(end, "end")
         return AbstractValue.of_type("NoneType", origin="print")
 
     def _check_print_separator(
@@ -345,7 +366,7 @@ class ScalarBuiltins:
         if invalid:
             raise TypeFlowError(
                 f"print {name} expects str or NoneType, got possible "
-                f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                + f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
 
     def _direct_primitive_constructor_type(
@@ -362,13 +383,16 @@ class ScalarBuiltins:
     def _infer_direct_primitive_constructor_call(
         self: _ScalarBuiltinsHost, typ: TypeKey, args: list[AbstractValue]
     ) -> AbstractValue:
+        infer_bool = self._infer_bool_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zero_value = self._primitive_zero_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ == parse_type("bool"):
-            return self._infer_bool_constructor_call(args)
+            return infer_bool(args)
         if len(args) > 1:
             raise TypeFlowError(f"{typ}(...) expects 0 or 1 arguments")
         if not args:
-            return self._primitive_zero_value(typ)
-        coerced = self._coerce_numeric_value_to_declared_primitive((typ,), args[0])
+            return zero_value(typ)
+        coerced = coerce_numeric((typ,), args[0])
         if coerced is None:
             raise TypeFlowError(
                 f"{typ}(...) expects numeric primitive, got {args[0].type_set.to_storage_type()}"
@@ -378,25 +402,31 @@ class ScalarBuiltins:
     def _infer_none_type_constructor_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        zero_value = self._primitive_zero_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if args:
             raise TypeFlowError("NoneType(...) expects 0 arguments")
-        return self._primitive_zero_value(parse_type("NoneType"))
+        return zero_value(parse_type("NoneType"))
 
     def _infer_bool_constructor_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        zero_value = self._primitive_zero_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_bool = self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) > 1:
             raise TypeFlowError("bool(...) expects 0 or 1 arguments")
         if not args:
-            return self._primitive_zero_value(parse_type("bool"))
+            return zero_value(parse_type("bool"))
         value = args[0]
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="bool constructor")
         invalid: list[TypeKey] = []
         result = AbstractValue.bottom()
         for member in value.type_set.members:
-            if self._primitive_is_numeric(member):
-                coerced = self._coerce_numeric_value_to_declared_primitive(
+            if primitive_numeric(member):
+                coerced = coerce_numeric(
                     (parse_type("bool"),),
                     value.with_type_set(TypeSet.of(member), origin="bool constructor"),
                 )
@@ -410,14 +440,14 @@ class ScalarBuiltins:
                         max_members=self.max_variant_members,
                     )
                 continue
-            overloaded = self._infer_class_bool_overload(value, member)
+            overloaded = class_bool(value, member)
             if overloaded is None:
                 invalid.append(member)
                 continue
-            if not self._type_set_assignable_to(overloaded.type_set, "bool"):
+            if not assignable_to(overloaded.type_set, "bool"):
                 raise TypeFlowError(
-                    f"bool(...) method '__bool__' must return bool, "
-                    f"got {overloaded.type_set.to_storage_type()}"
+                    "bool(...) method '__bool__' must return bool, "
+                    + f"got {overloaded.type_set.to_storage_type()}"
                 )
             result = result.join(
                 overloaded.with_type_set(
@@ -427,14 +457,16 @@ class ScalarBuiltins:
             )
         if invalid:
             raise TypeFlowError(
-                f"bool(...) expects numeric primitive or __bool__ "
-                f"method, got {', '.join(str(item) for item in sorted(invalid))}"
+                "bool(...) expects numeric primitive or __bool__ "
+                + f"method, got {', '.join(str(item) for item in sorted(invalid))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _infer_str_constructor_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        dunder_str = self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_str = self._infer_class_str_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) > 1:
             raise TypeFlowError("str(...) expects 0 or 1 arguments")
         if not args:
@@ -448,7 +480,7 @@ class ScalarBuiltins:
         result = AbstractValue.bottom()
         for member in value.type_set.members:
             if member.kind == TypeKind.PRIMITIVE:
-                primitive = self._infer_dunder_str_method(
+                primitive = dunder_str(
                     value.with_type_set(TypeSet.of(member), origin="str constructor"),
                     [],
                 )
@@ -462,7 +494,7 @@ class ScalarBuiltins:
                         max_members=self.max_variant_members,
                     )
                 continue
-            overloaded = self._infer_class_str_overload(value, member)
+            overloaded = class_str(value, member)
             if overloaded is None:
                 invalid.append(member)
             else:
@@ -475,13 +507,15 @@ class ScalarBuiltins:
         if invalid:
             raise TypeFlowError(
                 "str(...) is not valid for possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                + f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _infer_repr_call(
         self: _ScalarBuiltinsHost, name: str, args: list[AbstractValue]
     ) -> AbstractValue:
+        class_str_like = self._infer_class_str_like_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_repr = self._static_repr_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != 1:
             raise TypeFlowError(f"{name}(...) expects 1 argument")
         value = args[0]
@@ -495,13 +529,13 @@ class ScalarBuiltins:
                 TypeSet.of(member), origin=f"{name} receiver"
             )
             if member.kind == TypeKind.CLASS:
-                overloaded = self._infer_class_str_like_overload(
+                overloaded = class_str_like(
                     name, "__repr__", narrowed, member
                 )
                 if overloaded is None:
                     raise TypeFlowError(
                         f"{name}(...) is not valid for class {member}; missing __repr__(self) "
-                        f"-> str"
+                        + "-> str"
                     )
                 if name == "ascii" and isinstance(overloaded.const_value, str):
                     overloaded = replace(
@@ -518,7 +552,7 @@ class ScalarBuiltins:
             result = result.join(
                 AbstractValue.of_type(
                     "str",
-                    const_value=self._static_repr_const(name, narrowed),
+                    const_value=static_repr(name, narrowed),
                     origin=name,
                 ),
                 max_members=self.max_variant_members,
