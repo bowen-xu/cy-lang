@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `252 / 262` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 290 warnings / 0 notes`，本轮 HIR adapter payload 精准回归为 `168 passed`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `252 / 262` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 186 warnings / 0 notes`，本轮 initialization 精准回归为 `37 passed / 3 subtests`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -630,6 +630,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `engine_binding_facts.py` 的 type/object/hasattr refinement、parameter write/delete/escape effect 协作者已改为显式局部 contract；单文件 BasedPyright `0/0`，精准回归 `107 passed / 8 subtests`。
 - [x] `typeflow/fixture_writes.py` 的 effect/delete/return-field payload 已改为显式 `dict[str, object]` mapping 边界；单文件 BasedPyright `0/0`，fixture summary/effect 精准回归 `158 passed / 54 subtests`。
 - [x] `cy_hir_adapter_part_04.py`、`part_05.py`、`part_06.py` 的 HIR metadata/payload mapping 已收窄为显式 typed mapping/sequence，并补齐 `override` contract；三文件 BasedPyright `0/0`，HIR adapter 回归 `168 passed`。
+- [x] `engine_initialization.py` 的 policy/index/session state、声明注册、class/interface lookup 与 storage validation 协作者已显式绑定并补齐状态类型；单文件 BasedPyright `0/0`，initialization/type-alias/inheritance/storage 精准回归 `37 passed / 3 subtests`。
 - [x] `engine_summary_solver.py` 的 parameter delete join（definite/maybe 与 field/index child delete 合并）已迁入
   `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，递归求解入口不变。
 - [x] `engine_summary_solver.py` 的 return-field write join（definite/maybe roots 与 summary union）已迁入
