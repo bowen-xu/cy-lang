@@ -270,10 +270,13 @@ class AllocationCalls:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        alloc_site_key = self._alloc_site_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        alloc_object_id = self._alloc_object_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != 2:
             raise TypeFlowError("alloc(...) expects type object and count")
         type_arg, count = args
-        if not self._type_set_assignable_to(count.type_set, "int64"):
+        if not type_set_assignable_to(count.type_set, "int64"):
             raise TypeFlowError(
                 f"alloc(...) expects int64 count, got {count.type_set.to_storage_type()}"
             )
@@ -287,8 +290,8 @@ class AllocationCalls:
                 continue
             object_ids: tuple[str, ...] = ()
             if call_site is not None:
-                site_key = self._alloc_site_key(call_site, str(member.args[0]))
-                object_id = self._alloc_object_id(
+                site_key = alloc_site_key(call_site, str(member.args[0]))
+                object_id = alloc_object_id(
                     site_key, env.allocation_generation(site_key)
                 )
                 object_ids = (object_id,)
@@ -300,8 +303,7 @@ class AllocationCalls:
             )
         if invalid:
             raise TypeFlowError(
-                "alloc(...) expects type object, got "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                f"alloc(...) expects type object, got {', '.join(str(item) for item in sorted(invalid))}"
             )
         return result
 
@@ -313,6 +315,7 @@ class AllocationCalls:
         *,
         call_site: str | None,
     ) -> TypeEnv:
+        alloc_site_key = self._alloc_site_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name != "alloc" or call_site is None or len(args) != 2 or not env.reachable:
             return env
         type_arg, _ = args
@@ -322,7 +325,7 @@ class AllocationCalls:
         for member in type_arg.type_set.members:
             if member.kind != TypeKind.TYPE_OBJECT or not member.args:
                 continue
-            site_key = self._alloc_site_key(call_site, str(member.args[0]))
+            site_key = alloc_site_key(call_site, str(member.args[0]))
             current_generation = current.allocation_generation(site_key)
             if current_generation >= WIDENED_ALLOC_GENERATION:
                 continue
@@ -339,13 +342,15 @@ class AllocationCalls:
     def _alloc_object_id(
         self: _AllocationCallsHost, site_key: object, generation: int
     ) -> str:
-        base_id = self._allocation_sites.get(site_key)
+        allocation_sites = self._allocation_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_allocation_site = self._next_allocation_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        base_id = allocation_sites.get(site_key)
         if base_id is None:
-            base_id = f"alloc{self._next_allocation_site}"
+            base_id = f"alloc{next_allocation_site}"
             object.__setattr__(
-                self, "_next_allocation_site", self._next_allocation_site + 1
+                self, "_next_allocation_site", next_allocation_site + 1
             )
-            self._allocation_sites[site_key] = base_id
+            allocation_sites[site_key] = base_id
         if generation >= WIDENED_ALLOC_GENERATION:
             return f"{base_id}@*"
         if generation <= 0:
@@ -370,36 +375,37 @@ class AllocationCalls:
         ]
         if invalid:
             raise TypeFlowError(
-                "dealloc(...) expects ref or uref, got "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                f"dealloc(...) expects ref or uref, got {', '.join(str(item) for item in sorted(invalid))}"
             )
         return AbstractValue.of_type("NoneType", origin="dealloc")
 
     def _infer_slice_call(
         self: _AllocationCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        check_slice_call_argument = self._check_slice_call_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_call_const_expr = self._slice_call_const_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {1, 2, 3}:
             raise TypeFlowError("slice(...) expects 1 to 3 arguments")
         for index, arg in enumerate(args):
-            self._check_slice_call_argument(arg, f"slice(...) argument {index + 1}")
+            check_slice_call_argument(arg, f"slice(...) argument {index + 1}")
         const_value: object = UNKNOWN_CONST
         parts: list[Expr | None] = [None, None, None]
         dynamic_bound = False
         if len(args) == 1:
-            bound = self._slice_call_const_expr(args[0])
+            bound = slice_call_const_expr(args[0])
             if isinstance(bound, Expr) or bound is None:
                 parts[1] = bound
             else:
                 dynamic_bound = True
         else:
             for index, arg in enumerate(args[:2]):
-                bound = self._slice_call_const_expr(arg)
+                bound = slice_call_const_expr(arg)
                 if isinstance(bound, Expr) or bound is None:
                     parts[index] = bound
                 else:
                     dynamic_bound = True
             if len(args) == 3:
-                bound = self._slice_call_const_expr(args[2])
+                bound = slice_call_const_expr(args[2])
                 if isinstance(bound, Expr) or bound is None:
                     parts[2] = bound
                 else:
@@ -422,10 +428,10 @@ class AllocationCalls:
     def _slice_call_const_expr(
         self: _AllocationCallsHost, arg: AbstractValue
     ) -> Expr | None | object:
+        if arg.const_value == None:
+            return None
         if isinstance(arg.const_value, int):
             return Literal(arg.const_value)
-        if arg.const_value is None:
-            return None
         return DYNAMIC_SLICE_BOUND
 
     def _tuple_index_local_ref_targets(
@@ -433,10 +439,11 @@ class AllocationCalls:
         receiver: AbstractValue,
         element_types: tuple[TypeKey, ...],
     ) -> frozenset[str]:
+        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not receiver.local_ref_targets:
             return frozenset()
         if any(
-            self._type_may_carry_local_ref_target(element_type)
+            type_may_carry_local_ref_target(element_type)
             for element_type in element_types
         ):
             return receiver.local_ref_targets
@@ -447,11 +454,12 @@ class AllocationCalls:
         receiver: AbstractValue,
         element_types: tuple[TypeKey, ...],
     ) -> frozenset[str]:
+        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         contained = receiver.object_ids | receiver.contained_object_ids
         if not contained:
             return frozenset()
         if any(
-            self._type_may_carry_local_ref_target(element_type)
+            type_may_carry_local_ref_target(element_type)
             for element_type in element_types
         ):
             return contained
@@ -460,14 +468,16 @@ class AllocationCalls:
     def _explicit_iterator_protocol_value(
         self: _AllocationCallsHost, value: AbstractValue
     ) -> AbstractValue | None:
+        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_protocol_iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             return None
         result = AbstractValue.bottom()
         matched = False
         for typ in value.type_set.members:
-            if self._is_builtin_iterable_type(typ):
+            if is_builtin_iterable_type(typ):
                 return None
-            iterator = self._iterator_protocol_iter_value(value, typ)
+            iterator = iterator_protocol_iter_value(value, typ)
             if iterator is None:
                 return None
             matched = True
@@ -477,12 +487,14 @@ class AllocationCalls:
     def _is_builtin_iterable_type(
         self: _AllocationCallsHost, typ: TypeKey
     ) -> bool:
-        if self._is_ref_like_type(typ):
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if is_ref_like_type(typ):
             inner_types = TypeSet.from_iterable(
                 type_members_from_storage_type(typ.args[0])
             )
             return all(
-                self._is_builtin_iterable_type(inner) for inner in inner_types.members
+                is_builtin_iterable_type(inner) for inner in inner_types.members
             )
         return (
             typ == parse_type("str")
@@ -512,10 +524,29 @@ class AllocationCalls:
         kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
         call_site: str | None = None,
     ) -> AbstractValue:
-        lookup_name = self._resolve_function_lookup(name)
+        resolve_function_lookup = self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_function_visible = self._check_function_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_user_call_named = self._infer_user_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_object_call_named = self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_isinstance_call = self._infer_isinstance_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_issubclass_call = self._infer_issubclass_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_builtin_call = self._infer_callable_builtin_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_hash_call = self._infer_hash_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_repr_call = self._infer_repr_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call = self._infer_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_map_call = self._infer_map_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_filter_call = self._infer_filter_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_name = resolve_function_lookup(name)
         if lookup_name is not None:
-            self._check_function_visible(lookup_name)
-            return self._infer_user_call_named(
+            check_function_visible(lookup_name)
+            return infer_user_call_named(
                 lookup_name,
                 args,
                 kwargs,
@@ -524,9 +555,9 @@ class AllocationCalls:
                 kwarg_exprs,
                 call_site=call_site,
             )
-        type_object = self._type_object_call_target(name, env)
+        type_object = type_object_call_target(name, env)
         if type_object is not None:
-            return self._infer_type_object_call_named(
+            return infer_type_object_call_named(
                 name,
                 type_object,
                 args,
@@ -537,15 +568,15 @@ class AllocationCalls:
                 call_site=call_site,
             )
         builtin_args = (
-            self._normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
+            normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
         )
         if builtin_args is not None:
-            builtin_exprs = self._normalize_builtin_call_expr_kwargs(
+            builtin_exprs = normalize_builtin_call_expr_kwargs(
                 name,
                 positional_exprs or (),
                 kwarg_exprs,
             )
-            return self._infer_call_named(
+            return infer_call_named(
                 name,
                 builtin_args,
                 (),
@@ -558,7 +589,7 @@ class AllocationCalls:
             if name == "type":
                 if len(args) != 1:
                     raise TypeFlowError("type(...) expects 1 argument")
-                return self._type_of_value(args[0], env)
+                return type_of_value(args[0], env)
             if name == "hasattr":
                 if len(args) != 2:
                     raise TypeFlowError("hasattr(...) expects value and attribute name")
@@ -567,33 +598,33 @@ class AllocationCalls:
                     raise TypeFlowError(
                         "hasattr(...) expects a statically known string attribute name"
                     )
-                return self._has_attr_value(args[0], attr_name)
+                return has_attr_value(args[0], attr_name)
             if name == "isinstance":
-                return self._infer_isinstance_call(args, env)
+                return infer_isinstance_call(args, env)
             if name == "issubclass":
-                return self._infer_issubclass_call(args)
+                return infer_issubclass_call(args)
             if name == "callable":
-                return self._infer_callable_builtin_call(args)
+                return infer_callable_builtin_call(args)
             if name == "hash":
-                return self._infer_hash_call(args, env)
+                return infer_hash_call(args, env)
             if name in {"repr", "ascii"}:
-                return self._infer_repr_call(name, args)
+                return infer_repr_call(name, args)
             if name == "len" and len(args) == 1:
-                return self._infer_call(
+                return infer_call(
                     name,
-                    [self._read_ref_like_value(args[0], env)],
+                    [read_ref_like_value(args[0], env)],
                     env,
                     call_site=call_site,
                 )
             if name == "map":
-                return self._infer_map_call(
+                return infer_map_call(
                     args, env, arg_exprs=positional_exprs, call_site=call_site
                 )
             if name == "filter":
-                return self._infer_filter_call(
+                return infer_filter_call(
                     args, env, arg_exprs=positional_exprs, call_site=call_site
                 )
-            return self._infer_call(name, args, env, call_site=call_site)
+            return infer_call(name, args, env, call_site=call_site)
         if self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin=f"external call {name}")
         raise TypeFlowError(f"call target '{name}' does not accept keyword arguments")
@@ -601,7 +632,8 @@ class AllocationCalls:
     def _builtin_call_keyword_signature(
         self: _AllocationCallsHost, name: str
     ) -> tuple[tuple[str, ...], int] | None:
-        if self._direct_primitive_constructor_type(name) is not None:
+        direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if direct_primitive_constructor_type(name) is not None:
             return ("value",), 0
         if name in {"str", "bool", "list", "set", "tuple"}:
             return ("value",), 0
@@ -663,26 +695,35 @@ class AllocationCalls:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue] | None:
+        normalize_start_stop_step_call_kwargs = self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_dict_constructor_call_kwargs = self._normalize_dict_constructor_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_sorted_call_kwargs = self._normalize_sorted_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_zip_call_kwargs = self._normalize_zip_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_print_call_kwargs = self._normalize_print_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_min_max_call_kwargs = self._normalize_min_max_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_call_keyword_signature = self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_keyword_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_keyword_argument_layout = self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not kwargs:
             return positional
         if name in {"range", "slice"}:
-            return self._normalize_start_stop_step_call_kwargs(name, positional, kwargs)
+            return normalize_start_stop_step_call_kwargs(name, positional, kwargs)
         if name == "dict":
-            return self._normalize_dict_constructor_call_kwargs(positional, kwargs)
+            return normalize_dict_constructor_call_kwargs(positional, kwargs)
         if name == "sorted":
-            return self._normalize_sorted_call_kwargs(positional, kwargs)
+            return normalize_sorted_call_kwargs(positional, kwargs)
         if name == "zip":
-            return self._normalize_zip_call_kwargs(positional, kwargs)
+            return normalize_zip_call_kwargs(positional, kwargs)
         if name == "print":
-            return self._normalize_print_call_kwargs(positional, kwargs)
+            return normalize_print_call_kwargs(positional, kwargs)
         if name in {"min", "max"}:
-            return self._normalize_min_max_call_kwargs(name, positional, kwargs)
-        signature = self._builtin_call_keyword_signature(name)
+            return normalize_min_max_call_kwargs(name, positional, kwargs)
+        signature = builtin_call_keyword_signature(name)
         if signature is None:
             return None
         names, required_count = signature
-        kwargs = self._normalize_builtin_call_keyword_aliases(name, kwargs)
-        return self._normalize_keyword_argument_layout(
+        kwargs = normalize_builtin_call_keyword_aliases(name, kwargs)
+        return normalize_keyword_argument_layout(
             name, names, required_count, positional, kwargs
         )
 
@@ -692,27 +733,36 @@ class AllocationCalls:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr] | None:
+        normalize_start_stop_step_call_kwargs = self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_dict_constructor_call_expr_kwargs = self._normalize_dict_constructor_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_sorted_call_expr_kwargs = self._normalize_sorted_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_zip_call_expr_kwargs = self._normalize_zip_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_print_call_expr_kwargs = self._normalize_print_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_min_max_call_expr_kwargs = self._normalize_min_max_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_call_keyword_signature = self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_keyword_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_keyword_argument_layout = self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not kwargs:
             return list(positional)
         if name in {"range", "slice"}:
-            return self._normalize_start_stop_step_call_kwargs(
+            return normalize_start_stop_step_call_kwargs(
                 name, list(positional), kwargs
             )
         if name == "dict":
-            return self._normalize_dict_constructor_call_expr_kwargs(positional, kwargs)
+            return normalize_dict_constructor_call_expr_kwargs(positional, kwargs)
         if name == "sorted":
-            return self._normalize_sorted_call_expr_kwargs(positional, kwargs)
+            return normalize_sorted_call_expr_kwargs(positional, kwargs)
         if name == "zip":
-            return self._normalize_zip_call_expr_kwargs(positional, kwargs)
+            return normalize_zip_call_expr_kwargs(positional, kwargs)
         if name == "print":
-            return self._normalize_print_call_expr_kwargs(positional, kwargs)
+            return normalize_print_call_expr_kwargs(positional, kwargs)
         if name in {"min", "max"}:
-            return self._normalize_min_max_call_expr_kwargs(name, positional, kwargs)
-        signature = self._builtin_call_keyword_signature(name)
+            return normalize_min_max_call_expr_kwargs(name, positional, kwargs)
+        signature = builtin_call_keyword_signature(name)
         if signature is None:
             return None
         names, required_count = signature
-        kwargs = self._normalize_builtin_call_keyword_aliases(name, kwargs)
-        return self._normalize_keyword_argument_layout(
+        kwargs = normalize_builtin_call_keyword_aliases(name, kwargs)
+        return normalize_keyword_argument_layout(
             name, names, required_count, list(positional), kwargs
         )
