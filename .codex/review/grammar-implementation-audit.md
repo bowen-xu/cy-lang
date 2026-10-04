@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow runtime type-value collaborator boundary
+
+- `typeflow/engine_runtime_type_values.py` 的 runtime type query、`isinstance`/`issubclass`、`callable`、`hash`、`hasattr` 与 literal-pattern value 协作者已显式绑定，收窄 tuple classinfo 常量边界并移除 53 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，精准回归 `284 passed / 229 subtests`，提交 `1b037dd5`。
+- 本批次只收窄 runtime type-value 的跨职责调用边界，不改变 class/interface dispatch、classinfo、hash summary、literal matching、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow declared-effects collaborator boundary
 
 - `typeflow/engine_declared_effects.py` 的 declared field/index/return/global metadata、annotation value 和 direct-return path 协作者已显式绑定，并收窄 nested mapping 为 `dict[str, object]`；BasedPyright、Ruff、compileall 通过，声明 effect 精准回归 `124 passed`，提交 `40307f77`。
