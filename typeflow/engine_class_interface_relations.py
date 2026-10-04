@@ -69,20 +69,23 @@ class ClassInterfaceRelations:
         class_def: ClassDef,
         stack: tuple[str, ...] = (),
     ) -> tuple[ClassDef, ...]:
-        class_key = self._qualified_class_name(class_def)
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_key = qualified_class_name(class_def)
         if class_key in stack:
             cycle = " -> ".join((*stack, class_key))
             raise TypeFlowError(f"cyclic class inheritance: {cycle}")
         result = [class_def]
         for base_name in class_def.bases:
-            base = self._lookup_class_by_name(base_name, module=class_def.module)
+            base = lookup_class_by_name(base_name, module=class_def.module)
             if base is None:
                 raise TypeFlowError(f"class '{class_def.name}' extends unknown base '{base_name}'")
-            result.extend(self._class_mro(base, (*stack, class_key)))
+            result.extend(class_mro(base, (*stack, class_key)))
         deduped: list[ClassDef] = []
         seen: set[str] = set()
         for item in result:
-            item_key = self._qualified_class_name(item)
+            item_key = qualified_class_name(item)
             if item_key not in seen:
                 deduped.append(item)
                 seen.add(item_key)
@@ -94,43 +97,54 @@ class ClassInterfaceRelations:
         expected_name: str,
         stack: tuple[str, ...] = (),
     ) -> bool:
-        class_def = self._lookup_class_by_name(actual_name)
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_surface_name = self._class_type_surface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_names_match = self._class_type_names_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_is_subclass = self._class_is_subclass  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_def = lookup_class_by_name(actual_name)
         if class_def is None:
             return False
-        actual_surface = self._class_type_surface_name(actual_name, class_def)
-        if self._class_type_names_match(actual_surface, expected_name):
+        actual_surface = class_type_surface_name(actual_name, class_def)
+        if class_type_names_match(actual_surface, expected_name):
             return True
-        class_key = self._qualified_class_name(class_def)
+        class_key = qualified_class_name(class_def)
         if class_key in stack:
             return False
-        bindings = self._class_type_arg_bindings(actual_surface, class_def)
+        bindings = class_type_arg_bindings(actual_surface, class_def)
         for base_name in class_def.bases:
-            substituted_base = self._substitute_annotation(base_name, bindings) or base_name
-            base = self._lookup_class_by_name(substituted_base, module=class_def.module)
+            substituted_base = substitute_annotation(base_name, bindings) or base_name
+            base = lookup_class_by_name(substituted_base, module=class_def.module)
             if base is None:
                 continue
-            base_surface = self._class_type_surface_name(substituted_base, base)
-            if self._class_is_subclass(base_surface, expected_name, (*stack, class_key)):
+            base_surface = class_type_surface_name(substituted_base, base)
+            if class_is_subclass(base_surface, expected_name, (*stack, class_key)):
                 return True
         return False
 
     def _class_type_names_match(
         self: _ClassInterfaceRelationsHost, actual_name: str, expected_name: str
     ) -> bool:
-        actual_class = self._lookup_class_by_name(actual_name)
-        expected_class = self._lookup_class_by_name(expected_name)
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_name_has_explicit_args = self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_surface_name = self._class_type_surface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_identity_key = self._type_identity_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        actual_class = lookup_class_by_name(actual_name)
+        expected_class = lookup_class_by_name(expected_name)
         if actual_class is not None and actual_class is expected_class:
             if not actual_class.type_params:
                 return True
-            if not self._class_type_name_has_explicit_args(expected_name, expected_class):
+            if not class_type_name_has_explicit_args(expected_name, expected_class):
                 return True
-            if not self._class_type_name_has_explicit_args(actual_name, actual_class):
+            if not class_type_name_has_explicit_args(actual_name, actual_class):
                 return False
-            return self._class_type_surface_name(
+            return class_type_surface_name(
                 actual_name, actual_class
-            ) == self._class_type_surface_name(expected_name, expected_class)
+            ) == class_type_surface_name(expected_name, expected_class)
         try:
-            return self._type_identity_key(parse_type(actual_name)) == self._type_identity_key(
+            return type_identity_key(parse_type(actual_name)) == type_identity_key(
                 parse_type(expected_name)
             )
         except ValueError:
@@ -139,48 +153,62 @@ class ClassInterfaceRelations:
     def _class_type_surface_name(
         self: _ClassInterfaceRelationsHost, class_name: str, class_def: ClassDef
     ) -> str:
-        canonical = self._canonical_class_value_name(class_name, class_def)
-        bindings = self._class_type_arg_bindings(canonical, class_def)
-        return self._closed_class_value_name(canonical, class_def, bindings)
+        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        closed_class_value_name = self._closed_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical = canonical_class_value_name(class_name, class_def)
+        bindings = class_type_arg_bindings(canonical, class_def)
+        return closed_class_value_name(canonical, class_def, bindings)
 
     def _class_type_name_has_explicit_args(
         self: _ClassInterfaceRelationsHost, class_name: str, class_def: ClassDef
     ) -> bool:
-        canonical = self._canonical_class_value_name(class_name, class_def)
+        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_base_matches = self._class_type_base_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical = canonical_class_value_name(class_name, class_def)
         return ("[" in canonical and canonical.endswith("]")) or (
             "__" in canonical
-            and self._class_type_base_matches(canonical.split("__", 1)[0], class_def)
+            and class_type_base_matches(canonical.split("__", 1)[0], class_def)
         )
 
     def _class_name_matches(
         self: _ClassInterfaceRelationsHost, class_def: ClassDef, name: str
     ) -> bool:
-        if class_def.name == name or self._qualified_class_name(class_def) == name:
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if class_def.name == name or qualified_class_name(class_def) == name:
             return True
-        target = self._lookup_class_by_name(name)
+        target = lookup_class_by_name(name)
         return target is class_def
 
     def _validate_interface_inheritance(self: _ClassInterfaceRelationsHost) -> None:
-        for interface in self._interface_defs():
-            self._interface_mro(self._qualified_interface_name(interface))
+        interface_defs = self._interface_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for interface in interface_defs():
+            _ = interface_mro(qualified_interface_name(interface))
 
     def _interface_mro(
         self: _ClassInterfaceRelationsHost,
         interface_name: str,
         stack: tuple[str, ...] = (),
     ) -> tuple[InterfaceDef, ...]:
-        base_name, _ = self._interface_constraint(interface_name)
-        interface = self._lookup_interface_by_name(base_name)
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        base_name, _ = interface_constraint(interface_name)
+        interface = lookup_interface_by_name(base_name)
         if interface is None:
             raise TypeFlowError(f"unknown interface '{interface_name}'")
-        interface_key = self._qualified_interface_name(interface)
+        interface_key = qualified_interface_name(interface)
         if interface_key in stack:
             cycle = " -> ".join((*stack, interface_key))
             raise TypeFlowError(f"cyclic interface inheritance: {cycle}")
         result = [interface]
         for inherited in interface.bases:
-            inherited_name, _ = self._interface_constraint(inherited)
-            inherited_interface = self._lookup_interface_by_name(
+            inherited_name, _ = interface_constraint(inherited)
+            inherited_interface = lookup_interface_by_name(
                 inherited_name, module=interface.module
             )
             if inherited_interface is None:
@@ -188,15 +216,15 @@ class ClassInterfaceRelations:
                     f"interface '{base_name}' extends unknown interface '{inherited}'"
                 )
             result.extend(
-                self._interface_mro(
-                    self._qualified_interface_name(inherited_interface),
+                interface_mro(
+                    qualified_interface_name(inherited_interface),
                     (*stack, interface_key),
                 )
             )
         deduped: list[InterfaceDef] = []
         seen: set[str] = set()
         for item in result:
-            item_key = self._qualified_interface_name(item)
+            item_key = qualified_interface_name(item)
             if item_key not in seen:
                 deduped.append(item)
                 seen.add(item_key)
@@ -210,24 +238,29 @@ class ClassInterfaceRelations:
         actual_module: str | None = None,
         expected_module: str | None = None,
     ) -> bool:
-        actual_base, _ = self._interface_constraint(actual_name)
-        expected_base, _ = self._interface_constraint(expected_name)
-        actual_interface = self._lookup_interface_by_name(actual_base, module=actual_module)
-        expected_interface = self._lookup_interface_by_name(expected_base, module=expected_module)
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        actual_base, _ = interface_constraint(actual_name)
+        expected_base, _ = interface_constraint(expected_name)
+        actual_interface = lookup_interface_by_name(actual_base, module=actual_module)
+        expected_interface = lookup_interface_by_name(expected_base, module=expected_module)
         if actual_interface is None or expected_interface is None:
             return False
         if actual_interface is expected_interface:
             return True
         return any(
             interface is expected_interface
-            for interface in self._interface_mro(self._qualified_interface_name(actual_interface))
+            for interface in interface_mro(qualified_interface_name(actual_interface))
         )
 
     def _interface_associated_types(
         self: _ClassInterfaceRelationsHost, interface_name: str
     ) -> dict[str, str | None]:
+        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         merged: dict[str, str | None] = {}
-        for interface in reversed(self._interface_mro(interface_name)):
+        for interface in reversed(interface_mro(interface_name)):
             if interface.associated_types:
                 merged.update(interface.associated_types)
         return merged
@@ -235,9 +268,10 @@ class ClassInterfaceRelations:
     def _interface_methods(
         self: _ClassInterfaceRelationsHost, interface_name: str
     ) -> tuple[FunctionDef, ...]:
+        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         by_name: dict[str, FunctionDef] = {}
         order: list[str] = []
-        for interface in reversed(self._interface_mro(interface_name)):
+        for interface in reversed(interface_mro(interface_name)):
             for method in interface.methods:
                 if method.name not in by_name:
                     order.append(method.name)
@@ -247,14 +281,18 @@ class ClassInterfaceRelations:
     def _lookup_soft_interface_class_by_name(
         self: _ClassInterfaceRelationsHost, name: str, module: str | None = None
     ) -> ClassDef | None:
-        class_def = self._lookup_class_by_name(name, module=module)
-        if class_def is not None and self._is_soft_interface_class(class_def):
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_def = lookup_class_by_name(name, module=module)
+        if class_def is not None and is_soft_interface_class(class_def):
             return class_def
         return None
 
     def _is_soft_interface_class(
         self: _ClassInterfaceRelationsHost, class_def: ClassDef
     ) -> bool:
+        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if any(
             method.external and not method.name.startswith("__") for method in class_def.methods
         ):
@@ -263,14 +301,15 @@ class ClassInterfaceRelations:
             return False
         if any(not method.external for method in class_def.methods):
             return False
-        return any(self._is_soft_interface_class(base) for base in self._class_mro(class_def)[1:])
+        return any(is_soft_interface_class(base) for base in class_mro(class_def)[1:])
 
     def _soft_interface_methods(
         self: _ClassInterfaceRelationsHost, interface_class: ClassDef
     ) -> tuple[FunctionDef, ...]:
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         by_name: dict[str, FunctionDef] = {}
         order: list[str] = []
-        for current in reversed(self._class_mro(interface_class)):
+        for current in reversed(class_mro(interface_class)):
             for method in current.methods:
                 if not method.external or method.name.startswith("__"):
                     continue
@@ -282,9 +321,10 @@ class ClassInterfaceRelations:
     def _soft_interface_slot_methods(
         self: _ClassInterfaceRelationsHost, interface_class: ClassDef
     ) -> tuple[FunctionDef, ...]:
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         methods: list[FunctionDef] = []
         seen: set[tuple[str, tuple[str | None, ...], str | None]] = set()
-        for current in reversed(self._class_mro(interface_class)):
+        for current in reversed(class_mro(interface_class)):
             for method in current.methods:
                 if not method.external or method.name.startswith("__"):
                     continue
@@ -302,8 +342,9 @@ class ClassInterfaceRelations:
     def _soft_interface_associated_types(
         self: _ClassInterfaceRelationsHost, interface_class: ClassDef
     ) -> dict[str, str | None]:
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         merged: dict[str, str | None] = {}
-        for current in reversed(self._class_mro(interface_class)):
+        for current in reversed(class_mro(interface_class)):
             if current.associated_types:
                 merged.update(current.associated_types)
         return merged
@@ -315,20 +356,24 @@ class ClassInterfaceRelations:
         *,
         class_name: str | None = None,
     ) -> bool:
-        target_name, required_bindings = self._interface_constraint(interface_name)
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_satisfies = self._interface_satisfies  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_associated_bindings_for_interface = self._class_associated_bindings_for_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target_name, required_bindings = interface_constraint(interface_name)
         if not any(
-            self._interface_satisfies(
-                self._interface_constraint(implemented)[0],
+            interface_satisfies(
+                interface_constraint(implemented)[0],
                 target_name,
                 actual_module=current.module,
             )
-            for current in self._class_mro(class_def)
+            for current in class_mro(class_def)
             for implemented in current.implements
         ):
             return False
         if not required_bindings:
             return True
-        actual_bindings = self._class_associated_bindings_for_interface(
+        actual_bindings = class_associated_bindings_for_interface(
             class_def,
             target_name,
             class_name=class_name,
@@ -344,25 +389,38 @@ class ClassInterfaceRelations:
         *,
         class_name: str | None = None,
     ) -> bool:
-        if self._class_implements(class_def, interface_name, class_name=class_name):
+        class_implements = self._class_implements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_satisfies_soft_interface = self._class_satisfies_soft_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_name_matches = self._class_name_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_associated_bindings_for_interface = self._class_associated_bindings_for_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_methods = self._interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        signature_accepts_all_required_arities = self._signature_accepts_all_required_arities  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_interface_method_signature = self._validate_interface_method_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if class_implements(class_def, interface_name, class_name=class_name):
             return True
-        target_name, required_bindings = self._interface_constraint(interface_name)
-        interface = self._lookup_interface_by_name(target_name, module=class_def.module)
+        target_name, required_bindings = interface_constraint(interface_name)
+        interface = lookup_interface_by_name(target_name, module=class_def.module)
         if interface is None:
-            soft_interface = self._lookup_soft_interface_class_by_name(
+            soft_interface = lookup_soft_interface_class_by_name(
                 target_name, module=class_def.module
             )
             if soft_interface is None:
                 return False
-            return self._class_satisfies_soft_interface(
+            return class_satisfies_soft_interface(
                 class_def, soft_interface, interface_name, required_bindings
             )
-        if self._is_soft_interface_class(class_def) and self._class_name_matches(
+        if is_soft_interface_class(class_def) and class_name_matches(
             class_def, target_name
         ):
             return False
         if required_bindings:
-            actual_bindings = self._class_associated_bindings_for_interface(
+            actual_bindings = class_associated_bindings_for_interface(
                 class_def,
                 target_name,
                 class_name=class_name,
@@ -372,17 +430,17 @@ class ClassInterfaceRelations:
                 for name, expected in required_bindings.items()
             ):
                 return False
-        resolved_interface_name = self._qualified_interface_name(interface)
-        for requirement in self._interface_methods(resolved_interface_name):
-            implementation = self._lookup_method(class_def, requirement.name)
+        resolved_interface_name = qualified_interface_name(interface)
+        for requirement in interface_methods(resolved_interface_name):
+            implementation = lookup_method(class_def, requirement.name)
             if implementation is None:
                 return False
-            if not self._signature_accepts_all_required_arities(
+            if not signature_accepts_all_required_arities(
                 implementation.params, requirement.params
             ):
                 return False
             try:
-                self._validate_interface_method_signature(
+                validate_interface_method_signature(
                     class_def,
                     interface_name,
                     requirement,
@@ -400,11 +458,18 @@ class ClassInterfaceRelations:
         interface_name: str,
         required_bindings: dict[str, str],
     ) -> bool:
-        if self._class_name_matches(class_def, interface_class.name):
+        class_name_matches = self._class_name_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_associated_types = self._soft_interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_associated_bindings_for_soft_interface = self._class_associated_bindings_for_soft_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_methods = self._soft_interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        signature_accepts_all_required_arities = self._signature_accepts_all_required_arities  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_method_signature_compatible = self._soft_interface_method_signature_compatible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if class_name_matches(class_def, interface_class.name):
             return True
-        associated_types = self._soft_interface_associated_types(interface_class)
+        associated_types = soft_interface_associated_types(interface_class)
         if required_bindings:
-            actual_bindings = self._class_associated_bindings_for_soft_interface(
+            actual_bindings = class_associated_bindings_for_soft_interface(
                 class_def, associated_types
             )
             if any(
@@ -412,15 +477,15 @@ class ClassInterfaceRelations:
                 for name, expected in required_bindings.items()
             ):
                 return False
-        for requirement in self._soft_interface_methods(interface_class):
-            implementation = self._lookup_method(class_def, requirement.name)
+        for requirement in soft_interface_methods(interface_class):
+            implementation = lookup_method(class_def, requirement.name)
             if implementation is None:
                 return False
-            if not self._signature_accepts_all_required_arities(
+            if not signature_accepts_all_required_arities(
                 implementation.params, requirement.params
             ):
                 return False
-            if not self._soft_interface_method_signature_compatible(
+            if not soft_interface_method_signature_compatible(
                 class_def, interface_class, interface_name, requirement, implementation
             ):
                 return False
@@ -431,16 +496,18 @@ class ClassInterfaceRelations:
         class_def: ClassDef,
         associated_types: dict[str, str | None],
     ) -> dict[str, str]:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         bindings: dict[str, str] = {
-            name: self._resolve_annotation(annotation) or annotation
+            name: resolve_annotation(annotation) or annotation
             for name, annotation in associated_types.items()
             if annotation is not None
         }
-        for current in reversed(self._class_mro(class_def)):
+        for current in reversed(class_mro(class_def)):
             if current.associated_types:
                 bindings.update(
                     {
-                        name: self._resolve_annotation(annotation) or annotation
+                        name: resolve_annotation(annotation) or annotation
                         for name, annotation in current.associated_types.items()
                         if annotation is not None
                     }
@@ -454,20 +521,26 @@ class ClassInterfaceRelations:
         class_def: ClassDef,
         interface_name: str | None = None,
     ) -> str | None:
+        class_associated_bindings_for_soft_interface = self._class_associated_bindings_for_soft_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_associated_types = self._soft_interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if annotation is None:
             return None
-        bindings = self._class_associated_bindings_for_soft_interface(
+        bindings = class_associated_bindings_for_soft_interface(
             class_def,
-            self._soft_interface_associated_types(interface_class),
+            soft_interface_associated_types(interface_class),
         )
         if interface_name is not None:
-            _, required_bindings = self._interface_constraint(interface_name)
+            _, required_bindings = interface_constraint(interface_name)
             bindings.update(required_bindings)
-            bindings.update(self._class_type_arg_bindings(interface_name, interface_class))
+            bindings.update(class_type_arg_bindings(interface_name, interface_class))
         result = annotation
         interface_refs = {
             interface_class.name,
-            self._qualified_class_name(interface_class),
+            qualified_class_name(interface_class),
         }
         for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
             for interface_ref in sorted(interface_refs, key=len, reverse=True):
@@ -476,5 +549,5 @@ class ClassInterfaceRelations:
             if result == name:
                 result = value
         if bindings:
-            result = self._substitute_annotation(result, bindings) or result
+            result = substitute_annotation(result, bindings) or result
         return result
