@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow static-membership protocol closure
+
+- `typeflow/engine_static_membership.py` 已补齐 tuple/list/set、dict-view 与 iterator membership 的 Protocol 自递归契约，消除 TypeFlow 全量的 3 个真实 BasedPyright errors；Ruff、compileall 与 membership 精准回归 `107 passed`，提交 `51f499ff`。
+- 本批次只修复静态 membership host contract 的声明缺口，不改变 membership 判定、容器/迭代器常量语义、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow string-method collaborator boundary
 
 - `typeflow/engine_string_methods.py` 的字符串方法分派、静态结果、容器 site、索引/布尔校验与 iterable/assignability 协作者已显式绑定，并对动态字符串方法调用建立精确 callable 类型边界；BasedPyright、Ruff、compileall 通过，字符串精准回归 `113 passed / 5 subtests`，提交 `d8e61879`。

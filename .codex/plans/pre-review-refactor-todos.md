@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 为 `3 errors / 3,799 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 3,796 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -212,6 +212,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/fixture_effects.py` 已将 fixture field/index write mapping 收窄为显式 `dict[str, object]` 与 `Iterable[object]` 边界；目标 BasedPyright、Ruff、compileall 通过，fixture/effect 精准回归 `236 passed / 10 subtests`，提交 `b1b175d4`。
 - [x] `typeflow/engine_callable_values.py` 已将 callable invoke、type-object effects、summary materialization 与 callable storage 协作者显式绑定，并清理诊断文案拼接；目标 BasedPyright、Ruff、compileall 通过，callable/type-object/invoke 精准回归 `236 passed / 229 subtests`，提交 `75396a0d`。
 - [x] `typeflow/engine_string_methods.py` 已将字符串方法分派、静态结果、容器 site、索引/布尔校验与 iterable/assignability 协作者显式绑定，并收窄动态字符串方法调用；目标 BasedPyright、Ruff、compileall 通过，字符串精准回归 `113 passed / 5 subtests`，提交 `d8e61879`。
+- [x] `typeflow/engine_static_membership.py` 已补齐 tuple/list/set、dict-view 与 iterator membership 的 Protocol 自递归契约，消除 TypeFlow 全量的 3 个真实 BasedPyright errors；目标 Ruff、compileall 与 membership 精准回归 `107 passed`，提交 `51f499ff`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
