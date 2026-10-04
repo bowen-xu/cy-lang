@@ -3750,3 +3750,9 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `tools/compiler_gate_steps/callable_storage_verify_06.py` 将 direct call、invoke、vref、type-object 与 object-lifecycle gate probe 的 codegen/state payload 收窄为显式 Protocol，保留行级 private capability seam 说明。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，callable-storage gate 精准回归 `8 passed / 33 subtests`，提交 `2ada0730`。
+
+### 2026-10-04 PRE-002 tools callable-storage verify-04 state contract
+
+- `tools/compiler_gate_steps/callable_storage_verify_04.py` 将 dict iterator fast-path、函数签名以及数组返回/复制/清理 gate probe 的 HIR/MIR/LLVM/codegen/state payload 收窄为显式 Protocol，MIR instruction payload 在读取前显式判型，并仅在真实 private capability seam 使用行级说明。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，callable-storage gate 精准回归 `8 passed / 33 subtests`，全量 `tools` BasedPyright 为 `0 errors / 1,925 warnings / 0 notes`，实现提交 `31ee2b9d`。
+- 本批次不改变语法定义、HIR/MIR lowering、callable-storage ABI、数组 ownership/cleanup、zero-cost EH 或 LLJIT/native ABI。
