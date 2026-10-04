@@ -70,6 +70,7 @@ class RefAndIteratorValues:
     def _deref_storage_value(
         self: _RefAndIteratorValuesHost, ref_value: AbstractValue
     ) -> AbstractValue:
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result = TypeSet.bottom()
         invalid: list[TypeKey] = []
         propagate_local_ref_targets = False
@@ -81,7 +82,7 @@ class RefAndIteratorValues:
             ):
                 target_members = type_members_from_storage_type(member.args[0])
                 propagate_local_ref_targets = propagate_local_ref_targets or any(
-                    self._is_ref_like_type(target_member)
+                    is_ref_like(target_member)
                     for target_member in target_members
                 )
                 result = result.join(
@@ -92,8 +93,7 @@ class RefAndIteratorValues:
                 invalid.append(member)
         if invalid:
             raise TypeFlowError(
-                "deref is not valid for possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                f"deref is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         value = AbstractValue.from_type_set(
             result,
@@ -114,7 +114,8 @@ class RefAndIteratorValues:
             return True
         if value.type_set.is_bottom:
             return False
-        return all(self._is_ref_like_type(member) for member in value.type_set.members)
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return all(is_ref_like(member) for member in value.type_set.members)
 
     def _is_writable_typed_ref_value(
         self: _RefAndIteratorValuesHost, value: AbstractValue
@@ -142,16 +143,19 @@ class RefAndIteratorValues:
         value: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue:
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_lvalue = self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
-        if not any(self._is_ref_like_type(member) for member in value.type_set.members):
+        if not any(is_ref_like(member) for member in value.type_set.members):
             return value
         if env is not None and value.ref_targets:
             result = AbstractValue.bottom()
             for target in sorted(value.ref_targets):
                 binding = env.lookup(target)
                 if binding is not None and binding.initialized and not binding.deleted:
-                    checked = self._reject_deallocated_region_value(
+                    checked = reject_deallocated(
                         binding.value, env, f"reference target '{target}'"
                     )
                     result = result.join(checked, max_members=self.max_variant_members)
@@ -160,14 +164,14 @@ class RefAndIteratorValues:
         if env is not None and value.lvalue_targets:
             result = AbstractValue.bottom()
             for target in sorted(value.lvalue_targets, key=repr):
-                checked = self._read_ref_lvalue_target(target, env)
+                checked = read_lvalue(target, env)
                 if checked is not None:
                     result = result.join(checked, max_members=self.max_variant_members)
             if not result.type_set.is_bottom:
                 return result
         result_set = TypeSet.bottom()
         for member in value.type_set.members:
-            if self._is_ref_like_type(member):
+            if is_ref_like(member):
                 result_set = result_set.join(
                     TypeSet.from_iterable(
                         type_members_from_storage_type(member.args[0])
@@ -182,7 +186,7 @@ class RefAndIteratorValues:
         if value.const_value is not UNKNOWN_CONST:
             result = replace(result, const_value=value.const_value)
         return (
-            self._reject_deallocated_region_value(result, env, "ref-like read")
+            reject_deallocated(result, env, "ref-like read")
             if env is not None
             else result
         )
@@ -192,6 +196,8 @@ class RefAndIteratorValues:
         value: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue:
+        reject_deallocated = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_lvalue = self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
         if not any(
@@ -204,7 +210,7 @@ class RefAndIteratorValues:
             for target in sorted(value.ref_targets):
                 binding = env.lookup(target)
                 if binding is not None and binding.initialized and not binding.deleted:
-                    checked = self._reject_deallocated_region_value(
+                    checked = reject_deallocated(
                         binding.value, env, f"reference target '{target}'"
                     )
                     result = result.join(checked, max_members=self.max_variant_members)
@@ -213,7 +219,7 @@ class RefAndIteratorValues:
         if env is not None and value.lvalue_targets:
             result = AbstractValue.bottom()
             for target in sorted(value.lvalue_targets, key=repr):
-                checked = self._read_ref_lvalue_target(target, env)
+                checked = read_lvalue(target, env)
                 if checked is not None:
                     result = result.join(checked, max_members=self.max_variant_members)
             if not result.type_set.is_bottom:
@@ -235,7 +241,7 @@ class RefAndIteratorValues:
         if value.const_value is not UNKNOWN_CONST:
             result = replace(result, const_value=value.const_value)
         return (
-            self._reject_deallocated_region_value(result, env, "cref read")
+            reject_deallocated(result, env, "cref read")
             if env is not None
             else result
         )
@@ -277,6 +283,10 @@ class RefAndIteratorValues:
     def _iter_element_type_set(
         self: _RefAndIteratorValuesHost, value: AbstractValue
     ) -> TypeSet:
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_elements = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_elements = self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             return TypeSet.top()
         element_set = TypeSet.bottom()
@@ -311,13 +321,13 @@ class RefAndIteratorValues:
                     TypeSet.from_iterable(type_members_from_storage_type(typ.args[0])),
                     max_members=self.max_variant_members,
                 )
-            elif self._is_ref_like_type(typ):
+            elif is_ref_like(typ):
                 inner = AbstractValue.from_type_set(
                     TypeSet.from_iterable(type_members_from_storage_type(typ.args[0])),
                     origin="ref-like iterable",
                 )
                 element_set = element_set.join(
-                    self._iter_element_type_set(inner),
+                    element_type_set(inner),
                     max_members=self.max_variant_members,
                 )
             elif typ.kind == TypeKind.TUPLE:
@@ -334,11 +344,11 @@ class RefAndIteratorValues:
                     TypeSet.of("int64"), max_members=self.max_variant_members
                 )
             else:
-                sequence_element_set = self._sequence_protocol_element_type_set(
+                sequence_element_set = sequence_elements(
                     value, typ
                 )
                 if sequence_element_set is None:
-                    iterator_element_set = self._iterator_protocol_element_type_set(
+                    iterator_element_set = iterator_elements(
                         value, typ
                     )
                     if iterator_element_set is None:
@@ -353,8 +363,7 @@ class RefAndIteratorValues:
                     )
         if invalid:
             raise TypeFlowError(
-                f"for-loop iterable has non-iterable possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                f"for-loop iterable has non-iterable possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         return element_set if not element_set.is_bottom else TypeSet.top()
 
@@ -363,10 +372,12 @@ class RefAndIteratorValues:
         receiver: AbstractValue,
         receiver_type: TypeKey,
     ) -> TypeSet | None:
-        if self._infer_sequence_len(receiver, receiver_type) is None:
+        infer_len = self._infer_sequence_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_getitem = self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if infer_len(receiver, receiver_type) is None:
             return None
         index = AbstractValue.of_type("int64", origin="sequence protocol index")
-        item = self._infer_sequence_getitem(receiver, receiver_type, index)
+        item = infer_getitem(receiver, receiver_type, index)
         return item.type_set if item is not None else None
 
     def _iterator_protocol_element_type_set(
@@ -374,12 +385,14 @@ class RefAndIteratorValues:
         receiver: AbstractValue,
         receiver_type: TypeKey,
     ) -> TypeSet | None:
-        iterator = self._iterator_protocol_iter_value(receiver, receiver_type)
+        iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_type_set = self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator = iter_value(receiver, receiver_type)
         if iterator is None:
             return None
         element_set = TypeSet.bottom()
         for iterator_type in iterator.type_set.members:
-            next_set = self._iterator_next_type_set(iterator, iterator_type)
+            next_set = next_type_set(iterator, iterator_type)
             if next_set is None:
                 return None
             element_set = element_set.join(
@@ -392,20 +405,24 @@ class RefAndIteratorValues:
         receiver: AbstractValue,
         receiver_type: TypeKey,
     ) -> AbstractValue | None:
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         narrowed_receiver = receiver.with_type_set(
             TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
         )
         result = AbstractValue.bottom()
         matched = False
-        for class_def in self._dispatch_classes_for_type(receiver_type):
-            method = self._lookup_method(class_def, "__iter__")
+        for class_def in dispatch_classes(receiver_type):
+            method = lookup_method(class_def, "__iter__")
             if method is None:
                 continue
-            narrowed = self._narrow_args_for_params(method, [narrowed_receiver])
+            narrowed = narrow_args(method, [narrowed_receiver])
             if narrowed is None:
                 continue
             matched = True
-            iterator = self._solve_method_summary(class_def, method, narrowed[0], [])
+            iterator = solve_summary(class_def, method, narrowed[0], [])
             result = result.join(iterator, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -417,14 +434,22 @@ class RefAndIteratorValues:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         for receiver_type in receiver.type_set.members:
             narrowed_receiver = receiver.with_type_set(
                 TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(receiver_type):
-                for method in self._lookup_methods(class_def, "__iter__"):
-                    prepared = self._prepare_method_call(
+            for class_def in dispatch_classes(receiver_type):
+                for method in lookup_methods(class_def, "__iter__"):
+                    prepared = prepare_method(
                         method, narrowed_receiver, [], (), current, class_def=class_def
                     )
                     if prepared is None:
@@ -432,19 +457,19 @@ class RefAndIteratorValues:
                     specialized, prepared_receiver, _ = prepared
                     if (
                         stop_iteration_only
-                        and not self._function_may_raise_stop_iteration(specialized)
+                        and not function_may_raise(specialized)
                     ):
                         continue
                     call_args = [prepared_receiver]
-                    key = self._method_key(class_def, specialized, call_args)
-                    summary = self._summaries.get(key)
+                    key = method_key(class_def, specialized, call_args)
+                    summary = summaries.get(key)
                     if summary is None:
-                        self._solve_method_summary(
+                        _ = solve_summary(
                             class_def, specialized, prepared_receiver, []
                         )
-                        summary = self._summaries.get(key)
+                        summary = summaries.get(key)
                     if summary is not None:
-                        current = self._apply_summary_effects(
+                        current = apply_summary(
                             summary,
                             (receiver_expr,),
                             call_args,
@@ -458,7 +483,8 @@ class RefAndIteratorValues:
         iterator: AbstractValue,
         iterator_type: TypeKey,
     ) -> TypeSet | None:
-        value = self._infer_iterator_next_value(iterator, iterator_type)
+        infer_next = self._infer_iterator_next_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value = infer_next(iterator, iterator_type)
         return value.type_set if value is not None else None
 
     def _infer_iterator_next_value(
@@ -467,27 +493,33 @@ class RefAndIteratorValues:
         iterator_type: TypeKey,
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_item = self._read_sequence_item_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         narrowed_iterator = iterator.with_type_set(
             TypeSet.of(iterator_type), origin="iterator __next__ receiver"
         )
-        dispatch_receiver = self._read_ref_like_value(narrowed_iterator)
+        dispatch_receiver = read_ref_like(narrowed_iterator)
         result = AbstractValue.bottom()
         matched = False
         for dispatch_type in dispatch_receiver.type_set.members:
             receiver_value = dispatch_receiver.with_type_set(
                 TypeSet.of(dispatch_type), origin="iterator __next__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(dispatch_type):
-                method = self._lookup_method(class_def, "__next__")
+            for class_def in dispatch_classes(dispatch_type):
+                method = lookup_method(class_def, "__next__")
                 if method is None:
                     continue
-                narrowed = self._narrow_args_for_params(method, [receiver_value])
+                narrowed = narrow_args(method, [receiver_value])
                 if narrowed is None:
                     continue
                 matched = True
-                item = self._solve_method_summary(
+                item = solve_summary(
                     class_def, method, narrowed[0], [], env=env
                 )
-                item = self._read_sequence_item_value(item)
+                item = read_item(item)
                 result = result.join(item, max_members=self.max_variant_members)
         return result if matched else None
