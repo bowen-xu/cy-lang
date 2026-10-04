@@ -115,13 +115,13 @@ class CallCodegenClosureCaptureLifecycleMixin:
             dst_slot = self._gep(
                 dst, [zero, self._const_i32(idx + 2)], name="closure_copy_dst_slot"
             )
-            self._store(
+            _ = self._store(
                 self._coerce_value_to_type(captured, capture_types[idx]), dst_slot
             )
         copy_slot = self._gep(
             dst, [zero, self._const_i32(0)], name="closure_copy_copy_fn"
         )
-        self._store(
+        _ = self._store(
             self._bitcast(fn, i8_ptr, name="closure_copy_copy_fn_ptr"), copy_slot
         )
         release_slot = self._gep(
@@ -137,8 +137,8 @@ class CallCodegenClosureCaptureLifecycleMixin:
             if release_fn is None
             else self._bitcast(release_fn, i8_ptr, name="closure_copy_release_fn_ptr")
         )
-        self._store(release_value, release_slot)
-        self._ret(raw)
+        _ = self._store(release_value, release_slot)
+        _ = self._ret(raw)
         self._set_codegen_builder(saved_builder)
         return fn
 

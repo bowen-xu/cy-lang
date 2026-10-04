@@ -274,10 +274,10 @@ class CallCodegenCallableThunksMixin:
         result = self._call(real_fn, real_args)
         thunk_return_type = self._function_type_return_type(thunk_type)
         if self._is_void_type(thunk_return_type):
-            self._ret_void()
+            _ = self._ret_void()
         else:
             result = self._adapt_callable_thunk_return(result, hir_func, func_type)
-            self._ret(self._coerce_value_to_type(result, thunk_return_type))
+            _ = self._ret(self._coerce_value_to_type(result, thunk_return_type))
         self._set_codegen_builder(saved_builder)
         return thunk
 
@@ -315,7 +315,7 @@ class CallCodegenCallableThunksMixin:
             [self._const_i32(0), self._const_i32(0)],
             name="callable_thunk_variant_tag",
         )
-        self._store(self._const_i64(selected_index), tag_ptr)
+        _ = self._store(self._const_i64(selected_index), tag_ptr)
         data_ptr = self._gep(
             slot,
             [self._const_i32(0), self._const_i32(1)],
@@ -337,7 +337,9 @@ class CallCodegenCallableThunksMixin:
                 self._ptr_to(llvm_member_type),
                 name="callable_thunk_variant_value",
             )
-            self._store(self._coerce_value_to_type(value, llvm_member_type), member_ptr)
+            _ = self._store(
+                self._coerce_value_to_type(value, llvm_member_type), member_ptr
+            )
         return self._load(slot, name="callable_thunk_variant")
 
     def _normalize_callable_thunk_variant_return(
