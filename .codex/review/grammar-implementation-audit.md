@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 cross-stage host override contracts
+
+- codegen/HIR/MIR 十个静态 host `.pyi` 已为继承自 container runtime、semantic/type-check、function inference 与 expression helper 的 18 个能力补齐显式 `@override`；目标 BasedPyright `0 errors / 0 warnings`。
+- 相关结构回归 `39 passed / 79 subtests`；全量 `cyc` warnings 从 `8,006` 降至 `7,988`。本批次不改变运行时 MRO、表达式/声明分派、cleanup、zero-cost EH、callable-storage 或 native ABI。
+
 ### 2026-10-05 PRE-002 MIR cleanup active-context typing
 
 - `cyc/mir/cleanup_scope_stack.py`、`function_params.py` 与 `exception_constructor_cleanup.py` 将 `_current_func`、`_current_block` 的静态非空 host contract 与运行时可脱离上下文保护显式对齐；使用局部可空 cast，不改变 cleanup、参数 ABI 或异常构造行为。
