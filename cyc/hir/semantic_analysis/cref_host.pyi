@@ -28,9 +28,9 @@ class CrefTypeSupportHost:
     _infer_expr: Callable[[HirExpression], None]
     _resolve_type: Callable[[HirType | None], HirType | None]
     _is_none_type: Callable[[HirType], bool]
-    _tuple_homogeneous_lvalue_type: Callable[
-        [HirTupleType], HirType | None
-    ]
+    def _tuple_homogeneous_lvalue_type(
+        self, typ: HirTupleType
+    ) -> HirType | None: ...
     _is_slice_type: Callable[[HirType | None], bool]
     def _except_binding_has_object_field(
         self, except_decl: HirVarDecl, field_name: str

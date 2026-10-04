@@ -23,6 +23,10 @@ from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceHost,
     ModuleInferenceOrchestrator,
 )
+from cyc.hir.semantic_analysis.tuple_type_analyzer import (
+    TupleTypeInferenceAnalyzer,
+    TupleTypeInferenceHost,
+)
 from cyc.hir.semantic_analysis.type_alias_analyzer import (
     TypeAliasInferenceAnalyzer,
     TypeAliasInferenceHost,
@@ -44,6 +48,7 @@ class TypeInferenceSemanticHost(
     ModuleInferenceHost,
     TypeInferenceDeclarationHost,
     TypeAliasInferenceHost,
+    TupleTypeInferenceHost,
     Protocol,
 ):
     """semantic session 所需的模块与声明编排能力。"""
@@ -181,6 +186,7 @@ class TypeInferenceSemanticSession:
     declaration_orchestrator: TypeInferenceDeclarationOrchestrator
     type_alias_analyzer: TypeAliasInferenceAnalyzer
     binding_analyzer: ModuleBindingAnalyzer
+    tuple_type_analyzer: TupleTypeInferenceAnalyzer
 
     def __init__(self, host: TypeInferenceSemanticHost) -> None:
         self.inference = TypeInferenceSession()
@@ -191,6 +197,7 @@ class TypeInferenceSemanticSession:
         )
         self.declaration_orchestrator = TypeInferenceDeclarationOrchestrator(host)
         self.type_alias_analyzer = TypeAliasInferenceAnalyzer(host)
+        self.tuple_type_analyzer = TupleTypeInferenceAnalyzer(host)
 
     def reset(self, module: HirModule) -> None:
         """重置当前模块，同时保留 session 与编排器身份。"""

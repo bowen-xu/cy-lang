@@ -10,9 +10,11 @@ from cyc.hir.nodes import (
     HirModule,
     HirNode,
     HirProtocol,
+    HirTupleType,
     HirType,
     HirTypeAlias,
     HirVarDecl,
+    HirVariantType,
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
@@ -35,7 +37,6 @@ from cyc.hir.semantic_analysis.operator_calls import OperatorInferenceMixin
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
 from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
 from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
-from cyc.hir.semantic_analysis.tuple_types import TupleTypeSupportMixin
 from cyc.hir.semantic_analysis.type_alias_inference import (
     attach_type_alias_constructor_metadata,
 )
@@ -88,7 +89,6 @@ class TypeInferrer(
     OperatorInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
-    TupleTypeSupportMixin,
     VariantTypeSupportMixin,
     VariableInferenceMixin,
     TypeCheckSupportMixin,
@@ -231,6 +231,46 @@ class TypeInferrer(
         """为声明分派器提供变量推断能力。"""
 
         self._infer_var_decl(decl)
+
+    @property
+    def type_error_cls(self) -> type[Exception]:
+        """返回 tuple analyzer 使用的类型错误类。"""
+
+        return self._type_error_cls
+
+    def resolve_tuple_element_type(self, typ: HirType) -> HirType | None:
+        """为 tuple analyzer 解析元素类型。"""
+
+        return self._resolve_type(typ)
+
+    def check_tuple_element_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 tuple analyzer 检查元素赋值兼容性。"""
+
+        self._check_assignable(declared, inferred)
+
+    @override
+    def _tuple_homogeneous_lvalue_type(self, typ: HirTupleType) -> HirType | None:
+        """委托 session-owned tuple analyzer 处理 lvalue 同质性。"""
+
+        return self._semantic_session.tuple_type_analyzer.homogeneous_lvalue_type(typ)
+
+    def _homogeneous_tuple_value_type(self, typ: HirTupleType) -> HirType:
+        """委托 session-owned tuple analyzer 处理 tuple 值类型。"""
+
+        return self._semantic_session.tuple_type_analyzer.homogeneous_value_type(typ)
+
+    @override
+    def _tuple_iter_value_type(self, typ: HirTupleType) -> HirType:
+        """委托 session-owned tuple analyzer 处理 iterator 值类型。"""
+
+        return self._semantic_session.tuple_type_analyzer.iter_value_type(typ)
+
+    def _make_tuple_variant_type(self, typ: HirTupleType) -> HirType:
+        """保留 tuple variant 类型的兼容入口。"""
+
+        return HirVariantType(members=list(typ.elements))
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
         """检查类声明显式实现的协议。"""
