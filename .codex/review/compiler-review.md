@@ -3284,6 +3284,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 保持 for/match 分派、flow intersection、receiver proof、异常边界和 cleanup 顺序；不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 ABI。
 - 验证 compiler coding-standard strict `608 modules / 0 findings`、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、compileall/Ruff，结构回归 `23 passed / 44 subtests`；提交 `99182c4f`。
 
+### 2026-10-05 PRE-001 HIR flow contract parameter warning closure
+
+- `flow_contract.py` 与 `name_resolution_flow_contract.py` 的 runtime-empty host contract 将未使用参数统一改为 `_` 前缀；保持 overload 参数名、具体 mixin 覆盖关系和运行时 MRO，不引入文件级 suppression。
+- 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`；flow/name-resolution 结构回归 `23 passed / 44 subtests`；提交 `91eacc40`。
+- 该批次只清除静态 contract 的 unused-parameter 债务，不改变 HIR flow/name-resolution、异常、ownership、MIR/LLVM 或 LLJIT/native ABI；三大 composition root、特殊长函数和 PRE-013 最终门禁仍未完成。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

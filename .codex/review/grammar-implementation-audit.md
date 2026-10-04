@@ -3954,3 +3954,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - for-loop 的 deleted-ref 与析构 receiver proof 生命周期归属 `TypeInferenceState`；match-flow 继续消费窄 flow contract，不新增跨语法单元状态 owner。
 - 保持循环/匹配分派、flow intersection、析构 proof 和 cleanup 行为；不改变语法、HIR/MIR/LLVM、异常 ownership 或 LLJIT/native ABI。
 - 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，flow/name-resolution 结构回归 `23 passed / 44 subtests`；提交 `99182c4f`。
+
+### 2026-10-05 PRE-001 HIR flow contract parameter warning closure
+
+- `flow_contract.py` 与 `name_resolution_flow_contract.py` 的 runtime-empty host contract 将未使用参数统一改为 `_` 前缀，避免以文件级 pyright suppression 掩盖真实 contract；具体 mixin 的覆盖关系与运行时 MRO 不变。
+- 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`；flow/name-resolution 结构回归 `23 passed / 44 subtests`，提交 `91eacc40`。
+- 该批次只收口 HIR 静态 contract warning，不改变语法单元、flow/name-resolution 语义、异常 payload ownership、MIR/LLVM 或 LLJIT/native ABI；完整 composition-root 迁移与 PRE-013 最终门禁仍待完成。

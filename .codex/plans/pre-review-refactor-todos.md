@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-05 当前快照：按本文件当前实际勾选条目统计已完成 `288 / 296` 项（约 `97.3%`）；TypeFlow 与 tools 的既定窄门禁已收口，compiler coding-standard strict 当前为 `608 modules / 0 findings`。本轮完成 `callable_storage_verify_01` 与 `callable_storage_verify_03` 的显式 HIR/MIR/LLVM/state Protocol，callable-storage 精准门禁均为 `8 passed / 33 subtests`，并收口 build-backend、codegen、HIR semantic、MIR dispatch/exception 的低风险类型与 override contract，补齐 MIR cleanup/function parameter active-context 的显式可空边界、十个跨阶段 host `.pyi` 的 override contract、五个 MIR lowering fragment 的 override contract、MIR lifecycle/cleanup 的可空 guard 对齐、五个 HIR semantic fragment 的 nullable resolution guard、LLJIT/target/optimization/profile snapshot 的动态边界、TypeInferrer 类型别名、module binding、tuple、variant target/storage/boxing、operator、cref、exception、class-assignment、constructor feature analyzer 的 session ownership，以及 support/JIT/profile payload 边界。最近 analyzer contract lint 批次验证 compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构/feature 回归 `29 passed`，提交 `319b7711`；feature ownership audit `0 findings`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、全仓 BasedPyright 0/0 和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-05 当前快照：按本文件当前实际勾选条目统计已完成 `289 / 297` 项（约 `97.3%`）；TypeFlow 与 tools 的既定窄门禁已收口，compiler coding-standard strict 当前为 `608 modules / 0 findings`。本轮完成 `callable_storage_verify_01` 与 `callable_storage_verify_03` 的显式 HIR/MIR/LLVM/state Protocol，callable-storage 精准门禁均为 `8 passed / 33 subtests`，并收口 build-backend、codegen、HIR semantic、MIR dispatch/exception 的低风险类型与 override contract，补齐 MIR cleanup/function parameter active-context 的显式可空边界、十个跨阶段 host `.pyi` 的 override contract、五个 MIR lowering fragment 的 override contract、MIR lifecycle/cleanup 的可空 guard 对齐、五个 HIR semantic fragment 的 nullable resolution guard、LLJIT/target/optimization/profile snapshot 的动态边界、TypeInferrer 类型别名、module binding、tuple、variant target/storage/boxing、operator、cref、exception、class-assignment、constructor feature analyzer 的 session ownership，以及 support/JIT/profile payload 边界。最近 analyzer contract lint 批次验证 compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构/feature 回归 `29 passed`，提交 `319b7711`；本轮 HIR flow contract warning closure 目标文件验证 BasedPyright `0 errors / 0 warnings / 0 notes`、结构回归 `23 passed / 44 subtests`，提交 `91eacc40`；feature ownership audit `0 findings`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、全仓 BasedPyright 0/0 和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -88,6 +88,7 @@
 - [x] 继续按目录运行其余 Ruff safe fixes；每批只处理未使用 import、过期 typing 写法、冗余 noqa 等机械项。
 - [x] 每批复核 diff，撤回会改变公共转口或运行时注册顺序的自动修复。
 - [x] 不把结构重构、行为修改和全文件格式化混进机械修复提交。
+- [x] HIR runtime-empty flow/name-resolution contract 的未使用参数改为 `_` 前缀，保持具体 mixin 覆盖与运行时 MRO；目标 compileall、Ruff、BasedPyright 0/0、compiler strict `608 modules / 0 findings`，结构回归 `23 passed / 44 subtests`，提交 `91eacc40`。
 
 审计快照：
 
