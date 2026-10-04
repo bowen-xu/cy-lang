@@ -4003,3 +4003,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `SLICE_NEW` memory lowering 的动态 metadata 已显式收窄为 `MirVar`，保留 start/stop/step 与 presence flag 的发射顺序和 native IR 边界。
 - 目标 BasedPyright、Ruff、compileall 与 memory/native structure `18 passed / 8 subtests` 通过，提交 `59cf7d39`。
+### 2026-10-05 PRE-001 codegen vref wrapper result contract
+
+- vref clean wrapper 的 return/store helper 结果已显式消费，未改变 witness slot、coercion 或 native ABI 边界。
+- 目标 BasedPyright、Ruff、compileall 与 vref wrapper/table structure `16 passed / 38 subtests` 通过，提交 `07564aa3`。

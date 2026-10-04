@@ -3353,3 +3353,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - `memory_dispatch_and_alloca.py` 将 `SLICE_NEW` 的 metadata operand 收窄为 `MirVar`，并显式消费 `_bind_mir_var` 返回值；不改变 slice field 顺序、LLVM layout 或 ABI。
 - 验证：目标 BasedPyright、Ruff、compileall 通过，memory/native structure 回归 `18 passed / 8 subtests`，提交 `59cf7d39`。
+### 2026-10-05 PRE-001 codegen vref wrapper result contract
+
+- vref wrapper emission 对 `_ret_void`、`_ret` 和 `_store` 的返回结果改为显式消费，保留 clean wrapper 的 return/coercion、slot store 顺序和 ABI。
+- 验证：目标 BasedPyright、Ruff、compileall 通过，vref wrapper/table structure `16 passed / 38 subtests`，提交 `07564aa3`。
