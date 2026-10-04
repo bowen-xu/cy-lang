@@ -73,13 +73,15 @@ class IterableCalls:
     def _min_max_marker_value(
         self: _IterableCallsHost, value: AbstractValue, marker: object
     ) -> AbstractValue | None:
-        if (
-            isinstance(value.const_value, tuple)
-            and len(value.const_value) == 2
-            and value.const_value[0] is marker
-            and isinstance(value.const_value[1], AbstractValue)
-        ):
-            return value.const_value[1]
+        const_value = value.const_value
+        if isinstance(const_value, tuple):
+            tuple_value = cast(tuple[object, ...], const_value)
+            if (
+                len(tuple_value) == 2
+                and tuple_value[0] is marker
+                and isinstance(tuple_value[1], AbstractValue)
+            ):
+                return tuple_value[1]
         return None
 
     def _zip_strict_marker(
@@ -97,20 +99,23 @@ class IterableCalls:
     def _zip_strict_marker_value(
         self: _IterableCallsHost, value: AbstractValue
     ) -> AbstractValue | None:
-        if (
-            isinstance(value.const_value, tuple)
-            and len(value.const_value) == 2
-            and value.const_value[0] is ZIP_STRICT_MARKER
-            and isinstance(value.const_value[1], AbstractValue)
-        ):
-            return value.const_value[1]
+        const_value = value.const_value
+        if isinstance(const_value, tuple):
+            tuple_value = cast(tuple[object, ...], const_value)
+            if (
+                len(tuple_value) == 2
+                and tuple_value[0] is ZIP_STRICT_MARKER
+                and isinstance(tuple_value[1], AbstractValue)
+            ):
+                return tuple_value[1]
         return None
 
     def _zip_call_parts(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None]:
+        zip_strict_marker_value = self._zip_strict_marker_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if args:
-            strict = self._zip_strict_marker_value(args[-1])
+            strict = zip_strict_marker_value(args[-1])
             if strict is not None:
                 return args[:-1], strict
         return args, None
@@ -130,29 +135,32 @@ class IterableCalls:
     def _print_keyword_marker_value(
         self: _IterableCallsHost, value: AbstractValue, marker: object
     ) -> AbstractValue | None:
-        if (
-            isinstance(value.const_value, tuple)
-            and len(value.const_value) == 2
-            and value.const_value[0] is marker
-            and isinstance(value.const_value[1], AbstractValue)
-        ):
-            return value.const_value[1]
+        const_value = value.const_value
+        if isinstance(const_value, tuple):
+            tuple_value = cast(tuple[object, ...], const_value)
+            if (
+                len(tuple_value) == 2
+                and tuple_value[0] is marker
+                and isinstance(tuple_value[1], AbstractValue)
+            ):
+                return tuple_value[1]
         return None
 
     def _print_call_parts(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]:
+        print_keyword_marker_value = self._print_keyword_marker_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         values = [*args]
         sep = None
         end = None
         if values:
-            end = self._print_keyword_marker_value(values[-1], PRINT_END_MARKER)
+            end = print_keyword_marker_value(values[-1], PRINT_END_MARKER)
             if end is not None:
-                values.pop()
+                _ = values.pop()
         if values:
-            sep = self._print_keyword_marker_value(values[-1], PRINT_SEP_MARKER)
+            sep = print_keyword_marker_value(values[-1], PRINT_SEP_MARKER)
             if sep is not None:
-                values.pop()
+                _ = values.pop()
         return values, sep, end
 
     def _infer_iterable_to_list_call(
@@ -162,11 +170,26 @@ class IterableCalls:
         *,
         call_site: str | None,
     ) -> AbstractValue:
+        sorted_key_reverse_args = self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_sort_entries_by_key = self._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_sort_entries = self._static_list_sort_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "sorted":
-            iterable, key, reverse_arg = self._sorted_key_reverse_args(args)
+            iterable, key, reverse_arg = sorted_key_reverse_args(args)
             reverse = False
             if reverse_arg is not None:
-                self._check_bool_like(reverse_arg, "sorted(...) reverse")
+                check_bool_like(reverse_arg, "sorted(...) reverse")
                 if not isinstance(reverse_arg.const_value, bool):
                     reverse = None
                 else:
@@ -177,34 +200,34 @@ class IterableCalls:
             iterable = args[0]
             key = None
             reverse = False
-        element_set = self._iter_element_type_set(iterable)
-        element_type = self._iter_element_storage_type(iterable, element_set)
+        element_set = iter_element_type_set(iterable)
+        element_type = iter_element_storage_type(iterable, element_set)
         result = AbstractValue.of_type(
             f"list[{element_type}]",
             object_ids=(call_site,) if call_site is not None else (),
             local_ref_targets=iterable.local_ref_targets,
-            contained_object_ids=self._iter_element_contained_object_ids(iterable),
+            contained_object_ids=iter_element_contained_object_ids(iterable),
             origin=name,
         )
         if key is not None:
-            item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
-            self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
-            key_value = self._infer_invoke_with_values(
+            item = iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+            check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+            key_value = infer_invoke_with_values(
                 key,
                 [item],
                 None,
                 TypeEnv(),
                 call_site=f"{call_site or name}:key",
             )
-            self._check_orderable_candidates(f"{name} key", (key_value,))
-        entries = self._static_iterable_entries(iterable)
+            check_orderable_candidates(f"{name} key", (key_value,))
+        entries = static_iterable_entries(iterable)
         if entries is None:
-            dynamic_entries = self._dynamic_entries_from_sized_iterable(iterable, name)
+            dynamic_entries = dynamic_entries_from_sized_iterable(iterable, name)
             if dynamic_entries is not None:
                 return replace(
                     result,
-                    local_ref_targets=self._values_local_ref_targets(dynamic_entries),
-                    contained_object_ids=self._values_contained_object_ids(dynamic_entries),
+                    local_ref_targets=values_local_ref_targets(dynamic_entries),
+                    contained_object_ids=values_contained_object_ids(dynamic_entries),
                     const_value=dynamic_entries,
                 )
             return result
@@ -213,12 +236,12 @@ class IterableCalls:
         elif reverse is None:
             return replace(
                 result,
-                local_ref_targets=self._values_local_ref_targets(entries),
-                contained_object_ids=self._values_contained_object_ids(entries),
+                local_ref_targets=values_local_ref_targets(entries),
+                contained_object_ids=values_contained_object_ids(entries),
                 const_value=UNKNOWN_CONST,
             )
         elif key is not None:
-            sorted_entries = self._static_list_sort_entries_by_key(
+            sorted_entries = static_list_sort_entries_by_key(
                 entries,
                 key,
                 TypeEnv(),
@@ -228,31 +251,35 @@ class IterableCalls:
             if sorted_entries is None:
                 return replace(
                     result,
-                    local_ref_targets=self._values_local_ref_targets(entries),
-                    contained_object_ids=self._values_contained_object_ids(entries),
+                    local_ref_targets=values_local_ref_targets(entries),
+                    contained_object_ids=values_contained_object_ids(entries),
                     const_value=UNKNOWN_CONST,
                 )
             entries = sorted_entries
         else:
-            sorted_entries = self._static_list_sort_entries(entries, reverse=reverse)
+            sorted_entries = static_list_sort_entries(entries, reverse=reverse)
             if sorted_entries is None:
                 return replace(
                     result,
-                    local_ref_targets=self._values_local_ref_targets(entries),
-                    contained_object_ids=self._values_contained_object_ids(entries),
+                    local_ref_targets=values_local_ref_targets(entries),
+                    contained_object_ids=values_contained_object_ids(entries),
                     const_value=UNKNOWN_CONST,
                 )
             entries = sorted_entries
         return replace(
             result,
-            local_ref_targets=self._values_local_ref_targets(entries),
-            contained_object_ids=self._values_contained_object_ids(entries),
+            local_ref_targets=values_local_ref_targets(entries),
+            contained_object_ids=values_contained_object_ids(entries),
             const_value=entries,
         )
 
     def _infer_next_call(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        iterator_next_type_set = self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {1, 2}:
             raise TypeFlowError("next(...) expects 1 or 2 arguments")
         iterator = args[0]
@@ -279,7 +306,7 @@ class IterableCalls:
                 )
                 result = result.join(value, max_members=self.max_variant_members)
                 continue
-            next_set = self._iterator_next_type_set(iterator, typ)
+            next_set = iterator_next_type_set(iterator, typ)
             if next_set is None:
                 invalid.append(typ)
                 continue
@@ -294,20 +321,20 @@ class IterableCalls:
             )
         if invalid:
             raise TypeFlowError(
-                f"next(...) expects iterator, got possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                "next(...) expects iterator, got possible type(s): "
+                + f"{', '.join(str(item) for item in sorted(invalid))}"
             )
-        entries = self._static_iter_entries(iterator)
+        entries = static_iter_entries(iterator)
         if entries is not None:
             if entries:
                 return entries[0].with_type_set(entries[0].type_set, origin="next")
             if default is not None:
                 return default.with_type_set(default.type_set, origin="next default")
             return AbstractValue.bottom()
-        prefix_entries = self._static_iter_prefix_entries(iterator)
+        prefix_entries = static_iter_prefix_entries(iterator)
         if prefix_entries:
             return prefix_entries[0].with_type_set(prefix_entries[0].type_set, origin="next")
-        length = self._static_iter_len_value(iterator)
+        length = static_iter_len_value(iterator)
         if length == 0:
             if default is not None:
                 return default.with_type_set(default.type_set, origin="next default")
@@ -326,35 +353,39 @@ class IterableCalls:
         source: AbstractValue,
         const_value: object,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
-            tag, entries = const_value[:2]
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_prefix_tail_child_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        const_tuple = cast(tuple[object, ...], const_value) if isinstance(const_value, tuple) else None
+        if const_tuple is not None and len(const_tuple) in {2, 4}:
+            tag, entries = const_tuple[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return self._values_local_ref_targets(entries), self._values_contained_object_ids(
+                return values_local_ref_targets(entries), values_contained_object_ids(
                     entries
                 )
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 if (
-                    len(const_value) == 4
-                    and isinstance(const_value[2], frozenset)
-                    and isinstance(const_value[3], frozenset)
+                    len(const_tuple) == 4
+                    and isinstance(const_tuple[2], frozenset)
+                    and isinstance(const_tuple[3], frozenset)
                 ):
                     tail_facts = (
-                        cast(frozenset[str], const_value[2]),
-                        cast(frozenset[str], const_value[3]),
+                        cast(frozenset[str], const_tuple[2]),
+                        cast(frozenset[str], const_tuple[3]),
                     )
                 else:
-                    tail_facts = self._static_iterable_prefix_tail_child_facts(source) or (
-                        self._iter_element_local_ref_targets(source),
-                        self._iter_element_contained_object_ids(source),
+                    tail_facts = static_iterable_prefix_tail_child_facts(source) or (
+                        iter_element_local_ref_targets(source),
+                        iter_element_contained_object_ids(source),
                     )
                 tail_local_refs, tail_object_ids = tail_facts
                 return (
-                    self._values_local_ref_targets(entries) | tail_local_refs,
-                    self._values_contained_object_ids(entries) | tail_object_ids,
+                    values_local_ref_targets(entries) | tail_local_refs,
+                    values_contained_object_ids(entries) | tail_object_ids,
                 )
-        return self._iter_element_local_ref_targets(
-            source
-        ), self._iter_element_contained_object_ids(source)
+        return iter_element_local_ref_targets(source), iter_element_contained_object_ids(source)
 
     def _infer_iterable_bool_reduction_call(
         self: _IterableCallsHost,
@@ -362,15 +393,22 @@ class IterableCalls:
         args: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_bool_like_value_truth = self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_iterable_bool_reduction_items = self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != 1:
             raise TypeFlowError(f"{name}(...) expects 1 argument")
-        entries = self._static_iterable_entries(args[0])
+        entries = static_iterable_entries(args[0])
         if entries is not None:
             const_values: list[bool] = []
             saw_unknown_truth = False
             for entry in entries:
-                self._check_bool_like(entry, f"{name}(...) item")
-                truth = self._static_bool_like_value_truth(entry)
+                check_bool_like(entry, f"{name}(...) item")
+                truth = static_bool_like_value_truth(entry)
                 if name == "all" and truth is False:
                     return AbstractValue.of_type("bool", const_value=False, origin=name)
                 if name == "any" and truth is True:
@@ -383,32 +421,38 @@ class IterableCalls:
                 return AbstractValue.of_type("bool", origin=name)
             const_value = all(const_values) if name == "all" else any(const_values)
             return AbstractValue.of_type("bool", const_value=const_value, origin=name)
-        length = self._static_iterable_len(args[0])
+        length = static_iterable_len(args[0])
         if length == 0:
             return AbstractValue.of_type("bool", const_value=(name == "all"), origin=name)
-        prefix_entries = self._static_iterable_prefix_entries(args[0])
+        prefix_entries = static_iterable_prefix_entries(args[0])
         if prefix_entries is not None:
             for entry in prefix_entries:
-                self._check_bool_like(entry, f"{name}(...) item")
-                truth = self._static_bool_like_value_truth(entry)
+                check_bool_like(entry, f"{name}(...) item")
+                truth = static_bool_like_value_truth(entry)
                 if name == "all" and truth is False:
                     return AbstractValue.of_type("bool", const_value=False, origin=name)
                 if name == "any" and truth is True:
                     return AbstractValue.of_type("bool", const_value=True, origin=name)
             return AbstractValue.of_type("bool", origin=name)
         if env is not None:
-            items = self._dynamic_iterable_bool_reduction_items(name, args[0], env)
+            items = dynamic_iterable_bool_reduction_items(name, args[0], env)
             if items:
                 for item in items:
-                    self._check_bool_like(item, f"{name}(...) item")
+                    check_bool_like(item, f"{name}(...) item")
                 return AbstractValue.of_type("bool", origin=name)
-        item = self._iter_element_value_from_storage(args[0], f"{name} item")
-        self._check_bool_like(item, f"{name}(...) item")
+        item = iter_element_value_from_storage(args[0], f"{name} item")
+        check_bool_like(item, f"{name}(...) item")
         return AbstractValue.of_type("bool", origin=name)
 
     def _infer_iterable_sum_call(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
+        check_numeric_like = self._check_numeric_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {1, 2}:
             raise TypeFlowError("sum(...) expects 1 or 2 arguments")
         start = (
@@ -416,31 +460,31 @@ class IterableCalls:
             if len(args) == 2
             else AbstractValue.of_type("int64", const_value=0, origin="sum start")
         )
-        self._check_numeric_like(start, "sum(...) start")
-        entries = self._static_iterable_entries(args[0])
+        check_numeric_like(start, "sum(...) start")
+        entries = static_iterable_entries(args[0])
         if entries is not None:
             result = start
             for entry in entries:
-                self._check_numeric_like(entry, "sum(...) item")
-                result = self._infer_binop("+", result, entry)
+                check_numeric_like(entry, "sum(...) item")
+                result = infer_binop("+", result, entry)
             return result.with_type_set(result.type_set, origin="sum")
-        prefix_entries = self._static_iterable_prefix_entries(args[0])
+        prefix_entries = static_iterable_prefix_entries(args[0])
         if prefix_entries:
             result = start
             for entry in prefix_entries:
-                self._check_numeric_like(entry, "sum(...) item")
-                result = self._infer_binop("+", result, entry)
-            item = self._iter_element_value_from_storage(args[0], "sum item")
-            self._check_numeric_like(item, "sum(...) item")
-            added = self._infer_binop("+", result, item)
+                check_numeric_like(entry, "sum(...) item")
+                result = infer_binop("+", result, entry)
+            item = iter_element_value_from_storage(args[0], "sum item")
+            check_numeric_like(item, "sum(...) item")
+            added = infer_binop("+", result, item)
             return result.with_type_set(result.type_set, origin="sum").join(
                 added.with_type_set(added.type_set, origin="sum"),
                 max_members=self.max_variant_members,
             )
-        item = self._iter_element_value_from_storage(args[0], "sum item")
-        self._check_numeric_like(item, "sum(...) item")
-        added = self._infer_binop("+", start, item)
-        length = self._static_iterable_len(args[0])
+        item = iter_element_value_from_storage(args[0], "sum item")
+        check_numeric_like(item, "sum(...) item")
+        added = infer_binop("+", start, item)
+        length = static_iterable_len(args[0])
         if length == 0:
             return start.with_type_set(start.type_set, origin="sum")
         if length is not None and length > 0:
