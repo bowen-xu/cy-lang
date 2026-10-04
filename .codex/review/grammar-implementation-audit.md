@@ -3948,3 +3948,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - class 推断的 current-class 生命周期归属 `TypeInferenceState`，associated-type binding 具有显式 `dict[str, HirType]` 边界；host contract 不再隐式重新声明状态 owner。
 - 该批次保持 class inheritance、associated-type conflict、field/initializer inference 顺序，不改变语法、HIR/MIR/LLVM、异常 ownership 或 LLJIT/native ABI。
 - 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，HIR 结构回归 `11 passed / 39 subtests`；提交 `9b5f1b2f`。
+
+### 2026-10-05 PRE-004 HIR loop/match-flow state owner closure
+
+- for-loop 的 deleted-ref 与析构 receiver proof 生命周期归属 `TypeInferenceState`；match-flow 继续消费窄 flow contract，不新增跨语法单元状态 owner。
+- 保持循环/匹配分派、flow intersection、析构 proof 和 cleanup 行为；不改变语法、HIR/MIR/LLVM、异常 ownership 或 LLJIT/native ABI。
+- 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，flow/name-resolution 结构回归 `23 passed / 44 subtests`；提交 `99182c4f`。

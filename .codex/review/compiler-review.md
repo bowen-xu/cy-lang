@@ -3278,6 +3278,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 保持 class inheritance、associated-type conflict、field collection、initializer inference 和 current-class 恢复顺序；不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 ABI。
 - 验证 compiler coding-standard strict `608 modules / 0 findings`、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、compileall/Ruff，HIR 结构回归 `11 passed / 39 subtests`；提交 `9b5f1b2f`。
 
+### 2026-10-05 PRE-004 HIR loop/match-flow state owner closure
+
+- `LoopInferenceMixin` 的循环期间 deleted-ref 与析构 receiver proof 状态现在直接由 `TypeInferenceState` 保存/恢复；match-flow 与 loop diagnostics 的字符串拼接改为显式 contract-safe 形式，并补齐 loop host override。
+- 保持 for/match 分派、flow intersection、receiver proof、异常边界和 cleanup 顺序；不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 ABI。
+- 验证 compiler coding-standard strict `608 modules / 0 findings`、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、compileall/Ruff，结构回归 `23 passed / 44 subtests`；提交 `99182c4f`。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。
