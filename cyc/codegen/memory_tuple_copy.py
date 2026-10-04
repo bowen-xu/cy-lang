@@ -21,8 +21,6 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
-    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -242,7 +240,7 @@ class MemoryCodegenTupleCopyMixin:
             )
             copied = self._retain_variant_for_value_boundary(
                 element,
-                cast(HirVariantType | HirUnionType, element_type),
+                element_type,
                 callable_storage_abi=variant_storage_abi,
             )
             return self._insert_value(

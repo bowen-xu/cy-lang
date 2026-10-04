@@ -71,14 +71,14 @@ def ir_pointer_pointee(typ: object) -> object:
 def mir_var_type(variable: MirVar) -> HirType | None:
     """把 MIR 兼容类型字段收窄为 HIR 类型。"""
 
-    value = cast(object, variable.type)
+    value = variable.type
     return value if isinstance(value, HirType) else None
 
 
 def constant_callee_name(operand: MirOperand) -> str:
     """返回 invoke const operand 中经过校验的 symbol 名。"""
 
-    value = cast(object, operand.value)
+    value = operand.value
     if isinstance(value, str):
         return value
     raise TypeError("constant invoke callee requires a symbol name")

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
@@ -43,7 +41,7 @@ class EHInvokeResolutionMixin:
     ) -> tuple[EHIRValueLike, object, list[EHIRValueLike]]:
         if terminator.callee.kind == "var":
             callee = self._get_operand(terminator.callee)
-            mir_value = cast(object, terminator.callee.value)
+            mir_value = terminator.callee.value
             if isinstance(mir_value, MirVar):
                 callable_type = mir_var_type(mir_value)
                 if isinstance(callable_type, HirFuncType):

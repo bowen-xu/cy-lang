@@ -47,8 +47,7 @@ def attach_typeflow_bootstrap_report_modules(hir_module: HirModule) -> None:
         seen.add(marker)
         modules.append(module)
         for imported in module.module_metadata.resolved_import_modules:
-            if isinstance(imported, HirModule):
-                visit(imported)
+            visit(imported)
 
     visit(hir_module)
     report_modules = tuple(modules)

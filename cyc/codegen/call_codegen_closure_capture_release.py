@@ -110,7 +110,7 @@ class CallCodegenClosureCaptureReleaseMixin:
                 tuple_elem_dict_value_callable_abis=tuple_dict_abis,
             )
         if not self._block_is_terminated():
-            self._ret_void()
+            _ = self._ret_void()
         self._set_codegen_builder(saved_builder)
         return fn
 

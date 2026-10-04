@@ -57,7 +57,7 @@ class FunctionSpecializationMetadata(Generic[_FunctionT]):
             kind: 待登记的特化类别。
         """
 
-        self._instance_templates.pop(kind, None)
+        _ = self._instance_templates.pop(kind, None)
         self._template_kinds.add(kind)
 
     def mark_instance(

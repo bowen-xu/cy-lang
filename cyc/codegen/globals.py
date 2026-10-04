@@ -28,6 +28,7 @@ class GlobalCodegenMixin:
     def _global_var_cache(self, value: _Cache) -> None:
         """更新 module global cache；具体存储由 composition root 提供。"""
 
+        del value
         raise NotImplementedError("composition root must provide global cache")
 
     def _declare_global_var(

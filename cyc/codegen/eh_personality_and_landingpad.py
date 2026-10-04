@@ -55,7 +55,7 @@ class EHPersonalityAndLandingPadMixin:
                 typeinfo = self._eh_typeinfo_pointer(clause.type_name)
                 instruction.add_clause(self._catch_clause(typeinfo))
         if landing_pad.result is not None:
-            self._bind_mir_var(landing_pad.result, instruction)
+            _ = self._bind_mir_var(landing_pad.result, instruction)
         return instruction
 
     def _eh_typeinfo_symbol(self: EHCodegenHost, type_name: str) -> str:

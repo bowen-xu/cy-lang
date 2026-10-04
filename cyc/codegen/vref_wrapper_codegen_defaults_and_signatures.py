@@ -50,7 +50,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
         self._builder = self._ir_builder_at(block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
         self._builder = saved_builder
         return self._bitcast_value(stub, self._ptr_to(self._int8))
 
