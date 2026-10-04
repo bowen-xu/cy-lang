@@ -1,8 +1,13 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow named-call-effect collaborator typing
+
+- `typeflow/engine_named_call_effects.py` 已将 named/external/type-object call effects、summary materialization 和 method dispatch 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 named/type-object/call-effect 精准回归 `108 passed / 19 subtests`，提交 `a3d5cc60`。
+- 本批次只收口 named-call-effect 的类型/协作边界，不改变 named/external/type-object 调用、summary materialization、method dispatch、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
 
-- builtin-call、call-effect、iterable-consumption、iterator/unpack、sequence-assignment、aggregate-builtin 与 summary-delete 七个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 3,033 warnings / 0 notes`。
+- builtin-call、call-effect、iterable-consumption、iterator/unpack、sequence-assignment、aggregate-builtin、summary-delete 与 named-call 八个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,973 warnings / 0 notes`。
 - 该刷新只证明本轮 TypeFlow 职责边界收口未引入行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow summary-delete collaborator typing
