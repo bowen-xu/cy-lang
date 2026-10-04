@@ -140,24 +140,33 @@ class ConditionFlow:
         method: FunctionDef,
         call_args: list[AbstractValue],
     ) -> AbstractValue:
-        specialized = self._specialize_function(method, call_args)
-        self._record_generic_specialization(
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_return_for_call = self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_function_summary = self._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialized = specialize_function(method, call_args)
+        record_generic_specialization(
             method,
             specialized,
             call_args,
-            owner_name=self._method_specialization_owner(class_def, method),
+            owner_name=method_specialization_owner(class_def, method),
         )
-        key = self._method_key(class_def, specialized, call_args)
-        summary = self._summaries.get(key)
+        key = method_key(class_def, specialized, call_args)
+        summary = summaries.get(key)
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary
-        if key in self._active_summaries:
-            return self._materialize_summary_return_for_call(summary, key, call_args)
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
-            return self._materialize_summary_return_for_call(summary, key, call_args)
-        value = self._solve_function_summary(specialized, key, call_args)
-        return self._materialize_summary_return_for_call(
+            summaries[key] = summary
+        if key in active_summaries:
+            return materialize_summary_return_for_call(summary, key, call_args)
+        if key in seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
+            return materialize_summary_return_for_call(summary, key, call_args)
+        value = solve_function_summary(specialized, key, call_args)
+        return materialize_summary_return_for_call(
             summary, key, call_args, fallback_value=value
         )
 
@@ -170,9 +179,10 @@ class ConditionFlow:
         method: FunctionDef,
         args: list[AbstractValue],
     ) -> FunctionKey:
+        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return FunctionKey(
             name=f"{class_def.name}.{method.name}",
-            arg_storage_types=self._arg_storage_signature(args),
+            arg_storage_types=arg_storage_signature(args),
             module=method.module,
             param_signature=tuple(param.annotation for param in method.params),
         )
@@ -180,7 +190,8 @@ class ConditionFlow:
     def _method_specialization_owner(
         self: _ConditionFlowHost, class_def: ClassDef, method: FunctionDef
     ) -> str:
-        return f"{self._qualified_class_name(class_def)}.{method.name}"
+        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return f"{qualified_class_name(class_def)}.{method.name}"
 
     def _prepare_method_call(
         self: _ConditionFlowHost,
@@ -192,21 +203,25 @@ class ConditionFlow:
         *,
         class_def: ClassDef | None = None,
     ) -> tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None:
+        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         call_args = [receiver, *args]
         call_exprs: tuple[Expr | None, ...] | None = None
         if arg_exprs is not None:
             call_exprs = (None, *arg_exprs)
-        narrowed = self._narrow_or_bind_args_for_params(
+        narrowed = narrow_or_bind_args_for_params(
             method, call_args, call_exprs, env
         )
         if narrowed is None:
             return None
-        specialized = self._specialize_function(method, narrowed)
-        self._record_generic_specialization(
+        specialized = specialize_function(method, narrowed)
+        record_generic_specialization(
             method,
             specialized,
             narrowed,
-            owner_name=self._method_specialization_owner(class_def, method)
+            owner_name=method_specialization_owner(class_def, method)
             if class_def is not None
             else None,
         )
@@ -222,12 +237,14 @@ class ConditionFlow:
         *,
         class_def: ClassDef | None = None,
     ) -> tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]:
+        generic_invariant_variant_branch_args = self._generic_invariant_variant_branch_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         call_args = [receiver, *args]
-        branch_arg_lists = self._generic_invariant_variant_branch_args(
+        branch_arg_lists = generic_invariant_variant_branch_args(
             method, call_args
         )
         if not branch_arg_lists:
-            prepared = self._prepare_method_call(
+            prepared = prepare_method_call(
                 method, receiver, args, arg_exprs, env, class_def=class_def
             )
             return (prepared,) if prepared is not None else ()
@@ -237,7 +254,7 @@ class ConditionFlow:
         for branch_args in branch_arg_lists:
             if not branch_args:
                 continue
-            prepared = self._prepare_method_call(
+            prepared = prepare_method_call(
                 method,
                 branch_args[0],
                 branch_args[1:],
@@ -250,22 +267,31 @@ class ConditionFlow:
         return tuple(prepared_candidates)
 
     def _transfer_if(self: _ConditionFlowHost, stmt: If, env: TypeEnv) -> BlockResult:
-        cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, env)
-        self._check_bool_like(cond_value, "if condition")
-        true_env, false_env = self._refine_condition_after_statement(
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        analyze_block = self._analyze_block  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        cond_value, condition_env = infer_expr_for_statement(stmt.condition, env)
+        check_bool_like(cond_value, "if condition")
+        true_env, false_env = refine_condition_after_statement(
             stmt.condition, cond_value, condition_env
         )
         if cond_value.const_value is True:
-            return self._analyze_block(stmt.then_body, true_env)
+            return analyze_block(stmt.then_body, true_env)
         if cond_value.const_value is False:
-            return self._analyze_block(stmt.else_body, false_env)
-        then_result = self._analyze_block(stmt.then_body, true_env)
-        else_result = self._analyze_block(stmt.else_body, false_env)
+            return analyze_block(stmt.else_body, false_env)
+        then_result = analyze_block(stmt.then_body, true_env)
+        else_result = analyze_block(stmt.else_body, false_env)
         return then_result.join(else_result, max_members=self.max_variant_members)
 
     def _transfer_while(
         self: _ConditionFlowHost, stmt: While, env: TypeEnv
     ) -> BlockResult:
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        analyze_block = self._analyze_block  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        widen_env = self._widen_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         header = env
         returns = AbstractValue.bottom()
         exit_env = TypeEnv.unreachable()
@@ -274,11 +300,11 @@ class ConditionFlow:
         return_site_envs: dict[int, TypeEnv] = {}
         escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
         for _ in range(self.max_loop_iterations):
-            cond_value, condition_env = self._infer_expr_for_statement(
+            cond_value, condition_env = infer_expr_for_statement(
                 stmt.condition, header
             )
-            self._check_bool_like(cond_value, "while condition")
-            true_env, false_env = self._refine_condition_after_statement(
+            check_bool_like(cond_value, "while condition")
+            true_env, false_env = refine_condition_after_statement(
                 stmt.condition, cond_value, condition_env
             )
             if cond_value.const_value is True:
@@ -293,7 +319,7 @@ class ConditionFlow:
                     return_site_envs=return_site_envs,
                     escape_sites=escape_sites,
                 )
-            body_result = self._analyze_block(stmt.body, true_env)
+            body_result = analyze_block(stmt.body, true_env)
             returns = returns.join(
                 body_result.returns, max_members=self.max_variant_members
             )
@@ -328,12 +354,12 @@ class ConditionFlow:
                     escape_sites=escape_sites,
                 )
             header = next_header
-        widened = self._widen_env(header)
-        cond_value, condition_env = self._infer_expr_for_statement(
+        widened = widen_env(header)
+        cond_value, condition_env = infer_expr_for_statement(
             stmt.condition, widened
         )
-        self._check_bool_like(cond_value, "while condition")
-        _, false_env = self._refine_condition_after_statement(
+        check_bool_like(cond_value, "while condition")
+        _, false_env = refine_condition_after_statement(
             stmt.condition, cond_value, condition_env
         )
         self.diagnostics.append("loop typeflow reached widening limit")
@@ -349,6 +375,30 @@ class ConditionFlow:
     def _refine_condition(
         self: _ConditionFlowHost, expr: Expr, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv]:
+        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_typeof_identity_condition = self._refine_typeof_identity_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_type_object_identity_condition = self._refine_type_object_identity_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_identity_none_condition = self._refine_identity_none_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_bool_subject_condition = self._refine_bool_subject_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_equality_condition = self._refine_equality_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_membership_condition = self._refine_membership_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_typeof_membership_condition = self._refine_typeof_membership_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_contains_method_condition = self._refine_contains_method_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_typeof_contains_method_condition = self._refine_typeof_contains_method_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_literal_pattern_match = self._infer_literal_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_literal_pattern_condition = self._refine_literal_pattern_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_tuple_pattern_match = self._infer_tuple_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_tuple_pattern_condition = self._refine_tuple_pattern_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_class_pattern_match = self._infer_class_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_class_pattern_condition = self._refine_class_pattern_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_isinstance_call_condition = self._refine_isinstance_call_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_hasattr_call_condition = self._refine_hasattr_call_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_callable_call_condition = self._refine_callable_call_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_bool_call_condition = self._refine_bool_call_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_issubclass_call_condition = self._refine_issubclass_call_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_isinstance_condition = self._refine_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_type_is_condition = self._refine_type_is_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_hasattr_condition = self._refine_hasattr_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not env.reachable:
             return env, env
         if isinstance(expr, BoolLiteral):
@@ -364,19 +414,19 @@ class ConditionFlow:
                 else (TypeEnv.unreachable(), env)
             )
         if isinstance(expr, BinOp) and expr.op == "and":
-            left_true, left_false = self._refine_condition(expr.left, env)
-            right_true, right_false = self._refine_condition(expr.right, left_true)
+            left_true, left_false = refine_condition(expr.left, env)
+            right_true, right_false = refine_condition(expr.right, left_true)
             return right_true, left_false.join(
                 right_false, max_members=self.max_variant_members
             )
         if isinstance(expr, BinOp) and expr.op == "or":
-            left_true, left_false = self._refine_condition(expr.left, env)
-            right_true, right_false = self._refine_condition(expr.right, left_false)
+            left_true, left_false = refine_condition(expr.left, env)
+            right_true, right_false = refine_condition(expr.right, left_false)
             return left_true.join(
                 right_true, max_members=self.max_variant_members
             ), right_false
         if isinstance(expr, UnaryOp) and expr.op == "not":
-            operand_true, operand_false = self._refine_condition(expr.operand, env)
+            operand_true, operand_false = refine_condition(expr.operand, env)
             return operand_false, operand_true
         value = self.infer_expr(expr, env)
         if value.const_value is True:
@@ -384,16 +434,16 @@ class ConditionFlow:
         if value.const_value is False:
             return TypeEnv.unreachable(), env
         if isinstance(expr, BinOp) and expr.op in {"is", "is not"}:
-            refined_typeof = self._refine_typeof_identity_condition(expr, env)
+            refined_typeof = refine_typeof_identity_condition(expr, env)
             if refined_typeof is not None:
                 return refined_typeof
-            refined_type_object = self._refine_type_object_identity_condition(expr, env)
+            refined_type_object = refine_type_object_identity_condition(expr, env)
             if refined_type_object is not None:
                 return refined_type_object
-            refined = self._refine_identity_none_condition(expr, env)
+            refined = refine_identity_none_condition(expr, env)
             if refined is not None:
                 return refined
-        refined_bool = self._refine_bool_subject_condition(expr, env)
+        refined_bool = refine_bool_subject_condition(expr, env)
         if refined_bool is not None:
             return refined_bool
         if isinstance(expr, BinOp) and expr.op in {"==", "!="}:
@@ -401,80 +451,80 @@ class ConditionFlow:
                 return env, TypeEnv.unreachable()
             if value.const_value is False:
                 return TypeEnv.unreachable(), env
-            refined = self._refine_equality_condition(expr, env)
+            refined = refine_equality_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, BinOp) and expr.op in {"in", "not in"}:
-            refined = self._refine_membership_condition(expr, env)
+            refined = refine_membership_condition(expr, env)
             if refined is not None:
                 return refined
-            refined_typeof = self._refine_typeof_membership_condition(expr, env)
+            refined_typeof = refine_typeof_membership_condition(expr, env)
             if refined_typeof is not None:
                 return refined_typeof
         if isinstance(expr, MethodCall) and expr.method_name == "contains":
-            refined = self._refine_contains_method_condition(expr, env)
+            refined = refine_contains_method_condition(expr, env)
             if refined is not None:
                 return refined
-            refined_typeof = self._refine_typeof_contains_method_condition(expr, env)
+            refined_typeof = refine_typeof_contains_method_condition(expr, env)
             if refined_typeof is not None:
                 return refined_typeof
         if isinstance(expr, LiteralPatternMatch):
-            value = self._infer_literal_pattern_match(expr, env)
+            value = infer_literal_pattern_match(expr, env)
             if value.const_value is True:
                 return env, TypeEnv.unreachable()
             if value.const_value is False:
                 return TypeEnv.unreachable(), env
-            refined = self._refine_literal_pattern_condition(expr, env)
+            refined = refine_literal_pattern_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, TuplePatternMatch):
-            value = self._infer_tuple_pattern_match(expr, env)
+            value = infer_tuple_pattern_match(expr, env)
             if value.const_value is True:
                 return env, TypeEnv.unreachable()
             if value.const_value is False:
                 return TypeEnv.unreachable(), env
-            refined = self._refine_tuple_pattern_condition(expr, env)
+            refined = refine_tuple_pattern_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, ClassPatternMatch):
-            value = self._infer_class_pattern_match(expr, env)
+            value = infer_class_pattern_match(expr, env)
             if value.const_value is True:
                 return env, TypeEnv.unreachable()
             if value.const_value is False:
                 return TypeEnv.unreachable(), env
-            refined = self._refine_class_pattern_condition(expr, env)
+            refined = refine_class_pattern_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, Call) and expr.name == "isinstance":
-            refined = self._refine_isinstance_call_condition(expr, env)
+            refined = refine_isinstance_call_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, Call) and expr.name == "hasattr":
-            refined = self._refine_hasattr_call_condition(expr, env)
+            refined = refine_hasattr_call_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, Call) and expr.name == "callable":
-            refined = self._refine_callable_call_condition(expr, env)
+            refined = refine_callable_call_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, Call) and expr.name == "bool":
-            refined = self._refine_bool_call_condition(expr, env)
+            refined = refine_bool_call_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, Call) and expr.name == "issubclass":
-            refined = self._refine_issubclass_call_condition(expr, env)
+            refined = refine_issubclass_call_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, IsInstance):
-            refined = self._refine_isinstance_condition(expr, env)
+            refined = refine_isinstance_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, TypeIs):
-            refined = self._refine_type_is_condition(expr, env)
+            refined = refine_type_is_condition(expr, env)
             if refined is not None:
                 return refined
         if isinstance(expr, HasAttr):
-            refined = self._refine_hasattr_condition(expr.expr, expr.attr_name, env)
+            refined = refine_hasattr_condition(expr.expr, expr.attr_name, env)
             if refined is not None:
                 return refined
         return env, env
@@ -482,31 +532,37 @@ class ConditionFlow:
     def _refine_isinstance_call_condition(
         self: _ConditionFlowHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        isinstance_target_type_set = self._isinstance_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_isinstance_condition = self._refine_deref_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_access_isinstance_condition = self._refine_field_access_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_index_access_isinstance_condition = self._refine_index_access_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
             return None
         subject, type_expr = expr.args
         type_arg = self.infer_expr(type_expr, env)
-        target = self._isinstance_target_type_set(type_arg)
+        target = isinstance_target_type_set(type_arg)
         if target is None:
             return env, env
         if isinstance(subject, Deref):
-            return self._refine_deref_isinstance_condition(subject, target, env)
+            return refine_deref_isinstance_condition(subject, target, env)
         if isinstance(subject, FieldAccess):
-            return self._refine_field_access_isinstance_condition(subject, target, env)
+            return refine_field_access_isinstance_condition(subject, target, env)
         if isinstance(subject, IndexAccess):
-            return self._refine_index_access_isinstance_condition(subject, target, env)
+            return refine_index_access_isinstance_condition(subject, target, env)
         if not isinstance(subject, Name):
             return None
         binding = env.lookup(subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-        true_set, false_set = self._isinstance_refined_type_sets(
+        true_set, false_set = isinstance_refined_type_sets(
             binding.value, target, env
         )
-        true_env = self._refine_binding(
+        true_env = refine_binding(
             env, binding, true_set, f"isinstance true {target.to_storage_type()}"
         )
-        false_env = self._refine_binding(
+        false_env = refine_binding(
             env, binding, false_set, f"isinstance false {target.to_storage_type()}"
         )
         return true_env, false_env
@@ -517,13 +573,17 @@ class ConditionFlow:
         target: TypeSet,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
         index = self.infer_expr(expr.index, env)
-        current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
-        true_env = self._refine_static_index_access_env(
+        current = index_access_with_values(expr, receiver, index)
+        true_set, false_set = isinstance_refined_type_sets(current, target, env)
+        true_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
             index,
@@ -532,7 +592,7 @@ class ConditionFlow:
             env,
             "isinstance index true",
         )
-        false_env = self._refine_static_index_access_env(
+        false_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
             index,
