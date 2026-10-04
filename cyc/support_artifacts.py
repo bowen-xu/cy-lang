@@ -6,8 +6,7 @@ import os
 import tempfile
 from contextlib import AbstractContextManager
 from importlib import import_module
-from types import ModuleType
-from typing import Protocol
+from typing import Protocol, cast
 
 from cyc.lljit_loader import lljit_backend_error_types
 from cyc.optimization import parse_optimization_level
@@ -43,6 +42,17 @@ class _ArtifactProfiler(Protocol):
 
         ...
 
+    def event(self, name: str, **meta: object) -> None: ...
+
+    def snapshot(
+        self,
+        name: str,
+        obj: object,
+        *,
+        kind: str,
+        meta: dict[str, object] | None = None,
+    ) -> None: ...
+
 
 class _LinkerCapability(Protocol):
     """描述最终 artifact linker capability 的最小字段。"""
@@ -55,19 +65,127 @@ class _LinkerCapability(Protocol):
 
     @property
     def message(self) -> str:
-        """报告 capability 诊断信息。"""
+        """报告 linker 不可用时的诊断信息。"""
 
         ...
 
 
-def _support_facade() -> ModuleType:
+class _LLJITArtifactModule(Protocol):
+    """描述 artifact emission 使用的 LLJIT native 能力。"""
+
+    def emit_object_file(
+        self,
+        ir: str,
+        output_path: str,
+        *,
+        opt_level: int = 0,
+        module_name: str | None = None,
+    ) -> object: ...
+
+
+class _SupportFacade(Protocol):
+    """描述 artifact 编排器消费的 support facade 能力。"""
+
+    def require_in_process_linker(
+        self, *, profiler: _ArtifactProfiler, context: str
+    ) -> _LinkerCapability: ...
+
+    def require_in_process_shared_library_linker(
+        self, *, profiler: _ArtifactProfiler, context: str
+    ) -> _LinkerCapability: ...
+
+    def compile_file(
+        self,
+        filepath: str,
+        *,
+        opt_level: int,
+        typeflow_return_gate: str | None,
+        profiler: _ArtifactProfiler,
+    ) -> str: ...
+
+    def _interface_abi_materialization_inputs(
+        self,
+        *,
+        interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None,
+        linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
+    ) -> list[str]: ...
+
+    def link_support_into_module(
+        self,
+        main_ir: str,
+        *,
+        dependency_ir_modules: list[str] | tuple[str, ...] | None,
+        interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None,
+        interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
+        opt_level: int,
+        profiler: _ArtifactProfiler,
+    ) -> str: ...
+
+    def emit_object(self, ir: str, output_path: str, *, opt_level: int) -> None: ...
+
+    def link_exe(
+        self,
+        obj_path: str,
+        exe_path: str,
+        *,
+        extra_objects: list[str],
+        profiler: _ArtifactProfiler,
+    ) -> None: ...
+
+    def link_shared_library(
+        self,
+        obj_path: str,
+        shared_library_path: str,
+        *,
+        extra_objects: list[str],
+        profiler: _ArtifactProfiler,
+    ) -> None: ...
+
+    def compile_to_object(
+        self,
+        filepath: str,
+        output: str,
+        *,
+        main_ir: str | None,
+        dependency_ir_modules: list[str] | tuple[str, ...] | None,
+        interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None,
+        interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
+        opt_level: int,
+        typeflow_return_gate: str | None,
+        profiler: _ArtifactProfiler,
+    ) -> str: ...
+
+    def create_static_archive_in_process(
+        self,
+        archive_path: str,
+        object_paths: tuple[str, ...],
+        *,
+        profiler: _ArtifactProfiler,
+    ) -> int: ...
+
+    def load_lljit(self) -> _LLJITArtifactModule: ...
+
+
+def _support_facade() -> _SupportFacade:
     """延迟读取兼容门面，使公开 monkeypatch/依赖注入契约继续生效。
 
     使用动态导入隔离 artifact 编排器与 support facade 的反向运行时依赖；
     support 在模块加载后才调用此函数，因此不会改变初始化顺序。
     """
 
-    return import_module("cyc.support")
+    return cast(_SupportFacade, cast(object, import_module("cyc.support")))
+
+
+def _materialization_inputs(
+    support: _SupportFacade,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
+) -> list[str]:
+    """读取 support facade 的兼容 ABI 输入转口。"""
+    return support._interface_abi_materialization_inputs(  # pyright: ignore[reportPrivateUsage]  # compatibility facade seam
+        interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+    )
 
 
 def _compile_to_exe(
@@ -93,10 +211,8 @@ def _compile_to_exe(
             profiler=profiler, context="cy build executable generation"
         )
     elif not linker_capability.available:
-        raise RuntimeError(
-            "cy build executable generation requires in-process executable "
-            f"linking: {linker_capability.message}"
-        )
+        error_prefix = "cy build executable generation requires in-process executable linking"
+        raise RuntimeError(f"{error_prefix}: {linker_capability.message}")
     dependency_objects = tuple(
         os.path.abspath(path) for path in (dependency_object_paths or ())
     )
@@ -114,9 +230,10 @@ def _compile_to_exe(
     linked_ir = support.link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        interface_abi_materialization_ir_modules=_materialization_inputs(
+            support,
+            interface_abi_materialization_ir_modules,
+            linkable_interface_abi_ir_modules,
         ),
         interface_abi_ir_modules=interface_abi_ir_modules,
         opt_level=normalized_opt_level,
@@ -168,10 +285,8 @@ def _compile_to_shared_library(
             context="cy build shared-library generation",
         )
     elif not linker_capability.available:
-        raise RuntimeError(
-            "cy build shared-library generation requires in-process shared-library linking: "
-            f"{linker_capability.message}"
-        )
+        error_prefix = "cy build shared-library generation requires in-process shared-library linking"
+        raise RuntimeError(f"{error_prefix}: {linker_capability.message}")
     dependency_objects = tuple(
         os.path.abspath(path) for path in (dependency_object_paths or ())
     )
@@ -189,9 +304,10 @@ def _compile_to_shared_library(
     linked_ir = support.link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        interface_abi_materialization_ir_modules=_materialization_inputs(
+            support,
+            interface_abi_materialization_ir_modules,
+            linkable_interface_abi_ir_modules,
         ),
         interface_abi_ir_modules=interface_abi_ir_modules,
         opt_level=normalized_opt_level,
@@ -248,9 +364,10 @@ def _compile_to_object(
     linked_ir = support.link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        interface_abi_materialization_ir_modules=_materialization_inputs(
+            support,
+            interface_abi_materialization_ir_modules,
+            linkable_interface_abi_ir_modules,
         ),
         interface_abi_ir_modules=interface_abi_ir_modules,
         opt_level=normalized_opt_level,
@@ -299,14 +416,15 @@ def _compile_to_static_archive(
         object_file = os.path.join(
             tmpdir, os.path.splitext(os.path.basename(filepath))[0] + ".o"
         )
-        support.compile_to_object(
+        _ = support.compile_to_object(
             filepath,
             object_file,
             main_ir=main_ir,
             dependency_ir_modules=dependency_ir_modules,
-            interface_abi_materialization_ir_modules=support._interface_abi_materialization_inputs(
-                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-                linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+            interface_abi_materialization_ir_modules=_materialization_inputs(
+                support,
+                interface_abi_materialization_ir_modules,
+                linkable_interface_abi_ir_modules,
             ),
             interface_abi_ir_modules=interface_abi_ir_modules,
             opt_level=normalized_opt_level,
@@ -314,7 +432,7 @@ def _compile_to_static_archive(
             profiler=profiler,
         )
         with profiler.stage("build.create_static_archive", output=archive_file):
-            support.create_static_archive_in_process(
+            _ = support.create_static_archive_in_process(
                 archive_file,
                 (object_file, *dependency_objects),
                 profiler=profiler,
@@ -329,7 +447,7 @@ def _emit_object(
     normalized_opt_level = parse_optimization_level(opt_level)
     lljit = support.load_lljit()
     try:
-        lljit.emit_object_file(
+        _ = lljit.emit_object_file(
             ir_str,
             output_path,
             opt_level=normalized_opt_level,
