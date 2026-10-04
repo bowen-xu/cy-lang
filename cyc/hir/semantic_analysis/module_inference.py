@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
-from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import (
     HirClass,
     HirFunction,
@@ -16,10 +16,8 @@ from cyc.hir.nodes import (
     HirTypeAlias,
     HirVarDecl,
 )
-from cyc.hir.semantic_analysis.type_alias_inference import (
-    collect_class_bindings,
-    collect_protocol_bindings,
-    collect_type_alias_bindings,
+from cyc.hir.semantic_analysis.module_binding_analyzer import (
+    ModuleBindingAnalyzer,
 )
 
 __all__: list[str] = [
@@ -83,29 +81,32 @@ class ModuleInferenceOrchestrator:
     """拥有模块级 HIR 推断的稳定阶段顺序。"""
 
     host: ModuleInferenceHost
+    binding_analyzer: ModuleBindingAnalyzer = field(default_factory=ModuleBindingAnalyzer)
 
     def run(self, module: HirModule) -> HirModule:
         """按绑定、声明、协议缓存和单态化顺序完成模块推断。"""
 
-        prepare_module_bindings(self.host, module)
+        prepare_module_bindings(self.host, module, self.binding_analyzer)
         infer_module_declarations(self.host, module)
         self.host.cache_protocol_runtime_classes()
         append_monomorphized_functions(self.host, module)
         return module
 
 
-def prepare_module_bindings(host: ModuleInferenceHost, module: HirModule) -> None:
+def prepare_module_bindings(
+    host: ModuleInferenceHost,
+    module: HirModule,
+    binding_analyzer: ModuleBindingAnalyzer | None = None,
+) -> None:
     """收集模块级类型、协议、别名和已初始化名称。"""
 
-    module_assigned = {
-        decl.name for decl in module.declarations if isinstance(decl, HirVarDecl)
-    }
+    snapshot = (binding_analyzer or ModuleBindingAnalyzer()).analyze(module)
     host.configure_module_bindings(
-        collect_class_bindings(module),
-        collect_type_alias_bindings(module),
-        collect_protocol_bindings(module),
-        grounding_for_module(module.name),
-        module_assigned,
+        snapshot.classes,
+        snapshot.type_aliases,
+        snapshot.protocols,
+        snapshot.grounding,
+        snapshot.module_assigned,
     )
 
 

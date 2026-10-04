@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Final, cast
 
 from cyc.hir.nodes import HirModule
+from cyc.hir.semantic_analysis.module_binding_analyzer import ModuleBindingAnalyzer
 from cyc.hir.semantic_analysis.type_alias_analyzer import TypeAliasInferenceAnalyzer
 from cyc.hir.semantic_analysis.type_inference import TypeInferrer
 from cyc.hir.semantic_analysis.type_inference_session import (
@@ -28,6 +29,9 @@ _DECLARATION_MODULE: Final[str] = (
 _SESSION_MODULE: Final[str] = "cyc.hir.semantic_analysis.type_inference_session"
 _TYPE_ALIAS_ANALYZER_MODULE: Final[str] = (
     "cyc.hir.semantic_analysis.type_alias_analyzer"
+)
+_MODULE_BINDING_ANALYZER_MODULE: Final[str] = (
+    "cyc.hir.semantic_analysis.module_binding_analyzer"
 )
 
 
@@ -183,6 +187,31 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
             TypeAliasInferenceAnalyzer,
         )
         self.assertIs(semantic.type_alias_analyzer.host, inferrer)
+
+    def test_module_binding_analyzer_is_session_owned_and_root_independent(self) -> None:
+        """模块 binding 收集由 session-owned analyzer 隔离。"""
+
+        tree = _tree(_MODULE_BINDING_ANALYZER_MODULE)
+        imports = {
+            node.module
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module is not None
+        }
+        self.assertNotIn(_ROOT_MODULE, imports)
+
+        inferrer = TypeInferrer()
+        semantic = cast(
+            TypeInferenceSemanticSession,
+            object.__getattribute__(inferrer, "_semantic_session"),
+        )
+        self.assertIsInstance(
+            semantic.binding_analyzer,
+            ModuleBindingAnalyzer,
+        )
+        self.assertIs(
+            semantic.binding_analyzer,
+            semantic.module_orchestrator.binding_analyzer,
+        )
 
 
 if __name__ == "__main__":

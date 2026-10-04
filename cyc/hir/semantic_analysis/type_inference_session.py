@@ -16,6 +16,9 @@ from cyc.hir.nodes import (
     HirType,
 )
 from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
+from cyc.hir.semantic_analysis.module_binding_analyzer import (
+    ModuleBindingAnalyzer,
+)
 from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceHost,
     ModuleInferenceOrchestrator,
@@ -177,10 +180,15 @@ class TypeInferenceSemanticSession:
     module_orchestrator: ModuleInferenceOrchestrator
     declaration_orchestrator: TypeInferenceDeclarationOrchestrator
     type_alias_analyzer: TypeAliasInferenceAnalyzer
+    binding_analyzer: ModuleBindingAnalyzer
 
     def __init__(self, host: TypeInferenceSemanticHost) -> None:
         self.inference = TypeInferenceSession()
-        self.module_orchestrator = ModuleInferenceOrchestrator(host)
+        self.binding_analyzer = ModuleBindingAnalyzer()
+        self.module_orchestrator = ModuleInferenceOrchestrator(
+            host,
+            self.binding_analyzer,
+        )
         self.declaration_orchestrator = TypeInferenceDeclarationOrchestrator(host)
         self.type_alias_analyzer = TypeAliasInferenceAnalyzer(host)
 
