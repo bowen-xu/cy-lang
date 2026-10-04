@@ -3254,6 +3254,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证 compiler coding-standard strict `608 modules / 0 findings`、compileall/Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构/feature 回归 `29 passed`；提交 `319b7711`。
 - 该批次只收口规范与静态 contract 证据，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership、cleanup 或 LLJIT/native ABI；三大 composition root 完整迁移、特殊长函数/大模块拆分和 PRE-013 最终门禁仍未完成。
 
+### 2026-10-05 PRE-013 handwritten BasedPyright boundary refresh
+
+- 按 `tools/generated_source_manifest.json` 排除 ANTLR、primitive registry 与 Unicode table 后，手写 Python 共 `1003` 个源文件；BasedPyright 当前为 `0 errors / 3160 warnings / 0 notes`。
+- `typeflow/` 与 `tools/` 已分别验证为 `0 errors / 0 warnings / 0 notes`；剩余 warnings 集中在 HIR/MIR/codegen mixin 的 protected-use、未消费返回值与 override contract，不能把它们误报为全仓 0/0。
+- 该快照确认生成代码未进入人工错误统计；全仓 warnings、三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和 PRE-013 ABI/LLJIT/native 最终门禁仍待完成。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

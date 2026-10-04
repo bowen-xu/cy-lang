@@ -3924,3 +3924,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - 该收口只涉及静态规范、显式类型和状态更新表达方式；不改变语法单元实现、推断顺序、异常 payload ownership、zero-cost EH、HIR/MIR/LLVM 或 LLJIT/native ABI。
 - 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构/feature 回归 `29 passed`，feature ownership audit `0 findings`；提交 `319b7711`。
 - 仍未完成：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数/大模块实际拆分、全仓 BasedPyright 0/0 与 PRE-013 最终 ABI/LLJIT/native 验证。
+
+### 2026-10-05 PRE-013 handwritten BasedPyright boundary refresh
+
+- 使用统一 generated-source manifest 排除生成代码后，手写 Python `1003` 个源文件的 BasedPyright 结果为 `0 errors / 3160 warnings / 0 notes`；`typeflow/` 与 `tools/` 已为 `0/0/0`。
+- 剩余 warning 主要来自 HIR/MIR/codegen 的 mixin protected-use、未消费返回值和 override contract；这些是解耦与静态 contract 的后续债务，不归因于 ANTLR/registry/Unicode 生成文件。
+- 该结果不能替代完整 composition-root 迁移、特殊长函数/大模块拆分或 PRE-013 最终 ABI/LLJIT/native 回归。
