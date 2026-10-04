@@ -3165,3 +3165,6 @@ slice/sequence 精准回归 `83 passed / 11 subtests`，提交 `cf0ae257`。该�
 2026-10-04 PRE-002 TypeFlow assignability collaborator boundary：将 `engine_assignability.py` 的泛型绑定、storage assignability、容器/引用/可调用值
 coercion 协作者显式绑定，移除 51 处跨职责私有访问告警。验证 BasedPyright、Ruff、compileall 与 assignability/generic 精准回归
 `160 passed / 225 subtests`，提交 `aa1ab53d`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow binary-effect collaborator boundary：将 `engine_binary_effects.py` 的 operator overload、membership sequence/iterator effect、
+static iterator cursor 与 unknown-call effect 协作者显式绑定，并清理隐式字符串拼接。验证 BasedPyright、Ruff、compileall 与 binary/membership 精准回归
+`216 passed / 23 subtests`，提交 `bbf056b3`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
