@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,530 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,481 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5852,3 +5852,6 @@ static container fact 和 ownership 协作者显式绑定，移除 48 个 protec
 2026-10-04 PRE-002 TypeFlow method-dispatch collaborator boundary：为 `engine_refine_method_dispatch.py` 的 interface slot、field storage、class
 dispatch 和 method lookup 协作者显式绑定，移除 49 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，interface/field/method
 精准回归 `49 passed`，提交 `348773a5`；当前 TypeFlow 快照为 `5 errors / 5,530 warnings`。
+2026-10-04 PRE-002 TypeFlow scalar builtin collaborator boundary：为 `engine_scalar_builtins.py` 的 orderability、pow/divmod、Unicode、print 和 primitive
+constructor 协作者显式绑定，移除 49 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，scalar builtin 精准回归
+`239 passed / 59 subtests`，提交 `e85a6d0a`；当前 TypeFlow 快照为 `5 errors / 5,481 warnings`。

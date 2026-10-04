@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow scalar builtin collaborator boundary
+
+- `typeflow/engine_scalar_builtins.py` 的 orderability、pow/divmod、Unicode、print 和 primitive constructor 协作者已显式绑定，移除 49 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，scalar builtin 精准回归 `239 passed / 59 subtests`，提交 `e85a6d0a`。
+- 本批次只收窄 scalar builtin 的跨职责调用边界，不改变 pow/divmod、Unicode、print、primitive constructor、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow method-dispatch collaborator boundary
 
 - `typeflow/engine_refine_method_dispatch.py` 的 interface slot、field storage、class dispatch 和 method lookup 协作者已显式绑定，移除 49 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，interface/field/method 精准回归 `49 passed`，提交 `348773a5`。
