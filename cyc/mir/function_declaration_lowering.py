@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import cast
 
 __all__: list[str] = ["FunctionDeclarationLoweringMixin"]
 
@@ -44,14 +45,14 @@ from cyc.mir.ir import (
 
 
 def _active_function(host: FunctionLoweringHost) -> MirFunction:
-    current = host._current_func
+    current = cast(MirFunction | None, host._current_func)
     if current is None:
         raise RuntimeError("function lowering requires an active MIR function")
     return current
 
 
 def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
-    current = host._current_block
+    current = cast(MirBasicBlock | None, host._current_block)
     if current is None:
         raise RuntimeError("function lowering requires an active MIR block")
     return current
@@ -372,7 +373,7 @@ class FunctionDeclarationLoweringMixin:
     def _build_zero_cost_main_uncaught_region(
         self: FunctionLoweringHost,
     ) -> MirEHRegion | None:
-        current_func = self._current_func
+        current_func = cast(MirFunction | None, self._current_func)
         if current_func is None:
             return None
         landing_block = current_func.new_block("main_uncaught_landing")

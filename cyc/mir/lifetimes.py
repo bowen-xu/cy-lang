@@ -305,9 +305,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                 self_var=elem_addr,
                 ctor=ctor,
                 args=meta.get("elem_ctor_args", []),
-                unwind_label=cleanup_landing.label
-                if cleanup_landing is not None
-                else None,
+                unwind_label=cleanup_landing.label,
             )
 
     def _build_zero_cost_array_ctor_cleanup_landing(
@@ -576,9 +574,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                 self_var=var,
                 ctor=ctor,
                 args=lowered_args,
-                unwind_label=cleanup_landing.label
-                if cleanup_landing is not None
-                else None,
+                unwind_label=cleanup_landing.label,
             )
             return var, expr.resolved_type
 

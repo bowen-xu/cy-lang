@@ -25,7 +25,7 @@ from cyc.mir.cleanup_contract import (
     required_current_function,
 )
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirVar
+from cyc.mir.ir import MirFunction, MirVar
 
 __all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
 
@@ -37,7 +37,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         allocation = self._var_map.get(name)
         if allocation is not None:
             return allocation
-        current_function = self._current_func
+        current_function = cast(MirFunction | None, self._current_func)
         if current_function is None:
             return None
         return next(

@@ -34,7 +34,7 @@ from cyc.mir.eh import (
     MirInvokeTerminator,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult, mir_hir_type
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CallExpressionLoweringMixin"]
 
@@ -488,13 +488,15 @@ class CallExpressionLoweringMixin(
     ) -> MirBasicBlock:
         """Emit a zero-cost EH invoke and continue lowering in its normal block."""
 
-        if self._current_func is None or self._current_block is None:
+        current_func = cast(MirFunction | None, self._current_func)
+        current_block = cast(MirBasicBlock | None, self._current_block)
+        if current_func is None or current_block is None:
             raise RuntimeError("Cannot emit invoke outside an active MIR function")
-        if self._current_block.terminator is not None:
+        if current_block.terminator is not None:
             raise RuntimeError("Cannot emit invoke from an already terminated block")
 
-        normal_block = self._current_func.new_block(normal_label_prefix)
-        self._current_block.terminator = MirInvokeTerminator(
+        normal_block = current_func.new_block(normal_label_prefix)
+        current_block.terminator = MirInvokeTerminator(
             callee=callee,
             args=tuple(args),
             normal_label=normal_block.label,

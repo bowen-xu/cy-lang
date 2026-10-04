@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
+from typing import cast
 
 __all__: list[str] = [
     "FunctionModuleLifecycleMixin",
@@ -34,6 +35,7 @@ from cyc.mir.function_contract import (
 )
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import (
+    MirBasicBlock,
     MirFunction,
     MirInstr,
     MirOperand,
@@ -129,19 +131,19 @@ class FunctionModuleLifecycleOrchestrator:
         """为仍未终止的函数 block 发射默认 return。"""
 
         host = self.host
-        if host._current_block is None or host._current_block.terminator is not None:
+        current_block = cast(MirBasicBlock | None, host._current_block)
+        current_func = cast(MirFunction | None, host._current_func)
+        if current_block is None or current_block.terminator is not None:
             return
         if (
-            host._current_func is None
-            or host._current_func.return_type is None
-            or host._is_none_type(host._current_func.return_type)
+            current_func is None
+            or current_func.return_type is None
+            or host._is_none_type(current_func.return_type)
         ):
-            host._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+            current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
             return
-        default_value = host._zero_value(
-            host._current_func, host._current_func.return_type
-        )
-        host._current_block.terminator = MirInstr(
+        default_value = host._zero_value(current_func, current_func.return_type)
+        current_block.terminator = MirInstr(
             opcode=Opcode.RET,
             lhs=MirOperand(kind="var", value=default_value),
         )
@@ -164,7 +166,8 @@ class FunctionModuleLifecycleMixin:
 
     def _emit_function_exit_cleanups(self: FunctionLoweringHost) -> None:
         self._emit_pending_destructors()
-        if self._current_func is not None and self._current_func.is_entrypoint:
+        current_func = cast(MirFunction | None, self._current_func)
+        if current_func is not None and current_func.is_entrypoint:
             self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
 
     def _needs_module_lifecycle_functions(self: FunctionLoweringHost) -> bool:
@@ -173,7 +176,7 @@ class FunctionModuleLifecycleMixin:
     def _emit_module_lifecycle_call(self: FunctionLoweringHost, name: str) -> None:
         if not self._needs_module_lifecycle_functions():
             return
-        current_block = self._current_block
+        current_block = cast(MirBasicBlock | None, self._current_block)
         if current_block is None:
             raise RuntimeError("module lifecycle call requires an active MIR block")
         if (
@@ -270,8 +273,8 @@ class FunctionModuleLifecycleMixin:
     def _preallocate_implicit_destructure_locals(
         self: FunctionLoweringHost, func: HirFunction
     ) -> None:
-        current_func = self._current_func
-        current_block = self._current_block
+        current_func = cast(MirFunction | None, self._current_func)
+        current_block = cast(MirBasicBlock | None, self._current_block)
         if current_func is None or current_block is None:
             raise RuntimeError("destructure preallocation requires an active function")
         for stmt in self._walk_statements(func.body):
