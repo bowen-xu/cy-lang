@@ -339,8 +339,8 @@ class MethodEffects:
         """应用单一 receiver type 的 builtin method effects。"""
         infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_sort_key_callback_effects = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -351,25 +351,18 @@ class MethodEffects:
             return TypeEnv.unreachable(), False
         if builtin_method_mutates_receiver(expr.method_name, receiver):
             if stop_iteration_only:
-                branch = apply_builtin_method_iterable_consumption_effects(
-                    expr.method_name,
-                    arg_exprs[1:],
-                    receiver,
-                    args,
-                    env,
-                    stop_iteration_only=True,
-                )
-                if expr.method_name == "sort":
-                    key, _ = list_sort_key_reverse_args(args)
-                    branch = apply_sort_key_callback_effects(
-                        "list.sort",
-                        key,
+                return (
+                    _apply_builtin_stop_iteration_effects(
+                        self,
+                        expr,
+                        arg_exprs,
                         receiver,
-                        branch,
+                        args,
+                        env,
                         call_site=call_site,
-                        stop_iteration_only=True,
-                    )
-                return branch, True
+                    ),
+                    True,
+                )
             root_name = field_assignment_root_name(expr.receiver)
             if root_name is not None:
                 record_param_mutation(root_name)
