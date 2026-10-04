@@ -61,7 +61,6 @@ from cyc.hir.semantic_analysis.type_inference_state_facade import (
     TypeInferenceStateFacade,
 )
 from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
-from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
 
 __all__: list[str] = ["TypeInferError", "TypeInferrer"]
 
@@ -93,7 +92,6 @@ class TypeInferrer(
     OperatorInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
-    VariantTypeSupportMixin,
     VariableInferenceMixin,
     TypeCheckSupportMixin,
 ):
