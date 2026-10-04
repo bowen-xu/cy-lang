@@ -3427,3 +3427,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - 对 `typeflow/` 155 个手写模块执行 Ruff `--line-length 100` 格式化，只调整括号、换行和导入排版，不改变 TypeFlow 算法、状态 owner、exception effect 或 HIR/MIR/LLVM 边界。
 - 验证：compileall、Ruff 与 TypeFlow 全量单元回归 `2388 passed / 587 subtests`；全手写 strict 从 `4889` 降至 `4745`，剩余类别仍仅为 `line-too-long`。BasedPyright 保持 `0 errors`，既有 protected-use/不必要 ignore 警告仍作为后续类型契约库存记录，不在本格式批次扩大范围。
+
+### 2026-10-05 PRE-001 tools format batch
+
+- 对 `tools/` 中 63 个手写脚本执行 Ruff `--line-length 100` 格式化；未触及生成 registry、Unicode 数据或 `lljit/`，不改变 gate schema、fail-closed evidence、ABI probe 或报告 JSON 契约。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；compiler feature/dependency/callable-storage/gate 精准回归 `225 passed / 688 subtests`。全手写 strict 从 `4745` 降至 `4741`，剩余仍仅为 `line-too-long`；包含实际优化运行的宽筛选未作为本批次的绿灯证据。

@@ -232,9 +232,7 @@ def _audit_all_imports(
                 continue
             if target.role == _COMPOSITION_ROOT_ROLE:
                 findings.append(
-                    FeatureOwnershipFinding(
-                        "composition-root-import", relative, line, target_name
-                    )
+                    FeatureOwnershipFinding("composition-root-import", relative, line, target_name)
                 )
             elif target.role in _BOUNDARY_ROLES:
                 continue

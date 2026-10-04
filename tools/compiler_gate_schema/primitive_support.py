@@ -220,17 +220,13 @@ def validate(summary: dict[str, object]) -> str | None:
     required_operator_symbols = sorted(
         {symbol for targets in required_operator_targets.values() for symbol in targets}
     )
-    missing_o0_expected_symbols = sorted(
-        set(required_operator_symbols) - set(expected_symbols)
-    )
+    missing_o0_expected_symbols = sorted(set(required_operator_symbols) - set(expected_symbols))
     if missing_o0_expected_symbols:
         return (
             "primitive_support O0 inline body summary missing required expected symbol(s): "
             + ", ".join(missing_o0_expected_symbols)
         )
-    missing_o0_used_symbols = sorted(
-        set(required_operator_symbols) - set(used_inline_symbols)
-    )
+    missing_o0_used_symbols = sorted(set(required_operator_symbols) - set(used_inline_symbols))
     if missing_o0_used_symbols:
         return (
             "primitive_support O0 inline body summary missing required used symbol(s): "

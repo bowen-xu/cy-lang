@@ -25,9 +25,7 @@ def validate(summary: dict[str, object]) -> str | None:
     for summary_field, container in summary.items():
         if summary_field in {"passed", "checks", "errors"} or not isinstance(container, dict):
             continue
-        dynamic_ir_failures = failing_strict_true_checks(
-            cast(dict[str, object], container)
-        )
+        dynamic_ir_failures = failing_strict_true_checks(cast(dict[str, object], container))
         if dynamic_ir_failures:
             return (
                 f"external_lifecycle {summary_field} dynamic IR check did not pass: "

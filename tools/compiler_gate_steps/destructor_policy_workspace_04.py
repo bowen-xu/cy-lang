@@ -66,24 +66,22 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.local_constructor_method_call_ir_checks["has_invoke_destructor"] = (
             _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
         )
-        state.local_constructor_method_call_ir_checks["has_local_method_call"] = (
-            _llvm_ir_has_call(state.dtor_ir, "void", "Helper__fail")
+        state.local_constructor_method_call_ir_checks["has_local_method_call"] = _llvm_ir_has_call(
+            state.dtor_ir, "void", "Helper__fail"
         )
-        state.local_constructor_method_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.local_constructor_method_call_ir_checks["has_clean_destructor_cleanup_signature"] = (
+            bool(state.main_ir)
+        )
         state.local_constructor_method_call_ir_checks["has_no_legacy_state"] = (
             _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir)
         )
         state.local_constructor_method_call_ir_checks["has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
         )
-        state.checks["allows_local_constructor_method_exception_propagating_call"] = (
-            all(state.local_constructor_method_call_ir_checks.values())
+        state.checks["allows_local_constructor_method_exception_propagating_call"] = all(
+            state.local_constructor_method_call_ir_checks.values()
         )
-        if not state.checks[
-            "allows_local_constructor_method_exception_propagating_call"
-        ]:
+        if not state.checks["allows_local_constructor_method_exception_propagating_call"]:
             state.errors.append(
                 "throwing destructor local-constructor-method call did not produce "
                 + "expected clean EH IR"
@@ -122,27 +120,27 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.main_ir = _llvm_function_ir(state.ir, "main")
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
         state.outer_ir = _llvm_function_ir(state.ir, "Factory__outer")
-        state.nested_helper_local_constructor_method_call_ir_checks[
-            "has_invoke_destructor"
-        ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
-        state.nested_helper_local_constructor_method_call_ir_checks[
-            "has_helper_call"
-        ] = _llvm_ir_has_call(state.dtor_ir, "void", "Factory__outer")
-        state.nested_helper_local_constructor_method_call_ir_checks[
-            "has_local_method_call"
-        ] = _llvm_ir_has_call(state.outer_ir, "void", "Helper__fail")
+        state.nested_helper_local_constructor_method_call_ir_checks["has_invoke_destructor"] = (
+            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        )
+        state.nested_helper_local_constructor_method_call_ir_checks["has_helper_call"] = (
+            _llvm_ir_has_call(state.dtor_ir, "void", "Factory__outer")
+        )
+        state.nested_helper_local_constructor_method_call_ir_checks["has_local_method_call"] = (
+            _llvm_ir_has_call(state.outer_ir, "void", "Helper__fail")
+        )
         state.nested_helper_local_constructor_method_call_ir_checks[
             "has_clean_destructor_cleanup_signature"
         ] = bool(state.main_ir)
-        state.nested_helper_local_constructor_method_call_ir_checks[
-            "has_no_legacy_state"
-        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
-        state.nested_helper_local_constructor_method_call_ir_checks[
-            "has_no_call_exc_flag"
-        ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
-        state.checks[
-            "allows_nested_helper_local_constructor_method_exception_propagating_call"
-        ] = all(state.nested_helper_local_constructor_method_call_ir_checks.values())
+        state.nested_helper_local_constructor_method_call_ir_checks["has_no_legacy_state"] = (
+            _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        )
+        state.nested_helper_local_constructor_method_call_ir_checks["has_no_call_exc_flag"] = (
+            _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
+        )
+        state.checks["allows_nested_helper_local_constructor_method_exception_propagating_call"] = (
+            all(state.nested_helper_local_constructor_method_call_ir_checks.values())
+        )
         if not state.checks[
             "allows_nested_helper_local_constructor_method_exception_propagating_call"
         ]:
@@ -160,8 +158,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_local_constructor_field_method_call_path = (
-        state.tmp_path
-        / "throwing_nested_helper_local_constructor_field_method_destructor.cy"
+        state.tmp_path / "throwing_nested_helper_local_constructor_field_method_destructor.cy"
     )
     _ = state.nested_helper_local_constructor_field_method_call_path.write_text(
         textwrap.dedent(
@@ -190,26 +187,24 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.nested_helper_local_constructor_field_method_call_ir_checks[
             "has_invoke_destructor"
         ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
-        state.nested_helper_local_constructor_field_method_call_ir_checks[
-            "has_helper_call"
-        ] = _llvm_ir_has_call(state.dtor_ir, "void", "Factory__outer")
+        state.nested_helper_local_constructor_field_method_call_ir_checks["has_helper_call"] = (
+            _llvm_ir_has_call(state.dtor_ir, "void", "Factory__outer")
+        )
         state.nested_helper_local_constructor_field_method_call_ir_checks[
             "has_local_field_method_call"
         ] = _llvm_ir_has_call(state.outer_ir, "void", "Leaf__fail")
         state.nested_helper_local_constructor_field_method_call_ir_checks[
             "has_clean_destructor_cleanup_signature"
         ] = bool(state.main_ir)
-        state.nested_helper_local_constructor_field_method_call_ir_checks[
-            "has_no_legacy_state"
-        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.nested_helper_local_constructor_field_method_call_ir_checks["has_no_legacy_state"] = (
+            _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        )
         state.nested_helper_local_constructor_field_method_call_ir_checks[
             "has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
         state.checks[
             "allows_nested_helper_local_constructor_field_method_exception_propagating_call"
-        ] = all(
-            state.nested_helper_local_constructor_field_method_call_ir_checks.values()
-        )
+        ] = all(state.nested_helper_local_constructor_field_method_call_ir_checks.values())
         if not state.checks[
             "allows_nested_helper_local_constructor_field_method_exception_propagating_call"
         ]:
@@ -227,8 +222,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.nested_helper_local_constructor_field_alias_method_call_path = (
-        state.tmp_path
-        / "throwing_nested_helper_local_constructor_field_alias_destructor.cy"
+        state.tmp_path / "throwing_nested_helper_local_constructor_field_alias_destructor.cy"
     )
     _ = state.nested_helper_local_constructor_field_alias_method_call_path.write_text(
         textwrap.dedent(
@@ -274,9 +268,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
         state.checks[
             "allows_nested_helper_local_constructor_field_alias_exception_propagating_call"
-        ] = all(
-            state.nested_helper_local_constructor_field_alias_method_call_ir_checks.values()
-        )
+        ] = all(state.nested_helper_local_constructor_field_alias_method_call_ir_checks.values())
         if not state.checks[
             "allows_nested_helper_local_constructor_field_alias_exception_propagating_call"
         ]:

@@ -128,8 +128,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            "vref dynamic return match binding guard failed: "
-            + f"{type(exc).__name__}: {exc}"
+            "vref dynamic return match binding guard failed: " + f"{type(exc).__name__}: {exc}"
         )
     try:
         state.check_variant_method_return_binding(
@@ -191,6 +190,5 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            "variant method return match binding guard failed: "
-            + f"{type(exc).__name__}: {exc}"
+            "variant method return match binding guard failed: " + f"{type(exc).__name__}: {exc}"
         )

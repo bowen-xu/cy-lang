@@ -190,9 +190,7 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
         report.get("lowering_issue_count")
     )
     if report.get("failure_allowed"):
-        summary["allowed_load_failure_count"] = (
-            int_value(summary["allowed_load_failure_count"]) + 1
-        )
+        summary["allowed_load_failure_count"] = int_value(summary["allowed_load_failure_count"]) + 1
     summary_counts = summary["counts"]
     if not isinstance(summary_counts, dict):
         raise TypeError("summary counts must be a dict")
@@ -246,13 +244,15 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
         if isinstance(report_enforcement_counts, dict):
             report_enforcement_counts = cast(dict[str, object], report_enforcement_counts)
             for status in _ENFORCEMENT_STATUSES:
-                enforcement_counts[status] = _int_value(enforcement_counts.get(status, 0)) + _int_value(
-                    report_enforcement_counts.get(status, 0)
-                )
+                enforcement_counts[status] = _int_value(
+                    enforcement_counts.get(status, 0)
+                ) + _int_value(report_enforcement_counts.get(status, 0))
             for status, count in report_enforcement_counts.items():
                 if status in _ENFORCEMENT_STATUSES:
                     continue
-                enforcement_counts[status] = _int_value(enforcement_counts.get(status, 0)) + _int_value(count)
+                enforcement_counts[status] = _int_value(
+                    enforcement_counts.get(status, 0)
+                ) + _int_value(count)
     entries = summary["entries"]
     diagnostics = summary["diagnostics"]
     lowering_issues = summary["lowering_issues"]
@@ -340,9 +340,9 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
         summary_validation["before_pending_write_count"] = _int_value(
             summary_validation.get("before_pending_write_count", 0)
         ) + _int_value(report_validation.get("before_pending_write_count", 0))
-        summary_validation["failure_count"] = _int_value(summary_validation.get("failure_count", 0)) + _int_value(
-            report_validation.get("failure_count", 0)
-        )
+        summary_validation["failure_count"] = _int_value(
+            summary_validation.get("failure_count", 0)
+        ) + _int_value(report_validation.get("failure_count", 0))
         report_validation_enforcement = report_validation.get("enforcement", {})
         if isinstance(report_validation_enforcement, dict):
             report_validation_enforcement = cast(dict[str, object], report_validation_enforcement)
@@ -361,9 +361,9 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
                 validation_counts = cast(dict[str, object], validation_counts)
                 report_validation_counts = cast(dict[str, object], report_validation_counts)
                 for status in _ENFORCEMENT_STATUSES:
-                    validation_counts[status] = _int_value(validation_counts.get(status, 0)) + _int_value(
-                        report_validation_counts.get(status, 0)
-                    )
+                    validation_counts[status] = _int_value(
+                        validation_counts.get(status, 0)
+                    ) + _int_value(report_validation_counts.get(status, 0))
 
 
 def print_summary_report(summary: dict[str, object]) -> None:

@@ -62,16 +62,12 @@ class _Function(Protocol):
 class _Ll(Protocol):
     """声明 gate 探针需要的最小 LLVM provider 接口。"""
 
-    def create_function_type(
-        self, return_type: object, arg_types: list[object]
-    ) -> object:
+    def create_function_type(self, return_type: object, arg_types: list[object]) -> object:
         """构造后端函数类型。"""
 
         ...
 
-    def create_function(
-        self, module: object, function_type: object, name: str
-    ) -> _Function:
+    def create_function(self, module: object, function_type: object, name: str) -> _Function:
         """创建后端函数。"""
 
         ...
@@ -194,9 +190,7 @@ class _CallableStorageVerifyState(Protocol):
     HirPrimitiveType: type[HirPrimitiveType]
     PrimitiveKind: type[PrimitiveKind]
     clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
-    bind_storage_value_metadata_from_meta: Callable[
-        [MirVar, HirType, dict[str, object]], None
-    ]
+    bind_storage_value_metadata_from_meta: Callable[[MirVar, HirType, dict[str, object]], None]
     errors: list[str]
     int64_type: HirType
     callable_int: HirType
@@ -261,9 +255,7 @@ class _CallableStorageVerifyState(Protocol):
     array_scope_cleanup_lowering_ok: bool
 
 
-def _dest_storage_description(
-    instruction: MirInstr, prefixes: tuple[str, ...]
-) -> str | None:
+def _dest_storage_description(instruction: MirInstr, prefixes: tuple[str, ...]) -> str | None:
     """返回满足名称前缀的 MIR destination storage ABI 描述。"""
 
     destination = instruction.dest
@@ -356,9 +348,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_array_lifecycle",
         )
         state.block = state.array_lifecycle_fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.array_meta = {
             "array_type": state.array_callable_type,
             "callable_storage_abi": state.abis["array_callable"],
@@ -394,16 +384,10 @@ def run(state: _CallableStorageVerifyState) -> object:
             )
         )
         state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
-    state.array_lifecycle_abis = state.seen_array_layout_abis[
-        state.array_lifecycle_seen_offset :
-    ]
+    state.array_lifecycle_abis = state.seen_array_layout_abis[state.array_lifecycle_seen_offset :]
     state.array_iterator_layout_seen_offset = len(state.seen_array_layout_abis)
-    state.array_iterator_layout_type = state.HirUnresolvedType(
-        name="array.iterator.storage"
-    )
-    state.array_iterator_layout_type.iterator_metadata.inner = (
-        state.array_callable_type.inner
-    )
+    state.array_iterator_layout_type = state.HirUnresolvedType(name="array.iterator.storage")
+    state.array_iterator_layout_type.iterator_metadata.inner = state.array_callable_type.inner
     state.array_iterator_layout_type.iterator_metadata.array_size = cast(
         int, state.array_callable_type.size
     )
@@ -426,9 +410,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.array_read_lowering_ok = False
     try:
         state.array_read_elem_type = state.HirTupleType(elements=[state.callable_int])
-        state.array_read_type = state.HirArrayType(
-            inner=state.array_read_elem_type, size=2
-        )
+        state.array_read_type = state.HirArrayType(inner=state.array_read_elem_type, size=2)
         state.values_ref = state.HirNameRef(name="values")
         state.values_ref.resolved_type = state.array_read_type
         state.index = state.HirLiteral(value=0, kind="int")
@@ -443,9 +425,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.item_decl.resolved_type = state.array_read_elem_type
         state.loop_values_ref = state.HirNameRef(name="values")
         state.loop_values_ref.resolved_type = state.array_read_type
-        state.loop = state.HirFor(
-            target="loop_item", iterable=state.loop_values_ref, body=[]
-        )
+        state.loop = state.HirFor(target="loop_item", iterable=state.loop_values_ref, body=[])
         state.iter_type = state.HirUnresolvedType(name="array.iterator")
         state.iter_type.iterator_metadata.inner = state.array_read_elem_type
         state.iter_type.iterator_metadata.array_size = 2
@@ -461,9 +441,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.iter_decl.resolved_type = state.iter_type
         state.iter_ref = state.HirNameRef(name="it")
         state.iter_ref.resolved_type = state.iter_type
-        state.saved_loop = state.HirFor(
-            target="saved_loop_item", iterable=state.iter_ref, body=[]
-        )
+        state.saved_loop = state.HirFor(target="saved_loop_item", iterable=state.iter_ref, body=[])
         state.needle_ref = state.HirNameRef(name="needle")
         state.needle_ref.resolved_type = state.array_read_elem_type
         state.membership_values_ref = state.HirNameRef(name="values")
@@ -471,9 +449,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.contains = state.HirBinOp(
             op="in", left=state.needle_ref, right=state.membership_values_ref
         )
-        state.contains.resolved_type = state.HirPrimitiveType(
-            kind=state.PrimitiveKind.BOOL
-        )
+        state.contains.resolved_type = state.HirPrimitiveType(kind=state.PrimitiveKind.BOOL)
         state.contains_decl = state.HirVarDecl(
             name="has_item",
             type_annotation=state.contains.resolved_type,
@@ -486,9 +462,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             name="callable_storage_abi_gate_array_read",
             params=[
                 state.HirParam(name="values", type_annotation=state.array_read_type),
-                state.HirParam(
-                    name="needle", type_annotation=state.array_read_elem_type
-                ),
+                state.HirParam(name="needle", type_annotation=state.array_read_elem_type),
             ],
             return_type=state.int64_type,
             body=[
@@ -555,17 +529,12 @@ def run(state: _CallableStorageVerifyState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            "array read lowering recursive ABI probe failed: "
-            + f"{type(exc).__name__}: {exc}"
+            "array read lowering recursive ABI probe failed: " + f"{type(exc).__name__}: {exc}"
         )
     state.array_constructor_assignment_lowering_ok = False
     try:
-        state.array_mutation_elem_type = state.HirTupleType(
-            elements=[state.callable_int]
-        )
-        state.array_mutation_type = state.HirArrayType(
-            inner=state.array_mutation_elem_type, size=1
-        )
+        state.array_mutation_elem_type = state.HirTupleType(elements=[state.callable_int])
+        state.array_mutation_type = state.HirArrayType(inner=state.array_mutation_elem_type, size=1)
 
         def array_callable_tuple_value() -> HirTupleLiteral:
             """提供工具层的 array_callable_tuple_value 操作。"""
@@ -611,9 +580,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             ],
         )
         state.lowered = state.MirLowerer().lower_module(
-            state.HirModule(
-                name="array_constructor_assignment_gate", declarations=[state.func]
-            )
+            state.HirModule(name="array_constructor_assignment_gate", declarations=[state.func])
         )
         state.lowered_func = next(
             item
@@ -624,18 +591,13 @@ def run(state: _CallableStorageVerifyState) -> object:
             description
             for block in state.lowered_func.blocks.values()
             for instr in block.instructions
-            if (description := _dest_storage_description(instr, ("%array",)))
-            is not None
+            if (description := _dest_storage_description(instr, ("%array",))) is not None
         ]
         state.array_mutation_addr_shapes = [
             description
             for block in state.lowered_func.blocks.values()
             for instr in block.instructions
-            if (
-                description := _dest_storage_description(
-                    instr, ("%arr_gep", "%arr_elem")
-                )
-            )
+            if (description := _dest_storage_description(instr, ("%arr_gep", "%arr_elem")))
             is not None
         ]
         state.array_mutation_store_shapes = [

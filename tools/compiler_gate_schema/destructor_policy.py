@@ -394,9 +394,7 @@ def validate(summary: dict[str, object]) -> str | None:
         return _missing_field(
             "object", "local_constructor_field_method_exception_propagating_call_ir"
         )
-    local_constructor_field_method_ir = cast(
-        dict[str, object], local_constructor_field_method_ir
-    )
+    local_constructor_field_method_ir = cast(dict[str, object], local_constructor_field_method_ir)
     for field in (
         "has_invoke_destructor",
         "has_local_field_method_call",
@@ -416,9 +414,7 @@ def validate(summary: dict[str, object]) -> str | None:
         return _missing_field(
             "object", "local_constructor_field_alias_exception_propagating_call_ir"
         )
-    local_constructor_field_alias_ir = cast(
-        dict[str, object], local_constructor_field_alias_ir
-    )
+    local_constructor_field_alias_ir = cast(dict[str, object], local_constructor_field_alias_ir)
     for field in (
         "has_invoke_destructor",
         "has_local_field_alias_method_call",

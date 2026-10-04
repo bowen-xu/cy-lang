@@ -171,7 +171,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
             re.search(
                 r'(?:call|invoke)\s+i64\s+%"?(?:invoke_)?callable_code[^"\s(]*"?\('
                 + r'(?:i8\*|ptr)\s+%"?(?:invoke_)?callable_env[^",\s)]*"?,\s+'
-                + rf'i64\s+{callable_arg}\)',
+                + rf"i64\s+{callable_arg}\)",
                 ir,
             )
             is not None

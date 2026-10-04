@@ -129,9 +129,7 @@ def validate(summary: dict[str, object]) -> str | None:
     legacy_callable_adapter_inventory = summary.get("legacy_callable_adapter_inventory")
     if not isinstance(legacy_callable_adapter_inventory, dict):
         return _missing_field("object", "legacy_callable_adapter_inventory")
-    legacy_callable_adapter_inventory = cast(
-        dict[str, object], legacy_callable_adapter_inventory
-    )
+    legacy_callable_adapter_inventory = cast(dict[str, object], legacy_callable_adapter_inventory)
     adapter_allowed_symbols = legacy_callable_adapter_inventory.get("allowed_symbols")
     if not isinstance(adapter_allowed_symbols, list) or not all(
         isinstance(item, str) for item in cast(list[object], adapter_allowed_symbols)

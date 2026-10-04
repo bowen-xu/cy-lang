@@ -23,25 +23,17 @@ def callable_cleanup_helpers_require_explicit_clean(
         三个 helper 均满足显式 clean ABI 时返回 True。
     """
 
-    copy_source = method_source(
-        codegen_calls_source, "_emit_callable_copy_value"
-    )
-    free_source = method_source(
-        codegen_calls_source, "_emit_callable_free_value"
-    )
-    destructor_source = method_source(
-        codegen_container_cleanup_source, "_callable_dtor_for_type"
-    )
+    copy_source = method_source(codegen_calls_source, "_emit_callable_copy_value")
+    free_source = method_source(codegen_calls_source, "_emit_callable_free_value")
+    destructor_source = method_source(codegen_container_cleanup_source, "_callable_dtor_for_type")
     return (
         "clean: bool = False" not in copy_source
         and "clean: bool = False" not in free_source
         and "clean: bool = False" not in destructor_source
         and "clean: bool" in copy_source
         and "clean: bool" in free_source
-        and 'reject_legacy_callable_value_generation("callable copy helper")'
-        in copy_source
-        and 'reject_legacy_callable_value_generation("callable free helper")'
-        in free_source
+        and 'reject_legacy_callable_value_generation("callable copy helper")' in copy_source
+        and 'reject_legacy_callable_value_generation("callable free helper")' in free_source
         and "_llvm_clean_callable_type(callable_type)" in copy_source
         and "_llvm_clean_callable_type(callable_type)" in free_source
         and "_llvm_callable_type_for_abi(callable_type, clean=clean)" not in copy_source
@@ -51,6 +43,5 @@ def callable_cleanup_helpers_require_explicit_clean(
         in destructor_source
         and "__cy_callable_clean_dtor_" in destructor_source
         and "_llvm_clean_callable_type(hir_type)" in destructor_source
-        and "_llvm_callable_type_for_abi(hir_type, clean=clean)"
-        not in destructor_source
+        and "_llvm_callable_type_for_abi(hir_type, clean=clean)" not in destructor_source
     )

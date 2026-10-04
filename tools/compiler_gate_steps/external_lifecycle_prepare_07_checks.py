@@ -23,9 +23,7 @@ class ExternalLifecyclePrepare07Checks:
     dependency_module_global_tuple_dict_list_rollback: dict[str, bool]
 
 
-def initial_external_lifecycle_prepare_07_checks() -> (
-    ExternalLifecyclePrepare07Checks
-):
+def initial_external_lifecycle_prepare_07_checks() -> ExternalLifecyclePrepare07Checks:
     """创建 prepare-07 的 fail-closed IR 检查初始状态。"""
 
     return ExternalLifecyclePrepare07Checks(

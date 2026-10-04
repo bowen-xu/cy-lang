@@ -66,9 +66,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             "__del__ cannot call exception-propagating function" in str(exc)
         )
         if not state.checks["rejects_hidden_helper_restricted_boundary"]:
-            state.errors.append(
-                f"unexpected destructor hidden-helper-boundary diagnostic: {exc}"
-            )
+            state.errors.append(f"unexpected destructor hidden-helper-boundary diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "unexpected destructor hidden-helper-boundary exception: "

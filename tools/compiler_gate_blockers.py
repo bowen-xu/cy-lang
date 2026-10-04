@@ -32,9 +32,7 @@ def _stage_evidence_is_green(evidence: Mapping[str, object]) -> bool:
     )
 
 
-def _matrix_category_passed(
-    evidence: Mapping[str, object], *categories: str
-) -> dict[str, object]:
+def _matrix_category_passed(evidence: Mapping[str, object], *categories: str) -> dict[str, object]:
     matrix = evidence.get("completion_matrix")
     if not isinstance(matrix, dict):
         return {
@@ -74,9 +72,7 @@ def _blocker_stage_evidence(
         exception_map = object_map(exception_summary)
         cy_totals = object_map(object_map(exception_map.get("cy_sources")).get("totals"))
         adapter_inventory = object_map(exception_map.get("legacy_callable_adapter_inventory"))
-        boundary_policy = object_map(
-            exception_map.get("legacy_exception_abi_boundary_policy")
-        )
+        boundary_policy = object_map(exception_map.get("legacy_exception_abi_boundary_policy"))
         return {
             "legacy_callable_storage_targets": cy_totals.get("legacy_callable_storage_targets"),
             "legacy_callable_adapter_inventory_total": adapter_inventory.get("total"),

@@ -86,16 +86,12 @@ class _Function(Protocol):
 class _Ll(Protocol):
     """声明 gate 探针需要的最小 LLVM provider 接口。"""
 
-    def create_function_type(
-        self, return_type: object, arg_types: list[object]
-    ) -> object:
+    def create_function_type(self, return_type: object, arg_types: list[object]) -> object:
         """构造后端函数类型。"""
 
         ...
 
-    def create_function(
-        self, module: object, function_type: object, name: str
-    ) -> _Function:
+    def create_function(self, module: object, function_type: object, name: str) -> _Function:
         """创建后端函数。"""
 
         ...
@@ -267,9 +263,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     Returns:
         更新后的 gate 状态。"""
     state.dict_iterator_type.iterator_metadata.value = state.int64_type
-    state.dict_values_iterator_type = state.HirUnresolvedType(
-        name="dict.values.iterator"
-    )
+    state.dict_values_iterator_type = state.HirUnresolvedType(name="dict.values.iterator")
     state.dict_values_iterator_type.iterator_metadata.key = state.int64_type
     state.dict_values_iterator_type.iterator_metadata.value = state.int64_type
     state.dict_items_iterator_type = state.HirUnresolvedType(name="dict.items.iterator")
@@ -312,9 +306,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.function_ref_signature_uses_recursive_inner_storage_abi = (
         "return_ref_inner_callable_storage_abi" in state.declare_function_source
         and "ref_inner_callable_storage_abi" in state.declare_function_source
-        and (
-            "self._llvm_type_for_callable_storage_abi(" in state.declare_function_source
-        )
+        and ("self._llvm_type_for_callable_storage_abi(" in state.declare_function_source)
         and ("return_hir_type.inner" in state.declare_function_source)
         and ("parameter_type.inner" in state.declare_function_source)
     )
@@ -326,9 +318,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.array_signature_type
     )
     if state.array_signature_abi is not None:
-        state.array_param = state.MirVar(
-            name="%array_value", type=state.array_signature_type
-        )
+        state.array_param = state.MirVar(name="%array_value", type=state.array_signature_type)
         state.array_param.callable_storage_abi = state.array_signature_abi
         state.array_func = state.MirFunction(
             name="callable_storage_abi_gate_array_signature",
@@ -377,8 +367,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         array_copy_payload = state.array_copy_instr.rhs
         array_copy_value: dict[str, object] = (
             cast(dict[str, object], array_copy_payload.value)
-            if array_copy_payload is not None
-            and isinstance(array_copy_payload.value, dict)
+            if array_copy_payload is not None and isinstance(array_copy_payload.value, dict)
             else {}
         )
         state.array_copy_abi = cast(
@@ -391,11 +380,9 @@ def run(state: _CallableStorageVerifyState) -> object:
         )
         state.lowering_consumes_return_abi = (
             state.array_copy_abi is not None
-            and _describe_storage_abi(state.array_copy_abi)
-            == "array(tuple(callable(clean)))"
+            and _describe_storage_abi(state.array_copy_abi) == "array(tuple(callable(clean)))"
             and array_copy_dest_abi is not None
-            and _describe_storage_abi(array_copy_dest_abi)
-            == "array(tuple(callable(clean)))"
+            and _describe_storage_abi(array_copy_dest_abi) == "array(tuple(callable(clean)))"
         )
         state.array_return_seen_offset = len(state.seen_array_retain_abis)
         if state.array_signature_abi is not None:
@@ -408,16 +395,12 @@ def run(state: _CallableStorageVerifyState) -> object:
                 "callable_storage_abi_gate_array_return_codegen",
             )
             state.block = state.return_codegen_fn.append_basic_block("entry")
-            state.layout_codegen.set_codegen_builder(
-                state.ll.create_ir_builder_at(state.block)
-            )
+            state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
             state.source = state.MirVar(
                 name="%array_return_source", type=state.array_signature_type
             )
             state.source.callable_storage_abi = state.array_signature_abi
-            state.dest = state.MirVar(
-                name="%array_return_dest", type=state.array_signature_type
-            )
+            state.dest = state.MirVar(name="%array_return_dest", type=state.array_signature_type)
             state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
                 state.source,
                 state.ll.create_constant(
@@ -442,9 +425,7 @@ def run(state: _CallableStorageVerifyState) -> object:
                 )
             )
             state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
-        state.array_return_abis = state.seen_array_retain_abis[
-            state.array_return_seen_offset :
-        ]
+        state.array_return_abis = state.seen_array_retain_abis[state.array_return_seen_offset :]
         state.array_return_boundary_ok = (
             state.lowering_consumes_return_abi
             and "array(tuple(callable(clean)))" in state.array_return_abis
@@ -472,9 +453,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             lowered = state.MirLowerer().lower_module(
                 state.HirModule(name=f"{func_name}_module", declarations=[func])
             )
-            lowered_func = next(
-                item for item in lowered.functions if item.name == func_name
-            )
+            lowered_func = next(item for item in lowered.functions if item.name == func_name)
             copy_instr = next(
                 instr
                 for block in lowered_func.blocks.values()
@@ -590,16 +569,12 @@ def run(state: _CallableStorageVerifyState) -> object:
                 "callable_storage_abi_gate_array_cleanup",
             )
             state.block = state.cleanup_fn.append_basic_block("entry")
-            state.layout_codegen.set_codegen_builder(
-                state.ll.create_ir_builder_at(state.block)
-            )
+            state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
             state.array_var = state.MirVar(
                 name="%array_cleanup_source", type=state.array_signature_type
             )
-            state.array_llvm_type = (
-                state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
-                    state.array_signature_type, state.array_signature_abi
-                )
+            state.array_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
+                state.array_signature_type, state.array_signature_abi
             )
             state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
                 state.array_var,
@@ -634,12 +609,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             )
             if not state.layout_codegen._builder.block.is_terminated:  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
                 state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
-        state.array_cleanup_abis = state.seen_array_cleanup_abis[
-            state.array_cleanup_seen_offset :
-        ]
-        state.array_cleanup_ok = (
-            state.array_cleanup_abis.count("tuple(callable(clean))") >= 2
-        )
+        state.array_cleanup_abis = state.seen_array_cleanup_abis[state.array_cleanup_seen_offset :]
+        state.array_cleanup_ok = state.array_cleanup_abis.count("tuple(callable(clean))") >= 2
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"

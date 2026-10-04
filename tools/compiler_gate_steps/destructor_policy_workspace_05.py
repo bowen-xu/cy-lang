@@ -78,9 +78,9 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.local_constructor_field_method_call_ir_checks["has_invoke_destructor"] = (
             _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
         )
-        state.local_constructor_field_method_call_ir_checks[
-            "has_local_field_method_call"
-        ] = _llvm_ir_has_call(state.dtor_ir, "void", "Leaf__fail")
+        state.local_constructor_field_method_call_ir_checks["has_local_field_method_call"] = (
+            _llvm_ir_has_call(state.dtor_ir, "void", "Leaf__fail")
+        )
         state.local_constructor_field_method_call_ir_checks[
             "has_clean_destructor_cleanup_signature"
         ] = bool(state.main_ir)
@@ -90,12 +90,10 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.local_constructor_field_method_call_ir_checks["has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
         )
-        state.checks[
-            "allows_local_constructor_field_method_exception_propagating_call"
-        ] = all(state.local_constructor_field_method_call_ir_checks.values())
-        if not state.checks[
-            "allows_local_constructor_field_method_exception_propagating_call"
-        ]:
+        state.checks["allows_local_constructor_field_method_exception_propagating_call"] = all(
+            state.local_constructor_field_method_call_ir_checks.values()
+        )
+        if not state.checks["allows_local_constructor_field_method_exception_propagating_call"]:
             state.errors.append(
                 "throwing destructor local-constructor-field-method call did not produce "
                 + "expected clean EH IR"
@@ -134,27 +132,25 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
-        state.local_constructor_field_alias_method_call_ir_checks[
-            "has_invoke_destructor"
-        ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.local_constructor_field_alias_method_call_ir_checks["has_invoke_destructor"] = (
+            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        )
         state.local_constructor_field_alias_method_call_ir_checks[
             "has_local_field_alias_method_call"
         ] = _llvm_ir_has_call(state.dtor_ir, "void", "Leaf__fail")
         state.local_constructor_field_alias_method_call_ir_checks[
             "has_clean_destructor_cleanup_signature"
         ] = bool(state.main_ir)
-        state.local_constructor_field_alias_method_call_ir_checks[
-            "has_no_legacy_state"
-        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir)
-        state.local_constructor_field_alias_method_call_ir_checks[
-            "has_no_call_exc_flag"
-        ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
-        state.checks[
-            "allows_local_constructor_field_alias_exception_propagating_call"
-        ] = all(state.local_constructor_field_alias_method_call_ir_checks.values())
-        if not state.checks[
-            "allows_local_constructor_field_alias_exception_propagating_call"
-        ]:
+        state.local_constructor_field_alias_method_call_ir_checks["has_no_legacy_state"] = (
+            _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir)
+        )
+        state.local_constructor_field_alias_method_call_ir_checks["has_no_call_exc_flag"] = (
+            _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
+        )
+        state.checks["allows_local_constructor_field_alias_exception_propagating_call"] = all(
+            state.local_constructor_field_alias_method_call_ir_checks.values()
+        )
+        if not state.checks["allows_local_constructor_field_alias_exception_propagating_call"]:
             state.errors.append(
                 "throwing destructor local-constructor-field-alias method call did not "
                 + "produce expected clean EH IR"
@@ -168,9 +164,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             "unexpected throwing destructor local-constructor-field-alias exception: "
             + f"{type(exc).__name__}: {exc}"
         )
-    state.no_unwind_constructor_path = (
-        state.tmp_path / "no_unwind_constructor_destructor.cy"
-    )
+    state.no_unwind_constructor_path = state.tmp_path / "no_unwind_constructor_destructor.cy"
     _ = state.no_unwind_constructor_path.write_text(
         textwrap.dedent(
             "\n                class Leaf:\n                    value: int64\n\n   "
@@ -212,9 +206,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
                 "static no-unwind constructor in destructor did not produce expected clean IR"
             )
     except compile_error_type() as exc:
-        state.errors.append(
-            f"unexpected static no-unwind destructor constructor diagnostic: {exc}"
-        )
+        state.errors.append(f"unexpected static no-unwind destructor constructor diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected static no-unwind destructor constructor exception: {type(exc).__name__}: "

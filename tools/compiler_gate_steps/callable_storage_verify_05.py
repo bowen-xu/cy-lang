@@ -62,16 +62,12 @@ class _Function(Protocol):
 class _Ll(Protocol):
     """声明 gate 探针需要的最小 LLVM provider 接口。"""
 
-    def create_function_type(
-        self, return_type: object, arg_types: list[object]
-    ) -> object:
+    def create_function_type(self, return_type: object, arg_types: list[object]) -> object:
         """构造后端函数类型。"""
 
         ...
 
-    def create_function(
-        self, module: object, function_type: object, name: str
-    ) -> _Function:
+    def create_function(self, module: object, function_type: object, name: str) -> _Function:
         """创建后端函数。"""
 
         ...
@@ -317,12 +313,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_vref_extract",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
-        state.source = state.MirVar(
-            name="%vref_value", type=state.HirUnresolvedType(name="vref")
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+        state.source = state.MirVar(name="%vref_value", type=state.HirUnresolvedType(name="vref"))
         state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
             state.source,
             state.ll.create_constant(
@@ -354,9 +346,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_ptr_add",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.dest = state.MirVar(name="%ptr_add_result", type=state.ref_variant_type)
         state.dest.ref_inner_callable_storage_abi = state.abis["variant"]
         state.layout_codegen._emit_memory_instr(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
@@ -367,9 +357,7 @@ def run(state: _CallableStorageVerifyState) -> object:
                 dest=state.dest,
             )
         )
-    state.ptr_add_variant_abis = state.seen_layout_variant_abis[
-        state.ptr_add_seen_offset :
-    ]
+    state.ptr_add_variant_abis = state.seen_layout_variant_abis[state.ptr_add_seen_offset :]
     state.raw_alloc_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
         state.fn = state.ll.create_function(
@@ -381,9 +369,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_raw_alloc",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.dest = state.MirVar(name="%raw_alloc_result", type=state.ref_variant_type)
         state.dest.ref_inner_callable_storage_abi = state.abis["variant"]
         state.layout_codegen._emit_memory_instr(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
@@ -394,9 +380,7 @@ def run(state: _CallableStorageVerifyState) -> object:
                 dest=state.dest,
             )
         )
-    state.raw_alloc_variant_abis = state.seen_layout_variant_abis[
-        state.raw_alloc_seen_offset :
-    ]
+    state.raw_alloc_variant_abis = state.seen_layout_variant_abis[state.raw_alloc_seen_offset :]
     state.global_variant_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
         state.global_var = state.MirGlobalVar(
@@ -408,9 +392,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.layout_codegen._declare_global_var(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.global_var
         )
-    state.global_variant_abis = state.seen_layout_variant_abis[
-        state.global_variant_seen_offset :
-    ]
+    state.global_variant_abis = state.seen_layout_variant_abis[state.global_variant_seen_offset :]
     state.global_array_seen_offset = len(state.seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         state.global_var = state.MirGlobalVar(
@@ -422,18 +404,12 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.layout_codegen._declare_global_var(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.global_var
         )
-    state.global_array_abis = state.seen_array_layout_abis[
-        state.global_array_seen_offset :
-    ]
+    state.global_array_abis = state.seen_array_layout_abis[state.global_array_seen_offset :]
     state.class_field_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        state.field_decl = state.HirVarDecl(
-            name="payload", type_annotation=state.variant_type
-        )
+        state.field_decl = state.HirVarDecl(name="payload", type_annotation=state.variant_type)
         state.field_decl.resolved_type = state.variant_type
-        state.cls = state.HirClass(
-            name="CallableStorageAbiGateBox", members=[state.field_decl]
-        )
+        state.cls = state.HirClass(name="CallableStorageAbiGateBox", members=[state.field_decl])
         state.cls.direct_field_types = {"payload": state.variant_type}
         state.cls.field_types = {"payload": state.variant_type}
         state.layout_codegen._callable_abi_metadata.class_callable_field_storage[  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
@@ -446,9 +422,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.layout_codegen._declare_class_type(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.cls
         )
-    state.class_field_variant_abis = state.seen_layout_variant_abis[
-        state.class_field_seen_offset :
-    ]
+    state.class_field_variant_abis = state.seen_layout_variant_abis[state.class_field_seen_offset :]
     state.class_field_array_seen_offset = len(state.seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         state.field_decl = state.HirVarDecl(
@@ -475,9 +449,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     ]
     state.inherited_field_offset_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        state.base_field = state.HirVarDecl(
-            name="payload", type_annotation=state.variant_type
-        )
+        state.base_field = state.HirVarDecl(name="payload", type_annotation=state.variant_type)
         state.base_field.resolved_type = state.variant_type
         state.base_cls = state.HirClass(
             name="CallableStorageAbiGateBase", members=[state.base_field]
@@ -490,9 +462,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "payload",
             state.abis["variant"],
         )
-        state.child_field = state.HirVarDecl(
-            name="value", type_annotation=state.int64_type
-        )
+        state.child_field = state.HirVarDecl(name="value", type_annotation=state.int64_type)
         state.child_field.resolved_type = state.int64_type
         state.child_cls = state.HirClass(
             name="CallableStorageAbiGateChild", members=[state.child_field]
@@ -514,9 +484,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     if state.abis["variant"] is not None:
         state.source = state.MirVar(name="%capture_value", type=state.variant_type)
         state.source.callable_storage_abi = state.abis["variant"]
-        state.captured = state.HirVarDecl(
-            name="capture_value", type_annotation=state.variant_type
-        )
+        state.captured = state.HirVarDecl(name="capture_value", type_annotation=state.variant_type)
         state.captured.resolved_type = state.variant_type
         state.func = state.HirFunction(
             name="callable_storage_abi_gate_closure_variant",
@@ -534,9 +502,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.func,
             state.capture_metadata,
         )
-    state.closure_variant_abis = state.seen_layout_variant_abis[
-        state.closure_variant_seen_offset :
-    ]
+    state.closure_variant_abis = state.seen_layout_variant_abis[state.closure_variant_seen_offset :]
     state.closure_copy_seen_offset = len(state.seen_variant_copy_member_abis)
     state.closure_release_seen_offset = len(state.seen_variant_destroy_member_abis)
     if state.abis["variant"] is not None:
@@ -554,9 +520,7 @@ def run(state: _CallableStorageVerifyState) -> object:
                 ),
                 "cy_alloc",
             )
-        state.source = state.MirVar(
-            name="%capture_value_for_lifecycle", type=state.variant_type
-        )
+        state.source = state.MirVar(name="%capture_value_for_lifecycle", type=state.variant_type)
         state.source.callable_storage_abi = state.abis["variant"]
         state.captured = state.HirVarDecl(
             name="capture_value_for_lifecycle", type_annotation=state.variant_type
@@ -596,13 +560,9 @@ def run(state: _CallableStorageVerifyState) -> object:
     ]
     state.closure_by_ref_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None and state.abis["ref_variant"] is not None:
-        state.source = state.MirVar(
-            name="%capture_value_addr", type=state.ref_variant_type
-        )
+        state.source = state.MirVar(name="%capture_value_addr", type=state.ref_variant_type)
         state.source.ref_inner_callable_storage_abi = state.abis["variant"]
-        state.captured = state.HirVarDecl(
-            name="capture_value", type_annotation=state.variant_type
-        )
+        state.captured = state.HirVarDecl(name="capture_value", type_annotation=state.variant_type)
         state.captured.resolved_type = state.variant_type
         state.func = state.HirFunction(
             name="callable_storage_abi_gate_closure_by_ref_variant",
@@ -634,9 +594,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_variant_retain",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.variant_value = state.ll.create_constant(
             state.layout_codegen._llvm_variant_type(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
                 state.variant_type, callable_storage_abi=state.abis["variant"]
@@ -693,9 +651,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_tuple_retain",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.tuple_value = state.ll.create_constant(
             state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
                 state.tuple_value_type, state.tuple_value_abi

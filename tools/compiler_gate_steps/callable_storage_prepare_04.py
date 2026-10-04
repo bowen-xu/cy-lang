@@ -84,9 +84,7 @@ def run(state: _CallableStoragePrepareState) -> object:
         "cyc/mir/lvalues.py",
     )
     mir_list_dict_set_child_metadata_raw_checks: dict[str, bool] = {}
-    state.mir_list_dict_set_child_metadata_raw_checks = (
-        mir_list_dict_set_child_metadata_raw_checks
-    )
+    state.mir_list_dict_set_child_metadata_raw_checks = mir_list_dict_set_child_metadata_raw_checks
     for source_name in state.mir_list_dict_set_child_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         mir_list_dict_set_child_metadata_raw_checks[source_name] = any(
@@ -194,9 +192,7 @@ def run(state: _CallableStoragePrepareState) -> object:
         "cyc/codegen/memory.py",
     )
     codegen_list_dict_child_metadata_raw_checks: dict[str, bool] = {}
-    state.codegen_list_dict_child_metadata_raw_checks = (
-        codegen_list_dict_child_metadata_raw_checks
-    )
+    state.codegen_list_dict_child_metadata_raw_checks = codegen_list_dict_child_metadata_raw_checks
     for source_name in state.codegen_list_dict_child_metadata_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         codegen_list_dict_child_metadata_raw_checks[source_name] = any(
@@ -372,19 +368,15 @@ def run(state: _CallableStoragePrepareState) -> object:
         and ("tuple_elem_callable_abis[index]" not in state.codegen_memory_text)
     )
     state.codegen_variant_member_metadata_uses_shared_helper = (
-        "def variant_member_callable_storage_abi("
-        in codegen_callable_storage_projection_text
-        and "def variant_member_callable_storage_abis("
-        in codegen_callable_storage_projection_text
+        "def variant_member_callable_storage_abi(" in codegen_callable_storage_projection_text
+        and "def variant_member_callable_storage_abis(" in codegen_callable_storage_projection_text
         and (
             "variant_instruction_metadata(" in state.codegen_variant_text
             or "variant_member_callable_storage_abi(" in state.codegen_variant_text
         )
         and (
-            "variant_member_callable_storage_abi"
-            in state.codegen_callable_storage_meta_text
-            and "variant_member_callable_storage_abis"
-            in state.codegen_callable_storage_meta_text
+            "variant_member_callable_storage_abi" in state.codegen_callable_storage_meta_text
+            and "variant_member_callable_storage_abis" in state.codegen_callable_storage_meta_text
         )
         and (not state.codegen_variant_member_direct_access_violations)
         and ('children_for("variant")' not in state.codegen_container_utils_text)

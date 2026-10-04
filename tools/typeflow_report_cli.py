@@ -85,8 +85,7 @@ def _execute_reports(
                 include_enforcement=args.enforce_annotations,
                 include_diagnostics=args.include_typeflow_diagnostics
                 or args.fail_on_typeflow_diagnostic,
-                include_lowering_issues=args.include_lowering_issues
-                or args.fail_on_lowering_issue,
+                include_lowering_issues=args.include_lowering_issues or args.fail_on_lowering_issue,
                 validate_annotation_apply=args.validate_annotation_apply,
             )
         except (
@@ -112,16 +111,15 @@ def _execute_reports(
             and report_json.get("failure_allowed") is not True
         )
         saw_annotation_suggestion = (
-            saw_annotation_suggestion
-            or has_non_unchanged_annotation_suggestion(report_json)
+            saw_annotation_suggestion or has_non_unchanged_annotation_suggestion(report_json)
         )
         saw_enforcement_violation = saw_enforcement_violation or has_enforcement_violation(
             report_json
         )
         saw_diagnostic = saw_diagnostic or int_value(report_json.get("diagnostic_count")) > 0
-        saw_lowering_issue = saw_lowering_issue or int_value(
-            report_json.get("lowering_issue_count")
-        ) > 0
+        saw_lowering_issue = (
+            saw_lowering_issue or int_value(report_json.get("lowering_issue_count")) > 0
+        )
         saw_annotation_apply_validation_failure = (
             saw_annotation_apply_validation_failure
             or has_annotation_apply_validation_failure(report_json)
@@ -177,9 +175,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--limit must be non-negative")
         paths = paths[: args.limit]
     if not paths:
-        parser.error(
-            "at least one Cy source path, directory, or --paths-from entry is required"
-        )
+        parser.error("at least one Cy source path, directory, or --paths-from entry is required")
 
     allowed_load_failure_paths = {os.path.abspath(path) for path in args.allow_load_failure}
     execution = _execute_reports(args, paths, allowed_load_failure_paths)

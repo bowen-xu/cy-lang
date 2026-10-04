@@ -27,6 +27,7 @@ class _ModuleLowerer(Protocol):
         """将 HIR 模块降低为 MIR 供 ABI 检查。"""
         ...
 
+
 __all__: list[str] = [
     "CY_FILE_AUDIT_EXCEPTIONS",
     "audit_cy_file_exception_abi",

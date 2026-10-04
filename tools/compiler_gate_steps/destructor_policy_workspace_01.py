@@ -73,29 +73,19 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             'invoke void @"Box____del__"' in state.main_ir
             or "invoke void @Box____del__" in state.main_ir
         )
-        state.direct_raise_ir_checks["has_clean_destructor_cleanup_signature"] = bool(
-            state.main_ir
-        )
+        state.direct_raise_ir_checks["has_clean_destructor_cleanup_signature"] = bool(state.main_ir)
         state.direct_raise_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )
-        state.direct_raise_ir_checks["has_no_call_exc_flag"] = (
-            "call_exc_flag" not in state.main_ir
-        )
+        state.direct_raise_ir_checks["has_no_call_exc_flag"] = "call_exc_flag" not in state.main_ir
         state.checks["allows_direct_raise"] = all(state.direct_raise_ir_checks.values())
         if not state.checks["allows_direct_raise"]:
-            state.errors.append(
-                "direct raising destructor did not produce expected clean EH IR"
-            )
+            state.errors.append("direct raising destructor did not produce expected clean EH IR")
     except compile_error_type() as exc:
         state.errors.append(f"unexpected raising destructor diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
-        state.errors.append(
-            f"unexpected raising destructor exception: {type(exc).__name__}: {exc}"
-        )
-    state.direct_user_exception_raise_path = (
-        state.tmp_path / "raising_user_exception_destructor.cy"
-    )
+        state.errors.append(f"unexpected raising destructor exception: {type(exc).__name__}: {exc}")
+    state.direct_user_exception_raise_path = state.tmp_path / "raising_user_exception_destructor.cy"
     _ = state.direct_user_exception_raise_path.write_text(
         textwrap.dedent(
             "\n                class MyError(Exception):\n                    code: int"
@@ -118,9 +108,9 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             'invoke void @"Box____del__"' in state.main_ir
             or "invoke void @Box____del__" in state.main_ir
         )
-        state.direct_user_exception_raise_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.direct_user_exception_raise_ir_checks["has_clean_destructor_cleanup_signature"] = (
+            bool(state.main_ir)
+        )
         state.direct_user_exception_raise_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )
@@ -171,9 +161,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.throwing_call_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )
-        state.throwing_call_ir_checks["has_no_call_exc_flag"] = (
-            "call_exc_flag" not in state.main_ir
-        )
+        state.throwing_call_ir_checks["has_no_call_exc_flag"] = "call_exc_flag" not in state.main_ir
         state.checks["allows_direct_exception_propagating_call"] = all(
             state.throwing_call_ir_checks.values()
         )
@@ -185,12 +173,9 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.errors.append(f"unexpected throwing destructor helper diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            "unexpected throwing destructor helper exception: "
-            + f"{type(exc).__name__}: {exc}"
+            "unexpected throwing destructor helper exception: " + f"{type(exc).__name__}: {exc}"
         )
-    state.user_exception_call_path = (
-        state.tmp_path / "throwing_user_exception_destructor.cy"
-    )
+    state.user_exception_call_path = state.tmp_path / "throwing_user_exception_destructor.cy"
     _ = state.user_exception_call_path.write_text(
         textwrap.dedent(
             "\n                class MyError(Exception):\n                    code: int"
@@ -214,9 +199,9 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             'invoke void @"Box____del__"' in state.main_ir
             or "invoke void @Box____del__" in state.main_ir
         )
-        state.user_exception_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.user_exception_call_ir_checks["has_clean_destructor_cleanup_signature"] = bool(
+            state.main_ir
+        )
         state.user_exception_call_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )
@@ -240,9 +225,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             "unexpected throwing destructor helper user-exception exception: "
             + f"{type(exc).__name__}: {exc}"
         )
-    state.staticmethod_call_path = (
-        state.tmp_path / "throwing_staticmethod_destructor.cy"
-    )
+    state.staticmethod_call_path = state.tmp_path / "throwing_staticmethod_destructor.cy"
     _ = state.staticmethod_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    @staticmethod\n      "
@@ -270,16 +253,15 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             'call void @"Helper__fail"()' in state.dtor_ir
             or "call void @Helper__fail()" in state.dtor_ir
         )
-        state.staticmethod_call_ir_checks["has_clean_destructor_cleanup_signature"] = (
-            bool(state.main_ir)
+        state.staticmethod_call_ir_checks["has_clean_destructor_cleanup_signature"] = bool(
+            state.main_ir
         )
         state.staticmethod_call_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
             and "__cy_legacy_exc_state" not in state.dtor_ir
         )
         state.staticmethod_call_ir_checks["has_no_call_exc_flag"] = (
-            "call_exc_flag" not in state.main_ir
-            and "call_exc_flag" not in state.dtor_ir
+            "call_exc_flag" not in state.main_ir and "call_exc_flag" not in state.dtor_ir
         )
         state.checks["allows_staticmethod_exception_propagating_call"] = all(
             state.staticmethod_call_ir_checks.values()
@@ -289,9 +271,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
                 "throwing destructor staticmethod call did not produce expected clean EH IR"
             )
     except compile_error_type() as exc:
-        state.errors.append(
-            f"unexpected throwing destructor staticmethod diagnostic: {exc}"
-        )
+        state.errors.append(f"unexpected throwing destructor staticmethod diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "unexpected throwing destructor staticmethod exception: "
@@ -326,16 +306,15 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             or "invoke void @Box____del__" in state.main_ir
         )
         state.nested_staticmethod_call_ir_checks["has_helper_call"] = (
-            'call void @"outer"()' in state.dtor_ir
-            or "call void @outer()" in state.dtor_ir
+            'call void @"outer"()' in state.dtor_ir or "call void @outer()" in state.dtor_ir
         )
         state.nested_staticmethod_call_ir_checks["has_nested_staticmethod_call"] = (
             'call void @"Helper__fail"()' in state.outer_ir
             or "call void @Helper__fail()" in state.outer_ir
         )
-        state.nested_staticmethod_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.nested_staticmethod_call_ir_checks["has_clean_destructor_cleanup_signature"] = bool(
+            state.main_ir
+        )
         state.nested_staticmethod_call_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
             and "__cy_legacy_exc_state" not in state.dtor_ir
@@ -354,9 +333,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
                 "throwing nested destructor staticmethod call did not produce expected clean EH IR"
             )
     except compile_error_type() as exc:
-        state.errors.append(
-            f"unexpected throwing nested destructor staticmethod diagnostic: {exc}"
-        )
+        state.errors.append(f"unexpected throwing nested destructor staticmethod diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "unexpected throwing nested destructor staticmethod exception: "

@@ -143,9 +143,7 @@ class _CodeGen:
         _ = (hir_type, callable_storage_abi)
         raise NotImplementedError
 
-    def set_llvm_type_probe(
-        self, probe: Callable[[HirType | None], object]
-    ) -> None:
+    def set_llvm_type_probe(self, probe: Callable[[HirType | None], object]) -> None:
         """Install a temporary layout probe."""
 
         _ = probe
@@ -178,9 +176,7 @@ class _CodeGen:
         _ = (hir_type, callable_storage_abi)
         raise NotImplementedError
 
-    def _extract_callable_union_arg(
-        self, variant_value: object, member_type: HirType
-    ) -> object:
+    def _extract_callable_union_arg(self, variant_value: object, member_type: HirType) -> object:
         """Extract a callable union member from a backend value."""
 
         _ = (variant_value, member_type)
@@ -236,9 +232,7 @@ class _CallableStorageVerifyState(Protocol):
     HirNameRef: Callable[..., HirNameRef]
     HirTupleLiteral: Callable[..., HirTupleLiteral]
     HirVariantConsExpr: Callable[..., HirVariantConsExpr]
-    clean_callable_storage_abi_for_type: Callable[
-        [HirType | None], CallableStorageAbi | None
-    ]
+    clean_callable_storage_abi_for_type: Callable[[HirType | None], CallableStorageAbi | None]
     MirLowerer: Callable[[], _Lowerer]
     exception_scanner_clean_context_omissions: Callable[[], list[str]]
     checks: dict[str, bool]
@@ -285,7 +279,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.container_cleanup_seen_offset :
     ]
     state.array_cleanup_wrapper_abis = state.seen_array_cleanup_abis[
-        array_cleanup_wrapper_seen_offset :
+        array_cleanup_wrapper_seen_offset:
     ]
     set_array_retain_seen_offset = len(state.seen_array_retain_abis)
     if state.abis["set_array"] is not None:
@@ -297,12 +291,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             "callable_storage_abi_gate_set_array_retain",
         )
         state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
-        recording_super = cast(
-            _CodeGen, super(state.RecordingCodeGen, state.layout_codegen)
-        )
+        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
+        recording_super = cast(_CodeGen, super(state.RecordingCodeGen, state.layout_codegen))
         _ = recording_super._emit_set_copy_value(  # pyright: ignore[reportPrivateUsage]  # gate probe calls the recording host implementation  # gate probe 跨对象静态 contract 访问
             state.container_ptr,
             state.set_array_type,
@@ -310,9 +300,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             callable_storage_abi=state.abis["set_array"].children[0],
         )
         _ = state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage]  # gate probe closes the temporary function  # gate probe 跨对象静态 contract 访问
-    state.set_array_retain_abis = state.seen_array_retain_abis[
-        set_array_retain_seen_offset :
-    ]
+    state.set_array_retain_abis = state.seen_array_retain_abis[set_array_retain_seen_offset:]
     runtime_lifecycle_layout_seen_offset = len(state.seen_layout_variant_member_abis)
     runtime_lifecycle_destroy_seen_offset = len(state.seen_variant_destroy_member_abis)
     if state.abis["lifecycle_variant"] is not None:
@@ -321,22 +309,18 @@ def run(state: _CallableStorageVerifyState) -> object:
             callable_storage_abi=state.abis["lifecycle_variant"],
         )
     state.runtime_lifecycle_layout_member_abis = state.seen_layout_variant_member_abis[
-        runtime_lifecycle_layout_seen_offset :
+        runtime_lifecycle_layout_seen_offset:
     ]
     state.runtime_lifecycle_destroy_member_abis = state.seen_variant_destroy_member_abis[
-        runtime_lifecycle_destroy_seen_offset :
+        runtime_lifecycle_destroy_seen_offset:
     ]
     thunk_member_selection_uses_hir_key = False
-    thunk_codegen = state.LLVMCodeGen(
-        "callable_storage_abi_gate_thunk_member_selection"
-    )
+    thunk_codegen = state.LLVMCodeGen("callable_storage_abi_gate_thunk_member_selection")
     original_thunk_llvm_type = thunk_codegen._llvm_type  # pyright: ignore[reportPrivateUsage]  # gate probe replaces layout lookup temporarily  # gate probe 跨对象静态 contract 访问
 
     def fail_thunk_llvm_type(hir_type: HirType | None) -> object:
         _ = hir_type
-        raise AssertionError(
-            "callable thunk variant member selection must not use LLVM layout"
-        )
+        raise AssertionError("callable thunk variant member selection must not use LLVM layout")
 
     try:
         thunk_codegen.set_llvm_type_probe(fail_thunk_llvm_type)
@@ -366,16 +350,10 @@ def run(state: _CallableStorageVerifyState) -> object:
             callable_storage_abi: CallableStorageAbi | None,
         ) -> object:
             if repr(hir_type) == repr(state.variant_type.members[0]):
-                union_extract_abis.append(
-                    _describe_storage_abi(callable_storage_abi)
-                )
-            return super()._llvm_type_for_callable_storage_abi(
-                hir_type, callable_storage_abi
-            )
+                union_extract_abis.append(_describe_storage_abi(callable_storage_abi))
+            return super()._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
 
-    union_codegen = UnionExtractRecordingCodeGen(
-        "callable_storage_abi_gate_union_extract"
-    )
+    union_codegen = UnionExtractRecordingCodeGen("callable_storage_abi_gate_union_extract")
     union_abi = state.clean_callable_storage_abi_for_type(union_type)
     if union_abi is None:
         state.errors.append("union callable storage ABI was not inferred")
@@ -386,9 +364,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "probe",
         )
         state.block = state.fn.append_basic_block("entry")
-        union_codegen.set_codegen_builder(
-            state.ll.create_ir_builder_at(state.block)
-        )
+        union_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         union_value = state.ll.create_constant(
             union_codegen._llvm_variant_type(  # pyright: ignore[reportPrivateUsage]  # gate probe inspects variant layout  # gate probe 跨对象静态 contract 访问
                 union_type, callable_storage_abi=union_abi
@@ -404,9 +380,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     try:
         union_value_ref = state.HirNameRef(name="f")
         union_value_ref.resolved_type = state.callable_int
-        union_tuple_value = state.HirTupleLiteral(
-            elements=[union_value_ref]
-        )
+        union_tuple_value = state.HirTupleLiteral(elements=[union_value_ref])
         union_tuple_value.resolved_type = union_type.members[0]
         union_constructor = state.HirVariantConsExpr(
             variant_type=union_type,
@@ -414,10 +388,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             selected_index=0,
         )
         union_constructor.resolved_type = union_type
-        union_constructor_match_ok = (
-            state.MirLowerer()._expr_matches_clean_callable_storage(  # pyright: ignore[reportPrivateUsage]  # gate probe inspects MIR matcher  # gate probe 跨对象静态 contract 访问
-                union_constructor, union_type, union_abi, {"f"}
-            )
+        union_constructor_match_ok = state.MirLowerer()._expr_matches_clean_callable_storage(  # pyright: ignore[reportPrivateUsage]  # gate probe inspects MIR matcher  # gate probe 跨对象静态 contract 访问
+            union_constructor, union_type, union_abi, {"f"}
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
@@ -433,7 +405,5 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.union_extract_abis = union_extract_abis
     state.union_constructor_match_ok = union_constructor_match_ok
     state.union_runtime_callable_storage_ok = union_runtime_callable_storage_ok
-    state.exception_scanner_context_omissions = (
-        state.exception_scanner_clean_context_omissions()
-    )
+    state.exception_scanner_context_omissions = state.exception_scanner_clean_context_omissions()
     state.checks = {}

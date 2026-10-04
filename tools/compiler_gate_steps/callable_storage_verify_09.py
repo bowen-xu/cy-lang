@@ -182,11 +182,13 @@ def run(state: _CallableStorageVerifyState) -> object:
             "_apply_class_field_callable_storage_metadata",
         )
         and (
-            "self._apply_projected_callable_storage_metadata(" in state.method_source(
+            "self._apply_projected_callable_storage_metadata("
+            in state.method_source(
                 state.mir_expr_utils_source,
                 "_apply_class_field_callable_storage_metadata",
             )
-            or "host._apply_projected_callable_storage_metadata(" in state.method_source(
+            or "host._apply_projected_callable_storage_metadata("
+            in state.method_source(
                 state.mir_expr_utils_source,
                 "_apply_class_field_callable_storage_metadata",
             )

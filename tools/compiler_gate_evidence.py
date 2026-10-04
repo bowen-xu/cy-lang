@@ -40,11 +40,7 @@ class GateEvidence(TypedDict, total=False):
 def _guard_check_evidence(summary: dict[str, object] | None) -> GateEvidence:
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
-    checks = (
-        object_map(cast(object, checks_value))
-        if isinstance(checks_value, dict)
-        else None
-    )
+    checks = object_map(cast(object, checks_value)) if isinstance(checks_value, dict) else None
     failing_checks = (
         sorted(name for name, value in checks.items() if value is not True)
         if isinstance(checks, dict)
@@ -66,11 +62,7 @@ def payload_guard_stage_evidence(
     guard = object_map(object_map(exception_summary).get("user_exception_payload_escape_guard"))
     evidence = _guard_check_evidence(guard)
     checks_value = guard.get("checks")
-    checks = (
-        object_map(cast(object, checks_value))
-        if isinstance(checks_value, dict)
-        else None
-    )
+    checks = object_map(cast(object, checks_value)) if isinstance(checks_value, dict) else None
     if isinstance(checks, dict):
         categorized_checks = {
             check_name
@@ -112,11 +104,7 @@ def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> GateE
     evidence = _guard_check_evidence(summary)
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
-    checks = (
-        object_map(cast(object, checks_value))
-        if isinstance(checks_value, dict)
-        else None
-    )
+    checks = object_map(cast(object, checks_value)) if isinstance(checks_value, dict) else None
     if isinstance(checks, dict):
         categorized_checks = {
             check_name
@@ -251,11 +239,7 @@ def callable_storage_stage_evidence(summary: dict[str, object] | None) -> GateEv
     evidence = _guard_check_evidence(summary)
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
-    checks = (
-        object_map(cast(object, checks_value))
-        if isinstance(checks_value, dict)
-        else None
-    )
+    checks = object_map(cast(object, checks_value)) if isinstance(checks_value, dict) else None
     categories: dict[str, list[str]] = {
         "recursive_model_core": [],
         "array_ref_storage": [],

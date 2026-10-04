@@ -249,9 +249,7 @@ def parse_args(
         fail_on_annotation_suggestion=cast(bool, values.fail_on_annotation_suggestion),
         enforce_annotations=cast(bool, values.enforce_annotations),
         validate_annotation_apply=cast(bool, values.validate_annotation_apply),
-        fail_on_annotation_apply_validation=cast(
-            bool, values.fail_on_annotation_apply_validation
-        ),
+        fail_on_annotation_apply_validation=cast(bool, values.fail_on_annotation_apply_validation),
         include_typeflow_diagnostics=cast(bool, values.include_typeflow_diagnostics),
         include_lowering_issues=cast(bool, values.include_lowering_issues),
         fail_on_typeflow_diagnostic=cast(bool, values.fail_on_typeflow_diagnostic),

@@ -136,9 +136,7 @@ def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
     if not isinstance(samples, list) or not samples:
         return f"fibonacci summary JSON must report non-empty timing samples: {path}.samples"
     sample_values = cast(list[object], samples)
-    numeric_samples = [
-        sample for sample in sample_values if is_positive_finite_number(sample)
-    ]
+    numeric_samples = [sample for sample in sample_values if is_positive_finite_number(sample)]
     if len(numeric_samples) != len(sample_values):
         return (
             f"fibonacci summary JSON timing samples must be positive finite numbers: {path}.samples"
@@ -187,20 +185,14 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
     if value_map.get("passed") is not True:
         return f"fibonacci IR guard did not pass: {path}"
     checks_value = value_map.get("checks")
-    checks = (
-        object_map(cast(object, checks_value))
-        if isinstance(checks_value, dict)
-        else None
-    )
+    checks = object_map(cast(object, checks_value)) if isinstance(checks_value, dict) else None
     if not isinstance(checks, dict):
         return f"fibonacci summary JSON is missing object field: {path}.checks"
     if checks.get("hot_path") is not True:
         return f"fibonacci hot-path IR check did not pass: {path}"
     hot_path_value = checks.get("hot_path_checks")
     hot_path_checks = (
-        object_map(cast(object, hot_path_value))
-        if isinstance(hot_path_value, dict)
-        else None
+        object_map(cast(object, hot_path_value)) if isinstance(hot_path_value, dict) else None
     )
     if not isinstance(hot_path_checks, dict):
         return f"fibonacci summary JSON is missing object field: {path}.checks.hot_path_checks"
@@ -218,9 +210,7 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
             return f"fibonacci hot-path IR detailed check did not pass: {path}.{field}"
     residual_value = hot_path_checks.get("inline_primitive_residual_symbols")
     residual_symbols = (
-        cast(list[object], residual_value)
-        if isinstance(residual_value, list)
-        else None
+        cast(list[object], residual_value) if isinstance(residual_value, list) else None
     )
     if not isinstance(residual_symbols, list) or not all(
         isinstance(symbol, str) for symbol in residual_symbols
@@ -233,9 +223,7 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
         )
     violations_value = hot_path_checks.get("violations")
     violations = (
-        cast(list[object], violations_value)
-        if isinstance(violations_value, list)
-        else None
+        cast(list[object], violations_value) if isinstance(violations_value, list) else None
     )
     if not isinstance(violations, list) or not all(
         isinstance(violation, str) for violation in violations
@@ -274,11 +262,7 @@ def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | N
     if value_map.get("passed") is not True:
         return f"fibonacci O0 inline body guard did not pass: {path}"
     checks_value = value_map.get("checks")
-    checks = (
-        object_map(cast(object, checks_value))
-        if isinstance(checks_value, dict)
-        else None
-    )
+    checks = object_map(cast(object, checks_value)) if isinstance(checks_value, dict) else None
     if not isinstance(checks, dict):
         return f"fibonacci summary JSON is missing object field: {path}.checks"
     if checks.get("inline_body_module") is not True:
@@ -302,9 +286,7 @@ def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | N
         )
     used_symbols_value = checks.get("used_inline_primitive_symbols")
     used_symbols = (
-        cast(list[object], used_symbols_value)
-        if isinstance(used_symbols_value, list)
-        else None
+        cast(list[object], used_symbols_value) if isinstance(used_symbols_value, list) else None
     )
     if not isinstance(used_symbols, list) or not all(
         isinstance(symbol, str) for symbol in used_symbols
@@ -328,11 +310,7 @@ def _summary_passed(name: str, summary: dict[str, object] | None) -> bool:
         return False
     if name == "fibonacci":
         ratio_value = summary.get("ratio")
-        ratio = (
-            object_map(cast(object, ratio_value))
-            if isinstance(ratio_value, dict)
-            else None
-        )
+        ratio = object_map(cast(object, ratio_value)) if isinstance(ratio_value, dict) else None
         return isinstance(ratio, dict) and bool(ratio.get("passed"))
     return bool(summary["passed"])
 

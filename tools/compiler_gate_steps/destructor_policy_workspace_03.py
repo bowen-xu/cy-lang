@@ -64,18 +64,18 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.main_ir = _llvm_function_ir(state.ir, "main")
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
         state.outer_ir = _llvm_function_ir(state.ir, "Box__outer")
-        state.nested_self_ref_method_call_ir_checks["has_invoke_destructor"] = (
-            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.nested_self_ref_method_call_ir_checks["has_invoke_destructor"] = _llvm_ir_has_invoke(
+            state.main_ir, "void", "Box____del__"
         )
-        state.nested_self_ref_method_call_ir_checks["has_self_method_call"] = (
-            _llvm_ir_has_call(state.dtor_ir, "void", "Box__outer")
+        state.nested_self_ref_method_call_ir_checks["has_self_method_call"] = _llvm_ir_has_call(
+            state.dtor_ir, "void", "Box__outer"
         )
-        state.nested_self_ref_method_call_ir_checks[
-            "has_nested_self_ref_method_call"
-        ] = _llvm_ir_has_call(state.outer_ir, "void", "Box__fail")
-        state.nested_self_ref_method_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.nested_self_ref_method_call_ir_checks["has_nested_self_ref_method_call"] = (
+            _llvm_ir_has_call(state.outer_ir, "void", "Box__fail")
+        )
+        state.nested_self_ref_method_call_ir_checks["has_clean_destructor_cleanup_signature"] = (
+            bool(state.main_ir)
+        )
         state.nested_self_ref_method_call_ir_checks["has_no_legacy_state"] = (
             _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
         )
@@ -123,18 +123,18 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.main_ir = _llvm_function_ir(state.ir, "main")
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
         state.outer_ir = _llvm_function_ir(state.ir, "Box__outer")
-        state.nested_self_cref_method_call_ir_checks["has_invoke_destructor"] = (
-            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.nested_self_cref_method_call_ir_checks["has_invoke_destructor"] = _llvm_ir_has_invoke(
+            state.main_ir, "void", "Box____del__"
         )
-        state.nested_self_cref_method_call_ir_checks["has_self_method_call"] = (
-            _llvm_ir_has_call(state.dtor_ir, "void", "Box__outer")
+        state.nested_self_cref_method_call_ir_checks["has_self_method_call"] = _llvm_ir_has_call(
+            state.dtor_ir, "void", "Box__outer"
         )
-        state.nested_self_cref_method_call_ir_checks[
-            "has_nested_self_cref_method_call"
-        ] = _llvm_ir_has_call(state.outer_ir, "void", "Box__fail")
-        state.nested_self_cref_method_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.nested_self_cref_method_call_ir_checks["has_nested_self_cref_method_call"] = (
+            _llvm_ir_has_call(state.outer_ir, "void", "Box__fail")
+        )
+        state.nested_self_cref_method_call_ir_checks["has_clean_destructor_cleanup_signature"] = (
+            bool(state.main_ir)
+        )
         state.nested_self_cref_method_call_ir_checks["has_no_legacy_state"] = (
             _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
         )
@@ -144,9 +144,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.checks["allows_nested_self_cref_method_exception_propagating_call"] = all(
             state.nested_self_cref_method_call_ir_checks.values()
         )
-        if not state.checks[
-            "allows_nested_self_cref_method_exception_propagating_call"
-        ]:
+        if not state.checks["allows_nested_self_cref_method_exception_propagating_call"]:
             state.errors.append(
                 "throwing nested destructor self-cref-method call did not produce "
                 + "expected clean EH IR"
@@ -160,9 +158,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             "unexpected throwing nested destructor self-cref-method exception: "
             + f"{type(exc).__name__}: {exc}"
         )
-    state.self_field_method_call_path = (
-        state.tmp_path / "throwing_self_field_method_destructor.cy"
-    )
+    state.self_field_method_call_path = state.tmp_path / "throwing_self_field_method_destructor.cy"
     _ = state.self_field_method_call_path.write_text(
         textwrap.dedent(
             "\n                class Helper:\n                    def fail(self):\n    "
@@ -191,16 +187,15 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             'call void @"Helper__fail"' in state.dtor_ir
             or "call void @Helper__fail" in state.dtor_ir
         )
-        state.self_field_method_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.self_field_method_call_ir_checks["has_clean_destructor_cleanup_signature"] = bool(
+            state.main_ir
+        )
         state.self_field_method_call_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
             and "__cy_legacy_exc_state" not in state.dtor_ir
         )
         state.self_field_method_call_ir_checks["has_no_call_exc_flag"] = (
-            "call_exc_flag" not in state.main_ir
-            and "call_exc_flag" not in state.dtor_ir
+            "call_exc_flag" not in state.main_ir and "call_exc_flag" not in state.dtor_ir
         )
         state.checks["allows_self_field_method_exception_propagating_call"] = all(
             state.self_field_method_call_ir_checks.values()
@@ -210,9 +205,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
                 "throwing destructor self-field-method call did not produce expected clean EH IR"
             )
     except compile_error_type() as exc:
-        state.errors.append(
-            f"unexpected throwing destructor self-field-method diagnostic: {exc}"
-        )
+        state.errors.append(f"unexpected throwing destructor self-field-method diagnostic: {exc}")
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
             "unexpected throwing destructor self-field-method exception: "
@@ -247,27 +240,25 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.nested_self_field_method_call_ir_checks["has_invoke_destructor"] = (
             _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
         )
-        state.nested_self_field_method_call_ir_checks["has_self_method_call"] = (
-            _llvm_ir_has_call(state.dtor_ir, "void", "Box__outer")
+        state.nested_self_field_method_call_ir_checks["has_self_method_call"] = _llvm_ir_has_call(
+            state.dtor_ir, "void", "Box__outer"
         )
-        state.nested_self_field_method_call_ir_checks[
-            "has_nested_self_field_method_call"
-        ] = _llvm_ir_has_call(state.outer_ir, "void", "Helper__fail")
-        state.nested_self_field_method_call_ir_checks[
-            "has_clean_destructor_cleanup_signature"
-        ] = bool(state.main_ir)
+        state.nested_self_field_method_call_ir_checks["has_nested_self_field_method_call"] = (
+            _llvm_ir_has_call(state.outer_ir, "void", "Helper__fail")
+        )
+        state.nested_self_field_method_call_ir_checks["has_clean_destructor_cleanup_signature"] = (
+            bool(state.main_ir)
+        )
         state.nested_self_field_method_call_ir_checks["has_no_legacy_state"] = (
             _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
         )
         state.nested_self_field_method_call_ir_checks["has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
         )
-        state.checks["allows_nested_self_field_method_exception_propagating_call"] = (
-            all(state.nested_self_field_method_call_ir_checks.values())
+        state.checks["allows_nested_self_field_method_exception_propagating_call"] = all(
+            state.nested_self_field_method_call_ir_checks.values()
         )
-        if not state.checks[
-            "allows_nested_self_field_method_exception_propagating_call"
-        ]:
+        if not state.checks["allows_nested_self_field_method_exception_propagating_call"]:
             state.errors.append(
                 "throwing nested destructor self-field-method call did not produce "
                 + "expected clean EH IR"

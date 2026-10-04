@@ -141,9 +141,7 @@ def _run_compiler_gate_steps(state: CompilerGateState, names: tuple[str, ...]) -
         _ = _run_compiler_gate_step(state, name)
 
 
-def _run_compiler_gate_summary(
-    state: CompilerGateState, name: str
-) -> dict[str, object]:
+def _run_compiler_gate_summary(state: CompilerGateState, name: str) -> dict[str, object]:
     """Return one guard phase with the stable summary shape exposed by the facade."""
 
     return cast(dict[str, object], _run_compiler_gate_step(state, name))

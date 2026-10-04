@@ -36,9 +36,7 @@ def run(state: CompilerGateState) -> object:
     state.codegen_container_cleanup_source = read_gate_source(
         root, "cyc/codegen/container_cleanup.py"
     )
-    codegen_llvm_gen_source = (root / "cyc/codegen/llvm_gen.py").read_text(
-        encoding="utf-8"
-    )
+    codegen_llvm_gen_source = (root / "cyc/codegen/llvm_gen.py").read_text(encoding="utf-8")
     state.codegen_llvm_gen_source = codegen_llvm_gen_source
 
     def method_source(source: str, name: str) -> str:

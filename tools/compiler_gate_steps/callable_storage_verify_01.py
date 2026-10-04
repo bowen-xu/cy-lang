@@ -67,16 +67,12 @@ class _Function(Protocol):
 class _Ll(Protocol):
     """声明组合探针使用的最小 LLVM provider 接口。"""
 
-    def create_function_type(
-        self, return_type: object, arg_types: list[object]
-    ) -> object:
+    def create_function_type(self, return_type: object, arg_types: list[object]) -> object:
         """构造函数类型。"""
 
         ...
 
-    def create_function(
-        self, module: object, function_type: object, name: str
-    ) -> _Function:
+    def create_function(self, module: object, function_type: object, name: str) -> _Function:
         """创建 LLVM 函数。"""
 
         ...
@@ -119,16 +115,12 @@ class _Lowerer(Protocol):
 
         ...
 
-    def _project_list_element_callable_metadata(
-        self, variable: MirVar
-    ) -> dict[str, object]:
+    def _project_list_element_callable_metadata(self, variable: MirVar) -> dict[str, object]:
         """投影 list 元素 metadata。"""
 
         ...
 
-    def _project_dict_value_callable_metadata(
-        self, variable: MirVar
-    ) -> dict[str, object]:
+    def _project_dict_value_callable_metadata(self, variable: MirVar) -> dict[str, object]:
         """投影 dict value metadata。"""
 
         ...
@@ -179,9 +171,7 @@ class _CodeGen:
         del hir_type, kwargs
         raise NotImplementedError
 
-    def _llvm_variant_member_value_type(
-        self, value_type: object, **kwargs: object
-    ) -> object:
+    def _llvm_variant_member_value_type(self, value_type: object, **kwargs: object) -> object:
         """解析 variant 成员 LLVM 类型。"""
 
         del value_type, kwargs
@@ -271,9 +261,7 @@ class _CodeGen:
         del set_ptr, set_type, name, kwargs
         raise NotImplementedError
 
-    def _vref_method_index(
-        self, method: object, target_type: object | None = None
-    ) -> int:
+    def _vref_method_index(self, method: object, target_type: object | None = None) -> int:
         """查询 vref 方法索引。"""
 
         del method, target_type
@@ -317,9 +305,7 @@ class _CallableStorageVerifyState(Protocol):
     HirTupleType: type[HirTupleType]
     HirUnresolvedType: type[HirUnresolvedType]
     clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
-    project_callable_storage_fields_for_abi: Callable[
-        [CallableStorageAbi | None], object
-    ]
+    project_callable_storage_fields_for_abi: Callable[[CallableStorageAbi | None], object]
     bind_tuple_metadata_from_meta: Callable[[MirVar, dict[str, object]], None]
     errors: list[str]
     representative_shapes: dict[str, str]
@@ -417,23 +403,15 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.representative_shapes = representative_shapes
     state.abis = {
         "deep": state.clean_callable_storage_abi_for_type(state.deep_type),
-        "array_callable": state.clean_callable_storage_abi_for_type(
-            state.array_callable_type
-        ),
-        "array_tuple": state.clean_callable_storage_abi_for_type(
-            state.array_tuple_type
-        ),
+        "array_callable": state.clean_callable_storage_abi_for_type(state.array_callable_type),
+        "array_tuple": state.clean_callable_storage_abi_for_type(state.array_tuple_type),
         "set_array": state.clean_callable_storage_abi_for_type(state.set_array_type),
         "list_tuple": state.clean_callable_storage_abi_for_type(state.list_tuple_type),
         "set_tuple": state.clean_callable_storage_abi_for_type(state.set_tuple_type),
         "dict_tuple": state.clean_callable_storage_abi_for_type(state.dict_tuple_type),
         "dict_dict": state.clean_callable_storage_abi_for_type(state.dict_dict_type),
-        "ref_dict_dict": state.clean_callable_storage_abi_for_type(
-            state.ref_dict_dict_type
-        ),
-        "cref_dict_dict": state.clean_callable_storage_abi_for_type(
-            state.cref_dict_dict_type
-        ),
+        "ref_dict_dict": state.clean_callable_storage_abi_for_type(state.ref_dict_dict_type),
+        "cref_dict_dict": state.clean_callable_storage_abi_for_type(state.cref_dict_dict_type),
         "list_ref_dict_dict": state.clean_callable_storage_abi_for_type(
             state.list_ref_dict_dict_type
         ),
@@ -454,16 +432,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         "lifecycle_variant": state.clean_callable_storage_abi_for_type(
             state.lifecycle_variant_type
         ),
-        "ref_variant": state.clean_callable_storage_abi_for_type(
-            state.ref_variant_type
-        ),
-        "tuple_variant": state.clean_callable_storage_abi_for_type(
-            state.tuple_variant_type
-        ),
+        "ref_variant": state.clean_callable_storage_abi_for_type(state.ref_variant_type),
+        "tuple_variant": state.clean_callable_storage_abi_for_type(state.tuple_variant_type),
     }
-    state.tuple_value_abi = state.clean_callable_storage_abi_for_type(
-        state.tuple_value_type
-    )
+    state.tuple_value_abi = state.clean_callable_storage_abi_for_type(state.tuple_value_type)
     if state.tuple_value_abi is None:
         state.errors.append("tuple value callable storage ABI was not inferred")
     for abi_name, abi in state.abis.items():
@@ -478,8 +450,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.lowerer = state.MirLowerer()
         state.callable_slot = state.MirVar(name="%f_addr", type=state.callable_int)
         state.callable_slot.callable_abi = "clean"
-        state.callable_slot.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(state.callable_int)
+        state.callable_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.callable_int
         )
         state.lowerer.set_probe_function_state(
             None,
@@ -506,11 +478,9 @@ def run(state: _CallableStorageVerifyState) -> object:
             and (state.cref_abi is not None)
             and (state.cref_abi.describe() == "ref(callable(clean))")
         )
-        state.list_slot = state.MirVar(
-            name="%list_ref_dict", type=state.list_ref_dict_dict_type
-        )
-        state.list_slot.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(state.list_ref_dict_dict_type)
+        state.list_slot = state.MirVar(name="%list_ref_dict", type=state.list_ref_dict_dict_type)
+        state.list_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.list_ref_dict_dict_type
         )
         state.list_elem = state.MirVar(name="%list_elem", type=state.ref_dict_dict_type)
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
@@ -520,15 +490,11 @@ def run(state: _CallableStorageVerifyState) -> object:
                 state.list_slot
             ),
         )
-        state.dict_slot = state.MirVar(
-            name="%dict_cref_dict", type=state.dict_cref_dict_dict_type
+        state.dict_slot = state.MirVar(name="%dict_cref_dict", type=state.dict_cref_dict_dict_type)
+        state.dict_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.dict_cref_dict_dict_type
         )
-        state.dict_slot.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(state.dict_cref_dict_dict_type)
-        )
-        state.dict_value = state.MirVar(
-            name="%dict_value", type=state.cref_dict_dict_type
-        )
+        state.dict_value = state.MirVar(name="%dict_value", type=state.cref_dict_dict_type)
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.dict_value,
             state.cref_dict_dict_type,
@@ -536,15 +502,11 @@ def run(state: _CallableStorageVerifyState) -> object:
                 state.dict_slot
             ),
         )
-        state.tuple_slot = state.MirVar(
-            name="%tuple_ref_dict", type=state.tuple_ref_dict_dict_type
+        state.tuple_slot = state.MirVar(name="%tuple_ref_dict", type=state.tuple_ref_dict_dict_type)
+        state.tuple_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.tuple_ref_dict_dict_type
         )
-        state.tuple_slot.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(state.tuple_ref_dict_dict_type)
-        )
-        state.tuple_elem = state.MirVar(
-            name="%tuple_elem", type=state.ref_dict_dict_type
-        )
+        state.tuple_elem = state.MirVar(name="%tuple_elem", type=state.ref_dict_dict_type)
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.tuple_elem,
             state.ref_dict_dict_type,
@@ -552,15 +514,11 @@ def run(state: _CallableStorageVerifyState) -> object:
                 state.tuple_slot, 0
             ),
         )
-        state.array_slot = state.MirVar(
-            name="%array_ref_dict", type=state.array_ref_dict_dict_type
+        state.array_slot = state.MirVar(name="%array_ref_dict", type=state.array_ref_dict_dict_type)
+        state.array_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.array_ref_dict_dict_type
         )
-        state.array_slot.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(state.array_ref_dict_dict_type)
-        )
-        state.array_elem = state.MirVar(
-            name="%array_elem", type=state.ref_dict_dict_type
-        )
+        state.array_elem = state.MirVar(name="%array_elem", type=state.ref_dict_dict_type)
         state.lowerer._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.array_elem, state.ref_dict_dict_type, state.array_slot
         )
@@ -609,15 +567,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             )
         )
     except compiler_gate_probe_errors() as exc:
-        state.errors.append(
-            f"ref literal recursive ABI probe failed: {type(exc).__name__}: {exc}"
-        )
+        state.errors.append(f"ref literal recursive ABI probe failed: {type(exc).__name__}: {exc}")
     state.iterator_cleanup_payload_consumes_container_metadata = False
     try:
         state.lowerer = state.MirLowerer()
-        state.cleanup_func = state.MirFunction(
-            name="callable_storage_abi_gate_iterator_cleanup"
-        )
+        state.cleanup_func = state.MirFunction(name="callable_storage_abi_gate_iterator_cleanup")
         state.cleanup_block = state.cleanup_func.new_block("entry")
         state.cleanup_func.entry_block = state.cleanup_block
         state.lowerer.set_probe_function_state(
@@ -626,13 +580,9 @@ def run(state: _CallableStorageVerifyState) -> object:
         )
         state.list_iterator_type = state.HirUnresolvedType(name="list.iterator")
         state.list_iterator_type.inner = state.callable_int  # pyright: ignore[reportAttributeAccessIssue]  # gate probe 跨对象静态 contract 访问
-        state.iterator_slot = state.MirVar(
-            name="%it_addr", type=state.list_iterator_type
-        )
-        state.iterator_slot.callable_storage_abi = (
-            state.clean_callable_storage_abi_for_type(
-                state.HirListType(inner=state.callable_int)
-            )
+        state.iterator_slot = state.MirVar(name="%it_addr", type=state.list_iterator_type)
+        state.iterator_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
+            state.HirListType(inner=state.callable_int)
         )
         state.lowerer.set_probe_function_state(
             state.cleanup_func,
@@ -645,14 +595,11 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.iterator_free = next(
             instr
             for instr in state.cleanup_block.instructions
-            if isinstance(instr, MirInstr)
-            and instr.opcode == state.Opcode.ITERATOR_FREE
+            if isinstance(instr, MirInstr) and instr.opcode == state.Opcode.ITERATOR_FREE
         )
         iterator_meta = cast(
             dict[str, object],
-            state.iterator_free.rhs.value
-            if state.iterator_free.rhs is not None
-            else {},
+            state.iterator_free.rhs.value if state.iterator_free.rhs is not None else {},
         )
         state.iterator_meta = iterator_meta
         state.iterator_abi = iterator_meta.get("callable_storage_abi")
@@ -665,18 +612,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.errors.append(
             f"iterator cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
-    state.list_fields = state.project_callable_storage_fields_for_abi(
-        state.abis["list_tuple"]
-    )
-    state.set_fields = state.project_callable_storage_fields_for_abi(
-        state.abis["set_tuple"]
-    )
-    state.ref_fields = state.project_callable_storage_fields_for_abi(
-        state.abis["ref_tuple"]
-    )
-    state.dict_dict_fields = state.project_callable_storage_fields_for_abi(
-        state.abis["dict_dict"]
-    )
+    state.list_fields = state.project_callable_storage_fields_for_abi(state.abis["list_tuple"])
+    state.set_fields = state.project_callable_storage_fields_for_abi(state.abis["set_tuple"])
+    state.ref_fields = state.project_callable_storage_fields_for_abi(state.abis["ref_tuple"])
+    state.dict_dict_fields = state.project_callable_storage_fields_for_abi(state.abis["dict_dict"])
     state.tuple_ref_callable_type = state.HirTupleType(
         elements=[state.HirRefType(inner=state.callable_int), state.int64_type]
     )
@@ -712,9 +651,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         """将成员 storage ABI 转换为稳定的描述元组。"""
         if member_abis is None:
             return None
-        return tuple(
-            _describe_storage_abi(abi) for abi in cast(Iterable[object], member_abis)
-        )
+        return tuple(_describe_storage_abi(abi) for abi in cast(Iterable[object], member_abis))
 
     state.describe_member_abis = describe_member_abis
 
@@ -751,13 +688,9 @@ def run(state: _CallableStorageVerifyState) -> object:
             return super()._llvm_variant_type(hir_type, **kwargs)
 
         @override
-        def _llvm_variant_member_value_type(
-            self, value_type: object, **kwargs: object
-        ) -> object:
+        def _llvm_variant_member_value_type(self, value_type: object, **kwargs: object) -> object:
             member_abi = kwargs.get("callable_storage_abi")
-            state.seen_variant_member_value_abis.append(
-                _describe_storage_abi(member_abi)
-            )
+            state.seen_variant_member_value_abis.append(_describe_storage_abi(member_abi))
             return super()._llvm_variant_member_value_type(value_type, **kwargs)
 
         @override
@@ -765,12 +698,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             self, hir_type: object, callable_storage_abi: object
         ) -> object:
             if isinstance(hir_type, state.HirArrayType):
-                state.seen_array_layout_abis.append(
-                    _describe_storage_abi(callable_storage_abi)
-                )
-            return super()._llvm_type_for_callable_storage_abi(
-                hir_type, callable_storage_abi
-            )
+                state.seen_array_layout_abis.append(_describe_storage_abi(callable_storage_abi))
+            return super()._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
 
         @override
         def _emit_variant_copy_value(
@@ -779,9 +708,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.seen_variant_copy_member_abis.append(
                 state.describe_member_abis(kwargs.get("member_callable_storage_abis"))
             )
-            return super()._emit_variant_copy_value(
-                variant_value, variant_type, **kwargs
-            )
+            return super()._emit_variant_copy_value(variant_value, variant_type, **kwargs)
 
         @override
         def _emit_variant_destroy_for_ptr(
@@ -790,9 +717,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.seen_variant_destroy_member_abis.append(
                 state.describe_member_abis(kwargs.get("member_callable_storage_abis"))
             )
-            return super()._emit_variant_destroy_for_ptr(
-                variant_ptr, variant_type, **kwargs
-            )
+            return super()._emit_variant_destroy_for_ptr(variant_ptr, variant_type, **kwargs)
 
         @override
         def _emit_tuple_copy_value(
@@ -812,9 +737,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_array_retain_abis.append(_describe_storage_abi(storage_abi))
-            return super()._retain_array_for_value_boundary(
-                value, array_type, source_var, **kwargs
-            )
+            return super()._retain_array_for_value_boundary(value, array_type, source_var, **kwargs)
 
         @override
         def _emit_owned_value_cleanup_from_ptr(
@@ -829,18 +752,14 @@ def run(state: _CallableStorageVerifyState) -> object:
             self, ptr: object, kind: str, container_type: object, **kwargs: object
         ) -> None:
             storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_cleanup_abis.append(
-                (kind, _describe_storage_abi(storage_abi))
-            )
+            state.seen_container_cleanup_abis.append((kind, _describe_storage_abi(storage_abi)))
 
         @override
         def _emit_list_copy_value(
             self, list_ptr: object, list_type: object, name: str, **kwargs: object
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_retain_abis.append(
-                ("list", _describe_storage_abi(storage_abi))
-            )
+            state.seen_container_retain_abis.append(("list", _describe_storage_abi(storage_abi)))
             return list_ptr
 
         @override
@@ -848,9 +767,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             self, dict_ptr: object, dict_type: object, name: str, **kwargs: object
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_retain_abis.append(
-                ("dict", _describe_storage_abi(storage_abi))
-            )
+            state.seen_container_retain_abis.append(("dict", _describe_storage_abi(storage_abi)))
             return dict_ptr
 
         @override
@@ -858,15 +775,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             self, set_ptr: object, set_type: object, name: str, **kwargs: object
         ) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_retain_abis.append(
-                ("set", _describe_storage_abi(storage_abi))
-            )
+            state.seen_container_retain_abis.append(("set", _describe_storage_abi(storage_abi)))
             return set_ptr
 
         @override
-        def _vref_method_index(
-            self, method: object, target_type: object | None = None
-        ) -> int:
+        def _vref_method_index(self, method: object, target_type: object | None = None) -> int:
             return 0
 
     state.RecordingCodeGen = RecordingCodeGen

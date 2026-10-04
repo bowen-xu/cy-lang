@@ -86,13 +86,9 @@ def primitive_support_guard_summary() -> dict[str, object]:
     try:
         runtime = cast(_LLJITRuntime, cast(object, load_lljit()))
         runtime_symbols = runtime.cy_support_runtime_symbols()
-        native_runtime_exports = native_runtime_inline_primitive_exports(
-            runtime_symbols, symbols
-        )
+        native_runtime_exports = native_runtime_inline_primitive_exports(runtime_symbols, symbols)
     except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        errors.append(
-            f"native runtime symbol export check failed: {type(exc).__name__}: {exc}"
-        )
+        errors.append(f"native runtime symbol export check failed: {type(exc).__name__}: {exc}")
     registry_sync: dict[str, object]
     try:
         registry_sync = generated_primitive_registry_summary(root=ROOT)
@@ -104,9 +100,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             "generated_bytes": 0,
             "checked_in_bytes": 0,
         }
-        errors.append(
-            f"primitive registry generation failed: {type(exc).__name__}: {exc}"
-        )
+        errors.append(f"primitive registry generation failed: {type(exc).__name__}: {exc}")
     lookup_index: dict[str, object]
     try:
         lookup_index = primitive_grounding_lookup_index_summary(root=ROOT)
@@ -115,10 +109,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             "passed": False,
             "checks": {},
             "errors": [
-                (
-                    f"primitive grounding lookup index check failed: "
-                    f"{type(exc).__name__}: {exc}"
-                )
+                (f"primitive grounding lookup index check failed: {type(exc).__name__}: {exc}")
             ],
         }
         errors.extend(str(error) for error in object_items(lookup_index.get("errors")))
@@ -130,9 +121,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             "passed": False,
             "checked_functions": {},
             "numeric_opcode_leaks": {},
-            "errors": [
-                f"primitive MIR grounding check failed: {type(exc).__name__}: {exc}"
-            ],
+            "errors": [f"primitive MIR grounding check failed: {type(exc).__name__}: {exc}"],
         }
         errors.extend(str(error) for error in object_items(mir_grounding.get("errors")))
     o0_inline_body: dict[str, object]
@@ -145,9 +134,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             "used_inline_primitive_symbols": [],
             "missing_expected_symbols": [],
             "o0_body_checks": {},
-            "errors": [
-                f"primitive O0 inline body check failed: {type(exc).__name__}: {exc}"
-            ],
+            "errors": [f"primitive O0 inline body check failed: {type(exc).__name__}: {exc}"],
         }
         errors.extend(str(error) for error in object_items(o0_inline_body.get("errors")))
     optimized_residual: dict[str, object]
@@ -158,9 +145,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
             "passed": False,
             "inline_primitive_symbol_count": 0,
             "checks": [],
-            "errors": [
-                f"primitive optimized residual check failed: {type(exc).__name__}: {exc}"
-            ],
+            "errors": [f"primitive optimized residual check failed: {type(exc).__name__}: {exc}"],
         }
         errors.extend(str(error) for error in object_items(optimized_residual.get("errors")))
     conversion_ir: dict[str, object]
@@ -170,9 +155,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
         conversion_ir = {
             "passed": False,
             "checks": {},
-            "errors": [
-                f"primitive conversion IR check failed: {type(exc).__name__}: {exc}"
-            ],
+            "errors": [f"primitive conversion IR check failed: {type(exc).__name__}: {exc}"],
         }
         errors.extend(str(error) for error in object_items(conversion_ir.get("errors")))
     fallback_guard: dict[str, object]
@@ -221,9 +204,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
 
 def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, object]:
     """提供工具层的 primitive_grounding_lookup_index_summary 操作。"""
-    source = (root / "cyc" / "grounding" / "grounding_space.py").read_text(
-        encoding="utf-8"
-    )
+    source = (root / "cyc" / "grounding" / "grounding_space.py").read_text(encoding="utf-8")
     checks = {
         "primitive_functions_are_cached": "_PRIMITIVE_FUNCTIONS = _collect_primitive_functions()"
         in source,
@@ -239,22 +220,19 @@ def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, 
         ),
         "primitive_single_method_fallback_is_cached": (
             "_PRIMITIVE_SINGLE_METHOD" in source
-            and "_PRIMITIVE_SINGLE_METHOD[(_type_name, _method_name)] = _overloads[0]"
-            in source
+            and "_PRIMITIVE_SINGLE_METHOD[(_type_name, _method_name)] = _overloads[0]" in source
         ),
         "grounding_space_function_uses_index": "return _PRIMITIVE_FUNCTION_BY_NAME.get(name)"
         in source,
         "primitive_method_function_uses_signature_index": (
-            "_PRIMITIVE_METHOD_BY_SIGNATURE.get((type_name, method_name, expected))"
-            in source
+            "_PRIMITIVE_METHOD_BY_SIGNATURE.get((type_name, method_name, expected))" in source
             and "_PRIMITIVE_SINGLE_METHOD.get(method_key)" in source
         ),
         "all_grounded_functions_are_cached": (
             "_ALL_GROUNDED_FUNCTIONS = _collect_all_grounded_functions()" in source
             and "return _ALL_GROUNDED_FUNCTIONS" in source
         ),
-        "all_primitive_functions_returns_cached_tuple": "return _PRIMITIVE_FUNCTIONS"
-        in source,
+        "all_primitive_functions_returns_cached_tuple": "return _PRIMITIVE_FUNCTIONS" in source,
         "support_sources_are_cached": (
             "_SUPPORT_SOURCES = _collect_support_sources()" in source
             and "return _SUPPORT_SOURCES" in source
@@ -283,9 +261,7 @@ def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, 
     }
 
 
-def primitive_numeric_opcode_fallback_guard_summary(
-    *, root: Path = ROOT
-) -> dict[str, object]:
+def primitive_numeric_opcode_fallback_guard_summary(*, root: Path = ROOT) -> dict[str, object]:
     """提供工具层的 primitive_numeric_opcode_fallback_guard_summary 操作。"""
     expressions_source = read_gate_source(root, "cyc/mir/expressions.py")
     expr_utils_source = read_gate_source(root, "cyc/mir/expr_utils.py")
@@ -299,24 +275,20 @@ def primitive_numeric_opcode_fallback_guard_summary(
     unary_helper_source = ""
     unary_marker = "def _requires_inline_primitive_unary"
     if unary_marker in expressions_source:
-        unary_helper_source = expressions_source.split(unary_marker, 1)[1].split(
-            "\n    def ", 1
-        )[0]
+        unary_helper_source = expressions_source.split(unary_marker, 1)[1].split("\n    def ", 1)[0]
     shared_helper_source = ""
     shared_marker = "def _type_requires_inline_primitive_operator"
     if shared_marker in expressions_source:
-        shared_helper_source = expressions_source.split(shared_marker, 1)[1].split(
-            "\n    def ", 1
-        )[0]
+        shared_helper_source = expressions_source.split(shared_marker, 1)[1].split("\n    def ", 1)[
+            0
+        ]
     primitive_kind_constant_source = ""
     constant_marker = "INLINE_PRIMITIVE_OPERATOR_KINDS:"
     if constant_marker in expression_contract_source:
-        primitive_kind_constant_source = expression_contract_source.split(
-            constant_marker, 1
-        )[1].split("\n\n", 1)[0]
-    guard_call_index = expressions_source.find(
-        "if self._requires_inline_primitive_binop(expr):"
-    )
+        primitive_kind_constant_source = expression_contract_source.split(constant_marker, 1)[
+            1
+        ].split("\n\n", 1)[0]
+    guard_call_index = expressions_source.find("if self._requires_inline_primitive_binop(expr):")
     map_call_index = expressions_source.find(
         "opcode=self._map_binop(expr.op)",
         max(guard_call_index, 0),
@@ -353,8 +325,7 @@ def primitive_numeric_opcode_fallback_guard_summary(
         in expressions_source,
         "numeric_guard_primitive_kind_set_is_module_constant": (
             bool(primitive_kind_constant_source)
-            and "canonical.kind in INLINE_PRIMITIVE_OPERATOR_KINDS"
-            in shared_helper_source
+            and "canonical.kind in INLINE_PRIMITIVE_OPERATOR_KINDS" in shared_helper_source
         ),
         "numeric_guard_shared_type_helper_present": bool(shared_helper_source),
         "numeric_guard_shared_type_helper_excludes_str": "PrimitiveKind.STR"

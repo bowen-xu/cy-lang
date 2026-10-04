@@ -133,15 +133,11 @@ def producer_ir_provider_contract_methods(root: Path) -> tuple[str, ...]:
     methods: set[str] = set()
     for provider_path in provider_paths:
         try:
-            tree = ast.parse(
-                provider_path.read_text(encoding="utf-8"), filename=str(provider_path)
-            )
+            tree = ast.parse(provider_path.read_text(encoding="utf-8"), filename=str(provider_path))
         except SyntaxError:
             continue
         for node in tree.body:
-            if not isinstance(node, ast.ClassDef) or not node.name.startswith(
-                "IRBackend"
-            ):
+            if not isinstance(node, ast.ClassDef) or not node.name.startswith("IRBackend"):
                 continue
             methods.update(
                 item.name

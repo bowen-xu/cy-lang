@@ -4062,3 +4062,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/` 的 155 个手写模块完成统一 Ruff 格式化；生成代码未触及，TypeFlow 的 collaborator 边界、推断顺序和 fixture payload 未变。
 - compileall、Ruff 和完整 TypeFlow 单测 `2388 passed / 587 subtests` 通过；全手写 strict 当前 `4745` 条发现且全部为 `line-too-long`。BasedPyright 无 error，但原有 protected-use/ignore warning 仍未作为本批次的结构性修复目标。
+
+### 2026-10-05 PRE-001 tools format batch
+
+- `tools/` 的 63 个手写脚本完成统一 Ruff 格式化；生成 registry/Unicode 产物和 `lljit/` 均未修改，gate 的 evidence、schema 和 native probe 边界保持不变。
+- compileall、Ruff、BasedPyright 0/0 与相关精准回归 `225 passed / 688 subtests` 通过；全手写 strict 当前为 `4741` 条且全部是 `line-too-long`。实际优化运行的宽筛选因无进度输出被中止，未纳入通过证据。

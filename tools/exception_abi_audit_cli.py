@@ -46,7 +46,6 @@ from tools.exception_abi_cy_audit import (
 __all__: list[str] = []
 
 
-
 @dataclass(frozen=True, slots=True)
 class ExceptionAbiAuditArguments:
     """exception ABI audit CLI 的显式参数模型。"""
@@ -163,9 +162,7 @@ def main(argv: list[str] | None = None) -> int:
 
     hits = scan_exception_abi_residuals(args.root)
     legacy_api_violations = scan_legacy_exception_abi_api_usage(args.root)
-    legacy_callable_adapter_inventory = (
-        scan_remaining_legacy_callable_adapter_inventory(args.root)
-    )
+    legacy_callable_adapter_inventory = scan_remaining_legacy_callable_adapter_inventory(args.root)
     payload_escape_guard = user_exception_payload_escape_guard_summary(args.root)
     print(format_residual_summary(hits))
     print()
@@ -175,9 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_residuals:
         print()
         print(format_residual_details(hits))
-    cy_files = dedupe_paths(
-        (args.cy_file or []) + expand_cy_globs(args.root, args.cy_glob)
-    )
+    cy_files = dedupe_paths((args.cy_file or []) + expand_cy_globs(args.root, args.cy_glob))
     single_file_audit: CyFileExceptionAbiAudit | None = None
     audits: list[CyFileExceptionAbiAudit] = []
     cy_audits: list[CyFileExceptionAbiAudit] = []
@@ -214,9 +209,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 print(format_mir_exception_abi_summary(mir_module))
                 print()
-                ir = compile_cy_file_to_ir(
-                    cy_files[0], root=args.root, search_paths=search_paths
-                )
+                ir = compile_cy_file_to_ir(cy_files[0], root=args.root, search_paths=search_paths)
                 print(format_ir_legacy_exception_marker_summary(ir))
     elif cy_files:
         print()
@@ -224,9 +217,7 @@ def main(argv: list[str] | None = None) -> int:
         for path in cy_files:
             try:
                 audits.append(
-                    audit_cy_file_exception_abi(
-                        path, root=args.root, search_paths=search_paths
-                    )
+                    audit_cy_file_exception_abi(path, root=args.root, search_paths=search_paths)
                 )
             except CY_FILE_AUDIT_EXCEPTIONS as exc:
                 if not args.keep_going:
@@ -250,16 +241,12 @@ def main(argv: list[str] | None = None) -> int:
         )
     unknown = uncategorized_residuals(hits)
     budget_violations = (
-        source_residual_budget_violations(hits, source_budget)
-        if args.enforce_source_budget
-        else []
+        source_residual_budget_violations(hits, source_budget) if args.enforce_source_budget else []
     )
     failed_cy_audit = False
     if cy_files and not (len(cy_files) == 1 and not args.cy_glob):
         failed_cy_audit = any(
-            audit.error is not None
-            or audit.explicit_functions
-            or audit.marker_functions
+            audit.error is not None or audit.explicit_functions or audit.marker_functions
             for audit in audits
         )
     if single_file_audit is not None:
@@ -289,9 +276,7 @@ def main(argv: list[str] | None = None) -> int:
                     "cy_sources": cy_file_exception_abi_batch_summary_dict(
                         cy_audits, root=args.root
                     ),
-                    "source_residual_budget": source_budget
-                    if args.enforce_source_budget
-                    else None,
+                    "source_residual_budget": source_budget if args.enforce_source_budget else None,
                     "source_residual_budget_violations": budget_violations,
                     "passed": (
                         not unknown

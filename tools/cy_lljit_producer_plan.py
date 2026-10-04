@@ -160,9 +160,7 @@ def producer_ir_migration_plan_dict(
             scope_file_groups.setdefault(use.path, Counter())[group] += 1
             scope_file_symbols.setdefault(use.path, Counter())[use.symbol] += 1
         file_batches: list[dict[str, object]] = []
-        for path, uses_in_file in sorted(
-            scope_files.items(), key=lambda item: (-item[1], item[0])
-        ):
+        for path, uses_in_file in sorted(scope_files.items(), key=lambda item: (-item[1], item[0])):
             group_counts = scope_file_groups.get(path, Counter())
             symbol_counts = scope_file_symbols.get(path, Counter())
             primary_group = ""

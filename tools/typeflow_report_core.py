@@ -67,12 +67,8 @@ def builtin_exception_classes() -> tuple[ClassDef, ...]:
             body=(FieldAssign(Name("self"), "message", Name("message")),),
             return_annotation="NoneType",
         )
-        result.append(
-            ClassDef(name, fields=record_fields, methods=(init,), bases=bases)
-        )
-    result.append(
-        ClassDef("ExceptionRecord", fields=record_fields, bases=("BaseException",))
-    )
+        result.append(ClassDef(name, fields=record_fields, methods=(init,), bases=bases))
+    result.append(ClassDef("ExceptionRecord", fields=record_fields, bases=("BaseException",)))
     return tuple(result)
 
 
@@ -165,9 +161,7 @@ def report_to_jsonable(
         "path": path,
         "ok_count": report.ok_count,
         "failure_count": report.failure_count,
-        "counts": {
-            category.value: counts[category] for category in DifferentialCategory
-        },
+        "counts": {category.value: counts[category] for category in DifferentialCategory},
         "diagnostic_count": diagnostic_count,
         "lowering_issue_count": lowering_issue_count,
         "entries": entries,
@@ -195,9 +189,7 @@ def report_to_jsonable(
             for suggestion in semantic_hir_return_annotation_suggestions(report)
         ]
         payload["annotation_suggestions"] = suggestions
-        payload["annotation_suggestion_counts"] = annotation_suggestion_counts(
-            suggestions
-        )
+        payload["annotation_suggestion_counts"] = annotation_suggestion_counts(suggestions)
     if include_enforcement:
         plan = semantic_hir_return_enforcement_plan(report)
         decisions = [
@@ -251,10 +243,7 @@ def annotation_apply_validation_to_jsonable(
         ).pending_write_count,
         "ok_count": applied_report.ok_count,
         "failure_count": applied_report.failure_count,
-        "counts": {
-            category.value: applied_counts[category]
-            for category in DifferentialCategory
-        },
+        "counts": {category.value: applied_counts[category] for category in DifferentialCategory},
         "enforcement": {
             "violation_count": applied_plan.violation_count,
             "pending_write_count": applied_plan.pending_write_count,
@@ -311,9 +300,7 @@ def timeout_to_jsonable(path: str, timeout: float) -> dict[str, object]:
     )
 
 
-def failure_is_allowed_load_failure(
-    report: dict[str, object], allowed_paths: set[str]
-) -> bool:
+def failure_is_allowed_load_failure(report: dict[str, object], allowed_paths: set[str]) -> bool:
     """将 TypeFlow report 的 `failure_is_allowed_load_failure` 结果转换为稳定结构。"""
 
     if report.get("failure_count", 0) == 0:
@@ -334,9 +321,7 @@ def expand_cy_paths(paths: Iterable[str]) -> tuple[str, ...]:
     for path in paths:
         if os.path.isdir(path):
             for dirpath, dirnames, filenames in os.walk(path):
-                dirnames[:] = sorted(
-                    name for name in dirnames if not name.startswith(".")
-                )
+                dirnames[:] = sorted(name for name in dirnames if not name.startswith("."))
                 for filename in sorted(filenames):
                     if filename.endswith(".cy"):
                         result.append(os.path.join(dirpath, filename))
@@ -354,9 +339,7 @@ def read_path_list(path: str) -> tuple[str, ...]:
         with open(path) as f:
             lines = f.read().splitlines()
     return tuple(
-        line.strip()
-        for line in lines
-        if line.strip() and not line.lstrip().startswith("#")
+        line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")
     )
 
 

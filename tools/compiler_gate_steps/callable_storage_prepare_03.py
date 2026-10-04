@@ -311,13 +311,10 @@ def run(state: _CallableStoragePrepareState) -> object:
     for source_name in state.variant_family_mir_ownership_sources:
         source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
         variant_family_mir_ownership_raw_checks[source_name] = (
-            (
-                "(HirVariantType, HirUnionType)" in source_text
-                or "(HirUnionType, HirVariantType)" in source_text
-                or "isinstance(param_type, HirVariantType)" in source_text
-            )
-            and "is_variant_family_type(" not in source_text
-        )
+            "(HirVariantType, HirUnionType)" in source_text
+            or "(HirUnionType, HirVariantType)" in source_text
+            or "isinstance(param_type, HirVariantType)" in source_text
+        ) and "is_variant_family_type(" not in source_text
     state.variant_family_core_helper_raw_checks = {
         "cyc/mir/type_helpers.py": "HirUnionType"
         in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text()

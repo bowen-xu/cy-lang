@@ -37,8 +37,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         更新后的 gate 状态。"""
     try:
         state.check_top_level_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-ref-array-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-ref-array-callable-return-immediate-call",
             (
                 "\n                def inc(x: int64) -> int64:\n                    return "
                 + "x + 1\n\n                class Factory:\n                    @staticmethod\n "
@@ -68,8 +67,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     try:
         state.check_top_level_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-cref-array-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-cref-array-callable-return-immediate-call",
             (
                 "\n                def inc(x: int64) -> int64:\n                    return "
                 + "x + 1\n\n                class Factory:\n                    @staticmethod\n "
@@ -99,8 +97,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     try:
         state.check_type_object_static_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-container-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-container-callable-return-immediate-call",
             (
                 "\n                def inc(x: int64) -> int64:\n                    return "
                 + "x + 1\n\n                def add_twenty(x: int64) -> int64:\n         "
@@ -131,8 +128,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     try:
         state.check_type_object_static_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-ref-container-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-ref-container-callable-return-immediate-call",
             (
                 "\n                def add20(x: int64) -> int64:\n                    return "
                 + "x + 20\n\n                def add1(x: int64) -> int64:\n              "
@@ -172,8 +168,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     try:
         state.check_type_object_static_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "type-object-static-cref-container-callable-return-immediate-call",
+            state.tmp_path / "type-object-static-cref-container-callable-return-immediate-call",
             (
                 "\n                def add20(x: int64) -> int64:\n                    return "
                 + "x + 20\n\n                def add1(x: int64) -> int64:\n              "
@@ -234,6 +229,5 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            "type-object constructor callable param guard failed: "
-            + f"{type(exc).__name__}: {exc}"
+            "type-object constructor callable param guard failed: " + f"{type(exc).__name__}: {exc}"
         )

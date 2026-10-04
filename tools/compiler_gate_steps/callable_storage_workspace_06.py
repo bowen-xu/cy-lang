@@ -64,8 +64,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     try:
         state.check_vref_dynamic_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "vref-dynamic-ref-container-callable-return-immediate-call",
+            state.tmp_path / "vref-dynamic-ref-container-callable-return-immediate-call",
             (
                 "\n                def inc(x: int64) -> int64:\n                    return "
                 + "x + 1\n\n                def add_twenty(x: int64) -> int64:\n             "
@@ -96,8 +95,7 @@ def run(state: _CallableStorageWorkspaceState) -> object:
         )
     try:
         state.check_vref_dynamic_ref_container_callable_return_immediate_call(
-            state.tmp_path
-            / "vref-dynamic-cref-container-callable-return-immediate-call",
+            state.tmp_path / "vref-dynamic-cref-container-callable-return-immediate-call",
             (
                 "\n                def inc(x: int64) -> int64:\n                    return "
                 + "x + 1\n\n                def add_twenty(x: int64) -> int64:\n             "

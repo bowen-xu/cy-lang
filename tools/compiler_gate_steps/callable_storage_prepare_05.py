@@ -151,10 +151,8 @@ def run(state: _CallableStoragePrepareState) -> object:
         )
     )
     state.codegen_ref_array_child_metadata_uses_shared_helpers = (
-        "def ref_inner_callable_storage_abi("
-        in codegen_callable_storage_projection_text
-        and "def array_element_callable_storage_abi("
-        in codegen_callable_storage_projection_text
+        "def ref_inner_callable_storage_abi(" in codegen_callable_storage_projection_text
+        and "def array_element_callable_storage_abi(" in codegen_callable_storage_projection_text
         and (
             "from cyc.codegen.callable_storage_projection import"
             in state.codegen_callable_storage_meta_text

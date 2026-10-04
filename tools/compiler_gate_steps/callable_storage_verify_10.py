@@ -137,10 +137,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     _value_12 = state.codegen_list_element_type_uses_shared_helper
     _value_13 = state.plain_dict_view_and_iterator_support_fast_path
     _value_14 = state.function_ref_signature_uses_recursive_inner_storage_abi
-    _entry_00 = (
-        state.container_array_value_type_abis.count("array(tuple(callable(clean)))")
-        >= 3
-    )
+    _entry_00 = state.container_array_value_type_abis.count("array(tuple(callable(clean)))") >= 3
     _entry_01 = (
         "variant(tuple(callable(clean)), list(callable(clean)))"
         in state.constructor_result_variant_abis
@@ -165,8 +162,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.variant_method_cref_container_callable_return_immediate_call_ir_checks.values()
     )
     _entry_08 = (
-        "variant(tuple(tuple(callable(clean))), none)"
-        in state.variant_ref_member_variant_abis
+        "variant(tuple(tuple(callable(clean))), none)" in state.variant_ref_member_variant_abis
     )
     _entry_09 = (
         state.function_variant_signature_abis.count(
@@ -187,36 +183,29 @@ def run(state: _CallableStorageVerifyState) -> object:
         >= 2
     )
     _entry_12 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.vref_wrapper_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.vref_wrapper_variant_abis
     )
     _entry_13 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.vref_extract_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.vref_extract_variant_abis
     )
     _entry_14 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.ptr_add_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.ptr_add_variant_abis
     )
     _entry_15 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.raw_alloc_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.raw_alloc_variant_abis
     )
     _entry_16 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.global_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.global_variant_abis
     )
     _entry_17 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.class_field_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.class_field_variant_abis
     )
     _entry_18 = (
         "variant(tuple(callable(clean)), list(callable(clean)))"
         in state.inherited_field_offset_variant_abis
     )
     _entry_19 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
-        in state.closure_variant_abis
+        "variant(tuple(callable(clean)), list(callable(clean)))" in state.closure_variant_abis
     )
     _entry_20 = (
         "variant(tuple(callable(clean)), list(callable(clean)))"
@@ -254,8 +243,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "type_object_constructor_result_consumes_recursive_abi": _entry_01,
             "type_object_constructor_call_result_binds_recursive_abi": any(
                 (
-                    storage_abi
-                    == "variant(tuple(callable(clean)), list(callable(clean)))"
+                    storage_abi == "variant(tuple(callable(clean)), list(callable(clean)))"
                     and "{i32, [2 x i8]}" not in value_type
                     for storage_abi, value_type in state.type_object_constructor_result_bindings
                 )
@@ -337,9 +325,7 @@ def run(state: _CallableStorageVerifyState) -> object:
                 _entry_05
             ),
             "type_object_static_cref_container_callable_return_"
-            + "immediate_call_preserves_clean_abi": (
-                _entry_06
-            ),
+            + "immediate_call_preserves_clean_abi": (_entry_06),
             "vref_dynamic_return_isinstance_narrowing_preserves_recursive_abi": all(
                 state.vref_dynamic_return_isinstance_ir_checks.values()
             ),
