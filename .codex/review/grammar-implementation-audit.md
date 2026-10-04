@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow expected-predicate collaborator typing
+
+- `typeflow/engine_expected_predicates.py` 已将 expected predicate、binop、isinstance/type-is/typeof 和 pattern-match 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 expected/predicate/pattern/typeof 精准回归 `129 passed / 47 subtests`，提交 `d86a4924`。
+- 本批次只收口 expected-predicate 的类型/协作边界，不改变 predicate/binop/pattern matching 推导、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow named-call-effect collaborator typing
 
 - `typeflow/engine_named_call_effects.py` 已将 named/external/type-object call effects、summary materialization 和 method dispatch 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 named/type-object/call-effect 精准回归 `108 passed / 19 subtests`，提交 `a3d5cc60`。
