@@ -10,6 +10,16 @@
 - numeric-comparisons 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,157 warnings / 0 notes`；精准回归为 `71 passed / 8 subtests`。
 - 该刷新只证明本轮 numeric-comparisons 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
+### 2026-10-04 PRE-002 TypeFlow summary-solver collaborator typing
+
+- `typeflow/engine_summary_solver.py` 已将 summary orchestration、write/delete join、return metadata、parameter callbacks 和 convergence state 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 summary/external-summary/parameter-write 精准回归 `169 passed / 54 subtests`，提交 `2f04ad9e`。
+- 本批次只收口 summary-solver 的类型/协作边界，不改变 summary fixed-point 收敛、effects、write/delete facts、return metadata、参数占位对象、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- summary-solver 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,088 warnings / 0 notes`；精准回归为 `169 passed / 54 subtests`。
+- 该刷新只证明本轮 summary-solver 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow literals-and-patterns collaborator typing
 
 - `typeflow/engine_literals_and_patterns.py` 已将 match binding、list/array/set/tuple/dict literal、hashability 与 ownership 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/literal/hashability 精准回归 `84 passed / 3 subtests`，提交 `0bddc573`。
