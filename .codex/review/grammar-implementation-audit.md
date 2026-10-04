@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow sequence-value collaborator boundary
+
+- `typeflow/engine_sequence_values.py` 的 tuple/list/set 静态值、prefix facts、dict entries、getitem dispatch 与 StopIteration effect 协作者已显式绑定，并收窄动态常量容器类型；BasedPyright、Ruff、compileall 通过，getitem/pop/sequence protocol 精准回归 `78 passed / 3 subtests`，提交 `05ab75da`。
+- 本批次只收窄 sequence value 的跨职责调用和静态常量边界，不改变 tuple/list/set value、getitem、StopIteration effect、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow numeric-builtin collaborator boundary
 
 - `typeflow/engine_numeric_builtins.py` 的 round/pow/divmod/alloc/dealloc/abs/hash/len/str expected-annotation 协作者已显式绑定，移除 89 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，numeric/allocation 精准回归 `240 passed / 24 subtests`，提交 `c20cb79b`。
