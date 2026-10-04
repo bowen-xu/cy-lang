@@ -3295,6 +3295,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，四个 root/contract 文件 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR flow/name-resolution 结构回归 `37 passed / 44 subtests`，feature ownership audit `0 findings`；提交 `2b54d369`。
 - HIR semantic 目录 warning 从 `150` 降至 `18`；剩余 warning 位于其他职责文件，未将其误报为全目录 0/0。该批次不改变 flow/name-resolution 语义、异常 payload ownership、MIR/LLVM 或 LLJIT/native ABI。
 
+### 2026-10-05 PRE-001 HIR semantic warning closeout
+
+- `call_closed_interface.py`、`constructors.py`、`exceptions.py`、`inference_state.py` 与 `name_resolution_bindings.py` 收口剩余 18 条 HIR semantic warning：补齐真实 override、显式字符串拼接、通过 host setter 更新异常构造器许可、显式消费 binding 返回值并删除冗余类型分支。
+- 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`；`cyc/hir/semantic_analysis` BasedPyright `0 errors / 0 warnings / 0 notes`；结构回归 `37 passed / 44 subtests`，feature ownership `0 findings`；提交 `4d37cffb`。
+- 该批次保持异常构造器许可的保存/恢复、constructor/closed-interface/coercion 顺序和 name-resolution binding 行为，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。
