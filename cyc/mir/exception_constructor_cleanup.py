@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
@@ -333,7 +335,7 @@ def _self_field_name(statement: HirStatement) -> str | None:
 def _active_function(host: ExceptionAnalysisHost) -> MirFunction:
     """返回当前 MIR 函数，并验证 cleanup lowering 的前置条件。"""
 
-    current_function = host._current_func
+    current_function = cast(MirFunction | None, host._current_func)
     if current_function is None:
         raise RuntimeError("constructor cleanup requires an active MIR function")
     return current_function
@@ -342,7 +344,7 @@ def _active_function(host: ExceptionAnalysisHost) -> MirFunction:
 def _active_block(host: ExceptionAnalysisHost) -> MirBasicBlock:
     """返回当前 MIR block，并验证 cleanup lowering 的前置条件。"""
 
-    current_block = host._current_block
+    current_block = cast(MirBasicBlock | None, host._current_block)
     if current_block is None:
         raise RuntimeError("constructor cleanup requires an active MIR block")
     return current_block

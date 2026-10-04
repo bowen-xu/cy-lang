@@ -24,7 +24,7 @@ from cyc.mir.cleanup_contract import (
     CleanupRangeContext,
     required_class_cleanup_metadata,
 )
-from cyc.mir.ir import MirVar
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = ["CleanupScopeStackLoweringMixin"]
 
@@ -43,7 +43,9 @@ class CleanupScopeStackLoweringMixin:
     _active_cleanup_range_context: CleanupRangeContext | None = None
 
     def _emit_pending_destructors(self: CleanupLoweringContext) -> None:
-        if self._current_func is None or self._current_block is None:
+        current_func = cast(MirFunction | None, self._current_func)
+        current_block = cast(MirBasicBlock | None, self._current_block)
+        if current_func is None or current_block is None:
             return
         self._emit_cleanup_range(0, len(self._cleanup_vars))
         self._cleanup_vars.clear()
@@ -52,7 +54,7 @@ class CleanupScopeStackLoweringMixin:
         self._scope_stack.append(len(self._cleanup_vars))
 
     def _leave_scope(self: CleanupLoweringContext) -> None:
-        current_block = self._current_block
+        current_block = cast(MirBasicBlock | None, self._current_block)
         if not self._scope_stack or current_block is None:
             return
         saved_length = self._scope_stack.pop()
@@ -85,7 +87,7 @@ class CleanupScopeStackLoweringMixin:
     def _emit_control_flow_cleanup(
         self: CleanupLoweringContext, loop_info: CleanupLoopInfo
     ) -> None:
-        current_block = self._current_block
+        current_block = cast(MirBasicBlock | None, self._current_block)
         if current_block is None:
             return
         start = loop_info["cleanup_start"]

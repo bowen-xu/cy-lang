@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 from cyc.hir.nodes import (
     HirCrefType,
@@ -35,7 +36,7 @@ __all__: list[str] = [
 def _active_function(host: FunctionLoweringHost) -> MirFunction:
     """返回当前 MIR 函数，并拒绝脱离函数上下文的参数 lowering。"""
 
-    current = host._current_func
+    current = cast(MirFunction | None, host._current_func)
     if current is None:
         raise RuntimeError("parameter lowering requires an active MIR function")
     return current
@@ -44,7 +45,7 @@ def _active_function(host: FunctionLoweringHost) -> MirFunction:
 def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
     """返回当前 MIR block，并拒绝脱离 block 的参数 lowering。"""
 
-    current = host._current_block
+    current = cast(MirBasicBlock | None, host._current_block)
     if current is None:
         raise RuntimeError("parameter lowering requires an active MIR block")
     return current
