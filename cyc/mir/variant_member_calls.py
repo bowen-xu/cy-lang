@@ -33,10 +33,11 @@ class VariantMemberCallLoweringMixin:
     """封装 member_dispatch 相关的 MIR tag dispatch。"""
 
     if TYPE_CHECKING:
+
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, _value: MirBasicBlock) -> None: ...
 
     def _emit_variant_method_dispatch(
         self: VariantLoweringHost,

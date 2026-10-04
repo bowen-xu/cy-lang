@@ -162,10 +162,6 @@ def resolved_class_field_types(
 
     result: dict[str, HirType] = {}
     for field_name, field_type in ordered_class_field_types(cls, classes).items():
-        if not isinstance(field_type, HirType):
-            raise TypeError(
-                f"class field {cls.name}.{field_name} requires resolved HIR type metadata"
-            )
         result[field_name] = field_type
     return result
 
@@ -202,6 +198,7 @@ if TYPE_CHECKING:
         """声明 match pattern fragments 从宿主 lowerer 消费的强类型能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
+
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
@@ -210,6 +207,7 @@ if TYPE_CHECKING:
         def _var_map(self) -> dict[str, MirVar]: ...
         @_var_map.setter
         def _var_map(self, value: dict[str, MirVar]) -> None: ...
+
         _class_fields: dict[str, dict[str, int]] = cast(
             dict[str, dict[str, int]],
             object(),

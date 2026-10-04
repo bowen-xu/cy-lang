@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import override
 
 from cyc.hir.nodes import HirCall, HirExpression, HirFunction, HirParam, HirStatement
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
@@ -69,6 +70,7 @@ class ExceptionRecordFlowAnalyzer(
             container_names, expr, resolved, visiting
         )
 
+    @override
     def stmt_is_safe_exception_record_container_view_literal(
         self,
         stmt: HirStatement,

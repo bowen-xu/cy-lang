@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import override
 
 __all__: list[str] = [
     "ExceptionAbiFallbackCode",
@@ -45,14 +46,11 @@ class ExceptionAbiFallbackReason:
     parameter_name: str | None = None
 
     def __post_init__(self) -> None:
-        expects_parameter = (
-            self.code is ExceptionAbiFallbackCode.UNSUPPORTED_PARAM_TYPE
-        )
+        expects_parameter = self.code is ExceptionAbiFallbackCode.UNSUPPORTED_PARAM_TYPE
         if expects_parameter != (self.parameter_name is not None):
-            raise ValueError(
-                "仅 UNSUPPORTED_PARAM_TYPE 必须携带 parameter_name"
-            )
+            raise ValueError("仅 UNSUPPORTED_PARAM_TYPE 必须携带 parameter_name")
 
+    @override
     def __str__(self) -> str:
         if self.parameter_name is None:
             return self.code.value

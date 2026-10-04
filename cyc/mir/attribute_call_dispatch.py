@@ -78,7 +78,9 @@ class AttributeCallDispatchAndStaticLoweringMixin:
             and isinstance(expr.callee.obj, HirNameRef)
             and isinstance(expr.callee.obj.resolved_def, HirModule)
         ):
-            return self._lower_module_attr_call(expr)
+            return self._lower_module_attr_call(  # pyright: ignore[reportPrivateUsage]
+                expr
+            )
 
         obj = expr.callee.obj
         method_name = expr.callee.name

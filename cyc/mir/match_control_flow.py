@@ -69,7 +69,7 @@ class MatchLoweringMixin(
                 if index + 1 < len(dispatch_blocks)
                 else unmatched_block.label
             )
-            self._current_block = dispatch_blocks[index]
+            self._current_block = dispatch_blocks[index]  # pyright: ignore[reportUnannotatedClassAttribute]
             statically_unreachable = self._match_case_is_statically_unreachable(
                 subject_type, case
             )
@@ -225,7 +225,9 @@ class MatchLoweringMixin(
         return narrowed_decl.name if narrowed_decl is not None else None
 
     @override
-    def _match_pattern_bind_names(self: MatchControlFlowHost, case: HirMatchCase) -> list[str]:
+    def _match_pattern_bind_names(
+        self: MatchControlFlowHost, case: HirMatchCase
+    ) -> list[str]:
         names: list[str] = []
         for element in case.pattern_elements:
             if element.bind_name:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 __all__: list[str] = ["ExpressionBinaryAndOperatorCallLoweringMixin"]
 
@@ -50,6 +50,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
 ):
     """降低二元表达式、内联运算与已解析的运算符调用。"""
 
+    @override
     def _lower_binop_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
         if expr.op in ("in", "notin", "not in"):
             return self._lower_membership_expr(expr)

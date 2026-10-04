@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import override
 
 from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.nodes import (
@@ -292,6 +293,7 @@ class PayloadBorrowSolver(
                 return False
         return True
 
+    @override
     def _function_uses_user_exception_payload_ref_param_read_only(
         self,
         func: HirFunction,

@@ -30,11 +30,12 @@ class ExceptionRecordIdentityCallsMixin:
     queries: ExceptionRecordBaseQueries = cast(ExceptionRecordBaseQueries, object())
 
     if TYPE_CHECKING:
+
         def statements_return_exception_record_identity(
             self,
-            body: list[HirStatement],
-            record_names: set[str],
-            visiting: set[RecordIdentityVisitKey],
+            body: list[HirStatement],  # pyright: ignore[reportUnusedParameter]
+            record_names: set[str],  # pyright: ignore[reportUnusedParameter]
+            visiting: set[RecordIdentityVisitKey],  # pyright: ignore[reportUnusedParameter]
         ) -> bool:
             """判断函数体是否 identity-preserving 地返回 exception record。"""
             ...

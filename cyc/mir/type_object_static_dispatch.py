@@ -17,10 +17,11 @@ class TypeObjectStaticDispatchLoweringMixin:
     """封装 static_method 相关的 MIR tag dispatch。"""
 
     if TYPE_CHECKING:
+
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, _value: MirBasicBlock) -> None: ...
 
     def _emit_type_object_static_dispatch(
         self: VariantLoweringHost,

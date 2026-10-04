@@ -35,6 +35,7 @@ else:
     class _GlobalVariableHostBase:
         pass
 
+
 __all__: list[str] = ["GlobalVariableLoweringMixin"]
 
 
@@ -46,12 +47,12 @@ class GlobalVariableLoweringMixin(  # pyright: ignore[reportImplicitAbstractClas
     @property
     def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]: ...
     @_global_var_map.setter
-    def _global_var_map(self, value: dict[tuple[str | None, str], MirVar]) -> None: ...
+    def _global_var_map(self, _value: dict[tuple[str | None, str], MirVar]) -> None: ...
     @property
     def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]: ...
     @_global_init_stack.setter
     def _global_init_stack(
-        self, value: list[tuple[MirVar, HirType | None]]
+        self, _value: list[tuple[MirVar, HirType | None]]
     ) -> None: ...
 
     @override
@@ -384,14 +385,16 @@ class GlobalVariableLoweringMixin(  # pyright: ignore[reportImplicitAbstractClas
             self._current_func.personality = DEFAULT_EH_PERSONALITY
 
         previous_block = self._current_block
-        self._current_block = cleanup_block
+        self._current_block = cleanup_block  # pyright: ignore[reportUnannotatedClassAttribute]
         self._emit_module_global_init_rollback()
         cleanup_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
         self._current_block = previous_block
         return cleanup_block
 
     @contextmanager
-    def _module_global_cleanup_eh_region(self, name: str) -> Generator[None, None, None]:
+    def _module_global_cleanup_eh_region(
+        self, name: str
+    ) -> Generator[None, None, None]:
         landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
         landing_pad = cast(
             MirLandingPad, self._current_func.landing_blocks[landing.label]

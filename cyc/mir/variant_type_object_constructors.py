@@ -30,10 +30,11 @@ class VariantTypeObjectConstructorLoweringMixin:
     """封装 variant_constructor 相关的 MIR tag dispatch。"""
 
     if TYPE_CHECKING:
+
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, _value: MirBasicBlock) -> None: ...
 
     def _lower_variant_type_object_constructor_call(
         self: VariantLoweringHost,
