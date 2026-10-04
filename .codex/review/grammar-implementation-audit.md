@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- builtin-call、call-effect、iterable-consumption、iterator/unpack、sequence-assignment、aggregate-builtin 与 summary-delete 七个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 3,033 warnings / 0 notes`。
+- 该刷新只证明本轮 TypeFlow 职责边界收口未引入行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow summary-delete collaborator typing
 
 - `typeflow/summary_delete_effects.py` 已将 definite/maybe field/index delete 的 lookup、fact update 和 ownership 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 summary/delete 精准回归 `175 passed / 54 subtests`，提交 `fec4aa89`。
