@@ -78,18 +78,22 @@ def _infer_tuple_constructor(
 ) -> AbstractValue:
     """推导 tuple 构造器，并要求 source 具有静态长度。"""
 
+    tuple_literal_from_values = host._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_iterable_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    dynamic_tuple_entries_from_sized_iterable = host._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+
     if not args:
-        return host._tuple_literal_from_values([])
-    entries = host._static_iterable_entries(args[0])
+        return tuple_literal_from_values([])
+    entries = static_iterable_entries(args[0])
     if entries is not None:
-        return host._tuple_literal_from_values(list(entries))
+        return tuple_literal_from_values(list(entries))
     if not args[0].type_set.is_top and len(args[0].type_set.members) == 1:
         typ = next(iter(args[0].type_set.members))
         if typ.kind == TypeKind.TUPLE:
             return args[0].with_type_set(args[0].type_set, origin="tuple constructor")
-    dynamic_entries = host._dynamic_tuple_entries_from_sized_iterable(args[0])
+    dynamic_entries = dynamic_tuple_entries_from_sized_iterable(args[0])
     if dynamic_entries is not None:
-        return host._tuple_literal_from_values(list(dynamic_entries))
+        return tuple_literal_from_values(list(dynamic_entries))
     raise TypeFlowError("tuple(...) requires a statically sized iterable")
 
 
@@ -101,6 +105,19 @@ def _infer_list_or_set_constructor(
 ) -> AbstractValue:
     """推导 list/set 构造器及其静态 entry/ownership facts。"""
 
+    iter_element_type_set = host._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    container_constructor_element_storage = host._container_constructor_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    check_hashable_type_set = host._check_hashable_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    iter_element_contained_object_ids = host._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_iterable_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    dynamic_entries_from_sized_iterable = host._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_iterable_prefix_entries = host._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    list_prefix_const_preserving_tail = host._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_set_maybe_present_entry = host._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_set_prefix_update_entries = host._static_set_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+
     if not args:
         return AbstractValue.of_type(
             f"{name}[unknown]",
@@ -108,12 +125,12 @@ def _infer_list_or_set_constructor(
             const_value=(),
             origin=f"{name} constructor",
         )
-    element_set = host._iter_element_type_set(args[0])
-    element_storage_type = host._container_constructor_element_storage(
+    element_set = iter_element_type_set(args[0])
+    element_storage_type = container_constructor_element_storage(
         name, args[0], element_set
     )
     if name == "set":
-        host._check_hashable_type_set(
+        check_hashable_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
             "set element",
         )
@@ -121,41 +138,41 @@ def _infer_list_or_set_constructor(
         f"{name}[{element_storage_type}]",
         object_ids=(call_site,) if call_site is not None else (),
         local_ref_targets=args[0].local_ref_targets,
-        contained_object_ids=host._iter_element_contained_object_ids(args[0]),
+        contained_object_ids=iter_element_contained_object_ids(args[0]),
         origin=f"{name} constructor",
     )
-    entries = host._static_iterable_entries(args[0])
+    entries = static_iterable_entries(args[0])
     if entries is None:
         if name == "list":
-            dynamic_entries = host._dynamic_entries_from_sized_iterable(
+            dynamic_entries = dynamic_entries_from_sized_iterable(
                 args[0], "list constructor"
             )
             if dynamic_entries is not None:
                 return replace(
                     result,
-                    local_ref_targets=host._values_local_ref_targets(dynamic_entries),
-                    contained_object_ids=host._values_contained_object_ids(dynamic_entries),
+                    local_ref_targets=values_local_ref_targets(dynamic_entries),
+                    contained_object_ids=values_contained_object_ids(dynamic_entries),
                     const_value=dynamic_entries,
                 )
-            prefix = host._static_iterable_prefix_entries(args[0])
+            prefix = static_iterable_prefix_entries(args[0])
             if prefix is not None:
                 return replace(
                     result,
                     local_ref_targets=args[0].local_ref_targets
-                    | host._values_local_ref_targets(prefix),
+                    | values_local_ref_targets(prefix),
                     contained_object_ids=args[0].contained_object_ids
-                    | host._values_contained_object_ids(prefix),
-                    const_value=host._list_prefix_const_preserving_tail(args[0], prefix),
+                    | values_contained_object_ids(prefix),
+                    const_value=list_prefix_const_preserving_tail(args[0], prefix),
                 )
         if name == "set":
-            dynamic_entries = host._dynamic_entries_from_sized_iterable(
+            dynamic_entries = dynamic_entries_from_sized_iterable(
                 args[0], "set constructor"
             )
             if dynamic_entries is not None:
                 set_entries = join_static_set_entries(
                     (),
                     tuple(
-                        host._static_set_maybe_present_entry(item)
+                        static_set_maybe_present_entry(item)
                         if item.const_value is UNKNOWN_CONST
                         else item
                         for item in dynamic_entries
@@ -164,20 +181,20 @@ def _infer_list_or_set_constructor(
                 return replace(
                     result,
                     local_ref_targets=args[0].local_ref_targets
-                    | host._values_local_ref_targets(set_entries),
+                    | values_local_ref_targets(set_entries),
                     contained_object_ids=args[0].contained_object_ids
-                    | host._values_contained_object_ids(set_entries),
+                    | values_contained_object_ids(set_entries),
                     const_value=set_entries,
                 )
-            set_prefix_entries = host._static_set_prefix_update_entries((), args[0])
+            set_prefix_entries = static_set_prefix_update_entries((), args[0])
             if set_prefix_entries is None:
                 return result
             return replace(
                 result,
                 local_ref_targets=args[0].local_ref_targets
-                | host._values_local_ref_targets(set_prefix_entries),
+                | values_local_ref_targets(set_prefix_entries),
                 contained_object_ids=args[0].contained_object_ids
-                | host._values_contained_object_ids(set_prefix_entries),
+                | values_contained_object_ids(set_prefix_entries),
                 const_value=set_prefix_entries,
             )
         return result
@@ -185,8 +202,8 @@ def _infer_list_or_set_constructor(
         entries = join_static_set_entries((), entries)
     return replace(
         result,
-        local_ref_targets=host._values_local_ref_targets(entries),
-        contained_object_ids=host._values_contained_object_ids(entries),
+        local_ref_targets=values_local_ref_targets(entries),
+        contained_object_ids=values_contained_object_ids(entries),
         const_value=entries,
     )
 
@@ -201,8 +218,9 @@ class ContainerConstructors:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
+        infer_dict_constructor_call = self._infer_dict_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "dict":
-            return self._infer_dict_constructor_call(args, call_site=call_site)
+            return infer_dict_constructor_call(args, call_site=call_site)
         if len(args) > 1:
             raise TypeFlowError(f"{name}(...) expects 0 or 1 arguments")
         if name == "tuple":
@@ -213,22 +231,28 @@ class ContainerConstructors:
         self: _ContainerConstructorsHost,
         source: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        return self._dynamic_entries_from_sized_iterable(source, "tuple constructor")
+        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return dynamic_entries_from_sized_iterable(source, "tuple constructor")
 
     def _dynamic_entries_from_sized_iterable(
         self: _ContainerConstructorsHost,
         source: AbstractValue,
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
-        length = self._static_iterable_len(source)
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_expand_dynamic_sized_iterable = self._can_expand_dynamic_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        length = static_iterable_len(source)
         if length is None or length > self.max_static_iter_entries:
             return None
-        if not self._can_expand_dynamic_sized_iterable(source):
+        if not can_expand_dynamic_sized_iterable(source):
             return None
-        element_set = self._iter_element_type_set(source)
-        element_storage_type = self._iter_element_storage_type(source, element_set)
+        element_set = iter_element_type_set(source)
+        element_storage_type = iter_element_storage_type(source, element_set)
         return tuple(
-            self._iter_element_value_from_storage(
+            iter_element_value_from_storage(
                 source,
                 f"{origin} item {index}",
                 element_storage_type,
@@ -241,22 +265,26 @@ class ContainerConstructors:
         source: AbstractValue,
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
-        entries = self._static_iterable_entries(source)
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iterable_entries(source)
         if entries is not None:
             return entries
-        return self._dynamic_entries_from_sized_iterable(source, origin)
+        return dynamic_entries_from_sized_iterable(source, origin)
 
     def _can_expand_dynamic_sized_iterable(
         self: _ContainerConstructorsHost, source: AbstractValue
     ) -> bool:
+        static_len_value = self._static_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if source.type_set.is_top or source.type_set.is_bottom:
             return False
         for member in source.type_set.members:
             if member.kind == TypeKind.TUPLE:
                 continue
-            if member.kind == TypeKind.ARRAY and self._static_len_value(source, member) is not None:
+            if member.kind == TypeKind.ARRAY and static_len_value(source, member) is not None:
                 continue
-            if member.kind == TypeKind.ITER and self._static_iter_len_value(source) is not None:
+            if member.kind == TypeKind.ITER and static_iter_len_value(source) is not None:
                 continue
             return False
         return True
@@ -298,6 +326,15 @@ class ContainerConstructors:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
+        infer_multi_source_dict_constructor_call = self._infer_multi_source_dict_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_constructor_storage_types = self._dict_constructor_storage_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_constructor_pair_type = self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_constructor_entries = self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_prefix_update_entries = self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         object_ids = (call_site,) if call_site is not None else ()
         if not args:
             return AbstractValue.of_type(
@@ -307,28 +344,28 @@ class ContainerConstructors:
                 origin="dict constructor",
             )
         if len(args) > 1:
-            return self._infer_multi_source_dict_constructor_call(args, object_ids)
+            return infer_multi_source_dict_constructor_call(args, object_ids)
         source = args[0]
         result = AbstractValue.bottom()
         handled = False
         for typ in source.type_set.members:
             if typ.kind == TypeKind.DICT and len(typ.args) == 2:
                 handled = True
-                key_type, value_type = self._dict_constructor_storage_types(
+                key_type, value_type = dict_constructor_storage_types(
                     source, typ.args[0], typ.args[1]
                 )
-                self._check_hashable_type(key_type, "dict key")
-                entries = self._static_dict_entries(source)
+                check_hashable_type(key_type, "dict key")
+                entries = static_dict_entries(source)
                 local_ref_targets = source.local_ref_targets
                 const_value: object = UNKNOWN_CONST
                 if entries is not None:
                     const_value = entries
-                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                    local_ref_targets = local_ref_targets | values_local_ref_targets(
                         value for _, value in entries
                     )
                 contained_object_ids = source.contained_object_ids
                 if entries is not None:
-                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                    contained_object_ids = contained_object_ids | values_contained_object_ids(
                         value for _, value in entries
                     )
                 result = result.join(
@@ -343,15 +380,15 @@ class ContainerConstructors:
                     max_members=self.max_variant_members,
                 )
                 continue
-            pair_type = self._dict_constructor_pair_type(typ)
+            pair_type = dict_constructor_pair_type(typ)
             if pair_type is None:
                 continue
             handled = True
             key_type, value_type = pair_type
-            key_type, value_type = self._dict_constructor_storage_types(
+            key_type, value_type = dict_constructor_storage_types(
                 source, key_type, value_type
             )
-            self._check_hashable_type(key_type, "dict key")
+            check_hashable_type(key_type, "dict key")
             value = AbstractValue.of_type(
                 f"dict[{key_type}, {value_type}]",
                 object_ids=object_ids,
@@ -359,17 +396,17 @@ class ContainerConstructors:
                 contained_object_ids=source.contained_object_ids,
                 origin="dict constructor",
             )
-            entries = self._static_dict_constructor_entries(source)
+            entries = static_dict_constructor_entries(source)
             if entries is None:
-                entries = self._static_dict_prefix_update_entries((), source)
+                entries = static_dict_prefix_update_entries((), source)
             if entries is not None:
                 value = replace(
                     value,
                     const_value=entries,
                     local_ref_targets=source.local_ref_targets
-                    | self._values_local_ref_targets(item for _, item in entries),
+                    | values_local_ref_targets(item for _, item in entries),
                     contained_object_ids=source.contained_object_ids
-                    | self._values_contained_object_ids(item for _, item in entries),
+                    | values_contained_object_ids(item for _, item in entries),
                 )
             result = result.join(value, max_members=self.max_variant_members)
         if handled:
@@ -389,6 +426,15 @@ class ContainerConstructors:
         args: list[AbstractValue],
         object_ids: tuple[str, ...],
     ) -> AbstractValue:
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_update_source_key_value_types = self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_constructor_entries = self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_prefix_update_entries = self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_update_entry = self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         key_set = TypeSet.bottom()
         value_set = TypeSet.bottom()
         local_ref_targets: frozenset[str] = frozenset()
@@ -400,12 +446,12 @@ class ContainerConstructors:
             source_key_set = TypeSet.bottom()
             source_value_set = TypeSet.bottom()
             for typ in source.type_set.members:
-                update_types = self._dict_update_source_key_value_types(source, typ)
+                update_types = dict_update_source_key_value_types(source, typ)
                 if update_types is None:
                     continue
                 source_handled = True
                 key_type, value_type = update_types
-                self._check_hashable_type(key_type, "dict key")
+                check_hashable_type(key_type, "dict key")
                 source_key_set = source_key_set.join(
                     TypeSet.of(key_type), max_members=self.max_variant_members
                 )
@@ -422,30 +468,30 @@ class ContainerConstructors:
             value_set = value_set.join(source_value_set, max_members=self.max_variant_members)
             local_ref_targets = local_ref_targets | source.local_ref_targets
             contained_object_ids = contained_object_ids | source.contained_object_ids
-            entries = self._static_dict_entries(source)
+            entries = static_dict_entries(source)
             if entries is None:
-                entries = self._static_dict_constructor_entries(source)
+                entries = static_dict_constructor_entries(source)
             if entries is None:
-                prefix_entries = self._static_dict_prefix_update_entries(static_entries, source)
+                prefix_entries = static_dict_prefix_update_entries(static_entries, source)
                 if prefix_entries is not None:
-                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+                    local_ref_targets = local_ref_targets | values_local_ref_targets(
                         value for _, value in prefix_entries
                     )
-                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+                    contained_object_ids = contained_object_ids | values_contained_object_ids(
                         value for _, value in prefix_entries
                     )
                     static_entries = prefix_entries
                     continue
             if entries is None:
-                dynamic_entry = self._static_dict_dynamic_update_entry(static_entries, source)
+                dynamic_entry = static_dict_dynamic_update_entry(static_entries, source)
                 if dynamic_entry is None:
                     static_known = False
                     continue
                 entries = (dynamic_entry,)
-            local_ref_targets = local_ref_targets | self._values_local_ref_targets(
+            local_ref_targets = local_ref_targets | values_local_ref_targets(
                 value for _, value in entries
             )
-            contained_object_ids = contained_object_ids | self._values_contained_object_ids(
+            contained_object_ids = contained_object_ids | values_contained_object_ids(
                 value for _, value in entries
             )
             merged_entries: tuple[tuple[object, AbstractValue], ...] = static_entries
@@ -456,7 +502,7 @@ class ContainerConstructors:
                         dynamic_dict_key_type_set(key),
                         origin="dict constructor dynamic key",
                     )
-                    if not self._static_dict_dynamic_key_cannot_match(merged_entries, key_value):
+                    if not static_dict_dynamic_key_cannot_match(merged_entries, key_value):
                         merge_failed = True
                         break
                     merged_entries = normalize_static_dict_entries((*merged_entries, (key, value)))
