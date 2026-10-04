@@ -38,6 +38,7 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         for case in stmt.cases:
             previous_scope = self._current_scope
             case_scope = HirScope(parent=previous_scope)
+            # match case 解析期间暂存 case-local scope。
             self._current_scope = case_scope  # pyright: ignore[reportUnannotatedClassAttribute]
             self._define_match_case_subject_narrowing(stmt, case)
             if case.bind_name:

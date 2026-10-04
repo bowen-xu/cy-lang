@@ -63,7 +63,10 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
         function.scope = cast(
             "SemanticScopeView[HirNode, HirFunction]", cast(object, function_scope)
         )
+        # 声明解析流程暂存当前函数的 scope 与 function context。
+        # scope 属于组合根的受控流程状态。
         self._current_scope = function_scope  # pyright: ignore[reportUnannotatedClassAttribute]
+        # function 属于组合根的受控流程状态。
         self._current_function = function  # pyright: ignore[reportUnannotatedClassAttribute]
 
         for parameter in function.params:

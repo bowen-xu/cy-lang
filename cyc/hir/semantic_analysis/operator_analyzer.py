@@ -28,22 +28,34 @@ class OperatorInferenceHost(Protocol):
     """声明 operator analyzer 所需的最小语义能力。"""
 
     @property
-    def type_error_cls(self) -> type[Exception]: ...
+    def type_error_cls(self) -> type[Exception]:
+        """返回类型错误异常类。"""
+        ...
 
     @property
-    def operator_classes(self) -> dict[str, HirClass]: ...
+    def operator_classes(self) -> dict[str, HirClass]:
+        """返回当前模块的 operator class 索引。"""
+        ...
 
-    def resolve_operator_type(self, typ: HirType | None) -> HirType | None: ...
+    def resolve_operator_type(self, typ: HirType | None) -> HirType | None:
+        """解析 operator 相关类型。"""
+        ...
 
-    def infer_operator_expr(self, expr: HirExpression) -> None: ...
+    def infer_operator_expr(self, expr: HirExpression) -> None:
+        """推断 operator 表达式。"""
+        ...
 
     def check_operator_assignable(
         self, declared: HirType, inferred: HirType
-    ) -> None: ...
+    ) -> None:
+        """检查 operator 参数的可赋值性。"""
+        ...
 
     def callable_params(
         self, func: HirFunction, *, param_offset: int = 0
-    ) -> list[HirParam]: ...
+    ) -> list[HirParam]:
+        """返回 callable 参数列表。"""
+        ...
 
     def coerce_operator_argument_for_param(
         self,
@@ -51,15 +63,21 @@ class OperatorInferenceHost(Protocol):
         param: HirParam,
         *,
         generic_params: Sequence[HirGenericParam] | None = None,
-    ) -> HirExpression: ...
+    ) -> HirExpression:
+        """转换 operator 参数表达式。"""
+        ...
 
     def function_has_class_constraint_params(
         self, func: HirFunction, *, skip_self: bool = False
-    ) -> bool: ...
+    ) -> bool:
+        """判断函数是否含 class 约束参数。"""
+        ...
 
     def infer_operator_function_with_owner(
         self, func: HirFunction, owner_class: HirClass | None = None
-    ) -> None: ...
+    ) -> None:
+        """推断带 owner 的 operator 函数。"""
+        ...
 
     def monomorphize_operator_class_constraints(
         self,
@@ -69,9 +87,13 @@ class OperatorInferenceHost(Protocol):
         *,
         skip_self: bool = False,
         owner_class: HirClass | None = None,
-    ) -> HirFunction | None: ...
+    ) -> HirFunction | None:
+        """特化 operator 的 class 约束参数。"""
+        ...
 
-    def class_interface_target_has_surface(self, typ: HirType) -> bool: ...
+    def class_interface_target_has_surface(self, typ: HirType) -> bool:
+        """判断 class/interface target 是否具有 operator surface。"""
+        ...
 
 
 @dataclass(slots=True)

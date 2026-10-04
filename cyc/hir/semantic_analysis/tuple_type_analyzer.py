@@ -21,13 +21,19 @@ class TupleTypeInferenceHost(Protocol):
     """声明 tuple analyzer 所需的最小语义能力。"""
 
     @property
-    def type_error_cls(self) -> type[Exception]: ...
+    def type_error_cls(self) -> type[Exception]:
+        """返回类型错误异常类。"""
+        ...
 
-    def resolve_tuple_element_type(self, typ: HirType) -> HirType | None: ...
+    def resolve_tuple_element_type(self, typ: HirType) -> HirType | None:
+        """解析 tuple 元素类型。"""
+        ...
 
     def check_tuple_element_assignable(
         self, declared: HirType, inferred: HirType
-    ) -> None: ...
+    ) -> None:
+        """检查 tuple 元素的可赋值性。"""
+        ...
 
 
 @dataclass(slots=True)

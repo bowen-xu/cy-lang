@@ -38,6 +38,7 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
         self._resolve_expr(stmt.iterable)
         previous_scope = self._current_scope
         loop_scope = HirScope(parent=previous_scope)
+        # 循环语句解析期间暂存 loop-local scope。
         self._current_scope = loop_scope  # pyright: ignore[reportUnannotatedClassAttribute]
         target_declarations: list[HirVarDecl] = []
         for target in stmt.targets:

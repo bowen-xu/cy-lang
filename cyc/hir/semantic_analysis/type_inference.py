@@ -395,6 +395,7 @@ class TypeInferrer(
 
     @allow_builtin_exception_constructor_call.setter
     def allow_builtin_exception_constructor_call(self, value: bool) -> None:
+        """设置 raise 推断期间的内建异常构造许可。"""
         self._state.allow_builtin_exception_constructor_call = value
 
     @property
@@ -405,6 +406,7 @@ class TypeInferrer(
 
     @allow_destructor_exception_constructor_call.setter
     def allow_destructor_exception_constructor_call(self, value: bool) -> None:
+        """设置析构函数异常构造许可。"""
         self._state.allow_destructor_exception_constructor_call = value
 
     def infer_exception_expr(self, expr: HirExpression) -> None:

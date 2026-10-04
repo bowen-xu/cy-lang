@@ -31,44 +31,87 @@ class ConstructorInferenceHost(Protocol):
     """声明 constructor analyzer 所需的最小语义能力。"""
 
     @property
-    def type_error_cls(self) -> type[Exception]: ...
+    def type_error_cls(self) -> type[Exception]:
+        """返回类型错误异常类。"""
+        ...
 
     @property
-    def constructor_classes(self) -> dict[str, HirClass]: ...
+    def constructor_classes(self) -> dict[str, HirClass]:
+        """返回当前模块的 class 索引。"""
+        ...
 
-    def storage_constructor_type(self, typ: HirType) -> HirType: ...
-    def infer_constructor_expr(self, expr: HirExpression) -> None: ...
-    def resolve_constructor_type(self, typ: HirType | None) -> HirType | None: ...
-    def is_constructor_lvalue(self, expr: HirExpression) -> bool: ...
-    def is_constructor_readonly(self, expr: HirExpression) -> bool: ...
-    def ensure_concrete_constructor_class(self, cls: HirClass, context: str) -> None: ...
+    def storage_constructor_type(self, typ: HirType) -> HirType:
+        """解析构造目标的 storage 类型。"""
+        ...
+
+    def infer_constructor_expr(self, expr: HirExpression) -> None:
+        """推断构造参数表达式。"""
+        ...
+
+    def resolve_constructor_type(self, typ: HirType | None) -> HirType | None:
+        """解析构造相关类型。"""
+        ...
+
+    def is_constructor_lvalue(self, expr: HirExpression) -> bool:
+        """判断构造目标是否为 lvalue。"""
+        ...
+
+    def is_constructor_readonly(self, expr: HirExpression) -> bool:
+        """判断构造目标是否只读。"""
+        ...
+
+    def ensure_concrete_constructor_class(self, cls: HirClass, context: str) -> None:
+        """校验构造目标为具体 class。"""
+        ...
     def expand_constructor_kw_star_args(
         self, expr: HirCall | HirGenericClassConsExpr
-    ) -> None: ...
+    ) -> None:
+        """展开构造调用的关键字星号参数。"""
+        ...
     def expand_runtime_constructor_kw_star_args(
         self, expr: HirCall, target: HirFunction, *, skip_self: bool = False
-    ) -> None: ...
+    ) -> None:
+        """展开运行时构造器的关键字星号参数。"""
+        ...
     def infer_and_coerce_constructor_child(
         self, expr: HirExpression, expected_type: HirType
-    ) -> HirExpression: ...
+    ) -> HirExpression:
+        """推断并转换构造器子表达式。"""
+        ...
     def infer_constructor_function(
         self, func: HirFunction, owner_class: HirClass | None = None
-    ) -> None: ...
-    def check_constructor_assignable(self, declared: HirType, inferred: HirType) -> None: ...
-    def check_constructor_kwargs(self, func: HirFunction, call: HirCall) -> None: ...
+    ) -> None:
+        """推断构造器函数签名。"""
+        ...
+
+    def check_constructor_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """检查构造参数的可赋值性。"""
+        ...
+
+    def check_constructor_kwargs(self, func: HirFunction, call: HirCall) -> None:
+        """检查构造调用关键字参数。"""
+        ...
     def check_constructor_numeric_assignable(
         self, declared: HirType, inferred: HirType
-    ) -> None: ...
+    ) -> None:
+        """检查数值构造参数的可赋值性。"""
+        ...
     def coerce_constructor_argument(
         self,
         arg: HirExpression,
         param: HirParam,
         *,
         generic_params: list[HirGenericParam] | None = None,
-    ) -> HirExpression: ...
+    ) -> HirExpression:
+        """转换构造器参数表达式。"""
+        ...
     def function_has_constructor_class_constraints(
         self, func: HirFunction, *, skip_self: bool = False
-    ) -> bool: ...
+    ) -> bool:
+        """判断构造器是否含 class 约束参数。"""
+        ...
     def monomorphize_constructor_class_constraints(
         self,
         func: HirFunction,
@@ -77,9 +120,17 @@ class ConstructorInferenceHost(Protocol):
         *,
         skip_self: bool = False,
         owner_class: HirClass | None = None,
-    ) -> HirFunction | None: ...
-    def resolve_constructor_array_size(self, size: object) -> int | str | None: ...
-    def single_constructor_candidate(self, target: HirClass) -> HirFunction | None: ...
+    ) -> HirFunction | None:
+        """特化构造器的 class 约束参数。"""
+        ...
+
+    def resolve_constructor_array_size(self, size: object) -> int | str | None:
+        """解析数组构造尺寸。"""
+        ...
+
+    def single_constructor_candidate(self, target: HirClass) -> HirFunction | None:
+        """返回单一构造器候选。"""
+        ...
 
 
 @dataclass(slots=True)
@@ -354,7 +405,8 @@ class ConstructorInferenceAnalyzer:
                 ]
                 if required:
                     raise self.host.type_error_cls(
-                        f"new array[{elem_type.name}, N]() requires elements with a default constructor"
+                        f"new array[{elem_type.name}, N]() requires elements "
+                        + "with a default constructor"
                     )
                 expr.resolved_element_constructor = ctor
         expr.target_type = target_type

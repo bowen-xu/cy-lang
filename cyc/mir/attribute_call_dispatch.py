@@ -78,6 +78,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
             and isinstance(expr.callee.obj, HirNameRef)
             and isinstance(expr.callee.obj.resolved_def, HirModule)
         ):
+            # 组合根保留 module attribute call 的窄内部 dispatch seam。
             return self._lower_module_attr_call(  # pyright: ignore[reportPrivateUsage]
                 expr
             )

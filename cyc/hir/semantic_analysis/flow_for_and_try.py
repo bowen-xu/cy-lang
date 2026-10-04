@@ -64,6 +64,7 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
                         exc_type, except_decl
                     )
                 self._assigned.add(as_name)
+            # 流程宿主在进入 except 分支时更新嵌套深度。
             self._except_depth += 1  # pyright: ignore[reportUnannotatedClassAttribute]
             try:
                 except_state = self._infer_flow_body(body)

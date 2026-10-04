@@ -69,7 +69,10 @@ class MatchLoweringMixin(
                 if index + 1 < len(dispatch_blocks)
                 else unmatched_block.label
             )
-            self._current_block = dispatch_blocks[index]  # pyright: ignore[reportUnannotatedClassAttribute]
+            # 组合根按 match case 生命周期切换当前 block。
+            current_block = dispatch_blocks[index]
+            # 当前 block 是组合根的流程状态。
+            self._current_block = current_block  # pyright: ignore[reportUnannotatedClassAttribute]
             statically_unreachable = self._match_case_is_statically_unreachable(
                 subject_type, case
             )

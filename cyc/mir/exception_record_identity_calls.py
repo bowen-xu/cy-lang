@@ -33,8 +33,12 @@ class ExceptionRecordIdentityCallsMixin:
 
         def statements_return_exception_record_identity(
             self,
+            # Protocol seam 保留完整递归参数以匹配 runtime implementation。
+            # body 参数由递归实现消费。
             body: list[HirStatement],  # pyright: ignore[reportUnusedParameter]
+            # record_names 参数由递归实现消费。
             record_names: set[str],  # pyright: ignore[reportUnusedParameter]
+            # visiting 参数由递归实现消费。
             visiting: set[RecordIdentityVisitKey],  # pyright: ignore[reportUnusedParameter]
         ) -> bool:
             """判断函数体是否 identity-preserving 地返回 exception record。"""

@@ -239,10 +239,12 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
                 self._destructor_local_constructor_receivers
             )
             prev_flow_self_ref_receivers = set(self._destructor_self_ref_receivers)
-            self._destructor_local_constructor_receivers = (  # pyright: ignore[reportUnannotatedClassAttribute]
+            self._destructor_local_constructor_receivers.clear()
+            self._destructor_local_constructor_receivers.update(
                 prev_flow_local_receivers - for_target_names
             )
-            self._destructor_self_ref_receivers = (  # pyright: ignore[reportUnannotatedClassAttribute]
+            self._destructor_self_ref_receivers.clear()
+            self._destructor_self_ref_receivers.update(
                 prev_flow_self_ref_receivers - for_target_names
             )
             try:
@@ -254,8 +256,12 @@ class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
                 ):
                     return True
             finally:
-                self._destructor_local_constructor_receivers = prev_flow_local_receivers
-                self._destructor_self_ref_receivers = prev_flow_self_ref_receivers
+                self._destructor_local_constructor_receivers.clear()
+                self._destructor_local_constructor_receivers.update(
+                    prev_flow_local_receivers
+                )
+                self._destructor_self_ref_receivers.clear()
+                self._destructor_self_ref_receivers.update(prev_flow_self_ref_receivers)
             assigned_names = self._destructor_assigned_names_in_body(stmt.body)
             self._destructor_invalidate_receiver_proofs(
                 assigned_names, local_receivers, self_ref_receivers

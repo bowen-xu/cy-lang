@@ -385,6 +385,7 @@ class GlobalVariableLoweringMixin(  # pyright: ignore[reportImplicitAbstractClas
             self._current_func.personality = DEFAULT_EH_PERSONALITY
 
         previous_block = self._current_block
+        # module cleanup 阶段暂存当前 landing block。
         self._current_block = cleanup_block  # pyright: ignore[reportUnannotatedClassAttribute]
         self._emit_module_global_init_rollback()
         cleanup_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
