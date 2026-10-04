@@ -5,19 +5,27 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, cast
 
+from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overload
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
+    HirAttr,
+    HirCall,
+    HirClass,
     HirConstType,
     HirCrefExpr,
     HirCrefType,
     HirDictLiteral,
     HirDictType,
     HirExpression,
+    HirFunction,
     HirFuncType,
     HirIListType,
     HirListLiteral,
     HirListType,
+    HirNameRef,
+    HirPrimitiveType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -25,10 +33,13 @@ from cyc.hir.nodes import (
     HirTupleLiteral,
     HirTupleType,
     HirType,
+    HirTypeObjectType,
     HirUnionType,
+    HirUnresolvedType,
     HirVariantConsExpr,
     HirVariantType,
     HirVrefType,
+    PrimitiveKind,
 )
 from cyc.hir.type_normalization import normalize_variant_type
 
@@ -71,6 +82,23 @@ class VariantTargetAnalyzerHost(Protocol):
     def check_variant_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None: ...
+
+    @property
+    def variant_classes(self) -> dict[str, HirClass]: ...
+
+    def coerce_variant_call_args(
+        self, call: HirCall, func: HirFunction, *, skip_self: bool = False
+    ) -> None: ...
+
+    def check_variant_call_kwargs(self, func: HirFunction, call: HirCall) -> None: ...
+
+    def check_variant_interface_call_args(
+        self, call: HirCall, func: HirFunction
+    ) -> None: ...
+
+    def resolve_variant_method_by_call(
+        self, cls: HirClass, method_name: str, call: HirCall
+    ) -> HirFunction | None: ...
 
 
 @dataclass(slots=True)
@@ -352,3 +380,105 @@ class VariantTargetAnalyzer:
             expr.value.expected_reference_type = selected_member_type
         expr.resolved_type = None
         self.host.infer_variant_expr(expr)
+
+    def resolve_method_call(
+        self, expr: HirCall, obj_type: HirType | None
+    ) -> list[tuple[int, HirType, HirFunction]] | None:
+        """解析 variant 各成员上的同名方法并验证共同返回类型。"""
+
+        if not isinstance(expr.callee, (HirNameRef, HirAttr)):
+            return None
+        variant_type = (
+            self.host.resolve_variant_target_type(obj_type)
+            if obj_type is not None
+            else None
+        )
+        if not isinstance(variant_type, HirVariantType):
+            return None
+        cases: list[tuple[int, HirType, HirFunction]] = []
+        return_type: HirType | None = None
+        for index, raw_member_type in enumerate(variant_type.members):
+            member_type = self._normalize_type(raw_member_type)
+            owner_type = member_type
+            if isinstance(owner_type, HirTypeObjectType):
+                inner_type = self._normalize_type(owner_type.inner)
+                if not isinstance(inner_type, HirUnresolvedType) or (
+                    inner_type.name not in self.host.variant_classes
+                ):
+                    raise self.host.type_error_cls(
+                        f"variant member {member_type} has no static method {expr.callee.name}"
+                    )
+                cls = self.host.variant_classes[inner_type.name]
+                call = HirCall(
+                    callee=HirNameRef(name=expr.callee.name),
+                    args=expr.args,
+                    kwargs=expr.kwargs,
+                )
+                method_overloads = lookup_method_overloads(
+                    cls,
+                    expr.callee.name,
+                    self.host.variant_classes,
+                    predicate=lambda func: (
+                        decorators_mark_staticmethod(func.decorator_calls)
+                        and not func.is_ellipsis_body
+                    ),
+                )
+                if method_overloads is None:
+                    method = cls.method_definitions.get(expr.callee.name)
+                    if (
+                        method is None
+                        or not decorators_mark_staticmethod(method.decorator_calls)
+                        or method.is_ellipsis_body
+                    ):
+                        raise self.host.type_error_cls(
+                            f"variant member {member_type} has no static method {expr.callee.name}"
+                        )
+                else:
+                    method = resolve_call_overload(
+                        method_overloads,
+                        f"{inner_type.name}.{expr.callee.name}",
+                        call,
+                        resolve_type=self._normalize_type,
+                        check_assignable=self.host.check_variant_assignable,
+                        error_type=self.host.type_error_cls,
+                    )
+                self.host.coerce_variant_call_args(call, method)
+                self.host.check_variant_call_kwargs(method, call)
+                if method.is_interface_abi:
+                    self.host.check_variant_interface_call_args(call, method)
+            else:
+                if isinstance(owner_type, (HirRefType, HirCrefType, HirVrefType)):
+                    owner_type = self._normalize_type(owner_type.inner)
+                if not isinstance(owner_type, HirUnresolvedType) or (
+                    owner_type.name not in self.host.variant_classes
+                ):
+                    raise self.host.type_error_cls(
+                        f"variant member {member_type} has no method {expr.callee.name}"
+                    )
+                cls = self.host.variant_classes[owner_type.name]
+                call = HirCall(
+                    callee=HirNameRef(name=expr.callee.name),
+                    args=expr.args,
+                    kwargs=expr.kwargs,
+                )
+                method = self.host.resolve_variant_method_by_call(
+                    cls, expr.callee.name, call
+                )
+                if method is None:
+                    raise self.host.type_error_cls(
+                        f"variant member {member_type} has no method {expr.callee.name}"
+                    )
+                self.host.coerce_variant_call_args(call, method, skip_self=True)
+                self.host.check_variant_call_kwargs(method, call)
+            method_return = (
+                self._normalize_type(method.return_type)
+                if method.return_type is not None
+                else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+            )
+            if return_type is None:
+                return_type = method_return
+            else:
+                self.host.check_variant_assignable(return_type, method_return)
+                self.host.check_variant_assignable(method_return, return_type)
+            cases.append((index, member_type, method))
+        return cases

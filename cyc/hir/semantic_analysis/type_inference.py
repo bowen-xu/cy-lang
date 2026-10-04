@@ -5,6 +5,7 @@ from typing import ClassVar, override
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
+    HirCall,
     HirClass,
     HirCrefType,
     HirExpression,
@@ -363,6 +364,38 @@ class TypeInferrer(
 
         self._check_assignable(declared, inferred)
 
+    @property
+    def variant_classes(self) -> dict[str, HirClass]:
+        """为 variant method analyzer 提供当前模块 class 索引。"""
+
+        return self._classes
+
+    def coerce_variant_call_args(
+        self, call: HirCall, func: HirFunction, *, skip_self: bool = False
+    ) -> None:
+        """为 variant method analyzer 提供 call argument coercion。"""
+
+        self._coerce_call_args(call, func, skip_self=skip_self)
+
+    def check_variant_call_kwargs(self, func: HirFunction, call: HirCall) -> None:
+        """为 variant method analyzer 校验 call kwargs。"""
+
+        self._check_call_kwargs(func, call)
+
+    def check_variant_interface_call_args(
+        self, call: HirCall, func: HirFunction
+    ) -> None:
+        """为 variant method analyzer 校验 closed interface ABI 参数。"""
+
+        self._check_interface_call_args_closed_abi(call, func)
+
+    def resolve_variant_method_by_call(
+        self, cls: HirClass, method_name: str, call: HirCall
+    ) -> HirFunction | None:
+        """为 variant method analyzer 解析普通成员方法。"""
+
+        return self._resolve_method_by_call(cls, method_name, call)
+
     @override
     def _coerce_storage_value(
         self, expr: HirExpression, expected_type: HirType
@@ -411,6 +444,16 @@ class TypeInferrer(
 
         self._semantic_session.variant_target_analyzer.coerce_selected_ref_like_variant_member(
             expr
+        )
+
+    @override
+    def _resolve_variant_method_call(
+        self, expr: HirCall, obj_type: HirType | None
+    ) -> list[tuple[int, HirType, HirFunction]] | None:
+        """委托 session-owned analyzer 解析 variant method call。"""
+
+        return self._semantic_session.variant_target_analyzer.resolve_method_call(
+            expr, obj_type
         )
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
