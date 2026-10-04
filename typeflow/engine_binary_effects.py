@@ -86,6 +86,11 @@ class BinaryEffects:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> AbstractValue | None:
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         method_names = operator_method_names(op)
         if not method_names:
             return None
@@ -93,19 +98,19 @@ class BinaryEffects:
         argument = right.with_type_set(TypeSet.of(right_type), origin=f"operator {op} argument")
         result = AbstractValue.bottom()
         matched = False
-        for class_def in self._dispatch_classes_for_type(left_type):
+        for class_def in dispatch_classes_for_type(left_type):
             for method_name in method_names:
-                methods = self._lookup_methods(class_def, method_name)
+                methods = lookup_methods(class_def, method_name)
                 if not methods:
                     continue
                 for method in methods:
-                    narrowed = self._narrow_args_for_params(
+                    narrowed = narrow_args_for_params(
                         method, [receiver, argument], allow_owned_to_ref=True
                     )
                     if narrowed is None:
                         continue
                     matched = True
-                    value = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
+                    value = solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
                     if op in {
                         "==",
                         "!=",
@@ -113,10 +118,10 @@ class BinaryEffects:
                         "<=",
                         ">",
                         ">=",
-                    } and not self._type_set_assignable_to(value.type_set, "bool"):
+                    } and not type_set_assignable_to(value.type_set, "bool"):
                         raise TypeFlowError(
                             f"operator '{op}' method '{method_name}' must return "
-                            f"bool, got {value.type_set.to_storage_type()}"
+                            + f"bool, got {value.type_set.to_storage_type()}"
                         )
                     result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
@@ -129,6 +134,11 @@ class BinaryEffects:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> AbstractValue | None:
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         method_names = reflected_operator_method_names(op)
         if not method_names:
             return None
@@ -140,19 +150,19 @@ class BinaryEffects:
         )
         result = AbstractValue.bottom()
         matched = False
-        for class_def in self._dispatch_classes_for_type(right_type):
+        for class_def in dispatch_classes_for_type(right_type):
             for method_name in method_names:
-                methods = self._lookup_methods(class_def, method_name)
+                methods = lookup_methods(class_def, method_name)
                 if not methods:
                     continue
                 for method in methods:
-                    narrowed = self._narrow_args_for_params(
+                    narrowed = narrow_args_for_params(
                         method, [receiver, argument], allow_owned_to_ref=True
                     )
                     if narrowed is None:
                         continue
                     matched = True
-                    value = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
+                    value = solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
                     if op in {
                         "==",
                         "!=",
@@ -160,10 +170,10 @@ class BinaryEffects:
                         "<=",
                         ">",
                         ">=",
-                    } and not self._type_set_assignable_to(value.type_set, "bool"):
+                    } and not type_set_assignable_to(value.type_set, "bool"):
                         raise TypeFlowError(
                             f"operator '{op}' method '{method_name}' must return "
-                            f"bool, got {value.type_set.to_storage_type()}"
+                            + f"bool, got {value.type_set.to_storage_type()}"
                         )
                     result = result.join(value, max_members=self.max_variant_members)
         return result if matched else None
@@ -180,10 +190,15 @@ class BinaryEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_result_type = self._binop_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_class_operator_method_effects = self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if op in {"is", "is not"}:
             return env
         if op in {"in", "not in"}:
-            return self._apply_membership_effects(
+            return apply_membership_effects(
                 left_expr,
                 left,
                 right_expr,
@@ -194,16 +209,16 @@ class BinaryEffects:
         if left.type_set.is_top or right.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return self._apply_unknown_external_call_effects(
+            return apply_unknown_external_call_effects(
                 (left_expr, right_expr), [left, right], env
             )
         current = TypeEnv.unreachable()
         matched = False
         for left_type in left.type_set.members:
-            for expanded_left_type in self._binop_candidate_types(left_type):
+            for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
-                    for expanded_right_type in self._binop_candidate_types(right_type):
-                        primitive = self._binop_result_type(
+                    for expanded_right_type in binop_candidate_types(right_type):
+                        primitive = binop_result_type(
                             op, expanded_left_type, expanded_right_type
                         )
                         if primitive is not None:
@@ -211,7 +226,7 @@ class BinaryEffects:
                                 current = current.join(env, max_members=self.max_variant_members)
                                 matched = True
                             continue
-                        branch = self._apply_class_operator_method_effects(
+                        branch = apply_class_operator_method_effects(
                             operator_method_names(op),
                             left_expr,
                             left.with_type_set(
@@ -231,7 +246,7 @@ class BinaryEffects:
                             current = current.join(branch, max_members=self.max_variant_members)
                             matched = True
                             continue
-                        branch = self._apply_class_operator_method_effects(
+                        branch = apply_class_operator_method_effects(
                             reflected_operator_method_names(op),
                             right_expr,
                             right.with_type_set(
@@ -262,11 +277,28 @@ class BinaryEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_lazy_iterator_membership_effects = self._apply_lazy_iterator_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_static_iterator_cursor_effects = self._apply_static_iterator_membership_cursor_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_protocol_element_type_set = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_len_may_raise_stop_iteration = self._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_len_effects = self._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_getitem_may_raise_stop_iteration = self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_getitem_effects = self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_protocol_iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_iter_may_raise_stop_iteration = self._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterator_iter_effects = self._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if item.type_set.is_top or container.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
             current = env.invalidate_value_fields(container, preserve_possible=True)
-            return self._apply_unknown_external_call_effects(
+            return apply_unknown_external_call_effects(
                 (item_expr, container_expr), [item, container], current
             )
         current = env
@@ -275,7 +307,7 @@ class BinaryEffects:
                 TypeSet.of(container_type), origin="membership container"
             )
             if member_container.lazy_iterator_effects:
-                current = self._apply_lazy_iterator_membership_effects(
+                current = apply_lazy_iterator_membership_effects(
                     item,
                     container_expr,
                     member_container,
@@ -283,9 +315,9 @@ class BinaryEffects:
                     stop_iteration_only=stop_iteration_only,
                 )
                 continue
-            if self._is_builtin_iterable_type(container_type):
+            if is_builtin_iterable_type(container_type):
                 if container_type.kind == TypeKind.ITER and not stop_iteration_only:
-                    cursor = self._apply_static_iterator_membership_cursor_effects(
+                    cursor = apply_static_iterator_cursor_effects(
                         item,
                         container_expr,
                         member_container,
@@ -294,9 +326,9 @@ class BinaryEffects:
                     if cursor is not None:
                         current = cursor
                 continue
-            if self._is_ref_like_type(container_type):
-                inner = self._read_ref_like_value(member_container)
-                current = self._apply_membership_effects(
+            if is_ref_like_type(container_type):
+                inner = read_ref_like_value(member_container)
+                current = apply_membership_effects(
                     item_expr,
                     item,
                     container_expr,
@@ -306,16 +338,16 @@ class BinaryEffects:
                 )
                 continue
             if (
-                self._sequence_protocol_element_type_set(member_container, container_type)
+                sequence_protocol_element_type_set(member_container, container_type)
                 is not None
             ):
                 index = AbstractValue.of_type("int64", origin="membership sequence index")
                 index_expr = Literal(0)
                 if stop_iteration_only:
                     branch = TypeEnv.unreachable()
-                    if self._sequence_len_may_raise_stop_iteration(member_container, current):
+                    if sequence_len_may_raise_stop_iteration(member_container, current):
                         branch = branch.join(
-                            self._apply_sequence_len_effects(
+                            apply_sequence_len_effects(
                                 container_expr,
                                 member_container,
                                 current,
@@ -323,14 +355,14 @@ class BinaryEffects:
                             ),
                             max_members=self.max_variant_members,
                         )
-                    len_current = self._apply_sequence_len_effects(
+                    len_current = apply_sequence_len_effects(
                         container_expr, member_container, current
                     )
-                    if self._sequence_getitem_may_raise_stop_iteration(
+                    if sequence_getitem_may_raise_stop_iteration(
                         member_container, index, len_current
                     ):
                         branch = branch.join(
-                            self._apply_sequence_getitem_effects(
+                            apply_sequence_getitem_effects(
                                 container_expr,
                                 member_container,
                                 index_expr,
@@ -343,10 +375,10 @@ class BinaryEffects:
                     if branch.reachable:
                         current = branch
                     continue
-                current = self._apply_sequence_len_effects(
+                current = apply_sequence_len_effects(
                     container_expr, member_container, current
                 )
-                current = self._apply_sequence_getitem_effects(
+                current = apply_sequence_getitem_effects(
                     container_expr,
                     member_container,
                     index_expr,
@@ -354,16 +386,16 @@ class BinaryEffects:
                     current,
                 )
                 continue
-            iterator = self._iterator_protocol_iter_value(member_container, container_type)
+            iterator = iterator_protocol_iter_value(member_container, container_type)
             if iterator is None:
                 continue
             if stop_iteration_only:
                 branch = TypeEnv.unreachable()
-                if self._iterator_iter_may_raise_stop_iteration(
+                if iterator_iter_may_raise_stop_iteration(
                     member_container, container_type, current
                 ):
                     branch = branch.join(
-                        self._apply_iterator_iter_effects(
+                        apply_iterator_iter_effects(
                             container_expr,
                             member_container,
                             current,
@@ -371,12 +403,12 @@ class BinaryEffects:
                         ),
                         max_members=self.max_variant_members,
                     )
-                iter_current = self._apply_iterator_iter_effects(
+                iter_current = apply_iterator_iter_effects(
                     container_expr, member_container, current
                 )
-                if self._iterator_next_may_raise_stop_iteration(iterator, iter_current):
+                if iterator_next_may_raise_stop_iteration(iterator, iter_current):
                     branch = branch.join(
-                        self._apply_iterator_next_effects(
+                        apply_iterator_next_effects(
                             container_expr,
                             iterator,
                             iter_current,
@@ -387,8 +419,8 @@ class BinaryEffects:
                 if branch.reachable:
                     current = branch
                 continue
-            current = self._apply_iterator_iter_effects(container_expr, member_container, current)
-            current = self._apply_iterator_next_effects(container_expr, iterator, current)
+            current = apply_iterator_iter_effects(container_expr, member_container, current)
+            current = apply_iterator_next_effects(container_expr, iterator, current)
         return current
 
     def _apply_static_iterator_membership_cursor_effects(
@@ -398,35 +430,44 @@ class BinaryEffects:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv | None:
-        if not self._can_rewrite_static_iterator_cursor(iterator):
+        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_plans = self._lazy_iterator_static_membership_consumption_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_iter_prefix_value = self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_static_iterator_expr = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not can_rewrite_static_iterator_cursor(iterator):
             return None
-        entries = self._static_iter_entries(iterator)
+        entries = static_iter_entries(iterator)
         prefix_mode = False
         if entries is None:
-            entries = self._static_iter_prefix_entries(iterator)
+            entries = static_iter_prefix_entries(iterator)
             if entries is None:
-                entries = self._dynamic_entries_from_sized_iterable(iterator, "membership iterator")
+                entries = dynamic_entries_from_sized_iterable(iterator, "membership iterator")
                 if entries is None:
                     return None
             else:
                 prefix_mode = True
-        plans = self._lazy_iterator_static_membership_consumption_plans(item, entries, len(entries))
+        plans = lazy_iterator_plans(item, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
             updated = (
-                self._replace_iter_prefix_value(iterator, remaining)
+                replace_iter_prefix_value(iterator, remaining)
                 if prefix_mode
                 else replace(
                     iterator,
                     const_value=("iter_static", remaining),
-                    local_ref_targets=self._values_local_ref_targets(remaining),
-                    contained_object_ids=self._values_contained_object_ids(remaining),
+                    local_ref_targets=values_local_ref_targets(remaining),
+                    contained_object_ids=values_contained_object_ids(remaining),
                 )
             )
             branch = branch.join(
-                self._assign_static_iterator_expr(iterator_expr, updated, env),
+                assign_static_iterator_expr(iterator_expr, updated, env),
                 max_members=self.max_variant_members,
             )
         return branch if branch.reachable else env
