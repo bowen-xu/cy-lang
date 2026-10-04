@@ -168,7 +168,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
         ):
             raise self._type_error_cls(
                 "match binding currently requires a type, wildcard, literal, "
-                "tuple, or class pattern"
+                + "tuple, or class pattern"
             )
         if case.kind == "wildcard":
             if case.bind_name:
@@ -298,7 +298,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
             if tuple_pattern_rest_index(case) is not None and len(matches) > 1:
                 raise self._type_error_cls(
                     "tuple rest match pattern on variant subject must match "
-                    "exactly one tuple member"
+                    + "exactly one tuple member"
                 )
             if matches:
                 return matches[0]
@@ -349,8 +349,8 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 except self._type_error_cls as exc:
                     raise self._type_error_cls(
                         "tuple match element type "
-                        f"{element_case.pattern_type} is not compatible with "
-                        f"{element_type}"
+                        + f"{element_case.pattern_type} is not compatible with "
+                        + f"{element_type}"
                     ) from exc
             if element_case.bind_name:
                 self._infer_match_case_binding(element_case, pattern_type)
@@ -461,7 +461,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
         if len(elements) > len(field_names):
             raise self._type_error_cls(
                 f"class match pattern {class_name} has {len(elements)} positional "
-                f"fields but only {len(field_names)} fields"
+                + f"fields but only {len(field_names)} fields"
             )
         return list(zip(elements, field_names))
 
@@ -536,7 +536,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 except self._type_error_cls as exc:
                     raise self._type_error_cls(
                         f"match subpattern type {subcase.pattern_type} is not "
-                        f"compatible with {subject_type}"
+                        + f"compatible with {subject_type}"
                     ) from exc
             if subcase.bind_name:
                 self._infer_match_case_binding(subcase, pattern_type)

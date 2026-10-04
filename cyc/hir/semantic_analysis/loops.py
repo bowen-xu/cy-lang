@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -40,6 +40,7 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
     """Infer loop target types and attach lowering metadata for supported iterables."""
 
     def _infer_for_stmt(self, stmt: HirFor) -> None:
+        state = self._state
         self._infer_expr(stmt.iterable)
         target_decls = self._loop_target_decls(stmt)
         self._infer_for_iterable_targets(stmt, target_decls)
@@ -49,25 +50,25 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
             self._mark_ref_reassigned(target)
         incoming_deleted_refs = set(self._deleted_refs)
         prev_destructor_local_receivers = set(
-            self._destructor_local_constructor_receivers
+            state.destructor_local_constructor_receivers
         )
-        prev_destructor_self_ref_receivers = set(self._destructor_self_ref_receivers)
+        prev_destructor_self_ref_receivers = set(state.destructor_self_ref_receivers)
         target_names = set(stmt.targets)
-        self._destructor_local_constructor_receivers = (
+        state.destructor_local_constructor_receivers = (
             prev_destructor_local_receivers - target_names
         )
-        self._destructor_self_ref_receivers = (
+        state.destructor_self_ref_receivers = (
             prev_destructor_self_ref_receivers - target_names
         )
         try:
             for s in stmt.body:
                 self._infer_stmt(s)
         finally:
-            self._deleted_refs = incoming_deleted_refs
-            self._destructor_local_constructor_receivers = (
+            state.deleted_refs = incoming_deleted_refs
+            state.destructor_local_constructor_receivers = (
                 prev_destructor_local_receivers
             )
-            self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
+            state.destructor_self_ref_receivers = prev_destructor_self_ref_receivers
 
     def _infer_for_iterable_targets(
         self,
@@ -83,10 +84,7 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
             stmt.iterable.args[0] = self._coerce_cref_rvalue(stmt.iterable.args[0])
             if stmt.iterable.args[0] is not original_iterable_arg:
                 stmt.loop_dispatch.cref_receiver = original_iterable_arg
-            elif (
-                isinstance(stmt.iterable, HirCall)
-                and stmt.iterable.cref_protocol_receiver is not None
-            ):
+            elif stmt.iterable.cref_protocol_receiver is not None:
                 stmt.loop_dispatch.cref_receiver = stmt.iterable.cref_protocol_receiver
         else:
             original_iterable = stmt.iterable
@@ -205,8 +203,8 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
                         )
                     raise self._type_error_cls(
                         "for currently supports list[T], array[T, N], tuple[...], "
-                        "dict[K, V], dict views, set[T], sequence protocol objects, "
-                        "and iterator protocol objects"
+                        + "dict[K, V], dict views, set[T], sequence protocol objects, "
+                        + "and iterator protocol objects"
                     )
 
     def _loop_target_decls(self, stmt: HirFor) -> list[HirVarDecl]:
@@ -250,8 +248,8 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         ):
             raise self._type_error_cls(
                 "enumerate currently supports list[T], array[T, N], tuple[...], "
-                "dict[K, V], dict.values(), dict.items(), set[T], sequence protocol "
-                "objects, and iterator protocol objects"
+                + "dict[K, V], dict.values(), dict.items(), set[T], sequence protocol "
+                + "objects, and iterator protocol objects"
             )
         if len(target_decls) < 2:
             return
@@ -506,6 +504,7 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
     def _is_tuple_iterator_type(self, typ: HirType) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
 
+    @override
     def _is_supported_for_iterable_type(self, typ: HirType) -> bool:
         return (
             isinstance(
