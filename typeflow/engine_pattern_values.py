@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["PatternValues"]
 
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.classes import ClassDef, FieldDef
 from typeflow.domain import (
@@ -173,6 +173,8 @@ class PatternValues:
     def _literal_pattern_matching_type_set(
         self: _PatternValuesHost, subject: TypeSet, literal: AbstractValue
     ) -> TypeSet:
+        type_assignable_to_any = self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if subject.is_bottom or literal.type_set.is_bottom:
             return TypeSet.bottom()
         if subject.is_top or literal.type_set.is_top:
@@ -180,8 +182,8 @@ class PatternValues:
         return TypeSet.from_iterable(
             member
             for member in subject.members
-            if self._type_assignable_to_any(member, tuple(literal.type_set.members))
-            or self._type_set_assignable_to(literal.type_set, str(member))
+            if type_assignable_to_any(member, tuple(literal.type_set.members))
+            or type_set_assignable_to(literal.type_set, str(member))
         )
 
     def _literal_pattern_excludes_whole_type_on_false(
@@ -189,37 +191,42 @@ class PatternValues:
     ) -> bool:
         if matching.is_bottom or matching.is_top:
             return False
-        if literal.const_value is None:
+        if literal.type_set == TypeSet.of("NoneType"):
             return matching.members == frozenset({parse_type("NoneType")})
         return False
 
     def _infer_tuple_pattern_match(
         self: _PatternValuesHost, expr: TuplePatternMatch, env: TypeEnv
     ) -> AbstractValue:
+        tuple_pattern_match_value = self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         value = self.infer_expr(expr.subject, env)
-        return self._tuple_pattern_match_value(value, expr.elements)
+        return tuple_pattern_match_value(value, expr.elements)
 
     def _tuple_pattern_match_value(
         self: _PatternValuesHost,
         value: AbstractValue,
         elements: tuple[MatchPattern, ...],
     ) -> AbstractValue:
+        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_matches_const = self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="tuple match")
         candidates = TypeSet.from_iterable(
-            self._runtime_storage_candidate_members(value.type_set)
+            runtime_storage_candidate_members(value.type_set)
         )
-        matching = self._tuple_pattern_matching_type_set(candidates, elements)
+        matching = tuple_pattern_matching_type_set(candidates, elements)
         if matching.is_bottom:
             return AbstractValue.of_type(
                 "bool", const_value=False, origin="tuple match"
             )
         if matching == candidates:
-            runtime_const = self._tuple_runtime_const(value)
+            runtime_const = tuple_runtime_const(value)
             if runtime_const is not UNKNOWN_CONST:
-                const_result = self._tuple_pattern_matches_const(
+                const_result = tuple_pattern_matches_const(
                     runtime_const, elements
                 )
                 if const_result is not None:
@@ -232,6 +239,7 @@ class PatternValues:
     def _tuple_pattern_matching_type_set(
         self: _PatternValuesHost, type_set: TypeSet, elements: tuple[MatchPattern, ...]
     ) -> TypeSet:
+        tuple_type_matches_pattern = self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if type_set.is_bottom:
             return TypeSet.bottom()
         if type_set.is_top:
@@ -239,54 +247,62 @@ class PatternValues:
         return TypeSet.from_iterable(
             member
             for member in type_set.members
-            if self._tuple_type_matches_pattern(member, elements)
+            if tuple_type_matches_pattern(member, elements)
         )
 
     def _tuple_type_matches_pattern(
         self: _PatternValuesHost, typ: TypeKey, elements: tuple[MatchPattern, ...]
     ) -> bool:
+        tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_element_type_matches_pattern = self._tuple_element_type_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind != TypeKind.TUPLE:
             return False
-        slots = self._tuple_pattern_slots(len(typ.args), elements)
+        slots = tuple_pattern_slots(len(typ.args), elements)
         if slots is None:
             return False
         return all(
-            self._tuple_element_type_matches_pattern(typ.args[index], pattern)
+            tuple_element_type_matches_pattern(typ.args[index], pattern)
             for index, pattern in slots
         )
 
     def _tuple_element_type_matches_pattern(
         self: _PatternValuesHost, typ: TypeKey, pattern: MatchPattern
     ) -> bool:
+        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_pattern_matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_type_matches_pattern = self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind == "wildcard":
             return True
         if pattern.kind == "type":
             if pattern.type_name is None:
                 return False
-            return not self._narrow_type_set_to_annotation(
+            return not narrow_type_set_to_annotation(
                 TypeSet.of(typ), pattern.type_name
             ).is_bottom
         if pattern.kind == "literal":
             if pattern.literal is None:
                 return False
             literal_value = self.infer_expr(pattern.literal, TypeEnv())
-            return not self._literal_pattern_matching_type_set(
+            return not literal_pattern_matching_type_set(
                 TypeSet.of(typ), literal_value
             ).is_bottom
         if pattern.kind == "tuple":
-            return self._tuple_type_matches_pattern(typ, pattern.elements)
+            return tuple_type_matches_pattern(typ, pattern.elements)
         return False
 
     def _tuple_pattern_matches_const(
         self: _PatternValuesHost, value: object, elements: tuple[MatchPattern, ...]
     ) -> bool | None:
+        tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_const_item_matches_pattern = self._tuple_const_item_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(value, tuple):
             return False
-        slots = self._tuple_pattern_slots(len(value), elements)
+        tuple_value = cast(tuple[object, ...], value)
+        slots = tuple_pattern_slots(len(tuple_value), elements)
         if slots is None:
             return False
         for index, pattern in slots:
-            matched = self._tuple_const_item_matches_pattern(value[index], pattern)
+            matched = tuple_const_item_matches_pattern(tuple_value[index], pattern)
             if matched is None:
                 return None
             if not matched:
@@ -337,6 +353,7 @@ class PatternValues:
     def _tuple_pattern_bound_elements(
         self: _PatternValuesHost, type_set: TypeSet, elements: tuple[MatchPattern, ...]
     ) -> tuple[tuple[int, MatchPattern], ...]:
+        tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if type_set.is_top or type_set.is_bottom:
             return tuple(
                 (index, pattern)
@@ -347,7 +364,7 @@ class PatternValues:
         for typ in type_set.members:
             if typ.kind != TypeKind.TUPLE:
                 continue
-            mapped = self._tuple_pattern_slots(len(typ.args), elements)
+            mapped = tuple_pattern_slots(len(typ.args), elements)
             if mapped is not None:
                 slots.extend(mapped)
         deduped: dict[tuple[int, int], tuple[int, MatchPattern]] = {}
@@ -358,6 +375,8 @@ class PatternValues:
     def _tuple_const_item_matches_pattern(
         self: _PatternValuesHost, value: object, pattern: MatchPattern
     ) -> bool | None:
+        tuple_pattern_matches_const = self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind == "wildcard":
             return True
         if pattern.kind == "literal":
@@ -370,12 +389,12 @@ class PatternValues:
                 else value == literal_value.const_value
             )
         if pattern.kind == "tuple":
-            return self._tuple_pattern_matches_const(value, pattern.elements)
+            return tuple_pattern_matches_const(value, pattern.elements)
         if pattern.kind == "type":
             if pattern.type_name is None:
                 return False
             value_type = TypeSet.of(literal_type(value))
-            return not self._narrow_type_set_to_annotation(
+            return not narrow_type_set_to_annotation(
                 value_type, pattern.type_name
             ).is_bottom
         return False
@@ -383,8 +402,9 @@ class PatternValues:
     def _infer_class_pattern_match(
         self: _PatternValuesHost, expr: ClassPatternMatch, env: TypeEnv
     ) -> AbstractValue:
+        class_pattern_match_value = self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         value = self.infer_expr(expr.subject, env)
-        return self._class_pattern_match_value(expr.subject, value, expr.pattern, env)
+        return class_pattern_match_value(expr.subject, value, expr.pattern, env)
 
     def _class_pattern_match_value(
         self: _PatternValuesHost,
@@ -393,20 +413,23 @@ class PatternValues:
         pattern: MatchPattern,
         env: TypeEnv,
     ) -> AbstractValue:
+        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_known_match = self._class_pattern_known_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="class match")
         candidates = TypeSet.from_iterable(
-            self._runtime_storage_candidate_members(value.type_set)
+            runtime_storage_candidate_members(value.type_set)
         )
-        matching = self._class_pattern_matching_type_set(candidates, pattern)
+        matching = class_pattern_matching_type_set(candidates, pattern)
         if matching.is_bottom:
             return AbstractValue.of_type(
                 "bool", const_value=False, origin="class match"
             )
         if matching == candidates:
-            known = self._class_pattern_known_match(subject, value, pattern, env)
+            known = class_pattern_known_match(subject, value, pattern, env)
             if known is not None:
                 return AbstractValue.of_type(
                     "bool", const_value=known, origin="class match"
@@ -416,6 +439,7 @@ class PatternValues:
     def _class_pattern_matching_type_set(
         self: _PatternValuesHost, type_set: TypeSet, pattern: MatchPattern
     ) -> TypeSet:
+        type_matches_class_pattern = self._type_matches_class_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind != "class" or pattern.type_name is None:
             return TypeSet.bottom()
         if type_set.is_bottom:
@@ -425,23 +449,28 @@ class PatternValues:
         return TypeSet.from_iterable(
             member
             for member in type_set.members
-            if self._type_matches_class_pattern(member, pattern)
+            if type_matches_class_pattern(member, pattern)
         )
 
     def _type_matches_class_pattern(
         self: _PatternValuesHost, typ: TypeKey, pattern: MatchPattern
     ) -> bool:
-        surface = self._class_pattern_surface_type(typ)
+        class_pattern_surface_type = self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_field_pattern_may_match = self._class_field_pattern_may_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_fields = self._class_pattern_fields  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        surface = class_pattern_surface_type(typ)
         if surface is None or pattern.type_name is None:
             return False
-        target = self._resolve_import_alias_type(
+        target = resolve_import_alias_type(
             self.type_resolver.resolve(pattern.type_name, module=self.current_module)
         )
-        if not self._type_assignable_to(surface, target):
+        if not type_assignable_to(surface, target):
             return False
         return all(
-            self._class_field_pattern_may_match(surface, field_name, field_pattern)
-            for field_name, field_pattern in self._class_pattern_fields(
+            class_field_pattern_may_match(surface, field_name, field_pattern)
+            for field_name, field_pattern in class_pattern_fields(
                 surface, pattern
             )
         )
@@ -456,9 +485,10 @@ class PatternValues:
     def _class_pattern_fields(
         self: _PatternValuesHost, surface: TypeKey, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]:
+        class_pattern_positional_fields = self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         field_patterns = list(pattern.fields)
         if pattern.elements:
-            positional = self._class_pattern_positional_fields(surface, pattern)
+            positional = class_pattern_positional_fields(surface, pattern)
             if len(pattern.elements) > len(positional):
                 return tuple(field_patterns) + tuple(
                     (f"__missing_positional_{index}", element)
@@ -470,15 +500,17 @@ class PatternValues:
     def _class_pattern_positional_fields(
         self: _PatternValuesHost, surface: TypeKey, pattern: MatchPattern
     ) -> tuple[str, ...]:
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_name = pattern.type_name or str(surface)
-        class_def = self._lookup_class_by_name(
+        class_def = lookup_class_by_name(
             class_name
-        ) or self._lookup_class_by_name(str(surface))
+        ) or lookup_class_by_name(str(surface))
         if class_def is None:
             return ()
         fields: list[str] = []
         seen: set[str] = set()
-        for current in reversed(self._class_mro(class_def)):
+        for current in reversed(class_mro(class_def)):
             for field_def in current.fields:
                 if field_def.name not in seen:
                     fields.append(field_def.name)
@@ -491,10 +523,12 @@ class PatternValues:
         field_name: str,
         pattern: MatchPattern,
     ) -> bool:
-        field_value = self._static_class_field_value(TypeSet.of(surface), field_name)
+        static_class_field_value = self._static_class_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        pattern_may_match_value = self._pattern_may_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_value = static_class_field_value(TypeSet.of(surface), field_name)
         if field_value is None:
             return False
-        return self._pattern_may_match_value(field_value, pattern)
+        return pattern_may_match_value(field_value, pattern)
 
     def _class_pattern_known_match(
         self: _PatternValuesHost,
@@ -503,20 +537,24 @@ class PatternValues:
         pattern: MatchPattern,
         env: TypeEnv,
     ) -> bool | None:
-        matching = self._class_pattern_matching_type_set(value.type_set, pattern)
+        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_fields_for_value = self._class_pattern_fields_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_field_value = self._class_pattern_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        pattern_known_match_value = self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        matching = class_pattern_matching_type_set(value.type_set, pattern)
         if matching.is_bottom:
             return False
         if matching != value.type_set:
             return None
-        for field_name, field_pattern in self._class_pattern_fields_for_value(
+        for field_name, field_pattern in class_pattern_fields_for_value(
             value.type_set, pattern
         ):
-            field_value = self._class_pattern_field_value(
+            field_value = class_pattern_field_value(
                 subject, value, field_name, env
             )
             if field_value is None:
                 return False
-            matched = self._pattern_known_match_value(field_value, field_pattern, env)
+            matched = pattern_known_match_value(field_value, field_pattern, env)
             if matched is False:
                 return False
             if matched is None:
@@ -526,16 +564,18 @@ class PatternValues:
     def _class_pattern_fields_for_value(
         self: _PatternValuesHost, type_set: TypeSet, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]:
+        class_pattern_surface_type = self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_positional_fields = self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if type_set.is_top or type_set.is_bottom:
             return pattern.fields
         fields: list[tuple[str, MatchPattern]] = list(pattern.fields)
         if pattern.elements:
             field_names: tuple[str, ...] = ()
             for member in type_set.members:
-                surface = self._class_pattern_surface_type(member)
+                surface = class_pattern_surface_type(member)
                 if surface is None:
                     continue
-                candidate = self._class_pattern_positional_fields(surface, pattern)
+                candidate = class_pattern_positional_fields(surface, pattern)
                 if not field_names or len(candidate) < len(field_names):
                     field_names = candidate
             fields.extend(zip(field_names, pattern.elements, strict=False))
@@ -548,8 +588,9 @@ class PatternValues:
         field_name: str,
         env: TypeEnv,
     ) -> AbstractValue | None:
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            return self._field_access_with_value(
+            return field_access_with_value(
                 FieldAccess(subject, field_name), value, env
             )
         except TypeFlowError:
@@ -558,27 +599,31 @@ class PatternValues:
     def _static_class_field_value(
         self: _PatternValuesHost, type_set: TypeSet, field_name: str
     ) -> AbstractValue | None:
+        class_pattern_surface_type = self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_field = self._lookup_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if type_set.is_bottom:
             return AbstractValue.bottom()
         if type_set.is_top:
             return AbstractValue.unknown(origin=f"field {field_name}")
         result = TypeSet.bottom()
         for typ in type_set.members:
-            surface = self._class_pattern_surface_type(typ)
+            surface = class_pattern_surface_type(typ)
             class_def = (
-                self._lookup_class_by_name(str(surface))
+                lookup_class_by_name(str(surface))
                 if surface is not None
                 else None
             )
             field_def = (
-                self._lookup_field(class_def, field_name)
+                lookup_field(class_def, field_name)
                 if class_def is not None
                 else None
             )
             if field_def is None:
                 return None
             result = result.join(
-                TypeSet.from_iterable(self._annotation_members(field_def.annotation)),
+                TypeSet.from_iterable(annotation_members(field_def.annotation)),
                 max_members=self.max_variant_members,
             )
         return AbstractValue.from_type_set(result, origin=f"field {field_name}")
@@ -586,15 +631,18 @@ class PatternValues:
     def _pattern_may_match_value(
         self: _PatternValuesHost, value: AbstractValue, pattern: MatchPattern
     ) -> bool:
-        matched = self._pattern_known_match_value(value, pattern, TypeEnv())
+        pattern_known_match_value = self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        matched = pattern_known_match_value(value, pattern, TypeEnv())
         if matched is not None:
             return matched
         if pattern.kind == "tuple":
-            return not self._tuple_pattern_matching_type_set(
+            return not tuple_pattern_matching_type_set(
                 value.type_set, pattern.elements
             ).is_bottom
         if pattern.kind == "class":
-            return not self._class_pattern_matching_type_set(
+            return not class_pattern_matching_type_set(
                 value.type_set, pattern
             ).is_bottom
         return True
@@ -605,12 +653,19 @@ class PatternValues:
         pattern: MatchPattern,
         env: TypeEnv,
     ) -> bool | None:
+        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_pattern_matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_matches_const = self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        pattern_is_type_total = self._pattern_is_type_total  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if pattern.kind == "wildcard":
             return True
         if pattern.kind == "type":
             if pattern.type_name is None:
                 return False
-            narrowed = self._narrow_type_set_to_annotation(
+            narrowed = narrow_type_set_to_annotation(
                 value.type_set, pattern.type_name
             )
             if narrowed.is_bottom:
@@ -627,32 +682,32 @@ class PatternValues:
                 return value.const_value == literal_value.const_value
             return (
                 False
-                if self._literal_pattern_matching_type_set(
+                if literal_pattern_matching_type_set(
                     value.type_set, literal_value
                 ).is_bottom
                 else None
             )
         if pattern.kind == "tuple":
-            matching = self._tuple_pattern_matching_type_set(
+            matching = tuple_pattern_matching_type_set(
                 value.type_set, pattern.elements
             )
             if matching.is_bottom:
                 return False
-            runtime_const = self._tuple_runtime_const(value)
+            runtime_const = tuple_runtime_const(value)
             if runtime_const is not UNKNOWN_CONST:
-                return self._tuple_pattern_matches_const(
+                return tuple_pattern_matches_const(
                     runtime_const, pattern.elements
                 )
             return (
                 True
-                if matching == value.type_set and self._pattern_is_type_total(pattern)
+                if matching == value.type_set and pattern_is_type_total(pattern)
                 else None
             )
         if pattern.kind == "class":
-            matching = self._class_pattern_matching_type_set(value.type_set, pattern)
+            matching = class_pattern_matching_type_set(value.type_set, pattern)
             if matching.is_bottom:
                 return False
             if matching != value.type_set:
                 return None
-            return True if self._pattern_is_type_total(pattern) else None
+            return True if pattern_is_type_total(pattern) else None
         return False
