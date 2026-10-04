@@ -124,78 +124,88 @@ class PrimitiveMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
+        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_supports_unary_operator = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_abs_call = self._infer_abs_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unaryop = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_supports_binary_operator = self._primitive_supports_binary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return None
         if not all(
-            self._primitive_is_numeric(member) for member in receiver.type_set.members
+            primitive_is_numeric(member) for member in receiver.type_set.members
         ):
             return None
         unary_op = operator_method_unary_op(name)
         if unary_op is not None:
             if not all(
-                self._primitive_supports_unary_operator(member, unary_op)
+                primitive_supports_unary_operator(member, unary_op)
                 for member in receiver.type_set.members
             ):
                 return None
             if args:
                 raise TypeFlowError(f"{name} expects 0 arguments")
             if unary_op == "abs":
-                return self._infer_abs_call([receiver])
-            return self._infer_unaryop(unary_op, receiver)
+                return infer_abs_call([receiver])
+            return infer_unaryop(unary_op, receiver)
         binary_op = operator_method_binary_op(name)
         if binary_op is not None:
             if not all(
-                self._primitive_supports_binary_operator(member, binary_op)
+                primitive_supports_binary_operator(member, binary_op)
                 for member in receiver.type_set.members
             ):
                 return None
             if len(args) != 1:
                 raise TypeFlowError(f"{name} expects 1 argument")
-            return self._infer_binop(binary_op, receiver, args[0])
+            return infer_binop(binary_op, receiver, args[0])
         reflected_binary_op = operator_method_reflected_binary_op(name)
         if reflected_binary_op is not None:
             if not all(
-                self._primitive_supports_binary_operator(member, reflected_binary_op)
+                primitive_supports_binary_operator(member, reflected_binary_op)
                 for member in receiver.type_set.members
             ):
                 return None
             if len(args) != 1:
                 raise TypeFlowError(f"{name} expects 1 argument")
-            return self._infer_binop(reflected_binary_op, args[0], receiver)
+            return infer_binop(reflected_binary_op, args[0], receiver)
         return None
 
     def _primitive_operator_method_exists(
         self: _PrimitiveMethodsHost, typ: TypeKey, name: str
     ) -> bool:
+        primitive_supports_unary_operator = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_supports_binary_operator = self._primitive_supports_binary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         unary_op = operator_method_unary_op(name)
         if unary_op is not None:
-            return self._primitive_supports_unary_operator(typ, unary_op)
+            return primitive_supports_unary_operator(typ, unary_op)
         binary_op = operator_method_binary_op(name)
         if binary_op is not None:
-            return self._primitive_supports_binary_operator(typ, binary_op)
+            return primitive_supports_binary_operator(typ, binary_op)
         reflected_binary_op = operator_method_reflected_binary_op(name)
         return (
             reflected_binary_op is not None
-            and self._primitive_supports_binary_operator(typ, reflected_binary_op)
+            and primitive_supports_binary_operator(typ, reflected_binary_op)
         )
 
     def _primitive_supports_unary_operator(
         self: _PrimitiveMethodsHost, typ: TypeKey, op: str
     ) -> bool:
+        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if op == "+":
-            return self._primitive_is_numeric(typ)
+            return primitive_is_numeric(typ)
         if op == "-":
-            return self._primitive_is_numeric(typ) and typ != BOOL_PRIMITIVE
+            return primitive_is_numeric(typ) and typ != BOOL_PRIMITIVE
         if op == "~":
             return typ in INTEGER_LIKE_PRIMITIVES
         if op == "abs":
-            return self._primitive_is_numeric(typ)
+            return primitive_is_numeric(typ)
         return False
 
     def _primitive_supports_binary_operator(
         self: _PrimitiveMethodsHost, typ: TypeKey, op: str
     ) -> bool:
-        if not self._primitive_is_numeric(typ):
+        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not primitive_is_numeric(typ):
             return False
         if op == "%":
             return typ in INTEGER_PRIMITIVES
@@ -208,7 +218,14 @@ class PrimitiveMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
-        if name != "fromkeys" or not self._is_dict_type_object_value(receiver):
+        is_dict_type_object_value = self._is_dict_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_type_set = self._check_hashable_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_fromkeys_entries = self._static_dict_fromkeys_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_fromkeys_result_child_facts = self._dict_fromkeys_result_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if name != "fromkeys" or not is_dict_type_object_value(receiver):
             return None
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.fromkeys expects 1 or 2 arguments")
@@ -220,16 +237,16 @@ class PrimitiveMethods:
                 "NoneType", const_value=None, origin="dict.fromkeys default"
             )
         )
-        key_set = self._iter_element_type_set(keys)
-        key_storage_type = self._iter_element_storage_type(keys, key_set)
-        self._check_hashable_type_set(
+        key_set = iter_element_type_set(keys)
+        key_storage_type = iter_element_storage_type(keys, key_set)
+        check_hashable_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(key_storage_type)),
             "dict key",
         )
         value_type = default.type_set.to_storage_type()
         result = AbstractValue.of_type(
             f"dict[{key_storage_type}, {value_type}]",
-            object_ids=(self._container_site_id(call_expr, "dict"),)
+            object_ids=(container_site_id(call_expr, "dict"),)
             if call_expr is not None
             else (),
             local_ref_targets=keys.local_ref_targets | default.local_ref_targets,
@@ -238,11 +255,11 @@ class PrimitiveMethods:
             | default.contained_object_ids,
             origin="dict.fromkeys",
         )
-        entries = self._static_dict_fromkeys_entries(keys, default)
+        entries = static_dict_fromkeys_entries(keys, default)
         if entries is None:
             return result
         local_ref_targets, contained_object_ids = (
-            self._dict_fromkeys_result_child_facts(keys, default, entries)
+            dict_fromkeys_result_child_facts(keys, default, entries)
         )
         return replace(
             result,
@@ -254,13 +271,14 @@ class PrimitiveMethods:
     def _is_dict_type_object_value(
         self: _PrimitiveMethodsHost, value: AbstractValue
     ) -> bool:
+        is_dict_type_object_target = self._is_dict_type_object_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
         for member in value.type_set.members:
             if member.kind != TypeKind.TYPE_OBJECT or not member.args:
                 return False
             target = member.args[0]
-            if self._is_dict_type_object_target(target):
+            if is_dict_type_object_target(target):
                 continue
             return False
         return True
@@ -268,7 +286,8 @@ class PrimitiveMethods:
     def _dict_type_object_has_builtin_method(
         self: _PrimitiveMethodsHost, target: TypeKey, name: str
     ) -> bool:
-        return name == "fromkeys" and self._is_dict_type_object_target(target)
+        is_dict_type_object_target = self._is_dict_type_object_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return name == "fromkeys" and is_dict_type_object_target(target)
 
     def _is_dict_type_object_target(
         self: _PrimitiveMethodsHost, target: TypeKey
@@ -283,17 +302,19 @@ class PrimitiveMethods:
         default: AbstractValue,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[frozenset[str], frozenset[str]]:
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not entries:
             return frozenset(), frozenset()
         values = tuple(value for _, value in entries)
         return (
             keys.local_ref_targets
             | default.local_ref_targets
-            | self._values_local_ref_targets(values),
+            | values_local_ref_targets(values),
             keys.contained_object_ids
             | default.object_ids
             | default.contained_object_ids
-            | self._values_contained_object_ids(values),
+            | values_contained_object_ids(values),
         )
 
     def _static_dict_fromkeys_entries(
@@ -301,11 +322,13 @@ class PrimitiveMethods:
         keys: AbstractValue,
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        key_entries = self._static_or_dynamic_sized_iterable_entries(
+        static_or_dynamic_sized_iterable_entries = self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_fromkeys_prefix_entries = self._static_dict_fromkeys_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        key_entries = static_or_dynamic_sized_iterable_entries(
             keys, "dict.fromkeys"
         )
         if key_entries is None:
-            return self._static_dict_fromkeys_prefix_entries(keys, default)
+            return static_dict_fromkeys_prefix_entries(keys, default)
         entries: list[tuple[object, AbstractValue]] = []
         for key in key_entries:
             value = default.with_type_set(
@@ -324,7 +347,10 @@ class PrimitiveMethods:
         keys: AbstractValue,
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        prefix = self._static_iterable_prefix_entries(keys)
+        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix = static_iterable_prefix_entries(keys)
         if prefix is None:
             return None
         entries: list[tuple[object, AbstractValue]] = []
@@ -339,10 +365,10 @@ class PrimitiveMethods:
                 entries.append((dynamic_dict_key_marker(key), value))
                 continue
             return None
-        key_set = self._iter_element_type_set(keys)
+        key_set = iter_element_type_set(keys)
         key_value = AbstractValue.from_type_set(
             key_set,
-            storage_type=self._iter_element_storage_type(keys, key_set),
+            storage_type=iter_element_storage_type(keys, key_set),
             origin="dict.fromkeys prefix tail key",
         )
         value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
@@ -357,59 +383,85 @@ class PrimitiveMethods:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        primitive_constructor = self._direct_primitive_constructor_type(name)
+        direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_direct_primitive_constructor_call = self._infer_direct_primitive_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_constructor_call = self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_none_type_constructor_call = self._infer_none_type_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_container_constructor_call = self._infer_container_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_slice_call = self._infer_slice_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_alloc_call = self._infer_alloc_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_dealloc_call = self._infer_dealloc_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_iterator_constructor_call = self._infer_iterator_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_next_call = self._infer_next_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_iterable_to_list_call = self._infer_iterable_to_list_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_iterable_bool_reduction_call = self._infer_iterable_bool_reduction_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_iterable_sum_call = self._infer_iterable_sum_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_abs_call = self._infer_abs_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_round_call = self._infer_round_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_min_max_call = self._infer_min_max_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_pow_call = self._infer_pow_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_divmod_call = self._infer_divmod_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_ord_call = self._infer_ord_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_chr_call = self._infer_chr_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_print_call = self._infer_print_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_range_const = self._static_range_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        supports_len = self._supports_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_len_value = self._static_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_len = self._infer_sequence_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_constructor = direct_primitive_constructor_type(name)
         if primitive_constructor is not None:
-            return self._infer_direct_primitive_constructor_call(
+            return infer_direct_primitive_constructor_call(
                 primitive_constructor, args
             )
         if name == "str":
-            return self._infer_str_constructor_call(args)
+            return infer_str_constructor_call(args)
         if name == "NoneType":
-            return self._infer_none_type_constructor_call(args)
+            return infer_none_type_constructor_call(args)
         if name in {"list", "set", "tuple", "dict"}:
-            return self._infer_container_constructor_call(
+            return infer_container_constructor_call(
                 name, args, call_site=call_site
             )
         if name == "slice":
-            return self._infer_slice_call(args)
+            return infer_slice_call(args)
         if name == "alloc":
-            return self._infer_alloc_call(args, env, call_site=call_site)
+            return infer_alloc_call(args, env, call_site=call_site)
         if name == "dealloc":
-            return self._infer_dealloc_call(args)
-        iterator_result = self._infer_iterator_constructor_call(name, args, env)
+            return infer_dealloc_call(args)
+        iterator_result = infer_iterator_constructor_call(name, args, env)
         if iterator_result is not None:
             return iterator_result
         if name == "next":
-            return self._infer_next_call(args)
+            return infer_next_call(args)
         if name in {"sorted", "reversed"}:
-            return self._infer_iterable_to_list_call(name, args, call_site=call_site)
+            return infer_iterable_to_list_call(name, args, call_site=call_site)
         if name in {"all", "any"}:
-            return self._infer_iterable_bool_reduction_call(name, args, env)
+            return infer_iterable_bool_reduction_call(name, args, env)
         if name == "sum":
-            return self._infer_iterable_sum_call(args)
+            return infer_iterable_sum_call(args)
         if name == "abs":
-            return self._infer_abs_call(args)
+            return infer_abs_call(args)
         if name == "round":
-            return self._infer_round_call(args)
+            return infer_round_call(args)
         if name in {"min", "max"}:
-            return self._infer_min_max_call(name, args)
+            return infer_min_max_call(name, args)
         if name == "pow":
-            return self._infer_pow_call(args)
+            return infer_pow_call(args)
         if name == "divmod":
-            return self._infer_divmod_call(args, call_site=call_site)
+            return infer_divmod_call(args, call_site=call_site)
         if name == "ord":
-            return self._infer_ord_call(args)
+            return infer_ord_call(args)
         if name == "chr":
-            return self._infer_chr_call(args)
+            return infer_chr_call(args)
         if name == "print":
-            return self._infer_print_call(args)
+            return infer_print_call(args)
         if name == "range":
             if len(args) not in {1, 2, 3}:
                 raise TypeFlowError("range(...) expects 1 to 3 arguments")
             range_invalid: list[str] = [
                 str(arg.type_set.to_storage_type())
                 for arg in args
-                if not self._type_set_assignable_to(arg.type_set, "int64")
+                if not type_set_assignable_to(arg.type_set, "int64")
             ]
             if range_invalid:
                 raise TypeFlowError(
@@ -418,7 +470,7 @@ class PrimitiveMethods:
             if len(args) == 3 and args[2].const_value == 0:
                 raise TypeFlowError("range(...) step cannot be 0")
             return AbstractValue.of_type(
-                "range", const_value=self._static_range_const(args), origin="range"
+                "range", const_value=static_range_const(args), origin="range"
             )
         if name == "len" and len(args) == 1:
             arg = args[0]
@@ -428,12 +480,12 @@ class PrimitiveMethods:
             protocol_result = AbstractValue.bottom()
             const_lengths: list[int] = []
             for member in arg.type_set.members:
-                if self._supports_len(member):
-                    const_length = self._static_len_value(arg, member)
+                if supports_len(member):
+                    const_length = static_len_value(arg, member)
                     if const_length is not None:
                         const_lengths.append(const_length)
                     continue
-                sequence_len = self._infer_sequence_len(arg, member)
+                sequence_len = infer_sequence_len(arg, member)
                 if sequence_len is None:
                     invalid.append(member)
                 else:
@@ -441,9 +493,9 @@ class PrimitiveMethods:
                         sequence_len, max_members=self.max_variant_members
                     )
             if invalid:
+                invalid_types = ", ".join(str(item) for item in sorted(invalid))
                 raise TypeFlowError(
-                    "len(...) is not valid for possible type(s): "
-                    f"{', '.join(str(item) for item in sorted(invalid))}"
+                    f"len(...) is not valid for possible type(s): {invalid_types}"
                 )
             if not protocol_result.type_set.is_bottom:
                 if len(const_lengths) == 1 and len(arg.type_set.members) == 1:
@@ -471,16 +523,29 @@ class PrimitiveMethods:
         env: TypeEnv,
     ) -> AbstractValue | None:
         """推导 iter、enumerate 和 zip 的元素、常量及 ownership facts。"""
+        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_const = self._static_iter_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_result_child_facts = self._iterator_result_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_enumerate_iter_const = self._static_enumerate_iter_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zip_call_parts = self._zip_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_zip_iter_const = self._static_zip_iter_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zip_result_child_facts = self._zip_result_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zip_lazy_iterator_effects = self._zip_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "iter":
             if len(args) != 1:
                 raise TypeFlowError("iter(...) expects 1 argument")
-            protocol_iter = self._explicit_iterator_protocol_value(args[0])
+            protocol_iter = explicit_iterator_protocol_value(args[0])
             if protocol_iter is not None:
                 return protocol_iter
-            element_set = self._iter_element_type_set(args[0])
-            item_type = self._iter_element_storage_type(args[0], element_set)
-            const_value = self._static_iter_const(args[0])
-            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
+            element_set = iter_element_type_set(args[0])
+            item_type = iter_element_storage_type(args[0], element_set)
+            const_value = static_iter_const(args[0])
+            local_ref_targets, contained_object_ids = iterator_result_child_facts(
                 args[0], const_value
             )
             return AbstractValue.of_type(
@@ -501,14 +566,14 @@ class PrimitiveMethods:
                     "int64", const_value=0, origin="enumerate default start"
                 )
             )
-            if not self._type_set_assignable_to(start.type_set, "int64"):
+            if not type_set_assignable_to(start.type_set, "int64"):
                 raise TypeFlowError(
                     f"enumerate(...) start expects int64, got {start.type_set.to_storage_type()}"
                 )
-            element_set = self._iter_element_type_set(args[0])
-            item_type = self._iter_element_storage_type(args[0], element_set)
-            const_value = self._static_enumerate_iter_const(args[0], start)
-            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(
+            element_set = iter_element_type_set(args[0])
+            item_type = iter_element_storage_type(args[0], element_set)
+            const_value = static_enumerate_iter_const(args[0], start)
+            local_ref_targets, contained_object_ids = iterator_result_child_facts(
                 args[0], const_value
             )
             return AbstractValue.of_type(
@@ -521,27 +586,27 @@ class PrimitiveMethods:
             )
         if name != "zip":
             return None
-        args, strict = self._zip_call_parts(args)
+        args, strict = zip_call_parts(args)
         if strict is not None:
-            self._check_bool_like(strict, "zip strict")
+            check_bool_like(strict, "zip strict")
             if strict.const_value is True:
-                lengths = [self._static_iterable_len(arg) for arg in args]
+                lengths = [static_iterable_len(arg) for arg in args]
                 known_lengths = [length for length in lengths if length is not None]
                 if len(known_lengths) == len(lengths) and len(set(known_lengths)) > 1:
                     raise TypeFlowError("zip(strict=True) static iterable lengths differ")
         item_types = tuple(
-            self._iter_element_storage_type(arg, self._iter_element_type_set(arg))
+            iter_element_storage_type(arg, iter_element_type_set(arg))
             for arg in args
         )
-        const_value = self._static_zip_iter_const(args, env)
-        local_ref_targets, contained_object_ids = self._zip_result_child_facts(
+        const_value = static_zip_iter_const(args, env)
+        local_ref_targets, contained_object_ids = zip_result_child_facts(
             args, const_value, env
         )
         return AbstractValue.of_type(
             f"iter[tuple[{', '.join(item_types)}]]",
             local_ref_targets=local_ref_targets,
             contained_object_ids=contained_object_ids,
-            lazy_iterator_effects=self._zip_lazy_iterator_effects(args),
+            lazy_iterator_effects=zip_lazy_iterator_effects(args),
             const_value=const_value,
             origin="zip",
         )
