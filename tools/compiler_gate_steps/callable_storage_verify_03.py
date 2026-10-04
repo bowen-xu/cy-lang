@@ -2,13 +2,288 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Protocol, cast
+
+from cyc.hir.declaration_nodes import HirFunction, HirParam
+from cyc.hir.expression_nodes import (
+    HirArrayConsExpr,
+    HirLiteral,
+    HirNameRef,
+    HirTupleLiteral,
+)
+from cyc.hir.module_nodes import HirModule
+from cyc.hir.statement_nodes import HirReturn, HirVarDecl
+from cyc.hir.type_nodes import (
+    HirArrayType,
+    HirFuncType,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVariantType,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _Block(Protocol):
+    is_terminated: bool
+
+
+class _Builder(Protocol):
+    block: _Block
+
+    def ret_void(self) -> object:
+        """发出 void 返回。"""
+
+        ...
+
+
+class _Function(Protocol):
+    def append_basic_block(self, name: str) -> _Block:
+        """创建基本块。"""
+
+        ...
+
+    def bitcast(self, value_type: object) -> object:
+        """构造指针 bitcast。"""
+
+        ...
+
+
+class _Ll(Protocol):
+    def create_void_type(self) -> object:
+        """创建 void 类型。"""
+
+        ...
+
+    def create_pointer_type(self, value_type: object) -> object:
+        """创建指针类型。"""
+
+        ...
+
+    def create_function_type(
+        self, return_type: object, arg_types: list[object]
+    ) -> object:
+        """构造函数类型。"""
+
+        ...
+
+    def create_function(
+        self, module: object, function_type: object, name: str
+    ) -> _Function:
+        """创建后端函数。"""
+
+        ...
+
+    def create_ir_builder_at(self, block: _Block) -> _Builder:
+        """创建 builder。"""
+
+        ...
+
+    def create_constant(self, value_type: object, value: object) -> object:
+        """创建后端常量。"""
+
+        ...
+
+
+class _CodeGen(Protocol):
+    _llvm_module: object
+    _void: object
+    _int8: object
+    _int64: object
+    _type_object_constructor_entry_type: object
+    _builder: _Builder
+
+    def set_codegen_builder(self, builder: _Builder) -> None: ...
+
+    def _declare_function(self, function: MirFunction) -> None: ...
+
+    def _llvm_type_object_constructor_result_type(
+        self, hir_type: HirType
+    ) -> object: ...
+
+    def _emit_type_object_dispatch_table_globals(self, **kwargs: object) -> None: ...
+
+    def _emit_type_object_constructor_call(self, instruction: MirInstr) -> None: ...
+
+    def _llvm_type_object_static_return_type(
+        self, hir_type: HirType, callable_storage_abi: CallableStorageAbi | None
+    ) -> object: ...
+
+    def _llvm_variant_member_value_type(
+        self, hir_type: HirType, *, callable_storage_abi: CallableStorageAbi | None
+    ) -> object: ...
+
+    def _vref_clean_wrapper_function_type(self, method: HirFunction) -> object: ...
+
+    def _llvm_tuple_type_for_abi(
+        self, hir_type: HirType, *, callable_storage_abi: CallableStorageAbi | None
+    ) -> object: ...
+
+    def _adapt_callable_thunk_return(
+        self, value: object, source_func: HirFunction, target_type: HirFuncType
+    ) -> object: ...
+
+
+class _LoweredBlock(Protocol):
+    instructions: list[MirInstr]
+
+
+class _LoweredFunction(Protocol):
+    name: str
+    blocks: dict[str, _LoweredBlock]
+
+
+class _LoweredModule(Protocol):
+    functions: list[_LoweredFunction]
+
+
+class _Lowerer(Protocol):
+    def lower_module(self, module: HirModule) -> _LoweredModule: ...
+
+    def _update_vref_callable_param_abi_metadata(
+        self, interface_method: HirFunction, actual_methods: list[HirFunction]
+    ) -> None: ...
+
+    def _type_object_static_clean_callable_param_indices(
+        self,
+        requirement: HirFunction,
+        actual_methods: list[tuple[HirType, HirFunction]],
+    ) -> set[int]: ...
+
+    def _vref_method_param_uses_clean_callable_abi(
+        self, method: HirFunction, index: int
+    ) -> bool: ...
+
+    def _type_supports_zero_cost_fast_path(self, hir_type: HirType) -> bool: ...
+
+    def _runtime_container_element_supports_zero_cost_fast_path(
+        self, hir_type: HirType
+    ) -> bool: ...
+
+
+class _CallableStorageVerifyState(Protocol):
+    abis: dict[str, CallableStorageAbi | None]
+    ll: _Ll
+    layout_codegen: _CodeGen
+    MirLowerer: type[_Lowerer]
+    MirFunction: type[MirFunction]
+    MirInstr: type[MirInstr]
+    MirOperand: type[MirOperand]
+    MirVar: type[MirVar]
+    Opcode: type[Opcode]
+    HirArrayType: type[HirArrayType]
+    HirTupleType: type[HirTupleType]
+    HirUnionType: type[HirUnionType]
+    HirVariantType: type[HirVariantType]
+    HirUnresolvedType: type[HirUnresolvedType]
+    HirNameRef: type[HirNameRef]
+    HirLiteral: type[HirLiteral]
+    HirTupleLiteral: type[HirTupleLiteral]
+    HirArrayConsExpr: type[HirArrayConsExpr]
+    HirVarDecl: type[HirVarDecl]
+    HirFunction: type[HirFunction]
+    HirParam: type[HirParam]
+    HirReturn: type[HirReturn]
+    HirModule: type[HirModule]
+    HirFuncType: type[HirFuncType]
+    clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
+    errors: list[str]
+    int64_type: HirType
+    callable_int: HirType
+    variant_type: HirVariantType
+    ref_nested_variant_type: HirType
+    seen_layout_variant_abis: list[str]
+    seen_layout_variant_member_abis: list[str]
+    seen_variant_member_value_abis: list[str]
+    seen_type_object_constructor_result_bindings: list[object]
+    support_probe: _Lowerer
+    dynamic_lowerer: _Lowerer
+    block: _Block
+    cleanup_f_ref: HirNameRef
+    cleanup_tuple_value: HirTupleLiteral
+    cleanup_array_expr: HirArrayConsExpr
+    cleanup_decl: HirVarDecl
+    zero: HirLiteral
+    array_cleanup_elem_type: HirTupleType
+    array_cleanup_type: HirArrayType
+    cleanup_func: HirFunction
+    lowered: _LoweredModule
+    lowered_func: _LoweredFunction
+    array_cleanup_instrs: list[MirInstr]
+    array_cleanup_abis: list[CallableStorageAbi | None]
+    array_scope_cleanup_lowering_ok: bool
+    dispatch_tuple_child: HirTupleType
+    dispatch_array_type: HirArrayType
+    dispatch_zero: HirLiteral
+    interface_method: HirFunction
+    actual_method: HirFunction
+    type_object_requirement: HirFunction
+    type_object_actual: HirFunction
+    type_object_indices: set[int]
+    dynamic_dispatch_array_param_ok: bool
+    constructor_result_seen_offset: int
+    constructor_result_variant_abis: list[str]
+    constructor_call_result_binding_seen_offset: int
+    ctor_helper_type: object
+    ctor_helper: _Function
+    ctor_helper_block: _Block
+    saved_builder: _Builder
+    ctor_table_symbol: str
+    ctor_call_fn: _Function
+    ctor_result: MirVar
+    type_object_constructor_result_bindings: list[object]
+    type_object_static_return_seen_offset: int
+    type_object_static_return_variant_abis: list[str]
+    variant_ref_member_seen_offset: int
+    variant_ref_member_variant_abis: list[str]
+    vref_wrapper_seen_offset: int
+    method: HirFunction
+    vref_wrapper_variant_abis: list[str]
+    callable_thunk_return_layout_seen_offset: int
+    callable_thunk_return_member_seen_offset: int
+    thunk_return_fn: _Function
+    source_return: HirType
+    source_abi: CallableStorageAbi | None
+    value: object
+    source_func: HirFunction
+    target_callable_type: HirFuncType
+    callable_thunk_return_layout_member_abis: list[str]
+    callable_thunk_return_member_value_abis: list[str]
+    function_signature_seen_offset: int
+    variant_param: MirVar
+    variant_func: MirFunction
+    function_variant_signature_abis: list[str]
+    function_union_signature_seen_offset: int
+    union_signature_type: HirUnionType
+    union_signature_abi: CallableStorageAbi | None
+    union_param: MirVar
+    union_func: MirFunction
+    function_union_signature_abis: list[str]
+    union_support_fast_path_ok: bool
+    dict_values_view_type: HirUnresolvedType
+    dict_items_view_type: HirUnresolvedType
+    dict_iterator_type: HirUnresolvedType
+    TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION: int
+
+
+def _cleanup_metadata(instruction: MirInstr) -> dict[str, object] | None:
+    """读取数组 cleanup 指令的已判型 metadata。"""
+
+    if instruction.opcode is not Opcode.ARRAY_CTOR_CLEANUP:
+        return None
+    operand = instruction.rhs
+    if operand is None or not isinstance(operand.value, dict):
+        return None
+    return cast(dict[str, object], operand.value)
+
+
+def run(state: _CallableStorageVerifyState) -> object:
     """执行当前 gate 阶段。
 
     Args:
@@ -68,20 +343,24 @@ def run(state: CompilerGateState) -> object:
             instr
             for block in state.lowered_func.blocks.values()
             for instr in block.instructions
-            if instr.opcode == state.Opcode.ARRAY_CTOR_CLEANUP
+            if _cleanup_metadata(instr) is not None
         ]
         state.array_cleanup_abis = [
-            instr.rhs.value.get("callable_storage_abi")
+            cast(CallableStorageAbi | None, metadata.get("callable_storage_abi"))
+            if isinstance((metadata := _cleanup_metadata(instr)), dict)
+            else None
             for instr in state.array_cleanup_instrs
         ]
         state.array_scope_cleanup_lowering_ok = (
             len(state.array_cleanup_instrs) >= 2
             and all(
-                instr.rhs.value.get("owns_storage") is False
+                (metadata := _cleanup_metadata(instr)) is not None
+                and metadata.get("owns_storage") is False
                 for instr in state.array_cleanup_instrs
             )
             and all(
-                instr.rhs.value.get("constructed_count") == 1
+                (metadata := _cleanup_metadata(instr)) is not None
+                and metadata.get("constructed_count") == 1
                 for instr in state.array_cleanup_instrs
             )
             and (
@@ -130,7 +409,7 @@ def run(state: CompilerGateState) -> object:
             body=[state.HirReturn(value=state.dispatch_zero)],
         )
         state.dynamic_lowerer = state.MirLowerer()
-        state.dynamic_lowerer._update_vref_callable_param_abi_metadata(
+        state.dynamic_lowerer._update_vref_callable_param_abi_metadata(  # pyright: ignore[reportPrivateUsage]
             state.interface_method, [state.actual_method]
         )
         state.type_object_requirement = state.HirFunction(
@@ -150,7 +429,7 @@ def run(state: CompilerGateState) -> object:
             body=[state.HirReturn(value=state.dispatch_zero)],
         )
         state.type_object_indices = (
-            state.dynamic_lowerer._type_object_static_clean_callable_param_indices(
+            state.dynamic_lowerer._type_object_static_clean_callable_param_indices(  # pyright: ignore[reportPrivateUsage]
                 state.type_object_requirement,
                 [
                     (
@@ -161,7 +440,7 @@ def run(state: CompilerGateState) -> object:
             )
         )
         state.dynamic_dispatch_array_param_ok = (
-            state.dynamic_lowerer._vref_method_param_uses_clean_callable_abi(
+            state.dynamic_lowerer._vref_method_param_uses_clean_callable_abi(  # pyright: ignore[reportPrivateUsage]
                 state.interface_method,
                 1,
             )
@@ -173,7 +452,9 @@ def run(state: CompilerGateState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.constructor_result_seen_offset = len(state.seen_layout_variant_abis)
-    state.layout_codegen._llvm_type_object_constructor_result_type(state.variant_type)
+    state.layout_codegen._llvm_type_object_constructor_result_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
+        state.variant_type
+    )
     state.constructor_result_variant_abis = state.seen_layout_variant_abis[
         state.constructor_result_seen_offset :
     ]
@@ -184,46 +465,46 @@ def run(state: CompilerGateState) -> object:
         state.ctor_helper_type = state.ll.create_function_type(
             state.ll.create_void_type(),
             [
-                state.ll.create_pointer_type(state.layout_codegen._int64),
-                state.ll.create_pointer_type(state.layout_codegen._int8),
-                state.layout_codegen._int64,
+                state.ll.create_pointer_type(state.layout_codegen._int64),  # pyright: ignore[reportPrivateUsage]
+                state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
+                state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]
             ],
         )
         state.ctor_helper = state.ll.create_function(
-            state.layout_codegen._llvm_module,
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
             state.ctor_helper_type,
             "callable_storage_abi_gate_type_object_ctor_helper",
         )
         state.ctor_helper_block = state.ctor_helper.append_basic_block("entry")
-        state.saved_builder = state.layout_codegen._builder
+        state.saved_builder = state.layout_codegen._builder  # pyright: ignore[reportPrivateUsage]
         state.layout_codegen.set_codegen_builder(
             state.ll.create_ir_builder_at(state.ctor_helper_block)
         )
-        state.layout_codegen._builder.ret_void()
+        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.layout_codegen.set_codegen_builder(state.saved_builder)
         state.ctor_table_symbol = "callable_storage_abi_gate_type_object_ctor_table"
-        state.layout_codegen._emit_type_object_dispatch_table_globals(
+        state.layout_codegen._emit_type_object_dispatch_table_globals(  # pyright: ignore[reportPrivateUsage]
             symbol=state.ctor_table_symbol,
             abi_version=state.TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION,
             target_key="CallableStorageAbiGateConstructed",
             member_key=None,
-            entry_type=state.layout_codegen._type_object_constructor_entry_type,
+            entry_type=state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]
             entries=[
                 state.ll.create_constant(
-                    state.layout_codegen._type_object_constructor_entry_type,
+                    state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]
                     [
-                        state.ll.create_constant(state.layout_codegen._int64, 1),
-                        state.ll.create_constant(state.layout_codegen._int64, 0),
+                        state.ll.create_constant(state.layout_codegen._int64, 1),  # pyright: ignore[reportPrivateUsage]
+                        state.ll.create_constant(state.layout_codegen._int64, 0),  # pyright: ignore[reportPrivateUsage]
                         state.ctor_helper.bitcast(
-                            state.ll.create_pointer_type(state.layout_codegen._int8)
+                            state.ll.create_pointer_type(state.layout_codegen._int8)  # pyright: ignore[reportPrivateUsage]
                         ),
                     ],
                 )
             ],
         )
         state.ctor_call_fn = state.ll.create_function(
-            state.layout_codegen._llvm_module,
-            state.ll.create_function_type(state.layout_codegen._void, []),
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
+            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
             "callable_storage_abi_gate_type_object_ctor_call",
         )
         state.block = state.ctor_call_fn.append_basic_block("entry")
@@ -234,7 +515,7 @@ def run(state: CompilerGateState) -> object:
             name="%type_object_ctor_recursive_result", type=state.variant_type
         )
         state.ctor_result.callable_storage_abi = state.abis["variant"]
-        state.layout_codegen._emit_type_object_constructor_call(
+        state.layout_codegen._emit_type_object_constructor_call(  # pyright: ignore[reportPrivateUsage]
             state.MirInstr(
                 opcode=state.Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL,
                 dest=state.ctor_result,
@@ -256,8 +537,8 @@ def run(state: CompilerGateState) -> object:
                 ),
             )
         )
-        if not state.layout_codegen._builder.block.is_terminated:
-            state.layout_codegen._builder.ret_void()
+        if not state.layout_codegen._builder.block.is_terminated:  # pyright: ignore[reportPrivateUsage]
+            state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.type_object_constructor_result_bindings = (
         state.seen_type_object_constructor_result_bindings[
             state.constructor_call_result_binding_seen_offset :
@@ -265,7 +546,7 @@ def run(state: CompilerGateState) -> object:
     )
     state.type_object_static_return_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        state.layout_codegen._llvm_type_object_static_return_type(
+        state.layout_codegen._llvm_type_object_static_return_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.variant_type, state.abis["variant"]
         )
     state.type_object_static_return_variant_abis = state.seen_layout_variant_abis[
@@ -273,7 +554,7 @@ def run(state: CompilerGateState) -> object:
     ]
     state.variant_ref_member_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["ref_nested_variant"] is not None:
-        state.layout_codegen._llvm_variant_member_value_type(
+        state.layout_codegen._llvm_variant_member_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.ref_nested_variant_type,
             callable_storage_abi=state.abis["ref_nested_variant"],
         )
@@ -287,7 +568,9 @@ def run(state: CompilerGateState) -> object:
         return_type=state.variant_type,
         body=[],
     )
-    state.layout_codegen._vref_clean_wrapper_function_type(state.method)
+    state.layout_codegen._vref_clean_wrapper_function_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
+        state.method
+    )
     state.vref_wrapper_variant_abis = state.seen_layout_variant_abis[
         state.vref_wrapper_seen_offset :
     ]
@@ -299,8 +582,8 @@ def run(state: CompilerGateState) -> object:
     )
     if state.abis["variant"] is not None:
         state.thunk_return_fn = state.ll.create_function(
-            state.layout_codegen._llvm_module,
-            state.ll.create_function_type(state.layout_codegen._void, []),
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
+            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
             "callable_storage_abi_gate_callable_thunk_variant_return",
         )
         state.block = state.thunk_return_fn.append_basic_block("entry")
@@ -312,7 +595,7 @@ def run(state: CompilerGateState) -> object:
             state.source_return
         )
         state.value = state.ll.create_constant(
-            state.layout_codegen._llvm_tuple_type_for_abi(
+            state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage]
                 state.source_return, callable_storage_abi=state.source_abi
             ),
             None,
@@ -326,10 +609,10 @@ def run(state: CompilerGateState) -> object:
         state.target_callable_type = state.HirFuncType(
             params=[], return_type=state.variant_type
         )
-        state.layout_codegen._adapt_callable_thunk_return(
+        state.layout_codegen._adapt_callable_thunk_return(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.value, state.source_func, state.target_callable_type
         )
-        state.layout_codegen._builder.ret_void()
+        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.callable_thunk_return_layout_member_abis = (
         state.seen_layout_variant_member_abis[
             state.callable_thunk_return_layout_seen_offset :
@@ -350,7 +633,7 @@ def run(state: CompilerGateState) -> object:
             return_type=state.variant_type,
         )
         state.variant_func.return_callable_storage_abi = state.abis["variant"]
-        state.layout_codegen._declare_function(state.variant_func)
+        state.layout_codegen._declare_function(state.variant_func)  # pyright: ignore[reportPrivateUsage]
     state.function_variant_signature_abis = state.seen_layout_variant_abis[
         state.function_signature_seen_offset :
     ]
@@ -372,16 +655,16 @@ def run(state: CompilerGateState) -> object:
             return_type=state.union_signature_type,
         )
         state.union_func.return_callable_storage_abi = state.union_signature_abi
-        state.layout_codegen._declare_function(state.union_func)
+        state.layout_codegen._declare_function(state.union_func)  # pyright: ignore[reportPrivateUsage]
     state.function_union_signature_abis = state.seen_layout_variant_abis[
         state.function_union_signature_seen_offset :
     ]
     state.support_probe = state.MirLowerer()
     state.union_support_fast_path_ok = (
-        state.support_probe._type_supports_zero_cost_fast_path(
+        state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
             state.union_signature_type
         )
-        and state.support_probe._runtime_container_element_supports_zero_cost_fast_path(
+        and state.support_probe._runtime_container_element_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
             state.union_signature_type
         )
     )
