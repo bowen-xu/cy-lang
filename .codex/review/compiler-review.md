@@ -3247,6 +3247,13 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR 结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`；提交 `27d8cfc9`。
 - 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
 
+### 2026-10-05 PRE-001/PRE-002 compiler analyzer contract lint closure
+
+- 为 constructor、cref、exception、operator、tuple、variant analyzer 的公开 host Protocol 补齐中文 Docstring，并补齐 TypeInferrer exception-policy setter contract 文档。
+- 清理 compiler 侧新增长行、隐式字符串拼接和既有 pyright ignore 的中文原因；析构证明集合改为通过既有 host property 原地更新，保持状态 owner 与流程顺序不变。
+- 验证 compiler coding-standard strict `608 modules / 0 findings`、compileall/Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构/feature 回归 `29 passed`；提交 `319b7711`。
+- 该批次只收口规范与静态 contract 证据，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership、cleanup 或 LLJIT/native ABI；三大 composition root 完整迁移、特殊长函数/大模块拆分和 PRE-013 最终门禁仍未完成。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

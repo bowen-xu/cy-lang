@@ -3917,3 +3917,10 @@ zero-cost EH 或 LLJIT/native ABI。
 - `ConstructorInferenceAnalyzer` 现在由 `TypeInferenceSemanticSession` 持有，职责模块只消费显式 `ConstructorInferenceHost` 能力，不反向导入 `TypeInferrer`；root 私有 constructor/placement 入口统一委托 analyzer，直接 MRO bases 从 17 降为 16。
 - 覆盖 `new`、class/array placement-new、constructor overload、kw-star/runtime kw 展开、数组 initializer/默认构造器与 lvalue/readonly 校验。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，constructor/placement/class-assign 精准回归 `28 passed`，MIR EH constructor/placement `11 passed`，结构回归 `14 passed`，feature ownership audit `0 findings`。该批次不改变语法、HIR/MIR/LLVM、zero-cost EH、ownership 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-001/PRE-002 compiler analyzer contract lint closure
+
+- constructor、cref、exception、operator、tuple、variant 的 host Protocol 现在均具有中文公开 contract 文档；TypeInferrer exception-policy setter、析构证明状态与既有 pyright ignore 也已按实际 owner/边界补齐说明。
+- 该收口只涉及静态规范、显式类型和状态更新表达方式；不改变语法单元实现、推断顺序、异常 payload ownership、zero-cost EH、HIR/MIR/LLVM 或 LLJIT/native ABI。
+- 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构/feature 回归 `29 passed`，feature ownership audit `0 findings`；提交 `319b7711`。
+- 仍未完成：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数/大模块实际拆分、全仓 BasedPyright 0/0 与 PRE-013 最终 ABI/LLJIT/native 验证。
