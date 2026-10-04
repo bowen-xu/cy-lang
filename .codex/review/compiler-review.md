@@ -3247,6 +3247,13 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR 结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`；提交 `27d8cfc9`。
 - 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
 
+### 2026-10-05 PRE-002 HIR class assignment analyzer
+
+- 新增 session-owned `ClassAssignInferenceAnalyzer` 与窄 `ClassAssignInferenceHost` Protocol，统一拥有 class-value `__assign__` 初始化、目标赋值与参数 assignment metadata；`TypeInferrer` 移除 `ClassAssignInferenceMixin` composition-root inheritance，直接 bases 从 18 降为 17，并将新模块登记到 feature ownership manifest。
+- 保持 setitem 优先级、constructor fast-path、`__assign__` overload resolution、zero-cost invoke、ownership 与 HIR/MIR/LLVM ABI；root 仅保留兼容委托入口。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；结构与 class-assign integration `39 passed`，MIR EH assign 精准回归 `5 passed`，feature ownership audit `0 findings`；提交 `1248957c`。
+- 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
+
 ### 2026-10-05 PRE-002 HIR exception inference analyzer
 
 - 新增 session-owned `ExceptionInferenceAnalyzer` 与窄 `ExceptionInferenceHost` Protocol，统一拥有 raise 形态校验、内建/用户异常构造器、ExceptionRecord、异常对象 ref/cref/value metadata 与析构 raise 策略；`TypeInferrer` 移除 `ExceptionInferenceMixin` composition-root inheritance，直接 bases 从 19 降为 18，保留 root 兼容委托入口。

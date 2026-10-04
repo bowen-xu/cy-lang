@@ -3905,3 +3905,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `ExceptionInferenceAnalyzer` 现在由 `TypeInferenceSemanticSession` 持有，职责模块只消费显式 `ExceptionInferenceHost` 能力，不反向导入 `TypeInferrer`；root 私有 raise/exception 入口统一委托 analyzer，直接 MRO bases 从 19 降为 18。
 - 覆盖 builtin/user exception constructor、bare raise、ExceptionRecord、ref/cref/value object metadata 与 destructor policy；构造器权限仍由 analyzer 保存并在 `finally` 中恢复。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，异常/层级/ABI 回归 `315 passed / 35 subtests`，MIR EH/exception effects/feature contract `155 passed`，feature ownership audit `0 findings`。该批次不改变语法、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-002 HIR class assignment analyzer
+
+- `ClassAssignInferenceAnalyzer` 现在由 `TypeInferenceSemanticSession` 持有，职责模块只消费显式 `ClassAssignInferenceHost` 能力，不反向导入 `TypeInferrer`；root 私有 class-assignment 入口统一委托 analyzer，直接 MRO bases 从 18 降为 17。
+- 覆盖 class-value initializer、普通 assignment、参数 `cref` assignment 和 `__assign__` overload metadata；feature ownership manifest 已登记 analyzer 的 type family。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，结构与 class-assign integration `39 passed`，MIR EH assign 精准回归 `5 passed`，feature ownership audit `0 findings`。该批次不改变语法、HIR/MIR/LLVM、zero-cost EH、ownership 或 LLJIT/native ABI。
