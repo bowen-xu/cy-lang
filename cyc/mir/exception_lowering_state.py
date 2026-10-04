@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import HirType, HirVarDecl
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
@@ -10,6 +10,7 @@ from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
     MirCatchCleanupLayout,
     MirCatchLandingSequence,
+    MirEHRegion,
 )
 from cyc.mir.exception_abi import ExceptionBindingSlotsRegistry
 from cyc.mir.exception_lowering_contract import (
@@ -25,6 +26,29 @@ __all__: list[str] = ["ExceptionLoweringStateMixin"]
 
 class ExceptionLoweringStateMixin:
     """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
+
+    if TYPE_CHECKING:
+
+        @property
+        def _function_context(self) -> MirFunctionContextState: ...
+
+        @_function_context.setter
+        def _function_context(self, value: MirFunctionContextState) -> None:
+            _ = value
+
+        @property
+        def _current_block(self) -> MirBasicBlock: ...
+
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None:
+            _ = value
+
+        @property
+        def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]: ...
+
+        @_zero_cost_eh_region_stack.setter
+        def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None:
+            _ = value
 
     @property
     def _cleanup_vars(self) -> list[CleanupEntry]:
