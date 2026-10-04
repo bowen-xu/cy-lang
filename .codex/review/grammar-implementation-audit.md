@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow field-assignment collaborator boundary
+
+- `typeflow/engine_field_assignment.py` 的字段/索引 storage 校验、静态容器事实和 sequence mutation 协作者已显式绑定，并补齐 tuple 常量类型边界；BasedPyright、Ruff、compileall 通过，字段/索引精准回归 `46 passed`，提交 `94c41876`。
+- 本批次只收口 field/index assignment 的 host collaborator 与 tuple 常量边界，不改变写入事实、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow class-interface relations collaborator boundary
 
 - `typeflow/engine_class_interface_relations.py` 的 class/interface MRO、associated type、soft-interface 与 signature validation 协作者已显式绑定，移除 89 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，完整 TypeFlow 回归 `2129 passed / 383 subtests`，提交 `a32ab5e3`。
