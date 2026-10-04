@@ -3045,3 +3045,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - access-conditions 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,848 warnings / 0 notes`；精准回归为 `224 passed / 229 subtests`。
 - 该刷新只证明本轮 access-conditions 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+### 2026-10-04 PRE-002 TypeFlow condition-flow collaborator boundary
+
+- `typeflow/engine_condition_flow.py` 已将 method summary、if/while transfer、条件 refinement 和 pattern dispatch 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 condition/loop/pattern/method 精准回归 `252 passed / 56 subtests`，提交 `4868da3c`。
+- 本批次只收口 condition-flow 的类型/协作边界，不改变 method summary、if/while CFG、条件 refinement、pattern dispatch、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- condition-flow 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,772 warnings / 0 notes`；精准回归为 `252 passed / 56 subtests`。
+- 该刷新只证明本轮 condition-flow 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
