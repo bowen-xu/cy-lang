@@ -3710,3 +3710,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_expected_expression.py::_infer_expr_for_statement_with_expected` 将 lambda/local function、引用/deref、typeof 与带期望类型构造抽为 `_infer_expected_special_form`，保持 expected annotation、递归环境、allocation-site key 与 fallback 顺序；主入口由 175 行降至 115 行。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `94 passed / 31 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`，提交 `375aff9b`。
+
+### 2026-10-04 PRE-010 TypeFlow builtin method StopIteration split
+
+- `typeflow/engine_callable_stop_iteration.py::_method_call_may_raise_stop_iteration` 将 builtin method 归一化、只读判定和 iterable-consumption 风险抽为独立 helper，保留 builtin fallback、fail-closed 和用户方法分派顺序；主入口由 174 行降至 156 行。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `303 passed / 234 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`，提交 `f4105ec7`。

@@ -3141,6 +3141,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；expected/conditional/typeof/deref/ref/unsafe-cast 精准回归 `94 passed / 31 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`。
 - 本批次保留 expected annotation、递归环境、allocation-site key、typeof subject 推导与 fallback 顺序，不改变 HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 
+### 2026-10-04 PRE-010 TypeFlow builtin method StopIteration split
+
+- `typeflow/engine_callable_stop_iteration.py::_method_call_may_raise_stop_iteration` 已将 builtin method 的参数归一化、只读方法风险与 iterable-consumption 风险抽为 `_builtin_method_call_may_raise_stop_iteration`，主入口由 174 行降至 156 行。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；StopIteration/callable/method 精准回归 `303 passed / 234 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`。
+- 本批次保留 builtin fallback、TypeFlowError fail-closed、用户方法 layer 分派和 method summary 顺序，不改变 HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 tools external-lifecycle workspace state contract
 
 - `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 不再把空的 `CompilerGateState` 作为动态服务定位器，而是声明局部 `_ExternalLifecycleWorkspaceState` Protocol，覆盖临时路径、执行回调、源码 payload、返回码、checks 与错误列表。

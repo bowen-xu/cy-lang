@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `263 / 272` 项（约 `96.7%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮将 `external_lifecycle_workspace_01` 的动态 gate state 收窄为 Protocol，`tools` BasedPyright warning 从 `2,914` 降至 `2,744`，并继续拆分 StopIteration call-like carrier 与 expected-expression special forms。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `264 / 273` 项（约 `96.7%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮将 `external_lifecycle_workspace_01` 的动态 gate state 收窄为 Protocol，`tools` BasedPyright warning 从 `2,914` 降至 `2,744`，并继续拆分 StopIteration call-like carrier、builtin method 与 expected-expression special forms。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -629,6 +629,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [ ] TypeFlow summary/builtin 其余大方法。
 - [x] `typeflow/engine_stop_iteration_carriers.py::_expr_may_raise_stop_iteration` 已将 Call/MethodCall/Invoke/NewObject/PlacementNew 的参数 carrier 与目标分派抽为独立 helper，主入口由 183 行降至 103 行；保留 kwstar 包装、短路顺序和 constructor/method/invoke 风险查询。
 - [x] `typeflow/engine_expected_expression.py::_infer_expr_for_statement_with_expected` 已将 lambda/local function、引用/deref、typeof 与带期望类型构造的特殊形态抽为 `_infer_expected_special_form`，主入口由 175 行降至 115 行；保留 expected annotation、递归环境和 allocation-site contract。
+- [x] `typeflow/engine_callable_stop_iteration.py::_method_call_may_raise_stop_iteration` 已将 builtin method 归一化、只读判定与 iterable-consumption 风险抽为独立 helper，主入口由 174 行降至 156 行；保留 builtin fallback、TypeFlowError fail-closed 与用户方法分派顺序。
 - [x] `typeflow/builtin_method_custom_effects.py::apply_named_custom_type_effects` 已按 static-method 与 receiver-method 两个真实职责 helper 拆分，入口降至 69 行；保留 overload narrowing、summary materialization、stop-iteration 过滤和 layer short-circuit 顺序。
 - [x] `typeflow/engine_method_effects.py::_apply_positional_custom_method_effects` 已复用统一 custom-method effect dispatcher，删除重复的 static/receiver summary 分派实现，入口降至 27 行；保持无 kwargs 调用的参数/表达式切片和 fallback 顺序。
 - [x] `typeflow/engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 抽为显式 helper；保持原有 callback contract、表达式分派顺序和 ref/cref/effect 传播，入口由 187 行降至 156 行。
