@@ -3369,3 +3369,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - value codegen 的 null/false trap 分支显式消费 `_cbranch` 与 `_unreachable` 返回结果，保持 trap/ok block 结构和 runtime panic ABI。
 - 验证：目标 BasedPyright、Ruff、compileall 通过，values 回归 `12 passed / 16 subtests`，提交 `374a2314`。
+### 2026-10-05 PRE-001 codegen inline builtin contract
+
+- inline builtin emitter 显式声明 `_builder` 静态 owner，收窄未使用 grounded 参数并消费 `_ret` 返回值；保持 grounded opcode 分派、alwaysinline 属性与 LLVM return ABI。
+- 验证：目标 BasedPyright、Ruff、compileall 通过；最终 optimization gate 保留到 PRE-013 全量快照，提交 `3c8fa2ff`。

@@ -4019,3 +4019,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - null/false trap lowering 的 branch/unreachable helper 结果已显式消费，未改变 panic 路径或 native IR 控制流。
 - 目标 BasedPyright、Ruff、compileall 与 values `12 passed / 16 subtests` 通过，提交 `374a2314`。
+### 2026-10-05 PRE-001 codegen inline builtin contract
+
+- inline builtin 的 builder、grounded 参数和 return helper 边界已显式收窄，未改变 primitive opcode 或 LLVM ABI。
+- 目标 BasedPyright、Ruff、compileall 通过；optimization gate 仍记录为最终全量门禁待复核，提交 `3c8fa2ff`。
