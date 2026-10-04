@@ -3181,3 +3181,9 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `typeflow/engine_method_values.py::_infer_method_call_for_type` 已将 class-layer positional method dispatch 抽为 `_infer_positional_method_layers`；入口保留 builtin/interface/no-class fallback，helper 负责 static/receiver overload narrowing、specialization、summary join 和 layer short-circuit。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；method/call/overload 精准回归 `475 passed / 249 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
 - 本批次保留 interface receiver type 修正、readonly mutation 阻断、generic specialization owner 与 interface-slot fallback 顺序，不改变 TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-010 TypeFlow named method-layer dispatch split
+
+- `typeflow/engine_method_values.py::_infer_named_custom_method_for_type` 已将 named class-layer method dispatch 抽为 `_infer_named_method_layers`；入口保留 builtin/interface fallback，helper 负责 kwargs/positional expression 配对、overload narrowing、specialization、summary join 和 layer short-circuit。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；method/call/overload 精准回归 `475 passed / 249 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
+- 本批次保留 interface receiver type 修正、readonly mutation 阻断、generic specialization owner 与 named argument layout 语义，不改变 TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
