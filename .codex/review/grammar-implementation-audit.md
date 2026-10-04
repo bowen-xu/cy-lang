@@ -1,5 +1,15 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow method-values collaborator typing
+
+- `typeflow/engine_method_values.py` 已将 positional/named method receiver、type-object、interface slot、generic specialization 与 summary dispatch 协作者收敛为显式局部 collaborators，并清理诊断文案拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 method/type-object 精准回归 `96 passed`，提交 `d547ea04`。
+- 本批次只收口 method value 的类型/协作边界，不改变 method dispatch、readonly receiver、generic specialization、summary materialization、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- method-values 批次完成后，完整 TypeFlow 单元回归仍保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,792 warnings / 0 notes`。
+- 该刷新只证明本轮 method-values 职责边界收口未引入行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow pattern-values collaborator typing
 
 - `typeflow/engine_pattern_values.py` 已将 tuple/class pattern value、field binding 和 known-match 协作者收敛为显式局部 collaborators，并修正 None pattern 的不可达分支诊断；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/match 精准回归 `104 passed / 3 subtests`，提交 `a78a9953`。
