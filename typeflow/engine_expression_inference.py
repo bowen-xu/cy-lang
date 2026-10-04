@@ -160,66 +160,91 @@ class ExpressionInference:
     def _infer_expr_for_statement(
         self: _ExpressionInferenceHost, expr: Expr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
+        infer_conditional_expr = self._infer_conditional_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_short_circuit_boolop = self._infer_short_circuit_boolop_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call = self._infer_call_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call = self._infer_method_call_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_invoke = self._infer_invoke_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_move = self._infer_move_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_new_object = self._infer_new_object_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_placement_new = self._infer_placement_new_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_placement_array = self._infer_placement_array_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_collection_literal = self._infer_collection_literal_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binary = self._infer_binary_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unary = self._infer_unary_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_field_or_index = self._infer_field_or_index_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_reference = self._infer_reference_expression_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_is = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_variant_cons = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_isinstance = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_pattern_match_value = self._literal_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_match_pattern_literals = self._infer_match_pattern_literals_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_match_value = self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_match_value = self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not env.reachable:
             return AbstractValue.bottom(), env
         if isinstance(expr, ConditionalExpr):
-            return self._infer_conditional_expr_for_statement(expr, env)
+            return infer_conditional_expr(expr, env)
         if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
-            return self._infer_short_circuit_boolop_for_statement(expr, env)
+            return infer_short_circuit_boolop(expr, env)
         if isinstance(expr, Call):
-            return self._infer_call_for_statement(expr, env)
+            return infer_call(expr, env)
         if isinstance(expr, MethodCall):
-            return self._infer_method_call_for_statement(expr, env)
+            return infer_method_call(expr, env)
         if isinstance(expr, Invoke):
-            return self._infer_invoke_for_statement(expr, env)
+            return infer_invoke(expr, env)
         if isinstance(expr, Move):
-            return self._infer_move_for_statement(expr, env)
+            return infer_move(expr, env)
         if isinstance(expr, NewObject):
-            return self._infer_new_object_for_statement(expr, env)
+            return infer_new_object(expr, env)
         if isinstance(expr, PlacementNew):
-            return self._infer_placement_new_for_statement(expr, env)
+            return infer_placement_new(expr, env)
         if isinstance(expr, PlacementArray):
-            return self._infer_placement_array_for_statement(expr, env)
+            return infer_placement_array(expr, env)
         if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral, DictLiteral)):
-            return self._infer_collection_literal_for_statement(expr, env)
+            return infer_collection_literal(expr, env)
         if isinstance(expr, BinOp):
-            return self._infer_binary_for_statement(expr, env)
+            return infer_binary(expr, env)
         if isinstance(expr, UnaryOp):
-            return self._infer_unary_for_statement(expr, env)
+            return infer_unary(expr, env)
         if isinstance(expr, (FieldAccess, IndexAccess)):
-            return self._infer_field_or_index_for_statement(expr, env)
+            return infer_field_or_index(expr, env)
         if isinstance(expr, (SliceExpr, Deref, RefOf)):
-            return self._infer_reference_expression_for_statement(expr, env)
+            return infer_reference(expr, env)
         if isinstance(expr, TypeOf):
-            value, current = self._infer_expr_for_statement(expr.expr, env)
-            return self._type_of_value(value, current), current
+            value, current = infer_expr_for_statement(expr.expr, env)
+            return type_of_value(value, current), current
         if isinstance(expr, TypeIs):
-            value, current = self._infer_expr_for_statement(expr.expr, env)
-            return self._infer_type_is_expr(expr, value, current), current
+            value, current = infer_expr_for_statement(expr.expr, env)
+            return infer_type_is(expr, value, current), current
         if isinstance(expr, VariantCons):
-            value, current = self._infer_expr_for_statement(expr.value, env)
-            return self._infer_variant_cons(expr, value), current
+            value, current = infer_expr_for_statement(expr.value, env)
+            return infer_variant_cons(expr, value), current
         if isinstance(expr, UnsafeCast):
-            value, current = self._infer_expr_for_statement(expr.value, env)
-            return self._infer_unsafe_cast(expr, value), current
+            value, current = infer_expr_for_statement(expr.value, env)
+            return infer_unsafe_cast(expr, value), current
         if isinstance(expr, IsInstance):
-            value, current = self._infer_expr_for_statement(expr.expr, env)
-            return self._infer_isinstance_expr(expr, value, current), current
+            value, current = infer_expr_for_statement(expr.expr, env)
+            return infer_isinstance(expr, value, current), current
         if isinstance(expr, HasAttr):
-            value, current = self._infer_expr_for_statement(expr.expr, env)
-            return self._has_attr_value(value, expr.attr_name), current
+            value, current = infer_expr_for_statement(expr.expr, env)
+            return has_attr_value(value, expr.attr_name), current
         if isinstance(expr, LiteralPatternMatch):
-            subject, current = self._infer_expr_for_statement(expr.subject, env)
-            literal, current = self._infer_expr_for_statement(expr.literal, current)
-            return self._literal_pattern_match_value(subject, literal), current
+            subject, current = infer_expr_for_statement(expr.subject, env)
+            literal, current = infer_expr_for_statement(expr.literal, current)
+            return literal_pattern_match_value(subject, literal), current
         if isinstance(expr, TuplePatternMatch):
-            value, current = self._infer_expr_for_statement(expr.subject, env)
-            current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
-            return self._tuple_pattern_match_value(value, expr.elements), current
+            value, current = infer_expr_for_statement(expr.subject, env)
+            current = infer_match_pattern_literals(expr.elements, current)
+            return tuple_pattern_match_value(value, expr.elements), current
         if isinstance(expr, ClassPatternMatch):
-            value, current = self._infer_expr_for_statement(expr.subject, env)
-            current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
-            return self._class_pattern_match_value(
+            value, current = infer_expr_for_statement(expr.subject, env)
+            current = infer_match_pattern_literals((expr.pattern,), current)
+            return class_pattern_match_value(
                 expr.subject, value, expr.pattern, current
             ), current
         value = self.infer_expr(expr, env)
@@ -232,46 +257,57 @@ class ExpressionInference:
     ) -> tuple[AbstractValue, TypeEnv]:
         """按容器语法单元推导 collection literal 及其子表达式。"""
         current = env
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_literal_from_values = self._list_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        array_literal_from_values = self._array_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        set_literal_from_values = self._set_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_literal_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, DictLiteral):
             entries: list[tuple[AbstractValue, AbstractValue]] = []
             for key_expr, value_expr in expr.entries:
-                key_value, current = self._infer_expr_for_statement(key_expr, current)
-                item_value, current = self._infer_expr_for_statement(
+                key_value, current = infer_expr_for_statement(key_expr, current)
+                item_value, current = infer_expr_for_statement(
                     value_expr, current
                 )
                 entries.append((key_value, item_value))
-            return self._dict_literal_from_values(expr, entries, env=current), current
+            return dict_literal_from_values(expr, entries, env=current), current
 
         if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral)):
             element_values: list[AbstractValue] = []
             for element in expr.elements:
-                element_value, current = self._infer_expr_for_statement(element, current)
+                element_value, current = infer_expr_for_statement(element, current)
                 element_values.append(element_value)
             if isinstance(expr, ListLiteral):
-                return self._list_literal_from_values(
+                return list_literal_from_values(
                     expr, element_values, env=current
                 ), current
             if isinstance(expr, ArrayLiteral):
-                return self._array_literal_from_values(
+                return array_literal_from_values(
                     expr, tuple(element_values), env=current
                 ), current
             if isinstance(expr, SetLiteral):
-                return self._set_literal_from_values(expr, element_values, env=current), current
-            return self._tuple_literal_from_values(element_values, env=current), current
+                return set_literal_from_values(expr, element_values, env=current), current
+            return tuple_literal_from_values(element_values, env=current), current
         raise TypeFlowError("unsupported collection literal")
 
     def _infer_binary_for_statement(
         self: _ExpressionInferenceHost, expr: BinOp, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         """推导二元运算并应用其 operand effect。"""
-        left, current = self._infer_expr_for_statement(expr.left, env)
-        right, current = self._infer_expr_for_statement(expr.right, current)
-        left = self._read_cref_value(left, current)
-        right = self._read_cref_value(right, current)
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref_value = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_binop_effects = self._apply_binop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        left, current = infer_expr_for_statement(expr.left, env)
+        right, current = infer_expr_for_statement(expr.right, current)
+        left = read_cref_value(left, current)
+        right = read_cref_value(right, current)
         if expr.op in {"in", "not in"}:
-            right = self._read_ref_like_value(right, current)
-        value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
-        current = self._apply_binop_effects(
+            right = read_ref_like_value(right, current)
+        value = infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+        current = apply_binop_effects(
             expr.op,
             expr.left,
             left,
@@ -286,10 +322,14 @@ class ExpressionInference:
         self: _ExpressionInferenceHost, expr: UnaryOp, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         """推导一元运算并应用 operand effect。"""
-        operand, current = self._infer_expr_for_statement(expr.operand, env)
-        operand = self._read_cref_value(operand, current)
-        value = self._infer_unaryop(expr.op, operand)
-        current = self._apply_unaryop_effects(
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref_value = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unaryop = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unaryop_effects = self._apply_unaryop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        operand, current = infer_expr_for_statement(expr.operand, env)
+        operand = read_cref_value(operand, current)
+        value = infer_unaryop(expr.op, operand)
+        current = apply_unaryop_effects(
             expr.op,
             expr.operand,
             operand,
@@ -304,25 +344,31 @@ class ExpressionInference:
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv]:
         """推导 field/index access 及其 receiver/index effect。"""
+        module_namespace_attr_value = self._module_namespace_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_getitem_effects = self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated_region_value = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, FieldAccess):
             if isinstance(expr.receiver, Name):
                 binding = env.lookup(expr.receiver.name)
                 if binding is None or not binding.initialized:
-                    module_attr = self._module_namespace_attr_value(
+                    module_attr = module_namespace_attr_value(
                         expr.receiver.name, expr.field_name
                     )
                     if module_attr is not None:
                         return module_attr, env
-            receiver, current = self._infer_expr_for_statement(expr.receiver, env)
-            return self._field_access_with_value(expr, receiver, current), current
+            receiver, current = infer_expr_for_statement(expr.receiver, env)
+            return field_access_with_value(expr, receiver, current), current
 
-        receiver, current = self._infer_expr_for_statement(expr.receiver, env)
-        index, current = self._infer_expr_for_statement(expr.index, current)
-        value = self._index_access_with_values(expr, receiver, index, current)
-        current = self._apply_sequence_getitem_effects(
+        receiver, current = infer_expr_for_statement(expr.receiver, env)
+        index, current = infer_expr_for_statement(expr.index, current)
+        value = index_access_with_values(expr, receiver, index, current)
+        current = apply_sequence_getitem_effects(
             expr.receiver, receiver, expr.index, index, current
         )
-        return self._reject_deallocated_region_value(value, current, "index access"), current
+        return reject_deallocated_region_value(value, current, "index access"), current
 
     def _infer_reference_expression_for_statement(
         self: _ExpressionInferenceHost,
@@ -330,6 +376,16 @@ class ExpressionInference:
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv]:
         """推导 slice/deref/ref-of 语法族及其 lvalue effect。"""
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_index_ref_of_with_lvalue = self._infer_index_ref_of_with_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_getitem_effects = self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_field_ref_of_with_lvalue = self._infer_field_ref_of_with_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_ref_of = self._infer_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_rvalue_ref_of_with_value = self._infer_rvalue_ref_of_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, SliceExpr):
             current = env
             for part_name, part in (
@@ -339,53 +395,61 @@ class ExpressionInference:
             ):
                 if part is None:
                     continue
-                value, current = self._infer_expr_for_statement(part, current)
-                self._check_int_index(value, f"slice {part_name}")
+                value, current = infer_expr_for_statement(part, current)
+                check_int_index(value, f"slice {part_name}")
             return AbstractValue.of_type(
                 "slice",
-                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,
+                const_value=expr if slice_has_constant_bounds(expr) else UNKNOWN_CONST,
                 origin="slice",
             ), current
         if isinstance(expr, Deref):
-            ref_value, current = self._infer_expr_for_statement(expr.ref, env)
-            return self._deref_value(ref_value, current), current
+            ref_value, current = infer_expr_for_statement(expr.ref, env)
+            return deref_value(ref_value, current), current
 
         if isinstance(expr.target, IndexAccess):
             current = env
             receiver, current, receiver_name, lvalue_owner = (
-                self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
+                infer_lvalue_expr_for_statement(expr.target.receiver, current)
             )
-            index, current = self._infer_expr_for_statement(expr.target.index, current)
-            value = self._infer_index_ref_of_with_lvalue(
+            index, current = infer_expr_for_statement(expr.target.index, current)
+            value = infer_index_ref_of_with_lvalue(
                 expr, receiver, index, receiver_name, lvalue_owner, current
             )
-            current = self._apply_sequence_getitem_effects(
+            current = apply_sequence_getitem_effects(
                 expr.target.receiver, receiver, expr.target.index, index, current
             )
             return value, current
         if isinstance(expr.target, FieldAccess):
             receiver, current, receiver_name, lvalue_owner = (
-                self._infer_lvalue_expr_for_statement(expr.target.receiver, env)
+                infer_lvalue_expr_for_statement(expr.target.receiver, env)
             )
-            return self._infer_field_ref_of_with_lvalue(
+            return infer_field_ref_of_with_lvalue(
                 expr, receiver, receiver_name, lvalue_owner, current
             ), current
         if isinstance(expr.target, Name):
-            return self._infer_ref_of(expr, env), env
+            return infer_ref_of(expr, env), env
         if expr.kind in {"ref", "cref", "vref"}:
-            value, current = self._infer_expr_for_statement(expr.target, env)
-            return self._infer_rvalue_ref_of_with_value(expr, value), current
+            value, current = infer_expr_for_statement(expr.target, env)
+            return infer_rvalue_ref_of_with_value(expr, value), current
         raise TypeFlowError("reference target must be a name, field, or index lvalue")
 
     def _infer_call_for_statement(
         self: _ExpressionInferenceHost, expr: Call, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         """推导普通调用及其静态 iterator/allocation effect。"""
-        positional_expected, keyword_expected = self._call_expected_annotations(
+        call_expected_annotations = self._call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_call_is_definitely_exhausted = self._next_call_is_definitely_exhausted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        advance_static_next_iterator = self._advance_static_next_iterator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        advance_alloc_generations_for_call = self._advance_alloc_generations_for_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_call_effects_named = self._apply_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        call_expected_annotations_result = call_expected_annotations(
             expr.name, expr.args, expr.kwargs, expr.kwarg_unpacks, env
         )
+        positional_expected, keyword_expected = call_expected_annotations_result
         args, arg_exprs, kwargs, kwarg_exprs, current = (
-            self._infer_call_parts_for_statement(
+            infer_call_parts_for_statement(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
@@ -394,7 +458,7 @@ class ExpressionInference:
                 keyword_expected=keyword_expected,
             )
         )
-        value = self._infer_call_named(
+        value = infer_call_named(
             expr.name,
             args,
             kwargs,
@@ -403,15 +467,15 @@ class ExpressionInference:
             kwarg_exprs,
             call_site=f"call:{id(expr)}",
         )
-        if self._next_call_is_definitely_exhausted(expr, args, kwargs):
+        if next_call_is_definitely_exhausted(expr, args, kwargs):
             return value, TypeEnv.unreachable()
-        current = self._advance_static_next_iterator(
+        current = advance_static_next_iterator(
             expr, current, arg_exprs, kwarg_exprs
         )
-        current = self._advance_alloc_generations_for_call(
+        current = advance_alloc_generations_for_call(
             expr.name, args, current, call_site=f"call:{id(expr)}"
         )
-        return value, self._apply_call_effects_named(
+        return value, apply_call_effects_named(
             expr.name,
             arg_exprs,
             kwarg_exprs,
@@ -425,16 +489,24 @@ class ExpressionInference:
         self: _ExpressionInferenceHost, expr: MethodCall, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         """推导方法调用及其 receiver/argument effect。"""
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_call_surface_receiver = self._method_call_surface_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expected_annotations = self._method_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call_named = self._infer_method_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_cref_receiver = self._has_cref_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call_with_values = self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_method_call_effects_named = self._apply_method_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
-        receiver, current = self._infer_expr_for_statement(expr.receiver, current)
-        call_receiver = self._method_call_surface_receiver(
+        receiver, current = infer_expr_for_statement(expr.receiver, current)
+        call_receiver = method_call_surface_receiver(
             receiver, current, expr.method_name
         )
-        positional_expected, keyword_expected = self._method_expected_annotations(
+        positional_expected, keyword_expected = method_expected_annotations(
             expr, call_receiver, current
         )
         args, arg_exprs, kwargs, kwarg_exprs, current = (
-            self._infer_call_parts_for_statement(
+            infer_call_parts_for_statement(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
@@ -446,7 +518,7 @@ class ExpressionInference:
         if receiver.type_set.is_top:
             value = AbstractValue.unknown(origin=f"method {expr.method_name}")
         elif kwargs:
-            value = self._infer_method_call_named(
+            value = infer_method_call_named(
                 expr,
                 call_receiver,
                 args,
@@ -454,20 +526,20 @@ class ExpressionInference:
                 current,
                 arg_exprs,
                 kwarg_exprs,
-                readonly_receiver=self._has_cref_receiver(receiver),
+                readonly_receiver=has_cref_receiver(receiver),
                 call_site=f"method:{id(expr)}",
             )
         else:
-            value = self._infer_method_call_with_values(
+            value = infer_method_call_with_values(
                 expr,
                 call_receiver,
                 args,
                 current,
                 arg_exprs,
-                readonly_receiver=self._has_cref_receiver(receiver),
+                readonly_receiver=has_cref_receiver(receiver),
                 call_site=f"method:{id(expr)}",
             )
-        return value, self._apply_method_call_effects_named(
+        return value, apply_method_call_effects_named(
             expr,
             arg_exprs,
             kwarg_exprs,
@@ -480,16 +552,18 @@ class ExpressionInference:
     def _infer_raise_value_for_statement(
         self: _ExpressionInferenceHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv:
-        if isinstance(expr, Name) and self._lookup_class_by_name(expr.name) is not None:
-            _, env = self._infer_expr_for_statement(NewObject(expr.name), env)
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if isinstance(expr, Name) and lookup_class_by_name(expr.name) is not None:
+            _, env = infer_expr_for_statement(NewObject(expr.name), env)
             return env
-        if isinstance(expr, Call) and self._lookup_class_by_name(expr.name) is not None:
-            _, env = self._infer_expr_for_statement(
+        if isinstance(expr, Call) and lookup_class_by_name(expr.name) is not None:
+            _, env = infer_expr_for_statement(
                 NewObject(expr.name, expr.args, expr.kwargs, expr.kwarg_unpacks),
                 env,
             )
             return env
-        _, env = self._infer_expr_for_statement(expr, env)
+        _, env = infer_expr_for_statement(expr, env)
         return env
 
     def _infer_call_args(
@@ -497,10 +571,11 @@ class ExpressionInference:
         arg_exprs: tuple[Expr, ...],
         env: TypeEnv,
     ) -> list[AbstractValue]:
+        expand_star_arg = self._expand_star_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         args: list[AbstractValue] = []
         for arg_expr in arg_exprs:
             if isinstance(arg_expr, StarArg):
-                args.extend(self._expand_star_arg(self.infer_expr(arg_expr.value, env)))
+                args.extend(expand_star_arg(self.infer_expr(arg_expr.value, env)))
             else:
                 args.append(self.infer_expr(arg_expr, env))
         return args
@@ -508,15 +583,17 @@ class ExpressionInference:
     def _infer_call_args_and_exprs(
         self: _ExpressionInferenceHost, arg_exprs: tuple[Expr, ...], env: TypeEnv
     ) -> tuple[list[AbstractValue], list[Expr]]:
+        expand_star_arg = self._expand_star_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        star_arg_source_exprs = self._star_arg_source_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         args: list[AbstractValue] = []
         expanded_exprs: list[Expr] = []
         for arg_expr in arg_exprs:
             if isinstance(arg_expr, StarArg):
                 source_expr = arg_expr.value
                 value = self.infer_expr(source_expr, env)
-                expanded = self._expand_star_arg(value)
+                expanded = expand_star_arg(value)
                 args.extend(expanded)
-                expanded_exprs.extend(self._star_arg_source_exprs(source_expr, len(expanded)))
+                expanded_exprs.extend(star_arg_source_exprs(source_expr, len(expanded)))
             else:
                 args.append(self.infer_expr(arg_expr, env))
                 expanded_exprs.append(arg_expr)
@@ -525,7 +602,8 @@ class ExpressionInference:
     def _infer_call_arg_for_statement(
         self: _ExpressionInferenceHost, arg_expr: Expr, env: TypeEnv
     ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
-        return self._infer_call_arg_for_statement_with_expected(arg_expr, env, None)
+        infer_call_arg_with_expected = self._infer_call_arg_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return infer_call_arg_with_expected(arg_expr, env, None)
 
     def _infer_call_arg_for_statement_with_expected(
         self: _ExpressionInferenceHost,
@@ -533,35 +611,44 @@ class ExpressionInference:
         env: TypeEnv,
         expected: str | tuple[str | None, ...] | None,
     ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
+        star_arg_literal_elements = self._star_arg_literal_elements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_static_star_arg_literal = self._infer_static_star_arg_literal_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_star_arg = self._expand_star_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        star_arg_source_exprs = self._star_arg_source_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(arg_expr, StarArg):
-            literal_elements = self._star_arg_literal_elements(arg_expr.value)
+            literal_elements = star_arg_literal_elements(arg_expr.value)
             if literal_elements is not None:
-                return self._infer_static_star_arg_literal_for_statement(
+                return infer_static_star_arg_literal(
                     literal_elements, env, expected
                 )
-            value, env = self._infer_expr_for_statement(arg_expr.value, env)
-            expanded = self._expand_star_arg(value)
-            env = self._apply_iterable_consumption_effects(arg_expr.value, value, env)
+            value, env = infer_expr_for_statement(arg_expr.value, env)
+            expanded = expand_star_arg(value)
+            env = apply_iterable_consumption_effects(arg_expr.value, value, env)
             return (
                 expanded,
-                self._star_arg_source_exprs(arg_expr.value, len(expanded)),
+                star_arg_source_exprs(arg_expr.value, len(expanded)),
                 env,
             )
         if is_potential_lvalue_expression(arg_expr):
-            value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(arg_expr, env)
+            value, env, _, lvalue_target = infer_lvalue_expr_for_statement(arg_expr, env)
             stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return [value], [stable_expr or arg_expr], env
         value, env = (
-            self._infer_expr_for_statement_with_expected(arg_expr, env, expected)
+            infer_expr_with_expected(arg_expr, env, expected)
             if expected is not None
-            else self._infer_expr_for_statement(arg_expr, env)
+            else infer_expr_for_statement(arg_expr, env)
         )
         return [value], [arg_expr], env
 
     def _star_arg_source_exprs(
         self: _ExpressionInferenceHost, source_expr: Expr, count: int
     ) -> list[Expr]:
-        literal_elements = self._star_arg_literal_elements(source_expr)
+        star_arg_literal_elements = self._star_arg_literal_elements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_elements = star_arg_literal_elements(source_expr)
         if literal_elements is None or len(literal_elements) != count:
             return [source_expr] * count
         return list(literal_elements)
