@@ -6,6 +6,7 @@ from typing import ClassVar, cast, override
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
+    HirArrayType,
     HirAssign,
     HirAttr,
     HirBinOp,
@@ -14,6 +15,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirExpression,
     HirFunction,
+    HirGenericClassConsExpr,
     HirGenericParam,
     HirModule,
     HirNewExpr,
@@ -35,7 +37,6 @@ from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
 from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
-from cyc.hir.semantic_analysis.constructors import ConstructorInferenceMixin
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
@@ -85,7 +86,6 @@ class TypeInferrer(
     CallExpressionInferenceMixin,
     CallInferenceMixin,
     ClassInferenceMixin,
-    ConstructorInferenceMixin,
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
     FlowInferenceMixin,
@@ -581,6 +581,192 @@ class TypeInferrer(
 
         return self._semantic_session.class_assign_analyzer.class_for_assign_target(typ)
 
+    @property
+    def constructor_classes(self) -> dict[str, HirClass]:
+        """为 constructor analyzer 提供当前模块的 class 索引。"""
+
+        return self._classes
+
+    def storage_constructor_type(self, typ: HirType) -> HirType:
+        """为 constructor analyzer 解析 storage context。"""
+
+        return self._storage_type_context(typ)
+
+    def infer_constructor_expr(self, expr: HirExpression) -> None:
+        """为 constructor analyzer 推断表达式。"""
+
+        self._infer_expr(expr)
+
+    def resolve_constructor_type(self, typ: HirType | None) -> HirType | None:
+        """为 constructor analyzer 解析类型。"""
+
+        return self._resolve_type(typ)
+
+    def is_constructor_lvalue(self, expr: HirExpression) -> bool:
+        """为 constructor analyzer 判断目标可写性。"""
+
+        return self._is_lvalue_expr(expr)
+
+    def is_constructor_readonly(self, expr: HirExpression) -> bool:
+        """为 constructor analyzer 判断目标只读性。"""
+
+        return self._is_readonly_expr(expr)
+
+    def ensure_concrete_constructor_class(self, cls: HirClass, context: str) -> None:
+        """为 constructor analyzer 校验 class 可实例化。"""
+
+        self._ensure_concrete_class(cls, context)
+
+    def expand_constructor_kw_star_args(
+        self, expr: HirCall | HirGenericClassConsExpr
+    ) -> None:
+        """为 constructor analyzer 展开静态 kw-star 参数。"""
+
+        self._expand_kw_star_call_args(expr)
+
+    def expand_runtime_constructor_kw_star_args(
+        self, expr: HirCall, target: HirFunction, *, skip_self: bool = False
+    ) -> None:
+        """为 constructor analyzer 展开运行时 kw-star 参数。"""
+
+        self._expand_runtime_kw_star_call_args_for_function(
+            expr, target, skip_self=skip_self
+        )
+
+    def infer_and_coerce_constructor_child(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 constructor analyzer 推断并 coercion 子元素。"""
+
+        return self._infer_and_coerce_storage_child(expr, expected_type)
+
+    def infer_constructor_function(
+        self, func: HirFunction, owner_class: HirClass | None = None
+    ) -> None:
+        """为 constructor analyzer 推断构造器函数。"""
+
+        self._infer_function_with_owner_class(func, owner_class)
+
+    def check_constructor_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 constructor analyzer 检查数组 placement 类型。"""
+
+        self._check_assignable(declared, inferred)
+
+    def check_constructor_kwargs(self, func: HirFunction, call: HirCall) -> None:
+        """为 constructor analyzer 校验关键字参数。"""
+
+        self._check_call_kwargs(func, call)
+
+    def check_constructor_numeric_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 constructor analyzer 校验显式数值转换。"""
+
+        self._check_explicit_numeric_conversion_assignable(declared, inferred)
+
+    def coerce_constructor_argument(
+        self,
+        arg: HirExpression,
+        param: HirParam,
+        *,
+        generic_params: list[HirGenericParam] | None = None,
+    ) -> HirExpression:
+        """为 constructor analyzer coercion 构造参数。"""
+
+        return self._coerce_argument_for_param(
+            arg, param, generic_params=generic_params
+        )
+
+    def function_has_constructor_class_constraints(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """为 constructor analyzer 判断 class constraint。"""
+
+        return self._function_has_class_constraint_params(func, skip_self=skip_self)
+
+    def monomorphize_constructor_class_constraints(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+    ) -> HirFunction | None:
+        """为 constructor analyzer 单态化 class constraint。"""
+
+        return self._monomorphize_class_constraint_params(
+            func,
+            args,
+            kwargs,
+            skip_self=skip_self,
+            owner_class=owner_class,
+        )
+
+    def resolve_constructor(
+        self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
+    ) -> HirFunction | None:
+        """为其它 HIR feature 保留构造器解析入口。"""
+
+        return self._semantic_session.constructor_analyzer.resolve_constructor_for_expr(
+            cls, class_name, expr
+        )
+
+    def resolve_constructor_array_size(self, size: object) -> int | str | None:
+        """为 constructor analyzer 解析数组尺寸。"""
+
+        return self._resolve_array_size(size)
+
+    def single_constructor_candidate(self, target: HirClass) -> HirFunction | None:
+        """为 constructor analyzer 选择单一构造器候选。"""
+
+        return self._single_constructor_candidate(target)
+
+    @override
+    def _infer_new_expr(self, expr: HirNewExpr) -> None:
+        """委托 session-owned constructor analyzer 推断 new。"""
+
+        self._semantic_session.constructor_analyzer.infer_new_expr(expr)
+
+    def _infer_placement_new_expr(
+        self, expr: HirNewExpr, target_type: HirType
+    ) -> None:
+        """委托 session-owned constructor analyzer 推断 placement new。"""
+
+        self._semantic_session.constructor_analyzer.infer_placement_new_expr(
+            expr, target_type
+        )
+
+    def _infer_placement_new_array_expr(
+        self, expr: HirNewExpr, target_type: HirArrayType
+    ) -> None:
+        """委托 session-owned constructor analyzer 推断数组 placement new。"""
+
+        self._semantic_session.constructor_analyzer.infer_placement_new_array_expr(
+            expr, target_type
+        )
+
+    @override
+    def _resolve_constructor(
+        self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
+    ) -> HirFunction | None:
+        """委托 session-owned constructor analyzer 解析构造器。"""
+
+        return self._semantic_session.constructor_analyzer.resolve_constructor_for_expr(
+            cls, class_name, expr
+        )
+
+    def _infer_new_array_expr(
+        self, expr: HirNewExpr, target_type: HirArrayType
+    ) -> None:
+        """委托 session-owned constructor analyzer 推断数组构造。"""
+
+        self._semantic_session.constructor_analyzer.infer_new_array_expr(
+            expr, target_type
+        )
+
     def resolve_tuple_element_type(self, typ: HirType) -> HirType | None:
         """为 tuple analyzer 解析元素类型。"""
 
@@ -755,7 +941,6 @@ class TypeInferrer(
             expr, expected_type
         )
 
-    @override
     def _infer_and_coerce_storage_child(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
