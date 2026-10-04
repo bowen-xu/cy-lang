@@ -20,6 +20,11 @@
 - `typeflow/engine_map_filter.py` 已将 map/filter lazy iterator、静态 entries、callback、child-facts 和 effect 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 map/filter/lazy-iterator 精准回归 `127 passed / 9 subtests`，提交 `074d7d6e`。
 - 本批次只收口 map/filter 的类型/协作边界，不改变 lazy iterator、callback effects、静态 entries、ownership metadata 或 HIR/MIR/LLVM、zero-cost EH、LLJIT/native ABI 语义。
 
+### 2026-10-04 PRE-002 TypeFlow operator collaborator typing
+
+- `typeflow/engine_operators.py` 已将 operator dispatch、identity/reference、list/tuple concat、ownership effect 和 static metadata 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 identity/binop/concat/membership 精准回归 `85 passed`，提交 `ba86e4bd`。
+- 本批次只收口 operator 的类型/协作边界，不改变 operator dispatch、identity/reference、concat、ownership effects 或 HIR/MIR/LLVM、zero-cost EH、LLJIT/native ABI 语义。
+
 ### 2026-10-04 PRE-002 TypeFlow string-method collaborator boundary
 
 - `typeflow/engine_string_methods.py` 的字符串方法分派、静态结果、容器 site、索引/布尔校验与 iterable/assignability 协作者已显式绑定，并对动态字符串方法调用建立精确 callable 类型边界；BasedPyright、Ruff、compileall 通过，字符串精准回归 `113 passed / 5 subtests`，提交 `d8e61879`。
