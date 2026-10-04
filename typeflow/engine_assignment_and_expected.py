@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__ = ["AssignmentExpectedTypes"]
 
@@ -205,6 +205,7 @@ class AssignmentExpectedTypes:
     def _unary_operand_expected_annotation(
         self: _AssignmentExpectedTypesHost, op: str, expected: str
     ) -> str | None:
+        primitive_supports_unary_operator = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if op == "not":
             return None
         try:
@@ -219,7 +220,7 @@ class AssignmentExpectedTypes:
         operand_types = [
             candidate
             for candidate in candidates
-            if self._primitive_supports_unary_operator(candidate, op)
+            if primitive_supports_unary_operator(candidate, op)
         ]
         if not operand_types:
             return None
@@ -233,6 +234,8 @@ class AssignmentExpectedTypes:
         *,
         known_side: str,
     ) -> str | None:
+        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_result_type = self._binop_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if op in {
             "and",
             "or",
@@ -267,15 +270,15 @@ class AssignmentExpectedTypes:
         operand_types: set[TypeKey] = set()
         for expected_candidate in expected_candidates:
             for operand_seed in operand_seeds:
-                for operand_type in self._binop_candidate_types(operand_seed):
+                for operand_type in binop_candidate_types(operand_seed):
                     for known_member in known.type_set.members:
-                        for known_type in self._binop_candidate_types(known_member):
+                        for known_type in binop_candidate_types(known_member):
                             left_type, right_type = (
                                 (known_type, operand_type)
                                 if known_side == "left"
                                 else (operand_type, known_type)
                             )
-                            resolved = self._binop_result_type(
+                            resolved = binop_result_type(
                                 op, left_type, right_type
                             )
                             if resolved is None:
@@ -291,7 +294,8 @@ class AssignmentExpectedTypes:
     def _variant_cons_value_expected_annotation(
         self: _AssignmentExpectedTypesHost, expr: VariantCons
     ) -> str | None:
-        variant_type = self._resolve_annotation(expr.variant_type)
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variant_type = resolve_annotation(expr.variant_type)
         if variant_type is None:
             return None
         try:
@@ -307,7 +311,7 @@ class AssignmentExpectedTypes:
         )
         if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
             return None
-        selected = self._resolve_annotation(
+        selected = resolve_annotation(
             str(source_order_members[expr.selected_index])
         )
         return selected or str(source_order_members[expr.selected_index])
@@ -318,7 +322,8 @@ class AssignmentExpectedTypes:
         existing = env.lookup(stmt.name)
         if existing is not None and existing.initialized:
             return env
-        binding_annotation = self._resolve_annotation(stmt.binding_annotation)
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binding_annotation = resolve_annotation(stmt.binding_annotation)
         if binding_annotation is not None:
             return env.assign(
                 stmt.name,
@@ -333,7 +338,7 @@ class AssignmentExpectedTypes:
                 AbstractValue.unknown(origin=f"except {stmt.name}"),
                 initialized=True,
             )
-        annotation = self._resolve_annotation(stmt.type_name)
+        annotation = resolve_annotation(stmt.type_name)
         if annotation is None:
             return env.assign(
                 stmt.name,
@@ -351,19 +356,25 @@ class AssignmentExpectedTypes:
     def _assign(
         self: _AssignmentExpectedTypesHost, name: str, expr: Expr, env: TypeEnv
     ) -> TypeEnv:
-        expected = self._assignment_expected_annotation(name, env)
+        assignment_expected_annotation = self._assignment_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_value_to_name = self._assign_value_to_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        explicit_expr_storage_type = self._explicit_expr_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected = assignment_expected_annotation(name, env)
         value, env = (
-            self._infer_expr_for_statement_with_expected(expr, env, expected)
+            infer_expr_for_statement_with_expected(expr, env, expected)
             if expected is not None
-            else self._infer_expr_for_statement(expr, env)
+            else infer_expr_for_statement(expr, env)
         )
-        return self._assign_value_to_name(
-            name, value, env, storage_hint=self._explicit_expr_storage_type(expr, value)
+        return assign_value_to_name(
+            name, value, env, storage_hint=explicit_expr_storage_type(expr, value)
         )
 
     def _assignment_expected_annotation(
         self: _AssignmentExpectedTypesHost, name: str, env: TypeEnv
     ) -> str | None:
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         existing = env.lookup(name)
         if existing is None or existing.declared_type is None:
             return None
@@ -373,7 +384,7 @@ class AssignmentExpectedTypes:
         if (
             existing.scope == "global"
             and not assigning_global
-            and self._active_summaries
+            and active_summaries
         ):
             return None
         return existing.declared_type
@@ -386,6 +397,9 @@ class AssignmentExpectedTypes:
         *,
         storage_hint: str | None = None,
     ) -> TypeEnv:
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_value_for_declared_storage = self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         existing = env.lookup(name)
         assigning_global = (
             existing is not None
@@ -401,15 +415,15 @@ class AssignmentExpectedTypes:
             existing is not None
             and existing.scope == "global"
             and not assigning_global
-            and self._active_summaries
+            and active_summaries
         ):
             existing_for_assignment = None
         if (
             existing_for_assignment is not None
             and existing_for_assignment.declared_type is not None
         ):
-            self._check_assignable(existing_for_assignment.declared_type, value)
-            value = self._coerce_value_for_declared_storage(
+            check_assignable(existing_for_assignment.declared_type, value)
+            value = coerce_value_for_declared_storage(
                 existing_for_assignment.declared_type, value
             )
             storage_type = (
@@ -434,22 +448,27 @@ class AssignmentExpectedTypes:
     def _assign_tuple(
         self: _AssignmentExpectedTypesHost, stmt: TupleAssign, env: TypeEnv
     ) -> TypeEnv:
-        expected = self._tuple_assignment_expected_annotation(stmt.targets, env)
+        tuple_assignment_expected_annotation = self._tuple_assignment_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_tuple_targets = self._assign_tuple_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected = tuple_assignment_expected_annotation(stmt.targets, env)
         value, current = (
-            self._infer_expr_for_statement_with_expected(stmt.value, env, expected)
+            infer_expr_for_statement_with_expected(stmt.value, env, expected)
             if expected is not None
-            else self._infer_expr_for_statement(stmt.value, env)
+            else infer_expr_for_statement(stmt.value, env)
         )
-        return self._assign_tuple_targets(stmt.targets, value, current)
+        return assign_tuple_targets(stmt.targets, value, current)
 
     def _tuple_assignment_expected_annotation(
         self: _AssignmentExpectedTypesHost,
         targets: tuple[AssignmentTarget, ...],
         env: TypeEnv,
     ) -> str | None:
+        assignment_target_expected_annotation = self._assignment_target_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         elements: list[str] = []
         for target in targets:
-            annotation = self._assignment_target_expected_annotation(target, env)
+            annotation = assignment_target_expected_annotation(target, env)
             if annotation is None:
                 return None
             elements.append(annotation)
@@ -458,14 +477,16 @@ class AssignmentExpectedTypes:
     def _assignment_target_expected_annotation(
         self: _AssignmentExpectedTypesHost, target: AssignmentTarget, env: TypeEnv
     ) -> str | None:
+        assignment_expected_annotation = self._assignment_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_assignment_expected_annotation = self._tuple_assignment_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(target, str):
-            return self._assignment_expected_annotation(target, env)
+            return assignment_expected_annotation(target, env)
         if isinstance(target, Name):
-            return self._assignment_expected_annotation(target.name, env)
+            return assignment_expected_annotation(target.name, env)
         if isinstance(target, tuple):
-            return self._tuple_assignment_expected_annotation(target, env)
+            return tuple_assignment_expected_annotation(target, env)
         if isinstance(target, (TupleLiteral, ListLiteral)):
-            return self._tuple_assignment_expected_annotation(target.elements, env)
+            return tuple_assignment_expected_annotation(target.elements, env)
         return None
 
     def _assign_tuple_targets(
@@ -475,29 +496,36 @@ class AssignmentExpectedTypes:
         env: TypeEnv,
     ) -> TypeEnv:
         current = env
-        element_values = self._tuple_assignment_values(value, len(targets))
+        tuple_assignment_values = self._tuple_assignment_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_value_to_target = self._assign_value_to_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        element_values = tuple_assignment_values(value, len(targets))
         for target, element_value in zip(targets, element_values, strict=True):
-            current = self._assign_value_to_target(target, element_value, current)
+            current = assign_value_to_target(target, element_value, current)
         return current
 
     def _tuple_assignment_values(
         self: _AssignmentExpectedTypesHost, value: AbstractValue, arity: int
     ) -> tuple[AbstractValue, ...]:
+        tuple_target_element_sets = self._tuple_target_element_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        distribute_tuple_local_ref_targets = self._distribute_tuple_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        distribute_tuple_contained_object_ids = self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             return tuple(
                 AbstractValue.unknown(origin="tuple destructure") for _ in range(arity)
             )
-        element_sets = self._tuple_target_element_sets(
+        element_sets = tuple_target_element_sets(
             value.type_set, arity, context="assignment"
         )
         values: list[AbstractValue] = []
-        static_items = self._static_tuple_entries(value)
-        const_tuple = self._tuple_runtime_const(value)
-        const_items = (
-            const_tuple
-            if isinstance(const_tuple, tuple) and len(const_tuple) == arity
-            else None
-        )
+        static_items = static_tuple_entries(value)
+        const_tuple = tuple_runtime_const(value)
+        const_items: tuple[object, ...] | None = None
+        if isinstance(const_tuple, tuple):
+            typed_const_tuple = cast(tuple[object, ...], const_tuple)
+            if len(typed_const_tuple) == arity:
+                const_items = typed_const_tuple
         for index, element_set in enumerate(element_sets):
             if static_items is not None and len(static_items) == arity:
                 element_value = static_items[index].with_type_set(
@@ -511,8 +539,8 @@ class AssignmentExpectedTypes:
                 element_value = replace(element_value, const_value=const_items[index])
             values.append(element_value)
         if static_items is None:
-            values = list(self._distribute_tuple_local_ref_targets(value, values))
-            return self._distribute_tuple_contained_object_ids(value, values)
+            values = list(distribute_tuple_local_ref_targets(value, values))
+            return distribute_tuple_contained_object_ids(value, values)
         return tuple(values)
 
     def _assign_value_to_target(
@@ -521,23 +549,29 @@ class AssignmentExpectedTypes:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        assign_value_to_name = self._assign_value_to_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field_value_with_receiver = self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index_value_with_values = self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_ref_value = self._assign_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_tuple_targets = self._assign_tuple_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(target, str):
-            return self._assign_value_to_name(target, value, env)
+            return assign_value_to_name(target, value, env)
         if isinstance(target, Name):
-            return self._assign_value_to_name(target.name, value, env)
+            return assign_value_to_name(target.name, value, env)
         if isinstance(target, FieldAccess):
-            receiver_value, current = self._infer_expr_for_statement(
+            receiver_value, current = infer_expr_for_statement(
                 target.receiver, env
             )
-            return self._assign_field_value_with_receiver(
+            return assign_field_value_with_receiver(
                 target.receiver, receiver_value, target.field_name, value, current
             )
         if isinstance(target, IndexAccess):
-            receiver_value, current = self._infer_expr_for_statement(
+            receiver_value, current = infer_expr_for_statement(
                 target.receiver, env
             )
-            index_value, current = self._infer_expr_for_statement(target.index, current)
-            return self._assign_index_value_with_values(
+            index_value, current = infer_expr_for_statement(target.index, current)
+            return assign_index_value_with_values(
                 target.receiver,
                 receiver_value,
                 target.index,
@@ -547,21 +581,22 @@ class AssignmentExpectedTypes:
                 current,
             )
         if isinstance(target, Deref):
-            return self._assign_ref_value(target.ref, value, env)
+            return assign_ref_value(target.ref, value, env)
         if isinstance(target, tuple):
-            return self._assign_tuple_targets(target, value, env)
+            return assign_tuple_targets(target, value, env)
         if isinstance(target, (TupleLiteral, ListLiteral)):
-            return self._assign_tuple_targets(target.elements, value, env)
+            return assign_tuple_targets(target.elements, value, env)
         raise TypeFlowError(f"tuple assignment target is not assignable: {target!r}")
 
     def _match_non_exhaustive(
         self: _AssignmentExpectedTypesHost, stmt: MatchNonExhaustive, env: TypeEnv
     ) -> TypeEnv:
+        append_diagnostic_once = self._append_diagnostic_once  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         value = self.infer_expr(stmt.subject, env)
         if value.type_set.is_top or value.type_set.is_bottom:
             return env
         unmatched = ", ".join(str(member) for member in sorted(value.type_set.members))
-        self._append_diagnostic_once(
+        append_diagnostic_once(
             f"match may be non-exhaustive; unmatched possible type(s): {unmatched}"
         )
         return env
@@ -569,12 +604,13 @@ class AssignmentExpectedTypes:
     def _explicit_expr_storage_type(
         self: _AssignmentExpectedTypesHost, expr: Expr, value: AbstractValue
     ) -> str | None:
+        expr_has_explicit_storage = self._expr_has_explicit_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, VariantCons):
             return value.storage_type
         if (
             isinstance(expr, ConditionalExpr)
-            and self._expr_has_explicit_storage(expr.true_expr)
-            and self._expr_has_explicit_storage(expr.false_expr)
+            and expr_has_explicit_storage(expr.true_expr)
+            and expr_has_explicit_storage(expr.false_expr)
         ):
             return value.storage_type
         return None
@@ -582,17 +618,20 @@ class AssignmentExpectedTypes:
     def _expr_has_explicit_storage(
         self: _AssignmentExpectedTypesHost, expr: Expr
     ) -> bool:
+        expr_has_explicit_storage = self._expr_has_explicit_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, VariantCons):
             return True
         if isinstance(expr, ConditionalExpr):
-            return self._expr_has_explicit_storage(
+            return expr_has_explicit_storage(
                 expr.true_expr
-            ) and self._expr_has_explicit_storage(expr.false_expr)
+            ) and expr_has_explicit_storage(expr.false_expr)
         return False
 
     def _infer_move_for_statement(
         self: _AssignmentExpectedTypesHost, expr: Move, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
+        live_callable_capture_borrowers_for = self._live_callable_capture_borrowers_for  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_consume = self._record_param_consume  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(expr.target, Name):
             raise TypeFlowError("move currently requires a named binding")
         binding = env.lookup(expr.target.name)
@@ -612,24 +651,24 @@ class AssignmentExpectedTypes:
             )
         borrowers = env.live_ref_borrowers_for(expr.target.name)
         if borrowers:
+            borrower_names = ", ".join(sorted(borrowers))
             raise TypeFlowError(
-                f"cannot move binding '{expr.target.name}' while "
-                f"borrowed by {', '.join(sorted(borrowers))}"
+                f"cannot move binding '{expr.target.name}' while borrowed by {borrower_names}"
             )
-        callable_borrowers = self._live_callable_capture_borrowers_for(
+        callable_borrowers = live_callable_capture_borrowers_for(
             expr.target.name, env
         )
         if callable_borrowers:
+            callable_borrower_names = ", ".join(sorted(callable_borrowers))
             raise TypeFlowError(
-                f"cannot move binding '{expr.target.name}' while "
-                f"captured by {', '.join(sorted(callable_borrowers))}"
+                f"cannot move binding '{expr.target.name}' while captured by {callable_borrower_names}"
             )
         unique_ids = env.unique_owned_object_ids(expr.target.name)
         if binding.value.object_ids - unique_ids:
             raise TypeFlowError(
                 f"cannot move non-unique or escaped binding '{expr.target.name}'"
             )
-        self._record_param_consume(expr.target.name)
+        record_param_consume(expr.target.name)
         return binding.value, env.mark_moved(expr.target.name)
 
     def _declare_global(
@@ -657,16 +696,20 @@ class AssignmentExpectedTypes:
     def _assign_field(
         self: _AssignmentExpectedTypesHost, stmt: FieldAssign, env: TypeEnv
     ) -> TypeEnv:
-        receiver_value, env = self._infer_expr_for_statement(stmt.receiver, env)
-        expected = self._field_assignment_expected_annotation(
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_expected_annotation = self._field_assignment_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field_value_with_receiver = self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_value, env = infer_expr_for_statement(stmt.receiver, env)
+        expected = field_assignment_expected_annotation(
             receiver_value, stmt.field_name
         )
         value, env = (
-            self._infer_expr_for_statement_with_expected(stmt.value, env, expected)
+            infer_expr_for_statement_with_expected(stmt.value, env, expected)
             if expected is not None
-            else self._infer_expr_for_statement(stmt.value, env)
+            else infer_expr_for_statement(stmt.value, env)
         )
-        return self._assign_field_value_with_receiver(
+        return assign_field_value_with_receiver(
             stmt.receiver, receiver_value, stmt.field_name, value, env
         )
 
@@ -675,8 +718,9 @@ class AssignmentExpectedTypes:
         receiver_value: AbstractValue,
         field_name: str,
     ) -> str | None:
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            return self._field_storage_type(receiver_value, field_name)
+            return field_storage_type(receiver_value, field_name)
         except TypeFlowError as exc:
             if "is not available for possible type(s)" not in str(exc):
                 raise
@@ -689,7 +733,8 @@ class AssignmentExpectedTypes:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        assign_field_value_with_receiver = self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver_value = self.infer_expr(receiver, env)
-        return self._assign_field_value_with_receiver(
+        return assign_field_value_with_receiver(
             receiver, receiver_value, field_name, value, env
         )
