@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow reference-assignment collaborator boundary
+
+- `typeflow/engine_reference_assignment.py` 的 sequence protocol index assignment、writable ref validation、ref assignment 与 known-ref storage 协作者已显式绑定，额外移除 28 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，ref/lvalue 精准回归 `71 passed`，提交 `1c513630`。
+- 本批次只收窄 reference assignment 的 index/ref storage 协作边界；field/index lvalue orchestration 的剩余协作者仍待处理，不改变 ownership、cleanup、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow reference-assignment index boundary
 
 - `typeflow/engine_reference_assignment.py` 的 `_check_index_assignable` 已显式绑定 slice/list/array/ref/dict/set/tuple index 协作者，移除 19 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，index/slice/ref assignment 精准回归 `49 passed`，提交 `7e5486ff`。
