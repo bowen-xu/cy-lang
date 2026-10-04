@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow iterator/unpack collaborator typing
+
+- `typeflow/engine_iterator_and_unpack.py` 已将 iterator cursor、star/kwstar 展开、静态 next 和 lazy-effect 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 iterator/unpack/kwarg/star/next 精准回归 `186 passed / 29 subtests`，提交 `7cf3e09e`。
+- 本批次只收口 iterator/unpack 的类型/协作边界，不改变静态 cursor、star/kwstar 展开、lazy effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow iterable-consumption collaborator typing
 
 - `typeflow/engine_iterable_consumption_effects.py` 已将 iterable consumption、sequence/iterator effect、bool reduction 与 StopIteration 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 iterable/StopIteration/bool/sort/min/max 精准回归 `304 passed / 49 subtests`，提交 `6a78fcf3`。
