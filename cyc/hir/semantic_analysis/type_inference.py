@@ -6,6 +6,7 @@ from typing import ClassVar, cast, override
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
+    HirAssign,
     HirAttr,
     HirBinOp,
     HirCall,
@@ -33,7 +34,6 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
-from cyc.hir.semantic_analysis.class_assign import ClassAssignInferenceMixin
 from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
 from cyc.hir.semantic_analysis.constructors import ConstructorInferenceMixin
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
@@ -84,7 +84,6 @@ class TypeInferrer(
     BuiltinCallInferenceMixin,
     CallExpressionInferenceMixin,
     CallInferenceMixin,
-    ClassAssignInferenceMixin,
     ClassInferenceMixin,
     ConstructorInferenceMixin,
     ExpressionFormInferenceMixin,
@@ -512,6 +511,75 @@ class TypeInferrer(
         """委托 session-owned exception analyzer 判断析构函数。"""
 
         return self._semantic_session.exception_analyzer.current_function_is_destructor()
+
+    @property
+    def assign_classes(self) -> dict[str, HirClass]:
+        """为 class assignment analyzer 提供当前模块的 class 索引。"""
+
+        return self._classes
+
+    def resolve_assign_type(self, typ: HirType | None) -> HirType | None:
+        """为 class assignment analyzer 解析目标类型。"""
+
+        return self._resolve_type(typ)
+
+    def check_assign_target_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 class assignment analyzer 检查参数可赋值性。"""
+
+        self._check_assignable(declared, inferred)
+
+    def complete_assign_call_args(
+        self, call: HirCall, func: HirFunction, *, skip_self: bool = False
+    ) -> None:
+        """为 class assignment analyzer 补全并 coercion 调用参数。"""
+
+        self._complete_and_coerce_call_args(call, func, skip_self=skip_self)
+
+    @override
+    def _resolve_class_assign_initializer(self, decl: HirVarDecl) -> None:
+        """委托 session-owned class assignment analyzer 解析初始化。"""
+
+        self._semantic_session.class_assign_analyzer.resolve_initializer(decl)
+
+    @override
+    def _resolve_class_assignment(self, stmt: HirAssign) -> None:
+        """委托 session-owned class assignment analyzer 解析赋值。"""
+
+        self._semantic_session.class_assign_analyzer.resolve_assignment(stmt)
+
+    def _assignment_target_type(self, target: HirExpression) -> HirType | None:
+        """委托 session-owned class assignment analyzer 获取目标类型。"""
+
+        return self._semantic_session.class_assign_analyzer.assignment_target_type(target)
+
+    @override
+    def _resolve_class_value_param_assign(self, func: HirFunction) -> None:
+        """委托 session-owned class assignment analyzer 解析参数。"""
+
+        self._semantic_session.class_assign_analyzer.resolve_class_value_param_assign(
+            func
+        )
+
+    def _is_constructor_initializer(self, expr: HirExpression) -> bool:
+        """委托 session-owned class assignment analyzer 判断构造初始化。"""
+
+        return self._semantic_session.class_assign_analyzer.is_constructor_initializer(
+            expr
+        )
+
+    def _is_constructor_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
+        """委托 session-owned class assignment analyzer 判断同名构造。"""
+
+        return self._semantic_session.class_assign_analyzer.is_constructor_for_class(
+            expr, cls
+        )
+
+    def _class_for_assign_target(self, typ: HirType | None) -> HirClass | None:
+        """委托 session-owned class assignment analyzer 解析 class。"""
+
+        return self._semantic_session.class_assign_analyzer.class_for_assign_target(typ)
 
     def resolve_tuple_element_type(self, typ: HirType) -> HirType | None:
         """为 tuple analyzer 解析元素类型。"""

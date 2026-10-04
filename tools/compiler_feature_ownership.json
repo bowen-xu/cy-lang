@@ -26,6 +26,7 @@
     "type": [
       "cyc/hir/type_*.py",
       "cyc/hir/semantic_analysis/type*.py",
+      "cyc/hir/semantic_analysis/class_assign_analyzer.py",
       "cyc/hir/semantic_analysis/module_binding_analyzer.py",
       "cyc/hir/semantic_analysis/module_inference.py",
       "cyc/mir/type*.py",
