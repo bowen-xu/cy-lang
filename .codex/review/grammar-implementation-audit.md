@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow sequence-method collaborator boundary
+
+- `typeflow/engine_sequence_methods.py` 的 builtin sequence、dict、set、view、mutation、search、sort 和 clear 协作者已显式绑定，移除 130 个跨职责静态告警并消除隐式字符串拼接；BasedPyright、Ruff、compileall 通过，sequence/dict/set 精准回归 `128 passed / 13 subtests`，提交 `dda6cb4f`。
+- 本批次只收窄 sequence method 的跨职责调用边界，不改变容器 search、dict classinfo、set relation、mutation effects、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow runtime type-value collaborator boundary
 
 - `typeflow/engine_runtime_type_values.py` 的 runtime type query、`isinstance`/`issubclass`、`callable`、`hash`、`hasattr` 与 literal-pattern value 协作者已显式绑定，收窄 tuple classinfo 常量边界并移除 53 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，精准回归 `284 passed / 229 subtests`，提交 `1b037dd5`。
