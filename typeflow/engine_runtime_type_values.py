@@ -6,7 +6,7 @@ __all__ = ["RuntimeTypeValues"]
 
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import (
@@ -106,7 +106,8 @@ class RuntimeTypeValues:
                 )
                 continue
             if member.kind == TypeKind.VREF and member.args:
-                target_set = self._vref_runtime_target_type_set(value, env)
+                vref_runtime_target_type_set = self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                target_set = vref_runtime_target_type_set(value, env)
                 reflected = reflected.join(
                     target_set
                     or TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
@@ -142,7 +143,8 @@ class RuntimeTypeValues:
                 )
                 continue
             if member.kind == TypeKind.VREF and member.args:
-                target_set = self._vref_runtime_target_type_set(value, env)
+                vref_runtime_target_type_set = self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                target_set = vref_runtime_target_type_set(value, env)
                 reflected = reflected.join(
                     target_set or TypeSet.of(member.args[0]),
                     max_members=self.max_variant_members,
@@ -178,7 +180,8 @@ class RuntimeTypeValues:
         self: _RuntimeTypeValuesHost, expr: HasAttr, env: TypeEnv
     ) -> AbstractValue:
         value = self.infer_expr(expr.expr, env)
-        return self._has_attr_value(value, expr.attr_name)
+        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return has_attr_value(value, expr.attr_name)
 
     def _infer_isinstance_call(
         self: _RuntimeTypeValuesHost, args: list[AbstractValue], env: TypeEnv
@@ -186,12 +189,14 @@ class RuntimeTypeValues:
         if len(args) != 2:
             raise TypeFlowError("isinstance(...) expects value and type object")
         value, type_arg = args
-        target = self._type_object_target_type_set(type_arg, "isinstance", allow_container=True)
+        type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target = type_object_target_type_set(type_arg, "isinstance", allow_container=True)
         if target is None:
             return AbstractValue.of_type("bool", origin="isinstance")
         if target.is_bottom:
             return AbstractValue.bottom()
-        true_set, false_set = self._isinstance_refined_type_sets(value, target, env)
+        true_set, false_set = isinstance_refined_type_sets(value, target, env)
         if true_set.is_bottom:
             return AbstractValue.of_type("bool", const_value=False, origin="isinstance")
         if false_set.is_bottom:
@@ -201,11 +206,14 @@ class RuntimeTypeValues:
     def _infer_isinstance_expr(
         self: _RuntimeTypeValuesHost, expr: IsInstance, value: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
-        target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
-        target = self._expand_target_type_set(target)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target = TypeSet.from_iterable(annotation_members(expr.type_name))
+        target = expand_target_type_set(target)
         if target.is_bottom:
             return AbstractValue.bottom()
-        true_set, false_set = self._isinstance_refined_type_sets(value, target, env)
+        true_set, false_set = isinstance_refined_type_sets(value, target, env)
         if true_set.is_bottom:
             return AbstractValue.of_type(
                 "bool", const_value=False, origin=f"isinstance({expr.type_name})"
@@ -219,7 +227,8 @@ class RuntimeTypeValues:
     def _isinstance_target_type_set(
         self: _RuntimeTypeValuesHost, type_arg: AbstractValue
     ) -> TypeSet | None:
-        return self._type_object_target_type_set(type_arg, "isinstance", allow_container=True)
+        type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return type_object_target_type_set(type_arg, "isinstance", allow_container=True)
 
     def _type_object_target_type_set(
         self: _RuntimeTypeValuesHost,
@@ -233,7 +242,8 @@ class RuntimeTypeValues:
         if type_arg.type_set.is_bottom:
             return TypeSet.bottom()
         if allow_container:
-            container_target = self._static_type_object_container_target_type_set(type_arg)
+            static_type_object_container_target_type_set = self._static_type_object_container_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            container_target = static_type_object_container_target_type_set(type_arg)
             if container_target is not None:
                 return container_target
         invalid = [
@@ -251,12 +261,14 @@ class RuntimeTypeValues:
     def _static_type_object_container_target_type_set(
         self: _RuntimeTypeValuesHost, container: AbstractValue
     ) -> TypeSet | None:
-        entries = self._static_classinfo_container_entries(container)
+        static_classinfo_container_entries = self._static_classinfo_container_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_target_type_set_if_known = self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_classinfo_container_entries(container)
         if entries is None:
             return None
         target = TypeSet.bottom()
         for entry in entries:
-            entry_target = self._type_object_target_type_set_if_known(entry)
+            entry_target = type_object_target_type_set_if_known(entry)
             if entry_target is None:
                 return None
             target = target.join(entry_target, max_members=self.max_variant_members)
@@ -265,25 +277,32 @@ class RuntimeTypeValues:
     def _static_classinfo_container_entries(
         self: _RuntimeTypeValuesHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_entries_within_limit = self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY}:
-            entries = self._static_list_entries(value)
-            return entries if self._static_entries_within_limit(entries) else None
+            entries = static_list_entries(value)
+            return entries if static_entries_within_limit(entries) else None
         if typ.kind == TypeKind.TUPLE:
-            entries = self._static_tuple_entries(value)
+            entries = static_tuple_entries(value)
             if entries is not None:
-                return entries if self._static_entries_within_limit(entries) else None
-            runtime_const = self._tuple_runtime_const(value)
-            if isinstance(runtime_const, tuple) and len(runtime_const) == len(typ.args):
-                if len(runtime_const) > self.max_static_iter_entries:
+                return entries if static_entries_within_limit(entries) else None
+            runtime_const = tuple_runtime_const(value)
+            if isinstance(runtime_const, tuple):
+                runtime_items = cast(tuple[object, ...], runtime_const)
+                if len(runtime_items) != len(typ.args):
+                    return None
+                if len(runtime_items) > self.max_static_iter_entries:
                     return None
                 return tuple(
                     AbstractValue.of_type(
                         str(arg_type), const_value=item, origin="tuple classinfo item"
                     )
-                    for arg_type, item in zip(typ.args, runtime_const, strict=True)
+                    for arg_type, item in zip(typ.args, runtime_items, strict=True)
                 )
         return None
 
@@ -292,15 +311,17 @@ class RuntimeTypeValues:
     ) -> AbstractValue:
         if len(args) != 2:
             raise TypeFlowError("issubclass(...) expects type object and type object")
-        actual = self._type_object_target_type_set(args[0], "issubclass")
-        expected = self._type_object_target_type_set(args[1], "issubclass", allow_container=True)
+        type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_subclass_relation = self._static_subclass_relation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        actual = type_object_target_type_set(args[0], "issubclass")
+        expected = type_object_target_type_set(args[1], "issubclass", allow_container=True)
         if actual is None or expected is None:
             return AbstractValue.of_type("bool", origin="issubclass")
         if actual.is_bottom or expected.is_bottom:
             return AbstractValue.bottom()
         states = tuple(
             any(
-                self._static_subclass_relation(actual_type, expected_type)
+                static_subclass_relation(actual_type, expected_type)
                 for expected_type in expected.members
             )
             for actual_type in actual.members
@@ -330,10 +351,11 @@ class RuntimeTypeValues:
                 "issubclass(...) expects a statically known type object, got "
                 + ", ".join(str(item) for item in sorted(invalid))
             )
+        static_subclass_relation = self._static_subclass_relation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for member in value.type_set.members:
             actual_type = member.args[0]
             if any(
-                self._static_subclass_relation(actual_type, expected_type)
+                static_subclass_relation(actual_type, expected_type)
                 for expected_type in expected.members
             ):
                 true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
@@ -344,25 +366,33 @@ class RuntimeTypeValues:
     def _static_subclass_relation(
         self: _RuntimeTypeValuesHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
-        if self._type_assignable_to(actual_type, expected_type):
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_satisfies = self._interface_satisfies  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_satisfies_interface = self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_satisfies_soft_interface = self._class_satisfies_soft_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if type_assignable_to(actual_type, expected_type):
             return True
-        actual_name, _ = self._interface_constraint(str(actual_type))
-        expected_name, _ = self._interface_constraint(str(expected_type))
+        actual_name, _ = interface_constraint(str(actual_type))
+        expected_name, _ = interface_constraint(str(expected_type))
         if (
-            self._lookup_interface_by_name(actual_name) is not None
-            and self._lookup_interface_by_name(expected_name) is not None
-            and self._interface_satisfies(actual_name, expected_name)
+            lookup_interface_by_name(actual_name) is not None
+            and lookup_interface_by_name(expected_name) is not None
+            and interface_satisfies(actual_name, expected_name)
         ):
             return True
-        actual_class = self._lookup_class_by_name(str(actual_type))
+        actual_class = lookup_class_by_name(str(actual_type))
         if actual_class is not None:
-            if self._class_satisfies_interface(
+            if class_satisfies_interface(
                 actual_class, str(expected_type), class_name=str(actual_type)
             ):
                 return True
-            expected_class = self._lookup_class_by_name(str(expected_type))
-            if expected_class is not None and self._is_soft_interface_class(expected_class):
-                return self._class_satisfies_soft_interface(
+            expected_class = lookup_class_by_name(str(expected_type))
+            if expected_class is not None and is_soft_interface_class(expected_class):
+                return class_satisfies_soft_interface(
                     actual_class, expected_class, str(expected_type), {}
                 )
         return False
@@ -377,9 +407,8 @@ class RuntimeTypeValues:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="callable")
-        states = tuple(
-            self._type_member_callable_state(member) for member in value.type_set.members
-        )
+        type_member_callable_state = self._type_member_callable_state  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        states = tuple(type_member_callable_state(member) for member in value.type_set.members)
         if all(state is True for state in states):
             return AbstractValue.of_type("bool", const_value=True, origin="callable")
         if all(state is False for state in states):
@@ -400,7 +429,8 @@ class RuntimeTypeValues:
             if not members:
                 members = (storage_member,)
             for member in members:
-                state = self._type_member_callable_state(member)
+                type_member_callable_state = self._type_member_callable_state  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                state = type_member_callable_state(member)
                 if state is True:
                     true_set = true_set.join(
                         TypeSet.of(member), max_members=self.max_variant_members
@@ -425,7 +455,8 @@ class RuntimeTypeValues:
             return True
         if typ.kind != TypeKind.VARIANT or not typ.args:
             return False
-        states = tuple(self._type_member_callable_state(member) for member in typ.args)
+        type_member_callable_state = self._type_member_callable_state  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        states = tuple(type_member_callable_state(member) for member in typ.args)
         if all(state is True for state in states):
             return True
         if all(state is False for state in states):
@@ -442,14 +473,16 @@ class RuntimeTypeValues:
         value = args[0]
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
-        self._check_hashable_value(value, "hash argument")
+        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_class_hash_call = self._infer_class_hash_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value(value, "hash argument")
         if value.type_set.is_top:
             return AbstractValue.of_type("int64", origin="hash")
         result = AbstractValue.bottom()
         for member in value.type_set.members:
             if member.kind == TypeKind.CLASS:
                 result = result.join(
-                    self._infer_class_hash_call(
+                    infer_class_hash_call(
                         value.with_type_set(TypeSet.of(member), origin="hash receiver"),
                         member,
                         env,
@@ -469,24 +502,30 @@ class RuntimeTypeValues:
         receiver_type: TypeKey,
         env: TypeEnv | None,
     ) -> AbstractValue:
-        class_def = self._lookup_class_by_name(str(receiver_type))
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_value_for_declared_storage = self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_def = lookup_class_by_name(str(receiver_type))
         if class_def is None:
             return AbstractValue.of_type("int64", origin="hash")
         result = AbstractValue.bottom()
         matched = False
-        for method in self._lookup_methods(class_def, "__hash__"):
-            narrowed = self._narrow_args_for_params(method, [receiver])
+        for method in lookup_methods(class_def, "__hash__"):
+            narrowed = narrow_args_for_params(method, [receiver])
             if narrowed is None:
                 continue
             matched = True
-            value = self._solve_method_summary(class_def, method, narrowed[0], [], env=env)
-            if not self._type_set_assignable_to(value.type_set, "int64"):
+            value = solve_method_summary(class_def, method, narrowed[0], [], env=env)
+            if not type_set_assignable_to(value.type_set, "int64"):
                 raise TypeFlowError(
-                    f"hash(...) method '__hash__' must return int64, "
-                    f"got {value.type_set.to_storage_type()}"
+                    "hash(...) method '__hash__' must return int64, got "
+                    + str(value.type_set.to_storage_type())
                 )
             result = result.join(
-                self._coerce_value_for_declared_storage("int64", value).with_type_set(
+                coerce_value_for_declared_storage("int64", value).with_type_set(
                     TypeSet.of("int64"), origin="hash"
                 ),
                 max_members=self.max_variant_members,
@@ -504,9 +543,11 @@ class RuntimeTypeValues:
             return AbstractValue.of_type("bool", origin=f"hasattr({attr_name})")
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
+        type_has_attr_state = self._type_has_attr_state  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         states = tuple(
-            self._type_has_attr_state(member, attr_name)
-            for member in self._runtime_storage_candidate_members(value.type_set)
+            type_has_attr_state(member, attr_name)
+            for member in runtime_storage_candidate_members(value.type_set)
         )
         if all(state is True for state in states):
             return AbstractValue.of_type("bool", const_value=True, origin=f"hasattr({attr_name})")
@@ -519,7 +560,8 @@ class RuntimeTypeValues:
     ) -> AbstractValue:
         subject = self.infer_expr(expr.subject, env)
         literal = self.infer_expr(expr.literal, env)
-        return self._literal_pattern_match_value(subject, literal)
+        literal_pattern_match_value = self._literal_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return literal_pattern_match_value(subject, literal)
 
     def _literal_pattern_match_value(
         self: _RuntimeTypeValuesHost, subject: AbstractValue, literal: AbstractValue
@@ -532,7 +574,8 @@ class RuntimeTypeValues:
                 const_value=subject.const_value == literal.const_value,
                 origin="literal match",
             )
-        matching = self._literal_pattern_matching_type_set(subject.type_set, literal)
+        literal_pattern_matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        matching = literal_pattern_matching_type_set(subject.type_set, literal)
         if matching.is_bottom:
             return AbstractValue.of_type("bool", const_value=False, origin="literal match")
         return AbstractValue.of_type("bool", origin="literal match")
