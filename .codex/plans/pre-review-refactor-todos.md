@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `258 / 267` 项（约 `96.6%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `259 / 268` 项（约 `96.6%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -626,6 +626,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分；各 helper 通过显式局部 host contract 绑定协作者，保留递归环境传播。
 - [x] `typeflow/engine_builtin_method_facts.py::_update_static_builtin_method_fact`（456 行）：按已知 list、list prefix、set、dict 与 clear 事实更新拆分，根入口降至 29 行。
 - [ ] TypeFlow summary/builtin 其余大方法。
+- [x] `typeflow/builtin_method_custom_effects.py::apply_named_custom_type_effects` 已按 static-method 与 receiver-method 两个真实职责 helper 拆分，入口降至 69 行；保留 overload narrowing、summary materialization、stop-iteration 过滤和 layer short-circuit 顺序。
 - [x] `typeflow/engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 抽为显式 helper；保持原有 callback contract、表达式分派顺序和 ref/cref/effect 传播，入口由 187 行降至 156 行。
 - [x] `engine_summary_solver.py` 的 summary orchestration 与 `engine_lvalue_cleanup.py` 的 assignment/delete/escape/for-binding 协作者已改为显式局部 contract；对应单文件 BasedPyright `0/0`，精准回归分别为 `169 passed / 54 subtests` 与 `197 passed`。
 - [x] `engine_binding_facts.py` 的 type/object/hasattr refinement、parameter write/delete/escape effect 协作者已改为显式局部 contract；单文件 BasedPyright `0/0`，精准回归 `107 passed / 8 subtests`。
@@ -5924,3 +5925,5 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-010 catch-body statement dispatch：将 `exception_catch_body_analysis.py` 的 loop、if、match 与普通 statement 分派抽为公开职责名 `_catch_nested_statement_supports`，主入口由 94 行降至 52 行；loop 继续使用隔离 context，if 继续合并公共证明，match 继续禁止 case 内证明外泄。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler coding-standard `599 modules / 0 findings` 与 MIR/catch zero-cost EH 精准回归 `93 passed / 912 deselected`，提交 `5466f3a0`。
 
 2026-10-04 PRE-010 TypeFlow expression-dispatch family split：将 `typeflow/engine_expression_dispatch.py::infer_expr` 的 name/type-literal、构造调用、命名调用与 operator 分支抽为显式 helper；不改变 callback contract、分派顺序、ref/cref 读取、短路 operator 或 call-site effect key。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，入口由 187 行降至 156 行，提交 `528c083f`。
+
+2026-10-04 PRE-010 TypeFlow custom-method effect split：将 `typeflow/builtin_method_custom_effects.py::apply_named_custom_type_effects` 拆为 static-method 与 receiver-method 两个职责 helper，入口降至 69 行；保留 overload narrowing、summary materialization、stop-iteration 过滤和 method-layer short-circuit 顺序。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、相关精准回归 `23 passed / 2106 deselected` 与完整 TypeFlow `2,129 passed / 383 subtests`，提交 `c05362d0`。

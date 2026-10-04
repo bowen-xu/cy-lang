@@ -3683,3 +3683,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `typeflow/engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 抽为显式 helper，入口由 187 行降至 156 行，提交 `528c083f`。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
 - 本批次不改变 expression callback contract、分派顺序、ref/cref 读取、短路 operator、call-site effect key、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-010 TypeFlow custom-method effect split
+
+- `typeflow/builtin_method_custom_effects.py::apply_named_custom_type_effects` 已拆为 static-method 与 receiver-method 两个职责 helper，入口由 155 行降至 69 行，提交 `c05362d0`。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，相关精准回归 `23 passed / 2106 deselected`，完整 TypeFlow `2,129 passed / 383 subtests`。
+- 本批次不改变 overload narrowing、summary materialization、stop-iteration-only 过滤、method-layer short-circuit、TypeFlow effect 传播或 HIR/MIR/LLVM、zero-cost EH、LLJIT/native ABI 边界。
