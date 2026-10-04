@@ -4,8 +4,8 @@ from __future__ import annotations
 
 __all__ = ["StringMethods"]
 
-from collections.abc import Sequence
-from typing import Protocol
+from collections.abc import Callable, Sequence
+from typing import Protocol, cast
 
 from typeflow.domain import (
     UNKNOWN_CONST,
@@ -125,28 +125,34 @@ class StringMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue:
-        scalar_result = self._infer_str_scalar_method(name, receiver, args)
+        infer_str_scalar_method = self._infer_str_scalar_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_search_method = self._infer_str_search_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_transform_method = self._infer_str_transform_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_trim_method = self._infer_str_trim_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_collection_method = self._infer_str_collection_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        scalar_result = infer_str_scalar_method(name, receiver, args)
         if scalar_result is not None:
             return scalar_result
         if name in STR_PREDICATE_METHODS:
             if args:
                 raise TypeFlowError(f"str.{name} expects 0 arguments")
             if isinstance(receiver.const_value, str):
-                const_value = getattr(receiver.const_value, name)()
+                predicate = cast(Callable[[], bool], getattr(receiver.const_value, name))
+                const_value = predicate()
                 return AbstractValue.of_type(
                     "bool", const_value=const_value, origin=f"str.{name}"
                 )
             return AbstractValue.of_type("bool", origin=f"str.{name}")
-        search_result = self._infer_str_search_method(name, receiver, args)
+        search_result = infer_str_search_method(name, receiver, args)
         if search_result is not None:
             return search_result
-        transform_result = self._infer_str_transform_method(name, receiver, args)
+        transform_result = infer_str_transform_method(name, receiver, args)
         if transform_result is not None:
             return transform_result
-        trim_result = self._infer_str_trim_method(name, receiver, args)
+        trim_result = infer_str_trim_method(name, receiver, args)
         if trim_result is not None:
             return trim_result
-        collection_result = self._infer_str_collection_method(
+        collection_result = infer_str_collection_method(
             name, receiver, args, call_expr
         )
         if collection_result is not None:
@@ -160,13 +166,15 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导字符串替换、大小写、对齐和制表符转换方法。"""
+        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "replace":
             if len(args) not in {2, 3}:
                 raise TypeFlowError("str.replace expects 2 or 3 arguments")
-            self._check_str_argument(args[0], "str.replace")
-            self._check_str_argument(args[1], "str.replace")
+            check_str_argument(args[0], "str.replace")
+            check_str_argument(args[1], "str.replace")
             if len(args) == 3:
-                self._check_int_index(args[2], "str.replace count")
+                check_int_index(args[2], "str.replace count")
             if (
                 isinstance(receiver.const_value, str)
                 and isinstance(args[0].const_value, str)
@@ -190,7 +198,8 @@ class StringMethods:
             if args:
                 raise TypeFlowError(f"str.{name} expects 0 arguments")
             if isinstance(receiver.const_value, str):
-                value = getattr(receiver.const_value, name)()
+                transform = cast(Callable[[], str], getattr(receiver.const_value, name))
+                value = transform()
                 return AbstractValue.of_type(
                     "str", const_value=value, origin=f"str.{name}"
                 )
@@ -198,9 +207,9 @@ class StringMethods:
         if name in {"center", "ljust", "rjust"}:
             if len(args) not in {1, 2}:
                 raise TypeFlowError(f"str.{name} expects 1 or 2 arguments")
-            self._check_int_index(args[0], f"str.{name} width")
+            check_int_index(args[0], f"str.{name} width")
             if len(args) == 2:
-                self._check_str_argument(args[1], f"str.{name}")
+                check_str_argument(args[1], f"str.{name}")
                 if (
                     isinstance(args[1].const_value, str)
                     and len(args[1].const_value) != 1
@@ -213,8 +222,9 @@ class StringMethods:
                 and isinstance(args[0].const_value, int)
                 and (len(args) == 1 or isinstance(args[1].const_value, str))
             ):
-                fill = args[1].const_value if len(args) == 2 else " "
-                value = getattr(receiver.const_value, name)(args[0].const_value, fill)
+                fill = cast(str, args[1].const_value if len(args) == 2 else " ")
+                align = cast(Callable[[int, str], str], getattr(receiver.const_value, name))
+                value = align(args[0].const_value, fill)
                 return AbstractValue.of_type(
                     "str", const_value=value, origin=f"str.{name}"
                 )
@@ -222,7 +232,7 @@ class StringMethods:
         if name == "zfill":
             if len(args) != 1:
                 raise TypeFlowError("str.zfill expects 1 argument")
-            self._check_int_index(args[0], "str.zfill width")
+            check_int_index(args[0], "str.zfill width")
             if isinstance(receiver.const_value, str) and isinstance(
                 args[0].const_value, int
             ):
@@ -237,7 +247,7 @@ class StringMethods:
         if len(args) > 1:
             raise TypeFlowError("str.expandtabs expects 0 or 1 argument")
         if args:
-            self._check_int_index(args[0], "str.expandtabs tabsize")
+            check_int_index(args[0], "str.expandtabs tabsize")
         if isinstance(receiver.const_value, str) and (
             not args or isinstance(args[0].const_value, int)
         ):
@@ -260,11 +270,12 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导字符串 trim 与 prefix/suffix removal 方法。"""
+        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name in {"strip", "lstrip", "rstrip"}:
             if len(args) > 1:
                 raise TypeFlowError(f"str.{name} expects 0 or 1 argument")
             if args:
-                self._check_str_argument(args[0], f"str.{name}")
+                check_str_argument(args[0], f"str.{name}")
             if isinstance(receiver.const_value, str) and (
                 not args or isinstance(args[0].const_value, str)
             ):
@@ -287,7 +298,7 @@ class StringMethods:
             return None
         if len(args) != 1:
             raise TypeFlowError(f"str.{name} expects 1 argument")
-        self._check_str_argument(args[0], f"str.{name}")
+        check_str_argument(args[0], f"str.{name}")
         if isinstance(receiver.const_value, str) and isinstance(
             args[0].const_value, str
         ):
@@ -307,55 +318,67 @@ class StringMethods:
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         """推导字符串 split、partition 与 join 的集合结果。"""
+        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_non_empty_static_str_argument = self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_splitlines_result = self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_join_result = self._static_str_join_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name in {"split", "rsplit"}:
             if len(args) > 2:
                 raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
             if args:
-                self._check_str_argument(args[0], f"str.{name}")
-                self._check_non_empty_static_str_argument(
+                check_str_argument(args[0], f"str.{name}")
+                check_non_empty_static_str_argument(
                     args[0], f"str.{name} separator"
                 )
             if len(args) == 2:
-                self._check_int_index(args[1], f"str.{name} maxsplit")
-            const_value: object = UNKNOWN_CONST
+                check_int_index(args[1], f"str.{name} maxsplit")
+            split_result: object = UNKNOWN_CONST
             if (
                 isinstance(receiver.const_value, str)
                 and (not args or isinstance(args[0].const_value, str))
                 and (len(args) < 2 or isinstance(args[1].const_value, int))
             ):
                 if not args:
-                    parts = getattr(receiver.const_value, name)()
+                    split = cast(Callable[[], list[str]], getattr(receiver.const_value, name))
+                    parts = split()
                 elif len(args) == 1:
-                    parts = getattr(receiver.const_value, name)(args[0].const_value)
+                    split = cast(Callable[[str], list[str]], getattr(receiver.const_value, name))
+                    parts = split(cast(str, args[0].const_value))
                 else:
-                    parts = getattr(receiver.const_value, name)(
-                        args[0].const_value, args[1].const_value
+                    split = cast(Callable[[str, int], list[str]], getattr(receiver.const_value, name))
+                    parts = split(
+                        cast(str, args[0].const_value), cast(int, args[1].const_value)
                     )
-                const_value = tuple(
+                split_result = tuple(
                     AbstractValue.of_type(
                         "str", const_value=part, origin=f"str.{name} item"
                     )
                     for part in parts
                 )
             object_ids = (
-                (self._container_site_id(call_expr, "list"),)
+                (container_site_id(call_expr, "list"),)
                 if call_expr is not None
                 else ()
             )
             return AbstractValue.of_type(
                 "list[str]",
                 object_ids=object_ids,
-                const_value=const_value,
+                const_value=split_result,
                 origin=f"str.{name}",
             )
         if name == "splitlines":
             if len(args) > 1:
                 raise TypeFlowError("str.splitlines expects 0 or 1 argument")
             if args:
-                self._check_bool_like(args[0], "str.splitlines keepends")
-            const_value = self._static_str_splitlines_result(receiver, args)
+                check_bool_like(args[0], "str.splitlines keepends")
+            const_value = static_str_splitlines_result(receiver, args)
             object_ids = (
-                (self._container_site_id(call_expr, "list"),)
+                (container_site_id(call_expr, "list"),)
                 if call_expr is not None
                 else ()
             )
@@ -368,8 +391,8 @@ class StringMethods:
         if name in {"partition", "rpartition"}:
             if len(args) != 1:
                 raise TypeFlowError(f"str.{name} expects 1 argument")
-            self._check_str_argument(args[0], f"str.{name}")
-            self._check_non_empty_static_str_argument(args[0], f"str.{name} separator")
+            check_str_argument(args[0], f"str.{name}")
+            check_non_empty_static_str_argument(args[0], f"str.{name} separator")
             const_value: object = UNKNOWN_CONST
             if isinstance(receiver.const_value, str) and isinstance(
                 args[0].const_value, str
@@ -392,13 +415,13 @@ class StringMethods:
             return None
         if len(args) != 1:
             raise TypeFlowError("str.join expects 1 argument")
-        item = self._iter_element_value_from_storage(args[0], "str.join item")
-        if not self._type_set_assignable_to(item.type_set, "str"):
+        item = iter_element_value_from_storage(args[0], "str.join item")
+        if not type_set_assignable_to(item.type_set, "str"):
             raise TypeFlowError(
                 f"str.join cannot accept element type {item.type_set.to_storage_type()} "
-                f"for str iterable"
+                + "for str iterable"
             )
-        const_value = self._static_str_join_result(receiver, args[0])
+        const_value = static_str_join_result(receiver, args[0])
         return (
             AbstractValue.of_type("str", const_value=const_value, origin="str.join")
             if const_value is not None
@@ -433,6 +456,11 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导字符串的标量、字节和码点查询方法。"""
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_byte_at = self._static_str_byte_at  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_byte_slice = self._static_str_byte_slice  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_codepoint_at = self._static_str_codepoint_at  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_ascii_grapheme_len = self._static_ascii_grapheme_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "__str__":
             if args:
                 raise TypeFlowError("str.__str__ expects 0 arguments")
@@ -442,8 +470,8 @@ class StringMethods:
         if name == "byte_at":
             if len(args) != 1:
                 raise TypeFlowError("str.byte_at expects 1 argument")
-            self._check_int_index(args[0], "str.byte_at")
-            const_value = self._static_str_byte_at(receiver, args[0])
+            check_int_index(args[0], "str.byte_at")
+            const_value = static_str_byte_at(receiver, args[0])
             return (
                 AbstractValue.of_type(
                     "uint8", const_value=const_value, origin="str.byte_at"
@@ -454,9 +482,9 @@ class StringMethods:
         if name == "byte_slice":
             if len(args) != 2:
                 raise TypeFlowError("str.byte_slice expects 2 arguments")
-            self._check_int_index(args[0], "str.byte_slice start")
-            self._check_int_index(args[1], "str.byte_slice stop")
-            const_value = self._static_str_byte_slice(receiver, args[0], args[1])
+            check_int_index(args[0], "str.byte_slice start")
+            check_int_index(args[1], "str.byte_slice stop")
+            const_value = static_str_byte_slice(receiver, args[0], args[1])
             return (
                 AbstractValue.of_type(
                     "str", const_value=const_value, origin="str.byte_slice"
@@ -467,8 +495,8 @@ class StringMethods:
         if name == "codepoint_at":
             if len(args) != 1:
                 raise TypeFlowError("str.codepoint_at expects 1 argument")
-            self._check_int_index(args[0], "str.codepoint_at")
-            const_value = self._static_str_codepoint_at(receiver, args[0])
+            check_int_index(args[0], "str.codepoint_at")
+            const_value = static_str_codepoint_at(receiver, args[0])
             return (
                 AbstractValue.of_type(
                     "int64", const_value=const_value, origin="str.codepoint_at"
@@ -490,7 +518,7 @@ class StringMethods:
             return None
         if args:
             raise TypeFlowError("str.grapheme_len expects 0 arguments")
-        const_value = self._static_ascii_grapheme_len(receiver)
+        const_value = static_ascii_grapheme_len(receiver)
         return (
             AbstractValue.of_type(
                 "int64", const_value=const_value, origin="str.grapheme_len"
@@ -506,6 +534,9 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导 starts/ends/find/index/count 搜索方法及其静态结果。"""
+        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_optional_str_bounds = self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_bounds = self._static_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name not in {
             "startswith",
             "endswith",
@@ -518,9 +549,9 @@ class StringMethods:
             return None
         if len(args) not in {1, 2, 3}:
             raise TypeFlowError(f"str.{name} expects 1 to 3 arguments")
-        self._check_str_argument(args[0], f"str.{name}")
-        self._check_optional_str_bounds(args[1:], f"str.{name}")
-        bounds = self._static_str_bounds(args[1:])
+        check_str_argument(args[0], f"str.{name}")
+        check_optional_str_bounds(args[1:], f"str.{name}")
+        bounds = static_str_bounds(args[1:])
         if (
             isinstance(receiver.const_value, str)
             and isinstance(args[0].const_value, str)
@@ -655,9 +686,11 @@ class StringMethods:
     ) -> str | None:
         if not isinstance(receiver.const_value, str):
             return None
-        entries = self._static_iterable_entries(iterable)
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iterable_entries(iterable)
         if entries is None:
-            length = self._static_iterable_len(iterable)
+            length = static_iterable_len(iterable)
             if length == 0:
                 return ""
             return None
@@ -671,7 +704,8 @@ class StringMethods:
     def _check_str_argument(
         self: _StringMethodsHost, value: AbstractValue, context: str
     ) -> None:
-        if not self._type_set_assignable_to(value.type_set, "str"):
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not type_set_assignable_to(value.type_set, "str"):
             raise TypeFlowError(
                 f"{context} cannot accept {value.type_set.to_storage_type()} for str argument"
             )
@@ -685,8 +719,9 @@ class StringMethods:
     def _check_optional_str_bounds(
         self: _StringMethodsHost, args: Sequence[AbstractValue], context: str
     ) -> None:
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for index, arg in enumerate(args):
-            self._check_int_index(arg, f"{context} {'start' if index == 0 else 'end'}")
+            check_int_index(arg, f"{context} {'start' if index == 0 else 'end'}")
 
     def _static_str_bounds(
         self: _StringMethodsHost, args: Sequence[AbstractValue]
