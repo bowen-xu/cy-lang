@@ -3286,9 +3286,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 ### 2026-10-05 PRE-001 HIR flow contract parameter warning closure
 
-- `flow_contract.py` 与 `name_resolution_flow_contract.py` 的 runtime-empty host contract 将未使用参数统一改为 `_` 前缀；保持 overload 参数名、具体 mixin 覆盖关系和运行时 MRO，不引入文件级 suppression。
-- 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`；flow/name-resolution 结构回归 `23 passed / 44 subtests`；提交 `91eacc40`。
-- 该批次只清除静态 contract 的 unused-parameter 债务，不改变 HIR flow/name-resolution、异常、ownership、MIR/LLVM 或 LLJIT/native ABI；三大 composition root、特殊长函数和 PRE-013 最终门禁仍未完成。
+- 曾尝试将 runtime-empty host contract 的未使用参数统一改为 `_` 前缀，但 BasedPyright 证明这些参数名属于 override/keyword 静态契约；该尝试由 `01e98794` 回退，未计入完成项。
+- 当前保留原始参数名，目录级 BasedPyright 恢复为 `0 errors / 132 warnings`；后续需采用不改变签名的窄 warning 处理方式。
 
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
