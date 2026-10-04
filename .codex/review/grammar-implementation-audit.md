@@ -65,6 +65,12 @@
 - 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构/ref + variant integration 回归 `57 passed / 200 deselected`，feature ownership audit `0 findings`，提交 `fff88656`。
 - 本批次保留 `ilist` 限制、数组 `...` 尺寸补全、容器递归顺序、引用 expected type 设置和 child resolved-type 校验，不改变 variant coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
 
+### 2026-10-05 PRE-002 Variant boxing analyzer
+
+- `VariantTargetAnalyzer` 进一步拥有 variant boxing 与 selected ref/cref member coercion；`TypeInferrer` 仅提供完整 assignability、cref binding 和 expression inference capability。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构/ref + variant integration 回归 `57 passed / 200 deselected`，feature ownership audit `0 findings`，提交 `f4015085`。
+- 本批次保留 selected-index、variant constructor re-inference、expected reference type 设置和 cref binding 顺序，不改变 variant ownership、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
