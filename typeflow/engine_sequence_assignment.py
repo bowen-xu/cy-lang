@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__ = ["SequenceAssignment"]
 
@@ -109,26 +109,35 @@ class SequenceAssignment:
         value: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
+        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_setitem_may_raise_stop_iteration = self._sequence_setitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_may_support_index_access = self._value_may_support_index_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             return True
         current = env or TypeEnv()
         saw_applicable = False
         for receiver_type in receiver.type_set.members:
-            if self._is_builtin_indexable_type(receiver_type):
+            if is_builtin_indexable_type(receiver_type):
                 saw_applicable = True
                 continue
-            if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(
+            if is_ref_like_type(receiver_type):
+                inner = read_ref_like_value(
                     receiver.with_type_set(
                         TypeSet.of(receiver_type),
                         origin="sequence __setitem__ ref receiver",
                     )
                 )
-                inner_result = self._sequence_setitem_may_raise_stop_iteration(
+                inner_result = sequence_setitem_may_raise_stop_iteration(
                     inner, index, value, env
                 )
                 saw_applicable = (
-                    saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                    saw_applicable or inner_result or value_may_support_index_access(inner)
                 )
                 if inner_result:
                     return True
@@ -136,9 +145,9 @@ class SequenceAssignment:
             receiver_value = receiver.with_type_set(
                 TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(receiver_type):
-                for method in self._lookup_methods(class_def, "__setitem__"):
-                    prepared = self._prepare_method_call(
+            for class_def in dispatch_classes_for_type(receiver_type):
+                for method in lookup_methods(class_def, "__setitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index, value],
@@ -150,10 +159,10 @@ class SequenceAssignment:
                         continue
                     specialized, _, _ = prepared
                     saw_applicable = True
-                    if self._function_may_raise_stop_iteration(specialized):
+                    if function_may_raise_stop_iteration(specialized):
                         return True
-                for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(
+                for method in lookup_methods(class_def, "__getitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index],
@@ -165,7 +174,7 @@ class SequenceAssignment:
                         continue
                     saw_applicable = True
                     specialized, _, _ = prepared
-                    if self._function_may_raise_stop_iteration(specialized):
+                    if function_may_raise_stop_iteration(specialized):
                         return True
         return env is None and not saw_applicable
 
@@ -179,35 +188,45 @@ class SequenceAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_setitem_effects = self._apply_sequence_setitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_prepared_protocol_method_effects = self._apply_prepared_protocol_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_sequence_getitem_ref_return = self._assign_sequence_getitem_ref_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
-                current = self._apply_unknown_external_call_effects(
+                current = apply_unknown_external_call_effects(
                     (index_expr, value_expr), [index, value], current
                 )
             return current
         current = env
         for receiver_type in receiver.type_set.members:
-            if self._is_builtin_indexable_type(receiver_type):
+            if is_builtin_indexable_type(receiver_type):
                 continue
-            if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(
+            if is_ref_like_type(receiver_type):
+                inner = read_ref_like_value(
                     receiver.with_type_set(
                         TypeSet.of(receiver_type),
                         origin="sequence __setitem__ ref receiver",
                     )
                 )
-                current = self._apply_sequence_setitem_effects(
+                current = apply_sequence_setitem_effects(
                     receiver_expr, inner, index_expr, index, value_expr, value, current
                 )
                 continue
             receiver_value = receiver.with_type_set(
                 TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(receiver_type):
+            for class_def in dispatch_classes_for_type(receiver_type):
                 matched_setitem = False
-                for method in self._lookup_methods(class_def, "__setitem__"):
-                    prepared = self._prepare_method_call(
+                for method in lookup_methods(class_def, "__setitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index, value],
@@ -219,7 +238,7 @@ class SequenceAssignment:
                         continue
                     matched_setitem = True
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    current = self._apply_prepared_protocol_method_effects(
+                    current = apply_prepared_protocol_method_effects(
                         class_def,
                         specialized,
                         [narrowed_receiver, *narrowed_tail],
@@ -232,8 +251,8 @@ class SequenceAssignment:
                     )
                 if matched_setitem:
                     continue
-                for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(
+                for method in lookup_methods(class_def, "__getitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index],
@@ -246,7 +265,7 @@ class SequenceAssignment:
                     specialized, narrowed_receiver, narrowed_tail = prepared
                     call_args = [narrowed_receiver, *narrowed_tail]
                     call_exprs = (receiver_expr, index_expr)
-                    current = self._apply_prepared_protocol_method_effects(
+                    current = apply_prepared_protocol_method_effects(
                         class_def,
                         specialized,
                         call_args,
@@ -256,7 +275,7 @@ class SequenceAssignment:
                             f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
                         ),
                     )
-                    current = self._assign_sequence_getitem_ref_return(
+                    current = assign_sequence_getitem_ref_return(
                         class_def,
                         specialized,
                         call_args,
@@ -280,25 +299,33 @@ class SequenceAssignment:
         *,
         materialization_site: str,
     ) -> TypeEnv:
+        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_prepared_method_summary = self._solve_prepared_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_return = self._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        writable_ref_value_type_set = self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_lvalue_expr_value = self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_mapped_summary_lvalue_target = self._assign_mapped_summary_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_known_ref_value = self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         key = FunctionKey(
             name=f"{class_def.name}.{method.name}",
-            arg_storage_types=self._arg_storage_signature(call_args),
+            arg_storage_types=arg_storage_signature(call_args),
             module=method.module,
             param_signature=tuple(param.annotation for param in method.params),
         )
-        summary = self._summaries.get(key)
+        summary = summaries.get(key)
         if summary is None:
-            self._solve_prepared_method_summary(class_def, method, call_args)
-            summary = self._summaries.get(key)
+            _ = solve_prepared_method_summary(class_def, method, call_args)
+            summary = summaries.get(key)
         if summary is None:
             return env
-        ref_value = self._materialize_summary_return(
+        ref_value = materialize_summary_return(
             summary.return_value,
             key,
             call_args,
             materialization_site=materialization_site,
         )
-        if self._writable_ref_value_type_set(ref_value) is None:
+        if writable_ref_value_type_set(ref_value) is None:
             return env
         current = env
         handled = False
@@ -314,10 +341,10 @@ class SequenceAssignment:
             target_expr = param_exprs.get(target)
             if target_expr is None:
                 continue
-            current = self._assign_lvalue_expr_value(target_expr, value, current)
+            current = assign_lvalue_expr_value(target_expr, value, current)
             handled = True
         for target in sorted(summary.return_value.lvalue_targets, key=repr):
-            next_env = self._assign_mapped_summary_lvalue_target(
+            next_env = assign_mapped_summary_lvalue_target(
                 target, param_exprs, param_values, value, current
             )
             if next_env is current:
@@ -326,7 +353,7 @@ class SequenceAssignment:
             handled = True
         if handled:
             return current
-        return self._assign_known_ref_value(ref_value, None, value, current)
+        return assign_known_ref_value(ref_value, None, value, current)
 
     def _assign_mapped_summary_lvalue_target(
         self: _SequenceAssignmentHost,
@@ -336,35 +363,41 @@ class SequenceAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        if not target:
+        mapped_summary_lvalue_owner_expr = self._mapped_summary_lvalue_owner_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field_value = self._assign_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        mapped_summary_dynamic_index_value = self._mapped_summary_dynamic_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target_items = target
+        if not target_items:
             return env
-        kind = target[0]
-        if kind == "field" and len(target) == 3 and isinstance(target[2], str):
-            receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
+        kind = target_items[0] if isinstance(target_items[0], str) else None
+        if kind == "field" and len(target_items) == 3 and isinstance(target_items[2], str):
+            receiver_expr = mapped_summary_lvalue_owner_expr(target_items[1], param_exprs)
             return (
-                self._assign_field_value(receiver_expr, target[2], value, env)
+                assign_field_value(receiver_expr, target_items[2], value, env)
                 if receiver_expr is not None
                 else env
             )
-        if kind == "index" and len(target) == 3:
-            receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
+        if kind == "index" and len(target_items) == 3:
+            receiver_expr = mapped_summary_lvalue_owner_expr(target_items[1], param_exprs)
             if receiver_expr is None:
                 return env
-            return self._assign_index_value(
+            return assign_index_value(
                 receiver_expr,
-                Literal(target[2]),
+                Literal(target_items[2]),
                 value,
                 env,
                 allow_tuple_index_assignment=True,
             )
-        if kind == "index_dynamic" and len(target) in {2, 3}:
-            receiver_expr = self._mapped_summary_lvalue_owner_expr(target[1], param_exprs)
+        if kind == "index_dynamic" and len(target_items) in {2, 3}:
+            receiver_expr = mapped_summary_lvalue_owner_expr(target_items[1], param_exprs)
             if receiver_expr is None:
                 return env
-            if len(target) == 3:
-                index_value = self._mapped_summary_dynamic_index_value(target[2], param_values)
+            if len(target_items) == 3:
+                index_value = mapped_summary_dynamic_index_value(target_items[2], param_values)
                 if index_value is not None:
-                    return self._assign_index_value(
+                    return assign_index_value(
                         receiver_expr,
                         Literal(index_value.const_value),
                         value,
@@ -373,7 +406,7 @@ class SequenceAssignment:
                     )
             receiver = self.infer_expr(receiver_expr, env)
             current = env.invalidate_value_fields(receiver)
-            return self._clear_static_container_facts(
+            return clear_static_container_facts(
                 receiver_expr, receiver, current, extra_values=(value,)
             )
         return env
@@ -388,13 +421,13 @@ class SequenceAssignment:
             if value is None or value.const_value is UNKNOWN_CONST:
                 return None
             try:
-                hash(value.const_value)
+                _ = hash(value.const_value)
             except TypeError:
                 return None
             return value
         if isinstance(marker, Literal):
             try:
-                hash(marker.value)
+                _ = hash(marker.value)
             except TypeError:
                 return None
             return AbstractValue.of_type(
@@ -407,26 +440,32 @@ class SequenceAssignment:
     def _mapped_summary_lvalue_owner_expr(
         self: _SequenceAssignmentHost, owner: object, param_exprs: dict[str, Expr]
     ) -> Expr | None:
+        mapped_summary_lvalue_owner_expr = self._mapped_summary_lvalue_owner_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(owner, str):
             return param_exprs.get(owner)
         if not isinstance(owner, tuple) or not owner:
             return None
-        kind = owner[0]
-        if kind == "field" and len(owner) == 3 and isinstance(owner[2], str):
-            receiver = self._mapped_summary_lvalue_owner_expr(owner[1], param_exprs)
-            return FieldAccess(receiver, owner[2]) if receiver is not None else None
-        if kind == "index" and len(owner) == 3:
-            receiver = self._mapped_summary_lvalue_owner_expr(owner[1], param_exprs)
-            return IndexAccess(receiver, Literal(owner[2])) if receiver is not None else None
+        owner_items = cast(tuple[object, ...], owner)
+        kind = owner_items[0] if isinstance(owner_items[0], str) else None
+        if kind == "field" and len(owner_items) == 3 and isinstance(owner_items[2], str):
+            receiver = mapped_summary_lvalue_owner_expr(owner_items[1], param_exprs)
+            return FieldAccess(receiver, owner_items[2]) if receiver is not None else None
+        if kind == "index" and len(owner_items) == 3:
+            receiver = mapped_summary_lvalue_owner_expr(owner_items[1], param_exprs)
+            return IndexAccess(receiver, Literal(owner_items[2])) if receiver is not None else None
         return None
 
     def _assign_lvalue_expr_value(
         self: _SequenceAssignmentHost, target: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field_value = self._assign_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_ref_value = self._assign_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(target, Name):
             existing = env.lookup(target.name)
             if existing is not None and existing.declared_type is not None:
-                self._check_assignable(existing.declared_type, value)
+                check_assignable(existing.declared_type, value)
             return env.assign(
                 target.name,
                 value,
@@ -437,9 +476,9 @@ class SequenceAssignment:
                 initialized=True,
             )
         if isinstance(target, FieldAccess):
-            return self._assign_field_value(target.receiver, target.field_name, value, env)
+            return assign_field_value(target.receiver, target.field_name, value, env)
         if isinstance(target, IndexAccess):
-            return self._assign_index_value(
+            return assign_index_value(
                 target.receiver,
                 target.index,
                 value,
@@ -447,5 +486,5 @@ class SequenceAssignment:
                 allow_tuple_index_assignment=True,
             )
         if isinstance(target, Deref):
-            return self._assign_ref_value(target.ref, value, env)
+            return assign_ref_value(target.ref, value, env)
         return env
