@@ -37,7 +37,7 @@ class EHCatchFieldAccessMixin:
             landing_value = self._lookup_mir_var(instruction.landing_pad)
             caught = self._emit_begin_catch(landing_value)
             if instruction.dest is not None:
-                self._bind_mir_var(instruction.dest, caught)
+                _ = self._bind_mir_var(instruction.dest, caught)
             return True
         if isinstance(instruction, MirCaughtExceptionFieldInstr):
             caught_exception = self._lookup_mir_var(instruction.caught_exception)
@@ -46,7 +46,7 @@ class EHCatchFieldAccessMixin:
                 instruction.field,
                 instruction.dest.name.strip("%"),
             )
-            self._bind_mir_var(instruction.dest, field)
+            _ = self._bind_mir_var(instruction.dest, field)
             self._mark_unsigned(field, mir_var_type(instruction.dest))
             return True
         if isinstance(instruction, MirBuildStrValueInstr):
@@ -80,7 +80,7 @@ class EHCatchFieldAccessMixin:
             1,
             name=instruction.dest.name.strip("%"),
         )
-        self._bind_mir_var(instruction.dest, value)
+        _ = self._bind_mir_var(instruction.dest, value)
 
     def _emit_begin_catch(
         self: EHCodegenHost,
@@ -164,7 +164,7 @@ class EHCatchFieldAccessMixin:
             [zero, self._const_i32(1)],
             name=f"{name}_object",
         )
-        self._store(self._const_i64(1), flag_slot)
+        _ = self._store(self._const_i64(1), flag_slot)
 
         type_id = self._emit_caught_exception_type_id(
             caught_exception,
@@ -210,4 +210,4 @@ class EHCatchFieldAccessMixin:
             field_type = ir_pointer_pointee(ir_value_type(field_slot))
             if ir_value_type(value) != field_type:
                 value = self._coerce_value_to_type(value, field_type)
-            self._store(value, field_slot)
+            _ = self._store(value, field_slot)
