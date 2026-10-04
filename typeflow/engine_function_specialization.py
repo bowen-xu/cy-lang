@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol, TypeVar
+from typing import Protocol, TypeVar, cast
 
 __all__ = ["FunctionSpecialization"]
 
@@ -130,7 +130,11 @@ class FunctionSpecialization:
                 pattern = None
             if pattern is not None and pattern.kind == TypeKind.TUPLE:
                 return param.annotation
-            entries = arg.const_value if isinstance(arg.const_value, tuple) else ()
+            entries: tuple[object, ...] = (
+                cast(tuple[object, ...], arg.const_value)
+                if isinstance(arg.const_value, tuple)
+                else ()
+            )
             return "tuple[" + ", ".join(param.annotation for _ in entries) + "]"
         if param.is_kwargs:
             try:
@@ -147,6 +151,8 @@ class FunctionSpecialization:
         annotation: str,
         arg: AbstractValue,
     ) -> AbstractValue | None:
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if arg.const_value != ():
             return None
         if (
@@ -161,14 +167,14 @@ class FunctionSpecialization:
         if actual.args != (parse_type("unknown"), parse_type("unknown")):
             return None
         try:
-            target = self._resolve_import_alias_type(
+            target = resolve_import_alias_type(
                 self.type_resolver.resolve(annotation, module=self.current_module)
             )
         except (TypeFlowError, ValueError):
             return None
         if target.kind != TypeKind.DICT or len(target.args) != 2:
             return None
-        self._check_hashable_type(target.args[0], "dict key")
+        check_hashable_type(target.args[0], "dict key")
         return replace(
             AbstractValue.from_type_set(
                 TypeSet.of(target),
@@ -189,7 +195,9 @@ class FunctionSpecialization:
     def _coerce_ref_param_upcast(
         self: _FunctionSpecializationHost, arg: AbstractValue, expected: str
     ) -> AbstractValue | None:
-        expected_members = self._annotation_members(expected)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_type_param_upcastable = self._ref_type_param_upcastable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_members = annotation_members(expected)
         if len(expected_members) != 1:
             return None
         expected_type = expected_members[0]
@@ -201,7 +209,7 @@ class FunctionSpecialization:
         if arg.type_set.is_top or arg.type_set.is_bottom:
             return None
         if not all(
-            self._ref_type_param_upcastable(member, expected_type)
+            ref_type_param_upcastable(member, expected_type)
             for member in arg.type_set.members
         ):
             return None
@@ -233,18 +241,20 @@ class FunctionSpecialization:
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
-        return self._type_assignable_to(actual_inner, expected_inner)
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return type_assignable_to(actual_inner, expected_inner)
 
     def _specialize_function(
         self: _FunctionSpecializationHost,
         function: FunctionDef,
         args: list[AbstractValue],
     ) -> FunctionDef:
+        specialize_function_in_current_module = self._specialize_function_in_current_module  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         if function.module is not None:
             self.current_module = function.module
         try:
-            return self._specialize_function_in_current_module(function, args)
+            return specialize_function_in_current_module(function, args)
         finally:
             self.current_module = previous_module
 
@@ -253,38 +263,50 @@ class FunctionSpecialization:
         function: FunctionDef,
         args: list[AbstractValue],
     ) -> FunctionDef:
+        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_storage_bindings_with_defaults = self._generic_storage_bindings_with_defaults  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_generic_default_bounds = self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_field_write_annotations = self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_index_write_annotations = self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_global_write_annotations = self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not function.type_params:
             return function
         type_params = set(function.type_params)
         bindings: dict[str, TypeSet] = {}
         for param, arg in zip(function.params, args, strict=True):
-            param_annotation = self._effective_param_annotation(param, arg)
+            param_annotation = effective_param_annotation(param, arg)
             if param_annotation is None:
                 continue
-            pattern = self._resolve_import_alias_type(
+            pattern = resolve_import_alias_type(
                 self.type_resolver.resolve(param_annotation, module=self.current_module)
             )
-            self._bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
-        storage_bindings = self._generic_storage_bindings_with_defaults(
+            _ = bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
+        storage_bindings = generic_storage_bindings_with_defaults(
             function, bindings
         )
         if not storage_bindings:
             return function
-        self._check_generic_default_bounds(function, storage_bindings)
+        check_generic_default_bounds(function, storage_bindings)
         params = tuple(
             replace(
                 param,
-                annotation=self._substitute_annotation(
+                annotation=substitute_annotation(
                     param.annotation, storage_bindings
                 ),
             )
             for param in function.params
         )
-        return_annotation = self._substitute_annotation(
+        return_annotation = substitute_annotation(
             function.return_annotation, storage_bindings
         )
         body = tuple(
-            self._substitute_ir_type_annotations(stmt, storage_bindings)
+            substitute_ir_type_annotations(stmt, storage_bindings)
             for stmt in function.body
         )
         return replace(
@@ -294,71 +316,71 @@ class FunctionSpecialization:
             return_annotation=return_annotation,
             type_params=(),
             generic_bindings=storage_bindings,
-            declared_param_field_writes=self._substitute_declared_field_write_annotations(
+            declared_param_field_writes=substitute_declared_field_write_annotations(
                 function.declared_param_field_writes,
                 storage_bindings,
             ),
-            declared_maybe_param_field_writes=self._substitute_declared_field_write_annotations(
+            declared_maybe_param_field_writes=substitute_declared_field_write_annotations(
                 function.declared_maybe_param_field_writes,
                 storage_bindings,
             ),
-            declared_param_index_writes=self._substitute_declared_index_write_annotations(
+            declared_param_index_writes=substitute_declared_index_write_annotations(
                 function.declared_param_index_writes,
                 storage_bindings,
             ),
-            declared_maybe_param_index_writes=self._substitute_declared_index_write_annotations(
+            declared_maybe_param_index_writes=substitute_declared_index_write_annotations(
                 function.declared_maybe_param_index_writes,
                 storage_bindings,
             ),
-            declared_param_field_index_writes=self._substitute_declared_write_annotations(
+            declared_param_field_index_writes=substitute_declared_write_annotations(
                 function.declared_param_field_index_writes,
                 storage_bindings,
             ),
-            declared_maybe_param_field_index_writes=self._substitute_declared_write_annotations(
+            declared_maybe_param_field_index_writes=substitute_declared_write_annotations(
                 function.declared_maybe_param_field_index_writes,
                 storage_bindings,
             ),
-            declared_param_index_field_writes=self._substitute_declared_write_annotations(
+            declared_param_index_field_writes=substitute_declared_write_annotations(
                 function.declared_param_index_field_writes,
                 storage_bindings,
             ),
-            declared_maybe_param_index_field_writes=self._substitute_declared_write_annotations(
+            declared_maybe_param_index_field_writes=substitute_declared_write_annotations(
                 function.declared_maybe_param_index_field_writes,
                 storage_bindings,
             ),
-            declared_param_field_index_field_writes=self._substitute_declared_write_annotations(
+            declared_param_field_index_field_writes=substitute_declared_write_annotations(
                 function.declared_param_field_index_field_writes,
                 storage_bindings,
             ),
             declared_maybe_param_field_index_field_writes=(
-                self._substitute_declared_write_annotations(
+                substitute_declared_write_annotations(
                     function.declared_maybe_param_field_index_field_writes,
                     storage_bindings,
                 )
             ),
-            declared_param_contained_field_writes=self._substitute_declared_field_write_annotations(
+            declared_param_contained_field_writes=substitute_declared_field_write_annotations(
                 function.declared_param_contained_field_writes,
                 storage_bindings,
             ),
             declared_maybe_param_contained_field_writes=(
-                self._substitute_declared_field_write_annotations(
+                substitute_declared_field_write_annotations(
                     function.declared_maybe_param_contained_field_writes,
                     storage_bindings,
                 )
             ),
-            declared_return_field_writes=self._substitute_declared_return_field_specs(
+            declared_return_field_writes=substitute_declared_return_field_specs(
                 function.declared_return_field_writes,
                 storage_bindings,
             ),
-            declared_maybe_return_field_writes=self._substitute_declared_return_field_specs(
+            declared_maybe_return_field_writes=substitute_declared_return_field_specs(
                 function.declared_maybe_return_field_writes,
                 storage_bindings,
             ),
-            declared_global_writes=self._substitute_declared_global_write_annotations(
+            declared_global_writes=substitute_declared_global_write_annotations(
                 function.declared_global_writes,
                 storage_bindings,
             ),
-            declared_maybe_global_writes=self._substitute_declared_global_write_annotations(
+            declared_maybe_global_writes=substitute_declared_global_write_annotations(
                 function.declared_maybe_global_writes,
                 storage_bindings,
             ),
@@ -369,6 +391,7 @@ class FunctionSpecialization:
         function: FunctionDef,
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         storage_bindings = {
             name: binding.to_storage_type() for name, binding in bindings.items()
         }
@@ -379,7 +402,7 @@ class FunctionSpecialization:
             if default is None:
                 continue
             storage_bindings[name] = (
-                self._substitute_annotation(default, storage_bindings) or default
+                substitute_annotation(default, storage_bindings) or default
             )
         return storage_bindings
 
@@ -388,12 +411,14 @@ class FunctionSpecialization:
         function: FunctionDef,
         storage_bindings: dict[str, str],
     ) -> None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for generic_name, bound in function.type_param_bounds.items():
             binding = storage_bindings.get(generic_name)
             if binding is None:
                 continue
-            binding_set = TypeSet.from_iterable(self._annotation_members(binding))
-            if not self._type_set_assignable_to(binding_set, bound):
+            binding_set = TypeSet.from_iterable(annotation_members(binding))
+            if not type_set_assignable_to(binding_set, bound):
                 raise TypeFlowError(
                     f"generic default {generic_name}={binding} does not satisfy bound {bound}"
                 )
@@ -403,8 +428,9 @@ class FunctionSpecialization:
         writes: dict[tuple[int, str], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, str], str]:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
-            key: self._substitute_annotation(annotation, bindings) or annotation
+            key: substitute_annotation(annotation, bindings) or annotation
             for key, annotation in writes.items()
         }
 
@@ -413,8 +439,9 @@ class FunctionSpecialization:
         writes: dict[str, str],
         bindings: dict[str, str],
     ) -> dict[str, str]:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
-            name: self._substitute_annotation(annotation, bindings) or annotation
+            name: substitute_annotation(annotation, bindings) or annotation
             for name, annotation in writes.items()
         }
 
@@ -423,15 +450,17 @@ class FunctionSpecialization:
         writes: dict[tuple[int, object], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, object], str]:
-        return self._substitute_declared_write_annotations(writes, bindings)
+        substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return substitute_declared_write_annotations(writes, bindings)
 
     def _substitute_declared_write_annotations(
         self: _FunctionSpecializationHost,
         writes: dict[object, str],
         bindings: dict[str, str],
     ) -> dict[object, str]:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
-            key: self._substitute_annotation(annotation, bindings) or annotation
+            key: substitute_annotation(annotation, bindings) or annotation
             for key, annotation in writes.items()
         }
 
@@ -440,34 +469,39 @@ class FunctionSpecialization:
         writes: dict[str, object],
         bindings: dict[str, str],
     ) -> dict[str, object]:
+        substitute_declared_return_field_spec = self._substitute_declared_return_field_spec  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
-            field_name: self._substitute_declared_return_field_spec(spec, bindings)
+            field_name: substitute_declared_return_field_spec(spec, bindings)
             for field_name, spec in writes.items()
         }
 
     def _substitute_declared_return_field_spec(
         self: _FunctionSpecializationHost, spec: object, bindings: dict[str, str]
     ) -> object:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(spec, str):
-            return self._substitute_annotation(spec, bindings) or spec
+            return substitute_annotation(spec, bindings) or spec
         if not isinstance(spec, dict):
             return spec
-        result = dict(spec)
+        result = cast(dict[str, object], spec).copy()
         for key in ("annotation", "type"):
             value = result.get(key)
             if isinstance(value, str):
-                result[key] = self._substitute_annotation(value, bindings) or value
+                result[key] = substitute_annotation(value, bindings) or value
         for key in ("fields", "field_writes", "return_field_writes"):
             nested = result.get(key)
             if isinstance(nested, dict):
-                result[key] = self._substitute_declared_return_field_specs(
-                    nested, bindings
+                result[key] = substitute_declared_return_field_specs(
+                    cast(dict[str, object], nested), bindings
                 )
         return result
 
     def _substitute_ir_type_annotations(
         self: _FunctionSpecializationHost, value: object, bindings: dict[str, str]
     ) -> object:
+        substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_fields = {
             "annotation",
             "binding_annotation",
@@ -482,35 +516,33 @@ class FunctionSpecialization:
             return value
         if isinstance(value, tuple):
             return tuple(
-                self._substitute_ir_type_annotations(item, bindings) for item in value
+                substitute_ir_type_annotations(item, bindings) for item in cast(tuple[object, ...], value)
             )
         if isinstance(value, list):
             return [
-                self._substitute_ir_type_annotations(item, bindings) for item in value
+                substitute_ir_type_annotations(item, bindings) for item in cast(list[object], value)
             ]
         if not is_dataclass(value):
             return value
         updates: dict[str, object] = {}
         for item in dataclass_fields(value):
-            current = getattr(value, item.name)
+            current = cast(object, getattr(value, item.name))
             if item.name in type_fields and isinstance(current, str):
                 updates[item.name] = (
-                    self._substitute_annotation(current, bindings) or current
+                    substitute_annotation(current, bindings) or current
                 )
             else:
-                updated = self._substitute_ir_type_annotations(current, bindings)
+                updated = substitute_ir_type_annotations(current, bindings)
                 if updated is not current:
                     updates[item.name] = updated
         if updates:
-            return replace(value, **updates)  # pyright: ignore[reportArgumentType]  # 上游契约已收窄
+            return cast(object, replace(value, **updates))  # pyright: ignore[reportArgumentType]  # 上游契约已收窄
         return value
 
     def _annotation_contains_generic(
         self: _FunctionSpecializationHost, annotation: str, type_params: set[str]
     ) -> bool:
-        return type_key_contains_named_generic(
-            self._resolve_import_alias_type(
-                self.type_resolver.resolve(annotation, module=self.current_module)
-            ),
-            type_params,
-        )
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolved = self.type_resolver.resolve(annotation, module=self.current_module)
+        type_key = resolve_import_alias_type(resolved)
+        return bool(type_key_contains_named_generic(type_key, type_params))
