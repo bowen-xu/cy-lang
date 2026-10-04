@@ -64,6 +64,7 @@ def _param_field_index_writes(
         iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
             index = _effect_index_marker(item["index"])

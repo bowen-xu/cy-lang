@@ -52,6 +52,7 @@ def _return_param_field_path(
         param, path = _delete_param_field(item)
         return _param_index(param, param_names), _field_path(path)
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         return _param_index(param, param_names), _field_path(path)
@@ -72,6 +73,7 @@ def _return_param_field_index(
             _compact_index_marker(index),
         )
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         return (
@@ -100,6 +102,7 @@ def _return_param_field_index_param(
             _param_index(index_param, param_names),
         )
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         index_param = item.get(
@@ -133,6 +136,7 @@ def _return_param_field_index_param_field(
             _field_path(field_path),
         )
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         container_path = item.get(
             "path", item.get("fields", item.get("field_path", item.get("field")))
@@ -176,6 +180,7 @@ def _return_param_field_index_field(
             _field_path(field_path),
         )
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         container_path = item.get(
             "path", item.get("fields", item.get("field_path", item.get("field")))
@@ -208,6 +213,7 @@ def _return_param_index(item: object, param_names: tuple[str, ...]) -> tuple[int
         param, index = _delete_param_index(item)
         return _param_index(param, param_names), _compact_index_marker(index)
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         return _param_index(param, param_names), _effect_index_marker(item["index"])
     param, index = cast(tuple[object, object], item)
@@ -221,6 +227,7 @@ def _return_param_index_param(item: object, param_names: tuple[str, ...]) -> tup
         param, index_param = _delete_param_index_param(item)
         return _param_index(param, param_names), _param_index(index_param, param_names)
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         index_param = item.get(
             "index_param", item.get("index_param_name", item.get("index_param_index"))
@@ -243,6 +250,7 @@ def _return_param_index_param_field(
             _field_path(path),
         )
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         index_param = item.get(
             "index_param", item.get("index_param_name", item.get("index_param_index"))
@@ -274,6 +282,7 @@ def _return_param_index_field(
             _field_path(path),
         )
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         return (

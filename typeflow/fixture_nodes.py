@@ -461,6 +461,7 @@ def _return_param_field(
         param, field = _delete_param_field(item)
         return _param_index(param, param_names), field
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         param = item.get("param", item.get("param_name"))
         return _param_index(param, param_names), str(item["field"])
     param, field = cast(tuple[object, object], item)
