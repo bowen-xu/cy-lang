@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow summary-delete collaborator typing
+
+- `typeflow/summary_delete_effects.py` 已将 definite/maybe field/index delete 的 lookup、fact update 和 ownership 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 summary/delete 精准回归 `175 passed / 54 subtests`，提交 `fec4aa89`。
+- 本批次只收口 summary-delete 的类型/协作边界，不改变 field/index delete、maybe facts、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow aggregate-builtin collaborator typing
 
 - `typeflow/engine_aggregate_builtins.py` 已将 filter/abs/round/min-max、静态 iterable 和 callable effect 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 aggregate/filter/round/min/max/abs 精准回归 `117 passed / 26 subtests`，提交 `5008deab`。
