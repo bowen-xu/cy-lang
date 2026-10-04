@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 snapshot payload boundary
+
+- `cyc/profile_snapshots.py` 将 HIR/MIR 外部节点集合、索引节点、JSON mapping/sequence 递归和 artifact writer 返回值建模为显式 `dict`/`Iterable`/`Mapping` 边界，保留兼容字段缺失与 cycle 处理。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，异常 ABI 相关精准回归 `18 passed`；全量 `cyc` warnings 从 `7,870` 降至 `7,854`。本批次不改变 snapshot schema、HIR/MIR summary 或 LLVM artifact 内容。
+
 ### 2026-10-05 PRE-002 LLJIT capability and optimization boundary
 
 - `cyc/jit_backend.py` 复用显式 LLJIT module/runtime metadata/EH probe Protocol，`cyc/optimization.py` 收窄 optimization level 与 inline primitive 诊断 payload，消除动态 `Any` 和隐式字符串拼接。
