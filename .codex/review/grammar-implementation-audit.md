@@ -59,6 +59,12 @@
 - 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，HIR 结构/引用回归 `18 passed`，variant integration 精准回归 `54 passed / 185 deselected`，feature ownership audit `0 findings`，提交 `1d6fc9ee`。
 - 本批次保留 `ilist` fail-fast、容器/引用/函数返回类型递归顺序、首个可赋值 member 规则和现有诊断，不改变 variant coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
 
+### 2026-10-05 PRE-002 Variant storage coercion analyzer
+
+- `VariantTargetAnalyzer` 进一步拥有 list/ilist/dict/set/tuple/array/ref/cref storage coercion、嵌套 child 推断和 resolved-type assignability 校验；root 仅提供显式 expression、array-size、hashability 与 inference capability。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构/ref + variant integration 回归 `57 passed / 200 deselected`，feature ownership audit `0 findings`，提交 `fff88656`。
+- 本批次保留 `ilist` 限制、数组 `...` 尺寸补全、容器递归顺序、引用 expected type 设置和 child resolved-type 校验，不改变 variant coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
