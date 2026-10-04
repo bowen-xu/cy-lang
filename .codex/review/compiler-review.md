@@ -3247,6 +3247,13 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR 结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`；提交 `27d8cfc9`。
 - 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
 
+### 2026-10-05 PRE-002 HIR constructor inference analyzer
+
+- 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。
+- 保持 constructor fallback、placement lvalue/readonly 检查、array size/initializer 语义、zero-cost invoke、ownership 与 HIR/MIR/LLVM ABI；不改变构造器解析顺序。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；constructor/placement/class-assign 精准回归 `28 passed`，MIR EH constructor/placement `11 passed`，结构回归 `14 passed`，feature ownership audit `0 findings`；提交 `1eeefcb3`。
+- 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
+
 ### 2026-10-05 PRE-002 HIR class assignment analyzer
 
 - 新增 session-owned `ClassAssignInferenceAnalyzer` 与窄 `ClassAssignInferenceHost` Protocol，统一拥有 class-value `__assign__` 初始化、目标赋值与参数 assignment metadata；`TypeInferrer` 移除 `ClassAssignInferenceMixin` composition-root inheritance，直接 bases 从 18 降为 17，并将新模块登记到 feature ownership manifest。
