@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 LLJIT capability and optimization boundary
+
+- `cyc/jit_backend.py` 复用显式 LLJIT module/runtime metadata/EH probe Protocol，`cyc/optimization.py` 收窄 optimization level 与 inline primitive 诊断 payload，消除动态 `Any` 和隐式字符串拼接。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，JIT/optimization 精准回归 `47 passed / 5 subtests`；全量 `cyc` warnings 从 `7,889` 降至 `7,870`。本批次不改变 LLJIT run/link、zero-cost EH 探测或优化级别行为。
+
 ### 2026-10-05 PRE-002 support runtime policy boundary
 
 - `cyc/support.py` 新增 `_SupportLLJIT` 并显式建模 runtime symbol table、IR linking 与 linker capability；`cyc/support_runtime_policy.py` 将 preview payload 收窄为 `list[str]`，同时清理 policy 诊断字符串的隐式拼接。
