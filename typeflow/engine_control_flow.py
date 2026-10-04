@@ -144,6 +144,8 @@ class ControlFlowAnalysis:
     def _analyze_block(
         self: _ControlFlowHost, statements: list[Stmt], env: TypeEnv
     ) -> BlockResult:
+        infer_return_expr_for_statement = self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_stmt = self._transfer_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         returns = AbstractValue.bottom()
         effect_env = TypeEnv.unreachable()
@@ -157,7 +159,7 @@ class ControlFlowAnalysis:
                 if stmt.value is None:
                     value = AbstractValue.of_type("NoneType", origin="return")
                 else:
-                    value, current = self._infer_return_expr_for_statement(
+                    value, current = infer_return_expr_for_statement(
                         stmt.value, current
                     )
                 returns = returns.join(value, max_members=self.max_variant_members)
@@ -178,7 +180,7 @@ class ControlFlowAnalysis:
                 )
                 current = TypeEnv.unreachable()
                 break
-            stmt_result = self._transfer_stmt(stmt, current)
+            stmt_result = transfer_stmt(stmt, current)
             current = stmt_result.env
             returns = returns.join(
                 stmt_result.returns, max_members=self.max_variant_members
@@ -213,76 +215,110 @@ class ControlFlowAnalysis:
         )
 
     def _transfer_stmt(self: _ControlFlowHost, stmt: Stmt, env: TypeEnv) -> BlockResult:
+        declare = self._declare  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign = self._assign  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_tuple = self._assign_tuple  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_linear_stmt = self._transfer_linear_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape_with_value = self._escape_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        delete = self._delete  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declare_global = self._declare_global  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declare_nonlocal = self._declare_nonlocal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_if = self._transfer_if  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_while = self._transfer_while  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(stmt, Pass):
             return BlockResult(env)
         if isinstance(stmt, VarDecl):
-            return BlockResult(self._declare(stmt, env))
+            return BlockResult(declare(stmt, env))
         if isinstance(stmt, Assign):
-            return BlockResult(self._assign(stmt.name, stmt.value, env))
+            return BlockResult(assign(stmt.name, stmt.value, env))
         if isinstance(stmt, TupleAssign):
-            return BlockResult(self._assign_tuple(stmt, env))
+            return BlockResult(assign_tuple(stmt, env))
         if isinstance(stmt, (FieldAssign, IndexAssign, RefAssign, ExprStmt)):
-            return BlockResult(self._transfer_linear_stmt(stmt, env))
+            return BlockResult(transfer_linear_stmt(stmt, env))
         if isinstance(stmt, Escape):
-            value, current = self._escape_with_value(stmt, env)
+            value, current = escape_with_value(stmt, env)
             return BlockResult(
                 current,
                 escape_sites={id(stmt): (escape_subject(stmt), value, current)},
             )
         if isinstance(stmt, Del):
-            return BlockResult(self._delete(stmt, env))
+            return BlockResult(delete(stmt, env))
         if isinstance(stmt, GlobalDecl):
-            return BlockResult(self._declare_global(stmt, env))
+            return BlockResult(declare_global(stmt, env))
         if isinstance(stmt, NonlocalDecl):
-            return BlockResult(self._declare_nonlocal(stmt, env))
+            return BlockResult(declare_nonlocal(stmt, env))
         if isinstance(stmt, If):
-            return self._transfer_if(stmt, env)
+            return transfer_if(stmt, env)
         if isinstance(stmt, While):
-            return self._transfer_while(stmt, env)
+            return transfer_while(stmt, env)
         raise TypeFlowError(f"unsupported statement: {stmt!r}")
 
     def _transfer_linear_stmt(
         self: _ControlFlowHost, stmt: Stmt, env: TypeEnv
     ) -> TypeEnv:
+        declare = self._declare  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign = self._assign  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_tuple = self._assign_tuple  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field = self._assign_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index = self._assign_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_ref = self._assign_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        delete = self._delete  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape = self._escape  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declare_global = self._declare_global  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declare_nonlocal = self._declare_nonlocal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expr_stmt = self._expr_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_exception = self._bind_exception  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_for_iter = self._bind_for_iter  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_match_pattern = self._bind_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        match_non_exhaustive = self._match_non_exhaustive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(stmt, Pass):
             return env
         if isinstance(stmt, VarDecl):
-            return self._declare(stmt, env)
+            return declare(stmt, env)
         if isinstance(stmt, Assign):
-            return self._assign(stmt.name, stmt.value, env)
+            return assign(stmt.name, stmt.value, env)
         if isinstance(stmt, TupleAssign):
-            return self._assign_tuple(stmt, env)
+            return assign_tuple(stmt, env)
         if isinstance(stmt, FieldAssign):
-            return self._assign_field(stmt, env)
+            return assign_field(stmt, env)
         if isinstance(stmt, IndexAssign):
-            return self._assign_index(stmt, env)
+            return assign_index(stmt, env)
         if isinstance(stmt, RefAssign):
-            return self._assign_ref(stmt, env)
+            return assign_ref(stmt, env)
         if isinstance(stmt, Del):
-            return self._delete(stmt, env)
+            return delete(stmt, env)
         if isinstance(stmt, Escape):
-            return self._escape(stmt, env)
+            return escape(stmt, env)
         if isinstance(stmt, GlobalDecl):
-            return self._declare_global(stmt, env)
+            return declare_global(stmt, env)
         if isinstance(stmt, NonlocalDecl):
-            return self._declare_nonlocal(stmt, env)
+            return declare_nonlocal(stmt, env)
         if isinstance(stmt, ExprStmt):
-            return self._expr_stmt(stmt, env)
+            return expr_stmt(stmt, env)
         if isinstance(stmt, ExceptionBind):
-            return self._bind_exception(stmt, env)
+            return bind_exception(stmt, env)
         if isinstance(stmt, ForIterBinding):
-            return self._bind_for_iter(stmt, env)
+            return bind_for_iter(stmt, env)
         if isinstance(stmt, MatchBind):
-            return self._bind_match_pattern(stmt.subject, stmt.pattern, env)
+            return bind_match_pattern(stmt.subject, stmt.pattern, env)
         if isinstance(stmt, MatchUnbind):
             return env.without_bindings(stmt.names)
         if isinstance(stmt, MatchNonExhaustive):
-            return self._match_non_exhaustive(stmt, env)
+            return match_non_exhaustive(stmt, env)
         raise TypeFlowError(f"unsupported linear CFG statement: {stmt!r}")
 
     def _analyze_cfg(
         self: _ControlFlowHost, cfg: ControlFlowGraph, initial_env: TypeEnv
     ) -> BlockResult:
+        escape_with_value = self._escape_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_linear_stmt = self._transfer_linear_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_stop_iteration_expr = self._is_stop_iteration_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_raise_value_for_statement = self._infer_raise_value_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_return_expr_for_statement = self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_stop_iteration_raise = self._record_stop_iteration_raise  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        widen_env = self._widen_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        widening_changes_user_visible_env = self._widening_changes_user_visible_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_edge = self._transfer_edge  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         in_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
         out_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
         return_values = {block_id: AbstractValue.bottom() for block_id in cfg.blocks}
@@ -304,29 +340,29 @@ class ControlFlowAnalysis:
 
             for stmt in block.statements:
                 if isinstance(stmt, Escape):
-                    value, env = self._escape_with_value(stmt, env)
+                    value, env = escape_with_value(stmt, env)
                     escape_site_contexts[id(stmt)] = (
                         escape_subject(stmt),
                         value,
                         env,
                     )
                 else:
-                    env = self._transfer_linear_stmt(stmt, env)
+                    env = transfer_linear_stmt(stmt, env)
                 if not env.reachable:
                     break
 
             if (
                 env.reachable
                 and block.raise_value is not None
-                and not self._is_stop_iteration_expr(block.raise_value)
+                and not is_stop_iteration_expr(block.raise_value)
             ):
-                env = self._infer_raise_value_for_statement(block.raise_value, env)
+                env = infer_raise_value_for_statement(block.raise_value, env)
 
             if block.returns:
                 if block.return_value is None:
                     value = AbstractValue.of_type("NoneType", origin="return")
                 else:
-                    value, env = self._infer_return_expr_for_statement(
+                    value, env = infer_return_expr_for_statement(
                         block.return_value, env
                     )
                 return_values[block_id] = return_values[block_id].join(
@@ -350,10 +386,10 @@ class ControlFlowAnalysis:
                 )
                 out_new = TypeEnv.unreachable()
             elif block.raises:
-                if block.raise_value is not None and self._is_stop_iteration_expr(
+                if block.raise_value is not None and is_stop_iteration_expr(
                     block.raise_value
                 ):
-                    self._record_stop_iteration_raise()
+                    record_stop_iteration_raise()
                 effect_envs[block_id] = effect_envs[block_id].join(
                     env, max_members=self.max_variant_members
                 )
@@ -362,8 +398,8 @@ class ControlFlowAnalysis:
                 out_new = env
 
             if iterations[block_id] > self.max_loop_iterations:
-                widened = self._widen_env(out_new)
-                if self._widening_changes_user_visible_env(out_new, widened):
+                widened = widen_env(out_new)
+                if widening_changes_user_visible_env(out_new, widened):
                     message = f"CFG block {block_id} reached widening limit"
                     if message not in self.diagnostics:
                         self.diagnostics.append(message)
@@ -374,7 +410,7 @@ class ControlFlowAnalysis:
             out_envs[block_id] = out_new
 
             for edge in cfg.successors(block_id):
-                edge_env = self._transfer_edge(edge, out_new)
+                edge_env = transfer_edge(edge, out_new)
                 joined = in_envs[edge.target].join(
                     edge_env, max_members=self.max_variant_members
                 )
@@ -398,11 +434,25 @@ class ControlFlowAnalysis:
         )
 
     def _transfer_edge(self: _ControlFlowHost, edge: Edge, env: TypeEnv) -> TypeEnv:
+        stop_iteration_edge_may_raise_stop_iteration = self._stop_iteration_edge_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_stop_iteration_edge_prefix_effects = self._apply_stop_iteration_edge_prefix_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        transfer_exception_edge = self._transfer_exception_edge  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_assign_static_iterator_expr = self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_for_iteration_repeat_success_effects = self._apply_for_iteration_repeat_success_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for_iteration_may_stop = self._for_iteration_may_stop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_for_iteration_repeat_stop_effects = self._apply_for_iteration_repeat_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_for_iteration_success_effects = self._apply_for_iteration_success_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_for_iteration_stop_effects = self._apply_for_iteration_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition_for_statement = self._refine_condition_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         stop_iteration_expr = edge.stop_iteration_expr
         stop_iteration_condition = edge.stop_iteration_condition
         if (
             stop_iteration_expr is not None
-            and not self._stop_iteration_edge_may_raise_stop_iteration(
+            and not stop_iteration_edge_may_raise_stop_iteration(
                 stop_iteration_expr,
                 env,
                 condition=stop_iteration_condition,
@@ -410,14 +460,14 @@ class ControlFlowAnalysis:
         ):
             return TypeEnv.unreachable()
         if stop_iteration_expr is not None:
-            env = self._apply_stop_iteration_edge_prefix_effects(
+            env = apply_stop_iteration_edge_prefix_effects(
                 stop_iteration_expr,
                 env,
                 condition=stop_iteration_condition,
             )
             if not env.reachable:
                 return env
-        env = self._transfer_exception_edge(edge, env)
+        env = transfer_exception_edge(edge, env)
         if not env.reachable:
             return env
         condition = edge.condition
@@ -425,67 +475,69 @@ class ControlFlowAnalysis:
         if condition is None:
             return env
         if isinstance(condition, ForIterableNonEmpty):
-            iterable_value, effect_env = self._infer_expr_for_statement(
+            iterable_value, effect_env = infer_expr_for_statement(
                 condition.iterable, env
             )
-            length = self._static_iterable_len(iterable_value)
+            length = static_iterable_len(iterable_value)
             nonempty = None if length is None else length > 0
             if nonempty is None:
-                prefix_entries = self._static_iterable_prefix_entries(iterable_value)
+                prefix_entries = static_iterable_prefix_entries(iterable_value)
                 if prefix_entries:
                     nonempty = True
             if condition.after_first:
                 cursor_nonempty = (
                     nonempty
-                    if self._can_assign_static_iterator_expr(condition.iterable)
-                    and self._can_rewrite_static_iterator_cursor(iterable_value)
+                    if can_assign_static_iterator_expr(condition.iterable)
+                    and can_rewrite_static_iterator_cursor(iterable_value)
                     else None
                 )
                 if truthy is True:
                     if cursor_nonempty is False:
                         return TypeEnv.unreachable()
-                    return self._apply_for_iteration_repeat_success_effects(
+                    return apply_for_iteration_repeat_success_effects(
                         condition.iterable, iterable_value, effect_env
                     )
-                if cursor_nonempty is True and not self._for_iteration_may_stop(
+                if cursor_nonempty is True and not for_iteration_may_stop(
                     iterable_value, effect_env
                 ):
                     return TypeEnv.unreachable()
-                return self._apply_for_iteration_repeat_stop_effects(
+                return apply_for_iteration_repeat_stop_effects(
                     condition.iterable, iterable_value, effect_env
                 )
             if nonempty is True:
                 if truthy is True:
-                    return self._apply_for_iteration_success_effects(
+                    return apply_for_iteration_success_effects(
                         condition.iterable, iterable_value, effect_env
                     )
-                if self._for_iteration_may_stop(iterable_value, effect_env):
-                    return self._apply_for_iteration_stop_effects(
+                if for_iteration_may_stop(iterable_value, effect_env):
+                    return apply_for_iteration_stop_effects(
                         condition.iterable, iterable_value, effect_env
                     )
                 return TypeEnv.unreachable()
             if nonempty is False:
                 return TypeEnv.unreachable() if truthy is True else effect_env
             if truthy is True:
-                return self._apply_for_iteration_success_effects(
+                return apply_for_iteration_success_effects(
                     condition.iterable, iterable_value, effect_env
                 )
-            return self._apply_for_iteration_stop_effects(
+            return apply_for_iteration_stop_effects(
                 condition.iterable, iterable_value, effect_env
             )
-            return effect_env
-        true_env, false_env = self._refine_condition_for_statement(condition, env)
+        true_env, false_env = refine_condition_for_statement(condition, env)
         return true_env if truthy is True else false_env
 
     def _for_iteration_may_stop(
         self: _ControlFlowHost, iterable_value: AbstractValue, env: TypeEnv
     ) -> bool:
+        lazy_iterator_next_may_raise_stop_iteration = self._lazy_iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterable_value.lazy_iterator_effects:
-            return self._lazy_iterator_next_may_raise_stop_iteration(
+            return lazy_iterator_next_may_raise_stop_iteration(
                 iterable_value, env
             )
-        iterator = self._explicit_iterator_protocol_value(iterable_value)
-        return iterator is not None and self._iterator_next_may_raise_stop_iteration(
+        iterator = explicit_iterator_protocol_value(iterable_value)
+        return iterator is not None and iterator_next_may_raise_stop_iteration(
             iterator, env
         )
 
@@ -495,14 +547,17 @@ class ControlFlowAnalysis:
         iterable_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        apply_lazy_iterator_current_success_effects = self._apply_lazy_iterator_current_success_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_assign_static_iterator_expr = self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_remaining_success_effects = self._apply_lazy_iterator_remaining_success_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
-                self._apply_lazy_iterator_current_success_effects(
+                apply_lazy_iterator_current_success_effects(
                     iterable_expr, iterable_value, current
                 )
-                if self._can_assign_static_iterator_expr(iterable_expr)
-                else self._apply_lazy_iterator_remaining_success_effects(
+                if can_assign_static_iterator_expr(iterable_expr)
+                else apply_lazy_iterator_remaining_success_effects(
                     iterable_expr, iterable_value, current
                 )
             )
@@ -514,18 +569,22 @@ class ControlFlowAnalysis:
         iterable_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        apply_lazy_iterator_current_stop_effects = self._apply_lazy_iterator_current_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_assign_static_iterator_expr = self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_after_first_stop_effects = self._apply_lazy_iterator_after_first_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        exhaust_static_iterator_expr = self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
-                self._apply_lazy_iterator_current_stop_effects(
+                apply_lazy_iterator_current_stop_effects(
                     iterable_expr, iterable_value, current
                 )
-                if self._can_assign_static_iterator_expr(iterable_expr)
-                else self._apply_lazy_iterator_after_first_stop_effects(
+                if can_assign_static_iterator_expr(iterable_expr)
+                else apply_lazy_iterator_after_first_stop_effects(
                     iterable_expr, iterable_value, current
                 )
             )
-        return self._exhaust_static_iterator_expr(
+        return exhaust_static_iterator_expr(
             iterable_expr, iterable_value, current
         )
 
@@ -535,16 +594,19 @@ class ControlFlowAnalysis:
         iterable_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         if iterable_value.lazy_iterator_effects:
-            current = self._apply_lazy_iterator_next_effects(
+            current = apply_lazy_iterator_next_effects(
                 iterable_expr, iterable_value, current
             )
             return current
-        iterator = self._explicit_iterator_protocol_value(iterable_value)
+        iterator = explicit_iterator_protocol_value(iterable_value)
         if iterator is None:
             return current
-        return self._apply_iterator_next_effects(iterable_expr, iterator, current)
+        return apply_iterator_next_effects(iterable_expr, iterator, current)
 
     def _apply_for_iteration_stop_effects(
         self: _ControlFlowHost,
@@ -552,31 +614,38 @@ class ControlFlowAnalysis:
         iterable_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        lazy_iterator_next_may_raise_stop_iteration = self._lazy_iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        exhaust_static_iterator_expr = self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterable_value.lazy_iterator_effects:
-            if not self._lazy_iterator_next_may_raise_stop_iteration(
+            if not lazy_iterator_next_may_raise_stop_iteration(
                 iterable_value, env
             ):
-                return self._exhaust_static_iterator_expr(
+                return exhaust_static_iterator_expr(
                     iterable_expr, iterable_value, env
                 )
-            current = self._apply_lazy_iterator_next_effects(
+            current = apply_lazy_iterator_next_effects(
                 iterable_expr,
                 iterable_value,
                 env,
                 stop_iteration_only=True,
             )
-            return self._exhaust_static_iterator_expr(
+            return exhaust_static_iterator_expr(
                 iterable_expr, iterable_value, current
             )
-        if self._can_rewrite_static_iterator_cursor(iterable_value):
-            return self._exhaust_static_iterator_expr(
+        if can_rewrite_static_iterator_cursor(iterable_value):
+            return exhaust_static_iterator_expr(
                 iterable_expr, iterable_value, env
             )
-        iterator = self._explicit_iterator_protocol_value(iterable_value)
+        iterator = explicit_iterator_protocol_value(iterable_value)
         if iterator is None:
             return env
-        if not self._iterator_next_may_raise_stop_iteration(iterator, env):
+        if not iterator_next_may_raise_stop_iteration(iterator, env):
             return env
-        return self._apply_iterator_next_effects(
+        return apply_iterator_next_effects(
             iterable_expr, iterator, env, stop_iteration_only=True
         )
